@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { settled } from './a11y';
 import { launchApp, openLibrary, openSection, operatorPage, operatorReady, setUpScreen } from './helpers';
 import { openEditor, openToolPanel } from './tool-window';
@@ -15,6 +15,30 @@ const middle = async (page: Page, on: string) => {
   if (!box) throw new Error(`${on} is not there`);
   return { ...box, midX: box.x + box.width / 2, midY: box.y + box.height / 2 };
 };
+
+/** What is drawn of a held key in every frame from now on until it is gone: how full it is, and whether its bin is open. */
+type Seen = { filled: number; open: boolean }[];
+const watchKey = (key: Locator) =>
+  key.evaluate((key) => {
+    const seen: Seen = [];
+    (globalThis as typeof globalThis & { keySeen?: Seen }).keySeen = seen;
+    const face = key.querySelector('[data-hold-fill] > span');
+    const look = () => {
+      if (!key.isConnected || !face) return;
+      const left = parseFloat(getComputedStyle(face).translate) || 0;
+      const lids = [...key.querySelectorAll('svg > path:nth-child(n + 4)')];
+      seen.push({
+        filled: 100 + left,
+        open:
+          key.querySelector('svg[data-moves]') !== null ||
+          lids.some((lid) => (parseFloat(getComputedStyle(lid).rotate) || 0) !== 0),
+      });
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+const keySeen = (page: Page) =>
+  page.evaluate(() => (globalThis as typeof globalThis & { keySeen?: Seen }).keySeen ?? []);
 
 test('a time of day: typed as it is said, a quarter of an hour on, by the arrow keys and by hand', async () => {
   const { app } = await launchApp(LIVELY);
@@ -79,9 +103,19 @@ test('what goes for good is held for: let go early it stays, held it goes; by ke
     await expect(key).toHaveAccessibleName('Hold to remove');
     await expect(key.locator('[data-hold-fill]')).toBeHidden();
     const was = await key.boundingBox();
+    // Once the window answers the hand (not for 0.8 s after the show changed), its bin keeps shut all the same.
+    await watchKey(key);
+    await expect(async () => {
+      await ask.getByRole('heading').hover();
+      await key.hover();
+      await expect(key).toHaveAttribute('data-hand31', 'yes', { timeout: 200 });
+    }).toPass();
     // Let go early: it asks for longer, keeps its size, and the screen stays.
     await key.click({ delay: 200 });
     await expect(key).toHaveAccessibleName('Keep holding');
+    const seen = await keySeen(win);
+    expect(seen.filter(({ filled }) => filled > 5).length).toBeGreaterThan(3);
+    expect(seen.filter(({ open }) => open)).toEqual([]);
     expect(await key.boundingBox()).toEqual(was);
     await expect(rows).toHaveCount(1);
     await expect(key).toHaveAccessibleName('Hold to remove');
@@ -120,25 +154,7 @@ test('held by the mouse until it is full, it is done', async () => {
     await expect(key).toBeVisible();
     await settled(win);
     const at = await middle(win, '[data-testid="screen-remove-confirm"] [data-hold]');
-    // What is drawn of it in every frame, from before the mouse is on it until it is gone.
-    await key.evaluate((key) => {
-      const seen: { filled: number; open: boolean }[] = [];
-      (globalThis as typeof globalThis & { keySeen?: typeof seen }).keySeen = seen;
-      const face = key.querySelector('[data-hold-fill] > span');
-      const look = () => {
-        if (!key.isConnected || !face) return;
-        const left = parseFloat(getComputedStyle(face).translate) || 0;
-        const lids = [...key.querySelectorAll('svg > path:nth-child(n + 4)')];
-        seen.push({
-          filled: 100 + left,
-          open:
-            key.querySelector('svg[data-moves]') !== null ||
-            lids.some((lid) => (parseFloat(getComputedStyle(lid).rotate) || 0) !== 0),
-        });
-        requestAnimationFrame(look);
-      };
-      look();
-    });
+    await watchKey(key);
     await win.mouse.move(at.midX, at.midY);
     await win.mouse.down();
     // It fills, also just after the show has changed (the screen above), inside the key alone, and is gone when it is full,
@@ -149,10 +165,7 @@ test('held by the mouse until it is full, it is done', async () => {
     await expect(rows).toHaveCount(0);
     await win.mouse.up();
     // Its bin stays shut, pointed at and pressed as well, until the key is more than half full; then it opens.
-    const seen = await win.evaluate(
-      () =>
-        (globalThis as typeof globalThis & { keySeen?: { filled: number; open: boolean }[] }).keySeen ?? [],
-    );
+    const seen = await keySeen(win);
     expect(seen.filter(({ filled }) => filled > 5 && filled < 50).length).toBeGreaterThan(3);
     expect(seen.filter(({ filled, open }) => filled < 50 && open)).toEqual([]);
     expect(seen.some(({ open }) => open)).toBe(true);
