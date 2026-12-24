@@ -768,7 +768,7 @@ describe('"Water, glass and light", its pictures not ready at once', () => {
       [0.24, true],
       [0.34, false],
     ] as const) {
-      let come = (_: HTMLCanvasElement) => undefined as void;
+      let come: (canvas: HTMLCanvasElement) => void = () => undefined;
       const x = late(
         new Promise((done) => {
           come = done;
