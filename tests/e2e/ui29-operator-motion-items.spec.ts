@@ -16,6 +16,7 @@ import {
   outputReady,
   setUpScreen,
   type PageGlobals,
+  leaveSlideEditor,
 } from './helpers';
 import { dispatch, row as liveRow } from './time-bar-helpers';
 import { caseWindowFilled, unseenOnlyInHoles, type QaOperatorFrames } from './ui29-operator-motion-guards';
@@ -1093,7 +1094,7 @@ test('M1-09: the words editor’s own refusal opens out of the pill round its ic
           opacity: '1',
         });
 
-        await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+        await leaveSlideEditor(editor);
         await expect(editor).toHaveCount(0);
       }
   } finally {

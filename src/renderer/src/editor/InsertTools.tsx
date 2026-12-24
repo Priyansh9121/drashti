@@ -204,7 +204,15 @@ const CROP_READOUT_ID = 'slide-crop-readout';
  * box dragged over the whole picture as the slide draws it (its library look and its flips too), its sides, corners
  * or the arrows; the four sides' numbers only as a read-out. Other slides keep their picture.
  */
-function CropDialog({ el, slideId, onClose }: { el: MediaElement; slideId: string; onClose: () => void }) {
+export function CropDialog({
+  el,
+  slideId,
+  onClose,
+}: {
+  el: MediaElement;
+  slideId: string;
+  onClose: () => void;
+}) {
   const old = el.crop ?? { x: 0, y: 0, width: 1, height: 1 };
   // The picture's whole frame before this slide's crop: the box is dragged over all of it.
   const whole = { width: el.frame.width / old.width, height: el.frame.height / old.height };

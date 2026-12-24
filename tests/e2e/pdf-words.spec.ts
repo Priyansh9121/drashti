@@ -48,7 +48,9 @@ test('PDF lines share one paragraph box and edited words wrap inside its width',
 test('a newly typed Gujarati letter uses bundled Noto on the page and stays searchable in the PDF copy', async () => {
   const s = await openGeneratedPdf([], generatedWordSubsetPdf);
   try {
+    await s.editor.getByRole('button', { name: 'About this file', exact: true }).click();
     await expect(s.editor.getByTestId('editor-source-issues')).toContainText('Noto Sans Gujarati');
+    await s.ed.keyboard.press('Escape');
     const box = s.editor
       .getByTestId('editor-slide')
       .locator('[data-element]')

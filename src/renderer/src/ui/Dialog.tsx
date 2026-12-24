@@ -160,7 +160,8 @@ export function useFocusTrap(
     if (stack.push(trap)) focusFirst();
     const onKey = (e: KeyboardEvent) => {
       if (stack.innermost() !== trap) return;
-      if (e.key === 'Escape' && escape.current) {
+      // An input method's own Escape puts away its list of words, and closes nothing.
+      if (e.key === 'Escape' && escape.current && !e.isComposing) {
         e.preventDefault();
         e.stopPropagation();
         escape.current();

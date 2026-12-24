@@ -72,7 +72,7 @@ test('the editor warns of white words over white, darkening clears it, and Undo 
   await selectWords();
   const contrast = editor.getByTestId('inspector-contrast');
   await expect(contrast).toHaveAttribute('data-level', 'warning');
-  await expect(contrast).toContainText('The words are 1.0:1 against what is behind them');
+  await expect(contrast).toContainText('These words are hard to read on a projector');
   // The slide's own settings: the whole picture, 80% dark.
   await ed.keyboard.press('Escape');
   await editor.getByTestId('slide-darken').selectOption('whole');

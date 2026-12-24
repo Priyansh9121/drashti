@@ -2,16 +2,16 @@ import { transitionNote31, TransitionSelect31 } from '../ui/TransitionOptions30'
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import type { ReactNode } from 'react';
-import { phase2DurationOnSelection } from '../../../shared/phase2-transition-registry';
 import { PaceField } from './TransitionPace';
-import { CUT, TRANSITION_NAMES, type Transition, type TransitionKind } from '../../../shared/model';
+import { chosenTransition } from './SlideTransition';
+import { CUT, TRANSITION_NAMES, type Transition } from '../../../shared/model';
 import type { EditDoc, EditSlide } from '../../../shared/slide-edit';
 import { DARKEN_STRENGTHS } from '../../../shared/model';
 import { cueInputName, slidesOf } from '../../../shared/slide-edit';
 import { fileNameIn } from '../../../shared/library';
-import { GROUP_COLOURS } from '../../../shared/group-colors';
+import { drawnGroupColor, GROUP_COLORS, GROUP_COLOURS } from '../../../shared/group-colors';
 import { readableOn } from '../../../shared/stage-message';
-import { useLibrary, useMedia } from '../library/library-store';
+import { selectPresentation, useLibrary, useMedia } from '../library/library-store';
 import { useInputNamed } from '../video-inputs/video-inputs-store';
 import { Button } from '../ui/Button';
 import { SectionTitle } from '../ui/SectionTitle';
@@ -31,9 +31,8 @@ import {
   changeSlide,
   cueSettings,
   findSlide,
-  GROUP_COLORS,
   mapSlide,
-  placeSlide,
+  placeSlides,
   removeGroup,
   setBackgroundCue,
   setSoundCue,
@@ -48,12 +47,12 @@ import { DeckTransitions } from './DeckTransitions';
  */
 
 const COLOUR_NAMES = {
-  [GROUP_COLOURS.teal]: 'Teal',
-  [GROUP_COLOURS.indigo]: 'Indigo',
+  [GROUP_COLOURS.gold]: 'Gold',
+  [GROUP_COLOURS.blue]: 'Blue',
   [GROUP_COLOURS.orange]: 'Orange',
-  [GROUP_COLOURS.purple]: 'Purple',
-  [GROUP_COLOURS.amber]: 'Amber',
-  [GROUP_COLOURS.cyan]: 'Cyan',
+  [GROUP_COLOURS.sky]: 'Light blue',
+  [GROUP_COLOURS.silver]: 'Silver',
+  [GROUP_COLOURS.cream]: 'Cream',
 };
 
 function Section({ title, children, testId }: { title: string; children: ReactNode; testId?: string }) {
@@ -108,8 +107,6 @@ function Seconds({
   );
 }
 
-const DISSOLVE: Transition = { kind: 'dissolve', durationMs: 800 };
-
 /**
  * A transition: one of the choices, with a length for any but a cut (Session 26d added fade through
  * black, slide and slow zoom; Session 27 the design lab's wipe, push, zoom, line by line and word by
@@ -139,17 +136,7 @@ function TransitionField({
           value={choice}
           plain={[...(noneLabel === null ? [] : [['none', noneLabel] as const]), ['cut', 'Cut (at once)']]}
           onChoose={(v) => {
-            if (v === 'none') onChange(null);
-            else if (v === 'cut') onChange(CUT);
-            else
-              onChange({
-                kind: v as TransitionKind,
-                durationMs: phase2DurationOnSelection(
-                  v,
-                  value,
-                  value && value.kind !== 'cut' ? value.durationMs : DISSOLVE.durationMs,
-                ),
-              });
+            onChange(chosenTransition(v, value));
           }}
         />
       </Field>
@@ -229,11 +216,15 @@ function useDefaultTransition(): [Transition | null, (t: Transition) => void] {
 
 export function SlidePanel({ doc, slide }: { doc: EditDoc; slide: EditSlide }) {
   const group = doc.groups.find((g) => g.slides.some((s) => s.id === slide.id));
+  const groupColor = drawnGroupColor(group?.color ?? null);
   const media = useMedia((s) => s.media);
-  // Media's list once read (the editor reads it as it opens), and the library's own copy of this presentation while
-  // the library shows it: the names of files the list leaves out (Session 54 review).
+  // Media's list once read (the editor reads it as it opens), and the library's own copy of this presentation: the
+  // names of files the list leaves out (a sound deleted from Media is still named: Session 54 review).
   const mediaRead = useMedia((s) => s.loaded);
   const libraryCopy = useLibrary((s) => (s.doc?.id === doc.presentationId ? s.doc : null));
+  useEffect(() => {
+    if (useLibrary.getState().selectedId !== doc.presentationId) void selectPresentation(doc.presentationId);
+  }, [doc.presentationId]);
   const [picking, setPicking] = useState<'background' | 'sound' | null>(null);
   const [askLook, setAskLook] = useState(false);
   const [appDefault, setAppDefault] = useDefaultTransition();
@@ -281,7 +272,7 @@ export function SlidePanel({ doc, slide }: { doc: EditDoc; slide: EditSlide }) {
   return (
     <div data-testid="slide-panel">
       <Section title={`Slide ${number}`} testId="slide-section">
-        <Field label="Label" layout="inline">
+        <Field label="Name" layout="inline">
           <TextInput
             className="flex-1"
             data-testid="slide-label"
@@ -293,7 +284,7 @@ export function SlidePanel({ doc, slide }: { doc: EditDoc; slide: EditSlide }) {
             }}
           />
         </Field>
-        <Field label="Group" layout="inline">
+        <Field label="Section" layout="inline">
           <Select
             className="flex-1"
             data-testid="slide-group-choice"
@@ -303,16 +294,16 @@ export function SlidePanel({ doc, slide }: { doc: EditDoc; slide: EditSlide }) {
               change((d) => {
                 const s = findSlide(d, slide.id);
                 if (!s) return d;
-                if (v !== 'new') return placeSlide(d, s, v, Number.MAX_SAFE_INTEGER);
+                if (v !== 'new') return placeSlides(d, [s], v, Number.MAX_SAFE_INTEGER);
                 // A new group with this slide in it (the blank slide it comes with is not wanted).
-                const made = addGroup(d, 'New group', null);
+                const made = addGroup(d, 'New section', null);
                 const last = made.doc.groups.at(-1);
                 if (!last) return d;
                 const emptied = {
                   ...made.doc,
                   groups: made.doc.groups.map((g) => (g.id === last.id ? { ...g, slides: [] } : g)),
                 };
-                return placeSlide(emptied, s, last.id, 0);
+                return placeSlides(emptied, [s], last.id, 0);
               });
             }}
           >
@@ -321,7 +312,7 @@ export function SlidePanel({ doc, slide }: { doc: EditDoc; slide: EditSlide }) {
                 {g.name || 'No name'}
               </option>
             ))}
-            <option value="new">A new group…</option>
+            <option value="new">A new section…</option>
           </Select>
         </Field>
         <Toggle
@@ -395,7 +386,7 @@ export function SlidePanel({ doc, slide }: { doc: EditDoc; slide: EditSlide }) {
       </Section>
 
       {group && (
-        <Section title="Group" testId="group-section">
+        <Section title="Section" testId="group-section">
           <Field label="Name" layout="inline">
             <TextInput
               className="flex-1"
@@ -409,9 +400,9 @@ export function SlidePanel({ doc, slide }: { doc: EditDoc; slide: EditSlide }) {
           </Field>
           <div
             role="radiogroup"
-            aria-label="Group colour"
+            aria-label="Colour of the section"
             className="flex flex-wrap items-center gap-1.5"
-            onKeyDown={radioKeys<string | null>([null, ...GROUP_COLORS], group.color, (c) => {
+            onKeyDown={radioKeys<string | null>([null, ...GROUP_COLORS], groupColor, (c) => {
               change((d) => changeGroup(d, group.id, { color: c }));
             })}
           >
@@ -420,15 +411,17 @@ export function SlidePanel({ doc, slide }: { doc: EditDoc; slide: EditSlide }) {
                 key={c ?? 'none'}
                 type="button"
                 role="radio"
-                aria-checked={group.color === c}
+                aria-checked={groupColor === c}
                 tabIndex={radioTabIndex(
-                  group.color === c,
+                  groupColor === c,
                   i,
-                  [null, ...GROUP_COLORS].some((x) => x === group.color),
+                  [null, ...GROUP_COLORS].some((x) => x === groupColor),
                 )}
                 aria-label={c ? COLOUR_NAMES[c] : 'No colour'}
                 title={
-                  c ? `Set the group colour to ${COLOUR_NAMES[c].toLowerCase()}` : 'Remove the group colour'
+                  c
+                    ? `Set the section’s colour to ${COLOUR_NAMES[c].toLowerCase()}`
+                    : 'No colour for the section'
                 }
                 data-testid="group-color-choice"
                 data-key31=""
@@ -437,11 +430,11 @@ export function SlidePanel({ doc, slide }: { doc: EditDoc; slide: EditSlide }) {
                 }}
                 className={cx(
                   'flex h-7 w-7 items-center justify-center rounded-md border',
-                  group.color === c ? 'border-fg' : 'border-line-strong',
+                  groupColor === c ? 'border-fg' : 'border-line-strong',
                 )}
                 style={c === null ? undefined : { background: c }}
               >
-                {group.color === c && (
+                {groupColor === c && (
                   <Check
                     size={14}
                     aria-hidden="true"
@@ -449,7 +442,7 @@ export function SlidePanel({ doc, slide }: { doc: EditDoc; slide: EditSlide }) {
                     style={c === null ? undefined : { color: readableOn('#ffffff', c) }}
                   />
                 )}
-                {c === null && group.color !== c && <X size={14} aria-hidden="true" className="text-muted" />}
+                {c === null && groupColor !== c && <X size={14} aria-hidden="true" className="text-muted" />}
               </button>
             ))}
           </div>
@@ -464,7 +457,7 @@ export function SlidePanel({ doc, slide }: { doc: EditDoc; slide: EditSlide }) {
               if (left) useEditor.setState({ slideId: left.id, selection: [] });
             }}
           >
-            Delete this group and its slides
+            Delete this section and its slides
           </Button>
         </Section>
       )}
