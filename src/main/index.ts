@@ -103,7 +103,7 @@ import { missingFontsIn } from '../shared/screens';
 import { drawnGeometry } from '../shared/screen-geometry';
 import { NO_STAGE_SCREEN, type ScreenSwitch, stageDevicesPaired, switchFor } from '../shared/screen-switches';
 import type { MessageResult } from '../shared/messages';
-import { keptTemplateSchema, messageTemplateSchema } from '../shared/messages';
+import { keptTemplateSchema, messageTemplateSchema } from '../shared/message-checks';
 import type { TimerResult } from '../shared/timers';
 import { keptTimerSchema, timerFieldsSchema } from '../shared/timers';
 import { startCountdownFields, startTimeGone } from '../shared/audience-timer';
@@ -190,7 +190,8 @@ import { UpdateService } from './update/update-service';
 import { electronUpdateFetch } from './update/electron-fetch';
 import { defaultInstaller } from './update/installer';
 import { UPDATE_BASE } from '../shared/updates';
-import { lowerThirdInputSchema, STUDIO_CLOSED_SIMPLE, STUDIO_KEPT_SIMPLE } from '../shared/lower-thirds';
+import { lowerThirdInputSchema } from '../shared/lower-thirds';
+import { STUDIO_CLOSED_SIMPLE, STUDIO_KEPT_SIMPLE } from '../shared/lower-third-words';
 import {
   type MidiLearnable,
   type MidiSeen,

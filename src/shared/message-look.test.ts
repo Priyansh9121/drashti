@@ -9,11 +9,10 @@ import {
   messageBoxStyle,
   messageTextPx,
   placeWords,
-  readLook,
-  readSeconds,
   sizeWords,
 } from './message-look';
-import { fillMessage, messageTemplateSchema } from './messages';
+import { messageTemplateSchema, readLook, readSeconds } from './message-checks';
+import { fillMessage } from './messages';
 
 /*
  * A hall message's look (Session 55, Part 15): the standard one is none at all (so a message shows as every message

@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest';
 
 /*
  * What each window starts without (sc-pstart, for the owner's older Intel Macs; tests/e2e/page-weight.spec.ts weighs
- * the built pages): the lower third's drawing with every motion, the GPU warm-up, the 200 templates' list and the
- * operator's rare dialogs are chunks of their own, loaded once the window has drawn and is idle. Source only, as
- * operator/startup-loading.test.ts: value imports and re-exports, never type-only ones (they put no code in a page).
+ * the built pages): the lower third's drawing with every motion, the GPU warm-up, the 200 templates'
+ * list and the operator's rare dialogs are chunks of their own, loaded once the window has drawn and is idle. Source
+ * only, as operator/startup-loading.test.ts: value imports and re-exports, never type-only ones (they put no code in a
+ * page).
  */
 const raw = import.meta.glob<string>(
   ['../**/*.{ts,tsx}', '../../../shared/**/*.ts', '!../**/*.test.{ts,tsx}', '!../../../shared/**/*.test.ts'],
@@ -68,6 +69,8 @@ const LOWER_THIRD_DRAWING = [
   'renderer/src/render/template-lower-third-29.tsx',
   'renderer/src/render/lt-motion-volume-29.tsx',
 ];
+/** The lists of all 356 lower thirds and their movements, which a hall message moves with too. */
+const MOVEMENTS = ['shared/lower-third-animations.ts', 'shared/message-motion.ts'];
 const WARM_UP = ['renderer/src/render/WarmUp.tsx'];
 const TEMPLATES_LIST = ['shared/lower-third-template-catalogue-source-29.ts'];
 const OPERATOR_DIALOGS = [
@@ -88,19 +91,28 @@ const OPERATOR_DIALOGS = [
 const PAGES: Record<string, { entry: string; without: readonly string[] }> = {
   operator: {
     entry: 'renderer/src/operator/main.tsx',
-    without: [...LOWER_THIRD_DRAWING, ...WARM_UP, ...OPERATOR_DIALOGS],
+    without: [...LOWER_THIRD_DRAWING, ...MOVEMENTS, ...WARM_UP, ...OPERATOR_DIALOGS],
   },
   output: {
     entry: 'renderer/src/output/main.tsx',
-    without: [...LOWER_THIRD_DRAWING, ...WARM_UP, ...TEMPLATES_LIST],
+    without: [...LOWER_THIRD_DRAWING, ...MOVEMENTS, ...WARM_UP, ...TEMPLATES_LIST],
   },
   stream: {
     entry: 'renderer/src/program/main.tsx',
-    without: [...LOWER_THIRD_DRAWING, ...WARM_UP, ...TEMPLATES_LIST],
+    without: [...LOWER_THIRD_DRAWING, ...MOVEMENTS, ...WARM_UP, ...TEMPLATES_LIST],
   },
-  node: { entry: 'renderer/src/node/main.tsx', without: LOWER_THIRD_DRAWING },
-  remote: { entry: 'renderer/src/web/remote/main.tsx', without: LOWER_THIRD_DRAWING },
-  'stage display': { entry: 'renderer/src/web/stage/main.tsx', without: LOWER_THIRD_DRAWING },
+  node: {
+    entry: 'renderer/src/node/main.tsx',
+    without: [...LOWER_THIRD_DRAWING, ...MOVEMENTS],
+  },
+  remote: {
+    entry: 'renderer/src/web/remote/main.tsx',
+    without: [...LOWER_THIRD_DRAWING, ...MOVEMENTS],
+  },
+  'stage display': {
+    entry: 'renderer/src/web/stage/main.tsx',
+    without: [...LOWER_THIRD_DRAWING, ...MOVEMENTS],
+  },
   'lower thirds studio': {
     entry: 'renderer/src/lower-thirds/studio/main.tsx',
     without: [

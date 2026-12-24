@@ -1,6 +1,4 @@
-import { z } from 'zod';
-import { animationById, isAnimation } from './lower-third-animations';
-import { LOWER_THIRD_FONTS, type LowerThirdFont } from './lower-thirds';
+import type { LowerThirdFont } from './lower-third-fonts';
 import { MESSAGE_TEXT } from './safe-areas';
 
 /*
@@ -212,10 +210,6 @@ export const withOpacity = (hex: string, opacity: number): string =>
     .toString(16)
     .padStart(2, '0')}`;
 
-/** A message's animation, the default for one this Drashti does not know (the library's own fallback otherwise). */
-export const messageAnimation = (look: Pick<MessageLook, 'animation'> | undefined) =>
-  animationById(look && isAnimation(look.animation) ? look.animation : DEFAULT_MESSAGE_LOOK.animation);
-
 // The animations a message offers first (Session 55): a fade, and a slide in from each edge of the picture, across
 // to its place. The others are the studio's (Part 16), found by searching.
 export const MESSAGE_FIRST_ANIMATIONS = [
@@ -225,43 +219,3 @@ export const MESSAGE_FIRST_ANIMATIONS = [
   'across-up-steady',
   'across-down-steady',
 ] as const;
-
-// ---- checks for requests arriving over IPC ----------------------------------------
-
-const hex = z.string().regex(/^#[0-9a-f]{6}$/iu, 'a colour as #rrggbb');
-const fraction = z.number().min(0).max(1);
-
-export const messagePlaceSchema: z.ZodType<MessagePlace> = z.union([
-  z.object({ row: z.enum(MESSAGE_ROWS), column: z.enum(MESSAGE_COLUMNS) }).strict(),
-  z.object({ x: fraction, y: fraction }).strict(),
-]);
-
-export const messageLookSchema: z.ZodType<MessageLook> = z
-  .object({
-    place: messagePlaceSchema,
-    animation: z.string().max(80).refine(isAnimation, 'an animation from the library'),
-    font: z.enum(LOWER_THIRD_FONTS),
-    size: z.number().int().min(MESSAGE_SIZE.min).max(MESSAGE_SIZE.max),
-    color: hex,
-    weight: z.union([z.literal(400), z.literal(500), z.literal(700)]),
-    behind: z.enum(MESSAGE_BEHIND),
-    behindColor: hex,
-    behindOpacity: fraction,
-  })
-  .strict();
-
-/** A look read from the library or a saved state: whole and valid, or none (the standard look). */
-export function readLook(value: unknown): MessageLook | undefined {
-  const parsed = messageLookSchema.safeParse(value);
-  return parsed.success ? keptLook(parsed.data) : undefined;
-}
-
-/** How long a message stays up, read the same way: whole seconds within the limits, or none (until taken off). */
-export function readSeconds(value: unknown): number | undefined {
-  return typeof value === 'number' &&
-    Number.isInteger(value) &&
-    value >= MESSAGE_SECONDS.min &&
-    value <= MESSAGE_SECONDS.max
-    ? value
-    : undefined;
-}

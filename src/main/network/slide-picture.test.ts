@@ -9,7 +9,8 @@ import {
 import { roleLook } from '../../shared/looks';
 import { animationLength, LOWER_THIRD_ANIMATIONS } from '../../shared/lower-third-animations';
 import { NEW_LOWER_THIRD } from '../../shared/lower-thirds';
-import { DEFAULT_MESSAGE_LOOK, messageAnimation } from '../../shared/message-look';
+import { DEFAULT_MESSAGE_LOOK } from '../../shared/message-look';
+import { messageAnimation } from '../../shared/message-motion';
 import type { RenderSlide } from '../../shared/model';
 import { ZOOM_GLIDE_MS } from '../../shared/picture-look';
 import {

@@ -31,7 +31,8 @@ import {
   type StyleDrawing,
   styleDrawing,
 } from '../../../shared/lower-third-styles';
-import { type LowerThirdLook, shownLines, showsOn } from '../../../shared/lower-thirds';
+import { type LowerThirdLook, showsOn } from '../../../shared/lower-thirds';
+import { shownLines } from '../../../shared/lower-third-words';
 import {
   type BandLayer29,
   lookFill29,

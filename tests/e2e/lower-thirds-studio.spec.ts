@@ -10,13 +10,13 @@ import {
   LOWER_THIRD_TEMPLATES,
 } from '../../src/shared/lower-third-templates';
 import type { LowerThird, LowerThirdInput } from '../../src/shared/lower-thirds';
+import { DEFAULT_LOWER_THIRD_LOOK } from '../../src/shared/lower-thirds';
 import {
-  DEFAULT_LOWER_THIRD_LOOK,
   STUDIO_CLOSED_PRACTICE,
   STUDIO_CLOSED_SIMPLE,
   STUDIO_KEPT_PRACTICE,
   STUDIO_KEPT_SIMPLE,
-} from '../../src/shared/lower-thirds';
+} from '../../src/shared/lower-third-words';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { isExpectedStudioDiscardClose } from './expected-studio-close';
 import { expectFits } from './fit';

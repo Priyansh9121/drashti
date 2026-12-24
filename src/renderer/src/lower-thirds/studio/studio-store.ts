@@ -6,7 +6,8 @@ import type {
   StudioCloseReason,
   StudioOpen,
 } from '../../../../shared/lower-thirds';
-import { lowerThirdName, NEW_LOWER_THIRD } from '../../../../shared/lower-thirds';
+import { NEW_LOWER_THIRD } from '../../../../shared/lower-thirds';
+import { lowerThirdName } from '../../../../shared/lower-third-words';
 import type { StudioLiveMessage } from '../../../../shared/studio-live';
 import { nowOpen } from '../../ui/now-open';
 

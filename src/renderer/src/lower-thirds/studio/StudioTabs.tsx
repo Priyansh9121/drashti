@@ -24,8 +24,8 @@ import {
   LOWER_THIRD_SECONDS,
   LOWER_THIRD_SIZE,
   LOWER_THIRD_WHERE,
-  WHERE_NAMES,
 } from '../../../../shared/lower-thirds';
+import { WHERE_NAMES } from '../../../../shared/lower-third-words';
 import { mediaUrl } from '../../../../shared/media';
 import { systemPrefersReducedMotion } from '../../motion/policy';
 import { useReviewedEnvironment } from '../../render/lower-third-29-environment';

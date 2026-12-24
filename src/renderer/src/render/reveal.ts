@@ -1,5 +1,5 @@
 import type { Movement } from '../../../shared/looks';
-import { joinConjuncts } from '../../../shared/lower-third-animations';
+import { joinConjuncts } from '../../../shared/text';
 import type { TextRun } from '../../../shared/model';
 import { EASE, seg } from './easing';
 

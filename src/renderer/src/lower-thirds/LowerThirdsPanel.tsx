@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { lowerThirdName, shownLines, WHERE_NAMES } from '../../../shared/lower-thirds';
+import { lowerThirdName, shownLines, WHERE_NAMES } from '../../../shared/lower-third-words';
 import { useEngine } from '../engine/engine-store';
 import { clickedMany } from '../music/music-store';
 import { isRemoveKey } from '../playlists/playlist-shared';

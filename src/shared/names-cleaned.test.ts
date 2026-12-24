@@ -3,7 +3,7 @@ import { startCountdownFields } from './audience-timer';
 import { CALENDAR_FORMAT, readCalendarFile } from './calendar';
 import { kirtanCategorySchema } from './kirtans';
 import { mediaMarkersInputSchema, mediaMarkersSchema } from './markers';
-import { messageTemplateSchema } from './messages';
+import { messageTemplateSchema } from './message-checks';
 import { nodeNameFrom, nodeNameSchema } from './nodes-schema';
 import { newItemsSchema, slotSchema, templateRequestSchema } from './playlists';
 import { stageLayoutNameSchema } from './stage-layouts';
