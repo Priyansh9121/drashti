@@ -332,6 +332,8 @@
   --rail-hover: 2px;
   --dur-thread: 180ms;
   --thread: 2px;
+  /* The light that passes over a shiny top bar (Session 60; appearance/LookMotion.tsx): on a sine curve. */
+  --ease-look: cubic-bezier(0.37, 0, 0.63, 1);
 }
 
 /*
