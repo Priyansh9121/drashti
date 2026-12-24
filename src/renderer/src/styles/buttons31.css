@@ -721,7 +721,8 @@
     }
     /* A bead of glass in its groove, the level's own colour through it, larger than the 4 px it is. In a dark window the
        dark beside the level is seen in it too, or the bead of a white level is a white ball. */
-    & .live-level::-webkit-slider-thumb {
+    & .live-level::-webkit-slider-thumb,
+    & .music-player [data-time-bar='head'] {
       border: 0;
       background: radial-gradient(
         62% 62% at 38% 26%,

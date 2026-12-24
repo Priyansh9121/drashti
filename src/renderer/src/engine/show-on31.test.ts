@@ -6,7 +6,7 @@ import { followShow31, showAsked31 } from '../motion/show-asked31';
 import { useStream } from '../stream/stream-store';
 import { noteCover31 } from './cover-took31';
 import { useEngine } from './engine-store';
-import { showOn31, tellShowOn31 } from './show-on31';
+import { showOn31, tellShowOn31, upBesideMusic } from './show-on31';
 import { showUp31 } from './show-up31';
 import { somethingLive } from './something-live';
 
@@ -183,5 +183,25 @@ describe('each window that has the engine and small movements says how to ask fo
       const it = text.indexOf(later);
       if (it >= 0) expect(at, later).toBeLessThan(it);
     }
+  });
+});
+
+describe('beside the music, whose player may turn before a sabha', () => {
+  const music = (change: Partial<EngineState> = {}, background: object | null = null) => {
+    const from = state(change, background);
+    return { ...from, layers: { ...from.layers, audio: { music: {} } as never } };
+  };
+
+  it('music alone is no show, and whatever comes up beside it is', () => {
+    expect(somethingLive(music().layers)).toBe(true);
+    expect(upBesideMusic(music())).toBe(false);
+    expect(upBesideMusic(state())).toBe(false);
+    expect(upBesideMusic(music({}, VIDEO))).toBe(true);
+    expect(upBesideMusic(music({ blackout: true }))).toBe(true);
+    expect(upBesideMusic({ ...music(), layers: { ...music().layers, slide: {} as never } })).toBe(true);
+  });
+
+  it('stands still until the show has said what is up', () => {
+    expect(upBesideMusic(null)).toBe(true);
   });
 });

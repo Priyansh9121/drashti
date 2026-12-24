@@ -53,6 +53,8 @@ export { Mail } from 'lucide-react';
 export { LogOut } from 'lucide-react';
 // Scheduled backups, updates, music and markers (Session 14).
 export { Bookmark, Download, RefreshCw, Shuffle } from 'lucide-react';
+// The music's player (alpha.31): its two pictures to choose from, and Fade out.
+export { CassetteTape, ChartNoAxesColumnDecreasing as FadeOut, Disc3 } from 'lucide-react';
 // Import from a Link (Session 25b): a link, Dropbox (a cloud) and YouTube (a played video).
 export { Link2 } from 'lucide-react';
 // Session 26a: the open playlist's Add files… and Repeat Slides (More tools' wrench went in alpha.22).

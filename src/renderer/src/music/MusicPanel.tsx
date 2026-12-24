@@ -3,26 +3,18 @@ import { ConsoleIcon30 } from '../ui/ConsoleButtonPaint30';
 import { useWorkProps30 } from '../operator/operator-work30';
 import { useMode } from '../operator/mode-store';
 import { useMemo } from 'react';
-import { musicLeftMs } from '../../../shared/playlist-playback';
-import { useNow } from '../render/useNow';
 import { PlaylistFind, useRowFind } from '../playlists/PlaylistFind';
 import { dragsOver } from '../playlists/drag';
 import { exportPlaylistFile, importPlaylistFile } from '../playlists/m3u-actions';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { formatDuration } from '../../../shared/format';
-import { wallAhead } from '../../../shared/wall-clock';
 import type { MusicPlaylist } from '../../../shared/music';
-import { useEngine } from '../engine/engine-store';
-import { SkipButtons } from '../markers/SkipButtons';
-import { TrackBar } from '../markers/PlayingBars';
-import { skipsOf } from '../markers/skips';
+import { useShowBesideMusic } from '../engine/show-on31';
 import { connectConversions, jobFor, useConvert } from '../library/convert-store';
 import { jobBusy } from '../library/converting';
 import { loadMedia, useMedia } from '../library/library-store';
 import { Button, IconButton } from '../ui/Button';
-import { Tooltip } from '../ui/Tooltip';
-import { MUSIC_ROW, PLAY_WORDS, wordsHidden } from './play-words';
 import { ConfirmDialog, Dialog } from '../ui/Dialog';
 import { TextInput } from '../ui/Field';
 import { cx } from '../ui/cx';
@@ -31,22 +23,7 @@ import { isMenuKey, Menu, MenuButton, menuBelow, menuPlace, type MenuPlace } fro
 import { fileMenuProps } from '../files/FileMenu';
 import { trackTarget } from '../files/targets';
 import { plural } from '../ui/text';
-import {
-  ArrowDown,
-  ArrowUp,
-  Import,
-  Link2,
-  ListMusic,
-  ListPlus,
-  Pause,
-  Pencil,
-  Play,
-  Plus,
-  Repeat,
-  Shuffle,
-  SkipBack,
-  SkipForward,
-} from '../ui/icons';
+import { ArrowDown, ArrowUp, Import, Link2, ListMusic, ListPlus, Pencil, Play, Plus } from '../ui/icons';
 import { Checkbox } from '../ui/Toggle';
 import { LineFigure } from '../ui/LineFigure';
 import { EmptyState } from '../ui/States';
@@ -73,7 +50,9 @@ import {
   useBoxSelect,
 } from '../ui/select-many';
 import { SteadyRoom, useSteadyRoom } from '../ui/steady-room';
+import { MusicPlayer, useMusicPlaying } from './MusicPlayer';
 import { createAudioPlaylist, dropSounds, importSounds, takesSounds } from './audio-actions';
+import { SoundBars } from './SoundBars';
 import { TrackDelete } from './TrackDelete';
 import { trackRowClass } from './track-row';
 import { TrashButton } from '../ui/TrashButton';
@@ -93,17 +72,6 @@ import './music-panel.css';
  * Audio asks for one: Create playlist, Import sounds…, From a Link… (YouTube
  * as MP3, Dropbox), or sounds dropped there.
  */
-
-/** What the audio layer is playing from an audio playlist, if anything. */
-export function useMusicPlaying() {
-  return useEngine((s) => {
-    const a = s.state?.layers.audio;
-    return a?.music ? a : null;
-  });
-}
-
-const dispatch = (type: 'pauseMusic' | 'resumeMusic' | 'musicNext' | 'musicPrevious') =>
-  window.drashti.engine.dispatch({ type });
 
 /** A track that cannot play: “Converting…” while Drashti converts it (Session 50), and it plays after. */
 function CannotPlay({ mediaId }: { mediaId: string }) {
@@ -139,20 +107,14 @@ export function MusicPanel({ platform = 'darwin' }: MusicPanelProps = {}) {
   const lists = view?.playlists ?? [];
   const shown = shownMusic(view, shownId, playing?.music?.playlistId ?? null);
   const isShownPlaying = playing?.music?.playlistId === shown?.id;
-  const paused = playing?.pausedAtMs !== undefined;
-  const skips = useEngine((s) => skipsOf(s.state, 'music'));
-  // Play's or Pause's words in the row "Play the music": the tooltip only while they are hidden (play-words.ts).
-  const playWords = useRef<HTMLSpanElement>(null);
   return (
     <div className="space-y-2 px-3 pb-3" data-testid="music-panel">
-      {playing && (
-        <p className="flex items-center gap-1.5 text-xs" role="status" data-testid="music-now">
-          <ConsoleIcon30 icon={paused ? Pause : Play} size={12} />
-          <Truncate text={`${paused ? 'Paused: ' : ''}${playing.title}`} className="min-w-0 flex-1" />
-        </p>
+      {(shown ?? playing) && (
+        <MusicPlayer
+          shown={shown}
+          listName={lists.find((p) => p.id === playing?.music?.playlistId)?.name ?? null}
+        />
       )}
-      {/* The track's time bar (Session 54), its elapsed time and time left: a click or a drag moves it. */}
-      {playing && <TrackBar />}
       {!shown ? (
         // None yet: it asks for one (Session 55, Part 13), each way in a button, and sounds dropped here start one.
         <AudioDrop playlistId={null} className="rounded-md border border-dashed border-line-strong">
@@ -210,86 +172,6 @@ export function MusicPanel({ platform = 'darwin' }: MusicPanelProps = {}) {
               setRemoving(ids);
             }}
           />
-          {/* One row (Session 51): previous, Play or Pause, next, Back 15 s and Forward 15 s, then loop
-              and shuffle. It fits the live column at 1024 wide beside the tool rail: where the row is narrower than
-              it is with Play's or Pause's words, the button is its icon (play-words.ts, MUSIC_ROW). Dragged
-              narrower still, loop and shuffle go to a line of their own first. */}
-          <div
-            className={`${MUSIC_ROW} flex flex-wrap items-center gap-1`}
-            role="group"
-            aria-label="Play the music"
-          >
-            <IconButton
-              icon={SkipBack}
-              label="Previous track"
-              // Show controls (alpha.24): what the hall hears changes at once, and they never move.
-              instant
-              disabled={!isShownPlaying}
-              onClick={() => void dispatch('musicPrevious')}
-            />
-            {/* Play or Pause: its words where the row has their room, else its icon in a 32 px square, named by its
-                label and its tooltip (shown only then) as previous and next are (play-words.ts). */}
-            {isShownPlaying && !paused ? (
-              <Tooltip content="Pause" describes={false} onlyWhen={() => wordsHidden(playWords.current)}>
-                <Button
-                  variant="secondary"
-                  icon={Pause}
-                  instant
-                  aria-label="Pause"
-                  className={PLAY_WORDS.Pause.square}
-                  data-testid="music-pause"
-                  onClick={() => void dispatch('pauseMusic')}
-                >
-                  <span ref={playWords} className={PLAY_WORDS.Pause.words}>
-                    Pause
-                  </span>
-                </Button>
-              </Tooltip>
-            ) : (
-              <Tooltip content="Play" describes={false} onlyWhen={() => wordsHidden(playWords.current)}>
-                <Button
-                  variant="secondary"
-                  icon={Play}
-                  instant
-                  aria-label="Play"
-                  className={PLAY_WORDS.Play.square}
-                  data-testid="music-play"
-                  disabled={shown.tracks.length === 0}
-                  onClick={() =>
-                    void (isShownPlaying
-                      ? dispatch('resumeMusic')
-                      : musicAction(() => window.drashti.music.play(shown.id)))
-                  }
-                >
-                  <span ref={playWords} className={PLAY_WORDS.Play.words}>
-                    Play
-                  </span>
-                </Button>
-              </Tooltip>
-            )}
-            <IconButton
-              icon={SkipForward}
-              label="Next track"
-              instant
-              disabled={!isShownPlaying}
-              onClick={() => void dispatch('musicNext')}
-            />
-            {/* Back 15 s, Forward 15 s (Session 50) for the track playing: icons named by their
-                tooltips, as previous and next are (with their words, the row would not fit). */}
-            <div
-              className="flex items-center gap-1"
-              role="group"
-              aria-label="Move in the track playing"
-              data-testid="music-skips"
-            >
-              <SkipButtons layer="audio" shown={isShownPlaying ? skips : null} compact />
-            </div>
-            <span className="ml-auto flex items-center gap-1">
-              <OptionToggle playlist={shown} option="loop" />
-              <OptionToggle playlist={shown} option="shuffle" />
-            </span>
-          </div>
-          {pro && isShownPlaying && playing && <MusicEndsAt playlist={shown} playing={playing} />}
           <AudioDrop playlistId={shown.id}>
             <Tracks
               key={`${shown.id}-${pro ? 'pro' : 'simple'}`}
@@ -618,36 +500,6 @@ function AudioPlaylists({
   );
 }
 
-function OptionToggle({ playlist, option }: { playlist: MusicPlaylist; option: 'loop' | 'shuffle' }) {
-  const on = playlist[option];
-  return (
-    <IconButton
-      icon={option === 'loop' ? Repeat : Shuffle}
-      label={
-        option === 'loop'
-          ? on
-            ? 'Going round again at the end (press to stop at the end)'
-            : 'Stops at the end (press to go round again)'
-          : on
-            ? 'Shuffled (press to play in order, from the next Play)'
-            : 'In order (press to shuffle, from the next Play)'
-      }
-      size="sm"
-      aria-pressed={on}
-      data-testid={`music-${option}`}
-      className={on ? 'text-accent' : 'text-muted'}
-      onClick={() =>
-        void musicAction(() =>
-          window.drashti.music.setOptions(playlist.id, {
-            loop: option === 'loop' ? !on : playlist.loop,
-            shuffle: option === 'shuffle' ? !on : playlist.shuffle,
-          }),
-        )
-      }
-    />
-  );
-}
-
 function Tracks({
   platform,
   playlist,
@@ -659,6 +511,8 @@ function Tracks({
 }) {
   const pro = useMode((s) => s.mode === 'pro');
   const playing = useMusicPlaying();
+  const calm = useShowBesideMusic();
+  const sounds = playing !== null && playing.pausedAtMs === undefined && !calm;
   const listRef = useRef<HTMLOListElement>(null);
   const findRows = useMemo(
     () => playlist.tracks.map((track) => ({ key: track.id, words: `${track.name} ${track.fileName ?? ''}` })),
@@ -790,13 +644,13 @@ function Tracks({
                   takeOut(t.id);
                 }}
               >
-                {isPlaying ? (
-                  <Play size={12} aria-hidden="true" className="shrink-0 text-live-edge" />
-                ) : (
-                  <span className="w-3 shrink-0 text-right text-xs text-muted tabular-nums">{i + 1}</span>
-                )}
+                {/* Its number, or the bars while it is the one that plays; under the pointer what a press does. */}
+                <span className="music-place text-xs text-muted tabular-nums">
+                  {isPlaying ? <SoundBars moves={sounds} /> : <span>{i + 1}</span>}
+                  <Play size={12} aria-hidden="true" />
+                </span>
                 <Truncate text={t.name} className="min-w-0 flex-1" />
-                <span className="shrink-0 text-xs text-muted tabular-nums">
+                <span className="shrink-0 text-right text-xs text-muted tabular-nums">
                   {!t.playable ? (
                     <CannotPlay mediaId={t.mediaId} />
                   ) : t.durationMs ? (
@@ -903,30 +757,5 @@ function AddSoundsDialog({ playlistId }: { playlistId: string | null }) {
         </ul>
       )}
     </Dialog>
-  );
-}
-
-/** Ends at uses the run’s kept order, never a newly drawn shuffle. */
-function MusicEndsAt({
-  playlist,
-  playing,
-}: {
-  playlist: MusicPlaylist;
-  playing: NonNullable<ReturnType<typeof useMusicPlaying>>;
-}) {
-  const now = useNow(1000);
-  const left = musicLeftMs(playing, playlist, now);
-  if (playing.music?.loop)
-    return (
-      <p className="text-xs text-muted" data-testid="music-ends-at">
-        Goes round
-      </p>
-    );
-  if (left === null || left <= 0) return null;
-  const end = now + wallAhead() + left;
-  return (
-    <p className="text-xs text-muted" data-testid="music-ends-at" data-ends-at={Math.round(end)}>
-      Ends at {new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(end)}
-    </p>
   );
 }
