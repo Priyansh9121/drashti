@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { type StudioCloseReason, type StudioClosing, type StudioOpen } from '../../../shared/lower-thirds';
+import type { StudioCloseReason, StudioClosing, StudioOpen } from '../../../shared/lower-thirds';
 import { STUDIO_CLOSED_PRACTICE, STUDIO_KEPT_PRACTICE } from '../../../shared/lower-third-words';
 import { useNotice } from '../operator/actions';
 import { startPractice, usePractice } from '../practice/practice-store';
