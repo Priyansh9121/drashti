@@ -306,7 +306,6 @@ test('a bhajan’s slides, by somebody who opens no help: one word gold, two sli
     await app.evaluate(({ dialog }, filePath) => {
       dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath });
     }, pdf);
-    await ed.keyboard.press('Escape');
     await press(editor.getByTestId('quick-pdf'));
     await expect(editor.getByTestId('editor-note')).toContainText('Open that file to print it', {
       timeout: 30_000,

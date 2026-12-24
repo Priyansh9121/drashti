@@ -276,7 +276,10 @@ test('ten everyday jobs, for the first time', async () => {
     await ed.mouse.click(line.x + line.width - 2, line.y + line.height / 2);
     say(`   ${String(presses)}. a click at the end of the line`);
     await shot(ed, 'a click at the end of the line');
-    await type(ed, 'one word', ' changed');
+    presses += 1;
+    await ed.keyboard.type(' changed');
+    say(`   ${String(presses)}. types one word`);
+    await shot(ed, 'typed one word');
     await press(ed, 'Save and close', editor.getByTestId('save-slides'));
     await slideEditorClosed(app);
   });
