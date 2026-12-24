@@ -489,3 +489,26 @@ test('several rows with the live one among them, an audio playlist, a camera: as
     await app.close();
   }
 });
+
+test('a cut film’s right-click menu is whole in the window when its last choice has come in', async () => {
+  const { app, win } = await showUp({ width: 1280, height: 800 });
+  try {
+    const film = win
+      .getByTestId('playlist-items')
+      .getByTestId('playlist-item')
+      .filter({ hasText: 'clip.webm' });
+    await film.last().click({ button: 'right' });
+    const menu = win.getByRole('menu', { name: /clip\.webm/u });
+    // It comes in after the menu is there: the film's cut is read first.
+    await expect(menu.getByRole('menuitem', { name: 'Reset to original' })).toBeVisible();
+    await expect
+      .poll(
+        () => menu.evaluate((el) => innerHeight - el.getBoundingClientRect().bottom),
+        'room under the menu',
+      )
+      .toBeGreaterThanOrEqual(3);
+    await expect(menu.locator(':focus'), 'the keyboard is on one of its choices').toHaveCount(1);
+  } finally {
+    await app.close();
+  }
+});
