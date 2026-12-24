@@ -57,7 +57,7 @@ export function JumpBox() {
     <div
       role="status"
       data-testid="jump-box"
-      className="pointer-events-none fixed top-20 left-1/2 z-40 -translate-x-1/2 rounded-lg border border-line-strong bg-panel-2 px-4 py-2 text-sm shadow-overlay"
+      className="pointer-events-none fixed top-20 left-[anchor(--middle_center,50%)] z-40 -translate-x-1/2 rounded-lg border border-line-strong bg-panel-2 px-4 py-2 text-sm shadow-overlay"
     >
       {typed !== '' ? (
         <span className="flex items-center gap-2">

@@ -88,13 +88,15 @@ export function rememberPlace(el: HTMLElement): void {
       });
   }
   // A portal may have no landmark of its own (a help card, a menu). Keep its originating region through every
-  // control inside it, even when the last control and its predecessor both go away together.
-  if (places.length === 0) {
-    const from = trails.get(el) ?? (prior ? trails.get(prior) : undefined);
-    if (from) {
-      places.push(...from.places);
-      rows.push(...from.rows);
-    }
+  // control inside it, even when the last control and its predecessor both go away together. A dialog may go with what
+  // opened it (the mode switched under a question): after its own, the places of that.
+  const dialog = el.closest<HTMLElement>('[aria-modal="true"]');
+  const opener = dialog ? dialogOrigins.get(dialog) : places.length === 0 ? prior : null;
+  const from =
+    (places.length === 0 ? trails.get(el) : undefined) ?? (opener ? trails.get(opener) : undefined);
+  if (from) {
+    places.push(...from.places);
+    rows.push(...from.rows);
   }
   const testid = el.dataset['testid'] ?? null;
   trails.set(el, {
@@ -142,7 +144,7 @@ function nowhere(el: HTMLElement | null): boolean {
 /** One like `place` in the window now: the same kind of part with the same name, or the same landmark. */
 function likeIt(place: Place, top: Element | undefined): HTMLElement | null {
   const all =
-    place.label !== null
+    place.label !== null && place.tag !== 'MAIN'
       ? document.querySelectorAll<HTMLElement>(`${place.tag}[aria-label="${CSS.escape(place.label)}"]`)
       : ['HEADER', 'FOOTER', 'MAIN', 'ASIDE', 'NAV'].includes(place.tag)
         ? document.querySelectorAll<HTMLElement>(place.tag)

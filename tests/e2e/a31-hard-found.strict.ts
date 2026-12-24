@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { apart, Child, say, type Step } from './a31-hard-monkey';
-import { holdStill, letTimePass, openSection, type PageGlobals } from './helpers';
+import { chooseMenuItem, holdStill, letTimePass, openSection, type PageGlobals } from './helpers';
 
 /*
  * What a31-hard-monkey.strict.ts came upon, looked into and kept as tests of its own. Placeholder words only.
@@ -297,6 +297,70 @@ test('after a delete with the keyboard one more Enter deletes nothing, and the k
           `one more Enter deletes nothing (the keyboard was on: ${now})`,
         );
         expect(now, 'on the row, not on one of its keys').toMatch(/^LI /u);
+      });
+  } finally {
+    await child.close();
+  }
+});
+
+/** The question is asked again by the new mode's window; what opened it, and the first question, went with the old one. */
+test('a delete question open as the mode is switched leaves the keyboard in the window when it is answered', async () => {
+  test.setTimeout(180_000);
+  const child = await Child.start({ mode: 'pro', width: 1440, height: 900, colour: 's76' });
+  const { app, win } = child;
+  try {
+    const cancel = win.locator('[aria-modal="true"]').getByRole('button', { name: 'Cancel', exact: true });
+    for (const to of ['simple', 'pro'] as const)
+      for (const key of ['tree', 'open playlist'] as const)
+        await test.step(`${key}, to ${to}`, async () => {
+          const from = to === 'simple' ? 'pro' : 'simple';
+          const shown = (mode: string) =>
+            win.getByTestId(mode === 'pro' ? 'simple-mode-switch' : 'simple-leave').filter({ visible: true });
+          if (!(await shown(from).count())) await chooseMenuItem(app, 'switch-mode');
+          await expect(shown(from)).toHaveCount(1);
+          const name = key === 'tree' ? /^Delete playlist/u : /from the playlist/u;
+          const remove = win.getByTestId('row-delete').and(win.getByRole('button', { name })).first();
+          await remove.focus();
+          await win.keyboard.press('Enter');
+          await expect(cancel).toBeFocused();
+          await chooseMenuItem(app, 'switch-mode');
+          await expect(shown(to)).toHaveCount(1);
+          await expect(cancel).toBeFocused();
+          await win.keyboard.press('Space');
+          await expect(cancel).toHaveCount(0);
+          await expect
+            .poll(() => win.evaluate(() => document.activeElement?.tagName), 'the keyboard is in the window')
+            .not.toBe('BODY');
+        });
+  } finally {
+    await child.close();
+  }
+});
+
+/** At 1024 wide its card, in the window's middle, lay over the corner of LIVE's picture. */
+test('a row’s number being typed is shown over the playlist, never over LIVE or a show control', async () => {
+  test.setTimeout(180_000);
+  const child = await Child.start({ mode: 'pro', width: 1024, height: 645, colour: 's76' });
+  const { app, win } = child;
+  try {
+    for (const mode of ['pro', 'simple'] as const)
+      await test.step(mode, async () => {
+        if (mode === 'simple') {
+          await chooseMenuItem(app, 'switch-mode');
+          await expect(win.getByTestId('simple-leave').filter({ visible: true })).toHaveCount(1);
+        }
+        await win.keyboard.type('9999');
+        const card = win.getByTestId('jump-box');
+        await expect(card).toBeVisible();
+        const [box, middle] = [
+          await card.boundingBox(),
+          await win.getByTestId('column-middle').boundingBox(),
+        ];
+        if (!box || !middle) throw new Error('no card, or no playlist');
+        expect(box.x, 'from the playlist’s left').toBeGreaterThanOrEqual(middle.x);
+        expect(box.x + box.width, 'to its right').toBeLessThanOrEqual(middle.x + middle.width);
+        await win.keyboard.press('Escape');
+        await expect(card).toHaveCount(0);
       });
   } finally {
     await child.close();
