@@ -58,7 +58,7 @@ port.on('message', (event: { data: ToBackupWorker }) => {
   } else if (message.type === 'mend') {
     once(() => {
       // An earlier start's own, still going on after Drashti alone died, ends first: then there is nothing left to do.
-      const db = new Database(message.file, { fileMustExist: true, timeout: 30_000 });
+      const db = new Database(message.file, { fileMustExist: true, timeout: 120_000 });
       try {
         indexesAnew(db, mendLibrary);
       } finally {

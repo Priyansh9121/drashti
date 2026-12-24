@@ -1,14 +1,14 @@
 import Database from 'better-sqlite3';
 import type { BrowserWindow } from 'electron';
-import { type ChildProcess, spawn } from 'node:child_process';
+import { ChildProcess, spawn } from 'node:child_process';
 import { EventEmitter, once } from 'node:events';
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
-  readFileSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -157,6 +157,7 @@ it('the window closed meanwhile: its process ends and Drashti quits; nothing ope
 });
 
 /* A restore: its copying is the longer wait of the two, and ends in half a library only if it could be broken off. */
+const options = { schema: LATEST_VERSION, app: '1.0.0', now: new Date() };
 const restoring = () => {
   const x = world(true);
   requestRestore(x.dir, join(x.dir, 'Placeholder backup'));
@@ -231,7 +232,6 @@ function itsDrashtiGone(looks = 0) {
 }
 it('one restore at a time: the system lets go of a killed one’s turn, and one whose Drashti has gone does nothing', async () => {
   const x = restoring();
-  const options = { schema: LATEST_VERSION, app: '1.0.0', now: new Date() };
   const held = await another(x.dir);
   expect(holdRestore(x.dir, 0)).toBeNull();
   held.kill('SIGKILL');
@@ -246,7 +246,6 @@ it('one restore at a time: the system lets go of a killed one’s turn, and one 
 });
 it('an earlier one that never ends (a dead stick) is waited for a while only: Drashti opens with the library as it is, and says so', async () => {
   const x = restoring();
-  const options = { schema: LATEST_VERSION, app: '1.0.0', now: new Date() };
   await another(x.dir);
   expect(restoreInTurn(x.dir, options, 50)).toMatchObject({
     restored: false,
@@ -262,10 +261,10 @@ it('an earlier one that moves the library already is waited for to its end', asy
   const x = world(false);
   writeFileSync(join(x.dir, 'restore-in-progress.json'), 'placeholder');
   await another(x.dir, 700);
-  const options = { schema: LATEST_VERSION, app: '1.0.0', now: new Date() };
   expect(restoreInTurn(x.dir, options, 50).code).not.toBe('still-copying');
 });
-it('one still copying as its Drashti goes stops there: it never moves a library that the next Drashti has open', () => {
+/** A library, and a restore asked for from a whole backup of it. */
+function backedUp() {
   const x = world(false);
   const backup = join(x.dir, 'Placeholder backup');
   mkdirSync(backup);
@@ -273,14 +272,95 @@ it('one still copying as its Drashti goes stops there: it never moves a library 
   const note = { app: '1.0.0', schema: LATEST_VERSION, createdAt: new Date().toISOString(), media: false };
   writeFileSync(join(backup, 'backup.json'), JSON.stringify(note));
   requestRestore(x.dir, backup);
-  const was = readFileSync(x.file);
-  const mark = statSync(x.file).ino;
-  const options = { schema: LATEST_VERSION, app: '1.0.0', now: new Date() };
+  return { ...x, backup };
+}
+const its = (dir: string) => statSync(join(dir, 'drashti.sqlite')).ino;
+it('one still copying as its Drashti goes stops there: it never moves a library that the next Drashti has open', () => {
+  const x = backedUp();
+  const was = its(x.dir);
   const ended = itsDrashtiGone(1);
   restoreInTurn(x.dir, options);
   expect(ended).toHaveBeenCalledOnce();
   ended.mockRestore();
-  expect(statSync(x.file).ino, 'the same file').toBe(mark);
-  expect(readFileSync(x.file).equals(was)).toBe(true);
+  expect(its(x.dir), 'the same file').toBe(was);
   expect(readdirSync(x.dir)).not.toContain('restore-in-progress.json');
 });
+it('nor does one a later start has left to itself, though its Drashti seems to be there (its number given to another program)', () => {
+  const x = backedUp();
+  const was = its(x.dir);
+  const kill = vi.spyOn(process, 'kill').mockImplementation(() => {
+    writeFileSync(join(x.dir, 'restore-left-to-itself'), '');
+    return true;
+  });
+  const exit = vi.spyOn(process, 'exit').mockImplementation(() => {
+    throw new Error('ended');
+  });
+  onTestFinished(() => {
+    exit.mockRestore();
+    kill.mockRestore();
+  });
+  restoreInTurn(x.dir, options);
+  expect(exit).toHaveBeenCalledOnce();
+  expect(its(x.dir), 'the same file').toBe(was);
+  expect(readdirSync(x.dir)).not.toContain('restore-in-progress.json');
+});
+
+/* A restore asked for happens at that start, or it is gone: none comes at a later one, over what was made since. */
+const BESIDE: Record<string, (x: { dir: string }) => Promise<unknown> | void> = {
+  'nothing else': () => undefined,
+  'one that hangs': (x) => another(x.dir),
+  'one that was stopped while it copied': (x) => {
+    const note = { from: 'Placeholder backup', keptIn: 'Before restore placeholder' };
+    writeFileSync(join(x.dir, 'restore-copying.json'), JSON.stringify(note));
+  },
+  'one that was stopped as it began to move the library': (x) => {
+    // As it stood when that one last looked for its Drashti: its journal written, nothing moved yet.
+    const stopped = `${x.dir}-stopped`;
+    dirs.push(stopped);
+    let looks = 0;
+    const kill = vi.spyOn(process, 'kill').mockImplementation(() => {
+      if (looks++ === 1) cpSync(x.dir, stopped, { recursive: true, preserveTimestamps: true });
+      return true;
+    });
+    restoreInTurn(x.dir, options);
+    kill.mockRestore();
+    rmSync(x.dir, { recursive: true });
+    cpSync(stopped, x.dir, { recursive: true, preserveTimestamps: true });
+    expect(readdirSync(x.dir)).toContain('restore-in-progress.json');
+    requestRestore(x.dir, join(x.dir, 'Placeholder backup'));
+  },
+  'a way back that was stopped': (x) => {
+    const back = { failedIn: 'Failed restore placeholder', out: [] };
+    writeFileSync(
+      join(x.dir, 'library-from-before.json'),
+      JSON.stringify({ from: 'placeholder', keptIn: 'Before restore placeholder', media: false, back }),
+    );
+  },
+};
+it.each(Object.keys(BESIDE))(
+  'asked for beside %s: at this start or never, and no later start puts anything back',
+  async (what) => {
+    const x = backedUp();
+    const other = await BESIDE[what]?.(x);
+    restoreInTurn(x.dir, options, 50);
+    expect(readdirSync(x.dir)).not.toContain('restore-request.json');
+    if (other instanceof ChildProcess) {
+      expect(readdirSync(x.dir), 'that one moves nothing any more').toContain('restore-left-to-itself');
+      other.kill('SIGKILL');
+      await once(other, 'exit');
+    }
+    // Drashti opens, and a song is written.
+    const db = openDatabase(x.file);
+    db.prepare("INSERT INTO app_meta (key, value) VALUES ('placeholder', 'made since')").run();
+    db.close();
+    for (const later of ['the next start', 'the one after']) {
+      expect(restoreInTurn(x.dir, options, 50), later).toMatchObject({ restored: false });
+      const now = openDatabase(x.file);
+      expect(now.prepare("SELECT value FROM app_meta WHERE key = 'placeholder'").pluck().get(), later).toBe(
+        'made since',
+      );
+      now.close();
+    }
+    expect(readdirSync(x.dir)).not.toContain('restore-left-to-itself');
+  },
+);

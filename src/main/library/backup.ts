@@ -1200,6 +1200,8 @@ function copyLibraryIn(from: string, incoming: string, anyway: boolean): Pages {
  * would move the same library.
  */
 const RESTORE_TURN = 'restore-going-on.lock';
+/** Left by a start that waited in vain: the restore it leaves to itself moves nothing any more. */
+const RESTORE_LEFT = 'restore-left-to-itself';
 /** The turn to restore, waited for up to `ms`: how to let go of it, or null while another process has it. */
 export function holdRestore(userData: string, ms: number): (() => void) | null {
   let turn: Database.Database | undefined;
@@ -1237,9 +1239,21 @@ export function restoreInTurn(
   options: Parameters<typeof applyPendingRestore>[1],
   waitMs = 30_000,
 ): RestoreOutcome {
+  // Read once: a dead one's number may be another program's later (Windows), so it is not the only thing looked at.
+  const asked = process.ppid;
+  const left = join(userData, RESTORE_LEFT);
   let letGo = holdRestore(userData, waitMs);
-  if (!letGo && (existsSync(join(userData, RESTORE_JOURNAL)) || readFromBefore(userData)?.back))
-    letGo = holdRestore(userData, 0x7fffffff);
+  if (!letGo) {
+    // Said first, then looked: that one looks for this once its journal is written, so one of the two sees the other.
+    let said = true;
+    try {
+      writeFileSync(left, '');
+    } catch {
+      said = false;
+    }
+    if (!said || existsSync(join(userData, RESTORE_JOURNAL)) || readFromBefore(userData)?.back)
+      letGo = holdRestore(userData, 0x7fffffff);
+  }
   if (!letGo) {
     takeRequest(userData);
     return {
@@ -1249,15 +1263,22 @@ export function restoreInTurn(
         'The library was not restored: an earlier Drashti that stopped is still copying a backup in. The library is as it was. Restart the computer, then choose File › Restore Library… again.',
     };
   }
-  // Once the Drashti that asked has gone it ends as if killed: the next start finishes what it left, or says why not.
-  const askedStill = () => {
+  // Once the Drashti that asked has gone, or a later start has left this one to itself, it ends as if killed: the next
+  // start finishes what it left, or says why not.
+  const askedStill = (undo?: () => void) => {
     try {
-      process.kill(process.ppid, 0);
+      if (!existsSync(left)) {
+        process.kill(asked, 0);
+        return;
+      }
     } catch {
-      process.exit(1);
+      // Gone.
     }
+    undo?.();
+    process.exit(1);
   };
   try {
+    rmSync(left, { force: true });
     askedStill();
     return applyPendingRestore(userData, { ...options, askedStill });
   } finally {
@@ -1273,20 +1294,18 @@ export function restoreInTurn(
  */
 export function applyPendingRestore(
   userData: string,
-  options: { schema: number; app: string; now: Date; askedStill?: () => void },
+  options: { schema: number; app: string; now: Date; askedStill?: (undo?: () => void) => void },
 ): RestoreOutcome {
-  const back = stoppedRollBack(userData, options.now);
-  if (back) return back;
-  // A restore stopped while it put the backup in place goes first (gatekeeper27 L7). A request cannot be there with it
-  // (it is removed before anything is copied); if one ever is, it waits for the start after.
-  const stopped = stoppedRestore(userData);
+  // A way back, or a restore stopped while it put the backup in place, goes first (gatekeeper27 L7).
+  const stopped = stoppedRollBack(userData, options.now) ?? stoppedRestore(userData);
   const copying = stoppedCopying(userData);
-  const before = stopped ?? copying;
-  if (before) return before;
-  // Asked once: a problem below must not repeat at every start, nor a restore come back that was said not to be done.
+  // Asked once, for this start only, also beside one that goes first: a problem below must not repeat at every start, nor
+  // a restore come at some later one, over what was made since.
   const words = takeRequest(userData);
+  if (stopped) return stopped;
+  // One stopped while it copied is said, unless a restore was asked for since (restoreInTurn left that one to itself).
   // null as words: how one that could not be taken away was marked before.
-  if (words === null || words === 'null') return { restored: false, code: null, message: null };
+  if (words === null || words === 'null') return copying ?? { restored: false, code: null, message: null };
   let request: unknown;
   try {
     request = JSON.parse(words);
@@ -1422,8 +1441,11 @@ export function applyPendingRestore(
       incoming: { size: copied.size, mtimeMs: copied.mtimeMs },
       attempts: 0,
     };
-    options.askedStill?.();
     writeJournal(p.journal, journal);
+    // After it, before anything moves: a start that found no journal has left this one to itself by now.
+    options.askedStill?.(() => {
+      removeJournal(p);
+    });
   } catch (error) {
     cleanUp(p);
     try {
