@@ -137,11 +137,14 @@ export const newPlaylistEntries = (simple: boolean): MenuEntry[] => [
   ...(simple ? [] : [{ label: 'Repeat Slides', icon: Repeat2, onSelect: () => void createRepeatPlaylist() }]),
 ];
 
-/** The rows to show: everything not inside a shut folder, with how deep it is. */
-export function rowsOfTree(
-  tree: readonly PlaylistNode[],
-  closed: readonly string[],
-): { node: PlaylistNode; depth: number }[] {
+export interface TreeRow {
+  readonly node: PlaylistNode;
+  readonly depth: number;
+  /** For each folder it is in, the outermost first: whether more of that folder comes below it (ui/TreeLines.tsx). */
+  readonly lines: readonly boolean[];
+}
+/** The rows to show: everything not inside a shut folder, with how deep it is and what it hangs from. */
+export function rowsOfTree(tree: readonly PlaylistNode[], closed: readonly string[]): TreeRow[] {
   const depth = new Map<string, number>();
   const hidden = new Set<string>();
   const out: { node: PlaylistNode; depth: number }[] = [];
@@ -155,5 +158,14 @@ export function rowsOfTree(
     }
     out.push({ node, depth: d });
   }
-  return out;
+  // From the last row up: which folders have more below.
+  let more: boolean[] = [];
+  return out
+    .reverse()
+    .map(({ node, depth: d }) => {
+      const lines = Array.from({ length: d }, (_, level) => more[level] ?? false);
+      more = [...lines.slice(0, -1), ...(d > 0 ? [true] : [])];
+      return { node, depth: d, lines };
+    })
+    .reverse();
 }

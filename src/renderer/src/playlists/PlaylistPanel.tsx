@@ -33,6 +33,7 @@ import { Tooltip } from '../ui/Tooltip';
 import { TabPanel, Tabs } from '../ui/Tabs';
 import { Truncate } from '../ui/Truncate';
 import { captureRows30, playRows30 } from '../library/filter-motion30';
+import { TreeLines } from '../ui/TreeLines';
 import { TurningChevron } from '../ui/TurningChevron';
 import { RowDelete, RowRename } from '../ui/RowDelete';
 import { useExtras } from '../library/extras-store';
@@ -319,7 +320,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
           )}
         >
           <BoxOverlay box={box.box} as="li" />
-          {rows.slice(0, drawn).map(({ node, depth }) => {
+          {rows.slice(0, drawn).map(({ node, depth, lines }) => {
             const open = node.isFolder && !closed.includes(node.id);
             // 7 px and the row's 1 px edge: its icon 8 px in, on the headings' icon line (left audit A4).
             const indent = { paddingLeft: 7 + depth * 14 };
@@ -341,6 +342,8 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                 )}
               </span>
             );
+            // From the middle of its folder's own chevron.
+            const hangs = <TreeLines lines={lines} left={16} step={14} />;
             // The row's words: its name, its marks and its count.
             const words = (
               <>
@@ -382,10 +385,11 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
               return (
                 <li
                   key={node.id}
-                  className="flex min-h-8 items-center gap-1.5 border border-transparent text-sm"
+                  className="relative flex min-h-8 items-center gap-1.5 border border-transparent text-sm"
                   style={indent}
                   data-testid="playlist-rename-row"
                 >
+                  {hangs}
                   {chevron}
                   {icon}
                   <RenameField
@@ -426,6 +430,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                     : undefined
                 }
               >
+                {hangs}
                 {/* Its whole name to the keyboard where it ends in "…" (alpha.27, ui-top11's A pass, the lead's M1: the
                     owner's "show only ⋯" leaves the chosen row's name 44 px at 1024 × 645, "Sab…"). The pointer has its
                     name's title, and a screen reader its whole name: no row is wide enough for every name. */}

@@ -56,7 +56,8 @@ describe('the playlists’ column as a rail', () => {
     expect(inside).toContain('aria-label="Diwali, 1 row"');
     expect(inside).toContain('aria-current="true"');
     // The folder's own hang from it on its line.
-    expect(draw().match(/<li data-in="">/gu)).toHaveLength(2);
+    expect(draw().match(/class="tree-line"/gu)).toHaveLength(2);
+    expect(draw().match(/data-ends=""/gu)).toHaveLength(1);
     fixture.closed = ['f'];
     expect(tiles()).toHaveLength(2);
     expect(tiles()[1]).toContain('aria-expanded="false"');

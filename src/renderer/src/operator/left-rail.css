@@ -57,34 +57,6 @@
     justify-content: center;
     width: 100%;
   }
-  /* A folder's own hang from it on a thin line, each on a small dot. */
-  & li[data-in] {
-    &::before {
-      content: '';
-      position: absolute;
-      top: -4px;
-      bottom: 0;
-      left: 7px;
-      width: 1px;
-      background: var(--console-ln);
-    }
-    &::after {
-      content: '';
-      position: absolute;
-      top: calc(50% - 2px);
-      left: 5px;
-      width: 5px;
-      height: 5px;
-      border-radius: 50%;
-      background: var(--console-quiet-s1);
-    }
-    &:has(> [aria-current='true'])::after {
-      background: var(--console-ac);
-    }
-    &:not(:has(+ [data-in]))::before {
-      bottom: 50%;
-    }
-  }
 }
 
 .left-rail-line {
@@ -153,14 +125,18 @@
   }
 }
 
-/* The Wallpaper under it keeps its on and off, as its picture alone; what it shows is chosen with the column open. */
+/* The Wallpaper under it keeps its on and off, as its picture alone, as wide as a tile; what it shows is chosen with the
+   column open. One key now and no half of one: over the rules that join its two halves (styles/console-look30.css,
+   styles/buttons31.css). */
 .arrangement-grid[data-left-rail] .arrangement-wallpaper-row {
   grid-template-columns: minmax(0, 1fr);
+  padding-inline: 12px;
 
   & > .arrangement-wallpaper-main {
     justify-content: center;
     padding: 0;
-    border-radius: 10px;
+    border-radius: 10px !important;
+    clip-path: none !important;
     & > :is(.arrangement-wallpaper-words, kbd) {
       display: none;
     }

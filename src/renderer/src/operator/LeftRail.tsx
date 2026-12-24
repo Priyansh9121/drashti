@@ -24,6 +24,7 @@ import {
 } from '../ui/icons';
 import { isMenuKey, Menu, MenuButton, menuBelow, menuPlace, type MenuPlace } from '../ui/Menu';
 import { plural } from '../ui/text';
+import { TreeLines } from '../ui/TreeLines';
 import { openForDrag } from './left-fold';
 import { railLetters } from './rail-letters';
 
@@ -99,7 +100,7 @@ export function LeftRail({ foot }: { foot: ReactNode }) {
         />
       )}
       <ul data-testid="left-rail-playlists">
-        {rows.map(({ node, depth }) => {
+        {rows.map(({ node, depth }, i) => {
           const open = node.isFolder && !closed.includes(node.id);
           const count = node.isFolder ? (inside.get(node.id) ?? 0) : node.itemCount;
           const openMenu = (at: MenuPlace) => {
@@ -107,7 +108,9 @@ export function LeftRail({ foot }: { foot: ReactNode }) {
             setMenu({ at, node });
           };
           return (
-            <li key={node.id} data-in={depth > 0 ? '' : undefined}>
+            <li key={node.id}>
+              {/* However deep, on one line here: it is 60 px wide. */}
+              {depth > 0 && <TreeLines lines={[(rows[i + 1]?.depth ?? 0) > 0]} left={7} row={36} />}
               <button
                 type="button"
                 className="left-rail-tile"

@@ -1,7 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { settled } from './a11y';
 import { cardsShow, catchAt, letGo } from './a31-cards';
 import { closeLibrary, letTimePass, openLibrary, operatorReady, type PageGlobals } from './helpers';
+import { makeTestImage } from './test-media';
 import { launchMotionApp } from './ui29-operator-motion-native';
+import { sizeOperatorWindow } from './window-size';
 
 /*
  * The left column as the owner's film of 25 Dec has it (alpha.31): the light that goes with the mouse from row to row.
@@ -129,6 +135,29 @@ const keptPlaces = async (win: Page) => ({
 });
 const width = async (win: Page, id: string) => Math.round((await box(win, id)).width);
 const RAIL = 60;
+
+test('at every size of window no key of the show moves by a pixel as the playlists fold and open', async () => {
+  test.setTimeout(150_000);
+  const { app, win } = await start();
+  try {
+    for (const [width, height] of [
+      [1024, 645],
+      [1280, 720],
+      [1440, 900],
+      [1920, 1080],
+    ] as const) {
+      await sizeOperatorWindow(app, win, { width, height });
+      const kept = await keptPlaces(win);
+      for (const says of ['folded', 'open']) {
+        await win.getByTestId('left-fold').click();
+        await settled(win);
+        expect(await keptPlaces(win), `${says} at ${String(width)}`).toEqual(kept);
+      }
+    }
+  } finally {
+    await app.close();
+  }
+});
 
 test('the playlists fold to a rail and open again as one pane, the slides have the room at once, and no key of the show moves', async () => {
   test.setTimeout(150_000);
@@ -300,5 +329,57 @@ test('a menu begins as the key that opens it, in its colour, and its three dots 
     await expect.poll(turned).toMatch(/^(?:none|0deg)$/u);
   } finally {
     await app.close();
+  }
+});
+
+test('a folder opens as a page of its own in the panel and goes back the other way, with the keyboard; nothing of it stays', async () => {
+  test.setTimeout(180_000);
+  const work = mkdtempSync(join(tmpdir(), 'drashti-inner-'));
+  const top = join(work, 'Placeholder Sabha');
+  mkdirSync(join(top, 'Week 1', 'Pictures'), { recursive: true });
+  const { app, win } = await launchMotionApp({
+    DRASHTI_TEST_MOTION_AT_START: 'lively',
+    DRASHTI_TEST_SMART_SCAN_MS: '1000',
+    DRASHTI_TEST_SMART_SETTLE_MS: '500',
+  });
+  try {
+    for (const name of ['Opening.png', join('Week 1', 'First.png'), join('Week 1', 'Pictures', 'Deep.png')])
+      await makeTestImage(win, join(top, name), { color: '#14532d' });
+    await app.evaluate(({ dialog }, path) => {
+      dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
+    }, top);
+    await win.getByRole('button', { name: 'New playlist or folder', exact: true }).click();
+    await win.getByRole('menuitem', { name: 'Smart Playlist from a Folder…', exact: true }).click();
+    const panel = win.getByTestId('playlist-folders');
+    const folder = panel.getByTestId('playlist-folder');
+    await expect(folder).toHaveText(/Week 1/u, { timeout: 120_000 });
+    await letTimePass(win, 1000, 'the show is quiet');
+
+    const caught = catchAt(win, 60, '[data-testid="playlist-folders"]');
+    await folder.click();
+    expect(await caught).toBeGreaterThan(1);
+    // There and pressable from its first frame: only what is drawn on it is on its way, from the right.
+    const back = win.getByTestId('folder-up');
+    await expect(back).toHaveText('Back to Placeholder Sabha');
+    const inner = folder.filter({ hasText: 'Pictures' });
+    const place = await inner.boundingBox();
+    const drawn = await inner.locator(':scope > *').first().boundingBox();
+    expect(await win.locator('[data-leaving-host]').count(), 'the list it was in is going').toBe(1);
+    await letGo(win);
+    expect(await inner.boundingBox()).toEqual(place);
+    expect((await inner.locator(':scope > *').first().boundingBox())?.x).toBeLessThan(drawn?.x ?? 0);
+    await expect(win.locator('[data-leaving-host]')).toHaveCount(0);
+
+    // The keyboard goes with the pages, and nothing moves for it.
+    await back.focus();
+    await win.keyboard.press('Enter');
+    await expect(folder).toHaveText(/Week 1/u);
+    await expect(folder).toBeFocused();
+    expect(await win.locator('[data-leaving-host]').count(), 'by key it stands there at once').toBe(0);
+    await win.keyboard.press('Enter');
+    await expect(back).toBeFocused();
+  } finally {
+    await app.close();
+    rmSync(work, { recursive: true, force: true });
   }
 });
