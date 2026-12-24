@@ -14,7 +14,7 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field, TextInput } from '../ui/Field';
-import { Copy, Lock } from '../ui/icons';
+import { Check, Copy, Lock } from '../ui/icons';
 import { emptyOnceKept } from '../ui/kept-draft';
 import { Notice } from '../ui/Notice';
 import { useSavedSetting } from '../ui/saved-setting';
@@ -276,8 +276,11 @@ export function EventsOutForm({ view }: { view: EventsOutView }) {
             </p>
             <div className="mt-2 flex items-center gap-2">
               <SecretValue value={secret.value} />
+              {/* Done stands beside it: the room of its longer word is kept. */}
               <Button
                 size="sm"
+                icon={copied ? Check : Copy}
+                className="min-w-20"
                 data-testid="events-secret-copy"
                 successKey={copySuccess}
                 onClick={() => {
@@ -296,7 +299,6 @@ export function EventsOutForm({ view }: { view: EventsOutView }) {
                   );
                 }}
               >
-                <Copy size={14} aria-hidden="true" />
                 {copied ? 'Copied' : 'Copy'}
               </Button>
               <Button
