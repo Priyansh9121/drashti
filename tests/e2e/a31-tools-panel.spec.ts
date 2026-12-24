@@ -126,6 +126,29 @@ test('one card goes along the bar’s keys, over the middle alone, and a press d
   await expect(win.getByTestId('open-network')).not.toHaveAttribute('data-chosen');
 });
 
+test('the bar’s keys keep their words beside the switch for the time of day, which is a round key where both have no room', async () => {
+  await slidesOf(win, KIRTAN).first().click();
+  const bar = win.getByTestId('app-header');
+  for (const [width, day] of [
+    [1440, 'day-key'],
+    [1470, 'day-switch'],
+    [1920, 'day-switch'],
+  ] as const) {
+    await sizeOperatorWindow(app, win, { width, height: 900 });
+    await expect(bar.getByTestId(day), String(width)).toBeVisible();
+    await expect(bar, String(width)).toHaveAttribute('data-header-words-fit', '');
+    await expect(win.getByTestId('open-stream').getByText('Stream'), String(width)).toBeInViewport({
+      ratio: 1,
+    });
+    const [keys, switches] = [
+      await win.locator('[data-top-keys]').boundingBox(),
+      await bar.getByTestId(day).boundingBox(),
+    ];
+    if (!keys || !switches) throw new Error('not drawn');
+    expect(keys.x + keys.width, 'the light’s own tray ends before it').toBeLessThanOrEqual(switches.x);
+  }
+});
+
 test('the tools’ whole panel never covers the show, at any size, and has every tool in sight', async () => {
   for (const [width, height, joined] of [
     [1024, 645, false],

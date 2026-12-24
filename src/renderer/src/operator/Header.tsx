@@ -315,7 +315,7 @@ export function Header({
         {arranged && <TopCards keys={keys} platform={platform} />}
         <Divider />
         {/* The time of day (alpha.31): four colours in one pill of glass; a round key where the bar has no room for it. */}
-        {arranged && <HeaderDaySwitch wideFrom={toolPlacement === 'topbar' ? 1920 : 1440} />}
+        {arranged && <HeaderDaySwitch wideFrom={toolPlacement === 'topbar' ? 1920 : 1470} />}
         {/* Its tooltip names it, as it may show its icon alone (top-bar.ts). */}
         <ConsoleModeGroup mode="pro" toggle={toSimple}>
           <Tooltip
