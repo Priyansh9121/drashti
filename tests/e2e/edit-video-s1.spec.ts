@@ -106,6 +106,19 @@ test('Edit Video…: one private draft window, source-time jump, chosen library 
       await expect(field).toHaveValue(typed);
     }
     await expect(dialog.getByRole('slider', { name: 'Move left or right', exact: true })).toHaveValue('-12');
+    // While Export clip… is grey, its reason stands under it and is read with it.
+    await dialog.getByRole('button', { name: 'Export', exact: true }).click();
+    const out = dialog.getByRole('button', { name: 'Export clip…' });
+    await expect(out).toBeDisabled();
+    await expect(out).toHaveAccessibleDescription(/^Press Save first/u);
+    // Bass, Treble and Voice boost: a window of their own, over this one and back to it.
+    await dialog.getByRole('button', { name: 'Sound', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Sound and picture…' }).click();
+    const tones = win.getByTestId('sound-picture');
+    await expect(tones.getByLabel('Voice boost')).toBeVisible();
+    await tones.getByRole('button', { name: 'Done' }).click();
+    await expect(tones).toHaveCount(0);
+    await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Trim', exact: true }).click();
     await test
       .info()

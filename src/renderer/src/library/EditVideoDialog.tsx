@@ -28,7 +28,7 @@ import {
 } from '../../../shared/clip-parts';
 import { insetCard } from '../ui/cards';
 import { Button } from '../ui/Button';
-import { Camera, FlipAcross, FlipDown, Pause, Play, Plus, RotateCw, X } from '../ui/icons';
+import { Camera, FlipAcross, FlipDown, Pause, Play, Plus, RotateCw, SlidersHorizontal, X } from '../ui/icons';
 import { saveWaitEndsAt, saveWaitsFor } from '../../../shared/save-waits';
 import { useEngine } from '../engine/engine-store';
 import { useStream } from '../stream/stream-store';
@@ -39,6 +39,7 @@ import { pulsePressed31 } from '../motion/pulse31';
 import { refreshStill } from '../render/stills';
 import { addEditVideoToMenu, closeEditVideo, useEditVideo } from './edit-video';
 import { EditedPicture } from './EditedPicture';
+import { openSoundPicture } from './sound-picture';
 import { whileHeld } from '../ui/while-held';
 import { MoreAbout } from '../ui/MoreAbout';
 import { Checkbox } from '../ui/Toggle';
@@ -615,7 +616,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                 {(analysis?.state === 'failed' || (analysisReading.result && !analysisReading.result.ok)) && (
                   <Button onClick={analysisReading.retry}>Retry analysis</Button>
                 )}
-                <Field label="Trim timeline">
+                <Field label="Move along the video">
                   <Slider
                     min={0}
                     max={duration ?? 1}
@@ -856,8 +857,15 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                     }}
                   />
                   <p className="text-xs text-muted">
-                    Sound and picture… keeps its own Bass, Treble, Voice boost and delays.
+                    Bass, Treble, Voice boost and delays have a window of their own; they change the sound at
+                    once, without Save.
                   </p>
+                  <Button
+                    icon={SlidersHorizontal}
+                    onClick={() => openSoundPicture({ id: initial.mediaId, name, kind: 'video' })}
+                  >
+                    Sound and picture…
+                  </Button>
                 </>
               )}
               {section === 'Speed and fades' && (

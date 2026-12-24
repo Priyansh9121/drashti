@@ -563,7 +563,7 @@ A press says **Applied on Main**, **No change on Main**, or why Main refused it.
 
 ## 14. Preparing and editing videos
 
-In Pro Mode, right-click a ready local video in **Media** or a playlist and choose **Edit Video…** Its picture, silent and seen by you only, shows your changes at once as the screens will, but for the fades, speed and sound; **Hold to see the original** shows it as it was filmed. **Go to time** and the **Trim timeline** move along it. Choose start and end in **Trim**; its times belong to the original video. **Use this frame as library thumbnail** keeps the chosen frame on Save.
+In Pro Mode, right-click a ready local video in **Media** or a playlist and choose **Edit Video…** Its picture, silent and seen by you only, shows your changes at once as the screens will, but for the fades, speed and sound; **Hold to see the original** shows it as it was filmed. **Move along the video** and **Go to time** go to any place in it. Choose start and end in **Trim**; its times belong to the original video. **Use this frame as library thumbnail** keeps the chosen frame on Save.
 
 **Picture** holds crop, turn, flip, zoom, position, colour and blurred fill. **Frame shape** offers **Original shape** (following crop and turn), **16:9**, **4:3**, **Square (1:1)** and **Vertical (9:16)**. **Sound** chooses a track and steady noise reduction for a talk; **Speed and fades** holds speed and picture/sound fades. **Sound and picture…** remains separate: its tone, delays and Shape change how the file plays at once.
 
