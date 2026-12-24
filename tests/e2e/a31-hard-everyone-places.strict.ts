@@ -1,44 +1,37 @@
 import { expect, test, type CDPSession, type ElectronApplication, type Page } from '@playwright/test';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { APPROVED_COLOURS_30 } from '../../src/shared/appearance/approved-look30';
-import { everyThing, kitIn, ringSeen, told, wrongNames } from './a31-everyone';
-import { placesOf } from './a31-places';
+import { NAME_MAX } from '../../src/shared/media-removal';
+import { kitIn, ringLeast, ringSeen, thingOf, told, wrongNames } from './a31-everyone';
+import { faultsIn, inTheirPlace, ownWords, SCRIPTS, seenAs } from './a31-scripts';
 import {
   faintWords,
   hardlyNamed,
   kindsOn,
   outOfReach,
+  ringsAtOnce,
   statesOf,
   windowPicture,
+  wordKinds,
   wordsOnWords,
 } from './a31-seen';
+import { outFolder, showUp, Walk } from './a31-walk';
 import { problemsNow } from './fit-sweep';
-import {
-  letTimePass,
-  launchApp,
-  operatorPage,
-  operatorReady,
-  type PageGlobals,
-  setUpScreen,
-  slidesOf,
-} from './helpers';
-import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
+import { chooseMenuItem, type PageGlobals, windowShowing } from './helpers';
+import { type Decoded, decodePng } from './png-decode';
 import { sizeOperatorWindow } from './window-size';
 
 /*
- * Every place of Drashti (a31-places.ts) as every person sees it (alpha.31, the hard tests of 23 Dec 2026).
+ * Every place of Drashti (a31-walk.ts finds them) as every person sees it (alpha.31, the hard tests of 23 Dec 2026).
  *
- * "Every way of seeing": as it is, in the least window, the text at 200 % and 400 %, a contrast theme, more contrast, less transparency, and as a
- * person who does not tell red, green or blue apart, or tells no colour at all, sees it. Every word is read from the
- * picture, every control must be come to, nothing may be cut, the keyboard's place must show.
- *
- * "Every colour": all 55 colours, in every place: words, the keyboard's ring, a press seen, and a button that cannot be
- * pressed told apart.
- *   A31_WAYS=small,zoom2,...   A31_COLOURS=all | s76,s79   A31_PLACES=Pro,library   A31_SEED=7 (which colours, not all)
+ * "Every way of seeing": as it is, a contrast theme, more contrast, less transparency, and as a person who does not
+ * tell red, green or blue apart, or tells no colour at all, sees it: every word is read from the picture, and the
+ * keyboard's place must show. In the least window and with the text at 200 % and 400 %: every control must be come to,
+ * and nothing may be cut. What a screen reader is told; a person's own words in every script; and the 55 colours.
+ *   A31_WAYS=small,zoom2,...   A31_COLOURS=all | s76,s79   A31_SEED=7 (which colours, not all)   and a31-walk.ts's own
  */
-const OUT = process.env['A31_OUT'] ?? join('test-results', 'a31-places');
-const only = process.env['A31_PLACES']?.split(',');
+const OUT = outFolder('a31-places');
 const SEED = Number(process.env['A31_SEED'] ?? '7');
 
 interface Way {
@@ -77,30 +70,29 @@ function colours(): string[] {
   return [...all].sort(() => next() - 0.5).slice(0, 5);
 }
 
+/** The app's own call for a colour, and the window drawn in it. */
+async function chooseColour(id: string, simple: boolean): Promise<void> {
+  const ground = APPROVED_COLOURS_30.find((c) => c.id === id)?.t.bg;
+  if (!ground) throw new Error(`No colour ${id}.`);
+  await win.evaluate(
+    async ([id, simple]) => {
+      const d = (globalThis as PageGlobals).drashti;
+      if (simple) await d.app.setMode('pro');
+      const chosen = await d.appearance.choose(id);
+      if (!chosen.ok) throw new Error('not chosen');
+      if (simple) await d.app.setMode('simple');
+    },
+    [id, simple] as const,
+  );
+  const rgb = `rgb(${[1, 3, 5].map((i) => String(parseInt(ground.slice(i, i + 2), 16))).join(', ')})`;
+  await expect.poll(() => win.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(rgb);
+}
+
 let app: ElectronApplication;
 let win: Page;
 test.beforeAll(async () => {
-  test.setTimeout(240_000);
-  mkdirSync(OUT, { recursive: true });
-  ({ app } = await launchApp(
-    {
-      DRASHTI_WINDOWED_OUTPUTS: '1',
-      DRASHTI_TEST_FAKE_DEVICES: '1',
-      DRASHTI_TEST_NETWORK_LOCAL: '1',
-      DRASHTI_DIAGNOSTICS: '1',
-    },
-    undefined,
-    {},
-    ['--force-color-profile=srgb'],
-  ));
-  win = await operatorPage(app);
-  await operatorReady(win);
+  ({ app, win } = await showUp({ width: 1280, height: 800 }, { DRASHTI_DIAGNOSTICS: '1' }));
   await win.emulateMedia({ reducedMotion: 'reduce' });
-  await setUpScreen(win, 'Main Hall', 0);
-  await setUpPlaceholderShow(win, { video: true });
-  await sizeOperatorWindow(app, win, { width: 1280, height: 800 });
-  await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
-  await slidesOf(win, KIRTAN).nth(1).click();
 });
 test.afterAll(async () => {
   await app.close();
@@ -141,53 +133,39 @@ const zoomTo = (page: Page, factor: number) =>
     { url: page.url(), factor },
   );
 
-/** The keyboard's ring on one of each kind of control in sight. */
-let ringsRead = 0;
-/** Which controls were asked for their ring, and which of them it could not be read on: no fault says neither. */
-let ringsTold: string[] = [];
-async function rings(page: Page, root: string, known?: Set<string>): Promise<string[]> {
+/** The keyboard's ring on each kind of control these eyes have not met yet. */
+let ringsRead: string[] = [];
+async function rings(
+  page: Page,
+  cdp: CDPSession,
+  root: string,
+  met: Set<string>,
+  rest: Decoded,
+): Promise<string[]> {
+  const kinds = (await kindsOn(page, root)).filter((k) => !k.off && !met.has(k.kind));
+  if (kinds.length === 0) return [];
+  // In a contrast theme most things have a line round them already, and the ring is partly on it.
+  const contrast = await page.evaluate(() => matchMedia('(forced-colors: active)').matches);
+  const read = await ringsAtOnce(page, cdp, kinds, rest);
+  for (const k of kinds) met.add(k.kind);
   const out: string[] = [];
-  let [asked, read] = [0, 0];
-  // The place was opened with the mouse: the ring is for the keyboard, and shows from its first key on.
-  await page.keyboard.press((await page.locator('[role="menu"]').count()) > 0 ? 'ArrowDown' : 'Tab');
-  for (const kind of await kindsOn(page, root)) {
-    if (kind.off || known?.has(kind.kind)) continue;
-    known?.add(kind.kind);
-    asked += 1;
-    const thing = (await everyThing(page, root)).find(
-      (t) =>
-        kind.name.startsWith(`${t.testid} “`) ||
-        (t.testid === '' && kind.name.includes(`“${t.name.slice(0, 24)}”`)),
-    );
-    if (!thing) {
-      ringsTold.push(`not found  ${root}  ${kind.name}`);
-      continue;
-    }
-    let seen = await ringSeen(page, thing);
-    // In a contrast theme most things have a line round them already, and the ring is partly on it.
-    const enough = (await page.evaluate(() => matchMedia('(forced-colors: active)').matches)) ? 0.6 : 0.9;
-    if (seen && seen.share < enough) {
-      await letTimePass(page, 500, 'the ring is at rest');
-      seen = await ringSeen(page, thing);
-    }
-    ringsTold.push(
-      `${seen ? `${seen.share.toFixed(2)} at ${seen.best.toFixed(1)}` : 'NOT READ  '}  ${root}  ${kind.name}`,
-    );
-    if (seen) read += 1;
-    if (seen && seen.share < enough) {
-      const picture = `ring-${String(Math.floor(Date.now()))}.png`;
-      writeFileSync(join(OUT, picture), seen.picture);
-      out.push(
-        `the keyboard on ${kind.name} is hardly seen: ${seen.share.toFixed(2)} of a line round it (best ${seen.best.toFixed(1)}; ${picture})`,
-      );
-    }
+  for (let ring of read) {
+    const enough = contrast ? 0.6 : ringLeast(ring.name.split(' ')[0] ?? '');
+    // It had the keyboard already, or stands half out of its list's sight: the keyboard itself is put on it, and shown.
+    if (ring.share < enough) ring = { ...ring, ...(await ringSeen(page, await thingOf(page, ring.n))) };
+    const line = `${ring.share.toFixed(2)} at ${ring.best.toFixed(1)}  ${ring.name}`;
+    ringsRead.push(`${root}  ${line}`);
+    if (ring.share >= enough) continue;
+    const picture = `ring-${String(ringsRead.length)}.png`;
+    writeFileSync(join(OUT, picture), ring.picture);
+    out.push(`the keyboard on ${ring.name} is hardly seen: ${line} (${picture})`);
   }
-  ringsRead += read;
-  if (asked > 0 && read === 0)
-    out.push(`the keyboard's ring could be read on none of ${String(asked)} controls`);
+  if (read.length < kinds.length)
+    out.push(`${String(kinds.length - read.length)} of ${String(kinds.length)} rings could not be read`);
   return out;
 }
 
+/** Each window as small as it goes. */
 const leastSize = (page: Page) =>
   app.evaluate(({ BrowserWindow }, url) => {
     const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL() === url);
@@ -238,173 +216,198 @@ async function see(way: Way, page: Page, cdp: CDPSession, on: boolean): Promise<
         throw new Error(`The page does not know that it is ${asked}.`);
 }
 
-for (const way of ways)
-  test(`every place, ${way.name}`, async () => {
-    test.setTimeout(900_000);
-    const faults: string[] = [];
+/** A session of the browser's own tools with this page, for as long as `use` takes. */
+async function tools<T>(page: Page, use: (cdp: CDPSession) => Promise<T>): Promise<T> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('DOM.enable');
+  await cdp.send('CSS.enable');
+  return use(cdp).finally(() => cdp.detach().catch(() => undefined));
+}
+const kept = (name: string) => join(OUT, name.replace(/[^\p{L}\p{N}.]+/gu, '-').slice(0, 120));
+
+const eyes = ways.filter((way) => way.zoom === undefined && !way.small);
+if (eyes.length > 0)
+  test('every place, every way of seeing it', async () => {
+    const met = new Map(eyes.map((way) => [way.name, new Set<string>()]));
     let read = 0;
-    let seen = 0;
-    ringsRead = 0;
-    ringsTold = [];
-    const main = await win.context().newCDPSession(win);
-    for (const place of placesOf(app, win)) {
-      if (only && !only.includes(place.name)) continue;
-      const say = (lines: string[]) => faults.push(...lines.map((line) => `${place.name}: ${line}`));
-      try {
-        // Set before anything opens, as on that person's computer; a window of its own takes it as it opens.
-        await see(way, win, main, true);
-        const { page, root } = await place.go();
-        await still(page);
-        const cdp = page === win ? main : await page.context().newCDPSession(page);
-        if (page !== win) await see(way, page, cdp, true);
-        await still(page);
-        seen += 1;
-        // Another size changes no colour, and as the window finds its new place the words are not where they were read.
-        const sized = way.zoom !== undefined || way.small === true;
-        if (!sized) {
-          const { faint, words } = await faintWords(page, root);
+    const walk: Walk = new Walk(app, win, async ({ page, root, key }) => {
+      await still(page);
+      await tools(page, async (cdp) => {
+        for (const way of eyes) {
+          const say = (lines: string[]) => {
+            for (const line of lines) walk.bad(`${key}, ${way.name}`, line);
+          };
+          await see(way, page, cdp, true);
+          await still(page);
+          const shown = await windowPicture(page);
+          writeFileSync(kept(`${way.name} ${key}.png`), shown);
+          const { faint, words } = await faintWords(page, root, decodePng(shown));
           read += words;
           say(faint.map((f) => `too faint: ${f}`));
-        }
-        say(await wordsOnWords(page));
-        say((await hardlyNamed(page, root)).map((n) => `hardly any of its name: ${n}`));
-        writeFileSync(
-          join(OUT, `${way.name}-${place.name}.png`.replace(/[ ,]+/gu, '-')),
-          await windowPicture(page),
-        );
-        if (sized) {
-          say((await outOfReach(page, root)).map((o) => `cannot be come to: ${o}`));
-          // A window of its own has a least size, and at 200 % this one would be half of it: "small" looks at those.
-          if (root !== '#root' && (way.small || page === win))
-            say(
-              (await problemsNow(page.locator(root).last(), ['access-table']))
-                .filter(
-                  (p) =>
-                    page !== win ||
-                    // The window's three columns keep their least width and scroll, each its own way, and what they
-                    // hold may be taller than they are (a11y-display.spec.ts). A row lies under its own keys. Today's greeting
-                    // has tall letters in a box as high as they, not as its line: the pictures were looked at.
-                    !/^the window scrolls sideways|(tool-slot-[\w-]+|today|sabha-flow|library-sheet) is not whole|presentation-row and button row-delete|h2 “જય સ્વામિનારાયણ”.* lie over each other/u.test(
-                      p,
-                    ),
-                )
-                .map((p) => `does not fit: ${p}`),
-            );
-        } else say(await rings(page, root));
-        if (page !== win) {
+          say(await wordsOnWords(page));
+          say(await rings(page, cdp, root, met.get(way.name) ?? new Set(), decodePng(shown)));
           await see(way, page, cdp, false);
-          await cdp.detach();
         }
-      } catch (error) {
-        say([`could not be looked at: ${String(error).split('\n').slice(0, 2).join(' ')}`]);
-      }
-      await place.back().catch((error: unknown) => {
-        say([`does not close: ${String(error).split('\n')[0] ?? ''}`]);
       });
-      await see(way, win, main, false);
+      for (const line of await hardlyNamed(page, root)) walk.bad(key, `hardly any of its name: ${line}`);
+    });
+    try {
+      await walk.everywhere('ways', OUT);
+    } finally {
+      writeFileSync(join(OUT, 'rings.txt'), `${ringsRead.join('\n')}\n`);
+      console.log(`${String(read)} lines of words, ${String(ringsRead.length)} rings`);
     }
-    writeFileSync(join(OUT, `${way.name}.txt`.replace(/ /gu, '-')), `${faults.join('\n')}\n`);
-    writeFileSync(join(OUT, `${way.name}-rings.txt`.replace(/ /gu, '-')), `${ringsTold.join('\n')}\n`);
-    console.log(
-      `${way.name}: ${String(seen)} places, ${String(read)} lines of words, ${String(ringsRead)} rings, ${String(faults.length)} faults`,
-    );
-    expect(faults).toEqual([]);
-    expect(seen, 'places looked at').toBeGreaterThan(0);
+  });
+
+for (const way of ways.filter((way) => !eyes.includes(way)))
+  test(`every place, ${way.name}`, async () => {
+    // Set before anything opens, as on that person's computer; a window of its own takes it as it opens.
+    await tools(win, (cdp) => see(way, win, cdp, true));
+    const walk: Walk = new Walk(app, win, async ({ page, root, key }) => {
+      if (page !== win) await tools(page, (cdp) => see(way, page, cdp, true));
+      await still(page);
+      writeFileSync(kept(`${way.name} ${key}.png`), await windowPicture(page));
+      for (const line of await wordsOnWords(page)) walk.bad(key, line);
+      for (const line of await hardlyNamed(page, root)) walk.bad(key, `hardly any of its name: ${line}`);
+      for (const line of await outOfReach(page, root)) walk.bad(key, `cannot be come to: ${line}`);
+      // A window of its own has a least size, and at 200 % this one would be half of it: "small" looks at those.
+      if (root === '#root' || (!way.small && page !== win)) return;
+      for (const line of await problemsNow(page.locator(root).last(), ['access-table']))
+        // The window's three columns keep their least width and scroll, each its own way, and what they
+        // hold may be taller than they are (a11y-display.spec.ts). A row lies under its own keys. Today's greeting
+        // has tall letters in a box as high as they, not as its line: the pictures were looked at.
+        if (
+          page !== win ||
+          !/^the window scrolls sideways|(tool-slot-[\w-]+|today|sabha-flow|library-sheet) is not whole|presentation-row and button row-delete|h2 “જય સ્વામિનારાયણ”.* lie over each other/u.test(
+            line,
+          )
+        )
+          walk.bad(key, `does not fit: ${line}`);
+    });
+    await walk.everywhere(way.name, OUT).finally(() => tools(win, (cdp) => see(way, win, cdp, false)));
   });
 
 test('every place, what a screen reader is told of it', async () => {
-  test.setTimeout(600_000);
-  const faults: string[] = [];
-  for (const place of placesOf(app, win)) {
-    if (only && !only.includes(place.name)) continue;
-    const { page } = await place.go();
-    await still(page);
+  const walk: Walk = new Walk(app, win, async ({ page, key }) => {
     const lines = await told(page);
-    if (lines.length < 5)
-      faults.push(`${place.name}: a screen reader is told of ${String(lines.length)} things only`);
-    writeFileSync(
-      join(OUT, `told-${place.name.replace(/[ ,]+/gu, '-')}.txt`),
-      lines.map((t) => `${t.role} “${t.name}” ${t.states}`).join('\n'),
-    );
-    faults.push(...wrongNames(lines).map((line) => `${place.name}: ${line}`));
-    await place.back();
-  }
-  expect(faults).toEqual([]);
+    if (lines.length < 5) walk.bad(key, `a screen reader is told of ${String(lines.length)} things only`);
+    writeFileSync(kept(`told ${key}.txt`), lines.map((t) => `${t.role} “${t.name}” ${t.states}`).join('\n'));
+    for (const line of wrongNames(lines)) walk.bad(key, line);
+  });
+  await walk.everywhere('reader', OUT);
 });
 
-test('every place, in every colour', async () => {
-  const ids = colours();
-  test.setTimeout(300_000 + ids.length * 240_000);
-  console.log(`seed ${String(SEED)}: ${ids.join(' ')}`);
-  const faults: string[] = [];
-  const known = new Map(ids.map((id) => [id, new Set<string>()]));
-  const pressed = new Map(ids.map((id) => [id, new Set<string>()]));
-  let [read, looked, small] = [0, 0, 0];
-  ringsRead = 0;
-  for (const place of placesOf(app, win)) {
-    if (only && !only.includes(place.name)) continue;
-    try {
-      const { page, root } = await place.go();
-      const cdp = await page.context().newCDPSession(page);
-      await cdp.send('DOM.enable');
-      await cdp.send('CSS.enable');
-      const simple = place.name.startsWith('Simple');
-      for (const id of ids) {
-        const say = (line: string) => faults.push(`${place.name}, ${id}: ${line}`);
-        const ground = APPROVED_COLOURS_30.find((c) => c.id === id)?.t.bg;
-        if (!ground) throw new Error(`No colour ${id}.`);
-        await win.evaluate(
-          async ([id, simple]) => {
-            const d = (globalThis as PageGlobals).drashti;
-            if (simple) await d.app.setMode('pro');
-            const chosen = await d.appearance.choose(id);
-            if (!chosen.ok) throw new Error('not chosen');
-            if (simple) await d.app.setMode('simple');
-          },
-          [id, simple] as const,
-        );
-        const rgb = `rgb(${[1, 3, 5].map((i) => String(parseInt(ground.slice(i, i + 2), 16))).join(', ')})`;
-        await expect
-          .poll(() => win.evaluate(() => getComputedStyle(document.body).backgroundColor))
-          .toBe(rgb);
-        await still(page);
-        const { faint, words } = await faintWords(page, root);
-        for (const line of await wordsOnWords(page)) say(line);
-        read += words;
-        for (const f of faint) say(`too faint: ${f}`);
-        for (const line of await rings(page, root, known.get(id))) say(line);
-        for (const kind of await kindsOn(page, root)) {
-          const had = pressed.get(id);
-          if (kind.off || !had || had.has(kind.kind)) continue;
-          had.add(kind.kind);
-          const s = await statesOf(page, cdp, kind);
-          if (!s) {
-            small += 1;
-            continue;
-          }
-          looked += 1;
-          if (kind.button && s.press < 0.01)
-            say(`a press on ${kind.name} is not seen (${(s.press * 100).toFixed(1)} % of it changes)`);
-          if (kind.button && s.off < 0.05 && s.wordsOff > s.wordsOn * 0.8)
-            say(
-              `${kind.name} looks the same when it cannot be pressed (${(s.off * 100).toFixed(1)} % of it changes, its words ${s.wordsOn.toFixed(1)} and ${s.wordsOff.toFixed(1)})`,
-            );
-        }
-      }
-      await cdp.detach();
-    } catch (error) {
-      faults.push(
-        `${place.name}: could not be looked at: ${String(error).split('\n').slice(0, 2).join(' ')}`,
-      );
+test('every place, with a person’s own words in every script', async () => {
+  const known = new Set<string>();
+  let looked = 0;
+  const walk: Walk = new Walk(app, win, async ({ page, root, key }) => {
+    await still(page);
+    const { own, wrongWay } = await ownWords(page, root, known);
+    for (const field of wrongWay)
+      walk.bad(key, `words from right to left would be written the wrong way in ${field}`);
+    looked += own.length;
+    if (own.length === 0) return;
+    const fit = () => problemsNow(page.locator(root).last(), ['access-table']);
+    const before = await fit();
+    for (const [script, words] of [
+      ...Object.entries(SCRIPTS).map(([name, { words }]) => [name, words] as const),
+      ['One long word', 'Placeholder'.padEnd(NAME_MAX, 'word')] as const,
+    ]) {
+      await inTheirPlace(page, own, words);
+      for (const { n, name } of own)
+        for (const line of faultsIn(name, script, {
+          ...(await seenAs(page, `[data-a31-own="${n}"]`, words)),
+          // Cut with "…", rightly; whether it is cut well is asked of the whole place.
+          outside: [],
+        }))
+          walk.bad(key, line);
+      for (const line of (await fit()).filter((l) => !before.includes(l)))
+        walk.bad(key, `${script}: does not fit: ${line}`);
+      if (script === 'One long word') writeFileSync(kept(`long ${key}.png`), await windowPicture(page));
+      await inTheirPlace(page, own, null);
     }
-    await place.back().catch((error: unknown) => {
-      faults.push(`${place.name}: does not close: ${String(error).split('\n')[0] ?? ''}`);
+  });
+  await walk.everywhere('scripts', OUT);
+  expect(looked, 'words of a person’s own met').toBeGreaterThan(0);
+});
+
+/*
+ * Many colours to a turn: a place is looked at only for kinds of words and controls no earlier place had, for a kind is
+ * drawn from the colour alone. Each colour's picture at rest gives its words, and a few more its rings.
+ */
+test('the colours, many at once', async () => {
+  const ids = colours();
+  const met = { words: new Set<string>(), controls: new Map<string, Set<string>>() };
+  // Simple Mode's controls are looked at anew: the same button stands on another ground there.
+  const had = (id: string, simple: boolean) => {
+    const its = `${id} ${String(simple)}`;
+    const kinds = met.controls.get(its) ?? new Set<string>();
+    met.controls.set(its, kinds);
+    return kinds;
+  };
+  let read = 0;
+  const walk: Walk = new Walk(app, win, async ({ page, root, key, trail }) => {
+    // Simple Mode is left for each colour, and what is open over it goes: its own window is looked at, no more.
+    const simple = trail.startsWith('Simple');
+    if (simple && root !== '#root') return;
+    await still(page);
+    const newWords = (await wordKinds(page, root)).filter((k) => !met.words.has(k));
+    const first = had(ids[0] ?? '', simple);
+    const newControls = (await kindsOn(page, root)).some((k) => !k.off && !first.has(k.kind));
+    if (newWords.length === 0 && !newControls) return;
+    for (const k of newWords) met.words.add(k);
+    await tools(page, async (cdp) => {
+      for (const id of ids) {
+        await chooseColour(id, simple);
+        await still(page);
+        const rest = decodePng(await windowPicture(page));
+        const { faint, words } = await faintWords(page, root, rest);
+        read += words;
+        for (const f of faint) walk.bad(`${key}, ${id}`, `too faint: ${f}`);
+        for (const line of await rings(page, cdp, root, had(id, simple), rest))
+          walk.bad(`${key}, ${id}`, line);
+      }
     });
+  });
+  try {
+    await walk.everywhere(`colours ${ids.join(' ')}`, OUT);
+  } finally {
+    writeFileSync(join(OUT, 'rings.txt'), `${ringsRead.join('\n')}\n`);
+    console.log(
+      `${String(ids.length)} colours, ${String(read)} lines of words, ${String(ringsRead.length)} rings`,
+    );
   }
-  writeFileSync(join(OUT, 'colours.txt'), `${faults.join('\n')}\n`);
-  console.log(
-    `${String(ids.length)} colours, ${String(read)} lines of words, ${String(looked)} kinds of control (${String(small)} could not be read), ${String(ringsRead)} rings, ${String(faults.length)} faults`,
-  );
+  expect(Math.min(read, ringsRead.length), 'words and rings read').toBeGreaterThan(ids.length * 20);
+});
+
+/*
+ * One room, for a kind is drawn from the colour alone: Pro Mode, or with A31_ROOM=parts the list of the interface's parts,
+ * which has every button in each size, and switched off.
+ */
+test('a button pressed, lit and switched off, in every colour', async () => {
+  const ids = colours();
+  test.setTimeout(900_000);
+  const parts = process.env['A31_ROOM'] === 'parts';
+  if (parts) await chooseMenuItem(app, 'component-gallery');
+  const page = parts ? await windowShowing(app, (p) => p.url().includes('gallery.html'), 'the parts') : win;
+  await still(page);
+  const faults: string[] = [];
+  const read: string[] = [];
+  for (const id of ids) {
+    await chooseColour(id, false);
+    await still(page);
+    for (const kind of (await kindsOn(page, '#root')).filter((k) => k.button)) {
+      const { missed, ...seen } = await statesOf(page, kind);
+      if (missed) faults.push(`${id}: ${kind.name} was not pressed: ${missed}`);
+      for (const [state, share] of Object.entries(seen) as [string, number][]) {
+        read.push(`${id} ${state} ${(share * 100).toFixed(1)}  ${kind.name}`);
+        if (share < 0.03)
+          faults.push(`${id}: ${kind.name} looks the same ${state} or not (${(share * 100).toFixed(1)} %)`);
+      }
+    }
+    writeFileSync(join(OUT, 'states.txt'), `${read.join('\n')}\n\n${faults.join('\n')}\n`);
+    console.log(`${id}: ${String(read.length)} looks, ${String(faults.length)} faults`);
+  }
   expect(faults).toEqual([]);
-  expect(looked, 'controls looked at').toBeGreaterThan(small);
+  expect(read.length, 'looks read').toBeGreaterThan(ids.length * 10);
 });

@@ -27,6 +27,7 @@ import {
   WHERE_NAMES,
 } from '../../../../shared/lower-thirds';
 import { mediaUrl } from '../../../../shared/media';
+import { systemPrefersReducedMotion } from '../../motion/policy';
 import { useReviewedEnvironment } from '../../render/lower-third-29-environment';
 import { Button } from '../../ui/Button';
 import { cx } from '../../ui/cx';
@@ -57,7 +58,7 @@ export function WordsTab() {
             value={draft.lines[i] ?? ''}
             maxLength={LOWER_THIRD_LINE_MAX}
             data-testid="lower-third-line"
-            placeholder={i === 0 ? 'Placeholder name' : ''}
+            placeholder={i === 0 ? 'For example the speaker’s name' : ''}
             onChange={(e) => {
               const lines = [...draft.lines];
               lines[i] = e.target.value;
@@ -259,7 +260,7 @@ function LogoField() {
   };
   return (
     <div className="flex flex-col gap-1" data-testid="lower-third-logo">
-      <span className="text-xs font-medium text-muted" id="lower-third-logo-label">
+      <span className="d-label" id="lower-third-logo-label">
         Logo
       </span>
       <div role="group" aria-labelledby="lower-third-logo-label" className="flex items-center gap-2">
@@ -410,7 +411,7 @@ function previewFacts() {
   return {
     motion: root?.['interfaceMotion'] ?? 'calm',
     chip: root?.['chip'],
-    reduced: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
+    reduced: systemPrefersReducedMotion(),
   };
 }
 
@@ -472,7 +473,7 @@ export function AnimationTab() {
         />
       </div>
       <section aria-label="Comes in" className="space-y-1.5">
-        <p className="text-xs font-medium text-muted">
+        <p className="d-label">
           Comes in:{' '}
           <span data-testid="lower-third-animation-chosen" className="text-fg">
             {studioAnimationName(draft.animation)}
@@ -501,7 +502,7 @@ export function AnimationTab() {
         />
       </section>
       <section aria-label="Goes out" className="space-y-1.5">
-        <p className="text-xs font-medium text-muted">
+        <p className="d-label">
           Goes out:{' '}
           <span data-testid="lower-third-out-chosen" className="text-fg">
             {draft.outAnimation ? outName(draft.outAnimation) : asCameIn}
@@ -525,7 +526,7 @@ export function AnimationTab() {
         />
       </section>
       <section aria-label="Designs with their own way in and out" className="space-y-1.5">
-        <p className="text-xs font-medium text-muted">
+        <p className="d-label">
           Designs with their own way in, while up and out (Pro and Max):{' '}
           <span data-testid="lower-third-designs-count" className="text-fg">
             {String(own.length)}
@@ -555,8 +556,7 @@ export function BackgroundTab() {
   return (
     <div className="space-y-3">
       <p className="text-xs text-muted">
-        Calm ones first, then livelier ones. Each moves while the lower third is up, in the band’s colour, the
-        second colour (Style) and white.
+        Calm ones first, then livelier ones. Each moves while the lower third is up.
       </p>
       <Choices
         label="Moving behind the words"
@@ -600,7 +600,7 @@ export function TimingTab() {
       {seconds !== undefined && (
         <Field
           label="Seconds"
-          hint={`It goes by itself, playing its out, this long after it went up: ${String(LOWER_THIRD_SECONDS.min)} to ${String(LOWER_THIRD_SECONDS.max)} seconds.`}
+          hint={`It goes by itself after this long: ${String(LOWER_THIRD_SECONDS.min)} to ${String(LOWER_THIRD_SECONDS.max)} seconds.`}
         >
           <NumberInput
             min={LOWER_THIRD_SECONDS.min}

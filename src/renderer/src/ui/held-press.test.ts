@@ -51,6 +51,31 @@ it('Space let go while the mouse holds a button does not press it too, and does 
   expect(letGo()).toBe(true);
   remove();
 });
+it('leaves an input method the keys of the word it is making, and the page every other key', () => {
+  const target = new EventTarget();
+  const remove = installHeldPress(target as unknown as Window);
+  const heard: string[] = [];
+  target.addEventListener('keydown', (event) => heard.push((event as KeyboardEvent).key));
+  /** Whether the page hears the key; the field always may. */
+  const hears = (key: string, more: Record<string, unknown>) => {
+    const event = Object.assign(new Event('keydown', { cancelable: true }), { key, ...more });
+    heard.length = 0;
+    target.dispatchEvent(event);
+    // A search field empties itself at an Escape, whose word is dropped by the input method alone.
+    expect(event.defaultPrevented, key).toBe(key === 'Escape' && Object.keys(more).length > 0);
+    return heard.includes(key);
+  };
+  for (const making of [{ isComposing: true }, { keyCode: 229 }]) {
+    for (const key of ['Enter', 'Escape', ' ', 'ArrowRight', 'k'])
+      expect(hears(key, making), key).toBe(false);
+    expect(hears('F1', making)).toBe(true);
+    expect(hears('1', { ...making, metaKey: true })).toBe(true);
+    expect(hears('2', { ...making, ctrlKey: true })).toBe(true);
+  }
+  // The next press, with the word made.
+  for (const key of ['Enter', 'Escape', ' ', 'ArrowRight', 'k']) expect(hears(key, {}), key).toBe(true);
+  remove();
+});
 it('is there in every window with a button that changes the screens', () => {
   const pages = import.meta.glob<string>(
     [
@@ -58,11 +83,12 @@ it('is there in every window with a button that changes the screens', () => {
       '../pip/main.tsx',
       '../tools/main.tsx',
       '../lower-thirds/studio/main.tsx',
+      '../editor/window/main.tsx',
       '../web/remote/main.tsx',
     ],
     { query: '?raw', import: 'default', eager: true },
   );
-  expect(Object.keys(pages)).toHaveLength(5);
+  expect(Object.keys(pages)).toHaveLength(6);
   for (const [page, source] of Object.entries(pages))
     expect(source, page).toContain('\ninstallHeldPress(window);');
 });

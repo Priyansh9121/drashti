@@ -17,7 +17,7 @@ import {
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
 /*
- * Screens that set themselves (Session 55, Part 1; Priyansh, 29 Oct 2026: "A display I plug in has to be set up by
+ * Screens that set themselves (Session 55, Part 1; the owner, 29 Oct 2026: "A display I plug in has to be set up by
  * hand, and I get stuck in a loop. Then a test slide in its languages comes up."). A display plugged in is used at
  * once, with no Set Up Screens, no question and no click: the first that is not the controls' shows the audience
  * picture, the next the stage, and one line says so, with Change… (Screens, at that display, its job in one click).

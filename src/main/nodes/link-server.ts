@@ -426,10 +426,10 @@ export class LinkServer {
       this.host.resync();
       return;
     }
-    if (result !== 'applied') return;
+    if (result !== 'applied' && result !== 'word') return;
     const text = JSON.stringify({ type: 'engine', message } satisfies ToNode);
     for (const c of this.clients) if (c.node) this.sendText(c, text);
-    this.clockAnswers.engineSaid();
+    this.clockAnswers.engineSaid(message);
   }
 
   setScreens(nodeId: string, screens: NodeScreen[]): void {
@@ -845,7 +845,12 @@ export class LinkServer {
           const { t0 } = message;
           this.clockAnswers.ask(() => {
             const { clockSet } = this.mirror;
-            this.send(client, { type: 'clock', t0, server: Date.now(), ...(clockSet && { clockSet }) });
+            this.send(client, {
+              type: 'clock',
+              t0,
+              server: this.clockAnswers.now(),
+              ...(clockSet && { clockSet }),
+            });
           });
         }
         return;
@@ -914,7 +919,7 @@ export class LinkServer {
         version: ENGINE_STATE_VERSION,
         rev: this.mirror.rev,
         state,
-        sentAt: Date.now(),
+        sentAt: this.clockAnswers.now(),
         session: this.mirror.session ?? this.options.session,
         ...(this.mirror.clockSet && { clockSet: this.mirror.clockSet }),
       },

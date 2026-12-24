@@ -4,6 +4,7 @@ import { LiveHealth } from './system/live-health';
 import { parseLiveHealthReport } from '../shared/live-health-report';
 import { pageOf } from '../shared/bridge-page';
 import { OperatorToolWindows } from './windows/operator-tool-windows';
+import { OwnWindowWords } from './windows/own-window-words';
 import { handleToolWindowsClose } from './windows/tool-windows-close';
 import { isToolWindowKind } from '../shared/tool-windows';
 import { droppedPdf } from './sabha-flow/dropped-pdf';
@@ -24,7 +25,7 @@ import { videoEditTimes } from '../shared/video-edit-time';
 import { soundForEditedVideo } from '../shared/video-edit-sound';
 import { type PlaybackSettings, playbackSettingsSchema, toneOf } from '../shared/playback-settings';
 import { shapeOverride } from '../shared/video-shape';
-import { fileProblem } from './plain-errors';
+import { driveFull, fileProblem, isFull } from './plain-errors';
 import { importM3u, M3uError, writeM3u, type M3uExportRow } from './playlists/m3u';
 import { playlistPlayOptionsSchema } from '../shared/playlist-playback';
 import type { M3uResult, M3uNotTaken } from '../shared/m3u';
@@ -64,7 +65,7 @@ import {
 import { release as osRelease, tmpdir } from 'node:os';
 import { type ELDHistogram, monitorEventLoopDelay, PerformanceObserver } from 'node:perf_hooks';
 import { basename, dirname, isAbsolute, join } from 'node:path';
-import type { AppInfo } from '../shared/app-info';
+import type { AppInfo, TaskProgress } from '../shared/app-info';
 
 import { formatBytes, formatClock } from '../shared/format';
 import type { ImportOptions, ImportResult } from '../shared/import';
@@ -104,7 +105,7 @@ import { NO_STAGE_SCREEN, type ScreenSwitch, stageDevicesPaired, switchFor } fro
 import type { MessageResult } from '../shared/messages';
 import { keptTemplateSchema, messageTemplateSchema } from '../shared/messages';
 import type { TimerResult } from '../shared/timers';
-import { timerFieldsSchema } from '../shared/timers';
+import { keptTimerSchema, timerFieldsSchema } from '../shared/timers';
 import { startCountdownFields, startTimeGone } from '../shared/audience-timer';
 import { START_COUNTDOWN_NAME, startTimeSchema } from '../shared/timer-look';
 import type { RecoveryNotice } from '../shared/recovery';
@@ -121,10 +122,10 @@ import type { SimplePhoneScope } from './simple-mode-phones';
 import { groupLookIn, type Movement, NO_LOOK } from '../shared/looks';
 import { hallPicture, type StageLayout } from '../shared/stage-layouts';
 import { DEFAULT_THEME } from '../shared/themes';
-import { CLOCK_LOOK_MS, ClockSteps } from './engine/clock-step';
+import { CLOCK_LOOK_MS, CLOCK_WORD_MS, ClockSteps } from './engine/clock-step';
 import type { SlideSource } from './engine/slide-source';
 import type { Db } from './db/database';
-import { LATEST_VERSION, leaveCopyingToImports, LIBRARY_BUSY_TIMEOUT_MS, openDatabase } from './db/database';
+import { LATEST_VERSION, leaveCopyingToImports, openDatabase } from './db/database';
 import { ImportRepo } from './db/imports';
 import { carryInputName } from './db/input-renames';
 import { whenInputRenamed } from './video-inputs/input-renamed';
@@ -221,6 +222,7 @@ import {
   refusalFor,
   refusedLater,
   sayUnsaved,
+  giveWayFor,
   setGiveWay,
   tellRequests,
 } from './ipc/handle';
@@ -228,7 +230,7 @@ import { readOrDefault } from './ipc/read-or-default';
 import { MainWatch, PerfProfile, watchedMedia } from './perf-watch';
 import { LockWatch } from './perf-lock';
 import { isPerfScenario, scenarioFor } from './perf-scenarios';
-import { LaterWrites } from './db/later-writes';
+import { isBusy, LaterWrites } from './db/later-writes';
 import { SoundRepo } from './db/sound';
 import { SoundLevelsKeeper } from './sound/levels';
 import { SoundPass } from './sound/sound-pass';
@@ -245,6 +247,7 @@ import {
   journalsWritable,
   libraryEmptied,
   libraryProblem,
+  otherDrive,
   unsavedWords,
 } from './library-problem';
 import { ChangedPresentations, wroteNames } from './library-changes';
@@ -355,11 +358,14 @@ import {
   backupLibrary,
   LIBRARY_FILE,
   requestRestore,
+  type RestoreOutcome,
   restoreNotShown,
   restoreSettled,
   rollBackRestore,
   sameDisk,
+  withdrawRestore,
 } from './library/backup';
+import { openInOrder } from './library/in-order';
 import { mendLibrary } from './library/pages';
 import { keepAccessAfterRestore } from './library/restore-access';
 import type { BackupUi } from './library/backup-ui';
@@ -380,6 +386,7 @@ import { registerArrangementIpc } from './library/arrangement-ipc';
 import { runRelaunchSelfTest } from './relaunch-selftest';
 import { createdGroupId, runWatchdogSelfTest, type SelfTestResult } from './selftest';
 import {
+  ACCESS_LIST_EDITS,
   SIMPLE_MODE_BOUNDED,
   SIMPLE_MODE_LOCKED,
   type SimpleScope,
@@ -388,7 +395,7 @@ import {
   simpleModeRefusals,
 } from './simple-mode';
 import { applyPriority, describePriorities, describePriority, readPriority, writePriority } from './priority';
-import { whenFree, writeLockFree } from './db/write-lock';
+import { LibraryTurns, writeLockFree } from './db/write-lock';
 import { writeOldLibrary } from './old-library-selftest';
 import {
   createOutputWindow,
@@ -624,6 +631,7 @@ import { phoneNames, PhoneTlsStore } from './network/phone-tls';
 import { previewSource } from './network/preview-source';
 import { sharedSoundFile } from './network/shared-sound';
 import { devServerUrl, pagesSkipWarmUp, rendererDir } from './windows/renderer';
+import { bringForward } from './windows/quit-question';
 import { pageAlive, sendToPage } from './windows/send';
 import { quietTests, startQuietTests } from './windows/quiet';
 import { readRole, startingRole, writeRole } from './role';
@@ -643,6 +651,7 @@ import { hostname } from 'node:os';
 import { cutText } from '../shared/text';
 import { mainClockStyle } from './clock-style';
 import { STOPPED_REFUSAL } from '../shared/access';
+import { createOpeningWindow } from './access/access-ipc';
 import { askThisComputer, type BehindTheLock, prepareTheLock } from './access/behind-the-lock';
 import { followAccess, showCounter, streamCounter } from './access/effects';
 import { accessState, isLetIn, onAccessChange, simpleAccess } from './access/gate';
@@ -668,12 +677,30 @@ const userDataOverride = sw('DRASHTI_USER_DATA_DIR');
 const homeData = app.getPath('userData');
 if (userDataOverride) app.setPath('userData', userDataOverride);
 else if (perfTest) app.setPath('userData', mkdtempSync(join(tmpdir(), 'drashti-perf-')));
+/** Said before anything is written, and Drashti goes (as launch-guard: safe before ready). */
+const cannotStart = (why: string): void => {
+  dialog.showErrorBox('Drashti could not start', `${why}\n\nFolder: ${app.getPath('userData')}`);
+  app.exit(0);
+};
+// Before the log and everything else that is written there: with that drive away its folder cannot even be made, and
+// the start would end in the system's own words for a fault in the program.
+const libraryDrive = otherDrive(app.getPath('userData'));
+if (libraryDrive?.connected === false)
+  cannotStart('The drive with your library is not connected. Connect it, then open Drashti again.');
 // Tests only (never a packaged Drashti): every line into the test's own folder as well, kept when it fails (alpha.21).
 const testLogCopy = packaged() ? undefined : sw('DRASHTI_TEST_LOG_COPY');
 // The log goes to a rotating file in the data folder too (see log.ts), from the start, written in the background
 // (B016): a busy disk never holds up the main process, which carries every slide change and lower third. The
 // end-to-end tests read it as Drashti runs (each keeping a copy of it), so theirs is written at once.
-startLogFile(join(app.getPath('userData'), 'logs'), { background: testLogCopy === undefined });
+try {
+  startLogFile(join(app.getPath('userData'), 'logs'), { background: testLogCopy === undefined });
+} catch {
+  // Its folder cannot be made: nothing else can be written there either.
+  cannotStart(
+    folderRefusal(app.getPath('userData')) ??
+      'Drashti cannot write in its folder. Ask the person who looks after this computer.',
+  );
+}
 // This install's own id (alpha.21, logs for 100+ installs (b)), kept in the data folder; each new log file names it,
 // with the version, the system and this computer, at its head.
 const install = installId(app.getPath('userData'));
@@ -762,6 +789,8 @@ stops.addLast('children let go', () => {
 let lastDeadline: QuitDeadline | null = null;
 /** Ends the watch over a quit's first part, while its windows close (watchQuit, quit-deadline.ts). */
 let unwatchQuit: () => void = () => undefined;
+/** A restart asked for: what it does once nothing can refuse its quit any more, or once that was refused. */
+let restarting: { sure: () => void; refused: () => void } | null = null;
 /** Exit at once (self-tests, restarting as Main): everything still stops, in order, first. */
 const exitNow = (code: number) => {
   quitting = true;
@@ -1504,6 +1533,11 @@ let libraryUpgraded = false;
 
 /** What the opening of the library has to tell the operator, in the start notice. */
 let libraryNote: string | null = null;
+/** A process of its own tried to put the library in order at this start and could not (library/in-order.ts). */
+let mendTried = false;
+const noRoomToMend = () => {
+  libraryNote = `The library needs mending. ${driveFull('then start Drashti again')}`;
+};
 
 /** Open the library; `cleanRun` is the run before this start that quit on purpose, which an upgrade notes. */
 function openLibrary(cleanRun: string | null): { db: Db } | { error: unknown } {
@@ -1522,16 +1556,14 @@ function openLibrary(cleanRun: string | null): { db: Db } | { error: unknown } {
     });
     try {
       try {
-        if (indexesAnew(opened, mendLibrary))
+        if (!mendTried && indexesAnew(opened, mendLibrary))
           log.info('The library’s indexes were built again, as the last backup or restore asked');
       } catch (error) {
         log.warn(
           'The library’s indexes could not be built again; the next backup looks at them once more',
           error,
         );
-        if (error instanceof Error && 'code' in error && error.code === 'SQLITE_FULL')
-          libraryNote =
-            'The library needs mending, and there was no room for it: free some space on this computer’s drive, then start Drashti again.';
+        if (isFull(error)) noRoomToMend();
       }
       // The placeholder presentations an earlier Drashti put in every new library go at this Drashti's first start,
       // each only when unchanged and in no playlist (Session 50, library/placeholders.ts), before anything is
@@ -1572,13 +1604,18 @@ function cannotOpenLibrary(error: unknown, before = ''): void {
 }
 
 /** Carry out a restore asked for before the restart, if there is one (ids and counts only in the log). */
-function pendingRestore(): ReturnType<typeof applyPendingRestore> {
+/** The small window that says what is done to the library before Drashti opens (library/in-order.ts). */
+let openingWindow: BrowserWindow | null = null;
+/** What came of it `beforehand`, in a process of its own (library/in-order.ts); without that, done here. */
+function pendingRestore(beforehand?: () => RestoreOutcome): RestoreOutcome {
   try {
-    const outcome = applyPendingRestore(app.getPath('userData'), {
-      schema: LATEST_VERSION,
-      app: app.getVersion(),
-      now: new Date(),
-    });
+    const outcome =
+      beforehand?.() ??
+      applyPendingRestore(app.getPath('userData'), {
+        schema: LATEST_VERSION,
+        app: app.getVersion(),
+        now: new Date(),
+      });
     if (outcome.restored) {
       log.info(`Library restored from a backup (${outcome.media ? 'with' : 'without'} media)`);
       if (outcome.originalsNotKept)
@@ -1890,7 +1927,31 @@ async function startMain(selfTest: boolean): Promise<void> {
       background: () => appearance.background(),
       fromOperator,
       operatorWindow: () => operatorWindow,
-      open: start,
+      open: () => {
+        openInOrder({
+          file: libraryFile(),
+          schema: LATEST_VERSION,
+          app: app.getVersion(),
+          worker: () => spawnBackupWorker(true),
+          window: (work) => (openingWindow = createOpeningWindow(appearance.background(), work)),
+          start: (restored) => {
+            start(restored);
+            return operatorWindow;
+          },
+          startFailed,
+          quit: () => {
+            app.quit();
+          },
+          quitRefused: () => {
+            quitting = false;
+          },
+          notInOrder: (error) => {
+            mendTried = true;
+            if (isFull(error)) noRoomToMend();
+          },
+          log,
+        });
+      },
       openFailed: startFailed,
       // The performance check (Session 54, E review): only on a computer let in, by the access in its own data folder.
       ...(perfTest
@@ -2046,7 +2107,7 @@ function startNodeMode(): void {
     });
 }
 
-function start(): void {
+function start(restoredBefore?: () => RestoreOutcome): void {
   if (ffmpegCheck) {
     const path = findFfmpeg({
       packaged: packaged(),
@@ -2159,7 +2220,7 @@ function start(): void {
     afterFirstWindow.drop();
   });
   // A restore asked for before a restart is done first, before the library opens.
-  const restored = pendingRestore();
+  const restored = pendingRestore(restoredBefore);
   /** The operator window has read the start notice: later news goes as an ordinary notice. */
   let startNoticeTaken = false;
   /**
@@ -2349,10 +2410,19 @@ function start(): void {
   // Bookkeeping the show writes by itself (a file's length, the music played last, a playlist opened,
   // devices and nodes last seen, the mode) never waits for an import's write lock (Session 15).
   const later = new LaterWrites(db, {
-    busyTimeoutMs: LIBRARY_BUSY_TIMEOUT_MS,
     warn: (message) => {
       log.warn(message);
     },
+  });
+  // One line for both: a backup read meanwhile never takes away that a change waits to be saved.
+  const tasks: Record<'saving' | 'backup', TaskProgress | null> = { saving: null, backup: null };
+  const sayTask = (task: keyof typeof tasks, progress: TaskProgress | null) => {
+    tasks[task] = progress;
+    sendToOperator(IPC.app.progress, { progress: tasks.saving ?? tasks.backup });
+  };
+  const libraryTurns = new LibraryTurns(db, (on) => {
+    const why = importer?.activeRunId ? '' : ' (another program is using the library file)';
+    sayTask('saving', on ? { label: `Saving…${why}` } : null);
   });
   // Last as Drashti quits, in this order (lifecycle.ts): every service has stopped using the library.
   stops.addLast('later writes', () => {
@@ -2367,6 +2437,14 @@ function start(): void {
       settings.set(key, value);
     });
   };
+  // Once for each place: on Windows a second drive inside the computer is ordinary. Never of a self-test's throwaway
+  // folder, nor of a window test's (never packaged; CI's Windows keeps those on D:) unless it asks.
+  const driveSaid = selfTestRun || (!packaged() && sw('DRASHTI_TEST_LIBRARY_DRIVE') === 'said');
+  if (libraryDrive && !driveSaid && settings.get('libraryDriveSaid') !== app.getPath('userData')) {
+    const text = `Drashti’s library is on another drive (“${libraryDrive.name}”). Keep that drive connected: without it Drashti closes, and the screens with it.`;
+    startNotice = startNotice ? `${startNotice}\n\n${text}` : text;
+    laterSetting('libraryDriveSaid', app.getPath('userData'));
+  }
   // The local network gets every engine message too (once it is on); it is made further down.
   let network: NetworkService | null = null;
   /** The cameras the operator window last saw, by name (Session 54: a phone naming a video input); null until said. */
@@ -2662,7 +2740,14 @@ function start(): void {
   );
   const clockLook = setInterval(() => engine.lookAtClock(), CLOCK_LOOK_MS);
   clockLook.unref();
-  stops.add('clock steps', () => clearInterval(clockLook));
+  const clockWord = setInterval(() => {
+    if (process.platform === 'win32' || nodeService?.linked) engine.sayClock();
+  }, CLOCK_WORD_MS);
+  clockWord.unref();
+  stops.add('clock steps', () => {
+    clearInterval(clockLook);
+    clearInterval(clockWord);
+  });
   cueNowId = () => engine.current.videoCue?.id;
   // Quitting: a slide moving on by itself, or an audio playlist's next track, never fires once the library
   // has closed (seen on CI Windows: "The database connection is not open" from an auto-advance at quit).
@@ -3274,7 +3359,7 @@ function start(): void {
       ffmpegBlurRun(pictureFfmpeg),
     );
     if (!saved.ok) return saved;
-    settings.set('pictures.saveFolder', dirname(target));
+    laterSetting('pictures.saveFolder', dirname(target));
     log.info('Pictures: a picture was saved where the operator chose');
     return { ok: true as const, path: target };
   });
@@ -3685,6 +3770,7 @@ function start(): void {
   gpuStoppedTwice = (text) => {
     sendToOperator(IPC.app.notice, { text });
   };
+  const ownWindowWords = new OwnWindowWords();
   outputWatchdogEvent = (e, page) => {
     // A window that went down, on Main's next turn once the watchdog has done its part: the video it keeps going down
     // on comes off, and it loads again at once without it (x53, below).
@@ -3705,7 +3791,11 @@ function start(): void {
       });
     // That window's own screen (S1-1): a window replaced or closed meanwhile is no screen's.
     const screenId = screenOfOutput(page);
-    if (screenId === undefined) return;
+    if (screenId === undefined) {
+      const text = ownWindowWords.of(e, page);
+      if (text) sendToOperator(IPC.app.notice, { text });
+      return;
+    }
     // A page loaded again gets its grace before it is judged; tried again (Try again, or by itself after giving up), its
     // heartbeat restarts are forgotten too (a23-heartbeat).
     if (e.kind === 'reloaded' || e.kind === 'retried') heartbeat.opened(screenId);
@@ -4296,6 +4386,7 @@ function start(): void {
   // What is live is saved as it changes; after an unexpected stop it goes back on the screens.
   const liveWriter = new LiveStateWriter(recoveryFiles, {
     clockSet: () => engine.clockSetNow(),
+    slideId: () => engine.slideAt(),
     log: (message) => {
       log.warn(message);
     },
@@ -4436,7 +4527,9 @@ function start(): void {
         saved.slide && put.slide
           ? { presentationName: name ?? '', slideNumber: saved.slide.slideIndex + 1 }
           : null,
-      slideGone: saved.slide !== null && !put.slide,
+      // Under a timer shown alone it was not on the screens: nothing of it is said.
+      slideGone: saved.slide !== null && !put.slide && !saved.timer,
+      timerGone: Boolean(saved.timer) && !put.timer,
       background: put.background,
       blackout: put.blackout,
       wallpaper: put.wallpaper,
@@ -4647,6 +4740,14 @@ function start(): void {
     // First, as the watch's end looks at the disk.
     lastDeadline ??= quitDeadline(quitMark(), testQuitDeadline ?? QUIT_DEADLINE_MS);
     unwatchQuit();
+    const restart = restarting;
+    restarting = null;
+    // Never thrown on: the library still closes after it.
+    try {
+      restart?.sure();
+    } catch (error) {
+      log.error('Drashti could not write what its restart is for', error);
+    }
   });
   // Only a quit on purpose is clean (not a crash): the very last step, after the library has closed.
   stops.addLast('clean-quit mark', () => {
@@ -4743,11 +4844,23 @@ function start(): void {
     )
       automaticErrorRuntime?.operatorNotice(payload.text);
   };
+  /** A window went down with changes not saved: the watchdog loads it again, or it closes. */
+  const lostIn = (name: string, closes = false) => {
+    sendToOperator(IPC.app.notice, {
+      text: `${name} stopped by itself and ${closes ? 'closed' : 'opens again'}. What was not saved in it is gone.`,
+    });
+  };
   // A change the library file or its drive refused: said once, not for every step of a slider.
   let unsavedSaid = { words: '', at: -Infinity };
+  /** How many were refused since the start, said again or not. */
+  let unsavedCount = 0;
   sayUnsaved({
-    words: (error) => unsavedWords(error, libraryFile()),
+    words: (error) =>
+      importer?.activeRunId && isBusy(error)
+        ? 'Not saved: Drashti is still adding files. Try again in a moment.'
+        : unsavedWords(error, libraryFile()),
     tell: (words) => {
+      unsavedCount++;
       const at = performance.now();
       if (words === unsavedSaid.words && at - unsavedSaid.at < 10_000) return;
       unsavedSaid = { words, at };
@@ -4807,6 +4920,7 @@ function start(): void {
     profiles: new StreamProfileRepo(db, (id) => streamKeys.has(id)),
     keys: streamKeys,
     settings,
+    write: laterSetting,
     screens: screenRepo,
     // At Drashti's own priority (File > Run Ahead of Other Programs), so decoding never holds the stream's sound (P1).
     createStreamSound: () =>
@@ -5806,7 +5920,10 @@ function start(): void {
       // It may have loaded a book (or loaded one again): its passages in playlists are there now, so the playlists
       // are read again, in the window and on the phones (alpha.15, the owner's answer of 4 Nov 2026).
       listChanged('shastra');
-      if (run && loadedBooks(importRepo.report(run.id))) {
+      // Its report is read once here: of an import of thousands of files, each reading holds this process a while.
+      const report = run ? importRepo.report(run.id) : null;
+      const items = report?.items ?? [];
+      if (loadedBooks(report)) {
         sendToOperator(IPC.playlists.changed, { at: Date.now() });
         network?.hint('playlists');
       }
@@ -5814,14 +5931,13 @@ function start(): void {
       calendarService?.refresh();
       // What it found Drashti's player cannot play is converted by itself (Session 50): one file at a time,
       // a moment after the import, never while the stream is on air or recording.
-      if (run) conversions.convertImported(importRepo.report(run.id));
+      if (run) conversions.convertImported(report);
       // The media it brought in are checked for a lighter playing copy now, not at the idle scan's next minute.
-      if (run && (importRepo.report(run.id)?.items ?? []).some((item) => item.target?.kind === 'media'))
-        proxiesNoticed();
+      if (items.some((item) => item.target?.kind === 'media')) proxiesNoticed();
       // The photos it brought in have their blurred copies made now, one at a time (Session 55, D).
       if (run)
         blurred.want(
-          (importRepo.report(run.id)?.items ?? []).flatMap((item) =>
+          items.flatMap((item) =>
             item.target?.kind === 'media' && fillsWithBlur(item.target.id, media.look(item.target.id))
               ? [item.target.id]
               : [],
@@ -5836,7 +5952,6 @@ function start(): void {
       // their black and silence too. Bytes it brought back may be new: every file's sound is read from the library again.
       if (run) {
         soundKnown.clear();
-        const items = importRepo.report(run.id)?.items ?? [];
         // By the files' own paths, known before the import began (its run's id comes to the link service after this).
         const media = (fromLink: boolean) =>
           items.flatMap((i) =>
@@ -5868,7 +5983,8 @@ function start(): void {
   stops.add('imports', () => {
     imports.stop();
   });
-  // An operator's edit during an import (Session 16) waits for the import to give way between files.
+  // An operator's edit during an import (Session 16) waits for the import to give way between files, and while another
+  // program holds the library (alpha.31), its turn: never in SQLite, where every slide change would wait with it.
   // Starting and stopping video recording had the same wait before Simple Mode gained Record.
   const edits = new Set<string>([
     ...SIMPLE_MODE_LOCKED,
@@ -5896,20 +6012,48 @@ function start(): void {
   // These wait for the write lock themselves, after the file dialog and background reading have ended.
   edits.delete(IPC.videoCaptions.add);
   edits.delete(IPC.videoCaptions.select);
+  // On the hall's screens, a dialog, a stop, or a list that is not in the library: nothing to wait for.
+  for (const c of [
+    IPC.lowerThirds.show,
+    IPC.lowerThirds.hide,
+    IPC.wallpapers.pickFiles,
+    IPC.media.stopSave,
+    IPC.media.stopClipExport,
+    IPC.media.stopCombine,
+    IPC.links.stop,
+    IPC.chat.clear,
+    IPC.chat.delete,
+    IPC.youtube.endBroadcast,
+    ...ACCESS_LIST_EDITS,
+  ])
+    edits.delete(c);
+  // The Screens dialog's own two that Simple Mode does not lock.
+  edits.add(IPC.screens.widePicture);
+  edits.add(IPC.screens.separatePictures);
+  /** Heard at once, whatever another program does with the library: an import gives way within a moment. */
+  const onAirNow = new Set<string>([
+    IPC.stream.setLayout,
+    IPC.chat.remove,
+    IPC.chat.removeChatPhones,
+    IPC.stream.goLive,
+    IPC.stream.end,
+    IPC.stream.stopWaiting,
+    IPC.stream.startRecording,
+    IPC.stream.stopRecording,
+  ]);
   setGiveWay((channel) => {
-    if (imports.activeRunId === null || !edits.has(channel)) return null;
+    if (!edits.has(channel)) return null;
+    const importing = imports.activeRunId !== null;
+    if (!importing && (onAirNow.has(channel) || !requestLogged(channel))) return null;
     // Usually the lock is free (the import holds it only while it writes a group): go at once.
-    if (writeLockFree(libraryDb, LIBRARY_BUSY_TIMEOUT_MS)) {
-      imports.wayStats.free++;
+    const turn = libraryTurns.turn();
+    if (!turn) {
+      if (importing) imports.wayStats.free++;
       return null;
     }
-    // Taken: ask the import to give way, and go the moment the lock is free (its group's own commit
-    // may come first), never waiting for it here.
+    // Taken: ask the import to give way, and go the moment the lock is free (its group's own commit may come first).
     const way = imports.giveWay();
-    return whenFree(() => writeLockFree(libraryDb, LIBRARY_BUSY_TIMEOUT_MS), way.ready).then((how) => {
-      if (how === 'free') imports.wayStats.freedMeanwhile++;
-      return way.done;
-    });
+    return turn.then(() => way.done);
   });
 
   // What holds a save the operator asked for (alpha.22, the owner's "Trim on a row"; shared/save-waits.ts): a row's
@@ -6839,8 +6983,18 @@ function start(): void {
       if (rows) presentations.setContent(styleNewText(rows, themes.themeOrDefault(null)));
     },
   });
+  /**
+   * A window's question that a quit waited for is answered, and the window closed: once that is done, on it goes. With a
+   * show begun meanwhile it is over: "Quit Drashti?" would open over the show, for a quit from before it.
+   */
+  const quitAgain = () => {
+    setImmediate(() => {
+      if (!shouldConfirmQuit(showingCount(), false, noQuitConfirm, streaming.inUse())) app.quit();
+    });
+  };
   // The slide editor (Session 55, Part 17a): a window of its own, so the show goes on in the operator window meanwhile.
   slideEditor = new SlideEditorWindow({
+    quitAgain,
     workArea: () =>
       (operatorWindow && !operatorWindow.isDestroyed()
         ? electronScreen.getDisplayMatching(operatorWindow.getBounds())
@@ -6848,6 +7002,10 @@ function start(): void {
       ).workArea,
     background: () => appearance.background(),
     closed: () => cancelSourceEdits(),
+    watchdog,
+    lost: () => {
+      lostIn('The slide editor');
+    },
     track: (win) => {
       appearance.track(win);
     },
@@ -7150,6 +7308,7 @@ function start(): void {
     if (!made.ok) return { ok: false, message: made.message };
     const mediaId = await keepMadePicture(made.png, 'QR code.png', 'drashti-qr-');
     if (mediaId === null) return { ok: false, message: 'The code’s picture could not be kept: try again.' };
+    await libraryTurns.turn();
     const libraryId = presentations.ensureLibrary('Default');
     const look = themeLook(themes.themeOrDefault(null), 1920, 1080);
     const id = presentations.insert(
@@ -7830,6 +7989,7 @@ function start(): void {
     };
   // The Lower Thirds studio (Session 55, Part 16): a window of its own, where they are made, shown and hidden.
   const studio = new LowerThirdsStudio({
+    quitAgain,
     workArea: () =>
       (operatorWindow && !operatorWindow.isDestroyed()
         ? electronScreen.getDisplayMatching(operatorWindow.getBounds())
@@ -7844,6 +8004,10 @@ function start(): void {
     },
     minimized: (on) => {
       studioLive.pause(on);
+    },
+    watchdog,
+    lost: (closes) => {
+      lostIn('The Lower Thirds studio', closes);
     },
     log: (line) => {
       log.info(line);
@@ -8381,6 +8545,7 @@ function start(): void {
     },
     // With the window request's own arguments where a phone's has them (Session 55, Part 9: Simple Mode's bounds).
     refused: (channel, args) => refusalFor(channel, args) !== undefined,
+    giveWay: giveWayFor,
     // In words true for this computer's access (Session 55).
     refusal: () => simpleRefusalText(modes.simpleOnly()),
     // In Simple Mode a phone does only what its window does (Session 55, the owner's answer of 30 Oct 2026).
@@ -9107,10 +9272,19 @@ function start(): void {
   );
   handle(IPC.timers.remove, (e, timerId) =>
     timerChange(e, () => {
-      const id = idSchema.safeParse(timerId);
-      return id.success && timers.remove(id.data)
-        ? { ok: true, id: id.data }
-        : { ok: false, message: 'That timer no longer exists.' };
+      const before = timers.list().find((t) => t.id === timerId);
+      if (!before || !timers.remove(before.id)) return { ok: false, message: 'That timer no longer exists.' };
+      // Deleted in its own small window, which closes: Undo is the operator window's (alpha.31), as a message's is.
+      if (!fromOperator(e)) sendToPage(operatorWindow, IPC.tools.timerRemoved, before);
+      return { ok: true, id: before.id };
+    }),
+  );
+  handle(IPC.timers.restore, (e, timer) =>
+    timerChange(e, () => {
+      const t = keptTimerSchema.safeParse(timer);
+      if (!t.success) return badTimer;
+      timers.put(t.data);
+      return { ok: true, id: t.data.id };
     }),
   );
   /**
@@ -9404,6 +9578,7 @@ function start(): void {
   const smartFolders = new SmartFolders({
     db: libraryDb,
     playlists,
+    turn: () => libraryTurns.turn(),
     importFiles: async (paths, options) => {
       const result = await imports.start(paths, options);
       return result.ok ? { ok: true, runId: result.run.id } : { ok: false, message: result.message };
@@ -10879,38 +11054,78 @@ function start(): void {
 
   // ---- windows --------------------------------------------------------------
   const showingCount = () => manager.status().filter((st) => st.state === 'showing').length;
+  /** The windows that have changes not saved. */
+  const unsavedWindows = () =>
+    [
+      { name: 'slide editor', win: slideEditor?.unsaved() },
+      { name: 'Lower Thirds studio', win: studio.unsaved() },
+    ].flatMap(({ name, win }) => (win ? [{ name, win }] : []));
+  /** Before a restart is asked about: gone to and said, when one has changes that the restart would throw away. */
+  const unsavedFirst = (): boolean => {
+    const [first] = unsavedWindows();
+    if (!first) return false;
+    sendToOperator(IPC.app.notice, {
+      text: `The ${first.name} has changes that are not saved. Save them or close it, then try again.`,
+    });
+    bringForward(first.win);
+    return true;
+  };
   /** Ask before anything that would black out the screens or end the stream. Returns true when it is fine to quit. */
   const confirmQuit = (): boolean => {
     // Stopped (Session 54): the screens are black and the stream has ended; Quit is the one thing that works.
     if (accessState().phase === 'stopped') return true;
-    if (!shouldConfirmQuit(showingCount(), quitConfirmed, noQuitConfirm, streaming.inUse())) return true;
+    if (!shouldConfirmQuit(showingCount(), quitConfirmed, noQuitConfirm, streaming.inUse()))
+      // With nothing on the screens that is not asked, and changes not saved ask for themselves, one window at a time.
+      return (
+        quitConfirmed || noQuitConfirm || ![slideEditor, studio].some((editor) => editor?.asksBeforeQuit())
+      );
     // The question holds the main thread up for as long as it is open: no quit from before watches it.
     unwatchQuit();
     const parent = operatorWindow && !operatorWindow.isDestroyed() ? operatorWindow : undefined;
+    const unsaved = unsavedWindows();
     const options = {
       type: 'warning' as const,
-      buttons: ['Keep showing', 'Quit Drashti'],
+      buttons: ['Keep showing', 'Quit Drashti', ...unsaved.map(({ name }) => `Go to the ${name}`)],
       defaultId: 0,
       cancelId: 0,
       message: 'Quit Drashti?',
-      detail: quitDetail(showingCount(), streaming.wanted()),
+      detail:
+        quitDetail(showingCount(), streaming.wanted()) +
+        unsaved
+          .map(({ name }) => ` The ${name} has changes that are not saved: quitting throws them away.`)
+          .join(''),
     };
     const choice = parent ? dialog.showMessageBoxSync(parent, options) : dialog.showMessageBoxSync(options);
     quitConfirmed = choice === 1;
+    const goTo = unsaved[choice - 2];
+    if (goTo && !goTo.win.isDestroyed()) bringForward(goTo.win);
     return quitConfirmed;
   };
 
   /** The operator window made again after a refused source stop (review S3): set where its listeners are known. */
   let reopenOperatorWindow: () => void = () => undefined;
+  /** The edits asked before this quit: waited for, or all gone; null: no quit now. */
+  let editsBeforeQuit: 'waits' | 'gone' | null = null;
+  /** When a quit last stayed open for one that could not be saved. */
+  let staysOpenAt = -Infinity;
   const quitResume: QuitResume = {
     libraryOpen: () => db !== null,
     reset: () => {
+      editsBeforeQuit = null;
       quitStarted = false;
       quitting = false;
       quitConfirmed = false;
       unwatchQuit();
       lastDeadline?.stop();
       lastDeadline = null;
+      const restart = restarting;
+      restarting = null;
+      // Never thrown on: the screens still come back after it.
+      try {
+        restart?.refused();
+      } catch (error) {
+        log.error('Drashti could not take back what its restart was for', error);
+      }
     },
     // Told as the quit went ahead (before-quit, below), before the source stop's gate refused it (bughunt S3-2).
     partsBack: () => {
@@ -10932,6 +11147,58 @@ function start(): void {
   const resumeAfterQuitRefused = () => {
     resumeAfterRefusal(quitResume, false);
   };
+  /**
+   * The operator's edits that wait for the library (alpha.31) are made first, while every window is there (each waits
+   * 5 s at most), and the quit goes on by itself: once, never for what a phone goes on asking. One refused is said, and
+   * Drashti stays open: nothing is lost without a word. Quit pressed again within a minute quits, whatever is refused.
+   * Whether the quit is held for them.
+   */
+  const editsFirst = (event: { preventDefault: () => void }): boolean => {
+    if (editsBeforeQuit === 'gone') return false;
+    const made = editsBeforeQuit === 'waits' ? null : libraryTurns.drained();
+    if (made) {
+      const refused = unsavedCount;
+      void made.then(() => {
+        editsBeforeQuit = 'gone';
+        const said = performance.now() - staysOpenAt < 60_000;
+        if (unsavedCount === refused || said) {
+          app.quit();
+          return;
+        }
+        staysOpenAt = performance.now();
+        resumeAfterRefusal(quitResume, true);
+      });
+      editsBeforeQuit = 'waits';
+    } else if (!editsBeforeQuit) {
+      editsBeforeQuit = 'gone';
+      return false;
+    }
+    event.preventDefault();
+    return true;
+  };
+  /**
+   * Drashti quits and starts again, its question asked already. `sure` runs as nothing can refuse the quit any more
+   * (will-quit), `refused` as something did: until then nothing is written, and no later start or quit is another one
+   * for it (alpha.31: a crash after such a refusal was taken for a quit on purpose, and the show did not come back).
+   */
+  const quitAndRestart = (sure: () => void, refused: () => void) => {
+    restarting = {
+      sure: () => {
+        // Drashti starts again at once: an update waits for a quit of its own.
+        updates.holdForNextQuit();
+        if (!noRelaunch) app.relaunch();
+        sure();
+      },
+      refused: () => {
+        sendToOperator(IPC.app.notice, {
+          text: 'Drashti did not restart: something in it was still at work. Nothing was changed. Try again in a moment.',
+        });
+        refused();
+      },
+    };
+    quitConfirmed = true;
+    app.quit();
+  };
   /** Windows close from here, and closing one can stand still for ever (a hung graphics process), before will-quit. */
   const watchClosing = () => {
     const before = unwatchQuit;
@@ -10940,7 +11207,9 @@ function start(): void {
     before();
   };
   const watchQuitRefusal = (window: BrowserWindow) => {
-    window.on('close', (event) => onQuitRefused(event, resumeAfterQuitRefused));
+    window.on('close', (event) =>
+      onQuitRefused(event, resumeAfterQuitRefused, false, () => editsBeforeQuit === 'waits'),
+    );
     window.webContents.on('will-prevent-unload', (event) =>
       onQuitRefused(event, resumeAfterQuitRefused, true),
     );
@@ -11045,6 +11314,7 @@ function start(): void {
     });
     win.on('close', (event) => {
       // Its own X is a quit too, on Windows the usual one, and before-quit comes only once it has closed.
+      if (editsFirst(event)) return;
       if (confirmQuit()) watchClosing();
       else event.preventDefault();
     });
@@ -11143,6 +11413,10 @@ function start(): void {
     // Our bounded sound/source drains resume the quit themselves; preventDefault there is a hold, not refusal.
     let held = false;
     onQuitRefused(event, resumeAfterQuitRefused, false, () => held);
+    if (editsFirst(event)) {
+      held = true;
+      return;
+    }
     if (!confirmQuit()) {
       event.preventDefault();
       return;
@@ -11257,21 +11531,18 @@ function start(): void {
       sendToOperator(IPC.app.notice, { text });
     },
     progress: (progress) => {
-      sendToOperator(IPC.app.progress, { progress });
+      sayTask('backup', progress);
       if (operatorWindow && !operatorWindow.isDestroyed())
-        operatorWindow.setProgressBar(progress ? progress.fraction : -1);
+        operatorWindow.setProgressBar(progress?.fraction ?? -1);
     },
     read: (file, readonly) => readInWorker(spawnBackupWorker(), file, readonly),
     showing: () => shouldConfirmQuit(showingCount(), false, noQuitConfirm, streaming.inUse()),
     restart: () => {
-      // A clean quit, so the next start (with the restored library) puts nothing back on the
-      // screens; and the operator has already agreed to the screens going black.
-      liveWriter.markClean();
-      quitConfirmed = true;
-      // Drashti starts again at once: an update waits for a quit of its own.
-      updates.holdForNextQuit();
-      if (!noRelaunch) app.relaunch();
-      app.quit();
+      // The operator has already agreed to the screens going black.
+      quitAndRestart(
+        () => undefined,
+        () => withdrawRestore(userDataDir),
+      );
     },
     log: {
       info: (message) => {
@@ -11297,6 +11568,7 @@ function start(): void {
 
   /** File > Use This Computer as a Node…: asks, then restarts as a node (Pro Mode). */
   const useAsNode = () => {
+    if (unsavedFirst()) return;
     unwatchQuit();
     const box = {
       type: 'question' as const,
@@ -11310,16 +11582,15 @@ function start(): void {
     const parent = operatorWindow && !operatorWindow.isDestroyed() ? operatorWindow : undefined;
     const choice = parent ? dialog.showMessageBoxSync(parent, box) : dialog.showMessageBoxSync(box);
     if (choice !== 1) return;
-    writeRole(userDataDir, 'node');
     log.info('Restarting as a node');
-    updates.holdForNextQuit();
-    liveWriter.markClean();
-    quitConfirmed = true;
-    if (!noRelaunch) app.relaunch();
-    app.quit();
+    quitAndRestart(
+      () => writeRole(userDataDir, 'node'),
+      () => undefined,
+    );
   };
   // ---- View › Access List… (Session 54, E4): the owner's computer only --------------------------------
   const accessList = startAccessList({
+    watchdog,
     workArea: () =>
       (operatorWindow && !operatorWindow.isDestroyed()
         ? electronScreen.getDisplayMatching(operatorWindow.getBounds())
@@ -11749,7 +12020,7 @@ function start(): void {
       if (mode === 'pro') void backUp(backupUi);
     },
     restoreLibrary: () => {
-      if (mode === 'pro') void restore(backupUi);
+      if (mode === 'pro' && !unsavedFirst()) void restore(backupUi);
     },
     importFromLink: () => {
       if (mode === 'pro') sendToOperator(IPC.links.open, { at: Date.now() });
@@ -12047,7 +12318,7 @@ function start(): void {
           }),
         cpu: () => app.getAppMetrics().reduce((sum, m) => sum + m.cpu.percentCPUUsage, 0),
         // The library's write lock as Main sees it while measured (Session 58): a write then would have waited so long.
-        lock: new LockWatch({ free: () => writeLockFree(libraryDb, LIBRARY_BUSY_TIMEOUT_MS) }),
+        lock: new LockWatch({ free: () => writeLockFree(libraryDb) }),
         // Each page's warm-up marks (Session 58, WU-1): the LIVE picture's, the stream's page's and each output's.
         warmUps: async () => {
           const pages: [string, Electron.WebContents | null][] = [
@@ -12253,9 +12524,10 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    if (!operatorWindow) return;
-    if (operatorWindow.isMinimized()) operatorWindow.restore();
-    operatorWindow.focus();
+    const window = operatorWindow ?? openingWindow;
+    if (!window || window.isDestroyed()) return;
+    if (window.isMinimized()) window.restore();
+    window.focus();
   });
 
   installElectronHardening(app);

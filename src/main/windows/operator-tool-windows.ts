@@ -1,8 +1,8 @@
 import { BrowserWindow, type Rectangle, type WebContents } from 'electron';
-import type { EventChannel, EventContract } from '../../shared/ipc';
+import { IPC, type EventChannel, type EventContract } from '../../shared/ipc';
 import { windowIcon } from './app-icon';
 import { loadPage } from './renderer';
-import { pageAlive, sendToPage } from './send';
+import { pageAlive, sendToPage, stillOpen } from './send';
 import { secureWebPreferences } from './web-preferences';
 import { ownWindowKey } from '../access/access-list-window';
 import type { RendererWatchdog } from '../watchdog';
@@ -66,7 +66,9 @@ export class OperatorToolWindows {
     byKeyboard = false,
   ): { ok: true } | { ok: false; message: string } {
     const existing = this.windows.get(kind);
-    if (pageAlive(existing)) {
+    if (stillOpen(existing)) {
+      // Told first, so that no key there is the show's before the page knows.
+      if (byKeyboard) sendToPage(existing, IPC.tools.byKeyboard, null);
       if (existing.isMinimized()) existing.restore();
       existing.show();
       existing.focus();

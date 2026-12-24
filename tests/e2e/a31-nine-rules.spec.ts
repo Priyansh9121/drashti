@@ -1,7 +1,7 @@
 import { type ElectronApplication, expect, type Locator, type Page, test } from '@playwright/test';
 import type { BrowserWindow } from 'electron';
 import { expectNoSeriousA11yIssues } from './a11y';
-import { closeLibrary, letTimePass, openLibrary, type PageGlobals } from './helpers';
+import { closeLibrary, letTimePass, openLibrary, type PageGlobals, leaveSlideEditor } from './helpers';
 import { launchMotionApp } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
 
@@ -367,7 +367,7 @@ test('a dialog grows out of its button and goes back into it, its dim comes once
     expect(await win.evaluate(overLive)).toBe('in the light');
 
     await forget(win);
-    await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await leaveSlideEditor(editor);
     await expect(editor).toHaveCount(0);
     const back = (await moves(win)).find((m) => m.frames[1]?.['transform'] === first);
     if (!back) throw new Error('it does not go back to where it came from');

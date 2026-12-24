@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { CHAT_API } from '../../src/shared/chat';
 import { apiCall, NETWORK_ENV, networkOn, pairToken } from './devices';
+import { holdNext } from './every-frame';
 import {
   launchApp,
   letTimePass,
@@ -161,10 +162,10 @@ async function watchFaces(win: Page): Promise<void> {
 
 /**
  * A tooltip or dialog as alpha.29 brings it in: no CSS entrance on the surface itself (its words and hit box still),
- * and the owner's face for it (drawn in it, or in its dim) started, in transform or opacity, done within `max` ms. A menu
- * (alpha.31, the owner's twenty small movements) grows out of its button as a cut of its face, its rows after it.
+ * and the owner's face for it (drawn in it, or in its dim) started, in transform or opacity, done within `max` ms. Only a
+ * menu and a notice may name other properties (alpha.31, the owner's twenty small movements, 16 and 17): each its own.
  */
-async function paints(el: Locator, max: number): Promise<void> {
+async function paints(el: Locator, max: number, how = ['transform', 'opacity']): Promise<void> {
   expect((await style(el)).name, 'the surface’s own words do not move').toBe('none');
   const faces = () =>
     el.evaluate((node) =>
@@ -178,11 +179,7 @@ async function paints(el: Locator, max: number): Promise<void> {
   for (const face of await faces()) {
     expect(face.ms).toBeGreaterThan(0);
     expect(face.ms + face.delay).toBeLessThanOrEqual(max);
-    expect(
-      face.properties.filter(
-        (property) => !['transform', 'opacity', 'clipPath', 'translate'].includes(property),
-      ),
-    ).toEqual([]);
+    expect(face.properties.filter((property) => !how.includes(property))).toEqual([]);
   }
 }
 
@@ -240,9 +237,9 @@ test('Calm tooltips, menus, notices and sheets arrive and leave within budget wi
     await openLibrary(win);
     await row.focus();
     await row.click({ button: 'right' });
-    // The owner's Console menu grows out of what opened it, its last row there in 240 ms; the old 180 ms CSS surface-in
-    // is retired.
-    await paints(win.getByRole('menu'), 240);
+    // The owner's Console menu grows out of what opened it, a cut of its face, its last row there in 240 ms; the old
+    // 180 ms CSS surface-in is retired.
+    await paints(win.getByRole('menu'), 240, ['clipPath', 'opacity', 'translate']);
     await win.keyboard.press('Escape');
     await expect(row).toBeFocused();
 
@@ -267,7 +264,7 @@ test('Calm tooltips, menus, notices and sheets arrive and leave within budget wi
     await expect(notice).toBeVisible();
     // From its pill to its full width in 300 ms (alpha.31, no. 17), where its face came up 6 px within 180: that was not
     // seen. Its frame and what is pressed in it still hold still from the first frame.
-    await paints(notice, 300);
+    await paints(notice, 300, ['clipPath', 'opacity']);
     expect(await show.boundingBox()).toEqual(before);
     await notice.getByRole('button', { name: 'Dismiss', exact: true }).click();
     await expect(notice).toHaveCount(0);
@@ -497,10 +494,12 @@ for (const simple of [false, true]) {
           );
         };
         const chat = win.getByTestId('chat-pop');
+        await holdNext(win, '[data-testid="chat-pop"]');
         await send('Placeholder dismiss during entrance');
         await expect(chat).toBeVisible();
         await pressThroughEntrance(win, chat, win.getByTestId('chat-pop-dismiss'));
         await expect(chat).toHaveCount(0);
+        await holdNext(win, '[data-testid="chat-pop"]');
         await send('Placeholder open during entrance');
         await expect(chat).toBeVisible();
         await pressThroughEntrance(win, chat, win.getByTestId('chat-pop-open'));
@@ -509,6 +508,7 @@ for (const simple of [false, true]) {
         await win.getByTestId('group-chat-toggle').click();
 
         const row = win.getByTestId('playlist-node').filter({ hasText: 'Placeholder edge playlist' });
+        await holdNext(win, '[role="menu"]');
         await row.click({ button: 'right' });
         const menu = win.getByRole('menu');
         await pressThroughEntrance(win, menu, menu.getByRole('menuitem', { name: 'Rename…', exact: true }));
@@ -523,6 +523,7 @@ for (const simple of [false, true]) {
                 w.webContents.send('app:notice', { text: 'Placeholder edge notice' });
           });
         const notice = win.getByTestId('operator-notice');
+        await holdNext(win, '[data-testid="operator-notice"]');
         await showNotice();
         await expect(notice).toBeVisible();
         await pressThroughEntrance(
@@ -537,6 +538,7 @@ for (const simple of [false, true]) {
         // A fresh notice mounts a fresh visual entrance for the dismiss press too.
         await notice.getByRole('button', { name: 'Dismiss', exact: true }).click();
         await expect(notice).toHaveCount(0);
+        await holdNext(win, '[data-testid="operator-notice"]');
         await showNotice();
         await expect(notice).toBeVisible();
         await pressThroughEntrance(win, notice, notice.getByRole('button', { name: 'Dismiss', exact: true }));

@@ -231,7 +231,7 @@ import type {
   SoundViewResult,
   TrimEdgesResult,
 } from './sound';
-import type { TimerFields, TimerResult } from './timers';
+import type { TimerDefinition, TimerFields, TimerResult } from './timers';
 import type {
   CoverOptions,
   DisplayJob,
@@ -811,6 +811,10 @@ export interface DrashtiBridge {
     onCalendar(listener: () => void): () => void;
     /** A message changed in its own small window (alpha.28, P11), as it was before: the operator window's Undo. */
     onMessageChanged(listener: (before: MessageTemplate) => void): () => void;
+    /** A timer deleted in its own small window (alpha.31), as it was: the operator window's Undo. */
+    onTimerRemoved(listener: (before: TimerDefinition) => void): () => void;
+    /** Picture in Picture's window, open already, is brought forward by the keyboard (alpha.31). */
+    onByKeyboard(listener: () => void): () => void;
     /**
      * Open a tool's window, or bring it forward: Picture in Picture's (edit null), or a small window to write a new
      * message or timer in (edit null) or to change the one with this id. `byKeyboard`: asked for with the keyboard, which
@@ -838,6 +842,8 @@ export interface DrashtiBridge {
     create(fields: TimerFields): Promise<TimerResult>;
     update(timerId: string, fields: TimerFields): Promise<TimerResult>;
     remove(timerId: string): Promise<TimerResult>;
+    /** A deleted timer put back as it was, its id too (alpha.31: Undo). */
+    restore(timer: TimerDefinition): Promise<TimerResult>;
     /**
      * Countdown to the start (Session 55, Part 15): a countdown to the sabha's time ("19:30") over the wallpaper on
      * the audience and the stage, gone by itself at zero; its timer made, or changed when it is there, and shown.

@@ -245,7 +245,7 @@ export function PipLayoutEditor({ platform = '' }: { platform?: string }) {
   return (
     <Dialog
       title="Picture in Picture layouts"
-      subtitle="Where the slides and the speaker sit on the audience screens. Use this layout chooses the one Picture in Picture shows."
+      subtitle="Where the slides and the speaker sit on the hall’s screens."
       size="full"
       onClose={() => {
         if (s.saving) return;
@@ -265,8 +265,9 @@ export function PipLayoutEditor({ platform = '' }: { platform?: string }) {
                   icon={Undo2}
                   kbd={platform ? shortcutText('undo', platform) : undefined}
                   data-testid="pip-layout-undo"
-                  onClick={() => {
-                    undoPipLayout();
+                  onClick={(e) => {
+                    // Once for a double click, as the operator window's Undo line (library/undo.ts pressLineUndo).
+                    if (e.detail <= 1) undoPipLayout();
                   }}
                 >
                   Undo

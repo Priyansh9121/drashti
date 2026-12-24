@@ -28,13 +28,8 @@ export function SourceIssues({
   const unique = sourceNotes(issues);
   if (unique.length === 0) return null;
   return (
-    <Notice
-      tone="warning"
-      title="Source document limits"
-      className={className}
-      data-testid="editor-source-issues"
-    >
-      <p>Read these notes before you change the original’s words and shapes.</p>
+    <Notice tone="warning" title="About this file" className={className} data-testid="editor-source-issues">
+      <p>What to know before you change its words and shapes:</p>
       <ul className={over ? 'list-disc space-y-1 pl-5' : 'max-h-28 list-disc space-y-1 overflow-y-auto pl-5'}>
         {unique.map((issue) => (
           <li key={issue}>{issue}</li>
@@ -42,7 +37,7 @@ export function SourceIssues({
       </ul>
       {onLink && (
         <Button size="sm" className="mt-2" disabled={blocked} onClick={onLink}>
-          Link source page…
+          Link the page it came from…
         </Button>
       )}
     </Notice>

@@ -20,7 +20,7 @@ import { useNextPuts31 } from './next-puts31';
 /*
  * Next and Back under LIVE (Session 26g): in a show, Next is the one primary on the screen, the
  * next thing to do, with its key; Back beside it. Each does exactly what its key does, at once
- * (show controls never fade). Priyansh took the big picture of what comes next away on 14 Oct 2026; since Session 55
+ * (show controls never fade). The owner took the big picture of what comes next away on 14 Oct 2026; since Session 55
  * (Part 4, his idea O) a small one sits beside Next, so a glance says what Next puts up. Under them, Oops (his idea B):
  * what was on the screens before the last change comes back, one step a press. In the practice show they work the
  * practice.
@@ -111,7 +111,7 @@ export function Oops({ platform, run }: { platform: string; run: (action: Operat
       className={OOPS_CENTRED}
       disabled={!canOops}
       data-testid="show-oops"
-      title={canOops ? 'Put back what was on the screens before the last change' : OOPS_IDLE}
+      title={canOops ? 'Put back what was up or playing before the last change' : OOPS_IDLE}
       onClick={() => {
         run('oops');
       }}

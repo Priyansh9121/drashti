@@ -48,6 +48,7 @@ import {
   editorGroup,
   videoMiddle,
   windowShowing,
+  leaveSlideEditor,
 } from './helpers';
 import {
   answerAgain,
@@ -261,7 +262,7 @@ test('the first start: the welcome, the practice show and the three steps (Sessi
 });
 
 /*
- * Every appearance in Pro Mode in a show, side by side in one folder (Session 40), for Priyansh to compare and
+ * Every appearance in Pro Mode in a show, side by side in one folder (Session 40), for the owner to compare and
  * choose from: docs/screenshots/appearances/ (never committed: .gitignore), numbered in the menu's order; and the
  * Appearance window itself, for the guides.
  */
@@ -479,7 +480,7 @@ test('the slide editor', async () => {
   await sizeSlideEditor(app, ed, { width: 1280, height: 720 });
   await clickSlide(ed, 960, 420);
   await shot(ed, 'slide-editor-1280x720');
-  await editor.getByRole('button', { name: 'Cancel' }).click();
+  await leaveSlideEditor(editor);
   await ed.getByTestId('keep-changes').getByRole('button', { name: 'Throw them away' }).click();
   await slideEditorClosed(app);
   await app.close();
@@ -1191,7 +1192,7 @@ test('stage layouts, key and fill, MIDI and the slide editor (Session 11; Looks 
   await expect(together.editor.getByTestId('group-box')).toBeVisible();
   await editorGroup(together.ed, 'Arrange');
   await shot(together.ed, 'slide-editor-together');
-  await together.editor.getByRole('button', { name: 'Cancel' }).click();
+  await leaveSlideEditor(together.editor);
   await together.ed.getByTestId('keep-changes').getByRole('button', { name: 'Throw them away' }).click();
   await slideEditorClosed(app);
 

@@ -25,12 +25,6 @@ export interface RemoteMediaPage {
 export const REMOTE_MEDIA_PAGE = 100;
 export const REMOTE_MEDIA_MAX = 200;
 
-/** A lower third as a Remote lists it: its lines, as the window's row shows them. */
-export interface RemoteLowerThird {
-  id: string;
-  lines: string[];
-}
-
 /** An audio playlist as a Remote lists it. */
 export interface RemoteMusic {
   id: string;

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CSSProperties, PointerEvent, WheelEvent } from 'react';
+import type { PointerEvent, WheelEvent } from 'react';
 import { create } from 'zustand';
 import { mediaUrl } from '../../../shared/media';
 import type { CropShape, PictureLook, PixelSize } from '../../../shared/picture-look';
@@ -22,7 +22,7 @@ import {
 } from '../../../shared/picture-look';
 import { addFileMenuItems } from '../files/file-menu';
 import { useNotice } from '../operator/actions';
-import { frameTransform, lookFilter } from '../render/picture-looks';
+import { frameTransform, lookFilter, placed } from '../render/picture-looks';
 import { useElementSize } from '../render/useElementSize';
 import { Tooltip } from '../ui/Tooltip';
 import { Button } from '../ui/Button';
@@ -41,6 +41,7 @@ import {
 import { Toggle } from '../ui/Toggle';
 import { CropBox, cropForShape, CropShapes } from './CropBox';
 import { savePictureItems } from './save-picture';
+import { stillHeld } from '../ui/still-held';
 
 /*
  * The Picture editor (Session 26e, shared/picture-look.ts): a picture
@@ -130,15 +131,6 @@ function histogram(img: HTMLImageElement): number[] {
 
 const percent = (v: number) => `${v > 0 ? '+' : ''}${String(Math.round(v * 100))}%`;
 
-/** A part of the preview, in percent, as a style. */
-const placed = (b: { left: number; top: number; width: number; height: number }): CSSProperties => ({
-  position: 'absolute',
-  left: `${String(b.left)}%`,
-  top: `${String(b.top)}%`,
-  width: `${String(b.width)}%`,
-  height: `${String(b.height)}%`,
-});
-
 export function EditorForm({
   media,
   start,
@@ -181,8 +173,8 @@ export function EditorForm({
     drag.current = null;
   };
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    // Let go where this never heard it (a system box took the mouse): the picture stays as it was left.
-    if ((e.buttons & 1) === 0) letGo();
+    // Let go where this never heard it: the picture stays as it was left.
+    if (!stillHeld(e, letGo)) return;
     const d = drag.current;
     const b = frame.current?.getBoundingClientRect();
     if (!d || !b || b.width === 0) return;
@@ -530,13 +522,11 @@ export function EditorForm({
               }}
             />
             <p className="text-xs text-muted">
-              Where the picture does not fill the screen, a blurred, darker copy of it shows behind it instead
-              of black.
+              Instead of black at the sides, a blurred copy of the picture.
             </p>
           </div>
           <p className="text-xs text-muted">
-            Auto sets the brightness and contrast from the picture itself. What you save is kept with the
-            picture: it shows the same on every screen, a node, the stream and the thumbnails. The file is
+            Auto sets the brightness and contrast for you. The picture shows like this everywhere; its file is
             never changed.
           </p>
           {problem && (

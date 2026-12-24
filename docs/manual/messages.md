@@ -41,7 +41,7 @@
 **How:**
 
 1. Press the **Timers** tool button to open its list, then **Start** on a timer. **Pause** stops it; **Reset** starts it over.
-2. Press **Edit** to change its kind, length or name.
+2. Press **Edit** to change its kind, length or name, or to delete it. **Undo** brings a deleted timer back.
 3. The default stage view shows running timers. A custom stage layout shows the timers assigned to its boxes.
 4. **Calendar** opens the calendar in the main Drashti window.
 
@@ -55,8 +55,8 @@
 
 **How:**
 
-1. Press **How it looks for the audience…** beside the timer. Choose a picture: **Letters**, **Dots** (like a board of lamps) or an animation. Set the rest, then press **Save**.
-2. Press **Start**, then **Show for the audience**.
+1. Press **Style…** under the timer. Choose a picture: **Letters**, **Dots** (like a board of lamps) or an animation. Set the rest, then press **Save**.
+2. Press **Start**, then **Show**.
 3. Press **Hide** to take it off. **Clear all** takes it off too.
 
 With **Dots**, a full-screen countdown's last 10 seconds stand alone and large. A timer lies over the slides as long as it is up. Press **Hide** when you want the hall to see a slide again.
@@ -71,10 +71,10 @@ With **Dots**, a full-screen countdown's last 10 seconds stand alone and large. 
 
 **How:**
 
-1. In **Timers**, press **How it looks for the audience…** beside the timer.
+1. In **Timers**, press **Style…** under the timer.
 2. Point at a picture to see its last seconds and its end. Press one to choose it.
 3. For a countdown, **See how it ends** plays your own timer's last ten seconds, larger. Then press **Save**.
-4. Press **Start**, then **Show for the audience**. **Hide** takes it off.
+4. Press **Start**, then **Show**. **Hide** takes it off.
 
 For everyone:
 

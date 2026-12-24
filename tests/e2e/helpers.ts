@@ -162,6 +162,9 @@ export async function launchApp(
       // Calm as every new data folder started before alpha.24, until a spec asks with '' (an installed Drashti's new
       // install starts Lively: motion.spec.ts's new-install test).
       DRASHTI_TEST_MOTION_AT_START: 'calm',
+      // CI's Windows keeps the tests' data folders on D:, another drive than its own: said only to a test that asks
+      // with '' (a31-hard-disk.strict.ts).
+      DRASHTI_TEST_LIBRARY_DRIVE: 'said',
       // Crash files go into the test's own output folder (Session 39), which Playwright keeps only when the
       // test fails (playwright.config.ts, preserveOutput), so a failed run's report carries them.
       ...crashFilesHere(),
@@ -528,6 +531,28 @@ export async function operatorReady(win: Page): Promise<void> {
       win,
       `Slow start: the operator window was ready ${(took / 1000).toFixed(1)} s after it was asked for.`,
     );
+}
+
+/**
+ * Wait until every window Drashti opens by itself at its start stands, and nothing else, for a test that counts windows
+ * from there: the operator window, the hidden sound player, and the hidden worker of the pictures' display copies, empty
+ * (launch.spec.ts), which comes only once the operator window has drawn (alpha.31, 33aba85ab), so after operatorReady.
+ * The HEVC question's own page, which Playwright lists too, has gone: up to a minute on a slow Mac (secelectron.spec.ts).
+ */
+export async function startWindowsStand(app: ElectronApplication): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        app
+          .windows()
+          .map((w) => /[^/]+\.html/u.exec(w.url())?.[0] ?? w.url())
+          .sort(),
+      {
+        message: 'the windows of the start, all of them and no other',
+        timeout: 60_000,
+      },
+    )
+    .toEqual(['audio.html', 'display-copy.html', 'index.html']);
 }
 
 /**
@@ -978,6 +1003,8 @@ export interface SavedLive {
   messages?: { id: string; text: string }[];
   stageMessage?: string | null;
   timers?: { id: string; startedAt: number | null; elapsedMs: number }[];
+  /** Where the show is with no slide up (alpha.31). */
+  place?: { slideIndex: number } | null;
   lookId?: string | null;
   [more: string]: unknown;
 }
@@ -1044,11 +1071,24 @@ export const isSlideEditor = (p: Page): boolean => p.url().includes('slide-edito
  * The slide editor (Session 55, Part 17a: a window of its own, the operator window staying live beside it), once
  * whatever opened it (Edit slides, Edit slides… in a menu) has: its page, and the editor in it, open on its slides.
  */
-export async function slideEditorWindow(app: ElectronApplication): Promise<{ ed: Page; editor: Locator }> {
+export async function slideEditorWindow(
+  app: ElectronApplication,
+  { simple = false }: { simple?: boolean } = {},
+): Promise<{ ed: Page; editor: Locator }> {
   const ed = await windowShowing(app, isSlideEditor, 'the slide editor');
   const editor = ed.getByTestId('slide-editor');
   await expect(editor.getByTestId('editor-canvas')).toBeVisible({ timeout: 30_000 });
+  // It opens on the few tools used most (alpha.31): every tool, for the specs of each. `simple` leaves it as it opened.
+  const more = editor.getByTestId('editor-more');
+  if (!simple && (await more.count()) > 0 && (await more.getAttribute('aria-pressed')) === 'false')
+    await more.click();
   return { ed, editor };
+}
+
+/** Close the slide editor without Save (alpha.30's Cancel): with changes it asks first, with none it closes. */
+export async function leaveSlideEditor(editor: Locator): Promise<void> {
+  const ask = editor.getByTestId('editor-close');
+  await ((await ask.count()) > 0 ? ask : editor.getByTestId('save-slides')).click();
 }
 
 /** The slide editor's window closed (saved, thrown away or closed with nothing changed). */

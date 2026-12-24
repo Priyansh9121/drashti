@@ -9,6 +9,13 @@ import {
   type CombinationProvider,
 } from '../../shared/appearance/combination-provider.fixture';
 import { deriveAppearance } from '../../shared/appearance/derive';
+import {
+  CLEAR_COLOUR_IDS,
+  clearTokenName,
+  COMBINATION_TOOL_IDS,
+  TOOL_COLOUR_CONTEXTS,
+  toolTokenName,
+} from '../../shared/appearance/combination-contract';
 import { DRAFT_ARRANGEMENTS, combinationManifest } from '../../shared/appearance/combination-manifest';
 import { contrastRatio } from '../../shared/contrast';
 import { APPEARANCE_FILE } from './appearance-file';
@@ -215,6 +222,14 @@ describe('prepared provider mount: real A-I/N data, unit-only invalid absent10, 
   });
 
   it('keeps native custom colours painted and R1-readable in every approved arrangement', () => {
+    // No mark of a tool, a group or a clear, as in the 55 (approved-look30-runtime): these alone have no paint.
+    const none = new Set<string>([
+      ...COMBINATION_TOOL_IDS.flatMap((id) =>
+        TOOL_COLOUR_CONTEXTS.map((context) => toolTokenName(id, context)),
+      ),
+      ...CLEAR_COLOUR_IDS.map(clearTokenName),
+      ...combinationManifest('console').roles.filter((role) => role.startsWith('--group-')),
+    ]);
     for (const base of ['dark', 'light'] as const) {
       const custom = { ...own, base };
       const appearance = deriveAppearance({ ...custom, second: '#e0a040' });
@@ -235,8 +250,10 @@ describe('prepared provider mount: real A-I/N data, unit-only invalid absent10, 
         expect(now.vars['--zone-left-on-band']).toBe(appearance.decoration.heading);
         const manifest = combinationManifest('console');
         for (const role of manifest.roles)
-          expect(now.vars[role], `${arrangement}/${role}`).toMatch(/^#[0-9a-f]{6}$/iu);
+          if (none.has(role)) expect(now.vars[role], `${arrangement}/${role}`).toBe('initial');
+          else expect(now.vars[role], `${arrangement}/${role}`).toMatch(/^#[0-9a-f]{6}$/iu);
         for (const pair of manifest.aaPairs) {
+          if (none.has(pair.foreground) || none.has(pair.background)) continue;
           const fg = now.vars[pair.foreground];
           const bg = now.vars[pair.background];
           if (!fg || !bg) throw new Error('Custom role transport is incomplete.');

@@ -1,4 +1,5 @@
 import { type DecodeAnswer, type DecodeProfile, decodeProfileOf } from './decode-hardware';
+import { pictureLine } from '../media/ffmpeg-words';
 import { convertArgs, hasAlpha, type MediaInfo } from './plan';
 export interface ProxyComputer {
   logicalCores: number;
@@ -52,13 +53,9 @@ export const codecGateOn = (computer: ProxyComputer): boolean =>
  * none (a picture, or only a tbr).
  */
 export function frameRateOf(words: string): number | null {
-  for (const line of words.split(/\r?\n/u)) {
-    if (!/Stream #\S+: Video: /u.test(line)) continue;
-    const rate = /, (\d+(?:\.\d+)?)(k?) fps\b/u.exec(line);
-    const fps = rate ? Number(rate[1]) * (rate[2] ? 1000 : 1) : NaN;
-    return Number.isFinite(fps) && fps > 0 ? fps : null;
-  }
-  return null;
+  const rate = /, (\d+(?:\.\d+)?)(k?) fps\b/u.exec(pictureLine(words));
+  const fps = rate ? Number(rate[1]) * (rate[2] ? 1000 : 1) : 0;
+  return fps > 0 ? fps : null;
 }
 
 /**
@@ -127,7 +124,6 @@ export function proxyArgs(
         ? ['-c:V:0', 'libvpx']
         : [];
   args.splice(input, 0, '-nostdin', '-threads', '1', '-filter_threads', '1', ...decoder);
-  args[args.indexOf('0:v:0')] = '0:V:0';
   const filter = args.indexOf('-vf') + 1;
   const normalize = "scale=w='trunc(iw*if(gt(sar,0),sar,1)/2)*2':h=trunc(ih/2)*2,setsar=1";
   const bound =

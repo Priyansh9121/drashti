@@ -25,9 +25,9 @@ describe('alpha.14 editor instructions in the bundled guide', () => {
     for (const [query, lead] of [
       ['Find Replace master', 'Words: type and change the words.'],
       ['Crop picture', 'Crop only this slide.'],
-      ['Ungroup table', 'Tables and icons.'],
+      ['Take apart table', 'Tables and icons.'],
       ['rulers grid guides', 'Place things with guides.'],
-      ['Use master background', 'One shared master.'],
+      ['Show it on this slide master', 'One shared master.'],
       ['Comes in', 'Motion timing.'],
       ['Slides across', 'Slides and notes.'],
     ] as const) {
@@ -59,7 +59,7 @@ describe('alpha.14 editor instructions in the bundled guide', () => {
     expect(crop).toContain('Whole picture');
     expect(crop).toContain('other uses');
     const master = passage('One shared master.');
-    expect(master).toContain('Use master background');
+    expect(master).toContain('Use its background');
     expect(master).toContain('own background');
     expect(master).toContain('takes priority');
     const size = passage('One size for the presentation.');

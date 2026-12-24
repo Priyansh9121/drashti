@@ -524,6 +524,7 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
           }
         : null,
       clockOffsetMs: outputOffset(),
+      clockAt: Date.now(),
       ...(mainClock ? { clockStyle: mainClock } : {}),
       // A stage layout's audience picture box (Session 50): this node's own first audience screen's picture; with
       // none, Main's hall as Main sent it with this stage screen (Session 51), never every layer.
@@ -803,6 +804,9 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
             m.kind === 'snapshot',
           ))
             client?.send({ type: 'video-cue', report });
+        } else if (result === 'word') {
+          controllerTransport.broadcast(message.message);
+          transport.broadcast(message.message);
         } else if (result === 'resync') {
           controllerReady = false;
           viewChanged();
@@ -1052,6 +1056,7 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
             ...controller,
             connected: link.state === 'online' && controllerReady && mainAccess.stopped === null,
             clockOffsetMs: outputOffset(),
+            clockAt: Date.now(),
           }
         : null,
       stopped: mainAccess.stopped,

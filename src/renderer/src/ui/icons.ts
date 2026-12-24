@@ -49,7 +49,6 @@ export { FilePlus, Repeat2 } from 'lucide-react';
 export { FolderSync } from 'lucide-react';
 // Session 44: back up to a folder playlist's parent folder.
 export { CornerLeftUp } from 'lucide-react';
-// Book OCR (alpha.21): New presentation's Read Words from a Page….
 // Session 55, Part 7: Trim black and silence in a video's menu.
 export { Scissors } from 'lucide-react';
 // Session 26e: the Picture editor, and zooming the live picture.
@@ -152,6 +151,7 @@ export {
   SkipBack,
   SkipForward,
   Square,
+  SquareCheck,
   SquareDashed,
   SquarePen,
   StepBack,

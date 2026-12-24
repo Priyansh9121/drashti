@@ -1,10 +1,20 @@
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  truncateSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openDatabase } from '../db/database';
 import { filesIn } from '../library/backup';
-import { LARGE_MEDIA_BYTES, MediaStore } from './media-store';
+import { IMPORTING, LARGE_MEDIA_BYTES, MediaStore } from './media-store';
 import { ORIGINALS_STAGING_DIR } from './originals-store';
 import { removeStoppedImports } from './stopped-imports';
 
@@ -61,6 +71,49 @@ describe('an import that a power cut stopped (alpha.31)', () => {
     expect(said).toEqual(['Removed 2 part-copies of an import that never ended']);
     removeStoppedImports(mediaDir, (line) => said.push(line));
     expect(said).toHaveLength(1);
+  });
+
+  // A folder nobody may write to stands in for a file that a program holds (Windows, a virus scanner).
+  it.skipIf(process.platform === 'win32')('one it cannot remove keeps none of the others', () => {
+    const mediaDir = mkdtempSync(join(tmpdir(), 'drashti-stopped-import-'));
+    made.push(mediaDir);
+    const [held, next] = [join(mediaDir, `${IMPORTING}a`), join(mediaDir, `${IMPORTING}b`)];
+    for (const part of [held, next]) {
+      mkdirSync(part);
+      writeFileSync(join(part, 'half'), 'Placeholder');
+    }
+    const said: string[] = [];
+    chmodSync(held, 0o500);
+    try {
+      removeStoppedImports(mediaDir, (line) => said.push(line));
+    } finally {
+      chmodSync(held, 0o700);
+    }
+    expect(readdirSync(mediaDir)).toEqual([`${IMPORTING}a`]);
+    // By the system's word for it: never the folder it is in, whose name may be somebody's.
+    expect(said[0]).toMatch(/^An import’s part-copy could not be removed \([A-Z]+\)$/u);
+    expect(said[1]).toBe('Removed 1 part-copy of an import that never ended');
+  });
+
+  it('a link in a part-copy’s place goes, and never what it leads to; one that may only be read goes too', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-stopped-import-'));
+    made.push(dir);
+    const [mediaDir, elsewhere] = [join(dir, 'Media'), join(dir, 'Placeholder elsewhere')];
+    mkdirSync(join(mediaDir, `${IMPORTING}folder`), { recursive: true });
+    mkdirSync(elsewhere);
+    writeFileSync(join(elsewhere, 'kept.txt'), 'Placeholder');
+    // On Windows a junction, which needs no right of an administrator's.
+    symlinkSync(elsewhere, join(mediaDir, `${IMPORTING}link`), 'junction');
+    symlinkSync(elsewhere, join(mediaDir, `${IMPORTING}folder`, 'link'), 'junction');
+    for (const name of [`${IMPORTING}file`, join(`${IMPORTING}folder`, 'half')]) {
+      writeFileSync(join(mediaDir, name), 'Placeholder');
+      chmodSync(join(mediaDir, name), 0o444);
+    }
+    const said: string[] = [];
+    removeStoppedImports(mediaDir, (line) => said.push(line));
+    expect(readdirSync(mediaDir)).toEqual([]);
+    expect(readdirSync(elsewhere)).toEqual(['kept.txt']);
+    expect(said).toEqual(['Removed 3 part-copies of an import that never ended']);
   });
 
   it('a media folder that cannot be read never stops the start', () => {

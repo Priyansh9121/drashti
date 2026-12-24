@@ -10,7 +10,16 @@ import {
   OPENING_TIMES,
 } from '../../src/shared/opening';
 import type { ProbeRead } from '../../src/renderer/src/render/motion-probe';
-import { chooseMenuItem, launchApp, operatorPage, operatorReady, relaunchApp, setUpScreen } from './helpers';
+import {
+  chooseMenuItem,
+  launchApp,
+  operatorPage,
+  operatorReady,
+  type PageGlobals,
+  relaunchApp,
+  setUpScreen,
+} from './helpers';
+import { selectLiveTool } from './live-tools';
 import { logLines } from './log-lines';
 import { PLACEHOLDER_OPENING_PHOTO, writePlaceholderOpeningPhoto } from './opening-photo';
 import { testFfmpeg } from './stream-helpers';
@@ -25,8 +34,6 @@ type TimingGlobals = typeof globalThis & {
     lampAt: number | null;
     photoLoadedAtRelease: boolean | null;
   };
-  /** Each frame as Drashti started: the window's own GPU warm-up drawing, and the opening there and moving. */
-  openingWarm?: WarmFrame[];
   /**
    * When the opening came, when it let go, and whether the window's warm-up still drew then (ms, the page's clock). Its
    * release is latched here, as it happens: once let go it is in the window within its hand-off (450 ms), shorter than
@@ -61,16 +68,9 @@ type TimingGlobals = typeof globalThis & {
   openingChanged?: string[];
   /** Whether its push-in clip played at any frame then. */
   openingClipPlayed?: boolean;
+  /** The seconds left on a running countdown, at each frame. */
+  openingCountdown?: number[];
 };
-
-/** A frame of the operator window as Drashti starts: its own GPU warm-up drawing, and the opening there and moving. */
-interface WarmFrame {
-  warming: boolean;
-  cover: boolean;
-  moving: boolean;
-  /** The whole had begun going into the window (the opening's own opacity under 1: its hand-off). */
-  handing: boolean;
-}
 
 /**
  * How late the main process answers for the photo in the cap's test (ms): past the window's limit, the photo's own
@@ -500,11 +500,65 @@ test('startup releases the cover at its cap and lights the lamp if the photo sti
   }
 });
 
-test('as Drashti starts, the opening goes into the window only once the window’s own GPU warm-up is over', async () => {
-  // Session 58 (C4, Q57-32): the operator window's LIVE picture warms the GPU up as it starts (render/WarmUp.tsx), making
-  // every kind of drawing the show will need; while the GPU makes one, every window waits (100-600 ms each on CI's Mac).
-  // It was still making some twenty after the window had opened, as the opening moved: its first move came 0.3-3 s late
-  // there and it lost that much of its two seconds (on this Mac a few ms each, the same order).
+for (const hall of [false, true])
+  test(`the opening never holds for the window’s own GPU warm-up, which begins only once it has gone${hall ? ', with a hall screen here' : ''}`, async () => {
+    // Session 58 (C4, Q57-32): while the GPU makes a kind of drawing every window waits (100-600 ms each on CI's Mac), so
+    // that warm-up never shares the GPU with the opening's two seconds. It was over before them until alpha.31: the
+    // opening stood over the finished controls for all of it, some 1.5 s on a quick Mac and 10 s on a slow one.
+    test.setTimeout(120_000);
+    const screens: Record<string, string> = hall
+      ? { DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '1' }
+      : {};
+    const first = await launchApp(screens);
+    const setUp = await operatorPage(first.app);
+    await operatorReady(setUp);
+    if (hall) await setUpScreen(setUp, 'Main Hall', 0);
+    await first.app.close();
+    // The motion probe keeps every frame of the operator window from its start (render/motion-probe.ts): the opening can
+    // be over before a look from here comes.
+    const { app } = await relaunchApp(first.userData, {
+      ...screens,
+      DRASHTI_TEST_OPENING: '1',
+      DRASHTI_TEST_MOTION_PROBE: '1',
+    });
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      const line = () => logLines(first.userData).find((l) => l.includes('Opening: ended')) ?? '';
+      await expect
+        .poll(line, { timeout: OPENING_START_HOLD_MS + 15_000 })
+        .toMatch(/Opening: ended by itself/u);
+      console.log(line());
+      // Let go before its limit: held for a warm-up that itself waits for its end, it would come to that.
+      expect(Number(/held (\d+) ms/u.exec(line())?.[1]), line()).toBeLessThan(OPENING_START_HOLD_MS);
+      await expect(win.locator(LIVE_WARM_UP)).toHaveCount(0, { timeout: 60_000 });
+      const record: ProbeRead | undefined = await win.evaluate(() =>
+        window.drashtiMotionProbe?.read(0, Number.MAX_SAFE_INTEGER),
+      );
+      if (!record) throw new Error('The motion probe kept no record.');
+      const said = (track: string) =>
+        (record.states[track] ?? []).map((state, n) => ({ state, frame: record.changes[track]?.[n] ?? -1 }));
+      const gone = said('opening-shown').findLast((s) => s.state === '')?.frame ?? -1;
+      expect(gone, 'the frame the opening had gone at').toBeGreaterThan(0);
+      const marks = said('live-warm-up').filter((s) => s.state !== '');
+      // Nothing of it, its code neither, while the opening is there: the first frame seen is no change, so not kept.
+      const begun = marks.find((s) => s.state !== 'waits');
+      // A Mac always draws with its graphics chip, so its LIVE picture warms up; CI's Windows has nothing to warm.
+      if (process.platform === 'darwin') expect(begun, 'the window warmed its GPU up').toBeDefined();
+      if (begun) expect(begun.frame, `${line()}: its warm-up began after`).toBeGreaterThan(gone);
+      // A lot at a time, whichever way it came to wait: with a hall screen its turn comes after the opening too.
+      const lots = await win.evaluate(
+        () => performance.getEntriesByName('drashti-warm-up:live-lot', 'mark').length,
+      );
+      if (process.platform === 'darwin') expect(lots, 'lots it was drawn in').toBeGreaterThan(20);
+    } finally {
+      await app.close();
+    }
+  });
+
+test('the window’s own GPU warm-up gives way: nothing of it is drawn while somebody types, and then it goes on to its end', async () => {
+  // It is drawn once the opening has gone, so whoever starts Drashti may be at work by then (alpha.31).
+  test.skip(process.platform !== 'darwin', 'CI’s Windows draws without a graphics chip: nothing to warm');
   test.setTimeout(120_000);
   const first = await launchApp();
   await operatorReady(await operatorPage(first.app));
@@ -512,90 +566,77 @@ test('as Drashti starts, the opening goes into the window only once the window�
   const { app } = await relaunchApp(first.userData, { DRASHTI_TEST_OPENING: '1' });
   try {
     const win = await operatorPage(app);
-    await win.evaluate((warmUp) => {
-      const seen: WarmFrame[] = [];
-      (globalThis as TimingGlobals).openingWarm = seen;
-      const look = () => {
-        const player = document.querySelector('[data-testid="opening"]');
-        seen.push({
-          warming: document.querySelector(warmUp) !== null,
-          cover: player !== null,
-          moving: player !== null && player.getAnimations({ subtree: true }).length > 0,
-          handing: player !== null && Number(getComputedStyle(player).opacity) < 1,
-        });
-        if (seen.length < 6000) requestAnimationFrame(look);
-      };
-      look();
-    }, LIVE_WARM_UP);
-    const cover = win.getByTestId('opening-start');
-    await expect(cover).toBeVisible({ timeout: 15_000 });
-    // It ends by itself.
-    await expect(cover).toHaveCount(0, { timeout: OPENING_START_HOLD_MS + 15_000 });
-    const seen = await win.evaluate(() => (globalThis as TimingGlobals).openingWarm ?? []);
-    // A Mac always draws with its graphics chip, so its LIVE picture warms up under the opening; a Windows computer
-    // drawing without one (CI's) has nothing to warm, and may not.
-    if (process.platform === 'darwin')
-      expect(
-        seen.some((f) => f.cover && f.warming),
-        'the window warmed its GPU up under the opening',
-      ).toBe(true);
-    const moved = seen.findIndex((f) => f.moving);
-    expect(moved, 'the opening moved').toBeGreaterThanOrEqual(0);
-    // It moves over its photo while the window warms up (the owner, 11 Dec ~23:54); its hand-off never shares the GPU
-    // with that warm-up.
-    expect(
-      seen.filter((f) => f.handing && f.warming).length,
-      'frames the opening went into the window in while the window still warmed its GPU up',
-    ).toBe(0);
-    // And the window underneath is the operator's, with its controls.
     await operatorReady(win);
+    const lots = () =>
+      win.evaluate(() => performance.getEntriesByName('drashti-warm-up:live-lot', 'mark').length);
+    await expect.poll(lots, { timeout: 60_000, intervals: [50] }).toBeGreaterThan(0);
+    await win.keyboard.press('Shift');
+    // The lot being drawn as the first press comes is drawn to its end.
+    await win.waitForTimeout(500);
+    const before = await lots();
+    for (let i = 0; i < 12; i++) {
+      await win.keyboard.press('Shift');
+      await win.waitForTimeout(250);
+    }
+    expect(await lots(), 'drawn while somebody typed').toBe(before);
+    await expect(win.locator(LIVE_WARM_UP)).toHaveCount(0, { timeout: 60_000 });
+    expect(await lots(), 'drawn once nobody did').toBeGreaterThan(before);
   } finally {
     await app.close();
   }
 });
 
-test('with a hall screen here, the opening never holds for the window’s own GPU warm-up, which begins only once it has gone', async () => {
-  // alpha.31: that warm-up waits for the hall screen's, so the two never fill the graphics chip together. On a slow
-  // computer that is seconds, and the opening held over the controls for all of it, up to its 15 s limit.
-  test.setTimeout(120_000);
-  const screens = { DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '1' };
-  const first = await launchApp(screens);
+test('a countdown running in the operator window never shows another time while the window’s own GPU warm-up draws', async () => {
+  // That warm-up stops the page's clock for its frames. It was under the opening's photo until alpha.31.
+  test.skip(process.platform !== 'darwin', 'CI’s Windows draws without a graphics chip: nothing to warm');
+  test.setTimeout(150_000);
+  const first = await launchApp();
   const setUp = await operatorPage(first.app);
   await operatorReady(setUp);
-  await setUpScreen(setUp, 'Main Hall', 0);
-  await first.app.close();
-  // The motion probe keeps every frame of the operator window from its start (render/motion-probe.ts): the opening can
-  // be over before a look from here comes.
-  const { app } = await relaunchApp(first.userData, {
-    ...screens,
-    DRASHTI_TEST_OPENING: '1',
-    DRASHTI_TEST_MOTION_PROBE: '1',
+  await setUp.evaluate(async () => {
+    const made = await (globalThis as PageGlobals).drashti.timers.create({
+      name: 'Placeholder countdown',
+      kind: 'countdown',
+      durationMs: 600_000,
+      targetTime: null,
+      allowsOverrun: false,
+    });
+    if (!made.ok) throw new Error('The placeholder timer was not created.');
   });
+  await first.app.close();
+  const { app } = await relaunchApp(first.userData, { DRASHTI_TEST_OPENING: '1' });
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
-    const line = () => logLines(first.userData).find((l) => l.includes('Opening: ended')) ?? '';
-    await expect.poll(line, { timeout: OPENING_START_HOLD_MS + 15_000 }).toMatch(/Opening: ended by itself/u);
-    console.log(line());
-    // Let go before its limit: held for a warm-up that itself waits for its end, it would come to that.
-    expect(Number(/held (\d+) ms/u.exec(line())?.[1]), line()).toBeLessThan(OPENING_START_HOLD_MS);
-    await expect(win.locator(LIVE_WARM_UP)).toHaveCount(0, { timeout: 60_000 });
-    const record: ProbeRead | undefined = await win.evaluate(() =>
-      window.drashtiMotionProbe?.read(0, Number.MAX_SAFE_INTEGER),
-    );
-    if (!record) throw new Error('The motion probe kept no record.');
-    const said = (track: string) =>
-      (record.states[track] ?? []).map((state, n) => ({ state, frame: record.changes[track]?.[n] ?? -1 }));
-    const gone = said('opening-shown').findLast((s) => s.state === '')?.frame ?? -1;
-    expect(gone, 'the frame the opening had gone at').toBeGreaterThan(0);
-    const marks = said('live-warm-up').filter((s) => s.state !== '');
-    const begun = marks.find((s) => s.state !== 'coming' && s.state !== 'waits');
-    // A Mac always draws with its graphics chip, so its LIVE picture warms up; CI's Windows has nothing to warm.
-    if (process.platform === 'darwin') {
-      expect(marks.map((s) => s.state)).toContain('waits');
-      expect(begun, 'the window warmed its GPU up').toBeDefined();
-    }
-    if (begun) expect(begun.frame, `${line()}: its warm-up began after`).toBeGreaterThan(gone);
+    await expect(win.getByTestId('opening-start')).toHaveCount(0, {
+      timeout: OPENING_START_HOLD_MS + 15_000,
+    });
+    const timers = await selectLiveTool(win, 'timers');
+    await timers.getByTestId('timer-row').getByRole('button', { name: 'Start', exact: true }).click();
+    await win.evaluate(() => {
+      const seen: number[] = [];
+      (globalThis as TimingGlobals).openingCountdown = seen;
+      const look = () => {
+        const [minutes, seconds] = (document.querySelector('[data-testid="timer-value"]')?.textContent ?? '')
+          .split(':')
+          .map(Number);
+        if (minutes !== undefined && seconds !== undefined) seen.push(minutes * 60 + seconds);
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    // Nothing asked of the window meanwhile.
+    await win.waitForTimeout(12_000);
+    const { seen, lots } = await win.evaluate(() => ({
+      seen: (globalThis as TimingGlobals).openingCountdown ?? [],
+      lots: performance.getEntriesByName('drashti-warm-up:live-lot', 'mark').length,
+    }));
+    expect(lots, 'lots drawn meanwhile').toBeGreaterThan(5);
+    expect(new Set(seen).size, 'it counted').toBeGreaterThan(8);
+    expect(
+      seen.filter((left, n) => left > (seen[n - 1] ?? left) || left < (seen[n - 1] ?? left) - 2),
+      'seconds left that did not come next',
+    ).toEqual([]);
   } finally {
     await app.close();
   }

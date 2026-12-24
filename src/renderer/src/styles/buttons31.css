@@ -93,7 +93,12 @@
     }
     /* The quiet ones: low keys of the panel's own stuff, in the thinned metal of the keys beside them: a grey side among
        gold ones looked switched off. The full metal comes when they are pointed at or chosen. */
-    & :where([data-variant='ghost']:not(.placed-tool-trigger, .placed-tool-more), [data-key31='quiet']) {
+    &
+      :where(
+        [data-variant='ghost']:not(.placed-tool-trigger, .placed-tool-more),
+        [data-variant='danger'],
+        [data-key31='quiet']
+      ) {
       --k3-down: 2px;
       --k3-fall: 7px 9px -5px;
       --k3-fall-on: 7px 9px -5px;
@@ -155,16 +160,31 @@
       height: auto;
       padding-block: 2px 5px;
     }
-    /* The screens' line is 24 px high, as one line of words is: its key is lower instead, whole in it with its foot, and
-       has no shadow under that. Its words stand on whole pixels, as near the line's own as in a key of 24 px. It is
-       pressed on as high an area as the line's X. */
+    /* The screens' line is 24 px high, as one line of words is, and so is its key to press or to come to by the keyboard.
+       What is drawn of the key is lower, whole in the line with its rim and its foot and with no shadow under them: a
+       layer of its own behind the words (1). Its rim ends at the button's edge, where the keyboard's ring begins. */
     & [data-testid='screens-said'] [data-variant] {
-      --said-key31: 19px;
       --k3-tray: transparent;
       --k3-contact: transparent;
-      --compact-down30: 0.5px;
-      padding-block-start: 1px;
-      margin-block-end: 1px;
+      isolation: isolate;
+      margin-inline: -2px;
+      padding-inline: 10px;
+      outline-offset: 0;
+      background: none;
+      box-shadow: none;
+      &::after {
+        content: '';
+        position: absolute;
+        /* Under the light that crosses it (12). */
+        z-index: -2;
+        inset: 1px 1px 2px;
+        border-radius: inherit;
+        transition: inherit;
+        pointer-events: none;
+      }
+      & > [data-console-band31] {
+        inset: 1px 1px 2px;
+      }
     }
     /* Simple Mode's Record stands 6 px over the line of the sounds, all that LIVE's block has for it: on the usual foot it
        stood on the line. */
@@ -225,7 +245,8 @@
         :disabled
       )
       > [data-console-work-face30],
-    & [data-console-magnetic-face30] {
+    & [data-console-magnetic-face30],
+    & [data-testid='screens-said'] [data-variant]::after {
       color: var(--k3-words);
       border-color: transparent;
       background-color: var(--k3-face-b);
@@ -313,7 +334,8 @@
           linear-gradient(180deg, rgb(0 0 0 / 26%), transparent 70%), var(--console-primary-image, none);
       }
     }
-    /* What takes something away: set in the words' own colour. Red is for what is on the screens. */
+    /* What takes something away: a quiet key set in the words' own colour, so that it is never taken for the one beside
+       it. Red is for what is on the screens. */
     & [data-variant='danger'] {
       --k3-ring-top: var(--console-tx);
       --k3-ring: var(--console-tx);

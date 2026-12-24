@@ -21,7 +21,7 @@ import { ZONE_NAMES, ZONE_TOKENS, ZONES } from './zones';
  * edge and a warning button (by its edge or its fill) at 3:1 there; section headings' words at 4.5:1 on every surface; the second
  * colour at 3:1 wherever it marks something, as it is drawn (the chosen row's edge is drawn at 70%); and the second
  * colour and the headings kept apart from the states as the primary is (the second colour from all but ON AIR,
- * below), so nothing that only marks or decorates can be taken for a state. The band carries no words, so no ratio is asked of it; and
+ * below), so nothing that only marks or decorates can be taken for a state; and
  * LIVE, ON AIR and the network sit in the header on a panel of their own (operator/Header.tsx), never on the
  * header's colour, so the states are always read on the surfaces measured above.
  *
@@ -478,6 +478,13 @@ export function measureDistances(a: Appearance, amber: ReadonlySet<string> = AMB
   });
 }
 
+const MAIN_RULES = DISTANCE_RULES.filter(([, paint]) => paint.startsWith('primary'));
+/** The main colour's distance rules alone, stopping at the first it fails: asked first of each of many colours tried. */
+export const mainStandsApart = (c: Appearance['colours']): boolean =>
+  MAIN_RULES.every(([, paint, state, min]) =>
+    VISIONS.every((v) => deltaE00(c[paint as ColourToken], c[state], v) >= min),
+  );
+
 /** What an appearance fails, in a line each ("muted on panel: 4.31, at least 7"); empty when it meets them all. */
 export function appearanceProblems(a: Appearance, amber: ReadonlySet<string> = AMBER_FALLBACK): string[] {
   const cut = (v: number, places: number) => (Math.floor(v * 10 ** places) / 10 ** places).toFixed(places);
@@ -539,7 +546,7 @@ export function decorationLacks(a: Appearance): string[] {
 }
 
 /*
- * Four hues at least (Session 44; Priyansh: "mostly one or two colours"): a colourful built-in appearance draws
+ * Four hues at least (Session 44; the owner: "mostly one or two colours"): a colourful built-in appearance draws
  * each of its places in a colour of that place's kind, the header, the left column, the middle, the right column,
  * the layer bar, the panels' title strips, the band and the layer buttons, with four hues at least among them, 30°
  * or more apart in OKLCH. A place's colour carries a hue when its chroma is 0.03 at least on a dark appearance

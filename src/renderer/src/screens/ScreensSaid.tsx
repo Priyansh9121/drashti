@@ -11,7 +11,7 @@ import { Info, Monitor, MonitorOff, Settings, Tv, X } from '../ui/icons';
 import { Tooltip } from '../ui/Tooltip';
 
 /*
- * Screens that set themselves (Session 55; Priyansh, 29 Oct 2026: a display plugged in had to be set up by hand).
+ * Screens that set themselves (Session 55; the owner, 29 Oct 2026: a display plugged in had to be set up by hand).
  * A display plugged in is used at once by the main process (outputs/auto-screens.ts), and the window says what it
  * did in one line: "“PLACEHOLDER PJ” shows the audience picture." with Change…, which opens Screens at that display
  * (one click there gives it another job, remembered by the display). Once, too, how to extend when the computer
@@ -98,9 +98,6 @@ export function ScreensSaidNotice({ onChange }: { onChange: ((displayId: number)
   );
 }
 
-/** 24 px, the line's own height; lower where the key stands on a foot, both whole in the line (styles/buttons31.css). */
-const KEY_HEIGHT = 'h-(--said-key31,1.5rem)!';
-
 /** Each kind's icon: Stage's as the bar's Stage off has it. */
 const ICONS = { 'no-stage': MonitorOff, set: Monitor, mirroring: Info } as const;
 
@@ -179,7 +176,7 @@ function SaidLine({ said, onChange }: { said: ScreensSaid; onChange: ((displayId
           <Button
             size="sm"
             icon={Settings}
-            className={KEY_HEIGHT}
+            className="h-6!"
             aria-description={tips.described ?? undefined}
             data-testid="screens-said-change"
             onClick={() => {
@@ -195,7 +192,7 @@ function SaidLine({ said, onChange }: { said: ScreensSaid; onChange: ((displayId
           <Button
             size="sm"
             icon={Tv}
-            className={KEY_HEIGHT}
+            className="h-6!"
             aria-label={SET_UP_STAGE}
             aria-description={tips.described ?? undefined}
             data-testid="screens-said-set-up-stage"

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
+import Database from 'better-sqlite3';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,6 +22,7 @@ import {
   savedLive,
   setUpScreen,
 } from './helpers';
+import { makeSlides } from './placeholder-slides';
 import { crashAndRecover } from './recovery-figure';
 import { makeTestImage, makeTestTone, makeTestVideo } from './test-media';
 
@@ -645,6 +647,68 @@ test('after a crash the first action lands on what recovery put back, never unde
     1500,
     'what the first action did stays',
   );
+
+  // Clear all, and stopped again: the hall stays dark, nothing is said to be back up, and Next goes on from there.
+  await win2.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearAll' }));
+  await savedLive(first.userData, (saved) => saved.slide === null && saved.place?.slideIndex === 2);
+  await killApp(second.app);
+  const third = await relaunchApp(first.userData);
+  const win3 = await operatorPage(third.app);
+  const shown = () =>
+    win3.evaluate(async () => {
+      const { layers, live } = (await (globalThis as PageGlobals).drashti.engine.snapshot()).state;
+      return { up: layers.slide?.slideIndex ?? null, at: live.slideIndex };
+    });
+  await expect(win3.getByTestId('recovery-notice')).toContainText('Drashti stopped unexpectedly.');
+  expect(await shown()).toEqual({ up: null, at: 2 });
+  await win3.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'next' }));
+  expect(await shown()).toEqual({ up: 3, at: 3 });
+  await third.app.close();
+});
+
+test('after a crash with a timer shown alone that has been deleted since, nothing goes up by itself, and it is said', async () => {
+  test.setTimeout(150_000);
+  const first = await launchApp();
+  const win = await operatorPage(first.app);
+  const id = await makeSlides(
+    win,
+    'Placeholder Under A Timer',
+    ['one', 'two', 'three'].map((n) => ({ words: `Placeholder ${n}` })),
+    { kind: 'cut', durationMs: 0 },
+  );
+  await win.evaluate(async (presentationId) => {
+    const { engine, timers } = (globalThis as PageGlobals).drashti;
+    await engine.dispatch({ type: 'goLive', presentationId, slideIndex: 1 });
+    const made = await timers.create({
+      name: 'Placeholder starts in',
+      kind: 'countdown',
+      durationMs: 300_000,
+      targetTime: null,
+      allowsOverrun: false,
+    });
+    if (!made.ok) throw new Error(made.message);
+    await engine.dispatch({ type: 'showTimer', timerId: made.id });
+  }, id);
+  await savedLive(first.userData, (saved) => Boolean(saved['timer']) && saved.slide?.slideIndex === 1);
+  await killApp(first.app);
+  const db = new Database(join(first.userData, 'drashti.sqlite'));
+  expect(db.prepare('DELETE FROM timers WHERE name = ?').run('Placeholder starts in').changes).toBe(1);
+  db.close();
+
+  const second = await relaunchApp(first.userData);
+  const win2 = await operatorPage(second.app);
+  const shown = () =>
+    win2.evaluate(async () => {
+      const { layers, live } = (await (globalThis as PageGlobals).drashti.engine.snapshot()).state;
+      return { up: layers.slide?.slideIndex ?? null, at: live.slideIndex };
+    });
+  const notice = win2.getByTestId('recovery-notice');
+  await expect(notice).toContainText('The timer that was live has been deleted.');
+  await expect(notice).not.toContainText('The slide that was live');
+  expect(await shown()).toEqual({ up: null, at: 1 });
+  // Next goes on from the slide the show was at.
+  await win2.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'next' }));
+  expect(await shown()).toEqual({ up: 2, at: 2 });
   await second.app.close();
 });
 

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { drawnGroupColor } from '../../shared/group-colors';
 import type { KirtanDetails, TrackEdit, TrackSlide } from '../../shared/kirtans';
 import { occasionsFrom } from '../../shared/kirtans';
 import type { Lang, SlideElement, TextElement } from '../../shared/model';
@@ -50,7 +51,7 @@ export function trackSlidesOf(rows: ContentRows): { slides: TrackSlide[]; order:
         slideId: s.id,
         number: i + 1,
         groupName: g.name,
-        groupColor: g.color,
+        groupColor: drawnGroupColor(g.color),
         label: s.label,
         lines: words.lines,
         legacy: words.legacy,

@@ -82,6 +82,13 @@ describe('video caption reader', () => {
     expect(result.problem).toBeTruthy();
   });
 
+  it('reads a time line of any length at once', () => {
+    const spaces = ' '.repeat(40_000);
+    const from = performance.now();
+    const { cues } = readVideoCaptions(`00:01.000 --> 00:02.000${spaces}\u2028x\u2028y\nPlaceholder\n`);
+    expect(performance.now() - from).toBeLessThan(1000);
+    expect(cues).toMatchObject([{ text: 'Placeholder' }]);
+  });
   it('rejects a huge file before parsing and bounds cue counts', () => {
     expect(readVideoCaptions('x'.repeat(MAX_CAPTION_CHARS + 1)).cues).toEqual([]);
     expect(readVideoCaptions('x'.repeat(MAX_CAPTION_CHARS + 1)).problem).toMatch(/too (big|large)/i);

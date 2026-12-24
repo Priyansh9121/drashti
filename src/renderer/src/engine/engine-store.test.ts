@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { EngineMessage, EngineSnapshotMessage } from '../../../shared/engine/protocol';
+import type { EngineMessage, EngineSnapshotMessage, PatchOp } from '../../../shared/engine/protocol';
 import { ENGINE_STATE_VERSION, initialEngineState } from '../../../shared/engine/state';
 import { connectEngineSource, useEngine } from './engine-store';
 
@@ -20,6 +20,7 @@ const run = (rev: number, session: string, blackout: boolean): EngineSnapshotMes
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe('a page’s copy of the show', () => {
@@ -52,6 +53,35 @@ describe('a page’s copy of the show', () => {
     expect(useEngine.getState()).toMatchObject({ rev: 4, session: 'placeholder-run-2' });
     expect(useEngine.getState().state?.blackout).toBe(false);
     expect(resyncs).toBe(0);
+  });
+
+  it('draws nothing for the engine’s word of the time, however often it comes, on Windows too (alpha.31)', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'performance'] });
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/152.0.0.0' });
+    vi.resetModules();
+    const { connectEngineSource, useEngine } = await import('./engine-store');
+    const { onClockJump, waitForClockWord } = await import('../render/clock');
+    const { onShowChanged } = await import('./show-changed');
+    waitForClockWord();
+    let send: (message: EngineMessage) => void = () => undefined;
+    const resync = vi.fn();
+    connectEngineSource({ onMessage: (listener) => (send = listener), resync });
+    send({ ...run(7, 'placeholder-run-4', false), sentAt: Date.now() });
+    const drawnAgain = vi.fn();
+    const offs = [useEngine.subscribe(drawnAgain), onClockJump(drawnAgain), onShowChanged(drawnAgain)];
+    const patch = (rev: number, ops: PatchOp[], sentAt: number) =>
+      send({ kind: 'patch', version: ENGINE_STATE_VERSION, baseRev: 7, rev, ops, sentAt });
+    // Four hours of them, every 8 s, each a little late.
+    for (let i = 0; i < 1800; i += 1) {
+      vi.advanceTimersByTime(8000);
+      patch(7, [], Date.now() - (i % 60));
+    }
+    expect(drawnAgain).not.toHaveBeenCalled();
+    expect(resync).not.toHaveBeenCalled();
+    // A change of the show does draw, and is told to both who wait for one.
+    patch(8, [{ path: ['blackout'], value: true }], Date.now());
+    expect(drawnAgain).toHaveBeenCalledTimes(2);
+    for (const off of offs) off();
   });
 
   it('has what goes by the time of day drawn again at once when Main’s clock was set, by the show’s new state (alpha.31)', async () => {

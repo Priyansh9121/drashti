@@ -175,7 +175,7 @@ describe('motion in the interface is tokens', () => {
     ]);
     // alpha.28 UI pass, P8: Start here is kept, unused; Today is simply there.
     const ONE_AFTER_ANOTHER = new Set([join('operator', 'StartHere.tsx'), join('setup', 'Welcome.tsx')]);
-    // Lively (Session 40), Priyansh's choice beside Calm: a playlist's cards just opened arrive one after another,
+    // Lively (Session 40), the owner's choice beside Calm: a playlist's cards just opened arrive one after another,
     // and a folded panel's insides as it opens; never a show control, never while the show changes (ui/motion.ts).
     // alpha.24 (uimotion): a tab's panel arrives as another tab is chosen (Lively), in ui/Tabs.tsx.
     const LIVELY = new Set([
@@ -449,7 +449,9 @@ describe('motion in the interface is tokens', () => {
         return { open, all: open + words };
       });
     const FILES: Record<string, number> = {
-      [join('operator', 'TimersPanel.tsx')]: 6,
+      // Start, Pause and Reset are one part since alpha.31, used by Timers and by the Stage tool's two sections.
+      [join('operator', 'TimerKeys.tsx')]: 3,
+      [join('operator', 'TimersPanel.tsx')]: 3,
       [join('operator', 'MessagesPanel.tsx')]: 2,
       [join('operator', 'StageControls.tsx')]: 3,
       [join('music', 'MusicPanel.tsx')]: 4,
@@ -465,8 +467,7 @@ describe('motion in the interface is tokens', () => {
       // off / Clear buttons (a video input gone; a window's and a stream link's went with Show a Window… and Show a
       // Stream Link…).
       [join('operator', 'VideoCueStrip.tsx')]: 2,
-      [join('operator', 'StageTimerControls.tsx')]: 3,
-      [join('operator', 'AudienceTimerControls.tsx')]: 4,
+      [join('operator', 'AudienceTimerControls.tsx')]: 1,
       [join('operator', 'LiveZoom.tsx')]: 3,
       [join('markers', 'ResumeOffers.tsx')]: 1,
       [join('video-inputs', 'VideoInputNotice.tsx')]: 1,

@@ -1,4 +1,3 @@
-import { EVEN_LOUDNESS_LUFS } from '../../../shared/sound';
 import { Toggle } from '../ui/Toggle';
 import { setStepsAside, useSound } from './sound-store';
 
@@ -25,13 +24,11 @@ export function MusicStepsAside() {
         data-testid="music-steps-aside-switch"
       />
       <p className="text-xs text-muted">
-        Under a video with sound, or a slide’s or a deck’s own sound, the music fades down, never stopping,
-        and comes back as that ends.
+        It goes quiet while a video or a slide plays its own sound, and comes back as that ends.
       </p>
       {/* Even loudness (L), said where the sound is: the level chosen, and the way to play one file as it is. */}
       <p className="text-xs text-muted" data-testid="even-loudness-note">
-        Every video and sound plays at an even loudness (−{Math.abs(EVEN_LOUDNESS_LUFS)} LUFS, as streaming
-        services play); right-click one to play it as it is.
+        Every video and sound plays equally loud. Right-click one to play it as it is.
       </p>
     </div>
   );

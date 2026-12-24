@@ -79,10 +79,6 @@ export function rw2bAway(ctx: LtMotionContext29, morph: number): Rw2bAway {
   const k = 1 - Math.min(1, Math.max(0, morph));
   return { x: (ctx.from?.x ?? 0) * k, y: (ctx.from?.y ?? 0) * k };
 }
-/** A rest place (x, y) moved by a takeover offset: only the axes that move, so no offset adds no key. */
-export function rw2bMoved(at: Rw2bAway, away: Rw2bAway): { x?: number; y?: number } {
-  return { ...(away.x !== 0 && { x: at.x + away.x }), ...(away.y !== 0 && { y: at.y + away.y }) };
-}
 
 /**
  * A takeover's native face that stands for the outgoing band at the start: its pose x/y (authored px: band px / px)

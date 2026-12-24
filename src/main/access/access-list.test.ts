@@ -592,7 +592,7 @@ describe('the CSV', () => {
     await full.list.refresh();
     expect(await full.list.exportCsv([PERSON])).toEqual({
       ok: false,
-      message: 'The drive is full: free some space, or choose another drive.',
+      message: 'The drive is full. Free some space on it, or choose another drive.',
     });
     expect(r.saved).toEqual([]);
   });

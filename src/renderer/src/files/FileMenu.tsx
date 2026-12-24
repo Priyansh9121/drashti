@@ -128,6 +128,7 @@ function RenameDialog() {
       size="sm"
       onClose={close}
       testId="rename-dialog"
+      note={trimmed === '' ? 'Type a name first.' : trimmed === renaming.name && 'Type the new name.'}
       footer={
         <>
           <Button onClick={close}>Cancel</Button>

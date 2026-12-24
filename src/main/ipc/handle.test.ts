@@ -60,6 +60,7 @@ afterEach(() => {
   gateChannels(null);
   tellRequests(null);
   sayUnsaved(null);
+  setGiveWay(null);
   lockChannels(() => false, new Map());
 });
 
@@ -227,9 +228,11 @@ describe('a change the library refused', () => {
       expect(await handlers.get(IPC.library.saveSlides)?.(page, 'p-1')).toEqual({
         ok: false,
         message: 'Placeholder: the drive is full.',
+        // Only for now: an Undo keeps its step for this one (library/undo.ts), not for one refused for good.
+        again: true,
       });
     }
-    // An Undo never looks at its answer: the operator is told whatever the page does with it.
+    // Some never look at their answer: the operator is told whatever the page does with it.
     expect(said).toEqual(['Placeholder: the drive is full.', 'Placeholder: the drive is full.']);
     expect(logged).toEqual([`${IPC.library.saveSlides} failed`, `${IPC.library.saveSlides} failed`]);
   });
@@ -241,6 +244,30 @@ describe('a change the library refused', () => {
     handle(IPC.library.listPresentations, () => Promise.resolve().then(full));
     await expect(handlers.get(IPC.library.listPresentations)?.(page)).rejects.toThrow('full');
     expect(said).toEqual(['Placeholder: the drive is full.']);
+  });
+
+  it('tells the operator of one whose window closed while it waited for the library', async () => {
+    const { said } = ready();
+    let turn: () => void = () => undefined;
+    setGiveWay(
+      () =>
+        new Promise((go) => {
+          turn = () => {
+            go(() => undefined);
+          };
+        }),
+    );
+    const ran = vi.fn(() => ({ ok: true }) as never);
+    handle(IPC.library.saveSlides, ran);
+    const closing = from('index.html');
+    const answer = handlers.get(IPC.library.saveSlides)?.(closing, 'p-1');
+    Object.assign(closing.sender, { isDestroyed: () => true });
+    turn();
+    await expect(answer).rejects.toThrow('Refused');
+    expect(ran).not.toHaveBeenCalled();
+    expect(said).toEqual([
+      'A change was not saved: its window closed while the library was busy. Make it again.',
+    ]);
   });
 
   it('leaves a fault of Drashti’s own thrown, unsaid', async () => {

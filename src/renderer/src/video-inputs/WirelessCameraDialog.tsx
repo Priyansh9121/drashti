@@ -19,6 +19,7 @@ import { Notice } from '../ui/Notice';
 import { InputPicture, useSmallPicture } from './InputPicture';
 import { closeInputDialog, NO_INPUTS, saveInput, useVideoInputs } from './video-inputs-store';
 import { FIT_WORDS, nameProblem, nextInputName, NO_SOUND, RENAMING } from './words';
+import { MoreAbout } from '../ui/MoreAbout';
 
 type Pairing = Extract<WirelessCameraPairingResult, { ok: true }>['pairing'];
 const stateWords = {
@@ -166,7 +167,7 @@ export function WirelessCameraDialog({ editing, back }: { editing: VideoInput | 
   return (
     <Dialog
       title={editing ? `Change “${editing.name}”` : 'Phone or tablet camera'}
-      subtitle="Add a named video input from a browser on your local network. The phone asks for its camera only when you press Start there."
+      subtitle="Use a phone’s or tablet’s camera as a video input, over the hall’s Wi-Fi."
       onClose={closeInputDialog}
       closeLabel="Close phone or tablet camera"
       size="lg"
@@ -230,8 +231,8 @@ export function WirelessCameraDialog({ editing, back }: { editing: VideoInput | 
         {pairing && (
           <div {...insetCard('space-y-2')} {...{ [REPORT_PRIVATE_ATTR]: '' }}>
             <p className="text-sm">
-              On the phone or tablet, scan this private, one-use code. Keep this window open, then press Start
-              in its browser. It expires in two minutes.
+              Scan this code with the phone or tablet, then press Start there. Keep this window open. The code
+              works once, for two minutes.
             </p>
             <div className="flex justify-center">
               <QrCode text={pairing.url} label="Private camera pairing code" />
@@ -275,9 +276,9 @@ export function WirelessCameraDialog({ editing, back }: { editing: VideoInput | 
           {setup && (
             <div className="space-y-3" {...{ [REPORT_PRIVATE_ATTR]: '' }}>
               <p className="text-sm text-muted">
-                Use an HTTPS address that reaches this computer on the local network, with a certificate your
-                phones already trust. Its hostname and port must match exactly. Drashti will ask you to choose
-                the certificate chain and its matching private key in native file dialogs.
+                For whoever looks after the network. It needs an HTTPS address of this computer, and a
+                certificate the phones already trust. Drashti asks for the certificate chain and its private
+                key.{' '}
               </p>
               <p className="text-xs text-muted">
                 Offline use needs a supplied private-CA certificate already trusted by the phones and local
@@ -309,11 +310,11 @@ export function WirelessCameraDialog({ editing, back }: { editing: VideoInput | 
             </div>
           )}
         </div>
-        <p className="text-xs text-muted">
-          Choose this input in Media to put it up. When a phone loses its connection, the last picture stays
-          and the same phone can reconnect while its browser tab remains open. Disconnect, stopping
-          connections or restarting Drashti requires pairing again.
-        </p>
+        <p className="text-sm text-muted">To put it up, choose it in Media.</p>
+        <MoreAbout label="If the phone loses its connection">
+          <p>The last picture stays up. The same phone connects again while its browser tab is open.</p>
+          <p>After Disconnect, Stop connections or a restart of Drashti, pair it again.</p>
+        </MoreAbout>
         <p className="text-xs text-muted">{NO_SOUND}</p>
       </div>
     </Dialog>

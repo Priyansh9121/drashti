@@ -265,16 +265,23 @@
     outline-color: var(--console-fr);
   }
   /* Drawn inside a main key (styles/app.css), the ring is in its words' colour here too: the window's own is that key's
-     fill in 43 of the 55 colours, and Next with the keyboard on it looked as without. */
+     fill in 43 of the 55 colours, and Next with the keyboard on it looked as without. So on a key that is open or
+     pressed: its fill is lighter then, and in 8 of the 55 the window's own is hardly seen on it (Simple Mode's tool). */
   html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     :is([data-testid='live-scroll'], .arrangement-tool-body)
-    :is([data-variant='primary'], [data-variant='live']):focus-visible {
+    :is(
+      [data-variant='primary'],
+      [data-variant='live'],
+      [aria-expanded='true'],
+      [aria-pressed='true']
+    ):focus-visible {
     outline-color: currentColor;
   }
-  /* Header and rail use their own ground; a low-contrast accent falls back to that palette's words. */
+  /* Header and rail use their own ground; a low-contrast accent falls back to that palette's words. The header's states
+     have no panel of their own here (look31.css): Simple Mode's network badge had the accent on the accent in 23 of 55. */
   html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-header]
-    [data-variant]:focus-visible {
+    :is([data-variant], [data-header-states] *):focus-visible {
     outline-color: var(--color-header-ring);
   }
   html[data-arrangement='console'][data-window-look='depth'][data-appearance]

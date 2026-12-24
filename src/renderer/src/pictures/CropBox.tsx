@@ -2,7 +2,9 @@ import { useRef } from 'react';
 import type { CSSProperties, KeyboardEvent, PointerEvent, RefObject } from 'react';
 import type { CropRect, CropShape, PercentBox, PixelSize } from '../../../shared/picture-look';
 import { CROP_SHAPES, dragCrop, FULL_CROP, shapedCrop } from '../../../shared/picture-look';
+import { placed } from '../render/picture-looks';
 import { radioKeys, radioTabIndex } from '../ui/radio';
+import { stillHeld } from '../ui/still-held';
 
 /*
  * The crop's box (the Picture editor's, Session 55, Part 5): a frame dragged over the whole picture, its sides and
@@ -27,15 +29,6 @@ const HANDLES: { edge: Edge; style: CSSProperties; cursor: string }[] = [
   { edge: 'sw', style: { left: 0, top: '100%' }, cursor: 'nesw-resize' },
   { edge: 'w', style: { left: 0, top: '50%' }, cursor: 'ew-resize' },
 ];
-
-/** A part of the frame, in percent, as a style. */
-const placed = (b: PercentBox): CSSProperties => ({
-  position: 'absolute',
-  left: `${String(b.left)}%`,
-  top: `${String(b.top)}%`,
-  width: `${String(b.width)}%`,
-  height: `${String(b.height)}%`,
-});
 
 /** A change to the crop, from what it was (the arrows may come faster than the window draws). */
 export type CropChange = (update: (was: CropRect) => CropRect) => void;
@@ -83,8 +76,8 @@ export function CropBox({
     drag.current = { x: e.clientX, y: e.clientY, edge, from: crop };
   };
   const move = (e: PointerEvent<HTMLElement>) => {
-    // Let go where this never heard it (a system box took the mouse): the crop stays as it was left.
-    if ((e.buttons & 1) === 0) end();
+    // Let go where this never heard it: the crop stays as it was left.
+    if (!stillHeld(e, end)) return;
     const d = drag.current;
     const b = frame.current?.getBoundingClientRect();
     if (!d || !b || b.width === 0 || picture.width <= 0 || picture.height <= 0) return;

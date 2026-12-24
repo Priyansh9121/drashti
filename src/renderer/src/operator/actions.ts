@@ -14,16 +14,11 @@ import { videoCueReady } from '../../../shared/video-cue';
 import { usePractice } from '../practice/practice-store';
 import { useMode } from './mode-store';
 import { showKeysSheet } from './keys-sheet-store';
+import { useNotice } from './notice-store';
 // logo-store uses dispatch from here; both only call each other when an action runs.
 import { toggleSwitch, turnOnIfOff } from './screen-switches-store';
 
-/**
- * The last problem to show the operator (for example "Slide 4 of 3 does not exist"). `media`: a notice of a new video
- * in Media (alpha.22: a row's trimmed video), offering Show in Media while that same notice is up.
- */
-export const useNotice = create<{ text: string | null; media?: { text: string; mediaId: string } | null }>(
-  () => ({ text: null }),
-);
+export { useNotice };
 
 /** A long task's progress (a backup copying the media), or null. */
 export const useTaskProgress = create<{ progress: TaskProgress | null }>(() => ({ progress: null }));

@@ -32,7 +32,7 @@ import {
 } from '../../../shared/repeat';
 import { keepSame } from '../library/keep-same';
 import { loadMedia } from '../library/library-store';
-import { describeSome, pushRemoval } from '../library/undo';
+import { describeSome, inParts, pushRemoval } from '../library/undo';
 import { dustAway31, gatherBack31 } from '../motion/dust31';
 import { flyToPlaylist31, flyToRows31, type TakeOff31, takeOff31 } from '../motion/fly31';
 import { pulsePressed31 } from '../motion/pulse31';
@@ -182,6 +182,13 @@ const api = () => window.drashti.playlists;
 function settled(result: PlaylistResult): result is { ok: true; ids: string[] } {
   usePlaylists.setState({ problem: result.ok ? null : result.message });
   return result.ok;
+}
+
+/** An Undo asked of main: put back, the window follows (`then`); the answer goes on to Undo, which says a refusal. */
+async function undone(asked: Promise<PlaylistResult>, then: () => Promise<unknown>): Promise<PlaylistResult> {
+  const back = await asked;
+  if (back.ok) await then();
+  return back;
 }
 
 export async function loadTree(): Promise<void> {
@@ -505,7 +512,7 @@ export async function chooseItemOrder(
   if (before.mode === 'slides')
     pushRemoval({
       text: `Changed the order of “${itemName(item)}”`,
-      restore: () => setItemOrder(item.id, before),
+      restore: () => undone(api().setItemOrder(item.id, before), loadItems),
     });
 }
 
@@ -728,12 +735,13 @@ export async function confirmRemoveNode(): Promise<void> {
   usePlaylists.setState({ markedNodes: [], nodeAnchor: null });
   pushRemoval({
     text: `Deleted ${removingWhat(pending)}`,
-    restore: async () => {
+    restore: () => {
       gatherBack31(removed);
-      await api().restore(removed);
-      await loadTree();
-      if (reopen !== null) await openPlaylist(reopen);
-      else usePlaylists.setState({ selectedNodeId: removed[0] ?? null });
+      return undone(api().restore(removed), async () => {
+        await loadTree();
+        if (reopen !== null) await openPlaylist(reopen);
+        else usePlaylists.setState({ selectedNodeId: removed[0] ?? null });
+      });
     },
   });
   await reload();
@@ -825,9 +833,7 @@ export async function addFromLibrary(
     .map(itemName);
   pushRemoval({
     text: `Added ${describeSome(names, ids.length, 'item')} to “${nodeOf(playlistId)?.name ?? 'the playlist'}”`,
-    restore: async () => {
-      if (settled(await api().removeItems(ids))) await reload();
-    },
+    restore: () => undone(api().removeItems(ids), reload),
   });
   return ids;
 }
@@ -858,9 +864,7 @@ export async function addToLibraryFolder(
     usePlaylists.setState({ marked: ids, anchorId: ids[0] ?? null });
     pushRemoval({
       text: `Added ${describeSome([], ids.length, 'item')} to “${nodeOf(playlistId)?.name ?? 'the playlist'}”`,
-      restore: async () => {
-        if (settled(await api().removeItems(ids))) await reload();
-      },
+      restore: () => undone(api().removeItems(ids), reload),
     });
   }
   return ids;
@@ -976,15 +980,18 @@ export async function addToOpenPlaylist(items: NewItem[]): Promise<string[]> {
  * each back to its old place, from the top down, and chosen again. Put back one at a time from where
  * they were dropped instead, an item still above its old place would push one already back down.
  */
-async function putBack(playlistId: string, places: readonly { id: string; at: number }[]): Promise<void> {
+async function putBack(
+  playlistId: string,
+  places: readonly { id: string; at: number }[],
+): Promise<PlaylistResult> {
   const ids = places.map((p) => p.id);
-  const ok = settled(await api().moveItems(playlistId, ids, POSITION_MAX));
-  if (ok)
-    for (const { id, at } of [...places].sort((a, b) => a.at - b.at))
-      if (!settled(await api().moveItems(playlistId, [id], at))) break;
+  let back = await api().moveItems(playlistId, ids, POSITION_MAX);
+  for (const { id, at } of [...places].sort((a, b) => a.at - b.at))
+    if (back.ok) back = await api().moveItems(playlistId, [id], at);
   if (usePlaylists.getState().openId !== playlistId) await openPlaylist(playlistId);
   else await loadItems();
   usePlaylists.setState({ marked: places.map((p) => p.id), anchorId: places[0]?.id ?? null });
+  return back;
 }
 
 /** A header after the marked items (or at the end), named for the operator to change. */
@@ -1060,9 +1067,7 @@ async function writeSlideOrder(
   await loadItems();
   pushRemoval({
     text: says(name),
-    restore: async () => {
-      if (settled(await api().setItemOrder(item.id, before))) await loadItems();
-    },
+    restore: () => undone(api().setItemOrder(item.id, before), loadItems),
   });
   return true;
 }
@@ -1108,9 +1113,7 @@ export async function slideOut(itemId: string, row: SlideRowAt, at: number): Pro
   if (made === undefined) return null;
   pushRemoval({
     text: `Took “${name}” out of “${itemName(item)}”`,
-    restore: async () => {
-      if (settled(await api().undoSplit(itemId, before, made))) await loadItems();
-    },
+    restore: () => undone(api().undoSplit(itemId, before, made), loadItems),
   });
   return made;
 }
@@ -1219,6 +1222,13 @@ export async function createSmartPlaylist(): Promise<void> {
   await openPlaylist(id);
 }
 
+/** Undo of rows taken out: back in their playlist, which opens again. */
+const rowsBack = (playlistId: string, ids: string[]): Promise<PlaylistResult> =>
+  undone(api().restoreItems(ids), async () => {
+    if (usePlaylists.getState().openId !== playlistId) await openPlaylist(playlistId);
+    await reload();
+  });
+
 /** A smart playlist's missing items out (their files are gone from its folder); Undo brings them back. */
 export async function removeMissingItems(playlistId: string): Promise<void> {
   const result = await api().removeMissing(playlistId);
@@ -1227,11 +1237,7 @@ export async function removeMissingItems(playlistId: string): Promise<void> {
   const playlist = nodeOf(playlistId)?.name ?? 'the playlist';
   pushRemoval({
     text: `Removed ${describeSome([], removed.length, 'missing item')} from “${playlist}”`,
-    restore: async () => {
-      await api().restoreItems(removed);
-      if (usePlaylists.getState().openId !== playlistId) await openPlaylist(playlistId);
-      await reload();
-    },
+    restore: () => rowsBack(playlistId, removed),
   });
   await reload();
 }
@@ -1401,20 +1407,22 @@ async function removeRowsAndVideos(openId: string, names: string[], plan: RowRem
     await reload();
     return;
   }
+  const back = [...gone, ...taken];
+  const putBoth = inParts([
+    ...(deleted.length > 0 ? [() => window.drashti.media.restore(deleted)] : []),
+    ...(taken.length > 0 ? [() => api().restoreItems(taken)] : []),
+  ]);
   pushRemoval({
     text: rowRemovalText(names, taken.length + gone.length, playlist, leaving, kept),
     restore: async () => {
-      const back = [...gone, ...taken];
       gatherBack31(back);
-      if (deleted.length > 0) {
-        const media = await window.drashti.media.restore(deleted);
-        if (!media.ok) usePlaylists.setState({ problem: media.message });
-      }
-      if (taken.length > 0) await api().restoreItems(taken);
+      const answer = await putBoth();
+      if (answer.again === true) return answer;
       if (usePlaylists.getState().openId !== openId) await openPlaylist(openId);
       await reload();
       if (deleted.length > 0) await loadMedia();
       usePlaylists.setState({ marked: back, anchorId: back[0] ?? null });
+      return answer;
     },
   });
   await reload();
@@ -1445,11 +1453,7 @@ export async function confirmRemoveItems(): Promise<void> {
   const parent = parts.slice(0, -1).join(FOLDER_SEPARATOR);
   pushRemoval({
     text: `Removed the folder “${folderName(pending.folder)}” (${describeSome([], pending.names.length, 'item')}) from “${pending.playlist}”`,
-    restore: async () => {
-      await api().restoreItems(removed);
-      if (usePlaylists.getState().openId !== openId) await openPlaylist(openId);
-      await reload();
-    },
+    restore: () => rowsBack(openId, removed),
   });
   await reload();
   if (usePlaylists.getState().folder.startsWith(pending.folder)) openFolder(parent);
@@ -1472,11 +1476,11 @@ export async function duplicatePlaylist(id: string): Promise<void> {
   usePlaylists.setState({ selectedNodeId: copy });
   pushRemoval({
     text: `Duplicated “${node?.name ?? 'the playlist'}”`,
-    restore: async () => {
-      await api().remove([copy]);
-      if (usePlaylists.getState().openId === copy) closePlaylist();
-      await loadTree();
-    },
+    restore: () =>
+      undone(api().remove([copy]), () => {
+        if (usePlaylists.getState().openId === copy) closePlaylist();
+        return loadTree();
+      }),
   });
 }
 
@@ -1500,10 +1504,9 @@ export async function removeMarkedItems(): Promise<void> {
     )} from “${playlist}”`,
     restore: async () => {
       gatherBack31(removed);
-      await api().restoreItems(removed);
-      if (usePlaylists.getState().openId !== openId) await openPlaylist(openId);
-      await reload();
-      usePlaylists.setState({ marked: removed, anchorId: removed[0] ?? null });
+      const back = await rowsBack(openId, removed);
+      if (back.ok) usePlaylists.setState({ marked: removed, anchorId: removed[0] ?? null });
+      return back;
     },
   });
   await reload();

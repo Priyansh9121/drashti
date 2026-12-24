@@ -26,6 +26,8 @@ interface Run {
   h: number;
   needs: number;
   off: boolean;
+  /** How it is set and on what: two lines alike in this look alike in every colour. */
+  kind: string;
 }
 
 /** Every line of words in sight, and where it is. */
@@ -78,6 +80,14 @@ const runsOn = (page: Page, root: string): Promise<{ runs: Run[]; width: number 
         off:
           el.closest(':disabled, [aria-disabled="true"], fieldset:disabled') !== null ||
           (el.closest('label')?.control as HTMLInputElement | null)?.disabled === true,
+        kind: (() => {
+          const on: string[] = [];
+          for (let a: Element | null = el; a && a !== document.body && on.length < 9; a = a.parentElement)
+            on.push(
+              `${a.tagName} ${a.getAttribute('data-testid') ?? ''} ${a.getAttribute('data-variant') ?? ''} ${a.getAttribute('aria-pressed') ?? a.getAttribute('aria-selected') ?? ''} ${(a.getAttribute('class') ?? '').split(/\s+/u).sort().join(' ')}`,
+            );
+          return on.join(' < ');
+        })(),
       });
     }
     return { runs, width: innerWidth };
@@ -122,10 +132,19 @@ export async function windowPicture(page: Page): Promise<Buffer> {
   }
 }
 
-/** The words that are too faint, as the page is drawn now. */
-export async function faintWords(page: Page, root: string): Promise<{ faint: string[]; words: number }> {
+/** The kinds of words in sight. */
+export const wordKinds = async (page: Page, root: string): Promise<string[]> => [
+  ...new Set((await runsOn(page, root)).runs.filter((r) => !r.off).map((r) => r.kind)),
+];
+
+/** The words that are too faint, as the page is drawn now, or as this picture of it shows them. */
+export async function faintWords(
+  page: Page,
+  root: string,
+  shown?: Decoded,
+): Promise<{ faint: string[]; words: number }> {
   const { runs, width } = await runsOn(page, root);
-  const png = decodePng(await windowPicture(page));
+  const png = shown ?? decodePng(await windowPicture(page));
   const scale = png.width / width;
   const faint: string[] = [];
   let words = 0;
@@ -208,7 +227,10 @@ export const wordsOnWords = (page: Page): Promise<string[]> =>
     return [...out];
   });
 
-/** One of each kind of control in sight (those drawn alike count once), marked for the browser's own tools. */
+/**
+ * One of each kind of control in sight (those drawn alike count once), marked for the browser's own tools. `button`: one
+ * of the app's own buttons, tabs and switches, not a row that is dragged by its press.
+ */
 export const kindsOn = (
   page: Page,
   root: string,
@@ -239,7 +261,9 @@ export const kindsOn = (
         kind,
         name: `${el.dataset['testid'] ?? el.tagName.toLowerCase()} “${(el.getAttribute('aria-label') ?? el.textContent).trim().slice(0, 24)}”`,
         off: el.matches(':disabled, [aria-disabled="true"]'),
-        button: el instanceof HTMLButtonElement,
+        button:
+          el.matches('[data-variant], [role="tab"], [role="switch"], [aria-pressed]') &&
+          !el.closest('[draggable="true"]'),
       });
     }
     return [...out.values()];
@@ -265,60 +289,180 @@ function apart(a: Decoded, b: Decoded, by: number): number {
   return n / all;
 }
 
-/** One kind of control: is a press on it seen, and is it told apart when it cannot be pressed? */
+/** One of kindsOn's, for as long as `use` takes with something else said of it than is so; what the page's own look makes of that. */
+async function saying(
+  page: Page,
+  n: string,
+  attribute: string,
+  value: string | null,
+  use: () => Promise<unknown>,
+) {
+  const set = (value: string | null) =>
+    page.evaluate(
+      ({ n, attribute, value }) => {
+        const el = document.querySelector(`[data-a31-kind="${n}"]`);
+        const was = el?.getAttribute(attribute) ?? null;
+        if (value === null) el?.removeAttribute(attribute);
+        else el?.setAttribute(attribute, value);
+        return was;
+      },
+      { n, attribute, value },
+    );
+  const was = await set(value);
+  await use();
+  await set(was);
+}
+
+/** How a button looks in its states: the share of its own pixels that change by 1.2 to 1 or more. */
+export interface States {
+  /** The mouse goes down on it, and leaves it before it comes up: nothing is chosen. */
+  press?: number;
+  /** Lit, or chosen, and not. */
+  lit?: number;
+  /** Switched off, and not. */
+  off?: number;
+}
 export async function statesOf(
   page: Page,
-  cdp: CDPSession,
-  kind: { n: string; button: boolean },
-): Promise<{ press: number; off: number; wordsOn: number; wordsOff: number } | null> {
-  const box = await page
-    .locator(`[data-a31-kind="${kind.n}"]`)
-    .first()
-    .boundingBox()
+  kind: { n: string; off: boolean },
+): Promise<States & { missed?: string }> {
+  const at = page.locator(`[data-a31-kind="${kind.n}"]`).first();
+  // Its own middle, once it is in sight.
+  const box = await at
+    .scrollIntoViewIfNeeded({ timeout: 2000 })
+    .then(() => at.boundingBox({ timeout: 2000 }))
     .catch(() => null);
-  if (!box) return null;
-  const clip = { x: box.x - 4, y: box.y - 4, width: box.width + 8, height: box.height + 8 };
+  if (!box) return { missed: 'it is no longer there, or in no sight' };
+  const clip = { x: box.x - 3, y: box.y - 3, width: box.width + 6, height: box.height + 6 };
   const picture = async () => {
-    await frames(page);
-    return decodePng(await page.screenshot({ clip, caret: 'hide', animations: 'disabled' }));
+    // What a press or a change of state sets going has come to rest.
+    await page.evaluate(async () => {
+      const until = performance.now() + 400;
+      do await new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next)));
+      while (performance.now() < until && document.getAnimations().some((a) => a.playState === 'running'));
+    });
+    return decodePng(await page.screenshot({ clip, caret: 'hide' }));
   };
-  const { root } = await cdp.send('DOM.getDocument', { depth: 0 });
-  const { nodeId } = await cdp.send('DOM.querySelector', {
-    nodeId: root.nodeId,
-    selector: `[data-a31-kind="${kind.n}"]`,
-  });
-  if (!nodeId) return null;
-  const hold = (forcedPseudoClasses: string[]) =>
-    cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses });
+  const of = (one: Decoded, other: Decoded) => apart(one, other, 1.2);
+  const [variant, pressed, selected, checked] = await Promise.all(
+    ['data-variant', 'aria-pressed', 'aria-selected', 'aria-checked'].map((name) => at.getAttribute(name)),
+  );
+  const out: States & { missed?: string } = {};
   const rest = await picture();
-  await hold(['hover']);
+  const lit = [
+    ['aria-pressed', pressed],
+    ['aria-selected', selected],
+    ['aria-checked', checked],
+  ].find(([, value]) => value);
+  if (lit?.[0])
+    await saying(page, kind.n, lit[0], lit[1] === 'true' ? 'false' : 'true', async () => {
+      out.lit = of(rest, await picture());
+    });
+  // Only the app's own buttons are ever switched off; a row or a calendar's day never is.
+  if (variant !== null || kind.off)
+    await saying(page, kind.n, 'disabled', kind.off ? null : '', async () => {
+      out.off = of(rest, await picture());
+    });
+  if (kind.off) return out;
+  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.move(middle.x, middle.y);
   const hover = await picture();
-  await hold(['hover', 'active']);
+  await page.mouse.down();
   const down = await picture();
-  await hold([]);
-  const set = (off: boolean) =>
-    page.evaluate(
-      ([n, off]) => {
-        const el = document.querySelector(`[data-a31-kind="${n}"]`);
-        if (off) el?.setAttribute('disabled', '');
-        else el?.removeAttribute('disabled');
-      },
-      [kind.n, off] as const,
-    );
-  let off = 1;
-  let words = [9, 1];
-  if (kind.button) {
-    await set(true);
-    const none = await picture();
-    await set(false);
-    off = apart(rest, none, 1.2);
-    const scale = rest.width / clip.width;
-    const face = { x: 6, y: 6, w: box.width - 4, h: box.height - 4 };
-    const [on, dim] = [standsOut(rest, scale, face), standsOut(none, scale, face)];
-    if (!on || !dim) return null; // Too small to be read: the caller counts it as not looked at.
-    words = [on.ratio, dim.ratio];
+  // A mouse that never came to it says nothing of its look: what lay there, and what the window made of the mouse.
+  const missed = await at.evaluate((el, { x, y }) => {
+    const [over, pressed] = [el.matches(':hover'), el.matches(':active')];
+    if (over && pressed) return null;
+    const there = document.elementFromPoint(x, y)?.outerHTML.slice(0, 90) ?? 'nothing';
+    return `pointed at ${String(over)}, pressed ${String(pressed)}, there: ${there}; the window ${document.visibilityState}, in front ${String(document.hasFocus())}`;
+  }, middle);
+  if (missed === null) out.press = of(hover, down);
+  else out.missed = missed;
+  await page.mouse.move(1, 1);
+  await page.mouse.up();
+  return out;
+}
+
+/**
+ * The keyboard's ring on many controls, from few pictures: those with room between them have it together, told to
+ * Chromium. The measure is ringSeen's (a31-everyone.ts): what changes by 3 to 1 or more, as a share of a line round it.
+ */
+export async function ringsAtOnce(
+  page: Page,
+  cdp: CDPSession,
+  kinds: readonly { n: string; name: string }[],
+  rest: Decoded,
+): Promise<{ n: string; name: string; share: number; best: number; picture: Buffer }[]> {
+  const boxes = await page.evaluate(
+    (ns) =>
+      ns.map((n) => {
+        const r = document.querySelector(`[data-a31-kind="${n}"]`)?.getBoundingClientRect();
+        return r && r.width > 0 ? { x: r.x, y: r.y, w: r.width, h: r.height, vw: innerWidth } : null;
+      }),
+    kinds.map((k) => k.n),
+  );
+  const groups: { name: string; n: string; box: NonNullable<(typeof boxes)[number]> }[][] = [];
+  kinds.forEach((kind, i) => {
+    const box = boxes[i];
+    if (!box) return;
+    const near = (o: typeof box) =>
+      box.x - 14 < o.x + o.w &&
+      o.x < box.x + box.w + 14 &&
+      box.y - 14 < o.y + o.h &&
+      o.y < box.y + box.h + 14;
+    const room = groups.find((g) => !g.some((other) => near(other.box)));
+    const it = { ...kind, box };
+    if (room) room.push(it);
+    else groups.push([it]);
+  });
+  const { root } = await cdp.send('DOM.getDocument', { depth: 0 });
+  const out: { n: string; name: string; share: number; best: number; picture: Buffer }[] = [];
+  for (const group of groups) {
+    const nodes: number[] = [];
+    for (const { n } of group) {
+      const { nodeId } = await cdp.send('DOM.querySelector', {
+        nodeId: root.nodeId,
+        selector: `[data-a31-kind="${n}"]`,
+      });
+      if (nodeId) nodes.push(nodeId);
+    }
+    const hold = (forcedPseudoClasses: string[]) =>
+      Promise.all(nodes.map((nodeId) => cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses })));
+    await hold(['focus', 'focus-visible', 'focus-within']);
+    await frames(page);
+    const picture = await windowPicture(page);
+    await hold([]);
+    const on = decodePng(picture);
+    if (on.width !== rest.width || on.height !== rest.height) continue;
+    for (const { n, name, box } of group) {
+      const scale = on.width / box.vw;
+      const x0 = Math.max(0, Math.floor((box.x - 6) * scale));
+      const y0 = Math.max(0, Math.floor((box.y - 6) * scale));
+      const x1 = Math.min(on.width, Math.ceil((box.x + box.w + 6) * scale));
+      const y1 = Math.min(on.height, Math.ceil((box.y + box.h + 6) * scale));
+      const ratios: number[] = [];
+      let strong = 0;
+      for (let y = y0; y < y1; y++)
+        for (let x = x0; x < x1; x++) {
+          const at = (y * on.width + x) * 4;
+          const [r, g, b] = [on.rgba[at] ?? 0, on.rgba[at + 1] ?? 0, on.rgba[at + 2] ?? 0];
+          const [r0, g0, b0] = [rest.rgba[at] ?? 0, rest.rgba[at + 1] ?? 0, rest.rgba[at + 2] ?? 0];
+          if (Math.abs(r - r0) + Math.abs(g - g0) + Math.abs(b - b0) < 12) continue;
+          const ratio = between(lightOf(r, g, b), lightOf(r0, g0, b0));
+          ratios.push(ratio);
+          if (ratio >= 3) strong += 1;
+        }
+      ratios.sort((a, b) => a - b);
+      out.push({
+        n,
+        name,
+        share: strong / (scale * scale) / (2 * (box.w + box.h)),
+        best: ratios[Math.floor(ratios.length * 0.9)] ?? 1,
+        picture,
+      });
+    }
   }
-  return { press: apart(hover, down, 1.1), off, wordsOn: words[0] ?? 9, wordsOff: words[1] ?? 1 };
+  return out;
 }
 
 /** What of a place cannot be come to: each control brought into sight as the keyboard does, and then looked for. */
