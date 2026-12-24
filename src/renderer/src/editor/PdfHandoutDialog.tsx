@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import type { EditDoc } from '../../../shared/slide-edit';
-import { pdfHandout } from '../../../shared/pdf-handout';
+import { pdfHandout, PDF_HANDOUT_PREFIX } from '../../../shared/pdf-handout';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field, TextInput } from '../ui/Field';
+import { Checkbox } from '../ui/Toggle';
 
+/** The same words, and the page's number, on every page (they are the presentation's master's). */
 export function PdfHandoutDialog({
   doc,
   onKeep,
@@ -14,18 +16,32 @@ export function PdfHandoutDialog({
   onKeep: (doc: EditDoc) => Promise<boolean>;
   onClose: () => void;
 }) {
-  const value = (name: string) => doc.master?.elements.find((e) => e.name === `PDF hand-out ${name}`);
-  const words = (name: string) => {
-    const element = value(name);
-    return element?.kind === 'text' ? element.text : '';
-  };
-  const [header, setHeader] = useState(words('header'));
-  const [footer, setFooter] = useState(words('footer'));
-  const [watermark, setWatermark] = useState(words('watermark'));
-  const [numbers, setNumbers] = useState(!!value('numbers'));
+  const [words, setWords] = useState(() => {
+    const has = (name: string) => doc.master?.elements.find((e) => e.name === PDF_HANDOUT_PREFIX + name);
+    const said = (name: string) => {
+      const element = has(name);
+      return element?.kind === 'text' ? element.text : '';
+    };
+    return {
+      header: said('header'),
+      footer: said('footer'),
+      watermark: said('watermark'),
+      numbers: has('numbers') !== undefined,
+    };
+  });
+  const box = (label: string, name: 'header' | 'footer' | 'watermark', hint?: string) => (
+    <Field label={label} hint={hint}>
+      <TextInput
+        maxLength={200}
+        value={words[name]}
+        onChange={(e) => setWords({ ...words, [name]: e.target.value })}
+      />
+    </Field>
+  );
   return (
     <Dialog
-      title="PDF hand-out"
+      title="Words on every page"
+      subtitle="Leave a box empty for no words there."
       testId="pdf-handout-dialog"
       size="md"
       onClose={onClose}
@@ -35,34 +51,25 @@ export function PdfHandoutDialog({
           <Button
             variant="primary"
             onClick={() => {
-              void onKeep(pdfHandout(doc, { header, footer, watermark, numbers })).then((kept) => {
+              void onKeep(pdfHandout(doc, words)).then((kept) => {
                 if (kept) onClose();
               });
             }}
           >
-            Keep hand-out
+            Put on every page
           </Button>
         </>
       }
     >
-      <p className="mb-3 text-sm text-muted">
-        One master puts these words behind every page. Page numbers follow the page order. Undo restores the
-        previous master. Save a PDF copy includes the master.
-      </p>
       <div className="space-y-3">
-        <Field label="Header">
-          <TextInput maxLength={200} value={header} onChange={(e) => setHeader(e.target.value)} />
-        </Field>
-        <Field label="Footer">
-          <TextInput maxLength={200} value={footer} onChange={(e) => setFooter(e.target.value)} />
-        </Field>
-        <Field label="Watermark">
-          <TextInput maxLength={200} value={watermark} onChange={(e) => setWatermark(e.target.value)} />
-        </Field>
-        <label className="flex gap-2 text-sm">
-          <input type="checkbox" checked={numbers} onChange={(e) => setNumbers(e.target.checked)} />
-          Page numbers
-        </label>
+        {box('At the top', 'header')}
+        {box('At the bottom', 'footer')}
+        {box('Faint, across the middle', 'watermark', 'For example Draft')}
+        <Checkbox
+          label="The page’s number at the bottom"
+          checked={words.numbers}
+          onChange={(e) => setWords({ ...words, numbers: e.target.checked })}
+        />
       </div>
     </Dialog>
   );

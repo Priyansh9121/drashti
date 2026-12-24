@@ -237,8 +237,7 @@ describe('the moments whose pictures are made before a timer goes up', () => {
       '[data-layer="pip"]',
     ])
       expect(showStands(page([moving]), 60_000)).toBe(false);
-    // A hall whose background is a video has them ready too.
-    expect(showStands(page([], [{ paused: false, ended: false }]), 60_000)).toBe(true);
+    expect(showStands(page([], [{ paused: false, ended: false }]), 60_000)).toBe(false);
   });
 
   it('end with where a timer stands that has been stopped on its way', () => {

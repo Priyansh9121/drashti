@@ -8,7 +8,6 @@ import {
   operatorPage,
   operatorReady,
   type PageGlobals,
-  leaveSlideEditor,
 } from './helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 import { ACTIVE_APPEARANCES } from './approved-appearance-axis';
@@ -451,7 +450,7 @@ test('keyboard validation keeps the native notice immediate without starting sta
     ).toBe(true);
 
     // Cancel/reopen uses the native route and gives the keyboard a newly mounted notice to reveal.
-    await leaveSlideEditor(editor);
+    await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(editor).toHaveCount(0);
     await newPresentation.click();
     await expect(editor).toBeVisible();

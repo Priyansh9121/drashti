@@ -11,6 +11,7 @@ import { originalWorld } from '../import/testing/original-fixture';
 import { ImportedSlides } from '../library/imported-slides';
 import { editDocOf } from '../library/slides';
 import type { PreparedSourcePage } from '../../shared/editable-source';
+import { WORDS_AS_PRINTED } from '../../shared/pdf-word-font';
 import type { SourceReader } from './source-reader';
 import { sourceWrite } from './source-write';
 import {
@@ -500,7 +501,7 @@ describe('long and complex generated PDFs', () => {
                 writeFileSync(file, asset.png);
                 return { token: asset.id, file, kind: 'image' as const };
               });
-              pages.push({ ...result, sourceIndex, assets, background: '#ffffff' });
+              pages.push({ ...result, sourceIndex, assets, background: '#ffffff', issues: [] });
             } catch {
               failed.push(sourceIndex);
             } finally {
@@ -525,7 +526,7 @@ describe('long and complex generated PDFs', () => {
       expect(after[1]?.elements).toEqual(saved[1]?.elements);
       expect(after[1]?.background).toBe(saved[1]?.background);
       expect(prepared.issues).toContain(
-        'Some source pages could not be prepared and stay as their saved pictures.',
+        'Some pages could not be opened for editing. They stay pictures, and show as before.',
       );
       expect(repo.content(id)).toEqual(rows);
       expect(readFileSync(world.source)).toEqual(source);
@@ -544,14 +545,12 @@ describe('long and complex generated PDFs', () => {
         if (grouped) {
           expect(words).not.toContain(PDF_GROUP_WORDS);
           expect(result.assets).toHaveLength(1);
-          expect(
-            result.issues.some((issue) =>
-              /transparency group.*picture|picture.*transparency group/u.test(issue),
-            ),
-          ).toBe(true);
+          expect(result.elements).toContainEqual(
+            expect.objectContaining({ kind: 'image', name: WORDS_AS_PRINTED }),
+          );
         } else {
           expect(words).toContain(PDF_GROUP_WORDS);
-          expect(result.issues.some((issue) => issue.includes('transparency group'))).toBe(false);
+          expect(result.elements.filter((element) => element.name)).toEqual([]);
         }
       });
     },

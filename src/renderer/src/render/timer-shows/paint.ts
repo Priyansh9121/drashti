@@ -2,11 +2,12 @@ import type { TimerShow } from '../../../../shared/timer-look';
 import { reportAnimation } from '../../ui/render-errors';
 import { artHere, loadArt } from './art';
 import type { ShowFrame } from './frame';
-import { cells, fontOf, metalFill, metalFor, newBenches, put } from './kit';
+import { type Cell, cells, fontOf, metalFill, metalFor, newBenches, put } from './kit';
 import { drawnNow } from './let-go';
-import { SHOWS } from './shows';
+import { SHOWS, TIMES } from './shows';
 import { fontHere, showFont } from './show-font';
-import { drawnBy, isLater } from './store';
+import { drawsWithoutChip } from '../chipless';
+import { drawnBy, drawnWithin, isLater } from './store';
 
 /** The canvas as new: cleared, and nothing left set by what drew on it before. */
 function wipe(ctx: CanvasRenderingContext2D): void {
@@ -19,23 +20,35 @@ function wipe(ctx: CanvasRenderingContext2D): void {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
 }
 
-/** The time alone, in plain metal: the digits of the first font of its list that is here. */
-function plain(ctx: CanvasRenderingContext2D, f: ShowFrame): void {
-  for (const cell of cells(f)) {
+/** A canvas with a side under this (a panel that opens) has no room for a show: parts of its pictures would have none. */
+const LEAST = 16;
+
+/** Where a show's time stands; one that cannot say so any more has it in the middle. */
+function timeOf(ctx: CanvasRenderingContext2D, f: ShowFrame, show: TimerShow): Cell[] {
+  try {
+    return TIMES[show]?.(f, ctx) ?? cells(f);
+  } catch {
+    return cells(f);
+  }
+}
+/**
+ * The time alone, in plain metal: the digits of the first font of its list that is here, where they stand in the show
+ * (on a canvas with no room for one, in the middle).
+ */
+function plain(ctx: CanvasRenderingContext2D, f: ShowFrame, show: TimerShow): void {
+  for (const cell of Math.min(f.w, f.h) < LEAST ? cells(f) : timeOf(ctx, f, show)) {
     ctx.font = fontOf(f, cell.h);
     ctx.fillStyle = metalFill(ctx, metalFor(f), cell.y, cell.h);
     put(ctx, cell.ch, cell);
   }
 }
 
-/** The time alone on a canvas, whatever was on it before: while its font is not here. */
-export function drawTime(ctx: CanvasRenderingContext2D, frame: ShowFrame): void {
+/** The time alone on a canvas, whatever was on it before: while its font or its pictures are not here. */
+export function drawTime(ctx: CanvasRenderingContext2D, show: TimerShow, frame: ShowFrame): void {
   wipe(ctx);
-  plain(ctx, frame);
+  plain(ctx, frame, show);
 }
 
-/** A canvas with a side under this (a panel that opens) has no room for a show: parts of its pictures would have none. */
-const LEAST = 16;
 /** How many saves deep a drawing that failed can have been, at the most: more than any show goes. */
 const DEEPEST = 32;
 
@@ -51,13 +64,13 @@ export function drawShow(ctx: CanvasRenderingContext2D, show: TimerShow, wanted:
   const frame = { ...wanted, font: fontHere(wanted.font) ?? wanted.font };
   wipe(ctx);
   if (Math.min(frame.w, frame.h) < LEAST) {
-    plain(ctx, frame);
+    plain(ctx, frame, show);
     return true;
   }
   if (!artHere(show)) {
     // The time is there at once; the show with its pictures.
     void loadArt(show);
-    plain(ctx, frame);
+    plain(ctx, frame, show);
     return true;
   }
   ctx.save();
@@ -79,11 +92,47 @@ export function drawShow(ctx: CanvasRenderingContext2D, show: TimerShow, wanted:
     for (let i = 0; i < DEEPEST; i++) ctx.restore();
     newBenches();
     wipe(ctx);
-    if (!later) plain(ctx, frame);
+    if (!later) plain(ctx, frame, show);
     return !later;
   }
   ctx.restore();
   return true;
+}
+
+/** How long pictures are made at a time while nobody waits for them: a press is never held up for long. */
+const TURN_MS = 15;
+/** Makes a few of the pictures a frame is drawn from, on a sheet that nobody sees; whether nothing is left to make. */
+export function madeAhead(on: CanvasRenderingContext2D, show: TimerShow, frame: ShowFrame): boolean {
+  const { canvas } = on;
+  // Without a graphics chip only its pictures are wanted: drawing the frame itself would hold the page for nothing.
+  const [w, h] = drawsWithoutChip() ? [1, 1] : [frame.w, frame.h];
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+  }
+  return drawnWithin(TURN_MS, () => drawShow(on, show, frame));
+}
+
+/**
+ * Makes a few of the pictures a timer that is up is drawn from, on its own canvas, which is to be drawn on anew after
+ * that; whether nothing is left to make.
+ */
+export const madeHere = (ctx: CanvasRenderingContext2D, show: TimerShow, frame: ShowFrame): boolean =>
+  Math.min(frame.w, frame.h) >= LEAST &&
+  artHere(show) &&
+  drawnWithin(TURN_MS, () => drawShow(ctx, show, frame));
+
+/** The show that has just been drawn comes in over the time alone, `p` of its way: the numbers never fade. */
+export function comeIn(ctx: CanvasRenderingContext2D, show: TimerShow, frame: ShowFrame, p: number): void {
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.globalAlpha = p;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, frame.w, frame.h);
+  ctx.globalCompositeOperation = 'destination-over';
+  ctx.globalAlpha = Math.min(1, 2 - 2 * p);
+  plain(ctx, frame, show);
+  ctx.restore();
 }
 
 /** All a show is drawn from: its font, then its pictures. */

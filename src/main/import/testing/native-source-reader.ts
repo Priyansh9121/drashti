@@ -105,7 +105,7 @@ export const nativeSourceReader: SourceReader = async (request) => {
           background: '#ffffff',
           elements: native.elements,
           assets: generated,
-          issues: native.issues,
+          issues: [],
         });
       } finally {
         page.cleanup();

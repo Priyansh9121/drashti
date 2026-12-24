@@ -156,6 +156,22 @@ describe('audio playlists', () => {
     expect(playing(engine)?.mediaId).toBe('s');
   });
 
+  it('a track over between two Nexts and two Backs: each Back undoes its Next, and nothing goes up that was off', () => {
+    const { engine, elapse } = setup();
+    engine.dispatch({ type: 'playMusic', music: music(), index: 0 });
+    engine.dispatch({ type: 'goLive', presentationId: 'p1', slideIndex: 0 });
+    engine.dispatch({ type: 'clearLayer', layer: 'slide' });
+    engine.dispatch({ type: 'next' });
+    engine.dispatch({ type: 'next' });
+    elapse(60_000);
+    expect(playing(engine)).toMatchObject({ mediaId: 'b' });
+    engine.dispatch({ type: 'back' });
+    expect(engine.current.layers.slide?.slide.id).toBe('p1s2');
+    engine.dispatch({ type: 'back' });
+    expect(engine.current.layers.slide).toBeNull();
+    expect(playing(engine)).toMatchObject({ mediaId: 'b' });
+  });
+
   it('stop with Clear audio; Put it back brings it back where it would be by now, tracks passed included', () => {
     const { engine, elapse, now } = setup();
     const start = now();

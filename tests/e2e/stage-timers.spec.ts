@@ -215,7 +215,7 @@ test('New from a Template… makes each of the six with the timer it needs, chos
   // Countdown: a new one, of the length typed, that runs on past 0:00.
   await open('Countdown');
   await expect(dialog.getByTestId('stage-template-where')).toContainText(
-    'it is chosen at once for the stage screens',
+    'Every stage screen shows it as soon as it is made.',
   );
   await expect(dialog.getByTestId('stage-template-length')).toHaveValue('5:00');
   await expect(dialog.getByTestId('stage-template-name')).toHaveValue('Stage countdown');
@@ -303,7 +303,7 @@ test('the stage layout editor and New from a Template fit 1024 × 645 and pass t
   await expect(dialog).toBeVisible();
   // No stage group yet: the layout is made, and chosen for the stage screens, which show it once there are some.
   await expect(dialog.getByTestId('stage-template-where')).toContainText(
-    'though none is set up yet: they show it once there are some',
+    'No stage screen is set up yet. They show this one once there are some.',
   );
   // Each template: the dialog in the window, its Make the layout in view without scrolling the window.
   const makeButton = dialog.getByTestId('stage-template-make');
@@ -1206,7 +1206,7 @@ test('New from a Template… chooses the layout for every stage screen at once',
   await editor.getByTestId('stage-layout-from-template').click();
   const dialog = win.getByTestId('stage-template-dialog');
   await expect(dialog.getByTestId('stage-template-where')).toContainText(
-    'it is chosen at once for the stage screens',
+    'Every stage screen shows it as soon as it is made.',
   );
   await dialog.getByRole('radio', { name: 'Count up from 0:00', exact: true }).click();
   await dialog.getByTestId('stage-template-make').click();

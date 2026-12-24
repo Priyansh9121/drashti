@@ -11,5 +11,6 @@ export function pdfWordFont(words: string): { family: string; lang: Lang } {
   };
 }
 
-export const PDF_WORD_FONT_NOTE =
-  'Editable PDF words use bundled Noto Sans, Noto Sans Gujarati and Noto Sans Devanagari instead of the PDF’s font subsets. New letters use these fonts on the screens and in Save a PDF copy. Line breaks and spacing may differ from the source.';
+/** The name of words that are only a picture of the page: they are in none of the letters Drashti has. */
+export const WORDS_AS_PRINTED = 'Words as printed';
+export const WORDS_STAY = 'These letters cannot be typed over safely. You can cover, move or delete them.';

@@ -193,8 +193,8 @@ test('“Keep these video edits?”: Escape and its X keep the edits, Discard le
   const edit = async () => {
     await win.getByTestId('media-item').filter({ hasText: 'Placeholder edits' }).click({ button: 'right' });
     await win.getByRole('menuitem', { name: 'Edit Video…', exact: true }).click();
-    await dialog.getByRole('button', { name: 'Playback', exact: true }).click();
-    await dialog.getByLabel('Speed').selectOption('2');
+    await dialog.getByRole('button', { name: 'Speed and fades', exact: true }).click();
+    await dialog.getByLabel('Speed', { exact: true }).selectOption('2');
   };
   await edit();
   for (const back of [
@@ -206,7 +206,7 @@ test('“Keep these video edits?”: Escape and its X keep the edits, Discard le
     await expect(ask).toBeVisible();
     await back();
     await expect(ask).toHaveCount(0);
-    await expect(dialog.getByLabel('Speed'), 'the edits are still there').toHaveValue('2');
+    await expect(dialog.getByLabel('Speed', { exact: true }), 'the edits are still there').toHaveValue('2');
   }
   await win.keyboard.press('Escape');
   await ask.getByRole('button', { name: 'Discard changes', exact: true }).click();

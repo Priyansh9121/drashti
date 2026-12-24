@@ -3,7 +3,16 @@ import type { RenderSlide } from './model';
 import type { PictureLook } from './picture-look';
 
 export type PdfCopyPage = (
-  { kind: 'original'; sourceId: string; page: number } | { kind: 'native'; slide: RenderSlide }
+  | {
+      kind: 'original';
+      sourceId: string;
+      page: number;
+      /** Turned to the right so often since. */
+      turns?: number;
+      /** What was put on the page, without the page. */
+      over?: RenderSlide;
+    }
+  | { kind: 'native'; slide: RenderSlide }
 ) & { crop?: CropRect };
 
 /** Private to the exact hidden export window. Source bytes never reach an operator or phone. */

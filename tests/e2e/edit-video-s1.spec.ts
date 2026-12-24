@@ -92,6 +92,20 @@ test('Edit Video…: one private draft window, source-time jump, chosen library 
     await dialog.getByRole('button', { name: 'Picture', exact: true }).click();
     await expect(dialog.getByLabel('Frame shape')).toHaveValue('source');
     await expect(dialog.getByLabel('Frame shape').locator('option')).toHaveCount(5);
+    // An exact number is typed figure by figure: an emptied field waits for the next one, a minus is a number begun.
+    for (const [label, typed] of [
+      ['Move left or right, in percent', '-12'],
+      ['Crop width (%)', '80'],
+    ] as const) {
+      const field = dialog.getByLabel(label, { exact: true });
+      await field.click();
+      await field.press('ControlOrMeta+a');
+      await field.press('Backspace');
+      await field.pressSequentially(typed);
+      await field.press('Tab');
+      await expect(field).toHaveValue(typed);
+    }
+    await expect(dialog.getByRole('slider', { name: 'Move left or right', exact: true })).toHaveValue('-12');
     await dialog.getByRole('button', { name: 'Trim', exact: true }).click();
     await test
       .info()
@@ -173,8 +187,8 @@ test('Save pins the current showing and a later attempt waits for its edited cop
       async () => (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.layers.background,
     );
     const dialog = await open(win, 'Placeholder private');
-    await dialog.getByRole('button', { name: 'Playback', exact: true }).click();
-    await dialog.getByLabel('Speed').selectOption('2');
+    await dialog.getByRole('button', { name: 'Speed and fades', exact: true }).click();
+    await dialog.getByLabel('Speed', { exact: true }).selectOption('2');
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(dialog.getByTestId('edit-video-status')).toHaveText('Preparing');
     expect(await edit(win, id)).toMatchObject({

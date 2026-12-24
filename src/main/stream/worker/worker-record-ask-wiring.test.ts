@@ -37,7 +37,7 @@ vi.mock('electron', () => ({
 
 const GB = 1024 ** 3;
 const FULL =
-  'The recording stopped: only 1.5 GB is free on that disk, and Drashti keeps 2 GB free. The stream goes on.';
+  'The recording stopped: only 1.5 GB is free on that drive, and Drashti keeps 2 GB free. The stream goes on.';
 
 /** The worker's port to the main process: what it posts reaches the service a moment later. */
 let toService: ((message: FromStreamWorker) => void) | null = null;

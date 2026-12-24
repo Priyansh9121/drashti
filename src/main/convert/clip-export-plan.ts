@@ -1,5 +1,5 @@
 import { clipPartsInOrder, type ClipPart } from '../../shared/clip-parts';
-import { libraryInput } from '../media/ffmpeg-input';
+import { libraryInput, openedAt } from '../media/ffmpeg-input';
 import { hasAlpha, keyframeGapArgs, type MediaInfo } from './plan';
 export interface ClipPlan {
   source: string;
@@ -79,8 +79,7 @@ export function clipExportArgs(input: ClipPlan, dest: string): string[] {
     '1',
     ...libraryInput('video'),
     ...decoder,
-    '-ss',
-    seconds(startMs),
+    ...openedAt(seconds(startMs)),
     '-i',
     source,
     '-t',
@@ -179,8 +178,7 @@ function joinedArgs(
       '-threads',
       '1',
       ...libraryInput('video'),
-      '-ss',
-      seconds(part.startMs),
+      ...openedAt(seconds(part.startMs)),
       '-t',
       seconds(part.endMs - part.startMs),
       '-i',

@@ -54,7 +54,7 @@ const profile: StreamProfile = {
 };
 
 const FULL =
-  'The recording stopped: only 1.5 GB is free on that disk, and Drashti keeps 2 GB free. The stream goes on.';
+  'The recording stopped: only 1.5 GB is free on that drive, and Drashti keeps 2 GB free. The stream goes on.';
 
 /** The stream service recording to `dir`, its worker a stand-in: what it is sent, and the statuses the test gives. */
 function recordingService() {

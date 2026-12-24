@@ -84,7 +84,9 @@ export function Combine({
       if (!result.ok) setMessage(result.message);
       else await followCombines();
     } catch {
-      setMessage('The videos could not be queued. Check them and free disk space, then Combine again.');
+      setMessage(
+        'The videos could not be queued. Check them and the drive’s free space, then Combine again.',
+      );
     } finally {
       setBusy(false);
     }

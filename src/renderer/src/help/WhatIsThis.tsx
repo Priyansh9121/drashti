@@ -11,7 +11,7 @@ import { Tooltip } from '../ui/Tooltip';
 import type { Box, CardPlace, CardRoom } from './card-place';
 import { placeCard } from './card-place';
 import { useHelp } from './help-store';
-import { showManual } from './manual-store';
+import { readManual, showManual } from './manual-store';
 
 /*
  * "What is this?" (Session 25): a small ? on a panel's heading opens two or three plain sentences, and it never takes
@@ -31,7 +31,7 @@ import { showManual } from './manual-store';
 
 /** Open the manual at the chapter a card names, at its feature (or the chapter's start, if the feature is gone). */
 async function openManual(help: PanelHelp): Promise<void> {
-  const read = await window.drashti.manual.read();
+  const read = await readManual();
   const text = read.ok ? read.chapters.find((c) => c.id === help.chapter)?.text : undefined;
   const passage =
     text === undefined

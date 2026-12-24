@@ -1181,7 +1181,7 @@ function copyLibraryIn(from: string, incoming: string, anyway: boolean): Pages {
     mendLibrary(mended);
     searchAnewAtStart(mended);
   } catch {
-    // No room for it here (this start tries once more, and says so), or damaged as it is.
+    // No room for it here (in-order.ts tries once more, and says so), or damaged as it is.
     try {
       indexesAnewAtStart(mended);
     } catch {

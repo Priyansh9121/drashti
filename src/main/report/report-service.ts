@@ -3,7 +3,6 @@ import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AccessGrant } from '../../shared/access-protocol';
 import { fileStamp } from '../../shared/format';
-import type { CapturedPicture } from '../../shared/pdf-copy';
 import {
   draftProblem,
   REPORT_LIMITS,
@@ -32,6 +31,7 @@ import type { AccessClient } from '../access/client';
 import type { CrashFile } from '../crash-files';
 import type { NodeDiagnosticsInput } from '../diagnostics';
 import { REPORTS_KEPT_WAITING, ReportOutbox, type ReportState, type StoredReport } from './outbox';
+import type { TakenPicture } from './window-picture';
 import {
   intakeNodeReport,
   type NodeIntake,
@@ -102,12 +102,6 @@ export interface ReportServiceDeps {
   };
 }
 
-/** The window as it was when Report a Problem opened: its pixels, and a small copy to show beside the tick. */
-export interface HeldPicture {
-  picture: CapturedPicture;
-  thumb: string;
-}
-
 const view = (r: StoredReport): ReportStateView => {
   const s: ReportState = r.state;
   switch (s.kind) {
@@ -124,7 +118,8 @@ const view = (r: StoredReport): ReportStateView => {
 
 export class ReportService {
   readonly outbox: ReportOutbox;
-  private held: HeldPicture | null = null;
+  /** The window as it was when Report a Problem opened. */
+  private held: TakenPicture | null = null;
   /** The report made for Review and not sent yet (Back, or the window closed, clears it). */
   private preparedId: string | null = null;
 
@@ -192,7 +187,7 @@ export class ReportService {
   }
 
   /** Report a Problem opens, with the window as it was (taken just before, by Main): what it shows. */
-  async opened(picture: HeldPicture | null): Promise<ReportOpened> {
+  async opened(picture: TakenPicture | null): Promise<ReportOpened> {
     if (!this.d.letIn())
       return { ok: false, message: 'Report a Problem works once this computer is let in.' };
     this.discardPrepared();
@@ -208,13 +203,16 @@ export class ReportService {
       via: this.d.node ? this.d.node.main() : null,
       crash: crash.length > 0 ? { count: crash.length, bytes: crash.reduce((n, f) => n + f.bytes, 0) } : null,
       logDays: [...this.d.logDays()],
-      picture: picture
-        ? { thumb: picture.thumb, width: picture.picture.width, height: picture.picture.height }
-        : null,
+      picture: picture ? { width: picture.width, height: picture.height } : null,
       waiting: this.outbox.waiting(),
       sentToday: this.outbox.sentToday(),
       full: this.outbox.waiting() >= REPORTS_KEPT_WAITING,
     };
+  }
+
+  /** The small copy of the picture, for its place beside the tick, once the dialog is there. */
+  picture(): string | null {
+    return this.held?.made()?.thumb ?? null;
   }
 
   /** The window closed: the picture forgotten, a report made for Review and not sent cleared. */
@@ -255,7 +253,7 @@ export class ReportService {
             : null,
         nodeDiagnostics: draft.diagnostics && node ? node.diagnostics(draft.crashFiles, draft.period) : null,
         errorsWithin: periodRange(draft.period, now),
-        picture: draft.picture ? (this.held?.picture ?? null) : null,
+        picture: draft.picture ? (this.held?.made()?.picture ?? null) : null,
         crash: draft.crashFiles
           ? this.d.crashFiles().map((f) => ({ path: f.path, name: f.name, bytes: f.bytes }))
           : [],

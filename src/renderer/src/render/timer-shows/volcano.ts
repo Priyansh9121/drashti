@@ -1,5 +1,5 @@
-import { type Casting, castTime } from './cast';
-import { type DrawShow, END_MS } from './frame';
+import { type Casting, castTime, inked } from './cast';
+import { type Box, type DrawShow, END_MS, type ShowFrame } from './frame';
 import {
   between,
   chance,
@@ -26,6 +26,9 @@ import { embers, FIRE, laySky, shaft, smoke, stream, surge, thrown } from './vol
  */
 
 const MOLTEN: Metal = ['#fff4cc', '#ffc94a', '#ee9a1e', '#b4600c', '#4e2004'];
+
+/** Where its time stands. */
+export const volcanoTime = ({ numbers: n }: ShowFrame): Box => inked(n, n.y, n.y + n.h * 0.72);
 
 export const volcano: DrawShow = (ctx, f) => {
   const { w, h, t, left, past } = f;
@@ -195,7 +198,7 @@ export const volcano: DrawShow = (ctx, f) => {
     poured: 0.42,
   };
   castTime(ctx, f, cast, 0.2 + 0.62 * heat, {
-    usual: [n, n.y, n.y + n.h * 0.72],
+    usual: volcanoTime(f),
     // Never up into a label: it may have two lines.
     large: [n, labelled(f) ? n.y : Math.max(n.y - n.h * 0.22, h * 0.185), n.y + n.h * 0.73],
     back: 1000,

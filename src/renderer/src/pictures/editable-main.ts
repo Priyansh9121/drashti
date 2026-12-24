@@ -111,7 +111,7 @@ export async function drawEditablePdf(
           height: native.height,
           elements: native.elements,
           assets,
-          issues: native.issues,
+          issues: [],
         });
         if (!accepted) break;
         // Main checked again as it took the page (kept it, or kept its saved picture: 'skipped').

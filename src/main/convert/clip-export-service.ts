@@ -8,6 +8,7 @@ import {
   type ClipExportResult,
 } from '../../shared/video-copies';
 import { safeName } from '../links/names';
+import { log } from '../log';
 import { JOINED_PARTS_ORIGINAL, clipPartsLength } from '../../shared/clip-parts';
 import { clipExportArgs } from './clip-export-plan';
 import { frameFacts } from './combine-plan';
@@ -37,8 +38,8 @@ export interface ClipExportDeps {
   current(source: ClipExportSource): boolean;
   pickDest(name: string, container: 'mp4' | 'webm'): Promise<string | null>;
   conversions: Pick<ConvertService, 'saveCopy' | 'cancelFile'>;
-  /** Where the pieces of a clip that is not all encoded again are made (pieced-video.ts); left out: all of it is. */
-  workDir?: string;
+  /** Where the pieces of a clip that is not all encoded again are made (pieced-video.ts). */
+  workDir: string;
   kept: { load(): unknown; save(pending: unknown): void };
   prepareImport(file: string, info: MediaInfo, name: string, signal: AbortSignal): Promise<string>;
   publishImport(mediaId: string): Promise<boolean>;
@@ -231,10 +232,10 @@ export class ClipExports {
       this.entries.splice(this.entries.indexOf(entry), 1);
       return {
         ok: false,
-        message: 'Drashti could not keep this export request. Check free disk space, then try again.',
+        message: 'Drashti could not keep this export request. Check the drive’s free space, then try again.',
       };
     }
-    void this.run(entry);
+    this.run(entry);
     return { ok: true, job: { ...entry.job } };
   }
   private add(
@@ -306,12 +307,25 @@ export class ClipExports {
           : 'The video changed while Drashti was closed. Open Export and choose the clip again.';
         continue;
       }
-      void this.run(this.add(saved.request, resolved.source, saved.destination, saved.made ?? null));
+      this.run(this.add(saved.request, resolved.source, saved.destination, saved.made ?? null));
     }
     void this.removeLeft(earlier);
     this.keep();
   }
-  private async run(entry: ExportEntry): Promise<void> {
+  /** Whatever breaks on its way ends that export, in plain words and in the log: it never stands waiting for good. */
+  private run(entry: ExportEntry): void {
+    void this.make(entry).catch((error: unknown) => {
+      log.warn('Export clip: one could not be made', error);
+      const { job } = entry;
+      if (entry.conversionId) this.deps.conversions.cancelFile(entry.conversionId);
+      if (job.state !== 'waiting' && job.state !== 'preparing') return;
+      job.state = 'failed';
+      job.note = null;
+      job.message = 'The clip could not be made. Open Export and try again.';
+      this.keep();
+    });
+  }
+  private async make(entry: ExportEntry): Promise<void> {
     const { source, request, job } = entry;
     // Kept from before a quit or a crash: what its copy into Media left (never listed) goes before it exports again.
     if (entry.made !== null) {
@@ -356,10 +370,7 @@ export class ClipExports {
           );
     // The original's own picture, as an MP4: what of it is known to be good to copy is not encoded again (alpha.31).
     const kept =
-      this.deps.workDir !== undefined &&
-      !source.args &&
-      request.shape === 'source' &&
-      request.container === 'mp4'
+      !source.args && request.shape === 'source' && request.container === 'mp4'
         ? keptParts(source.path, parts ?? [source], join(this.deps.workDir, job.id), whole)
         : null;
     const copy = this.deps.conversions.saveCopy(source.path, entry.destination, info, {
@@ -381,7 +392,8 @@ export class ClipExports {
           return 'The selected part is outside this video. Choose its start and end again.';
         if (hasAlpha(read) && request.container === 'mp4')
           return 'This video has transparency. Choose WebM to keep it, then Export again.';
-        return kept?.inspect(read, words);
+        kept?.inspect(read, words);
+        return undefined;
       },
       validate: (read) => {
         if (!read.video || !read.durationMs || Math.abs(read.durationMs - lengthMs) > lengthSlackMs)

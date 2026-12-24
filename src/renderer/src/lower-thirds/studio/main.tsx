@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import '../../render/fonts.css';
 import '../../styles/app.css';
 import '../../styles/windows31.css';
+import { handShowFKeys31 } from '../../operator/handed-keys31';
 import { tellShowUp31 } from '../../engine/show-up31';
 import { preloadFonts } from '../../render/fonts';
 import { preloadStudioFonts } from '../../render/studio-fonts';
@@ -30,6 +31,7 @@ installFocusKeeper();
 tellShowUp31();
 installCardTilt31(document);
 installHeldPress(window);
+handShowFKeys31(window);
 const sendError = (report: Parameters<typeof window.drashti.app.renderError>[0]) =>
   window.drashti.app.renderError(report);
 createRoot(root, {

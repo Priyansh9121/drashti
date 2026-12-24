@@ -17,6 +17,7 @@ import { TOOL_ROW } from './tool-row';
 import { cx } from '../ui/cx';
 import { EmptyState } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
+import { useRowsDrawn } from '../ui/rows-drawn';
 import { dispatch } from './actions';
 import { useOperateOnly } from '../simple/simple-features-store';
 
@@ -168,6 +169,13 @@ export function TimersPanel() {
   // changing one stay Pro Mode's.
   const operateOnly = useOperateOnly();
   const lookAt = timers.find((t) => t.id === looking);
+  // Running timers first (Session 26a), the rest in their order.
+  const rows = [...timers.filter((t) => t.startedAt !== null), ...timers.filter((t) => t.startedAt === null)];
+  const drawn = useRowsDrawn(
+    'timers',
+    rows.length,
+    rows.findIndex((t) => t.id === alone),
+  );
   return (
     <Panel
       help="timers"
@@ -224,19 +232,16 @@ export function TimersPanel() {
         />
       )}
       <ul className="space-y-1">
-        {/* Running timers first (Session 26a), the rest in their order. */}
-        {[...timers.filter((t) => t.startedAt !== null), ...timers.filter((t) => t.startedAt === null)].map(
-          (t) => (
-            <TimerRow
-              key={t.id}
-              t={t}
-              shown={alone === t.id}
-              onLook={() => {
-                setLooking(t.id);
-              }}
-            />
-          ),
-        )}
+        {rows.slice(0, drawn).map((t) => (
+          <TimerRow
+            key={t.id}
+            t={t}
+            shown={alone === t.id}
+            onLook={() => {
+              setLooking(t.id);
+            }}
+          />
+        ))}
       </ul>
       {timers.length === 0 && (
         <EmptyState icon={Timer} title="No timers yet" compact first>

@@ -134,7 +134,7 @@ const zoomTo = (page: Page, factor: number) =>
   );
 
 /** The keyboard's ring on each kind of control these eyes have not met yet. */
-let ringsRead: string[] = [];
+const ringsRead: string[] = [];
 async function rings(
   page: Page,
   cdp: CDPSession,

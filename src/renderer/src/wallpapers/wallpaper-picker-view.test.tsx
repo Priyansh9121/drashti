@@ -68,6 +68,20 @@ describe('the approved wallpaper picker retains the real panel', () => {
     expect(html).toContain('data-testid="wallpaper-find-missing"');
     expect(html).toContain('Placeholder wallpaper');
   });
+  it('opens with every wallpaper’s place, name and button, and asks for no picture that is not near', () => {
+    vi.stubGlobal('document', { readyState: 'loading' });
+    const wallpapers = Array.from({ length: 100 }, (_, n) => ({
+      ...wallpaper,
+      id: `w${String(n)}`,
+      pictures: [{ mediaId: `p${String(n)}`, name: 'Placeholder.png', missing: false }],
+    }));
+    data.state.view = { wallpapers, chosenId: null, quotesToDraw: null };
+    const html = renderToStaticMarkup(<WallpapersPanel fill picker onClose={() => undefined} />);
+    expect(html.match(/data-testid="wallpaper-tile"/gu)).toHaveLength(100);
+    expect(html).not.toContain('<img');
+    // One place for the list itself while it is read, and none for each picture.
+    expect(html.match(/data-operator-skeleton30/gu)).toHaveLength(1);
+  });
   it('marks the chosen real wallpaper in words without changing the legacy tile', () => {
     const html = renderToStaticMarkup(
       createElement(WallpaperTile, { wallpaper, chosen: true, picker: true }),
