@@ -316,6 +316,8 @@ export interface CopyOptions {
   preparePublish?(temporary: string, signal: AbortSignal): Promise<void>;
   /** Bounded consumers only; called afresh after args() resets each attempt's reducers. */
   stdout?(chunk: Buffer): void;
+  /** At most so many bytes of it are taken a second: FFmpeg waits with the rest, and reads its file no faster either. */
+  stdoutPerSecond?: number;
   /** Materialize a reduced artifact, after close drained all FFmpeg output. */
   finish?(temporary: string): void;
   /** Refuse preparation when below-normal priority cannot be verified. */
@@ -1472,7 +1474,11 @@ export class ConvertService {
         } catch {
           end.outputFailed = true;
           letGo(child);
+          return;
         }
+        if (copy?.stdoutPerSecond === undefined) return;
+        child.stdout.pause();
+        setTimeout(() => child.stdout.resume(), (chunk.length / copy.stdoutPerSecond) * 1000);
       });
     this.pauseForActivity(running, waitForShow);
     const reader = new ProgressReader(

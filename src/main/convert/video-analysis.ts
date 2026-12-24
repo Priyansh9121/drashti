@@ -92,7 +92,8 @@ const READ = {
 /**
  * How many times faster than it plays a song is read, at most: the disk may be playing that very file, and an old turning
  * one must never leave a gap in the music. Five minutes take 12 seconds, three hours about 7 minutes, far inside the
- * conversions' time limit (workMsFor: four times its length and 5 minutes).
+ * conversions' time limit (workMsFor: four times its length and 5 minutes). Not FFmpeg's -readrate: it sleeps after each
+ * small packet, and 25 came out as 2.
  */
 const SONG_READ_RATE = 25;
 
@@ -276,7 +277,6 @@ export class VideoAnalysisService {
       '1',
       '-filter_threads',
       '1',
-      ...(entry.sound ? ['-readrate', String(SONG_READ_RATE)] : []),
       ...analysisInput(entry.source, entry.sound ? 'audio' : 'video'),
     ];
     const read = READ[entry.sound ? 'audio' : 'video'];
@@ -364,6 +364,8 @@ export class VideoAnalysisService {
             ];
           },
           stdout: (chunk) => peaks.push(chunk),
+          // Two bytes each, as pcm_s16le has them.
+          ...(entry.sound ? { stdoutPerSecond: read.hertz * 2 * SONG_READ_RATE } : {}),
           finish: (tmp) => {
             writeFileSync(tmp, JSON.stringify(peaks.finish()));
           },

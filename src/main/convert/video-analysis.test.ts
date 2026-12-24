@@ -204,10 +204,9 @@ it.each([
     expect(loudest(20, 220)).toBeLessThan(0.02);
     expect(loudest(300, 480)).toBeGreaterThan(0.05);
     expect(queued).toHaveBeenCalledTimes(1);
-    // After every file somebody asked for, and read no faster than a disk that plays it can bear.
+    // After whatever else waits.
     const options = queued.mock.calls[0]?.[3];
     expect([options?.background, options?.besideMusic, options?.strictPriority]).toEqual([true, true, true]);
-    expect(options?.args('').join(' ')).toMatch(/ -readrate 25 .*-i /u);
     // Kept with the media: the next start reads it, and FFmpeg is not asked again.
     analysis.close();
     analysis = new VideoAnalysisService({ mediaDir: dir, conversions, row });
@@ -217,6 +216,27 @@ it.each([
   },
   15_000,
 );
+
+it('reads a song about 25 times as fast as it plays: slower than the disk could, and never minutes for one song', async () => {
+  await start(true);
+  const source = join(dir, 'long.wav');
+  const args = ['-v', 'error', '-f', 'lavfi', '-i', 'sine=330:d=50:r=48000', '-ac', '2', source];
+  expect(spawnSync(ffmpeg, args).status).toBe(0);
+  const { sha256 } = await sha256File(source);
+  db.prepare(
+    "INSERT INTO media (id, kind, name, path, sha256, duration_ms, playable) VALUES ('l', 'audio', 'Placeholder song', 'long.wav', ?, 50000, 1)",
+  ).run(sha256);
+  const state = () => {
+    const result = analysis.get('l');
+    return result.ok ? result.analysis.state : result.message;
+  };
+  const from = performance.now();
+  await vi.waitFor(() => expect(state()).toBe('ready'), { timeout: 20_000 });
+  const took = performance.now() - from;
+  // Two seconds of a Mac that is not busy. FFmpeg's own -readrate made it 26.
+  expect(took).toBeGreaterThan(1500);
+  expect(took).toBeLessThan(15_000);
+}, 30_000);
 
 it('does not try a song that cannot be read again at every start', async () => {
   const { row } = await start(true);
