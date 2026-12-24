@@ -8,7 +8,7 @@ import { placeWords } from '../../../shared/message-look';
 import { pushRemoval } from '../library/undo';
 import { MORPH31, play31 } from '../motion/answers31';
 import { CONSOLE_MOTION30 } from '../motion/console-motion30';
-import { useFliesUp } from '../motion/send-off';
+import { ITS_PRESS_MS, useFliesUp } from '../motion/send-off';
 import { flourish31 } from '../motion/showpiece31';
 import type { TimerState } from '../../../shared/timers';
 import { useEngine } from '../engine/engine-store';
@@ -204,11 +204,12 @@ export function MessagesPanel() {
   const rows = pinnedFirst(templates ?? [], pins);
   const drawn = useRowsDrawn('messages', rows.length, rows.findLastIndex(isShown));
   // The others stand in their new places at once; the pressed one alone goes over them, while nothing is live.
-  const pressed = useRef<{ row: HTMLElement; top: number } | null>(null);
+  const pressed = useRef<{ row: HTMLElement; top: number; at: number } | null>(null);
   useLayoutEffect(() => {
-    const { row, top } = pressed.current ?? {};
+    const from = pressed.current;
     pressed.current = null;
-    if (!row || top === undefined || !flourish31()) return;
+    if (!from || performance.now() - from.at > ITS_PRESS_MS || !flourish31()) return;
+    const { row, top } = from;
     row.setAttribute('data-pin-moves', '');
     play31(
       row,
@@ -228,7 +229,7 @@ export function MessagesPanel() {
             timers={timers}
             shown={isShown(t)}
             onPin={(row) => {
-              pressed.current = row && { row, top: row.offsetTop };
+              pressed.current = row && { row, top: row.offsetTop, at: performance.now() };
             }}
           />
         ))}

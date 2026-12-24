@@ -145,7 +145,7 @@ export function flyPlane(key: Element, lands: Element | null, sent = true, dots 
 }
 
 /** A press on a control that puts something up is this long ago at most, or it is no longer what put it there. */
-const ITS_PRESS_MS = 1500;
+export const ITS_PRESS_MS = 1500;
 /**
  * A message for the hall or the stage is up first; then a plane goes from what was pressed to the badge that says so
  * (`data-lands`). What it returns is called as it is pressed. With anything live already nothing flies, and the control
