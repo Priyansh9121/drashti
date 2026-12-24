@@ -218,7 +218,7 @@ export function ArrangementGrid({
       {leftEdge && (
         // On the column's line, in the room its divider's target keeps clear, and before the list, as the keyboard goes.
         <section
-          aria-label="The playlists’ column"
+          aria-label="Left column"
           className="arrangement-left-edge"
           data-left-edge=""
           style={{ gridColumnStart: grid.listIndex + 2, gridRowStart: 2 }}
