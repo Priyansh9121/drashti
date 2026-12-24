@@ -17,10 +17,10 @@ export const DROPS = {
   part: 120,
   snap: 170,
   /** Right: the figures go first; then how far apart the boxes shrink, how long each takes, all gather, and are joined. */
-  clear: 70,
-  shrinkApart: 28,
-  shrink: 180,
-  gather: 230,
+  clear: 50,
+  shrinkApart: 14,
+  shrink: 100,
+  gather: 100,
   join: 150,
   /** The boxes' own paint takes over from the drops'. */
   over: 120,

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { PlaylistFolders, usePlaylistFolders } from '../playlists/PlaylistFolders';
 import { PlaylistPanel } from '../playlists/PlaylistPanel';
 import { PlaylistQueue } from '../playlists/PlaylistQueue';
@@ -8,6 +8,9 @@ import { SabhaFlowPanel } from '../sabha-flow/SabhaFlowPanel';
 import { useFlowPanel } from '../sabha-flow/flow-store';
 import { useLibraryTab } from '../library/library-store';
 import { LeftColumn } from './Layout';
+import { LeftRail } from './LeftRail';
+import { connectLeftFold, useLeftFolded } from './left-fold';
+import { useLeftFoldMotion } from './left-fold-motion';
 import { LibrarySheet, SpaceButtons } from './LibrarySheet';
 import './arrangement-left.css';
 
@@ -31,27 +34,36 @@ export function ArrangementListColumn({
   const libraryAside = useDragging((state) => state.aside);
   const flowOpen = useFlowPanel((state) => state.open);
   const openId = usePlaylists((state) => state.openId);
+  // Folded to its rail (alpha.31), the list stays as it is, unseen: where it was scrolled to, what was marked, and the
+  // questions it asks.
+  const folded = useLeftFolded();
+  const column = useRef<HTMLDivElement>(null);
+  useLeftFoldMotion(column, folded);
+  useLayoutEffect(connectLeftFold, []);
   return (
-    <div className="arrangement-list-column">
-      <LeftColumn
-        head={<SpaceButtons library flow arrangement calendar={false} />}
-        top={
-          <div className="arrangement-list-lists" data-queue-open={openId === null ? undefined : ''}>
-            <PlaylistPanel platform={platform} />
-            <PlaylistQueue platform={platform} />
-          </div>
-        }
-        bottom={byFolder ? <PlaylistFolders /> : null}
-        wallpapers={legacyWallpapers}
-        over={
-          <>
-            <LibrarySheet platform={platform} />
-            <SabhaFlowPanel />
-          </>
-        }
-        covered={(libraryOpen && !libraryAside) || flowOpen}
-        foot={foot}
-      />
-    </div>
+    <>
+      <div ref={column} className="arrangement-list-column">
+        <LeftColumn
+          head={<SpaceButtons library flow arrangement calendar={false} />}
+          top={
+            <div className="arrangement-list-lists" data-queue-open={openId === null ? undefined : ''}>
+              <PlaylistPanel platform={platform} />
+              <PlaylistQueue platform={platform} />
+            </div>
+          }
+          bottom={byFolder ? <PlaylistFolders /> : null}
+          wallpapers={legacyWallpapers}
+          over={
+            <>
+              <LibrarySheet platform={platform} />
+              <SabhaFlowPanel />
+            </>
+          }
+          covered={(libraryOpen && !libraryAside) || flowOpen}
+          foot={folded ? null : foot}
+        />
+      </div>
+      {folded && <LeftRail foot={foot} />}
+    </>
   );
 }

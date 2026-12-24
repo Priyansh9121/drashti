@@ -76,7 +76,7 @@ const sign = () => {
 };
 
 describe('a sign moves', () => {
-  const show = { on: false, changed: () => undefined as void };
+  const show = { on: false, changed: (): void => undefined };
   beforeEach(() => vi.stubGlobal('IntersectionObserver', Watcher));
   afterEach(() => vi.unstubAllGlobals());
 

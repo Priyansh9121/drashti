@@ -12,7 +12,7 @@ import {
   CHAT_TEXT_MAX,
 } from '../../src/shared/chat';
 import { apiCall, NETWORK_ENV, networkOn, pairByQr, pairingCode, PHONE } from './devices';
-import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { holdTo, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 import {
   bubble,
@@ -415,7 +415,7 @@ test('a person removed by the operator is cut off at once (their phone neither r
     const person = section.getByTestId('chat-person').filter({ hasText: 'Placeholder Leaving Person' });
     await expect(person).toContainText('Chat only');
     await person.getByTestId('chat-remove-person').click();
-    await win.getByTestId('chat-remove-confirm').getByRole('button', { name: 'Remove' }).click();
+    await holdTo(win.getByTestId('chat-remove-confirm'), 'remove');
     await expect(section.getByTestId('chat-person')).toHaveCount(1);
 
     // At once: the phone can neither read the chat nor post in it; its feed ends, and its page goes to pairing.
@@ -442,7 +442,7 @@ test('a person removed by the operator is cut off at once (their phone neither r
 
     // Clear chat (asked first): every phone's chat and the window's empty at once, and the day's file too.
     await section.getByTestId('chat-clear').click();
-    await win.getByTestId('chat-clear-confirm').getByRole('button', { name: 'Clear chat' }).click();
+    await holdTo(win.getByTestId('chat-clear-confirm'), 'clear chat');
     await expect(section.getByTestId('chat-empty')).toBeVisible();
     await expect(staying.page.getByTestId('chat-empty')).toBeVisible();
     await expect(staying.page.getByTestId('chat-message')).toHaveCount(0);

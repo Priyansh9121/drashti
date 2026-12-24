@@ -10,6 +10,7 @@ import {
   type Layout,
 } from '../../shared/appearance/appearances';
 import { OWN_MAX, OWN_NAME_MAX, type OwnAppearance } from '../../shared/appearance/derive';
+import { SWITCH_STYLES, type SwitchStyle } from '../../shared/appearance/switches';
 import { readStateTwice, setAside } from '../state-file';
 import {
   ARRANGEMENT_IDS,
@@ -51,6 +52,8 @@ export interface AppearanceSettings {
   moving: boolean;
   /** The appearances starred on this computer (Session 60). */
   favourites: string[];
+  /** How the on/off switches are drawn (alpha.31); none until one is chosen, and each colour then has its own. */
+  switches?: SwitchStyle;
 }
 
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
@@ -110,6 +113,8 @@ const fileSchema = z.object({
     .enum(LAYOUTS as [Layout, ...Layout[]])
     .default(DEFAULT_LAYOUT)
     .catch(DEFAULT_LAYOUT),
+  // alpha.31: how the switches are drawn; absent until chosen. One only a later Drashti knows is Plain.
+  switches: z.enum(SWITCH_STYLES).optional().catch('plain'),
   arrangement: z.enum(ARRANGEMENT_IDS).default(DEFAULT_ARRANGEMENT).catch(DEFAULT_ARRANGEMENT),
   // Validate memories individually; an unknown future arrangement never discards unrelated settings.
   colourState: z.unknown().optional(),
@@ -121,7 +126,7 @@ export function readAppearance(userData: string, say: (line: string) => void): A
   const read = readStateTwice(file, (raw) => {
     const parsed = fileSchema.safeParse(raw);
     if (!parsed.success) return null;
-    const { choice, motion, layout, arrangement, own, seconds, moving, favourites } = parsed.data;
+    const { choice, motion, layout, arrangement, own, seconds, moving, favourites, switches } = parsed.data;
     // A file from before alpha.29 (no colourState) kept the choice alone. One's own appearance named there is still
     // offered, so it stays chosen ("your own ones too", bh-upgrade BH-UP-1); a retired built-in one, or an own id no
     // longer in the list, follows the computer.
@@ -142,6 +147,7 @@ export function readAppearance(userData: string, say: (line: string) => void): A
       colourState,
       moving,
       favourites: [...new Set(favourites)],
+      ...(switches === undefined ? {} : { switches }),
       own: own.map((o) => {
         const second = seconds[o.id];
         return typeof second === 'string' && /^#[0-9a-f]{6}$/u.test(second) ? { ...o, second } : o;
@@ -208,6 +214,7 @@ export function writeAppearance(userData: string, settings: AppearanceSettings):
         seconds,
         moving: settings.moving,
         favourites: settings.favourites,
+        switches: settings.switches,
       },
       null,
       2,

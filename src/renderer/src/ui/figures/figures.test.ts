@@ -12,7 +12,7 @@ import { viewOf } from './iso';
  * The line figures of the empty places (alpha.31): drawings from points in space that answer the mouse once.
  */
 const DRAWN = import.meta.glob<{ figure: Figure }>(['./*.ts', '!./iso.ts', '!./*.test.ts'], { eager: true });
-const WRITTEN = import.meta.glob<string>('./*.ts', {
+const WRITTEN = import.meta.glob<string>(['./*.ts', '!./*.test.ts'], {
   query: '?raw',
   import: 'default',
   eager: true,

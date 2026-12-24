@@ -1,0 +1,26 @@
+/* A file on its way in (ui/ComingIn.tsx): the ring's way round is one length, of which the part that is here is drawn. */
+[data-coming-in] {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+[data-coming-in] > circle:first-child {
+  opacity: 0.25;
+}
+[data-coming-in] > circle + circle {
+  stroke: var(--color-accent);
+  stroke-width: 2.5;
+  stroke-dasharray: 1 1;
+  /* From the top; and a round end shows as a dot where nothing is here yet. */
+  rotate: -90deg;
+  transform-origin: 50% 50%;
+  stroke-linecap: butt;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-console-motion30='on'] [data-coming-in] > circle + circle {
+    transition: stroke-dashoffset var(--a30-progress) linear;
+  }
+}

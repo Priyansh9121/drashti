@@ -4,8 +4,8 @@ import { expect, it } from 'vitest';
 
 /* Why both words: ui/drags-over.ts. */
 const src = join(__dirname, '../renderer/src');
-/** Those that hear the drag as it comes with a handler of their own. */
-const OWN = ['operator/LibrarySheet.tsx', 'sabha-flow/SabhaFlowPanel.tsx'];
+/** Those that take files alone, and draw what is over them: ui/files-over.ts hears for them. */
+const FILES = ['operator/LibrarySheet.tsx', 'sabha-flow/SabhaFlowPanel.tsx'];
 
 it('every place that takes a drag hears it come to anything inside it, too', () => {
   const files = ['playlists', 'operator', 'music', 'wallpapers', 'editor', 'sabha-flow'].flatMap((folder) =>
@@ -14,10 +14,12 @@ it('every place that takes a drag hears it come to anything inside it, too', () 
       .map((name) => `${folder}/${name}`),
   );
   const places = files.map((file) => ({ file, text: readFileSync(join(src, file), 'utf8') }));
-  const bare = places.filter(({ text }) => /\bonDragOver(?:=\{|: )/u.test(text));
-  expect(bare.map(({ file }) => file).sort()).toEqual(OWN);
-  for (const { file, text } of bare)
-    expect(text.match(/\bonDragEnter=\{/gu)?.length, file).toBe(text.match(/\bonDragOver=\{/gu)?.length);
+  // None with a handler of its own any more.
+  expect(places.filter(({ text }) => /\bonDragOver(?:=\{|: )/u.test(text)).map(({ file }) => file)).toEqual(
+    [],
+  );
+  expect(readFileSync(join(src, 'ui/files-over.ts'), 'utf8')).toContain('...dragsOver(');
+  expect(places.filter(({ text }) => text.includes('useFilesOver(')).map(({ file }) => file)).toEqual(FILES);
   expect(places.filter(({ text }) => text.includes('...dragsOver(')).map(({ file }) => file)).toEqual(
     expect.arrayContaining([
       'playlists/OpenPlaylist.tsx',

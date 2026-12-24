@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { QuickWord } from '../../../../shared/lower-third-search';
 import { Button } from '../../ui/Button';
 import { Field, TextInput } from '../../ui/Field';
-import { QuickWords } from './Choices';
+import { QuickWords } from './QuickWords';
 
 /*
  * The studio's one search box (Session 58, the owner: "make finding an animation simple, in the place you pick
