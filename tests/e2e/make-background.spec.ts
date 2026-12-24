@@ -135,6 +135,19 @@ test('a slide’s background made in the slide editor, in the slide’s shape, a
     expect((kept?.width ?? 0) / (kept?.height ?? 1)).toBeCloseTo(16 / 9, 1);
     await ed.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect(behind).toHaveCount(0);
+
+    // One made from a picture of the library: here, from the one made just now.
+    await editor.getByTestId('quick-background').click();
+    await ed.getByRole('menuitem', { name: 'Make a background…' }).click();
+    await painted(ed);
+    await made.getByRole('radio', { name: 'Mosaic', exact: true }).click();
+    await made.getByTestId('background-from').click();
+    await ed.getByTestId('media-choice').filter({ hasText: 'Misty hills' }).click();
+    await expect(made.getByText('From “Misty hills, Evening.jpg”')).toBeVisible();
+    await painted(ed);
+    await made.getByTestId('background-use').click();
+    await expect(behind).toHaveCount(1, { timeout: 60_000 });
+    expect((await pictures(win)).map((p) => p.name)).toContain('Mosaic, Deep blue.jpg');
   } finally {
     await app.close();
   }
