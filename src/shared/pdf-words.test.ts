@@ -18,13 +18,13 @@ const NAMES = [
 const ops = Object.fromEntries(NAMES.map((name, n) => [name, n + 1]));
 type Order = [string, ...unknown[]];
 /** Letters half as wide as high; those of `none` are given their place in the font, as PDF.js does. */
-const letters = (text: string, none = ''): Order => [
+const letters = (text: string | string[], none = ''): Order => [
   'showText',
   Array.from(text, (letter) => ({
     unicode: letter,
     width: 500,
     isSpace: letter === ' ',
-    originalCharCode: none.includes(letter) ? letter.charCodeAt(0) : 1,
+    originalCharCode: none.includes(letter) ? letter.charCodeAt(0) : -letter.charCodeAt(0),
   })),
 ];
 const at = (x: number, y: number): Order => ['setTextMatrix', [1, 0, 0, 1, x, y]];
@@ -88,9 +88,9 @@ describe('the lines of a page', () => {
   });
 
   it('have a short i after the letters it is painted before, joined ones too', () => {
-    expect(read(inFont('a'), at(0, 100), letters('િવચાર િસ્થતિ કિવતા'))[0]).toEqual([
-      'વિચાર સ્થિત િકવિતા',
-      false,
+    expect(read(inFont('a'), at(0, 100), letters('િવચાર િસ્થિત કિવતા'))[0]).toEqual([
+      'વિચાર સ્થિતિ કવિતા',
+      true,
     ]);
     expect(read(inFont('a'), at(0, 100), letters('िवचार और किवता'))[0]).toEqual(['विचार और कविता', true]);
   });
@@ -126,13 +126,28 @@ describe('the lines of a page', () => {
         at(0, 80),
         letters('બીજી લીટી ૪'),
         at(0, 60),
-        letters('કાયર્ક્રમ'),
+        // The r over ય is painted after it, and is one letter of the font.
+        letters(['કા', 'ય', 'ર્', 'ક્ર', 'મ']),
       ),
     ).toEqual([
       ['નમૂના 4', false],
       ['બીજી લીટી ૪', true],
-      ['કાયર્ક્રમ', true],
+      ['કાયર્ક્રમ', false],
     ]);
+  });
+
+  it('are not to be changed where two shapes are said to be one letter, as a joined one named by its first is', () => {
+    const [name, glyphs] = letters('ક માં કમા') as [string, { originalCharCode: number }[]];
+    const last = glyphs.at(-3);
+    if (last) last.originalCharCode = 7;
+    expect(read(inFont('a'), at(0, 100), [name, glyphs], at(0, 80), letters('બીજી લીટી'))).toEqual([
+      ['ક માં કમા', false],
+      ['બીજી લીટી', true],
+    ]);
+  });
+
+  it('have joined Latin letters as the letters they are', () => {
+    expect(read(inFont('a'), at(0, 100), letters('o\uFB03ce'))).toEqual([['office', true]]);
   });
 
   it('are not to be changed in an old font that has its letters on Latin ones, even a line that looks like words', () => {

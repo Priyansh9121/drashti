@@ -44,6 +44,8 @@ interface Letter {
   upright: boolean;
   /** No letter is known for it: it is only its place in the font. */
   bare: boolean;
+  /** Its place in the font, where the PDF's own word for it is taken. */
+  code: number | undefined;
   /** Said by the PDF itself. */
   said: boolean;
   /** How much else was painted before it: a line does not go on past that. */
@@ -132,7 +134,9 @@ function lettersOf({ fnArray, argsArray, ops, font: fontOf, page, said }: PdfOrd
       const from = x;
       x += (width * size * wide + ((isSpace ? now.word : 0) + now.char) * back) * now.wide * back;
       const place = (along: number) => at[0] * along + at[2] * (y + now.rise) + at[4];
-      const words = own === undefined ? unicode : told.has(own) ? '' : (said[own] ?? '');
+      // Joined Latin letters are the letters they are read as.
+      const read = unicode.replace(/[\uFB00-\uFB06]/gu, (joined) => joined.normalize('NFKC'));
+      const words = own === undefined ? read : told.has(own) ? '' : (said[own] ?? '');
       if (own !== undefined) told.add(own);
       letters.push({
         text: words,
@@ -144,6 +148,7 @@ function lettersOf({ fnArray, argsArray, ops, font: fontOf, page, said }: PdfOrd
         show: index,
         upright,
         said: own !== undefined,
+        code: own === undefined ? originalCharCode : undefined,
         under,
         // An r over other letters is painted after them, and it cannot be told for sure which ones they are.
         bare:
@@ -265,6 +270,7 @@ const written = ({ letter, dot, join, sign, over, alone, digit }: typeof GUJARAT
   );
 const WRITTEN = [written(GUJARATI), written(HINDI)];
 const INDIAN = /[\u0900-\u0963\u0966-\u097F\u0A80-\u0AFF]/u;
+const INDIAN_LETTER = /^[\u0915-\u0939\u0A95-\u0AB9]$/u;
 /** Round and between words, in any script. */
 const EDGE =
   /^[-–—•·…()[\]{}'"“”‘’«».,;:!?/|&*+=\u0964\u0965©®™°%₹$€£]*|[-–—•·…()[\]{}'"“”‘’«».,;:!?/|&*+=\u0964\u0965©®™°%₹$€£]*$/gu;
@@ -334,9 +340,11 @@ export function pdfLinesOf(orders: PdfOrders): PdfLine[] {
   const lines: PdfLine[] = [];
   /** What is of one font in a line. */
   const pieces: { line: PdfLine; font: string; text: string; bare: boolean }[] = [];
+  /** Which places in its font an Indian letter has. */
+  const places = new Map<string, { codes: Set<number>; lines: Set<PdfLine> }>();
   let before: Letter | undefined;
   for (const letter of asRead(lettersOf(orders))) {
-    const { text, start, end, baseline, size, font, show, upright, bare } = letter;
+    const { text, start, end, baseline, size, font, show, upright, bare, code } = letter;
     const blank = !text.trim();
     let line = lines.at(-1);
     if (!line || !before || !goesOn(line, before, letter)) {
@@ -361,8 +369,16 @@ export function pdfLinesOf(orders: PdfOrders): PdfLine[] {
     if (!blank) line.end = Math.max(line.end, end);
     if (!upright) line.sure = false;
     if (bare && text !== ' ') piece.bare = true;
+    if (code !== undefined && INDIAN_LETTER.test(text)) {
+      const key = `${font} ${text}`;
+      const place = places.get(key) ?? { codes: new Set(), lines: new Set() };
+      places.set(key, { codes: place.codes.add(code), lines: place.lines.add(line) });
+    }
     before = { ...letter, end: Math.max(before.end, end) };
   }
+  // Two shapes said to be one letter: one of them is joined ones, of which the PDF names only the first.
+  for (const { codes, lines: own } of places.values())
+    if (codes.size > 1) for (const line of own) line.sure = false;
   for (const line of lines) if (!wordsOf(line.text).every(likeAWord)) line.sure = false;
   for (const font of new Set(pieces.map((piece) => piece.font))) {
     const own = pieces.filter((piece) => piece.font === font);
