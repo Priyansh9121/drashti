@@ -621,6 +621,9 @@ test('A label of any length ends above the digits of every show, whatever the ha
   test.setTimeout(1_800_000);
   const table: string[] = [];
   const wrong: string[] = [];
+  await hall.reload();
+  await outputReady(hall);
+  await watchFiles(hall);
   for (const [width, height] of SHAPES) {
     const shape = `${String(width)} x ${String(height)}`;
     await hallShape(width, height, 1 / 3);
@@ -658,6 +661,11 @@ test('A label of any length ends above the digits of every show, whatever the ha
       const look = { digits: show, over: 'wallpaper', label: 'Placeholder' } as const;
       await dress(look);
       const zero = (await startAndShow()) + 120_000;
+      // Its rendered pictures are here before two drawings are compared: where they come between, they are the difference.
+      if (RENDERED.includes(show))
+        await expect
+          .poll(async () => (await drawing(hall, ON_HALL)).pictures, { message: show })
+          .toBeGreaterThan(0);
       for (const left of [74_400, 10_400, 9900, 9650, 9300, 4900, 4650, 4300, 900]) {
         let top = NaN;
         for (const font of ['Noto Sans', 'Libre Baskerville'] as const) {
