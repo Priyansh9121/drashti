@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { NEW_LOWER_THIRD } from '../../../../shared/lower-thirds';
-import { change, remove, undoDelete, useStudio } from './studio-store';
+import { change, changeLook, remove, undoDelete, useStudio } from './studio-store';
 
 /*
  * The child at the keyboard (alpha.31): a double click on the studio's Delete asked twice before the first was
@@ -12,11 +12,13 @@ const g = globalThis as { window?: unknown };
 let before: unknown;
 let there: string[];
 let brought: string[][];
+let refused: string | null;
 
 beforeEach(() => {
   before = g.window;
   there = ['one', 'two'];
   brought = [];
+  refused = null;
   g.window = {
     drashti: {
       lowerThirds: {
@@ -27,6 +29,7 @@ beforeEach(() => {
           return Promise.resolve({ ok: true, ids: gone });
         },
         restore: (ids: string[]) => {
+          if (refused !== null) return Promise.resolve({ ok: false, message: refused });
           brought.push(ids);
           there.push(...ids);
           return Promise.resolve({ ok: true, ids });
@@ -71,4 +74,28 @@ it('Undo brings the deleted one back beside words being written, and opens it on
   await undoDelete();
   expect(useStudio.getState().id, 'with nothing written it opens').toBe('one');
   expect(useStudio.getState().draft.lines[0]).toBe('Placeholder one');
+});
+
+it('a look chosen for a new one, before any word, is work too: Undo leaves it open', async () => {
+  await remove();
+  const size = useStudio.getState().draft.look.size;
+  changeLook({ size: size + 1 });
+  await undoDelete();
+  expect(there).toEqual(['two', 'one']);
+  expect(useStudio.getState().id).toBeNull();
+  expect(useStudio.getState().draft.look.size).toBe(size + 1);
+});
+
+it('a restore refused is said, and Undo stays: pressed again, it brings the lower third back', async () => {
+  await remove();
+  refused = 'Placeholder: not now.';
+  await undoDelete();
+  expect(useStudio.getState().deleted, 'in the line that has the Undo').toMatchObject({
+    ids: ['one'],
+    why: refused,
+  });
+  refused = null;
+  await undoDelete();
+  expect(there).toEqual(['two', 'one']);
+  expect(useStudio.getState()).toMatchObject({ id: 'one', deleted: null });
 });

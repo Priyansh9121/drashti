@@ -13,6 +13,7 @@ import { isTyping } from '../operator/useKeymap';
  */
 
 type How = 'undo' | 'redo';
+type Own = Partial<Record<How, () => unknown>>;
 
 const HISTORY: Partial<Record<string, How>> = { historyUndo: 'undo', historyRedo: 'redo' };
 
@@ -23,8 +24,31 @@ const typedIn = (el: EventTarget | null) =>
 /** A key held down repeats many times in this long. */
 const HELD_MS = 500;
 
+/** What is open over the window with steps of its own, the last opened last. */
+const over: Own[] = [];
+
+/** While something with steps of its own is open here, Undo and Redo are its (or nothing), never what is behind it. */
+export function ownUndo(steps: Own): () => void {
+  over.push(steps);
+  return () => void over.splice(over.indexOf(steps), 1);
+}
+
+/** Chromium takes back typing only in the field the keyboard is in; elsewhere `instead`, if anything. */
+export function refuseElsewhere(instead?: (how: How) => void): () => void {
+  const refuse = (e: InputEvent) => {
+    const how = HISTORY[e.inputType];
+    if (!how || typedIn(e.target)) return;
+    e.preventDefault();
+    instead?.(how);
+  };
+  document.addEventListener('beforeinput', refuse, true);
+  return () => {
+    document.removeEventListener('beforeinput', refuse, true);
+  };
+}
+
 /** Answer Undo and Redo in this window, `own` its last change. Gives back how to stop. */
-export function answerUndo(own: Partial<Record<How, () => void>>): () => void {
+export function answerUndo(own: Own): () => void {
   // A key held in a field takes back its typing and stops there: never an evening's changes after it. On a Mac too the
   // page hears a key before the menu does, which gets only what the page left (Chromium's performKeyEquivalent:).
   let held = -Infinity;
@@ -32,13 +56,8 @@ export function answerUndo(own: Partial<Record<How, () => void>>): () => void {
     held = e.repeat ? performance.now() : -Infinity;
   };
   const ownLast = (how: How) => {
-    if (!isTyping(document.activeElement) || performance.now() - held > HELD_MS) own[how]?.();
-  };
-  const refuse = (e: InputEvent) => {
-    const how = HISTORY[e.inputType];
-    if (!how || typedIn(e.target)) return;
-    e.preventDefault();
-    ownLast(how);
+    if (!isTyping(document.activeElement) || performance.now() - held > HELD_MS)
+      (over.at(-1) ?? own)[how]?.();
   };
   const asked = (how: How) => () => {
     // eslint-disable-next-line @typescript-eslint/no-deprecated -- nothing else says whether anything typed can be undone
@@ -47,12 +66,10 @@ export function answerUndo(own: Partial<Record<How, () => void>>): () => void {
     else ownLast(how);
   };
   document.addEventListener('keydown', press, true);
-  document.addEventListener('beforeinput', refuse, true);
   const { onUndo, onRedo } = window.drashti.app;
-  const off = [onUndo(asked('undo')), onRedo(asked('redo'))];
+  const off = [refuseElsewhere(ownLast), onUndo(asked('undo')), onRedo(asked('redo'))];
   return () => {
     document.removeEventListener('keydown', press, true);
-    document.removeEventListener('beforeinput', refuse, true);
     for (const stop of off) stop();
   };
 }
