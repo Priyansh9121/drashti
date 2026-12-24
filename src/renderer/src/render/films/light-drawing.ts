@@ -1,4 +1,15 @@
-import { easeIn, easeInOut, easeOut, mix, part, smooth, type Film, type FilmFrame } from './film';
+import {
+  blend,
+  easeIn,
+  easeInOut,
+  easeOut,
+  mix,
+  part,
+  smooth,
+  type Film,
+  type FilmColours,
+  type FilmFrame,
+} from './film';
 import { shaderFilm } from './shader-film';
 
 /*
@@ -7,7 +18,6 @@ import { shaderFilm } from './shader-film';
  */
 
 const LEAD = 140;
-const SETTLE = 5000;
 /** The lotus's petals from the left: where each ends, how wide it is. They all start from one point. */
 const PETALS = [
   [-57, -13, 15],
@@ -17,32 +27,53 @@ const PETALS = [
   [57, -13, 15],
 ] as const;
 const ROOT = -31;
+/** Its ring round a logo. */
+const RING = 45;
 /** Where the stroke meets the frame's lower edge, from the lotus's middle. */
 const JOIN = -34;
 /** Short straight pieces of each curve. */
-const EACH = 6;
-const POINTS = PETALS.length * 2 * EACH + EACH + 1;
+const EACH = 7;
+const STEM = 14;
+const POINTS = PETALS.length * 2 * EACH + STEM + 1;
 
 type Point = readonly [number, number];
-/** The stroke on a plate half as high as `h`: points, and how far along it each of them is. */
-function stroke(h: number) {
+/**
+ * The stroke on a plate half as high as `h`: points, and how far along it each of them is. Round a logo it writes a
+ * ring instead of the lotus.
+ */
+function stroke(h: number, logo: boolean) {
   const curves: (readonly [Point, Point, Point, Point])[] = [];
-  const root: Point = [0, ROOT];
-  for (const [x, y, wide] of PETALS) {
-    const tip: Point = [x, y];
-    const [dx, dy] = [x, y - ROOT];
-    const long = Math.hypot(dx, dy);
-    const [sx, sy] = [(-dy / long) * wide, (dx / long) * wide];
-    const on = (t: number, side: number): Point => [dx * t + sx * side, ROOT + dy * t + sy * side];
-    curves.push([root, on(0.3, 1.25), on(0.78, 0.8), tip], [tip, on(0.78, -0.8), on(0.3, -1.25), root]);
-  }
-  curves.push([root, [-13, ROOT - 7], [-8, -h], [JOIN, -h]]);
-  const points = [0, ROOT, 0, 0];
+  const root: Point = [0, logo ? -RING : ROOT];
+  const round = PETALS.length * 2;
+  const arc = (i: number): readonly [Point, Point, Point, Point] => {
+    const [a, b] = [(i / round) * Math.PI * 2, ((i + 1) / round) * Math.PI * 2];
+    const pull = (4 / 3) * Math.tan((b - a) / 4) * RING;
+    const on = (angle: number, off: number): Point => [
+      -Math.sin(angle) * RING - Math.cos(angle) * off,
+      -Math.cos(angle) * RING + Math.sin(angle) * off,
+    ];
+    return [on(a, 0), on(a, pull), on(b, -pull), on(b, 0)];
+  };
+  if (logo) for (let i = 0; i < round; i++) curves.push(arc(i));
+  else
+    for (const [x, y, wide] of PETALS) {
+      const tip: Point = [x, y];
+      const [dx, dy] = [x, y - ROOT];
+      const long = Math.hypot(dx, dy);
+      const [sx, sy] = [(-dy / long) * wide, (dx / long) * wide];
+      const on = (t: number, side: number): Point => [dx * t + sx * side, ROOT + dy * t + sy * side];
+      curves.push([root, on(0.3, 1.25), on(0.78, 0.8), tip], [tip, on(0.78, -0.8), on(0.3, -1.25), root]);
+    }
+  curves.push(
+    logo ? [root, [-16, -RING], [-14, -h], [JOIN, -h]] : [root, [-4, ROOT - 14], [-6, -h], [JOIN, -h]],
+  );
+  const points = [root[0], root[1], 0, 0];
   let length = 0;
   let last: Point = root;
-  for (const [a, b, c, d] of curves)
-    for (let n = 1; n <= EACH; n++) {
-      const t = n / EACH;
+  for (const [i, [a, b, c, d]] of curves.entries()) {
+    const pieces = i === curves.length - 1 ? STEM : EACH;
+    for (let n = 1; n <= pieces; n++) {
+      const t = n / pieces;
       const at = (axis: 0 | 1) =>
         (1 - t) ** 3 * a[axis] +
         3 * (1 - t) ** 2 * t * b[axis] +
@@ -53,6 +84,7 @@ function stroke(h: number) {
       points.push(p[0], p[1], length, 0);
       last = p;
     }
+  }
   return { points, length };
 }
 
@@ -82,6 +114,7 @@ const GLSL = `
 const int STEPS = ${String(POINTS - 1)};
 uniform vec4 uPath[STEPS + 1];
 uniform vec4 uLine;    // where the light has been taken up to, written to, the glowing head, how warm it still is
+uniform float uDeep;   // the shadow under the words
 uniform vec4 uPlate;   // smoke cleared, the flourish's middle x, its length, seconds
 const float R = 14.0;
 
@@ -121,7 +154,7 @@ vec4 film(vec2 p) {
     // Smoke still in the room is lit by the line.
     float edge = there * (1.0 - there) * 4.0;
     ink += uLight * edge * (0.05 + 0.16 * smoke) * uLine.w;
-    ink *= 1.0 - 0.5 * words(p + vec2(-1.4, 2.2), 2.2);
+    ink *= 1.0 - 0.5 * uDeep * words(p + vec2(-1.4, 2.2), 2.2);
     c = over(c, vec4(ink, 1.0) * cover * there * uOpacity);
   }
 
@@ -177,6 +210,8 @@ vec4 film(vec2 p) {
 }
 `;
 
+const inks = ({ ink, light }: FilmColours) => [ink, blend(ink, light, 0.5)];
+
 export const lightDrawing: Film = {
   font: 'Libre Baskerville',
   type: [
@@ -188,8 +223,7 @@ export const lightDrawing: Film = {
   lead: LEAD,
   bleed: [84, 64, 84, 64],
   colours: { ground: '#0d0f16', ink: '#fdf6e8', light: '#f3d49a' },
-  settleMs: SETTLE,
-  line: ({ ink, light }, line) => ({ color: line === 0 ? ink : `color-mix(in srgb, ${ink} 40%, ${light})` }),
+  line: (colours, line) => ({ color: inks(colours)[line] ?? inks(colours).at(-1) }),
   words({ phase, ms, inMs }, line) {
     if (phase === 'rest') return { opacity: 1 };
     if (phase === 'in') {
@@ -204,19 +238,24 @@ export const lightDrawing: Film = {
     background: `radial-gradient(circle at calc(var(--film) * 72) 50%, color-mix(in srgb, ${light} 12%, ${ground}), ${ground} calc(var(--film) * 220))`,
     boxShadow: `inset 0 0 0 max(1px, calc(var(--film) * 1.4)) ${light}, 0 calc(var(--film) * 12) calc(var(--film) * 28) rgba(0, 0, 0, 0.42)`,
   }),
-  make: shaderFilm(GLSL, (f) => {
-    const m = moment(f);
-    const { points, length } = stroke(f.box.h / 2);
-    const breath = f.phase === 'rest' ? Math.sin(Math.PI * part(f.ms, 400, SETTLE)) ** 2 : 0;
-    return {
-      uPath: points,
-      uLine: [m.from, m.to, m.head, m.warm + 0.24 * breath],
-      uPlate: [
-        m.clear,
-        -f.box.w / 2 + 14 + LEAD / 2,
-        length,
-        (f.phase === 'in' ? f.ms : f.phase === 'rest' ? f.inMs : f.inMs + f.ms) / 1000,
-      ],
-    };
-  }),
+  make: shaderFilm(
+    GLSL,
+    (f) => {
+      const m = moment(f);
+      const { points, length } = stroke(f.box.h / 2, f.logo);
+      return {
+        uPath: points,
+        uLine: [m.from, m.to, m.head, m.warm],
+        uDeep:
+          f.phase === 'rest' ? 1 : f.phase === 'in' ? smooth(part(f.ms, 1100, 1650)) : 1 - part(f.ms, 0, 150),
+        uPlate: [
+          m.clear,
+          -f.box.w / 2 + 14 + LEAD / 2,
+          length,
+          (f.phase === 'in' ? f.ms : f.phase === 'rest' ? f.inMs : f.inMs + f.ms) / 1000,
+        ],
+      };
+    },
+    inks,
+  ),
 };

@@ -1,4 +1,15 @@
-import { easeIn, easeInOut, easeOut, mix, part, smooth, type Film, type FilmFrame } from './film';
+import {
+  blend,
+  easeIn,
+  easeInOut,
+  easeOut,
+  mix,
+  part,
+  smooth,
+  type Film,
+  type FilmColours,
+  type FilmFrame,
+} from './film';
 import { shaderFilm } from './shader-film';
 
 /*
@@ -9,16 +20,14 @@ import { shaderFilm } from './shader-film';
 
 const LEAD = 138;
 const REST_R = 42;
-const SETTLE = 5600;
 
 function moment(f: FilmFrame) {
   const { ms, phase } = f;
   if (phase === 'rest') {
-    const breath = part(ms, 300, SETTLE);
     return {
       r: REST_R,
       ring: 1,
-      corona: 0.5 + 0.42 * Math.sin(Math.PI * breath) ** 2,
+      corona: 0.5,
       bead: 0.62,
       front: 1.3,
       run: 0,
@@ -56,7 +65,7 @@ function moment(f: FilmFrame) {
 const GLSL = `
 uniform vec4 uRing;    // middle x, radius, how lit, crown of light
 uniform vec4 uRun;     // how far the light has run (0 to 1.3 of the plate), the running bead, wane, plate
-uniform float uBead;
+uniform vec2 uBead;     // the ring's own bead, the shadow under the words
 const float TAU = 6.2831853;
 
 vec4 film(vec2 p) {
@@ -80,14 +89,14 @@ vec4 film(vec2 p) {
     // Edges: a hair of light above, less below.
     float edge = smoothstep(2.0, 0.4, abs(d + 1.1));
     float high = smoothstep(-0.2, 1.0, p.y / half_.y);
-    glass += uLight * edge * (0.10 + 0.62 * high * mix(1.0, 0.30, smoothstep(0.0, 1.0, across)));
+    glass += uLight * edge * (0.24 + 0.50 * high * mix(1.0, 0.45, smoothstep(0.0, 1.0, across)));
     // Deeper than it is thick: a second, dim edge within.
     glass += uLight * 0.05 * smoothstep(1.4, 0.2, abs(d + 7.0)) * (1.0 - high);
     // The front of the light, soft, as it passes.
     float front = (across - uRun.x + 0.10) / 0.085;
     glass += uLight * 0.20 * exp(-front * front) * uRun.y;
     // The words stand a little off it: their own faint glow and shadow.
-    glass *= 1.0 - 0.55 * words(p + vec2(-1.6, 2.4), 2.2) * smoothstep(0.0, 0.2, uRun.x - across);
+    glass *= 1.0 - 0.55 * words(p + vec2(-1.6, 2.4), 2.2) * uBead.y;
     c = over(c, vec4(glass, 1.0) * cover * mix(0.93, 1.0, uOpacity) * uOpacity);
   }
   // The bead on its way along the upper edge.
@@ -128,12 +137,14 @@ vec4 film(vec2 p) {
     float near_ = dot(b, b);
     float big = uRing.y / 42.0;
     float shine = exp(-near_ / (9.0 * big)) * 2.6 + 6.0 * big / (12.0 * big + near_) + 0.16 * exp(-sqrt(near_) / (15.0 * big));
-    light += mix(uLight, vec3(1.0), 0.6) * shine * uBead * uRing.z;
+    light += mix(uLight, vec3(1.0), 0.6) * shine * uBead.x * uRing.z;
     c = over(c, vec4(light, clamp(max(light.r, light.g), 0.0, 1.0)));
   }
   return c;
 }
 `;
+
+const inks = ({ ink, light }: FilmColours) => [ink, blend(ink, light, 0.5)];
 
 export const eclipseRing: Film = {
   font: 'Noto Serif',
@@ -146,8 +157,7 @@ export const eclipseRing: Film = {
   lead: LEAD,
   bleed: [96, 60, 96, 110],
   colours: { ground: '#10131c', ink: '#fffaf0', light: '#ffd99a' },
-  settleMs: SETTLE,
-  line: ({ ink, light }, line) => ({ color: line === 0 ? ink : `color-mix(in srgb, ${ink} 45%, ${light})` }),
+  line: (colours, line) => ({ color: inks(colours)[line] ?? inks(colours).at(-1) }),
   words({ phase, ms, box, inMs }, line) {
     if (phase === 'rest') return { opacity: 1 };
     if (phase === 'in') {
@@ -165,12 +175,19 @@ export const eclipseRing: Film = {
     background: `radial-gradient(circle at calc(var(--film) * 81) 50%, ${ground} 0 calc(var(--film) * 40), ${light} calc(var(--film) * 41) calc(var(--film) * 43), color-mix(in srgb, ${light} 34%, ${ground}) calc(var(--film) * 45), ${ground} calc(var(--film) * 120))`,
     boxShadow: `inset 0 1px 0 color-mix(in srgb, ${light} 60%, transparent), 0 calc(var(--film) * 12) calc(var(--film) * 28) rgba(0, 0, 0, 0.42)`,
   }),
-  make: shaderFilm(GLSL, (f) => {
-    const m = moment(f);
-    return {
-      uRing: [-f.box.w / 2 + 12 + LEAD / 2, m.r, m.ring, m.corona],
-      uRun: [m.front, m.run, m.wane, m.plate],
-      uBead: m.bead,
-    };
-  }),
+  make: shaderFilm(
+    GLSL,
+    (f) => {
+      const m = moment(f);
+      return {
+        uRing: [-f.box.w / 2 + 12 + LEAD / 2, m.r, m.ring, m.corona],
+        uRun: [m.front, m.run, m.wane, m.plate],
+        uBead: [
+          m.bead * (1 - 0.75 * m.run),
+          f.phase === 'rest' ? 1 : f.phase === 'in' ? smooth(part(f.ms, 1150, 1700)) : 1 - part(f.ms, 0, 160),
+        ],
+      };
+    },
+    inks,
+  ),
 };

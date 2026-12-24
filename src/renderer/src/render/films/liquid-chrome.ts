@@ -1,4 +1,4 @@
-import { easeIn, easeOut, mix, part, smooth, type Film, type FilmFrame } from './film';
+import { easeIn, easeOut, mix, part, smooth, type Film, type FilmColours, type FilmFrame } from './film';
 import { shaderFilm } from './shader-film';
 
 /*
@@ -58,7 +58,6 @@ function shape(f: FilmFrame) {
 const GLSL = `
 uniform vec4 uShape;   // half sizes, middle
 uniform vec4 uMoves;   // rocking of the edge, waves on the face, thrown beads, seconds
-uniform vec2 uGlint;   // where across, how strong
 uniform float uCut;    // how deep the words are cut
 
 float near(float a, float b, float k) {
@@ -110,31 +109,28 @@ vec4 film(vec2 p) {
   vec2 lean = slope * tilt * 1.02;
   // Rings run out from where it fell.
   float far = length((p - uShape.zw) * vec2(0.55, 1.0));
-  lean += normalize(p - uShape.zw + 0.001) * sin(far * 0.075 - uMoves.w * 34.0) * 0.20 * uMoves.y * in_ * exp(-far * 0.0022);
+  lean += normalize(p - uShape.zw + 0.001) * sin(far * 0.075 - uMoves.w * 34.0) * 0.20 * uMoves.y * in_ * exp(-far * 0.0022) * smoothstep(4.0, 44.0, far);
   // A mirror is never quite flat.
   vec4 n1 = noise(p * vec2(0.00045, 0.0011));
   lean += (n1.xy - 0.5) * 0.09 * in_;
   vec3 n = normalize(vec3(lean, sqrt(max(1.0 - dot(lean, lean), 0.02))));
-  // Bright where the words stand; the floor's dark line shows only under them.
+  // Bright wherever words stand; the floor's dark line lies in the rounded foot, below them all.
   vec2 way = p / uHalf;
   float bow = way.x * way.x * way.x * way.x;
-  vec3 eye = normalize(vec3(way.x * 0.34, (way.y + 0.80 - 0.10 * bow) * 0.24, -1.0));
+  vec3 eye = normalize(vec3(way.x * 0.34, (way.y + 1.06 - 0.06 * bow) * 0.215, -1.0));
   vec3 metal = room(reflect(eye, n)) * uGround;
-  // One long breath of light over the resting metal.
-  float glint = (p.x + p.y * 0.55 - uGlint.x) / 150.0;
-  metal += uLight * uGlint.y * exp(-glint * glint) * 0.30;
   // Cut into it: the upper lip in shadow, the lower lip lit.
   float cut = words(p, 0.0);
   float lit = max(words(p + vec2(-0.9, 1.5), 0.8) - cut, 0.0);
   float dark = max(words(p + vec2(0.7, -1.2), 1.2) - cut, 0.0);
-  metal = mix(metal, vec3(1.25), lit * 0.85 * uCut) * (1.0 - 0.45 * dark * uCut);
+  metal = mix(metal, vec3(1.25), lit * 0.85 * uCut * engraved()) * (1.0 - 0.45 * dark * uCut);
   // A dark, thin rim where it turns away.
   metal *= mix(0.35, 1.0, smoothstep(0.0, 2.4, -d));
   return over(c, vec4(metal, 1.0) * cover * uOpacity);
 }
 `;
 
-const SETTLE = 5200;
+const inks = ({ ink }: FilmColours) => [ink];
 
 export const liquidChrome: Film = {
   font: 'Montserrat',
@@ -143,11 +139,10 @@ export const liquidChrome: Film = {
     [29, 700, 0.01],
     [25, 700, 0.01],
   ],
-  pad: [24, 56, 26, 56],
+  pad: [26, 56, 34, 56],
   bleed: [190, 70, 90, 70],
   colours: { ground: '#f2f4f7', ink: '#101318', light: '#ffffff' },
-  settleMs: SETTLE,
-  line: ({ ink }, line) => ({ color: line === 0 ? ink : `color-mix(in srgb, ${ink} 88%, #8a92a0)` }),
+  line: (colours, line) => ({ color: inks(colours)[line] ?? inks(colours).at(-1) }),
   words({ phase, ms }, line) {
     if (phase === 'rest') return { opacity: 1 };
     if (phase === 'in') {
@@ -162,16 +157,18 @@ export const liquidChrome: Film = {
     background: `linear-gradient(180deg, #ffffff 0%, ${ground} 16%, color-mix(in srgb, ${ground} 82%, #6b7480) 74%, color-mix(in srgb, ${ground} 55%, #1c2027) 92%, ${ground} 100%)`,
     boxShadow: '0 calc(var(--film) * 12) calc(var(--film) * 26) rgba(0, 0, 0, 0.42)',
   }),
-  make: shaderFilm(GLSL, (f) => {
-    const { half, at, rock, wave, beads } = shape(f);
-    const seconds = (f.phase === 'in' ? f.ms : f.phase === 'rest' ? f.inMs : f.inMs + f.ms) / 1000;
-    const breath = f.phase === 'rest' ? part(f.ms, 500, SETTLE) : f.phase === 'in' ? 0 : 1;
-    return {
-      uShape: [half[0] ?? 0, half[1] ?? 0, at[0] ?? 0, at[1] ?? 0],
-      uMoves: [rock, wave, beads, seconds],
-      uGlint: [mix(-f.box.w * 0.75, f.box.w * 0.75, smooth(breath)), Math.sin(Math.PI * breath)],
-      uCut:
-        f.phase === 'rest' ? 1 : f.phase === 'in' ? smooth(part(f.ms, 1300, 1680)) : 1 - part(f.ms, 0, 100),
-    };
-  }),
+  make: shaderFilm(
+    GLSL,
+    (f) => {
+      const { half, at, rock, wave, beads } = shape(f);
+      const seconds = (f.phase === 'in' ? f.ms : f.phase === 'rest' ? f.inMs : f.inMs + f.ms) / 1000;
+      return {
+        uShape: [half[0] ?? 0, half[1] ?? 0, at[0] ?? 0, at[1] ?? 0],
+        uMoves: [rock, wave, beads, seconds],
+        uCut:
+          f.phase === 'rest' ? 1 : f.phase === 'in' ? smooth(part(f.ms, 1300, 1680)) : 1 - part(f.ms, 0, 100),
+      };
+    },
+    inks,
+  ),
 };

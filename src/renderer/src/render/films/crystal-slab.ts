@@ -1,4 +1,15 @@
-import { easeIn, easeInOut, easeOut, mix, part, smooth, type Film, type FilmFrame } from './film';
+import {
+  blend,
+  easeIn,
+  easeInOut,
+  easeOut,
+  mix,
+  part,
+  smooth,
+  type Film,
+  type FilmColours,
+  type FilmFrame,
+} from './film';
 import { shaderFilm } from './shader-film';
 
 /*
@@ -6,8 +17,6 @@ import { shaderFilm } from './shader-film';
  * perspective and comes to rest square to the hall; one light runs through it from end to end, and the words are lit
  * where it passes. Going, it turns away on its own middle until only its bright edge is left, and that closes.
  */
-
-const SETTLE = 5600;
 
 function moment(f: FilmFrame) {
   const { ms, phase } = f;
@@ -40,7 +49,6 @@ function moment(f: FilmFrame) {
 const GLSL = `
 uniform vec4 uTurn;    // cos, sin of its turn, its middle x and depth
 uniform vec4 uGlass;   // how tall, where the light runs (-1 to 1 of its length), how much is there, how lit the words
-uniform float uBreath;
 const float EYE = 1500.0;
 const float T = 21.0;    // half as thick as it is
 const float CUT = 15.0;  // how wide its polished edges are
@@ -67,18 +75,22 @@ bool meets(vec3 o, vec3 d, out float come, out float go, out vec3 by, out vec3 o
   }
   return go > come;
 }
-// The room it stands in: a wide soft lamp above left, a thin strip right of it, a warm low glow, night between.
-vec3 room(vec3 r) {
-  float lamp = smoothstep(0.22, 0.40, r.y) * smoothstep(0.93, 0.80, r.y) * smoothstep(0.80, 0.50, abs(r.x + 0.18));
-  float strip = smoothstep(0.075, 0.03, abs(r.x - 0.60 + r.y * 0.2)) * smoothstep(0.72, 0.4, abs(r.y));
-  float low = smoothstep(0.0, -0.55, r.y) * smoothstep(-1.0, -0.6, r.y);
-  return uLight * (lamp * 1.55 + strip * 1.1 + 0.05 + 0.09 * smoothstep(-0.2, 0.6, r.y)) + vec3(1.0, 0.72, 0.42) * low * 0.16;
+// The room it stands in, seen from one place on the glass: a wide soft lamp above, tall panes of light to the sides, a
+// floor that gives some of it back, night between. Moving along the glass moves through the room.
+vec3 room(vec3 r, float along) {
+  float x = r.x + along * 0.30;
+  float lamp = smoothstep(0.10, 0.34, r.y) * mix(0.62, 1.0, smoothstep(1.0, 0.55, r.y));
+  lamp *= 0.42 + 0.58 * smoothstep(0.62, 0.10, abs(x + 0.24)) + 0.30 * smoothstep(0.10, 0.03, abs(x - 0.42));
+  float panes = smoothstep(0.24, 0.46, abs(x)) * smoothstep(0.62, 0.30, abs(r.y)) * (x > 0.0 ? 1.0 : 0.45);
+  float back = smoothstep(-0.16, -0.50, r.y) * (0.16 + 0.36 * smoothstep(0.50, 0.0, abs(x + 0.10)));
+  return uLight * (lamp * 1.25 + panes * 0.62 + 0.045) + mix(uLight, vec3(1.0, 0.80, 0.58), 0.45) * back;
 }
 // Light and cover of one ray that meets the glass at "at", on the face "by".
 vec4 glass(vec3 at, vec3 d, vec3 by, vec2 p) {
+  float along = at.x / uHalf.x;
   float facing = clamp(-dot(d, by), 0.0, 1.0);
   float mirror = 0.04 + 0.96 * pow(1.0 - facing, 5.0);
-  vec3 light = room(toRoom(reflect(d, by))) * mirror;
+  vec3 light = room(toRoom(reflect(d, by)), along) * mirror;
   vec3 in_ = refract(d, by, 0.658);
   float a, way;
   vec3 b, off;
@@ -95,12 +107,15 @@ vec4 glass(vec3 at, vec3 d, vec3 by, vec2 p) {
     float high = smoothstep(-uHalf.y, uHalf.y, at.y);
     vec3 body = uGround * (0.50 + 0.45 * high);
     float edge = min(uHalf.x - abs(at.x), uHalf.y - abs(at.y)) - CUT;
-    body += uLight * 0.07 * exp(-max(edge, 0.0) / 7.0);
+    body += uLight * 0.06 * exp(-max(edge, 0.0) / 9.0);
+    // The finest line where the face meets its cut edges, bright above and to the left.
+    float upper = smoothstep(-0.3, 0.9, at.y / uHalf.y - at.x / uHalf.x * 0.35);
+    light += uLight * exp(-edge * edge / 1.1) * mix(0.10, 0.62, upper);
     // A broad, faint shine lies across it.
     float shine = (at.x * 0.8 + at.y * 2.2 + uHalf.x * 0.42) / 150.0;
     body += uLight * 0.030 * smoothstep(1.0, 0.75, abs(shine)) * high;
     float round_ = words(p, 3.4);
-    light += uLight * (beam * 0.16 + trail * 0.05 + round_ * round_ * (0.10 * uGlass.w + 0.5 * beam + 0.10 * uBreath) + uBreath * 0.012);
+    light += uLight * (beam * 0.16 + trail * 0.05 + round_ * round_ * (0.10 * uGlass.w + 0.5 * beam));
     body *= 1.0 - 0.6 * words(p + vec2(-2.8, 3.6), 1.8) * uGlass.w;
     float solid = 0.80 * uOpacity;
     return vec4(body * solid + light * uOpacity, solid);
@@ -114,16 +129,16 @@ vec4 glass(vec3 at, vec3 d, vec3 by, vec2 p) {
     meets(leaves - off * 0.01, back, c0, w2, b2, last);
     vec3 out_ = refract(back, -last, 1.52);
     if (dot(out_, out_) < 0.5) out_ = reflect(back, last);
-    seen = room(toRoom(out_)) * 0.85;
+    seen = room(toRoom(out_), along) * 0.85;
     way += w2;
   } else {
     vec3 red = refract(in_, -off, 1.49), blue = refract(in_, -off, 1.55);
-    vec3 mid = room(toRoom(beyond));
-    seen = vec3(dot(red, red) < 0.5 ? mid.r : room(toRoom(red)).r, mid.g, dot(blue, blue) < 0.5 ? mid.b : room(toRoom(blue)).b);
+    vec3 mid = room(toRoom(beyond), along);
+    seen = vec3(dot(red, red) < 0.5 ? mid.r : room(toRoom(red), along).r, mid.g, dot(blue, blue) < 0.5 ? mid.b : room(toRoom(blue), along).b);
   }
   seen *= tint * exp(-way / 260.0);
-  seen += uGround * 0.35;
-  light += uLight * (beam * 0.95 + trail * 0.10 + uBreath * 0.05);
+  seen += uGround * 0.55;
+  light += uLight * (beam * 0.95 + trail * 0.10);
   return vec4(seen * 0.94 * uOpacity + light * uOpacity, 0.94 * uOpacity);
 }
 vec4 film(vec2 p) {
@@ -140,7 +155,9 @@ vec4 film(vec2 p) {
   vec2 fall = p - vec2(uTurn.z, 0.0) + vec2(-8.0, 17.0);
   float far = box(fall, stands, 24.0);
   float shade = 0.44 * smoothstep(34.0, -28.0, far) * uGlass.z;
-  float through = exp(-pow((far + 6.0) / 5.0, 2.0)) * smoothstep(0.2, 1.0, -fall.y / max(stands.y, 1.0)) * 0.10 * uGlass.z;
+  // Some of the lamp comes through and lies on the shadow, wide and soft.
+  float through = exp(-pow((fall.x + stands.x * 0.24) / (stands.x * 0.42), 2.0)) * smoothstep(-16.0, 4.0, far) * smoothstep(26.0, 4.0, far);
+  through *= smoothstep(0.4, 1.0, -fall.y / max(stands.y, 1.0)) * 0.085 * uGlass.z;
   c = vec4(uLight * through, shade) * uOpacity;
   if (box(p - vec2(uTurn.z, 0.0), stands * 1.12 + 8.0, 1.0) > 0.0) return c;
 
@@ -165,13 +182,13 @@ vec4 film(vec2 p) {
   if (alike) slab = glass(at[0], to[0], by[0], p);
   else {
     for (int i = 0; i < 4; i++) if (hit[i] > 0.5) slab += glass(at[i], to[i], by[i], p) * 0.25;
-    // The finest line of light where two faces meet.
-    if (hits > 3.5) slab.rgb += uLight * 0.22 * uOpacity * smoothstep(-0.6, 0.6, by[0].y + by[2].y - by[0].x);
   }
   slab.a = max(slab.a, clamp(max(slab.r, max(slab.g, slab.b)), 0.0, 1.0));
   return over(c, slab * uGlass.z);
 }
 `;
+
+const inks = ({ ink, light }: FilmColours) => [ink, blend(ink, light, 0.45)];
 
 export const crystalSlab: Film = {
   font: 'Montserrat',
@@ -183,8 +200,7 @@ export const crystalSlab: Film = {
   pad: [32, 64, 34, 64],
   bleed: [70, 340, 90, 90],
   colours: { ground: '#1b2536', ink: '#ffffff', light: '#dfeaff' },
-  settleMs: SETTLE,
-  line: ({ ink, light }, line) => ({ color: line === 0 ? ink : `color-mix(in srgb, ${ink} 55%, ${light})` }),
+  line: (colours, line) => ({ color: inks(colours)[line] ?? inks(colours).at(-1) }),
   words({ phase, ms, box }, line) {
     if (phase === 'rest') return { opacity: 1 };
     if (phase === 'in') {
@@ -200,12 +216,15 @@ export const crystalSlab: Film = {
     background: `linear-gradient(180deg, color-mix(in srgb, ${light} 16%, ${ground}) 0%, ${ground} 22%, ${ground} 80%, color-mix(in srgb, ${light} 8%, ${ground}) 100%)`,
     boxShadow: `inset 0 0 0 max(1px, calc(var(--film) * 1.2)) color-mix(in srgb, ${light} 55%, transparent), inset 0 0 calc(var(--film) * 16) color-mix(in srgb, ${light} 30%, transparent), 0 calc(var(--film) * 14) calc(var(--film) * 30) rgba(0, 0, 0, 0.4)`,
   }),
-  make: shaderFilm(GLSL, (f) => {
-    const m = moment(f);
-    return {
-      uTurn: [Math.cos(m.yaw), Math.sin(m.yaw), m.x, m.z],
-      uGlass: [m.tall, m.run, m.there, m.lit],
-      uBreath: f.phase === 'rest' ? Math.sin(Math.PI * part(f.ms, 500, SETTLE)) ** 2 : 0,
-    };
-  }),
+  make: shaderFilm(
+    GLSL,
+    (f) => {
+      const m = moment(f);
+      return {
+        uTurn: [Math.cos(m.yaw), Math.sin(m.yaw), m.x, m.z],
+        uGlass: [m.tall, m.run, m.there, m.lit],
+      };
+    },
+    inks,
+  ),
 };

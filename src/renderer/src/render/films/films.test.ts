@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LOWER_THIRD_DESIGNS_30 } from '../../../../shared/lower-third-clock-30';
-import { clamp, linear, type Film, type FilmFrame, type FilmKit, type FilmPhase } from './film';
+import { clamp, luminance, type Film, type FilmFrame, type FilmKit, type FilmPhase } from './film';
 import { FILMS } from './films';
 import { layOut } from './fit';
 
@@ -16,10 +16,6 @@ const LONG = [
 ];
 const MOST = 1728;
 
-const luminance = (hex: string) => {
-  const [r, g, b] = linear(hex);
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
 const contrast = (a: string, b: string) => {
   const [low = 0, high = 0] = [luminance(a), luminance(b)].sort((x, y) => x - y);
   return (high + 0.05) / (low + 0.05);
@@ -47,6 +43,7 @@ function moment(id: string, phase: FilmPhase, ms: number): FilmFrame {
     colours: film.colours,
     opacity: 1,
     words,
+    logo: false,
     said: 1,
   };
 }
@@ -133,23 +130,25 @@ describe.each(designs.map((d) => [`${d.id} ${d.name}`, d] as const))('%s', (_, d
       }
     };
     same(told(d.id, moment(d.id, 'in', d.inMs)), told(d.id, moment(d.id, 'rest', 0)), 'come');
-    same(told(d.id, moment(d.id, 'rest', film.settleMs)), told(d.id, moment(d.id, 'out', 0)), 'go');
+    same(told(d.id, moment(d.id, 'rest', 0)), told(d.id, moment(d.id, 'out', 0)), 'go');
   });
 
-  it('the same moment is the same picture on every screen, and nothing moves once it has settled', () => {
+  it('the same moment is the same picture on every screen, and nothing moves while the words are read', () => {
     for (const [phase, ms] of [
       ['in', d.inMs * 0.4],
-      ['rest', 900],
       ['out', (d.outMs ?? 0) * 0.5],
     ] as const)
       expect(told(d.id, moment(d.id, phase, ms))).toEqual(told(d.id, moment(d.id, phase, ms)));
-    expect(told(d.id, moment(d.id, 'rest', film.settleMs))).toEqual(told(d.id, moment(d.id, 'rest', 3.6e6)));
+    expect(told(d.id, moment(d.id, 'rest', 0))).toEqual(told(d.id, moment(d.id, 'rest', 3.6e6)));
+  });
+
+  it('is gone within 0.7 s', () => {
+    expect(d.outMs).toBeLessThanOrEqual(700);
   });
 
   it('every number is a number at every moment', () => {
     for (const [phase, all] of [
       ['in', d.inMs],
-      ['rest', film.settleMs],
       ['out', d.outMs ?? 0],
     ] as const)
       for (let i = 0; i <= 60; i++)
@@ -158,7 +157,11 @@ describe.each(designs.map((d) => [`${d.id} ${d.name}`, d] as const))('%s', (_, d
   });
 
   it('its words read on its plate: 7 to 1 or better', () => {
-    expect(contrast(film.colours.ink, film.colours.ground)).toBeGreaterThan(7);
+    for (const line of [0, 1, 2])
+      expect(
+        contrast(film.line(film.colours, line).color ?? '', film.colours.ground),
+        String(line),
+      ).toBeGreaterThan(7);
   });
 
   it('a long name stays whole, on its plate, and the plate on the picture', () => {

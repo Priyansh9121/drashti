@@ -93,9 +93,18 @@ export function FilmLowerThird({
         : film.colours,
     [film, look.designColours, look.band, look.text, look.accent],
   );
-  const [above = 0, after = 0, below = 0, ahead = 0] = film?.bleed ?? [];
   const wide = laid ? Math.max(laid.now.w, laid.old?.w ?? 0) : 0;
   const high = laid ? Math.max(laid.now.h, laid.old?.h ?? 0) : 0;
+  /** How far a plate so wide stands from the picture's own sides. */
+  const margins = (w: number) => {
+    const free = 1920 / scale - w;
+    const side = (1920 * SIDE) / scale;
+    const left = align === 'left' ? side : align === 'right' ? free - side : free / 2;
+    return { left, right: free - left };
+  };
+  const [above = 0, right = 0, below = 0, left = 0] = film?.bleed ?? [];
+  const ahead = Math.min(left, margins(wide).left);
+  const after = Math.min(right, margins(wide).right);
   const size = { w: wide + ahead + after, h: high + above + below };
   /** Screen pixels to a unit, measured once a drawing. */
   const pixels = useRef(1);
@@ -111,13 +120,10 @@ export function FilmLowerThird({
       ? [mix(laid.old.w, laid.now.w, glide), mix(laid.old.h, laid.now.h, glide)]
       : [laid.now.w, laid.now.h];
     const oldWords = next && t < NEW_COME[0];
-    const free = 1920 / scale - w;
-    const side = (1920 * SIDE) / scale;
-    const margin = align === 'left' ? side : align === 'right' ? free - side : free / 2;
     const resting = clock.phase === 'rest' || clock.phase === 'next';
     const frame: FilmFrame = {
       phase: clock.phase === 'next' ? 'rest' : clock.phase,
-      ms: !resting ? t : reducedMotion || changing ? film.settleMs : Math.max(0, elapsed - design.inMs),
+      ms: resting ? 0 : t,
       inMs: design.inMs,
       outMs: design.outMs ?? design.inMs,
       box: {
@@ -126,10 +132,11 @@ export function FilmLowerThird({
         w,
         h,
       },
-      margin: { left: margin, right: free - margin },
+      margin: margins(w),
       colours,
       opacity,
       words: oldWords && laid.old ? laid.old : laid.now,
+      logo,
       said: next ? (oldWords ? 1 - part(t, ...OLD_GO) : part(t, ...NEW_COME)) : 1,
     };
     const drawn =
@@ -183,7 +190,7 @@ export function FilmLowerThird({
       picture.style.opacity = clear >= 1 ? '' : String(Math.max(0, clear));
       picture.style.transform = y ? `translateY(${u(y)})` : '';
     }
-    return clock.phase !== 'rest' || (!reducedMotion && !changing && frame.ms < film.settleMs);
+    return clock.phase !== 'rest';
   };
 
   useLayoutEffect(() => {
