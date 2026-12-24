@@ -27,7 +27,7 @@ export function Choices<T extends string>({
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-xs font-medium text-muted" id={`${testId}-label`}>
+      <span className="d-label" id={`${testId}-label`}>
         {label}
       </span>
       <div

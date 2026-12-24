@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { handsOff } from './hands-off';
 import {
   drawWarmGroups,
+  drawWarmLots,
   inWarmGroup,
   WARM_HELD_BYTES,
   warmGroups,
@@ -145,4 +147,115 @@ describe('its groups, one after another', () => {
       expect(how).toBe('ended');
     },
   );
+});
+
+describe('LIVE’s, drawn while a person may be at work in the window (alpha.31)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  /** Draws lots while the clock runs on by a second at each turn; says what was done, in order. */
+  const lots = async (groups: number, ends?: (said: string[]) => boolean) => {
+    const said: string[] = [];
+    const clock = { is: 0, paused: null as number | null };
+    const all = await drawWarmLots({
+      groups,
+      turn: () => {
+        said.push(`waits, the clock ${clock.paused === null ? 'running' : 'stopped'}`);
+        clock.is += 1000;
+        return Promise.resolve();
+      },
+      now: () => clock.paused ?? clock.is,
+      pause: (at) => {
+        clock.paused = at;
+      },
+      put: (lot) => {
+        said.push(lot ? `${String(lot.n)} ${lot.turned ? 'turned' : 'before'} at ${String(lot.at)}` : 'out');
+      },
+      frame: () => {
+        said.push(`drawn at ${String(clock.paused)}`);
+        return Promise.resolve();
+      },
+      warming: () => !ends?.(said),
+      rest: 10_000,
+    });
+    return { all, said, clock };
+  };
+
+  it('draws each lot in a turn of its own and takes it out, the clock never set to another time', async () => {
+    const { all, said, clock } = await lots(2);
+    const one = (n: number, at: number) => [
+      'waits, the clock running',
+      `${String(n)} before at ${String(at)}`,
+      `drawn at ${String(at)}`,
+      `${String(n)} turned at ${String(at)}`,
+      `drawn at ${String(at)}`,
+      `drawn at ${String(at + 50)}`,
+      `${String(n)} turned at ${String(at - 10_000)}`,
+      `drawn at ${String(at + 50)}`,
+      'out',
+    ];
+    expect(said).toEqual([...one(0, 1000), ...one(1, 2000)]);
+    expect(all).toBe(true);
+    expect(clock.paused).toBeNull();
+  });
+
+  it('puts nothing more in when something went live as it waited, nor touches the clock then', async () => {
+    const { all, said, clock } = await lots(
+      3,
+      (s) => s.filter((what) => what.startsWith('waits')).length > 1,
+    );
+    expect(all).toBe(false);
+    expect(said.at(-1)).toBe('waits, the clock running');
+    expect(clock.paused).toBeNull();
+  });
+
+  it('waits while somebody presses or types, then for an idle moment', async () => {
+    vi.useFakeTimers();
+    const window = new EventTarget();
+    vi.stubGlobal('window', window);
+    const idle = vi.fn((run: () => void) => {
+      run();
+    });
+    vi.stubGlobal('requestIdleCallback', idle);
+    const turn = vi.fn();
+    void handsOff().then(turn);
+    for (const used of ['keydown', 'pointerdown', 'pointermove', 'wheel', 'dragover', 'keydown']) {
+      await vi.advanceTimersByTimeAsync(900);
+      window.dispatchEvent(Object.assign(new Event(used), { buttons: 0 }));
+    }
+    await vi.advanceTimersByTimeAsync(900);
+    expect(turn).not.toHaveBeenCalled();
+    expect(idle).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(turn).toHaveBeenCalledTimes(1);
+    // Nobody since: the next lot's turn is at once.
+    await handsOff();
+    expect(idle).toHaveBeenCalledTimes(2);
+    // A pointer that is never still holds it back for so long only; one that drags something, for as long as it does.
+    const move = (buttons: number) =>
+      window.dispatchEvent(Object.assign(new Event('pointermove'), { buttons }));
+    move(0);
+    const past = vi.fn();
+    void handsOff().then(past);
+    for (let ms = 0; ms < 4900; ms += 100) {
+      await vi.advanceTimersByTimeAsync(100);
+      move(0);
+    }
+    expect(past).not.toHaveBeenCalled();
+    for (let ms = 0; ms < 1500; ms += 100) {
+      await vi.advanceTimersByTimeAsync(100);
+      move(0);
+    }
+    expect(past).toHaveBeenCalledTimes(1);
+    move(1);
+    const dragged = vi.fn();
+    void handsOff().then(dragged);
+    for (let ms = 0; ms < 9000; ms += 500) {
+      await vi.advanceTimersByTimeAsync(500);
+      move(1);
+    }
+    expect(dragged).not.toHaveBeenCalled();
+  });
 });

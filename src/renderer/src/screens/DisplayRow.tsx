@@ -138,7 +138,8 @@ export function DisplayRow({
               ))}
             </Select>
             <Button
-              variant="primary"
+              // The switch under it does the same in one click, by the job's name: this one is for another group.
+              variant={use ? 'secondary' : 'primary'}
               onClick={() => {
                 if (onUse) onUse(target);
                 else

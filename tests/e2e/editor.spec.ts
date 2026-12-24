@@ -20,6 +20,7 @@ import {
   sizeSlideEditor,
   slideEditorClosed,
   slideEditorWindow,
+  leaveSlideEditor,
 } from './helpers';
 import { makeTestImage } from './test-media';
 
@@ -431,7 +432,7 @@ test('Cancel keeps nothing: Esc lets go of the selection, then asks before throw
   await expect(confirm).toHaveCount(0);
   await expect(editor).toBeVisible();
   await expect(elements).toHaveCount(count - 1);
-  await editor.getByRole('button', { name: 'Cancel' }).click();
+  await leaveSlideEditor(editor);
   await ed.getByTestId('keep-changes').getByRole('button', { name: 'Throw them away' }).click();
   await slideEditorClosed(app);
   // Opened again: everything is still there.

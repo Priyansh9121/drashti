@@ -442,31 +442,32 @@ test('without a graphics chip no light moves, and none of it is a layer of its o
  * distraction") no light moves while a slide is up (a31-live-calm.spec.ts), and this one has to see them move. The Ultra
  * Pro Max with five pools, two Extreme masters' three pools, a shiny colour with only the light over its bar, and of the
  * black and white Ultra Pro Max, which have had that light since the evening of 23 Dec, the one where it is strongest
- * (Black Ember, on orange). 14 s each: one whole run along the metal is 13.
+ * (Black Ember, on orange). 14 s each: one whole run along the metal is 13. A test for each: the recording's own reading
+ * takes about as long again, and on a busy computer the five together ran out of one test's time.
  */
-test('flash safety: a moving colour’s light, the whole window, at most 3 swings a second, red too', async () => {
-  test.setTimeout(150_000);
-  const { app } = await launchApp({ ...WITH_A_CHIP, DRASHTI_TEST_MOTION_AT_START: 'calm' });
-  const results: Results = {};
-  try {
-    const win = await operatorPage(app);
-    await win.emulateMedia({ reducedMotion: 'no-preference' });
-    await operatorReady(win);
-    await opened(win);
-    const moving = async (on: boolean) => {
-      expect(
-        await win.evaluate((to) => (globalThis as PageGlobals).drashti.appearance.setMoving(to), on),
-      ).toEqual({ ok: true });
-      await expect(html(win)).toHaveAttribute('data-moving', on ? 'on' : 'off');
-    };
-    await expect(html(win)).toHaveAttribute('data-chip', 'yes');
-    for (const [id, kinds, count] of [
-      [MOVER, 'light blaze sweep', ULTRA],
-      ['s62', 'light sweep', EXTREME],
-      ['s51', 'light sweep', EXTREME],
-      ['s11', 'sweep', 0],
-      ['s78', 'sweep', 0],
-    ] as const) {
+for (const [id, kinds, count] of [
+  [MOVER, 'light blaze sweep', ULTRA],
+  ['s62', 'light sweep', EXTREME],
+  ['s51', 'light sweep', EXTREME],
+  ['s11', 'sweep', 0],
+  ['s78', 'sweep', 0],
+] as const)
+  test(`flash safety: a moving colour’s light, the whole window, at most 3 swings a second, red too: ${id}`, async () => {
+    test.setTimeout(150_000);
+    const { app } = await launchApp({ ...WITH_A_CHIP, DRASHTI_TEST_MOTION_AT_START: 'calm' });
+    const results: Results = {};
+    try {
+      const win = await operatorPage(app);
+      await win.emulateMedia({ reducedMotion: 'no-preference' });
+      await operatorReady(win);
+      await opened(win);
+      const moving = async (on: boolean) => {
+        expect(
+          await win.evaluate((to) => (globalThis as PageGlobals).drashti.appearance.setMoving(to), on),
+        ).toEqual({ ok: true });
+        await expect(html(win)).toHaveAttribute('data-moving', on ? 'on' : 'off');
+      };
+      await expect(html(win)).toHaveAttribute('data-chip', 'yes');
       // Turned on just before, so the light over the bar, which passes 3 to 9 s after that and then rests, is in it.
       await moving(false);
       await choose(win, id);
@@ -475,14 +476,13 @@ test('flash safety: a moving colour’s light, the whole window, at most 3 swing
       await expectMoving(win, count, `${id}: moves before the recording`);
       await flashWindow(win, id, 14_000, results);
       await expectMoving(win, count, `${id}: moves after it`);
+    } finally {
+      await app.close();
     }
-  } finally {
-    await app.close();
-  }
-  console.log(`LIGHT-FLASH ${JSON.stringify(results)}`);
-  expect(Object.keys(results), 'colours recorded').toHaveLength(5);
-  expect(failuresOf(results)).toEqual([]);
-});
+    console.log(`LIGHT-FLASH ${JSON.stringify(results)}`);
+    expect(Object.keys(results), 'the colour recorded').toHaveLength(1);
+    expect(failuresOf(results)).toEqual([]);
+  });
 
 /** Recording begun, into a folder of the test's own (stream-pictures.spec.ts's way): never to the internet. */
 async function record(app: ElectronApplication, win: Page): Promise<void> {

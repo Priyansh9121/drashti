@@ -1194,6 +1194,11 @@ function copyLibraryIn(from: string, incoming: string, anyway: boolean): Pages {
   return pages;
 }
 
+/** Whether a start has a restore, or a way back from one, to do or to finish: before that, nothing opens the library. */
+export const restoreWaits = (userData: string): boolean =>
+  [REQUEST, RESTORE_JOURNAL, RESTORE_COPYING].some((name) => existsSync(join(userData, name))) ||
+  readFromBefore(userData) !== null;
+
 /**
  * At start, before the library opens: carry out a restore that was asked
  * for. The current library (and its media, when the backup brings its own)

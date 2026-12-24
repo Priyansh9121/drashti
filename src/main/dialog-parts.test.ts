@@ -217,7 +217,7 @@ describe('one choice card (X4, O5)', () => {
 
 describe('one section title in dialogs (X3)', () => {
   it('carries the hook the Layouts style, and names itself in its own words', () => {
-    const title = read('ui/DialogSectionTitle.tsx');
+    const title = read('ui/SectionTitle.tsx');
     expect(title).toContain('data-section-title=""');
     expect(title).toMatch(/aria-label=\{typeof children === 'string' \? children : undefined\}/u);
   });

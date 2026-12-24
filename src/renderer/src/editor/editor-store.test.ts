@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ShapeElement } from '../../../shared/model';
 import type { EditDoc } from '../../../shared/slide-edit';
-import { commit, noteOutside, redo, select, undo, useEditor } from './editor-store';
+import { commit, noteOutside, redo, select, showSlide, undo, useEditor } from './editor-store';
 import { changeSlide, mapSlide, setShapeFill } from './ops';
+import { addNewSlide, copyChosenSlides, deleteChosenSlides } from './slide-actions';
 
 /*
  * Undo and Redo for every change made in the slide editor (Session 55, Part 17a): the presentation's own changes, and
@@ -111,6 +112,47 @@ describe('the editor’s Undo and Redo', () => {
     expect(useEditor.getState().future).toHaveLength(1);
     commit(changeSlide(doc, 's', { label: 'Placeholder new' }));
     expect(useEditor.getState().future).toHaveLength(0);
+  });
+
+  it('the slide shown gone with an Undo or a Redo, the one before it is shown, not the first', () => {
+    const shows = () => useEditor.getState().slideId;
+    const slide = doc.groups[0]?.slides[0];
+    if (!slide) throw new Error('No placeholder slide');
+    const five = {
+      ...doc,
+      groups: doc.groups.map((group) => ({
+        ...group,
+        slides: ['a', 'b', 'c', 'd', 'e'].map((id) => ({ ...slide, id })),
+      })),
+    };
+    useEditor.setState({ doc: five, opened: five, slideId: 'd', chosenSlides: ['d'] });
+    addNewSlide();
+    const made = shows();
+    expect(['a', 'b', 'c', 'd', 'e']).not.toContain(made);
+    undo();
+    expect(shows()).toBe('d');
+    // Two copied, and the second of the copies shown.
+    useEditor.setState({ slideId: 'c', chosenSlides: ['b', 'c'] });
+    copyChosenSlides();
+    const copies = useEditor.getState().chosenSlides;
+    expect(copies).toHaveLength(2);
+    showSlide(copies[1] ?? '');
+    undo();
+    expect(shows()).toBe('c');
+    // Deleted, brought back and shown, and deleted again by Redo.
+    useEditor.setState({ slideId: 'd', chosenSlides: ['d'] });
+    deleteChosenSlides();
+    undo();
+    showSlide('d');
+    redo();
+    expect(shows()).toBe('c');
+    // The first of all: the one now first.
+    useEditor.setState({ slideId: 'a', chosenSlides: ['a'] });
+    deleteChosenSlides();
+    undo();
+    showSlide('a');
+    redo();
+    expect(shows()).toBe('b');
   });
 
   it('the presentation counts as changed only for its own changes', () => {

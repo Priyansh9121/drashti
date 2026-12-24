@@ -1,6 +1,4 @@
 import { OPENING_UNSEEN_HOLD_MS } from '../../../shared/opening';
-import type { CapabilityProfile } from '../../../shared/capability-profile';
-import type { ScreensSnapshot } from '../../../shared/screens';
 
 /*
  * Drashti's start in the operator window with the opening over it (Session 57, item 6: the opening starts on time and
@@ -20,11 +18,10 @@ import type { ScreensSnapshot } from '../../../shared/screens';
  * the opening's first move came 0.3-3 s late and it lost that much of its two seconds; on this Mac a few ms each, and
  * on a computer without a graphics chip none). Its two seconds then never share the GPU with it.
  *
- * But with a hall screen here (alpha.31): the LIVE picture's warm-up then waits for the hall's own, seconds on a slow
- * computer, and the opening held over the controls for all of it, 15 s at worst. So there the opening goes as soon as
- * the window is ready, and that warm-up begins only once the hall's is over and the opening gone (LivePreview.tsx):
- * its two seconds still never share the GPU with it. And on a weak computer with no hall screen too, where it takes
- * seconds: the owner's very old Intel Mac stood under its photo for all of it.
+ * But not for the LIVE picture's (alpha.31): it takes seconds on a slow computer, some 1.5 s on a quick one, and the
+ * opening stood over the finished controls for all of it, 15 s at worst. That warm-up now begins once the opening has
+ * gone and nobody presses or types, a little at a time (LivePreview.tsx, render/warm-groups.ts): its two seconds still
+ * never share the GPU with it, and the opening goes as soon as the window is ready.
  *
  * Its two waits have their own limits: the screens' OPENING_HOLD_MS, then it plays still; the window's
  * OPENING_START_HOLD_MS (longer: the window's warm-up is over by its own limits before then, its cap and its last
@@ -76,7 +73,7 @@ export function openingHolds(f: StartFacts): boolean {
   return screens || starting;
 }
 
-/** The LIVE picture's mark (data-warm-up) while its warm-up waits for a hall screen's, and then for the opening's end. */
+/** The LIVE picture's mark (data-warm-up) while its warm-up waits: for a hall screen's, and for the opening's end. */
 export const LIVE_WAITS = 'waits';
 
 /** Whether the window's own GPU warm-up holds the opening, from the LIVE picture's marks: not one that waits for it. */
@@ -84,29 +81,18 @@ export function windowWarms(marks: readonly (string | null)[]): boolean {
   return marks.some((mark) => mark !== null && mark !== LIVE_WAITS);
 }
 
-/** Whether one of this computer's own screens that warm up (never a stage screen) has its output window open. */
-export function hallScreenHere(snapshot: ScreensSnapshot | null): boolean {
-  if (!snapshot) return false;
-  const here = snapshot.groups
-    .filter((group) => group.role !== 'stage')
-    .flatMap((group) => group.screens.filter((screen) => screen.nodeId === null).map((screen) => screen.id));
-  return snapshot.status.some((status) => status.state === 'showing' && here.includes(status.screenId));
-}
-
-/** Whether the LIVE picture's warm-up waits for the opening's end, and not the opening for it (see the top). */
-export function liveWarmsUpAfter(snapshot: ScreensSnapshot | null, computer: CapabilityProfile): boolean {
-  return computer !== 'capable' || hallScreenHere(snapshot);
-}
-
-/** Once no opening is over the window (its cover, on the page's body: OpeningAtStart.tsx); at once where none is. */
-export function openingGone(): Promise<void> {
+/**
+ * Once no opening is over the window (its cover, on the page's body: OpeningAtStart.tsx); at once where none is. Says
+ * whether there was one.
+ */
+export function openingGone(): Promise<boolean> {
   const gone = () => document.querySelector('[data-testid="opening-start"]') === null;
-  if (gone()) return Promise.resolve();
+  if (gone()) return Promise.resolve(false);
   return new Promise((resolve) => {
     const watch = new MutationObserver(() => {
       if (!gone()) return;
       watch.disconnect();
-      resolve();
+      resolve(true);
     });
     watch.observe(document.body, { childList: true });
   });

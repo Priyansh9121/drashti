@@ -123,8 +123,8 @@ describe('a press on the button of an open menu', () => {
   /** Where these buttons are written. */
   const MENUS = import.meta.glob<string>(
     [
+      '../editor/AddTools.tsx',
       '../editor/InsertTools.tsx',
-      '../editor/Ribbon.tsx',
       '../editor/WordsGroup.tsx',
       '../playlists/PlaylistPanel.tsx',
     ],
@@ -132,8 +132,7 @@ describe('a press on the button of an open menu', () => {
   );
   it.each([
     ['Insert’s Icon', 'editor/InsertTools.tsx', 'data-testid="add-icon"'],
-    ['the ribbon’s Shape', 'editor/Ribbon.tsx', 'testId="add-shape"'],
-    ['the ribbon’s Timer', 'editor/Ribbon.tsx', 'testId="add-timer"'],
+    ['Add, and Add picture, shape and timer', 'editor/AddTools.tsx', 'testId={testId}'],
     ['Words’ kinds of bullet', 'editor/WordsGroup.tsx', 'data-testid="words-bullets-menu"'],
     ['Words’ kinds of numbering', 'editor/WordsGroup.tsx', 'data-testid="words-numbers-menu"'],
     ['a playlist’s More', 'playlists/PlaylistPanel.tsx', 'label={`More for ${node.name}`}'],

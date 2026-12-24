@@ -13,6 +13,7 @@ import { tellShowUp31 } from '../../engine/show-up31';
 import { followCapability } from '../../render/capability';
 import { preloadFonts } from '../../render/fonts';
 import { preloadStudioFonts } from '../../render/studio-fonts';
+import { installHeldPress } from '../../ui/held-press';
 import { reportRenderError } from '../../ui/render-errors';
 import { reportFitFailuresTo } from '../../render/shrink-to-fit';
 import { installFitFailureTestIfAsked } from '../../render/fit-failure-test';
@@ -27,6 +28,7 @@ import { installEditorToggleMotion } from '../../motion/editor-toggle-bindings';
  * is the main process's, and a save comes back to the operator window as one change for its Undo.
  */
 tellShowUp31();
+installHeldPress(window);
 // How much this computer can draw, read once it is idle: a slow one leaves this window's big movements out too.
 followCapability();
 installFocusKeeper();

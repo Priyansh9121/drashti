@@ -50,7 +50,7 @@ export function Field({
       <div className={cx(layout === 'inline' ? 'flex items-center gap-2' : 'flex flex-col gap-1', className)}>
         <label
           htmlFor={id}
-          className={cx('text-xs font-medium text-muted', layout === 'inline' && 'shrink-0')}
+          className={cx('d-label', layout === 'inline' && 'shrink-0')}
         >
           {label}
         </label>

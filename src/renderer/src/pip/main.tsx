@@ -27,7 +27,7 @@ handShowKeys31(
   window,
   () => Boolean(useEngine.getState().state?.layers.pip),
   byKeyboardFrom(window.location.search),
-  window.drashti.tools.onByKeyboard,
+  (listener) => window.drashti.tools.onByKeyboard(listener),
 );
 tellShowUp31();
 // How much this computer can draw, read once it is idle: a slow one leaves this window's big movements out too.
