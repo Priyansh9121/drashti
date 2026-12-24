@@ -119,9 +119,9 @@ export function DaySwitch({ size, onDone }: { size: 'small' | 'large'; onDone?: 
   );
 }
 
-/** The top bar's: the pill where it has room; else its knob alone, which opens the pill over the bar until it is done. */
-export function HeaderDaySwitch() {
-  const wide = useMediaQuery('(min-width: 1440px)');
+/** The top bar's: the pill from that width; below it its knob alone, which opens the pill over the bar until it is done. */
+export function HeaderDaySwitch({ wideFrom }: { wideFrom: number }) {
+  const wide = useMediaQuery(`(min-width: ${String(wideFrom)}px)`);
   return wide ? <DaySwitch size="small" /> : <RoundDaySwitch />;
 }
 

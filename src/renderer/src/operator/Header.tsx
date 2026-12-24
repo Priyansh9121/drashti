@@ -282,7 +282,7 @@ export function Header({
         <ScreenSwitchButtons platform={platform} iconWords={arranged} />
         <Divider />
         {/* The time of day (alpha.31): four colours in one pill of glass; a round key where the bar has no room for it. */}
-        <HeaderDaySwitch />
+        {arranged && <HeaderDaySwitch wideFrom={toolPlacement === 'topbar' ? 1680 : 1440} />}
         {/* Its tooltip names it, as it may show its icon alone (top-bar.ts). */}
         <ConsoleModeGroup mode="pro" toggle={toSimple}>
           <Tooltip

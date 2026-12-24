@@ -66,7 +66,7 @@ describe('the sun switch', () => {
 
   it('is one round key named by its stop where the top bar has no room for it', () => {
     useAppearance.setState({ view: view('s92') });
-    const html = renderToStaticMarkup(<HeaderDaySwitch />);
+    const html = renderToStaticMarkup(<HeaderDaySwitch wideFrom={1440} />);
     expect(html).toContain('aria-label="Time of day: Dusk"');
     expect(html).toContain('aria-expanded="false"');
     expect(radios(html)).toEqual([]);
