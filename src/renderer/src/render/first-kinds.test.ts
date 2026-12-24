@@ -3,8 +3,13 @@ import type * as FirstKinds from './first-kinds';
 
 /* What the graphics chip is asked for before a show (alpha.31): one kind at a time, let go of at once, gone on with later. */
 
-const hands = vi.hoisted(() => ({ off: () => Promise.resolve() }));
-vi.mock('./hands-off', () => ({ handsOff: () => hands.off() }));
+const hands = vi.hoisted(() => ({ off: () => Promise.resolve(), atStart: 0 }));
+vi.mock('./hands-off', () => ({
+  handsOff: (ms: number) => {
+    hands.atStart = ms;
+    return hands.off();
+  },
+}));
 
 class StandIn {
   static made: StandIn[] = [];
@@ -57,6 +62,8 @@ describe('the kinds of drawing made before a show', () => {
     await settled();
     const [worker] = StandIn.made;
     expect(worker?.asked).toBe(1);
+    // One on its way can hold a press up: at the start, when most are left, nobody is to have pressed for longer.
+    expect(hands.atStart).toBe(10_000);
     let free: () => void = () => undefined;
     hands.off = () => new Promise((resolve) => (free = resolve));
     await through(worker);
