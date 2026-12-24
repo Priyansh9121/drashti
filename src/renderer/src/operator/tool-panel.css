@@ -87,6 +87,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.tool-panel-now [data-envelope] {
+  display: inline-block;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
 .tool-panel-row[data-chosen] .tool-panel-name {
   font-weight: 700;
 }

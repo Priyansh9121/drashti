@@ -71,6 +71,8 @@
         }
         &[data-chosen] {
           font-weight: 700;
+          /* Pressed, it is lit at once. */
+          transition: none;
         }
       }
     }
@@ -82,6 +84,10 @@
   top: 10px;
   left: 0;
   translate: -50% 0;
+}
+/* It steps off the ring of the first tool while the keyboard is there. */
+[data-arrangement-slot='rail']:has(.placed-tool-trigger:first-child:focus-visible) .all-tools-key {
+  translate: calc(var(--room-rail-free) + var(--room-rail-padding) - 100%) 0;
 }
 /* What goes on in the tool pointed at stands in its name's place, in the same room (ToolWords.tsx). */
 .placed-tools[data-tool-placement='rail'] .placed-tool-name {

@@ -244,13 +244,19 @@ test('no round key of a column, nor the panel, ever lies over or under a show co
   ] as const;
   const sheet = win.locator('link[rel="stylesheet"][href*="ToolPanel"]');
   await dispatch(win, { type: 'goLive', presentationId: show.kirtanId, slideIndex: 0 });
-  // The panel's own style sheet comes with the panel. Without it the round key once stood at the column's foot, under
-  // Black-out.
+  // The panel's own style sheet comes with the panel, read ahead once the window is quiet. Without it the round key once
+  // stood at the column's foot, under Black-out.
+  await expect(sheet).toHaveCount(1);
+  const without = (off: boolean) =>
+    sheet.evaluate((link, now) => {
+      if (link instanceof HTMLLinkElement) link.disabled = now;
+    }, off);
+  await without(true);
   for (const [width, height] of sizes) {
     await sizeOperatorWindow(app, win, { width, height });
     await clear(`${String(width)} x ${String(height)}, never opened`);
   }
-  await expect(sheet).toHaveCount(0);
+  await without(false);
   for (const [width, height] of sizes) {
     await sizeOperatorWindow(app, win, { width, height });
     await win.getByTestId('all-tools-key').click();
@@ -260,7 +266,6 @@ test('no round key of a column, nor the panel, ever lies over or under a show co
     await expect(win.locator(PANEL)).toHaveCount(0);
     await clear(`${String(width)} x ${String(height)}, shut again`);
   }
-  await expect(sheet).toHaveCount(1);
 });
 
 test('it opens with every sign it covers in sight all the way, and nothing beside its pane', async () => {

@@ -147,6 +147,7 @@ export function CalendarDialog() {
         <ConfirmDialog
           title={`Remove “${removing.name}”?`}
           confirmLabel="Remove"
+          forGood
           testId="calendar-remove-confirm"
           onConfirm={() => {
             void window.drashti.calendar.remove(removing.id).then((r) => {

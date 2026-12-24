@@ -1,3 +1,5 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { initialEngineState } from '../../../shared/engine/state';
 import type { EngineState } from '../../../shared/engine/state';
@@ -6,7 +8,7 @@ import { TOOL_GROUPS } from './live-tools';
 import { TOOL_IDS } from './tool-dock-state';
 import { toolDeed } from './tool-deeds';
 import { panelPlace } from './tool-panel-place';
-import { toolAnswers } from './ToolPanel';
+import { ToolPanel, toolAnswers } from './ToolPanel';
 import { timerWords, toolWords } from './ToolWords';
 
 const timer = (over: Partial<TimerState>): TimerState => ({
@@ -35,6 +37,24 @@ describe('the tools’ panel', () => {
     expect(found('camera')).toEqual(['video-inputs']);
     expect(found('video in')).toEqual(['video-inputs']);
     expect(found('zebra')).toEqual([]);
+  });
+
+  it('has the envelope of Chat’s key beside how many are new, and none where nothing is', () => {
+    const chat = (badge?: string) => {
+      const label = badge ? `Chat: ${badge} new messages` : 'Chat: needs attention';
+      return renderToStaticMarkup(
+        createElement(ToolPanel, {
+          eligible: ['chat', 'timers'],
+          selected: null,
+          statuses: [
+            { toolId: 'chat', tone: 'attention', label, private: true, ...(badge ? { badge } : {}) },
+          ],
+          onSelect: () => undefined,
+        }),
+      );
+    };
+    expect(chat('3')).toMatch(/data-envelope="".*3 new/u);
+    expect(chat()).not.toContain('data-envelope');
   });
 
   describe('where it stands', () => {

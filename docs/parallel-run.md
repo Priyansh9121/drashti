@@ -280,7 +280,7 @@ Drashti can take a phone as a remote and a tablet as a stage screen. It is off u
 - If the Wi-Fi drops for a moment, do nothing: the remote says **Connecting…** and comes back by itself.
 - If the phone says **Drashti has stopped**, Drashti stopped on the computer: its access was taken away or ended, or it could not check it for 15 days (section 5, **Access by Gmail**).
 
-**When a phone is lost** (or someone leaves the seva): in **Phones**, press **Remove** beside it. It is cut off at once, even in the middle of a sabha. To use it again, pair it with a new code.
+**When a phone is lost** (or someone leaves the seva): in **Phones**, press **Remove** beside it, then keep **Hold to remove** pressed until it is full. It is cut off at once, even in the middle of a sabha. To use it again, pair it with a new code.
 
 ---
 
@@ -316,7 +316,7 @@ With Drashti, the mandir's second computer can follow the first instead of runni
 - If the warning says the node is **still copying** files on its screens, they appear as soon as they arrive. If it says there is not enough room on the node's disk, free some space on that computer.
 - If the node's window says **Refused**: "not the Main this node paired with", Main's computer or its Drashti data was replaced; unpair the node and pair it again. If nothing was replaced, tell whoever looks after Drashti, and leave the node unpaired. "Main runs Drashti … and this node runs …": install the same version on both.
 
-**Removing a node:** in Main's **Screens** (or the dashboard), press **Remove** beside it. It is cut off at once and its screens go black. To use it again, pair it with a new code. On the node, **Unpair…** does the same from its side, and **Use this computer as Main…** turns it back into a Main.
+**Removing a node:** in Main's **Screens** (or the dashboard), press **Remove** beside it, then keep **Hold to remove** pressed until it is full. It is cut off at once and its screens go black. To use it again, pair it with a new code. On the node, **Unpair…** does the same from its side, and **Use this computer as Main…** turns it back into a Main.
 
 ---
 

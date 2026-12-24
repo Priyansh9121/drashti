@@ -85,9 +85,7 @@ const MENU_KEYS = new Set(['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'H
 /** What the menu's button is made of, as it was pressed; null where the menu came of no button. */
 function keyOf31(button: Element | null): Key31 | null {
   const press = button && lastPress31();
-  return press?.control === button && press
-    ? { ground: faceOf31(press.look), round: press.look.round }
-    : null;
+  return press?.control === button ? { ground: faceOf31(press.look), round: press.look.round } : null;
 }
 
 /** A menu at a point on the screen, kept inside the window. */

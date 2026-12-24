@@ -5,8 +5,8 @@ import { EdgeKey } from '../ui/EdgeKey';
 import type { ToolDockNavigationProps } from './tool-dock-navigation';
 import { foldToolPanel, toggleToolPanel, useToolPanel } from './tool-panel-store';
 
-const panel = chunk31(() => import('./ToolPanel'));
-const ToolPanel = panel.part((m) => m.ToolPanel);
+export const toolPanel = chunk31(() => import('./ToolPanel'));
+const ToolPanel = toolPanel.part((m) => m.ToolPanel);
 
 /** The round key on the tools' column, and the panel it opens the column to (alpha.31, the owner's film, 25 Dec). */
 export function AllTools({

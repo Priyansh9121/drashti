@@ -17,13 +17,14 @@ import { stageLayoutEditor } from '../stage/LazyStageLayoutEditor';
 import { useStream } from '../stream/stream-store';
 import { chunk31 } from '../ui/chunk31';
 import { useVideoInputs } from '../video-inputs/video-inputs-store';
+import { toolPanel } from './AllTools';
 import { newTimerSlide } from './LazyNewTimerSlide';
 import { messagesPanel } from './MessagesSection';
 import { readAhead31 } from './read-ahead31';
 import { stageScreen } from './StageControls';
 
 /*
- * The operator window's rare dialogs and two of its panels, each a chunk of its own (ui/chunk31.ts; sc-pstart, for the
+ * The operator window's rare dialogs and three of its panels, each a chunk of its own (ui/chunk31.ts; sc-pstart, for the
  * owner's older Intel Macs: the window's start, tests/e2e/page-weight.spec.ts). What each does while closed stays here,
  * from the window's start (a store's connection, a right-click menu's item, Edit Video's stills); what it shows when
  * open is a chunk, asked for once the window has drawn and is idle, so it is there before it is first opened. The
@@ -59,6 +60,7 @@ const PipLayouts = pipLayouts.part((m) => m.PipLayoutEditor);
 /** In the order they are read ahead: first the one opened when a screen in the hall is wrong. */
 const WARM = [
   screens,
+  toolPanel,
   appearance,
   streamSettings,
   editVideo,

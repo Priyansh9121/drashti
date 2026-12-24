@@ -104,7 +104,7 @@ describe('the boxes', () => {
     const html = draw({ value: '482 9', invalid: true });
     expect(count(html, /<input\b/gu)).toBe(1);
     const field = /<input[^>]*>/u.exec(html)?.[0] ?? '';
-    const id = /<label for="([^"]+)"/u.exec(html)?.[1] ?? '-';
+    const id = /<label [^>]*\bfor="([^"]+)"/u.exec(html)?.[1] ?? '-';
     expect(field).toContain(`id="${id}"`);
     expect(field).toContain('value="482 9"');
     expect(field).toContain('aria-invalid="true"');

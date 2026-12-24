@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
+import { Envelope } from '../chat/UnreadEnvelope';
 import { useEngine } from '../engine/engine-store';
 import { answering31, byKey31, play31 } from '../motion/answers31';
 import { CONSOLE_MOTION30, CONSOLE_OUT30 } from '../motion/console-motion30';
@@ -291,6 +292,7 @@ export function ToolPanel({
             <h3 aria-hidden="true">{name}</h3>
             {tools.map((id) => {
               const deed = toolDeed(id, state, engineNow());
+              const status = running.find(({ toolId }) => toolId === id);
               return (
                 <div
                   key={id}
@@ -310,7 +312,8 @@ export function ToolPanel({
                     <ToolIdentityIcon id={id} icon={TOOL_BY_ID[id].icon} size={24} />
                     <span className="tool-panel-name">{TOOL_BY_ID[id].name}</span>
                     <span className="tool-panel-now">
-                      <ToolWords id={id} status={running.find((status) => status.toolId === id)} />
+                      {id === 'chat' && status?.badge !== undefined && <Envelope size={14} />}
+                      <ToolWords id={id} status={status} />
                     </span>
                   </button>
                   {deed && (
