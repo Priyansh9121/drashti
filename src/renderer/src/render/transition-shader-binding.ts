@@ -14,9 +14,11 @@ import {
 } from './output-effect-session';
 import { watchNativeParts } from './native-parts-watch';
 import { loadThreeBackends, threeBackendsNow } from './three-effects';
+import { laterPiece } from './later-piece';
 import type { nativePartTexture as NativePartTextureCapture } from './native-part-texture';
+const capture = laterPiece(() => import('./native-part-texture'));
 const nativePartTexture: typeof NativePartTextureCapture = async (...args) =>
-  (await import('./native-part-texture')).nativePartTexture(...args);
+  (await capture.load()).nativePartTexture(...args);
 
 export interface ShaderBindingOptions extends OutputEffectOptions {
   host: HTMLDivElement;

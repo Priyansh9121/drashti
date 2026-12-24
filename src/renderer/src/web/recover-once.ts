@@ -3,9 +3,9 @@
  * good (GA28: CI's Windows refused one script of the pairing page at once, net::ERR_NO_BUFFER_SPACE; a phone on poor
  * Wi-Fi loses one the same way). This small script, loaded before the page's own (a classic script of its own, built
  * by electron.vite.config.ts as assets/recover-*.js: the pages' policy allows no inline script), opens the page once
- * more by itself, a moment later. A second time, on the same page in the same tab, it says so, with Try again. A module the page
- * imports later (vite:preloadError) is opened once more the same way; a second time its failure is left to the page,
- * which asks for it again while it stands (render/later-piece.ts): never these words over a page that runs.
+ * more by itself, a moment later. A second time, on the same page in the same tab, it says so, with Try again. A page
+ * that runs is left alone: what it imports later and does not get, it asks for again while it stands
+ * (render/later-piece.ts). Opened again with the Wi-Fi still gone, a stage display would be the browser's own error page.
  */
 
 /** What a page that didn't load says the second time (English: the phone pages have no translations). */
@@ -78,7 +78,7 @@ export function recoverOnce(w: Place, say: () => void): void {
     true,
   );
   w.addEventListener('vite:preloadError', (event) => {
-    if (lost || openedAgain()) return;
+    if (lost || ran || openedAgain()) return;
     lost = true;
     event.preventDefault();
     openAgain();

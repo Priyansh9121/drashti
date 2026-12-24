@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { laterPiece } from '../render/later-piece';
 import {
   DID_NOT_LOAD,
   isPagePart,
@@ -47,6 +48,11 @@ function stand(path = '/pair', notes = new Map<string, string>(), storage = true
   };
   return { seen, notes, fire };
 }
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 const element = (tagName: string, rel?: string) => ({
   tagName,
@@ -123,12 +129,26 @@ describe('a phone page that could not load one of its parts (GA28)', () => {
     fire('error', element('LINK', 'stylesheet'));
     fire('vite:preloadError', null);
     expect(seen).toMatchObject({ reloads: 0, said: 0 });
-    // The first time in a tab it is opened once more, by the import's own failure.
-    const first = stand('/stage');
-    first.fire('DOMContentLoaded', null);
-    first.fire('error', element('LINK', 'stylesheet'));
-    expect(first.fire('vite:preloadError', null).defaultPrevented).toBe(true);
-    expect(first.seen).toMatchObject({ reloads: 1, said: 0 });
+  });
+
+  it('a page that runs is never opened again by itself: a piece it did not get is told as lost, and comes while it stands', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('document', { querySelectorAll: () => [] });
+    const { seen, fire } = stand('/stage');
+    fire('DOMContentLoaded', null);
+    const file = vi.fn<() => Promise<{ there: true }>>();
+    file.mockRejectedValueOnce(new Error('no Wi-Fi')).mockResolvedValue({ there: true });
+    // As Vite's own helper asks for a module: a failure the page keeps from it is no failure, and answers nothing.
+    const piece = laterPiece(() =>
+      file().catch((error: unknown) => {
+        if (!fire('vite:preloadError', null).defaultPrevented) throw error;
+        return undefined as never;
+      }),
+    );
+    await expect(piece.load()).rejects.toThrow('no Wi-Fi');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(piece.now()).toEqual({ there: true });
+    expect(seen).toMatchObject({ reloads: 0, said: 0 });
   });
 
   it('without the tab’s storage it is never opened again by itself (it could go round), it says so at once', () => {

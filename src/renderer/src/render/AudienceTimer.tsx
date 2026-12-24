@@ -30,13 +30,13 @@ import { facesChange, familiesIn, fontFamilyFor } from './fonts';
 import { OWN_DIRECTION } from './lang';
 import { NothingUp, nothingUpShows } from './NothingUp';
 import { usePageReducedMotion } from './page-reduced-motion';
+import { laterPiece } from './later-piece';
 import { LABEL, MESSAGE, messageRoom, showWords } from './show-words';
 import { type Board, boardOf, type Came, LAMP_FADE_MS, LAMPS_DOWN, launchCame } from './timer-dots';
 import { END_MS, type ShowFrame } from './timer-shows/frame';
 import { showMoment } from './timer-shows/moment';
 import type * as StageModule from './timer-shows/TimerShowStage';
 import { useNow } from './useNow';
-import { chunk31 } from '../ui/chunk31';
 import { useAsItWent } from './use-timer-ends';
 import { useTimerNow } from './use-timer-now';
 import { useWordsFont } from './words-font';
@@ -80,9 +80,11 @@ const PlainStage: typeof StageModule.TimerShowStage = ({ frameAt, width, height 
 };
 /** Code that comes at once, as in the hall's own windows, leaves no time for the plain letters. */
 const PLAIN_AFTER_MS = 300;
+/** Whether the code was asked for and did not come: the plain letters stand at once, until it has (later-piece.ts). */
+let lost = false;
 /** Until the code has come (a stage or stream page opened on slow Wi-Fi with the timer up), the time in plain letters. */
 const PlainMeanwhile = (props: ComponentProps<typeof PlainStage>) => {
-  const [late, setLate] = useState(false);
+  const [late, setLate] = useState(lost);
   useEffect(() => {
     // eslint-disable-next-line no-restricted-syntax -- how long this page waits for its code: no frame of a show has it
     const timer = setTimeout(() => {
@@ -94,13 +96,16 @@ const PlainMeanwhile = (props: ComponentProps<typeof PlainStage>) => {
   }, []);
   return late ? <PlainStage {...props} /> : null;
 };
-export const shows = chunk31(() =>
-  import('./timer-shows/TimerShowStage').then(
-    (m) => ({ TimerShowStage: m.TimerShowStage }),
-    () => ({ TimerShowStage: PlainStage }),
-  ),
+export const { load: loadShows, use: useShows } = laterPiece(() =>
+  import('./timer-shows/TimerShowStage').catch((error: unknown) => {
+    lost = true;
+    throw error;
+  }),
 );
-const TimerShowStage = shows.part((m) => m.TimerShowStage, PlainMeanwhile);
+const TimerShowStage = (props: ComponentProps<typeof PlainStage>) => {
+  const code = useShows(true);
+  return code ? <code.TimerShowStage {...props} /> : <PlainMeanwhile {...props} />;
+};
 
 interface AheadProps {
   show: EngineState;
@@ -108,12 +113,11 @@ interface AheadProps {
   canvas: Size;
   up: boolean;
 }
-const AheadOfTime = chunk31(() =>
-  import('./timer-shows/ShowsAhead').then(
-    (m) => ({ ShowsAhead: m.ShowsAhead }),
-    () => ({ ShowsAhead: () => null }),
-  ),
-).part<AheadProps>((m) => m.ShowsAhead);
+const { use: useAhead } = laterPiece(() => import('./timer-shows/ShowsAhead'));
+const AheadOfTime = (props: AheadProps) => {
+  const code = useAhead(true);
+  return code && <code.ShowsAhead {...props} />;
+};
 /**
  * The animations of the library's timers, as soon as one has one: their code, and their pictures made while the page has
  * nothing to do, so that nothing waits for them as that timer goes up.
@@ -121,7 +125,7 @@ const AheadOfTime = chunk31(() =>
 export function ShowsAhead(props: AheadProps) {
   const wanted = props.timers.some((t) => showOf(lookOf(t)) !== null);
   useEffect(() => {
-    if (wanted) void shows.load();
+    if (wanted) void loadShows().catch(() => undefined);
   }, [wanted]);
   return wanted ? <AheadOfTime {...props} /> : null;
 }

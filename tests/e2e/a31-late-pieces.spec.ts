@@ -25,10 +25,10 @@ import { makeTestVideo } from './test-media';
  * (message-motion.ts) and what draws the Big moments (big-moment-backends.ts). Pressed before they have come, on a hall
  * six times slower with a film playing, or where they never come (a node's or a phone's page): the message stands at
  * once, whole, and the Whirlwind's slide fades in on its clock, never back and never empty; once they are there, the
- * next message moves and the next Whirlwind flies. A phone or a tablet whose Wi-Fi is gone as they are asked for opens
- * its page once more by itself (web/recover-once.ts), and then asks for them again while the page stands: a lower
- * third, drawn by nothing else, is seen on a speaker's tablet as soon as its drawing has come. Placeholder words and a
- * generated film only.
+ * next message moves and the next Whirlwind flies. A phone or a tablet whose Wi-Fi is gone as they are asked for asks
+ * for them again while its page stands, never opened again by itself (web/recover-once.ts): a lower third, drawn by
+ * nothing else, is seen on a speaker's tablet as soon as its drawing has come. Placeholder words and a generated film
+ * only.
  */
 
 /** Either piece, under its own address and under those it is asked for again by. */
@@ -244,17 +244,14 @@ test('A message and a Whirlwind pressed before what moves them has come go up at
 });
 
 /**
- * The Wi-Fi of a phone or a tablet gone in each opening of its page from the first later piece on that `lost` names,
- * until it is let back. How often the page was opened, and how often something was refused in this opening.
+ * The Wi-Fi of a phone or a tablet gone from the first later piece on that `lost` names, until it is let back. How often
+ * its page was opened, and how often something was refused.
  */
 async function losesWifi(page: Page, path: string, lost: RegExp) {
   const wifi = { opened: 0, refused: 0, back: false };
   let gone = false;
   page.on('response', (r) => {
-    if (r.request().resourceType() !== 'document' || new URL(r.url()).pathname !== path) return;
-    wifi.opened++;
-    wifi.refused = 0;
-    gone = false;
+    if (r.request().resourceType() === 'document' && new URL(r.url()).pathname === path) wifi.opened++;
   });
   await page.route('**/assets/**', (route) => {
     gone ||= lost.test(route.request().url());
@@ -264,10 +261,6 @@ async function losesWifi(page: Page, path: string, lost: RegExp) {
   });
   return wifi;
 }
-
-/** Both openings lost it: the page's own, and the one it made by itself. */
-const lostTwice = (wifi: { opened: number; refused: number }) =>
-  expect.poll(() => ({ opened: wifi.opened, lost: wifi.refused > 0 })).toEqual({ opened: 2, lost: true });
 
 test('A phone whose Wi-Fi is gone as what moves a message is asked for shows it whole, and moves the next once it is back', async () => {
   test.setTimeout(180_000);
@@ -280,7 +273,7 @@ test('A phone whose Wi-Fi is gone as what moves a message is asked for shows it 
     const { base } = await networkOn(win);
     const wifi = await losesWifi(phone.page, '/remote', PIECE);
     await pairByQr(phone.page, base, await pairingCode(win, 'remote', 'Placeholder phone'), '/remote');
-    await lostTwice(wifi);
+    await expect.poll(() => wifi.refused).toBeGreaterThan(0);
     await expect(phone.page.getByTestId('remote-live')).toBeVisible();
     const seen = await watchMessage(phone.page, 'early');
     await show(win, 'early');
@@ -288,7 +281,7 @@ test('A phone whose Wi-Fi is gone as what moves a message is asked for shows it 
     await stoodAtOnce(phone.page, 'early', seen);
     wifi.back = true;
     await nextMoves(phone.page, win);
-    expect(wifi.opened, 'the page stood').toBe(2);
+    expect(wifi.opened, 'the page stood').toBe(1);
   } finally {
     await phone.close();
     await app.close();
@@ -315,7 +308,7 @@ for (const engine of ['chromium', 'webkit'] as const)
       await third('early');
       const wifi = await losesWifi(tablet.page, '/stage', /\/LowerThirdDrawing-[^/]+$/u);
       await pairByQr(tablet.page, base, await pairingCode(win, 'stage', 'Placeholder tablet'), '/stage');
-      await lostTwice(wifi);
+      await expect.poll(() => wifi.refused).toBeGreaterThan(0);
       await expect(tablet.page.getByTestId('stage-audience-picture')).toBeVisible();
       await expect(tablet.page.getByTestId('page-not-loaded')).toHaveCount(0);
       await expect(tablet.page.getByTestId('lower-third-layer')).toHaveCount(0);
@@ -325,7 +318,7 @@ for (const engine of ['chromium', 'webkit'] as const)
       await expect(layer).toContainText('Placeholder early', { timeout: 15_000 });
       await third('next');
       await expect(layer).toContainText('Placeholder next');
-      expect(wifi.opened, 'the page stood').toBe(2);
+      expect(wifi.opened, 'the page stood').toBe(1);
     } finally {
       await tablet.close();
       await app.close();
