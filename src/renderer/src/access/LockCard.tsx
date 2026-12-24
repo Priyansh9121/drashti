@@ -3,6 +3,7 @@ import {
   lazy,
   type ReactNode,
   Suspense,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -10,7 +11,7 @@ import {
 } from 'react';
 import { answering31, play31 } from '../motion/answers31';
 import { CONSOLE_OUT30 } from '../motion/console-motion30';
-import { flourish31 } from '../motion/showpiece31';
+import { showpiece31 } from '../motion/showpiece31';
 import type { DataAttributes } from '../ui/cx';
 import { Mark } from '../ui/Mark';
 import type { WorldMood } from './AccessWorld';
@@ -41,7 +42,7 @@ export function LockCard({
   mood: WorldMood;
   /** What the card holds, by name: another one rises in. */
   step?: string;
-  /** Drashti opens: the card opens out into it, and nothing on it is pressed any more. */
+  /** Drashti opens: nothing on the card is pressed any more. */
   opens?: boolean;
   /** Read out at once. */
   alert?: boolean;
@@ -90,20 +91,22 @@ export function LockCard({
     else glide('inside', top);
     glide('foot', top + was.height - now.height);
   });
-  useLayoutEffect(() => {
-    // Where the sky moves, it opens out into that light, and stays so: the window goes as Drashti's own first shows.
-    if (!opens || !flourish31() || !card.current?.closest('main')?.querySelector('[data-lives]')) return;
-    card.current.animate([{}, { opacity: 0, scale: String(CARD.wide) }], {
+  // The light stands full in the window (at once by a key, or where the sky does not move): the card opens out into it,
+  // and stays so until Drashti's own window shows. Not on a slow computer, where that takes longer: its words stay.
+  const opensOut = useCallback(() => {
+    const node = card.current;
+    if (!node?.closest('main')?.querySelector('[data-lives]') || !showpiece31()) return;
+    node.animate([{}, { opacity: 0, scale: String(CARD.wide) }], {
       duration: CARD.opens,
       easing: CONSOLE_OUT30,
       fill: 'forwards',
     });
-  }, [opens]);
+  }, []);
   return (
     <main data-lock-ground="" {...data}>
       {drawn && (
         <Suspense>
-          <AccessWorld mood={mood} />
+          <AccessWorld mood={mood} onArrived={opensOut} />
         </Suspense>
       )}
       <div data-lock-room="">
