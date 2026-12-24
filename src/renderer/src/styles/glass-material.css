@@ -341,11 +341,7 @@
         [data-today-under] > .overflow-y-auto > .my-auto > [role='alert'],
         [data-today-under] > * > [data-shown]
       ) {
-      --glass-plate: color-mix(
-        in srgb,
-        var(--console-ribq) max(0%, 94% - var(--console-hp, 0%)),
-        transparent
-      );
+      --glass-plate: color-mix(in srgb, var(--console-ribq) 94%, transparent);
       background-color: var(--glass-plate);
       /* An empty place fills the dashed box round it. */
       border-radius: inherit;
@@ -353,6 +349,14 @@
         /* No edge of its own: it ends as a shade does. Its corners are square, so no blur goes round a corner. */
         border-radius: 0;
         box-shadow: 0 0 12px 8px var(--glass-plate);
+      }
+      /* Today as a whole stands on a pane where the silk is never quiet (Storm). */
+      &:is(.today-head, .today-title, .today-foot) {
+        --glass-plate: color-mix(
+          in srgb,
+          var(--console-ribq) max(0%, 94% - var(--console-hp, 0%)),
+          transparent
+        );
       }
       &:is(.today-head, .today-title) {
         width: fit-content;
@@ -389,6 +393,27 @@
     }
     & [data-light-ground31] [data-header] {
       background-color: transparent;
+    }
+    /* What empties a search is a cross in the quiet words' colour: the browser's own is blue. */
+    & input[type='search']::-webkit-search-cancel-button {
+      appearance: none;
+      inline-size: 16px;
+      block-size: 16px;
+      background-color: var(--console-mu);
+      clip-path: polygon(
+        22% 14%,
+        50% 42%,
+        78% 14%,
+        86% 22%,
+        58% 50%,
+        86% 78%,
+        78% 86%,
+        50% 58%,
+        22% 86%,
+        14% 78%,
+        42% 50%,
+        14% 22%
+      );
     }
   }
 }
