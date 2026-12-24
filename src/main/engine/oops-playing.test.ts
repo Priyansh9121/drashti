@@ -113,6 +113,10 @@ function setup() {
     }
     clock = end;
   };
+  /** The computer was busy: time has gone by, and what waited for it has not come yet. */
+  const busy = (ms: number) => {
+    clock += ms;
+  };
   /** Pressed, and done: what a press that did nothing would hide is no test. */
   const press = (...commands: EngineCommand[]) => {
     for (const command of commands)
@@ -134,7 +138,7 @@ function setup() {
       `${p.mediaId} ${String(playbackAtMs(p.clock, p.durationMs ?? 0, clock))}${p.paused ? ' paused' : ''}`
     );
   };
-  return { engine, elapse, press, oops, lit, words, at };
+  return { engine, elapse, busy, press, oops, lit, words, at };
 }
 
 describe('Oops of music started by mistake', () => {
@@ -541,6 +545,18 @@ describe('Back and Put it back, as they were before', () => {
     expect(at(SOUND)).toBeNull();
   });
 
+  it('Back twice still undoes each Next, the music they bring back at a later track by now', () => {
+    const { elapse, press, at } = setup();
+    press(play(), playItem('i-long'), { type: 'next' }, { type: 'next' });
+    expect([at(VIDEO), at(SOUND)]).toEqual(['clip 0', 'tone 0']);
+    elapse(70_000);
+    press({ type: 'back' });
+    expect(at(SOUND)).toBe('b 10000');
+    press({ type: 'back' });
+    // Not from its start again, as going to its row would.
+    expect(at(VIDEO)).toBe('long 70000');
+  });
+
   it('Put it back is still offered after music was started and taken back', () => {
     const { engine, press, oops, words } = setup();
     press(slide(0), { type: 'clearAll' }, play());
@@ -549,6 +565,36 @@ describe('Back and Put it back, as they were before', () => {
     expect(engine.current.canPutBack).toBe(true);
     press({ type: 'putBack' });
     expect(words()).toBe('Placeholder one');
+  });
+});
+
+describe('a track that ends by itself is nobody’s change', () => {
+  it('put back by Oops after a Next on the last track, its end leaves Put it back and Back as they are', () => {
+    for (const before of [{ type: 'clearAll' }, { type: 'next' }] as const) {
+      const { engine, elapse, press, oops, words, at } = setup();
+      press(slide(0), before, play(0, list('other', 'a')), { type: 'musicNext' });
+      oops();
+      elapse(60_000);
+      expect(at(SOUND), 'over').toBeNull();
+      expect(engine.current.canPutBack).toBe(before.type === 'clearAll');
+      press({ type: before.type === 'clearAll' ? 'putBack' : 'back' });
+      expect(words()).toBe('Placeholder one');
+    }
+  });
+
+  it('nor is it part of a press or an edit that comes in the same moment, on a busy computer', () => {
+    for (const change of ['press', 'edit'] as const) {
+      const { engine, busy, press, lit, at } = setup();
+      press(slide(0), { type: 'clearAll' }, play());
+      busy(61_000);
+      if (change === 'press') press({ type: 'setBlackout', on: true });
+      else engine.refreshLive('words');
+      expect(at(SOUND)).toBe('b 1000');
+      expect(engine.current.canPutBack, change).toBe(true);
+      press({ type: 'oops' });
+      expect(at(SOUND), 'the music taken off, and nothing older').toBeNull();
+      expect(lit()).toBe(true);
+    }
   });
 });
 
