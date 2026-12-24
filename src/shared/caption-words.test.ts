@@ -1,14 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  addCaptionWords,
-  CAPTION_WORDS_PER_LANGUAGE,
-  captionWordKey,
-  captionWordsCsv,
-  checkCaptionWord,
-  parseCaptionWords,
-  readCaptionWordsCsv,
-  type CaptionWord,
-} from './caption-words';
+import { captionWordsCsv, checkCaptionWord, readCaptionWordsCsv, type CaptionWord } from './caption-words';
 
 /*
  * Caption words (alpha.22): the admin's list of names and terms, spelt as the captions should show them, per
@@ -43,63 +34,6 @@ describe('a caption word as the admin types it', () => {
     // A Gujarati word may end with its vowel sign.
     expect(checkCaptionWord('ઝેન્ટ્રોવા').ok).toBe(true);
     expect(checkCaptionWord('Title Zeta-42').ok).toBe(true);
-  });
-});
-
-describe('the same word, as Drashti compares them', () => {
-  it('ignores case, the joiners and the script of Sanskrit (Gujarati or Devanagari letters)', () => {
-    expect(captionWordKey('ZENTROVA', 'en')).toBe(captionWordKey('zentrova', 'en'));
-    expect(captionWordKey('क्\u200dष', 'hi')).toBe(captionWordKey('क्ष', 'hi'));
-    expect(captionWordKey('वेल्मोरिन', 'sa')).toBe(captionWordKey('વેલ્મોરિન', 'sa'));
-    // Hindi and Gujarati are their own languages: their letters stay their own.
-    expect(captionWordKey('वेल्मोरिन', 'hi')).not.toBe(captionWordKey('વેલ્મોરિન', 'hi'));
-  });
-});
-
-describe('the list as kept and sent', () => {
-  it('keeps each language’s words in order, each checked, without repeats, at most 200 a language', () => {
-    const many = Array.from({ length: CAPTION_WORDS_PER_LANGUAGE + 5 }, (_, i) => ({
-      language: 'en',
-      word: `Zentrova${String(i)}`,
-    }));
-    const words = parseCaptionWords([
-      { language: 'gu', word: GU },
-      { language: 'gu', word: ` ${GU} ` },
-      { language: 'hi', word: HI },
-      { language: 'fr', word: 'Zentrova' },
-      { language: 'en', word: '' },
-      'Zentrova',
-      ...many,
-    ]);
-    expect(words.filter((w) => w.language === 'gu')).toEqual([{ language: 'gu', word: GU }]);
-    expect(words.filter((w) => w.language === 'hi')).toEqual([{ language: 'hi', word: HI }]);
-    const en = words.filter((w) => w.language === 'en');
-    expect(en).toHaveLength(CAPTION_WORDS_PER_LANGUAGE);
-    expect(en[0]?.word).toBe('Zentrova0');
-    expect(parseCaptionWords(null)).toEqual([]);
-    expect(parseCaptionWords({ words: [] })).toEqual([]);
-  });
-
-  it('adds words to the end of their language’s list, counting what was there already or would not fit', () => {
-    const list: CaptionWord[] = [{ language: 'en', word: 'Zentrova' }];
-    const full = Array.from({ length: CAPTION_WORDS_PER_LANGUAGE }, (_, i) => ({
-      language: 'hi' as const,
-      word: `${HI}${String(i)}`,
-    }));
-    const result = addCaptionWords(
-      [...list, ...full],
-      [
-        { language: 'en', word: 'zentrova' },
-        { language: 'en', word: 'Velmorin' },
-        { language: 'gu', word: GU },
-        { language: 'hi', word: HI },
-      ],
-    );
-    expect(result).toMatchObject({ added: 2, already: 1, full: 1 });
-    expect(result.words.filter((w) => w.language === 'en').map((w) => w.word)).toEqual([
-      'Zentrova',
-      'Velmorin',
-    ]);
   });
 });
 

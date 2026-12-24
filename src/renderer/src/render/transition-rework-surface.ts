@@ -47,13 +47,7 @@ export function createTransitionReworkSurface(
   options: ReworkSurfaceOptions,
   factory?: ReworkBackendFactory,
 ): ReworkSurface | null {
-  if (
-    options.scope === 'operator' ||
-    !options.active ||
-    !options.visible ||
-    (options.scope === 'preview' && options.reducedPreview)
-  )
-    return null;
+  if (options.scope === 'operator' || !options.active || !options.visible) return null;
   const metadata = TRANSITION_REWORKS.find((item) => item.kind === options.kind);
   const reference = transitionReworkSnapshot(options.kind, 0);
   if (!metadata || !reference) return null;

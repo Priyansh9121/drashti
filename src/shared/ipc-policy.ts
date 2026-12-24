@@ -614,7 +614,6 @@ export const PAGE_METHODS = {
     'calendar.view',
     'captionClean.exportFile',
     'captionClean.importFile',
-    'captionClean.onChanged',
     'captionClean.set',
     'captionClean.view',
     'chat.clear',

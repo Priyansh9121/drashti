@@ -25,6 +25,7 @@ import {
 } from './contract';
 import { rw2bAway, rw2bClock, rw2bFromPlace, rw2bNum, rw2bOrnament, rw2bValue } from './rw2b-common';
 import { ltOutFromLoop29 } from './out-from-loop';
+import { lerp } from '../lerp';
 
 /** Not in the JSON: the relay dot's opacity while it rides during in / takeover (the loop's own ceiling, 0.2). */
 export const WORD_CASCADE_FADE_RELAY_OPACITY = 0.2;
@@ -92,7 +93,6 @@ const pathD = (xs: readonly number[], y: number): string =>
     : xs.map((x, i) => `${i === 0 ? 'M' : 'L'}${String(rw2bNum(x))} ${String(rw2bNum(y))}`).join(' ');
 const dotR = (box: LtBox29) => (P1.width * box.width) / 2;
 const dotY = (box: LtBox29) => P1.y * box.height + dotR(box);
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 const cellRect = (c: Cell) => ({
   x: rw2bNum(c.x),

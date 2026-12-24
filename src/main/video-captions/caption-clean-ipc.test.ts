@@ -21,7 +21,7 @@ describe('video caption file filtering remains editable only by the operator', (
     for (const fn of Object.values(service)) expect(fn).not.toHaveBeenCalled();
   });
   it('preserves the operator list and CSV import/export operations', () => {
-    const view = { words: [], own: { gu: 0, hi: 0, sa: 0, en: 0 }, leftOut: 0 };
+    const view = { words: [], own: { gu: 0, hi: 0, sa: 0, en: 0 } };
     const service = { view: vi.fn(() => view), set: vi.fn(), importFile: vi.fn(), exportFile: vi.fn() };
     registerCaptionCleanIpc({ fromOperator: () => true, service });
     const event = {};

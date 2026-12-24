@@ -13,11 +13,11 @@ import {
   lcaDash,
   lcaDashFade,
   lcaLineMorph,
-  lerp,
   registerLca,
   type LcaGeo,
   type LcaItem,
 } from './lca-common';
+import { lerp } from '../lerp';
 
 export const DOUBLE_HAIRLINE_SHA256 = '2c3b3d37c57cbd8d5327010848d93c32f93fb6384d8946ec65b67589c6ba47f1';
 export const DOUBLE_HAIRLINE_OUT = keys([
