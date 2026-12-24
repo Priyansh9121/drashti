@@ -877,7 +877,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       const [its, was] =
         kind === 'pictures'
           ? ['its animations', 'it came in as pictures before']
-          : ['all its words', 'some of them were left out before'];
+          : ['all its words', `“${same.name}” has fewer slides than this file makes now`];
       const decided = ctx.options.decisions?.[where.sourcePath] ?? ctx.options.onConflict ?? 'keep-both';
       if (decided === 'ask') {
         record({
@@ -981,7 +981,9 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
   ): Promise<EarlyShown | null> => {
     const base = { sourcePath: where.sourcePath, format: reportFormat(kind), counts: NO_COUNTS };
     // A text whose long slides go on in the next came in without the end of them before alpha.31, or as empty slides.
+    // Only by hand: a followed folder would put it in place of what was edited since, unasked.
     const lacksWords = (id: string) =>
+      !ctx.options.automatic &&
       parsed.issues.some(({ code }) => code === 'goes-on') &&
       (presentations.content(id)?.slides.length ?? 0) < slideCount(parsed);
     const decided = decidedAlready ?? decideEarlier(file, where, kind, parsed.ref, hash, lacksWords);

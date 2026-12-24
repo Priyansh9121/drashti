@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { ImportOptions } from '../../shared/import';
 import { nfc } from '../../shared/nfc';
 import type { EditDoc, EditSlidesResult, SaveSlidesResult } from '../../shared/slide-edit';
 import { slidesOf } from '../../shared/slide-edit';
@@ -109,13 +110,13 @@ async function broughtIn(name: string, bytes: string | Buffer) {
     writeFileSync(path, i === 0 || typeof bytes !== 'string' ? bytes : `${bytes}\n\nPlaceholder more\n`);
     return path;
   });
-  const bring = async (these: string[]) => {
+  const bring = async (these: string[], options: ImportOptions = {}) => {
     const run = await runImport({
       db,
       media: new MediaStore(db, { dir: mediaDir, freeBytes: () => 1024 ** 4 }),
       runId: randomUUID(),
       paths: these,
-      options: {},
+      options,
       progressEveryMs: 0,
       converters: true,
       ffmpeg: join(root, 'placeholder-ffmpeg'),
@@ -157,7 +158,7 @@ async function broughtIn(name: string, bytes: string | Buffer) {
     ids: [...new Set(ids)],
     presentations,
     /** The first file brought in once more. */
-    again: () => bring(paths.slice(0, 1)),
+    again: (options?: ImportOptions) => bring(paths.slice(0, 1), options),
     said: items.flatMap(({ issues }) => issues.map(({ message }) => message)),
     /** Each slide's words as the hall shows them (one that cannot be read back shows nothing). */
     shown: (id: string) =>
@@ -383,6 +384,11 @@ it('a long talk that came in without all its words before gets them when it is i
   const rows = made.presentations.content(id);
   if (!rows) throw new Error('It is not in the library.');
   made.presentations.setContent({ ...rows, slides: rows.slides.slice(0, 1), elements: [] });
+  expect(made.shown(id)).toEqual(['']);
+  // By hand, never by a followed folder: that one would replace it, with what was changed in it since.
+  expect(await made.again({ onConflict: 'replace', automatic: true })).toMatchObject([
+    { outcome: 'skipped' },
+  ]);
   expect(made.shown(id)).toEqual(['']);
   const [item] = await made.again();
   expect(item).toMatchObject({ outcome: 'kept-both' });
