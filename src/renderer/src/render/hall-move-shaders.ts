@@ -114,7 +114,7 @@ void main() {
   float d = uMove.x - come;
   // Ink runs in threads, and stands thickest where it is still spreading.
   float vein = 1. - smoothstep(.02, .38, abs(rough(at * 5.5 + fine * 3. + 13.) - .5) * 2.);
-  float ink = smoothstep(-.05, .16, d + .07 * (vein - .4)) * .86 + .12 * vein * smoothstep(-.24, .0, d);
+  float ink = (smoothstep(-.05, .16, d + .07 * (vein - .4)) * .86 + .12 * vein * smoothstep(-.24, .0, d)) * smoothstep(-.02, .06, uMove.x);
   float clear = smoothstep(.06, .36, d);
   vec2 drift = (curl * .10 + fine * .07) * uMove.z * (1. - clear);
   vec4 b = next(vAt + drift, (1. - clear) * 4.2);
@@ -155,7 +155,7 @@ void main() {
   both = lit(both, .18 * exp(-pow((k - .78) * 9., 2.)) * max(up, 0.) + .05 * (1. - k * k));
   float shade = 1. - smoothstep(.90, 1.36, length(c - vec2(.014, .036)) / r);
   vec4 bare = mix(old(vAt, 0.), next(vAt, 0.), 1. - smoothstep(-.05, .05, vAt.x - lead));
-  color = mix(lit(bare, -.34 * shade), both, inside);
+  color = mix(lit(bare, -.34 * shade * smoothstep(-.5, -.42, uMove.x)), both, inside);
 }`,
 
   /** One fold of light silk is drawn across, and the next slide is there where it has passed. */
@@ -163,7 +163,7 @@ void main() {
 void main() {
   float lean = .20 * (vAt.y - .5) + .034 * sin(vAt.y * 4.1 + uMove.y * 2.2) + .012 * sin(vAt.y * 11. - uMove.y * 3.);
   float s = (uMove.x - vAt.x - lean) / .80, px = uView.y / .80;
-  float cloth = smoothstep(0., px * 2., s) * (1. - smoothstep(.52, .95, s));
+  float born = smoothstep(-.14, -.06, uMove.x), cloth = smoothstep(0., px * 2., s) * (1. - smoothstep(.52, .95, s)) * born;
   float w = s * 16. + 1.5 * sin(vAt.y * 2.3 + uMove.y * 1.7) + .6 * sin(vAt.y * 5.1 + s * 5.);
   float w2 = w * 2.1 + 1.3 + vAt.y * 1.9, w3 = w * 4.7 + vAt.y * 3.7;
   float fold = .66 * sin(w) + .24 * sin(w2) + .10 * sin(w3);
@@ -174,7 +174,7 @@ void main() {
   float clear = smoothstep(.20, .50, s);
   vec2 at = vAt + vec2(slope * .008, 0.) * cloth;
   vec4 under = mix(old(at, cloth * 3.), next(at, cloth * 3. * (1. - smoothstep(.35, .80, s))), clear);
-  under = lit(under, -.34 * exp(min(s, 0.) * 10.) * step(s, 0.));
+  under = lit(under, -.34 * exp(min(s, 0.) * 10.) * step(s, 0.) * born);
   // The cloth is as light as the slides let it be: it passes over a dark hall without a flash.
   vec3 ground = mix(old(vec2(uView.x, 1.) * .5, 9.).rgb, next(vec2(uView.x, 1.) * .5, 9.).rgb, clear);
   float room = smoothstep(.04, .55, dot(ground, SEEN));
@@ -267,8 +267,9 @@ void main() {
   float rimmed = clamp((u - wide) / max(1e-4, u - behind), 0., 1.);
   vec4 rim = vec4(mix(vec3(.98, .80, .46), vec3(.34, .17, .07), smoothstep(.0, .55, rimmed)) * (.75 + .4 * (1. - v)), 1.) * old(vec2(wide, v), 5.).a;
   float px2 = uView.y * 1.2 / max(.25, abs(co * s) + .2);
-  vec4 door = mix(a, rim, smoothstep(wide - px2, wide, u) * smoothstep(0., .02, swing));
-  color = mix(door, b, smoothstep(wide - px2, wide, behind));
+  float apart = smoothstep(0., .02, swing);
+  vec4 door = mix(a, rim, smoothstep(wide - px2, wide, u) * apart);
+  color = mix(door, b, smoothstep(wide - px2, wide, behind) * apart);
 }`,
 
   /** Through the old slide into a passage of dark glass: thin gold frames fly past, and the next slide is its end. */
@@ -289,7 +290,7 @@ void main() {
   glass = glass * wall + vec3(.10, .085, .060) * sheen * wall * (1. - deep * .6);
   float ground = max(a.a, next(vAt, 0.).a);
   a = mix(a, vec4(glass, 1.) * ground, (1. - smoothstep(-px, px, frame(at, outer, 1.))) * born);
-  a = mix(a, next(mid + at / inner, max(0., log2(1. / inner))), (1. - smoothstep(-px, px, frame(at, inner, rest))) * born);
+  a = mix(a, next(mid + at / inner, max(0., log2(1. / inner))), (1. - smoothstep(-px, px, frame(at, inner, rest) - 2. * px * (1. - rest))) * born);
   // Two lights run round each frame, one way and the other in turn.
   for (float k = 0.; k < 5.; k++) {
     float away = 1. + off - GAP * k;
