@@ -173,10 +173,19 @@ export const WINDOW_KEYS: readonly WindowKey[] = [
     what: 'A divider between panels: move it (four times as far with Shift), to its ends, back to its size',
     keys: [...ARROWS, 'Shift', 'Home', 'End', 'Enter'],
   },
+  {
+    window: 'Moving round any window: dialogs, menus, tabs and dividers',
+    what: 'New message, New timer, Picture in Picture, the Lower Thirds studio and the Access List: the show’s F-keys act on the screens',
+    keys: SHOW_F_KEYS,
+  },
 
   { window: 'LIVE’s time bar, and the audio’s', what: 'Back 5 seconds', keys: ['ArrowLeft', 'ArrowDown'] },
   { window: 'LIVE’s time bar, and the audio’s', what: 'On 5 seconds', keys: ['ArrowRight', 'ArrowUp'] },
-  { window: 'LIVE’s time bar, and the audio’s', what: 'Back or on 30 seconds', keys: ['PageDown', 'PageUp'] },
+  {
+    window: 'LIVE’s time bar, and the audio’s',
+    what: 'Back or on 30 seconds, reached with Tab',
+    keys: ['PageDown', 'PageUp'],
+  },
   { window: 'LIVE’s time bar, and the audio’s', what: 'To the start or the end', keys: ['Home', 'End'] },
   {
     window: 'LIVE’s time bar, and the audio’s',
@@ -238,6 +247,7 @@ export const WINDOW_KEYS: readonly WindowKey[] = [
     what: 'Choose the next thing, or the one before',
     keys: ['Tab', 'Shift+Tab'],
   },
+  { window: 'The slide editor', what: 'To the tools of the chosen thing', keys: ['Alt+F10'] },
   { window: 'The slide editor', what: 'Type in the chosen text box', keys: ['Enter'] },
   { window: 'The slide editor', what: 'Delete what is chosen', keys: ['Delete', 'Backspace'] },
   { window: 'The slide editor', what: 'Choose everything', keys: ['Mod+A'] },

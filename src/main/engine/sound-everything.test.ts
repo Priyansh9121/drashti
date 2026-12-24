@@ -80,6 +80,12 @@ function setup() {
   source.set('deck', [deckSlide('d1', 2), deckSlide('d2', 1)]);
   // Its own soundtrack across its first two slides; then a third without.
   source.set('scored', [deckSlide('s1', 1, [soundtrack(2)]), deckSlide('s2', 1), deckSlide('s3', 1)]);
+  // Its soundtrack from its second slide on; its first has a sound of its own.
+  source.set(
+    'late',
+    [page('l1'), deckSlide('l2', 1, [soundtrack(2)]), deckSlide('l3', 1)],
+    [[ownSound('cue')]],
+  );
   // A presentation whose first and third slides have their own sound.
   source.set('cued', [page('c1'), page('c2'), page('c3')], [[ownSound('cue')], [], [ownSound('cue2', true)]]);
   const playlists = new MemoryPlaylistSource();
@@ -92,6 +98,7 @@ function setup() {
     { id: 'i-after', kind: 'presentation', presentationId: 'p2', arrangementId: undefined },
     { id: 'i-scored', kind: 'presentation', presentationId: 'scored', arrangementId: undefined },
     { id: 'i-cued', kind: 'presentation', presentationId: 'cued', arrangementId: undefined },
+    { id: 'i-late', kind: 'presentation', presentationId: 'late', arrangementId: undefined },
   ]);
   let clock = 1_000_000;
   const engine = new ShowEngine(source, new RecordingTransport(), () => clock, playlists, {
@@ -356,6 +363,27 @@ describe('a deck’s own soundtrack or a slide’s own sound plays over the musi
     // Past its last slide: it stops; the music plays on as it was.
     engine.dispatch({ type: 'next' });
     expect(playing(engine)).toEqual(was);
+  });
+
+  it('Oops takes a deck’s own soundtrack off with its slide, and Back never stops it, over music and over a sound as by itself', () => {
+    const playlist: EngineCommand = { type: 'playMusic', music, index: 0 };
+    for (const under of [null, playlist, sound]) {
+      const { engine, elapse } = setup();
+      if (under) engine.dispatch(under);
+      /** The slide's or the deck's own, whatever it lies over. */
+      const own = () => (under ? playing(engine)?.over?.mediaId : playing(engine)?.mediaId);
+      const what = under?.type ?? 'nothing under it';
+      engine.dispatch(goLive('late', 0, 'i-late'));
+      elapse(1000);
+      engine.dispatch({ type: 'next' });
+      expect([slideId(engine), own()], what).toEqual(['l2', 'soundtrack']);
+      engine.dispatch({ type: 'oops' });
+      expect([slideId(engine), own()], `${what}: Oops`).toEqual(['l1', 'cue']);
+      engine.dispatch({ type: 'next' });
+      const was = playing(engine);
+      engine.dispatch({ type: 'back' });
+      expect([slideId(engine), playing(engine)], `${what}: Back`).toEqual(['l1', was]);
+    }
   });
 
   it('a sound the operator started plays on under a slide’s own sound too', () => {

@@ -3,11 +3,13 @@ import { createRoot } from 'react-dom/client';
 import '../../render/fonts.css';
 import '../../styles/app.css';
 import '../../styles/windows31.css';
+import { handShowFKeys31 } from '../../operator/handed-keys31';
 import { tellShowUp31 } from '../../engine/show-up31';
 import { preloadFonts } from '../../render/fonts';
 import { preloadStudioFonts } from '../../render/studio-fonts';
 import { installHeldPress } from '../../ui/held-press';
 import { reportRenderError } from '../../ui/render-errors';
+import { installFocusKeeper } from '../../ui/focus-keeper';
 import { WindowBoundary } from '../../ui/WindowBoundary';
 import { installCardTilt31 } from '../../motion/card-tilt31';
 import { StudioApp } from './StudioApp';
@@ -25,9 +27,11 @@ void preloadFonts();
 preloadStudioFonts();
 // How much this computer can draw, read once it is idle: its previews' Max effects follow it (render/capability.ts).
 followCapability();
+installFocusKeeper();
 tellShowUp31();
 installCardTilt31(document);
 installHeldPress(window);
+handShowFKeys31(window);
 const sendError = (report: Parameters<typeof window.drashti.app.renderError>[0]) =>
   window.drashti.app.renderError(report);
 createRoot(root, {

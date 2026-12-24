@@ -6,6 +6,7 @@ import { GuideText } from './GuideText';
 it('names another guide by its tab, never by a file nobody can open', () => {
   const html = renderToStaticMarkup(
     <GuideText
+      of="operator"
       blocks={parseMarkdown('Set up is in the admin’s guide (`docs/admin-guide.md`). Type `Ctrl`.')}
       current={null}
       sizes={{}}

@@ -521,8 +521,8 @@ function InTheMiddle({
   );
 }
 
-/** Behind an animation over what is up: dark enough for its light, and what is up still there. */
-const SHOW_SCRIM = 'rgba(4, 6, 12, 0.82)';
+/** Behind an animation over what is up: dark for its light, and nothing of the slide shows through (the owner, 24 Dec 2026). */
+const SHOW_GROUND = 'rgb(4, 6, 12)';
 
 /**
  * Words over an animation, on a calm of their own: nothing moving or patterned is behind them (the owner's rule). Dark
@@ -636,7 +636,7 @@ function ShowBlock({
         overflow: 'hidden',
         fontFamily: family,
         borderRadius: full ? 0 : size * 0.15,
-        background: look.over === 'content' ? SHOW_SCRIM : undefined,
+        background: look.over === 'content' ? SHOW_GROUND : undefined,
       }}
     >
       <TimerShowStage {...stage} />
