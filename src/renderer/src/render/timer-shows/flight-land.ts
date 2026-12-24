@@ -254,6 +254,16 @@ const SHADES = [
 ] as const;
 /** How much air is before a mountain so far away: less than before the floor, for it stands out of the mist. */
 const airAt = (far: number): number => 1 - 0.92 * Math.exp(-0.036 * Math.max(0, far - 3.6));
+/** The air before the range, but at its foot: by night darker than the sky behind it, or one would see through it. */
+const RANGE = [
+  [0, '#0a1433'],
+  [0.4, '#101d47'],
+  [0.56, '#38435f'],
+  [0.7, '#a48468'],
+  [0.85, '#d3906f'],
+  [1, '#eba25c'],
+  [2, '#ffd68c'],
+] as const;
 type Hill = 'one' | 'two' | 'three' | 'range';
 /** A mountain as light as the hour has it. */
 const hill = (name: Hill, hour: number): HTMLCanvasElement | null => {
@@ -265,8 +275,8 @@ const hill = (name: Hill, hour: number): HTMLCanvasElement | null => {
     if (name !== 'range') return;
     // The range at the valley's end has its air with it: most at its foot, where the sky begins.
     const air = on.createLinearGradient(0, 0, 0, height * GAP);
-    air.addColorStop(0, hueAt(AIR, hour, 0.4));
-    air.addColorStop(0.55, hueAt(AIR, hour, 0.54));
+    air.addColorStop(0, hueAt(RANGE, hour, 0.55));
+    air.addColorStop(0.55, hueAt(RANGE, hour, 0.6));
     air.addColorStop(0.85, hueAt(AIR, hour, 0.82));
     air.addColorStop(1, hueAt(AIR, hour, 0.99));
     on.globalCompositeOperation = 'source-atop';

@@ -89,11 +89,11 @@ export function wayAt(f: ShowFrame): Way {
   };
 }
 
-/** Where the time stands: over the horizon, where the sky is deep to the end. */
+/** Where the time stands: over the horizon, where the sky is deep to the end; no larger than leaves the valley to be seen. */
 export function flightTime(f: ShowFrame): Box {
   const n = f.numbers;
   const middle = labelled(f) ? 0.445 : 0.42;
-  const h = Math.min(n.h, f.h * (labelled(f) ? 0.46 : 0.6));
+  const h = 0.85 * Math.min(n.h, f.h * (labelled(f) ? 0.46 : 0.6));
   return { x: n.x, w: n.w, y: middle * f.h - h / 2, h };
 }
 
