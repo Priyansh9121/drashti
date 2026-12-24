@@ -39,7 +39,13 @@ async function openEditor(
     const file = join(userData, `Placeholder small window.${format === 'PDF' ? 'pdf' : 'txt'}`);
     writeFileSync(
       file,
-      format === 'PDF' ? generatedPdf(PDF_PAGES) : '[Verse]\nPlaceholder small window words\n',
+      // Its last page can only stay a picture, which the editor has to say: a sound PDF has no notes.
+      format === 'PDF'
+        ? generatedPdf([
+            ...PDF_PAGES,
+            { width: 480, height: 320, marker: 'Placeholder page D', crowded: true },
+          ])
+        : '[Verse]\nPlaceholder small window words\n',
     );
     const [id] = await importAndGetIds(win, [file]);
     if (!id) throw new Error('Placeholder presentation did not import');
