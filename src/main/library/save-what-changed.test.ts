@@ -350,7 +350,7 @@ it('the pages still being read when it is saved are read on, and can be changed 
   const reader: typeof nativeSourceReader = async (request) => {
     const result = await nativeSourceReader({ ...request, onPdfPage: undefined });
     if (!result.ok) return result;
-    const held = request.sourcePages.length > 3 && request.onPdfPage;
+    const held = request.sourcePages.length > 3 && request.onPdfPage !== undefined;
     for (const [n, page] of result.pages.entries()) {
       if (held && n === 3) await hold;
       if (!(await request.checkpoint())) return { ok: false, message: 'Cancelled.' };
@@ -417,7 +417,7 @@ const asStored = (rows: ContentRows | null, at: number) => {
   const slide = rows?.slides[at];
   if (!slide) return null;
   const { id, group_id: _group, position: _at, ...rest } = slide;
-  const elements = (rows?.elements ?? []).filter((e) => e.slide_id === id);
+  const elements = rows.elements.filter((e) => e.slide_id === id);
   return { ...rest, elements: elements.map(({ id: _id, slide_id: _slide, ...element }) => element) };
 };
 const without = (doc: EditDoc, at: number): EditDoc => {
