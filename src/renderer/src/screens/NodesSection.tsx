@@ -4,6 +4,7 @@ import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 import type { NodeDisplays, ScreenGroupConfig } from '../../../shared/screens';
 import { connectNodes, nodesAction, useNodes } from '../nodes/nodes-store';
 import { insetCard } from '../ui/cards';
+import { CodeShown } from '../ui/CodeBoxes';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/Dialog';
@@ -57,14 +58,13 @@ export function PairingCard({ pairing }: { pairing: NodePairingOffer }) {
         </div>
         <div>
           <div className="text-xs text-muted">Code</div>
-          <div
-            className="font-mono text-3xl font-bold tracking-widest"
+          <CodeShown
+            code={pairing.code}
+            className="h-12 w-72 text-3xl font-bold"
             data-testid="node-pairing-code"
-            data-a11y-picture
+            data-a11y-picture=""
             {...{ [REPORT_PRIVATE_ATTR]: '' }}
-          >
-            {pairing.code.slice(0, 3)} {pairing.code.slice(3)}
-          </div>
+          />
         </div>
       </div>
       <div className="flex items-center gap-3 text-xs text-muted">
