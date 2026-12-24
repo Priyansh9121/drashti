@@ -1,3 +1,4 @@
+import type { ShowFrame } from './frame';
 import { chance, clear, light, mix, picture, smooth, tone, unit } from './kit';
 import { forPictures, inParts, ours } from './store';
 
@@ -34,6 +35,24 @@ export function tint(out: number[], r: number, g: number, b: number): void {
   out[1] = g;
   out[2] = b;
 }
+
+/**
+ * How much of red, green and blue a material in the operator's colour, or its warning's, throws back: a picture's own
+ * red, green and blue are taken by it. A dark one is made lighter, for it is to be read from the back of the hall.
+ */
+export function throwsBack(f: ShowFrame): [number, number, number] {
+  const own = f.warn ?? f.color;
+  if (own === null) return [1, 1, 1];
+  const [r = 1, g = 1, b = 1] = [1, 3, 5].map((at) => parseInt(own.slice(at, at + 2), 16) / 255);
+  const most = Math.max(r, g, b, 0.02);
+  const up = Math.max(1, 0.85 / most);
+  return [r * up, g * up, b * up];
+}
+/**
+ * How far a light as bright as `v` in the picture (0 to 1) stays the lamp's own: a colour lies in the metal's shade and
+ * its middle, and goes out of what shines.
+ */
+export const shines = (v: number): number => 0.1 + 0.66 * smooth(unit((v - 0.62) / 0.35));
 
 const GRID = 256;
 const grid = Float32Array.from({ length: GRID * GRID }, (_, i) => chance(i, 77));

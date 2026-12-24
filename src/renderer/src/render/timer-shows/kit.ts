@@ -40,7 +40,7 @@ export interface Cell extends Box {
 const WIDE = 0.62;
 const NARROW = 0.3;
 const wide = (ch: string): number => (/\d/u.test(ch) ? WIDE : NARROW);
-/** How wide a time is, as a share of the digits' height. */
+/** How wide a time, or one character of it, is, as a share of the digits' height. */
 export const acrossOf = (text: string): number => Array.from(text).reduce((sum, ch) => sum + wide(ch), 0);
 
 /** Each character of the time in the middle of `box`, as large as fits, `gap` (a share of the height) between them. */
@@ -153,6 +153,10 @@ export function glow(
 /** The second that stands alone, 10 to 1, in a countdown's last ten; else null. */
 export const lastSecond = (f: ShowFrame): number | null =>
   f.left !== null && f.left > 0 && f.left <= 10_000 && f.text !== '' ? Math.ceil(f.left / 1000) : null;
+
+/** How long the time, or the second `n` that stands alone, has been there; Infinity where none went before it. */
+export const stoodFor = (f: ShowFrame, n: number | null): number =>
+  n === null || !Number.isFinite(f.since) ? f.since : 1000 * n - (f.left ?? 0);
 
 /** The box a second standing alone fills: the numbers' and more, clear of a label above. */
 export function greatBox(f: ShowFrame): Box {
