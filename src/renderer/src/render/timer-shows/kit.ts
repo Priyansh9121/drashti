@@ -388,9 +388,7 @@ const benches = () => (forPictures() ? none : sheets);
 const asNew = (ctx: CanvasRenderingContext2D): void => {
   ctx.lineCap = ctx.lineJoin = 'round';
 };
-/** A sheet to lay a part of a frame together on: always handed over empty. */
-export function bench(name: string, wide: number, high: number): CanvasRenderingContext2D | null {
-  const [w, h] = forPictures() ? [1, 1] : [wide, high];
+function sheetOf(name: string, w: number, h: number): CanvasRenderingContext2D | null {
   const key = `${name} ${String(w)} ${String(h)}`;
   const all = benches();
   let ctx = all.get(key) ?? null;
@@ -404,12 +402,43 @@ export function bench(name: string, wide: number, high: number): CanvasRendering
     if (all.size > 12) all.clear();
     all.set(key, ctx);
   }
-  ours(all, ctx);
+  return ours(all, ctx);
+}
+function emptied(ctx: CanvasRenderingContext2D): CanvasRenderingContext2D {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
-  ctx.clearRect(0, 0, w, h);
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   return ctx;
+}
+/** A sheet to lay a part of a frame together on: always handed over empty. */
+export function bench(name: string, wide: number, high: number): CanvasRenderingContext2D | null {
+  const [w, h] = forPictures() ? [1, 1] : [wide, high];
+  const ctx = sheetOf(name, w, h);
+  return ctx && emptied(ctx);
+}
+/** What the sheets that stay from frame to frame were laid from. */
+const laidFrom = new WeakMap<CanvasRenderingContext2D, string>();
+/**
+ * A sheet that stays as it is until `from`, all it is laid from, is another: for what changes too slowly to be laid
+ * anew in every frame, and too often to keep a picture of each, as the colours of an hour.
+ */
+export function staying(
+  name: string,
+  wide: number,
+  high: number,
+  from: string,
+  lay: (on: CanvasRenderingContext2D) => void,
+): HTMLCanvasElement | null {
+  const [w, h] = forPictures() ? [1, 1] : [wide, high];
+  const ctx = sheetOf(name, w, h);
+  if (!ctx) return null;
+  if (laidFrom.get(ctx) !== from) {
+    laidFrom.delete(ctx);
+    lay(emptied(ctx));
+    laidFrom.set(ctx, from);
+  }
+  return ctx.canvas;
 }
 
 /** Their sheets as new: a drawing that stopped half-way may have left one clipped. */
@@ -418,6 +447,7 @@ export const newBenches = (): void => {
     // The same size anew takes every setting from a canvas, and keeps its memory.
     const { width } = ctx.canvas;
     ctx.canvas.width = width;
+    laidFrom.delete(ctx);
     asNew(ctx);
   }
 };

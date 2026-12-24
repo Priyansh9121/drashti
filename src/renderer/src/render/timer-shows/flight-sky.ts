@@ -161,16 +161,11 @@ export function layNight(ctx: Ctx, way: Way, t: number): void {
     ctx.globalAlpha = strong;
     ctx.drawImage(stars(Math.round(1.06 * w), high), Math.round(-0.03 * w), top);
     ctx.globalCompositeOperation = 'lighter';
+    const star = spark('#cfe0ff');
     for (let i = 0; i < 26; i++) {
       const r = h * (0.006 + 0.007 * chance(i, 13));
       ctx.globalAlpha = strong * (0.45 + 0.4 * Math.sin(t / (600 + 900 * chance(i, 14)) + i * 2.4));
-      ctx.drawImage(
-        spark('#cfe0ff'),
-        chance(i, 11) * w - r,
-        top + chance(i, 12) * 0.8 * high - r,
-        2 * r,
-        2 * r,
-      );
+      ctx.drawImage(star, chance(i, 11) * w - r, top + chance(i, 12) * 0.8 * high - r, 2 * r, 2 * r);
     }
     ctx.globalCompositeOperation = 'source-over';
   }
@@ -185,7 +180,7 @@ export function layMoon(ctx: Ctx, way: Way): void {
     glow(ctx, '#7f9ee0', x, y, 9 * r, 0.34 * pale);
     glow(ctx, '#c4d6ff', x, y, 3.2 * r, 0.6 * pale);
     ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = 0.15 + 0.85 * pale;
+    ctx.globalAlpha = pale;
     ctx.drawImage(moonFace(), x - r, y - r, 2 * r, 2 * r);
   }
   ctx.globalAlpha = 1;

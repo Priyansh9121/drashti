@@ -1,7 +1,7 @@
 import { ART, lit, tinted } from './flight-pictures';
 import { AIR } from './flight-sky';
 import { coming, hueAt, LONG, river, type Way, WIDE } from './flight-way';
-import { bench, between, chance, mix, picture, smooth, unit } from './kit';
+import { bench, between, chance, mix, picture, smooth, staying, unit } from './kit';
 import { spark } from './matter';
 
 /*
@@ -51,11 +51,6 @@ function sheetFor({ w, h }: Way): Ctx | null {
   on?.setTransform(1, 0, 0, 1, Math.round(w * ROOM), Math.round(h * ROOM));
   return on;
 }
-const laid = (ctx: Ctx, on: Ctx, { w, h }: Way, a: number): void => {
-  ctx.globalAlpha = a;
-  ctx.drawImage(on.canvas, -Math.round(w * ROOM), -Math.round(h * ROOM));
-  ctx.globalAlpha = 1;
-};
 
 /** The valley's floor. `flood`: how far the sun's light has come over it, from the horizon (0) to the eye (1). */
 export function layFloor(ctx: Ctx, way: Way, hour: number, flood: number, a: number): void {
@@ -80,23 +75,32 @@ export function layFloor(ctx: Ctx, way: Way, hour: number, flood: number, a: num
     on.lineTo(out, top);
     on.fill();
   }
-  const floors = Array.from({ length: LEVELS + 1 }, (_, level) => floorAt(level));
-  // Near the eye two lines of a large picture are as good as one: they show less than one line of the floor's.
+  // Their sizes are read once: a canvas is slow to say them.
+  const floors = Array.from({ length: LEVELS + 1 }, (_, level) => {
+    const floor = floorAt(level);
+    return { floor, width: floor.width, height: floor.height };
+  });
+  const tall = ART.ground.height;
+  // Near the eye two and three lines of a large picture are as good as one: they show less than one of the floor's.
   for (let y = from, thick = 1; y < to; y += thick) {
-    thick = h > 700 && y > 0.09 * h ? 2 : 1;
+    thick = h < 700 || y < 0.09 * h ? 1 : y < 0.27 * h ? 2 : 3;
     const far = (up * near) / (y + thick / 2);
     // How many rows of the picture lie in this one.
-    const rows = ((thick * far * far) / (up * near) / LONG) * ART.ground.height;
+    const rows = ((thick * far * far) / (up * near) / LONG) * tall;
     const level = Math.max(0, Math.min(LEVELS, Math.round(Math.log2(rows / thick))));
-    const floor = floors[level] ?? ART.ground;
-    const deep = Math.min(floor.height, Math.max(0.5, rows / 2 ** level));
-    const at = (1 - (((along + far) / LONG) % 1)) * floor.height - deep / 2;
+    const { floor, width, height } = floors[level] ?? {
+      floor: ART.ground,
+      width: ART.ground.width,
+      height: tall,
+    };
+    const deep = Math.min(height, Math.max(0.5, rows / 2 ** level));
+    const at = (1 - (((along + far) / LONG) % 1)) * height - deep / 2;
     const k = near / far;
     on.drawImage(
       floor,
       0,
-      Math.max(0, Math.min(floor.height - deep, at)),
-      floor.width,
+      Math.max(0, Math.min(height - deep, at)),
+      width,
       deep,
       middle - (WIDE / 2 + aside) * k,
       top + y,
@@ -119,7 +123,12 @@ export function layFloor(ctx: Ctx, way: Way, hour: number, flood: number, a: num
     air.addColorStop((i / 10) ** 1.8, hueAt(AIR, hour, hazeAt((up * near) / y)));
   }
   veil(on, air, top, to);
-  laid(ctx, on, way, a);
+  // Only as much of the sheet as the floor is.
+  const [left, over] = [Math.round(w * ROOM), Math.round(h * ROOM)];
+  const { width, height } = on.canvas;
+  ctx.globalAlpha = a;
+  ctx.drawImage(on.canvas, 0, top + over, width, height - top - over, -left, top, width, height - top - over);
+  ctx.globalAlpha = 1;
 }
 /** How much of what is so far away is lost in the air. */
 const hazeAt = (far: number): number => unit(1.04 * (1 - Math.exp(-((far / 17) ** 1.5))));
@@ -200,108 +209,124 @@ const SHADES = [
   [1, '#18253e'],
   [2, '#2c2a30'],
 ] as const;
-/** A mountain as light as the hour has it, on a sheet of its own. */
-function hill(name: 'one' | 'two' | 'three' | 'range', hour: number): HTMLCanvasElement | null {
+/** How much air is before a mountain so far away: less than before the floor, for it stands out of the mist. */
+const airAt = (far: number): number => 1 - 0.92 * Math.exp(-0.036 * Math.max(0, far - 3.6));
+type Hill = 'one' | 'two' | 'three' | 'range';
+/** A mountain as light as the hour has it. */
+const hill = (name: Hill, hour: number): HTMLCanvasElement | null => {
   const from = ART[name];
-  const on = bench(`flight ${name}`, from.width, from.height);
-  if (!on) return null;
-  on.drawImage(from, 0, 0);
-  tinted(on, from, [hueAt(LIGHTS, hour), hueAt(SHADES, hour)]);
-  return on.canvas;
-}
+  const { width, height } = from;
+  return staying(`flight ${name}`, width, height, String(hour), (on) => {
+    on.drawImage(from, 0, 0);
+    tinted(on, from, [hueAt(LIGHTS, hour), hueAt(SHADES, hour)]);
+    if (name !== 'range') return;
+    // The range at the valley's end has its air with it: most at its foot, where the sky begins.
+    const air = on.createLinearGradient(0, 0, 0, height * GAP);
+    air.addColorStop(0, hueAt(AIR, hour, 0.4));
+    air.addColorStop(0.55, hueAt(AIR, hour, 0.54));
+    air.addColorStop(0.85, hueAt(AIR, hour, 0.82));
+    air.addColorStop(1, hueAt(AIR, hour, 0.99));
+    on.globalCompositeOperation = 'source-atop';
+    on.fillStyle = air;
+    on.fillRect(0, 0, width, height);
+  });
+};
+/** The air in a mountain's own shape: laid over it as strong as it is far. */
+const airOf = (name: Hill, hour: number): HTMLCanvasElement | null => {
+  const from = ART[name];
+  return staying(`flight air ${name}`, from.width, from.height, String(hour), (on) => {
+    on.drawImage(from, 0, 0);
+    on.globalCompositeOperation = 'source-in';
+    on.fillStyle = hueAt(AIR, hour);
+    on.fillRect(0, 0, from.width, from.height);
+  });
+};
 /** So far down its picture lies the range's gap. */
 const GAP = 0.79;
 /** The range at the valley's end, the mountains at its sides from far to near, and mist before each. */
-export function layMountains(ctx: Ctx, way: Way, hour: number, t: number, a: number): void {
-  const on = sheetFor(way);
-  if (!on) return;
+export function layMountains(ctx: Ctx, way: Way, now: number, t: number, a: number): void {
   const { w, h, horizon, up, along, aside, near } = way;
+  // Their colours go over in steps too small to see.
+  const hour = Math.round(now * 160) / 160;
   const broad = 1.3 * Math.max(w, 1.5 * h);
   const tall = (GAP * broad * ART.range.height) / ART.range.width;
   const range = hill('range', hour);
+  ctx.globalAlpha = a;
   // Its gap lies at the horizon: the sun comes up in it.
   if (range) {
     const { width, height } = range;
-    on.drawImage(
-      range,
-      0,
-      0,
-      width,
-      height * GAP,
-      w / 2 - broad / 2 - aside * 0.012 * w,
-      horizon - tall,
-      broad,
-      tall,
-    );
+    const x = w / 2 - broad / 2 - aside * 0.012 * w;
+    ctx.drawImage(range, 0, 0, width, height * GAP, x, horizon - tall, broad, tall);
   }
-  const air = on.createLinearGradient(0, horizon - tall, 0, horizon);
-  air.addColorStop(0, hueAt(AIR, hour, 0.02));
-  air.addColorStop(0.55, hueAt(AIR, hour, 0.2));
-  air.addColorStop(0.85, hueAt(AIR, hour, 0.7));
-  air.addColorStop(1, hueAt(AIR, hour, 0.98));
-  veil(on, air, -ROOM * h, 1.1 * h);
   // The land's far edge goes over into it with nothing to see between them.
-  const seam = on.createLinearGradient(0, horizon, 0, horizon + 0.07 * h);
+  const seam = ctx.createLinearGradient(0, horizon, 0, horizon + 0.07 * h);
   seam.addColorStop(0, hueAt(AIR, hour, 0.98));
   seam.addColorStop(1, hueAt(AIR, hour, 0));
-  on.fillStyle = seam;
-  on.fillRect(-0.05 * w, horizon - 1, 1.1 * w, 0.08 * h);
-  const hills = new Map(HILLS.map((name) => [name, hill(name, hour)]));
-  let before = 24;
+  ctx.fillStyle = seam;
+  ctx.fillRect(-0.05 * w, horizon - 1, 1.1 * w, 0.08 * h);
+  const hills = new Map(HILLS.map((name) => [name, [hill(name, hour), airOf(name, hour)] as const]));
+  const mists = MISTS.map((name) => [lit(name, MIST.night), lit(name, MIST.dawn)] as const);
   for (const { far, n } of coming(12, 45, along, 307)) {
     if (far > 33 || far < 3.6) continue;
     const k = near / far;
     const foot = horizon + up * k;
-    // All that is farther has the air between them before it.
-    const more = 0.62 * (1 - Math.exp(-Math.max(0, before - far) / 17));
-    veil(on, hueAt(AIR, hour, more), -ROOM * h, foot + 0.1 * h);
-    before = far;
     const wide = BROAD * k;
+    const seen = a * smooth(between(far, 33, 26)) * smooth(between(far, 3.7, 5.4));
     for (const side of [-1, 1]) {
       const own = n * 2 + (side + 1) / 2;
       const x = side * (10.4 + 2.6 * chance(own, 311)) - aside;
       const middle = w / 2 + x * k;
       if (Math.abs(middle - w / 2) - wide / 2 > w * 0.54) continue;
-      const made = hills.get(HILLS[own % HILLS.length] ?? 'one');
-      if (!made) continue;
+      const [made, air] = hills.get(HILLS[own % HILLS.length] ?? 'one') ?? [];
+      if (!made || !air) continue;
       const high = (wide * made.height) / made.width;
       const size = 0.86 + 0.3 * chance(own, 312);
-      on.globalAlpha = smooth(between(far, 33, 26)) * smooth(between(far, 3.7, 5.4));
-      on.save();
-      on.translate(middle, foot + FOOT * high);
-      on.scale(-side * size, size);
-      on.drawImage(made, -wide / 2, -high, wide, high);
-      on.restore();
+      ctx.save();
+      ctx.translate(middle, foot + FOOT * high);
+      ctx.scale(-side * size, size);
+      ctx.globalAlpha = seen;
+      ctx.drawImage(made, -wide / 2, -high, wide, high);
+      ctx.globalAlpha = seen * airAt(far);
+      ctx.drawImage(air, -wide / 2, -high, wide, high);
+      ctx.restore();
     }
-    on.globalAlpha = 1;
-    mist(on, way, far, n, hour, t);
+    mist(ctx, way, far, n, hour, t, a, mists);
   }
-  veil(on, hueAt(AIR, hour, hazeAt(before) * 0.6), -ROOM * h, 1.1 * h);
-  laid(ctx, on, way, a);
+  ctx.globalAlpha = 1;
 }
 /** The mist's lights and shades, by night and at dawn. */
 const MIST = { night: ['#5a6c9e', '#1c2b58'], dawn: ['#a0722a', '#515a7c'] } as const;
 const MISTS = ['tornHigh', 'bankHigh', 'heapHigh'] as const;
-function mist(on: Ctx, way: Way, far: number, n: number, hour: number, t: number): void {
+function mist(
+  ctx: Ctx,
+  way: Way,
+  far: number,
+  n: number,
+  hour: number,
+  t: number,
+  a: number,
+  mists: readonly (readonly [HTMLCanvasElement, HTMLCanvasElement])[],
+): void {
   const { w, horizon, up, aside, near } = way;
   const k = near / far;
-  const pink = smooth(unit((hour - 0.4) / 0.45));
+  const rosy = smooth(unit((hour - 0.4) / 0.45));
   for (const side of [-1, 1]) {
     const own = n * 2 + (side + 1) / 2;
     const x = side * (2.4 + 6 * chance(own, 321)) + 0.7 * Math.sin(t / 23_000 + own) - aside;
     const wide = (6 + 9 * chance(own, 322)) * k;
     const high = wide * (0.12 + 0.13 * chance(own, 323));
     const y = horizon + (up - 0.3) * k;
-    const seen = (0.3 + 0.4 * chance(own, 324)) * smooth(between(far, 3.6, 8)) * smooth(between(far, 32, 22));
-    const cloud = MISTS[own % MISTS.length] ?? MISTS[0];
-    for (const [ink, share] of [
-      [MIST.night, 1 - pink],
-      [MIST.dawn, pink],
-    ] as const) {
-      if (share * seen < 0.01) continue;
-      on.globalAlpha = seen * share;
-      on.drawImage(lit(cloud, ink), w / 2 + x * k - wide / 2, y - high / 2, wide, high);
+    const seen =
+      a *
+      (0.3 + 0.4 * chance(own, 324)) *
+      smooth(between(far, 3.6, 8)) *
+      smooth(between(far, 32, 22)) *
+      (1 - 0.5 * airAt(far));
+    for (const [i, cloud] of (mists[own % mists.length] ?? []).entries()) {
+      const strong = seen * (i === 0 ? 1 - rosy : rosy);
+      if (strong < 0.01) continue;
+      ctx.globalAlpha = strong;
+      ctx.drawImage(cloud, w / 2 + x * k - wide / 2, y - high / 2, wide, high);
     }
   }
-  on.globalAlpha = 1;
 }
