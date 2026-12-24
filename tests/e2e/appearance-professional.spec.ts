@@ -21,7 +21,7 @@ import {
   OWN_APPEARANCE,
   relaunchApp,
 } from './helpers';
-import { filledAs, panelsDrawn, panelsOf } from './panel-paints';
+import { barGround, filledAs, panelsDrawn, panelsOf } from './panel-paints';
 import type { PageGlobals } from './helpers';
 import { PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 
@@ -236,7 +236,7 @@ async function depthPalette(win: Page, appearance: Appearance): Promise<void> {
       native.ground,
       'White stays exactly the catalogue White’s own ground (its --zone-left-surface, console.json)',
     ).toBe(rgb(DEFAULT_LIGHT.colours.ink));
-  expect(native.header, `${appearance.name}: native header`).toBe(rgb(appearance.decoration.header));
+  expect(native.header, `${appearance.name}: native header`).toBe(barGround(appearance.id));
   // The three columns and the show bar: solid, or since alpha.31 one glass over the moving light (panel-paints.ts).
   const own = await panelsOf(win, appearance.id);
   expect(await panelsDrawn(win), `${appearance.name}: its panels`).toEqual(own.zones);
@@ -302,7 +302,7 @@ async function markedWords(win: Page, hit: Locator, where: string): Promise<void
   const marks = hit.locator('mark');
   await expect(marks, where).toHaveCount(1);
   const p = await paints(marks);
-  expect(computedRatio(p.words, p.fill), `${where}: ${JSON.stringify(p)}`).toBeGreaterThanOrEqual(4.5);
+  expect.soft(computedRatio(p.words, p.fill), `${where}: ${JSON.stringify(p)}`).toBeGreaterThanOrEqual(4.5);
 }
 
 /**
@@ -365,11 +365,14 @@ async function litCovers(win: Page, covers: readonly Cover[], where: string): Pr
     expect(p.width, `${where}: ${id} border width`).toBe('1px');
     expect(p.style, `${where}: ${id} border style`).toBe('solid');
     expect(await cover.boundingBox(), `${where}: ${id} holds its box while lit`).toEqual(before);
-    expect(
-      computedRatio(p.edge, p.ground),
-      `${where}: ${id} lit edge; fill/bar=${computedRatio(p.fill, p.ground)}; ${JSON.stringify(p)}`,
-    ).toBeGreaterThanOrEqual(3);
-    expect(computedRatio(p.words, p.fill), `${where}: ${id} lit words`).toBeGreaterThanOrEqual(4.5);
+    // Said softly: too low still fails the test, and every later cover and colour is measured all the same.
+    expect
+      .soft(
+        computedRatio(p.edge, p.ground),
+        `${where}: ${id} lit edge; fill/bar=${computedRatio(p.fill, p.ground)}; ${JSON.stringify(p)}`,
+      )
+      .toBeGreaterThanOrEqual(3);
+    expect.soft(computedRatio(p.words, p.fill), `${where}: ${id} lit words`).toBeGreaterThanOrEqual(4.5);
     await cover.click();
     await isOff();
   }

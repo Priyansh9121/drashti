@@ -5,6 +5,7 @@ import { movingNow, type MovingNow } from '../../../shared/appearance/moving';
 import { useStream } from '../stream/stream-store';
 import { usePageReducedMotion } from '../render/page-reduced-motion';
 import { easing } from '../ui/motion';
+import { useMediaQuery } from '../ui/use-media-query';
 import { followPace31 } from './light-pace31';
 
 /*
@@ -84,22 +85,6 @@ function useRootFacts(): RootFacts {
   return facts;
 }
 
-function useMedia(query: string): boolean {
-  const [matches, setMatches] = useState(() => typeof matchMedia === 'function' && matchMedia(query).matches);
-  useEffect(() => {
-    if (typeof matchMedia !== 'function') return;
-    const list = matchMedia(query);
-    const changed = () => {
-      setMatches(list.matches);
-    };
-    list.addEventListener('change', changed);
-    return () => {
-      list.removeEventListener('change', changed);
-    };
-  }, [query]);
-  return matches;
-}
-
 function useHidden(): boolean {
   const [hidden, setHidden] = useState(() => document.visibilityState === 'hidden');
   useEffect(() => {
@@ -118,7 +103,7 @@ function useHidden(): boolean {
 export function useLookMoving(): { now: MovingNow; look: readonly MotionKind[]; weak: boolean } {
   const root = useRootFacts();
   const reduced = usePageReducedMotion();
-  const forced = useMedia('(forced-colors: active)');
+  const forced = useMediaQuery('(forced-colors: active)');
   const hidden = useHidden();
   const busy = useStream((s) =>
     s.status === null ? false : s.status.live.state !== 'off' || s.status.recording.state !== 'off',

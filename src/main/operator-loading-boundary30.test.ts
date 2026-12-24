@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import approved from '../shared/appearance/approved-colours30.json';
 import { windowStyleRules } from './testing/window-style-rules';
+import { COLOUR_COUNT } from '../shared/appearance/colour-count.fixture';
 it('keeps the loader private to operator callers and moves sheen only by transform', () => {
   const root = join(__dirname, '../renderer/src');
   for (const file of ['render/MediaStill.tsx', 'render/SlideView.tsx', 'output/main.tsx', 'program/main.tsx'])
@@ -33,7 +34,7 @@ it('draws the shapes to be seen on the ground they lie on, in every approved col
     );
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
-  expect(approved.keep.length).toBe(55);
+  expect(approved.keep.length).toBe(COLOUR_COUNT);
   for (const { id, t } of approved.keep)
     for (const ground of [t.bg, t.s1]) {
       const under = channels(ground);

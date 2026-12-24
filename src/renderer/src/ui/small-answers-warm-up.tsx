@@ -12,6 +12,13 @@ export const FaintRow = ({ style }: { style: CSSProperties }) => (
   </span>
 );
 
+/** A curve, drawn again each turn (structure-warm-up.tsx). */
+export const Curve = () => (
+  <svg width={160} height={54} viewBox="0 0 160 54" className="absolute left-0" style={{ top: 58 }}>
+    <path d="M0 0C220 0 0 54 160 54" fill="none" stroke="#3c4a5a" strokeWidth={2} />
+  </svg>
+);
+
 /** How soft a new figure or icon is on its way, in half device pixels: each step is blurred by another drawing. */
 const STEPS = [0.6, 1.2, 1.8, 4, 6.5] as const;
 const HALF = 'var(--structure-warm-half, 0.5px)';
@@ -88,6 +95,14 @@ export function SmallAnswers() {
           boxShadow: 'inset 0 9px 4px -6px rgba(60,74,90,0.35), 0 6px 22px rgba(60,74,90,0.35)',
         }}
       />
+      {/* A chosen playlist's own plate, see-through (shine31.css), drawn again with nothing but a curve. */}
+      <span data-warm-look31="" style={{ ...OWN, left: 8, top: 8, width: 224, height: 112 }}>
+        <Curve />
+        <span
+          className="absolute h-3 w-10"
+          style={{ left: 52, top: 98, background: 'linear-gradient(var(--color-line), transparent)' }}
+        />
+      </span>
       {/* Its icon is drawn again each turn, and with it the middle of the key, where its edge is not in sight. */}
       <span data-warm-look31="" style={{ ...OWN, left: 8, top: 76 }}>
         <span

@@ -32,7 +32,7 @@ let end: (() => void) | null = null;
 export function lay31(
   kind: string,
   parts: readonly string[],
-  play: (made: HTMLElement[]) => Animation[],
+  play: (made: HTMLElement[]) => Animation[] | Promise<unknown>,
 ): void {
   end?.();
   const over = document.createElement('div');
@@ -59,7 +59,8 @@ export function lay31(
   end = stop;
   document.body.append(over);
   try {
-    void Promise.all(play(made).map((move) => move.finished)).then(stop, stop);
+    const moves = play(made);
+    void (Array.isArray(moves) ? Promise.all(moves.map((move) => move.finished)) : moves).then(stop, stop);
     next = requestAnimationFrame(watch);
   } catch {
     stop();
