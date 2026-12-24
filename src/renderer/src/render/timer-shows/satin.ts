@@ -2,19 +2,20 @@ import type { ShowFrame } from './frame';
 import { clear, digitWidth, fontOf, type Metal, picture, put, tone } from './kit';
 
 /*
- * The numerals of Eclipse and Grand watch (alpha.31): calm satin metal with slim round edges, made once for each size.
+ * The numerals of Circle of light and Grand watch (alpha.31): calm satin metal with slim round edges, made once for each size.
  */
 
-/** A character `h` tall in satin metal, lit from the upper left and warm at its foot, in the middle of a larger picture. */
+/** A character `h` tall in satin metal, lit from the upper left and warm at its foot, in the middle of a larger picture; `edge`: where the light catches it. */
 export function satin(
   on: CanvasRenderingContext2D,
   f: ShowFrame,
   metal: Metal,
   ch: string,
   h: number,
+  edge = tone(metal[0], 0.7),
 ): HTMLCanvasElement {
   const size = Math.round(h);
-  const name = `satin ${ch} ${String(size)} ${metal.join()} ${f.font} ${String(digitWidth(on, f))}`;
+  const name = `satin ${ch} ${String(size)} ${metal.join()} ${edge} ${f.font} ${String(digitWidth(on, f))}`;
   return picture(name, size * 0.96, size * 1.3, (ctx, w, high) => {
     const at = { x: 0, y: (high - size) / 2, w, h: size };
     const line = at.y + size / 2 + size * 1.12 * 0.357;
@@ -51,7 +52,7 @@ export function satin(
     const steps = Math.min(6, Math.max(1, Math.round(size * 0.012)));
     for (const [ink, side] of [
       [clear(metal[4], 0.72 / steps), -1],
-      [clear(tone(metal[0], 0.7), 1.2 / steps), 1],
+      [clear(edge, 1.2 / steps), 1],
     ] as const)
       for (let k = 1; k <= steps; k++) {
         const e = (size * 0.0125 * k) / steps;

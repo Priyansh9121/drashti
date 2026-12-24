@@ -1,8 +1,8 @@
 import type { TimerShow } from '../../../../shared/timer-look';
 import { chicks } from './chicks';
+import { circle, circleTime } from './circle';
 import { cubes, cubesTime } from './cubes';
 import { drums, drumsTime } from './drums';
-import { eclipse, eclipseTime } from './eclipse';
 import { elephant, elephantTime } from './elephant';
 import { film, filmTime } from './film';
 import { flaps, flapsTime } from './flaps';
@@ -43,7 +43,7 @@ export const SHOWS: Record<TimerShow, DrawShow> = {
   film,
   lotus,
   mandir,
-  eclipse,
+  circle,
   watch,
   chicks,
   lion,
@@ -66,7 +66,7 @@ export const TIMES: Partial<Record<TimerShow, (f: ShowFrame, ctx: CanvasRenderin
   film: (f) => cells(f, filmTime(f)),
   lotus: (f) => cells(f, lotusTime(f), 0.02),
   mandir: (f) => cells(f, mandirTime(f), 0.02),
-  eclipse: (f) => cells(f, eclipseTime(f)),
+  circle: (f) => cells(f, circleTime(f)),
   watch: (f) => cells(f, watchTime(f), GAP),
   chicks: (f) => cells(f, chicksTime(f)),
   lion: lionTime,
