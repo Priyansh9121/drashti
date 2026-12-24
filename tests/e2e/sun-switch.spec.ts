@@ -103,7 +103,10 @@ test('the pill in the top bar: a press, a second one half-way, the knob, the han
     expect(await cutOff(pill)).toMatchObject({ width: 0, height: 0 });
     for (const [name] of STOPS) {
       const box = await stop(pill, name).boundingBox();
-      expect(Math.min(box?.width ?? 0, box?.height ?? 0), `${name}'s room for a press`).toBeGreaterThanOrEqual(32);
+      expect(
+        Math.min(box?.width ?? 0, box?.height ?? 0),
+        `${name}'s room for a press`,
+      ).toBeGreaterThanOrEqual(32);
     }
     await watch(win);
     await quiet(win);
@@ -227,7 +230,9 @@ test('out of another colour and back with Undo, the large one in Appearance, and
     await stop(pill, 'Day').click();
     await rests(win, pill, 'Day');
     // The top bar's stands with it.
-    await expect(win.locator('[data-header] [data-day-switch] [aria-checked="true"]')).toHaveAccessibleName('Day');
+    await expect(win.locator('[data-header] [data-day-switch] [aria-checked="true"]')).toHaveAccessibleName(
+      'Day',
+    );
     await win.keyboard.press('Escape');
     await win.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect(win.locator('html')).toHaveAttribute('data-appearance', 's76');

@@ -305,10 +305,12 @@ const RAYS = [0, 45, 90, 135, 180, 225, 270, 315];
 
 /** The rays of a sun, from one ring round its middle to another. */
 const Rays = ({ from, to }: { from: number; to: number }) => (
-  <path d={RAYS.map((turn) => {
-    const [x, y] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)];
-    return `M${(x * from).toFixed(2)} ${(y * from).toFixed(2)}L${(x * to).toFixed(2)} ${(y * to).toFixed(2)}`;
-  }).join('')} />
+  <path
+    d={RAYS.map((turn) => {
+      const [x, y] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)];
+      return `M${(x * from).toFixed(2)} ${(y * from).toFixed(2)}L${(x * to).toFixed(2)} ${(y * to).toFixed(2)}`;
+    }).join('')}
+  />
 );
 
 /** The knob's sign, all of it: which of its parts are seen, and where, is day-look.ts's. */
@@ -456,7 +458,13 @@ export function DayGlass() {
       <span data-day-part="far">
         {FAR.map((sign, stop) => (
           <svg key={stop} data-day-part={`far${String(stop)}`} data-day-far={stop} viewBox="-30 -30 60 60">
-            <g fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
+            <g
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.7}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
               {sign}
             </g>
           </svg>

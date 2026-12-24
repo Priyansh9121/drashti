@@ -128,6 +128,7 @@ export function windowStyles(): CSSStyleSheet[] {
 function windowAsItWas(): HTMLElement {
   const was = document.createElement('div');
   was.dataset['part'] = 'was';
+  was.inert = true;
   const root = was.attachShadow({ mode: 'closed' });
   root.adoptedStyleSheets = windowStyles();
   const first = document.documentElement.cloneNode() as HTMLElement;
@@ -138,7 +139,8 @@ function windowAsItWas(): HTMLElement {
   const scrolled = (from ?? []).flatMap((part, i) =>
     part.scrollTop !== 0 || part.scrollLeft !== 0 ? [[part, to?.[i]] as const] : [],
   );
-  for (const part of body.querySelectorAll('[data-showpiece31], script, source, track, iframe')) part.remove();
+  for (const part of body.querySelectorAll('[data-showpiece31], script, source, track, iframe'))
+    part.remove();
   for (const part of body.querySelectorAll('video, audio')) part.removeAttribute('src');
   first.append(body);
   root.append(first);

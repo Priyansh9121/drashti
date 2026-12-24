@@ -124,7 +124,9 @@ export function dayLook({ at, sign, glass, knob }: Stand): Record<string, PartLo
     rays: { transform: `scale(${seen(rays)})`, opacity: seen(1 - ramp(sign, 1.2, 1.3)) },
     lit: { transform: `scale(${seen(rays)})`, opacity: seen(spell(sign, 1.2, 1.28, 1.5, 1.56)) },
     // The eclipse.
-    glow: { opacity: seen(ramp(sign, 1.36, 1.5) * (1 - 0.6 * ramp(sign, 1.72, 2) - 0.4 * ramp(sign, 2, 2.5))) },
+    glow: {
+      opacity: seen(ramp(sign, 1.36, 1.5) * (1 - 0.6 * ramp(sign, 1.72, 2) - 0.4 * ramp(sign, 2, 2.5))),
+    },
     ring: { opacity: seen(spell(sign, 1.34, 1.46, 2.05, 2.7)) },
     spark: {
       transform: `scale(${seen(0.4 + 0.6 * ramp(sign, 1.46, 1.58))})`,

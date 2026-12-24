@@ -168,14 +168,17 @@ describe('a copy draws by the styles as the browser gives them back (cssText), e
   const sets = (whole: string, part: string) =>
     /^border-(?:color|style|width)$/u.test(whole)
       ? new RegExp(`^border-[a-z-]+-${whole.slice('border-'.length)}$`, 'u').test(part)
-      : part.startsWith(`${whole}-`) && !/^(?:--|outline-offset$|border-(?:radius|collapse|spacing)$)/u.test(part);
+      : part.startsWith(`${whole}-`) &&
+        !/^(?:--|outline-offset$|border-(?:radius|collapse|spacing)$)/u.test(part);
 
   it('none sets a whole with a var() in it and then a part of it: the whole comes back empty', () => {
     const lost = Object.entries(SHEETS).flatMap(([file, text]) =>
       blocks(text).flatMap(({ name, own }) =>
         own.flatMap(([whole, value], i) =>
           value.includes('var(')
-            ? own.slice(i + 1).flatMap(([part]) => (sets(whole, part) ? [`${file}: ${name}: ${whole}, ${part}`] : []))
+            ? own
+                .slice(i + 1)
+                .flatMap(([part]) => (sets(whole, part) ? [`${file}: ${name}: ${whole}, ${part}`] : []))
             : [],
         ),
       ),

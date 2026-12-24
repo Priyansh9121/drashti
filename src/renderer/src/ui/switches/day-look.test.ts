@@ -16,7 +16,9 @@ describe('the sun switch', () => {
     expect([sunrise, day, dusk, night].map((at) => shown(at, 'spark'))).toEqual([0, 0, 0, 0]);
     expect(shown(standAt(1.65), 'spark')).toBe(1);
     // Half light, half dark: the dark's edge runs through the middle.
-    const bite = /translate\((-?[\d.]+)px, (-?[\d.]+)px\) scale\(([\d.]+)\)/u.exec(dayLook(dusk)['bite']?.transform ?? '');
+    const bite = /translate\((-?[\d.]+)px, (-?[\d.]+)px\) scale\(([\d.]+)\)/u.exec(
+      dayLook(dusk)['bite']?.transform ?? '',
+    );
     const [x = 0, y = 0, r = 0] = (bite ?? []).slice(1).map(Number);
     expect(Math.hypot(x, y)).toBeCloseTo(r, 0);
   });
@@ -50,10 +52,15 @@ describe('the sun switch', () => {
       for (let i = 1; i <= 300; i++) {
         const now = dayLook(between(from, to, i / 300));
         for (const [part, look] of Object.entries(now)) {
-          expect(Object.keys(look).filter((name) => !['opacity', 'transform', 'color'].includes(name))).toEqual([]);
+          expect(
+            Object.keys(look).filter((name) => !['opacity', 'transform', 'color'].includes(name)),
+          ).toEqual([]);
           expect(JSON.stringify(look)).not.toMatch(/NaN|Infinity|undefined/u);
           if (look.opacity === undefined || part === 'moon') continue;
-          expect(Math.abs(Number(look.opacity) - Number(before[part]?.opacity)), `${part} at ${String(i)}`).toBeLessThan(0.3);
+          expect(
+            Math.abs(Number(look.opacity) - Number(before[part]?.opacity)),
+            `${part} at ${String(i)}`,
+          ).toBeLessThan(0.3);
         }
         before = now;
       }

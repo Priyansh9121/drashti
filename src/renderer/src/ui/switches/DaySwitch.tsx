@@ -197,7 +197,7 @@ export function DayChoice() {
           ))}
         </div>
       </div>
-      <p className="text-center text-xs text-muted">
+      <p className="mx-auto w-fit text-center text-xs text-muted">
         {stop < 0 && shown
           ? `${shown.name} is chosen now. One press takes you to any time of the day.`
           : (shown?.name ?? '')}
