@@ -1,6 +1,7 @@
 import { trackConsoleAnimation30 } from '../motion/console-transition30';
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import { choicePlan30, pillFrames30, type ChoiceRect30 } from '../motion/console-choice-motion30';
+import { consoleChoicePaintOwned30 } from './choice-paint-owned';
 import { consolePointerMotion30, useConsoleMotion30 } from './use-console-motion30';
 import './console-choice-motion30.css';
 /**
@@ -8,22 +9,6 @@ import './console-choice-motion30.css';
  * for no later one: the Library, shut and soon opened again, had its mark travel by itself (alpha.31).
  */
 const leaving = new Map<string, ChoiceRect30>();
-interface ChoiceSurface30 {
-  documentElement?: { dataset?: DOMStringMap };
-  body?: { matches?: (selector: string) => boolean };
-}
-export function consoleChoicePaintOwned30(
-  surface: ChoiceSurface30 = typeof document === 'undefined' ? {} : document,
-): boolean {
-  const root = surface.documentElement,
-    body = surface.body;
-  if (!root?.dataset || typeof body?.matches !== 'function') return false;
-  return (
-    root.dataset['arrangement'] === 'console' &&
-    body.matches('.operator,.editor,[data-console-private30]') &&
-    !body.matches('.output,.web,.program')
-  );
-}
 /** One inert painted pill; the original controls, hit boxes and commands stay in their native layout. */
 export function ConsoleChoicePill({
   group,

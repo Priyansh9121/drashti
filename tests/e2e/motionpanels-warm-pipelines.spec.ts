@@ -298,6 +298,37 @@ for (const scene of [
         await expect(rail).toHaveAttribute('aria-expanded', 'false');
         await expect(win.locator('[data-tool-body="video-inputs"]')).toHaveCount(0);
       });
+      // alpha.31: the light on what is pointed at, the top bar's card, and the tools' panel growing out of its column.
+      const still = (part: string) =>
+        expect
+          .poll(() => win.locator(part).evaluate((node) => node.getAnimations({ subtree: true }).length))
+          .toBe(0);
+      await operation('tool-pointed-at', async () => {
+        await rail.hover();
+        await expect(rail.locator('.placed-tool-now')).toBeVisible();
+      });
+      const card = win.getByTestId('top-card');
+      await operation('top-card', async () => {
+        await win.getByTestId('open-stream').hover();
+        await expect(card).toBeVisible();
+        await still('[data-testid="top-card"]');
+      });
+      await operation('top-card-goes-on', async () => {
+        await win.getByTestId('screens-summary').hover();
+        await expect(card).toContainText('Screens');
+        await still('[data-testid="top-card"]');
+      });
+      const panel = win.locator('.tool-panel');
+      await operation('tools-panel', async () => {
+        await win.getByTestId('all-tools-key').click();
+        await expect(card).toHaveCount(0);
+        await expect(panel).toBeVisible();
+        await still('.tool-panel');
+      });
+      await operation('tools-panel-folds', async () => {
+        await win.getByTestId('all-tools-key').click();
+        await expect(panel).toHaveCount(0);
+      });
       await operation('membership-addition', async () => {
         await win.evaluate(async (playlistId) => {
           const d = (globalThis as PageGlobals).drashti;

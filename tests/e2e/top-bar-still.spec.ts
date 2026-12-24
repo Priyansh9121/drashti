@@ -289,7 +289,7 @@ test('turning Help on or off moves nothing in the top bar: Stream, Phones and ev
   await app.close();
 });
 
-test('Audience and Stage say their names first in their tooltips (topbar, item 39)', async () => {
+test('Audience and Stage say their names first, then what a press does, in their card and in the keyboard’s tooltip (topbar, item 39)', async () => {
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
@@ -311,9 +311,20 @@ test('Audience and Stage say their names first in their tooltips (topbar, item 3
       await button.hover();
       const tip = win.getByRole('tooltip');
       await expect(tip).toBeVisible();
-      await expect(tip).toContainText(new RegExp(`^${name}: turn ${on ? 'off' : 'on'} `, 'u'));
+      await expect(tip).toContainText(new RegExp(`^${name}${on ? 'On' : 'Off'}`, 'u'));
+      await expect(tip).toContainText(
+        on ? /Press to turn the (?:hall’s|stage) screens off/u : 'Press to turn them on',
+      );
       // Away to the bar's name, which has no tooltip.
       await win.locator('[data-header] h1').hover();
+      await expect(tip).toHaveCount(0);
+      // By keyboard, the words it always had.
+      await button.focus();
+      await win.keyboard.press('Tab');
+      await win.keyboard.press('Shift+Tab');
+      await expect(button).toBeFocused();
+      await expect(tip).toContainText(new RegExp(`^${name}: turn ${on ? 'off' : 'on'} `, 'u'));
+      await win.keyboard.press('Escape');
       await expect(tip).toHaveCount(0);
     }
   }

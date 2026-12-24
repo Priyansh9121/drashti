@@ -83,7 +83,7 @@ const dotLamps: Drawing = {
     g.restore();
   },
   paint(f) {
-    const { g, w, h, p, large } = f;
+    const { g, w, p, large } = f;
     // Small, the corners of what is drawn would lie under the round ends: it keeps a little further in.
     const k = large ? knob(f, glide(p), 2) : { ...knob(f, 0), x: mix(0.325, 0.675, glide(p)) * w };
     const dawn = glide(part(p, 0.52, 1));

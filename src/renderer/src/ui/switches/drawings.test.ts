@@ -1,3 +1,4 @@
+// eslint-disable-next-line no-restricted-imports -- only this test: PDF.js's own Node canvas stands in for the page's
 import { createRequire } from 'node:module';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { SWITCH_STYLES, type DrawnSwitch } from '../../../../shared/appearance/switches';
