@@ -130,8 +130,11 @@ const DARKEST = 7 * (brightness(0x15, 0x17, 0x1c) + 0.05) - 0.05 + 0.01;
 const brightnessAt = (t: Float32Array, i: number): number =>
   brightness(t[i * 3] ?? 0, t[i * 3 + 1] ?? 0, t[i * 3 + 2] ?? 0);
 
-/** The same table with every height pressed to the side of the line words need. */
-function underWords(free: Float32Array, words: Family['words']): Float32Array {
+/**
+ * The same table with every height pressed to the side of the line words need; `glints`: but for the very brightest,
+ * which are few in what is drawn here and may be the whole of a picture of the library's.
+ */
+function underWords(free: Float32Array, words: Family['words'], glints: boolean): Float32Array {
   const out = new Float32Array(free.length);
   let edge = 0;
   if (words === 'light') {
@@ -150,7 +153,7 @@ function underWords(free: Float32Array, words: Family['words']): Float32Array {
           ? knee + room * (1 - Math.exp(-past / room))
           : knee - room * (1 - Math.exp(-past / room));
     const at = i / (STEPS - 1);
-    const shines = words === 'light' ? ease(0.7, 0.92, at) * 0.8 : 0;
+    const shines = glints && words === 'light' ? ease(0.7, 0.92, at) * 0.8 : 0;
     const k = clamp(Math.round(mix(j, i, shines)), 0, STEPS - 1) * 3;
     out[i * 3] = free[k] ?? 0;
     out[i * 3 + 1] = free[k + 1] ?? 0;
@@ -168,10 +171,11 @@ export interface Tables {
   secondMiddle: Float32Array;
 }
 
-const made = new Map<BackgroundColours, Tables>();
+const made = new Map<string, Tables>();
 
-export function tablesOf(colours: BackgroundColours): Tables {
-  const have = made.get(colours);
+export function tablesOf(colours: BackgroundColours, glints: boolean): Tables {
+  const key = `${colours} ${String(glints)}`;
+  const have = made.get(key);
   if (have) return have;
   const { own, second, words } = FAMILIES[colours];
   const a = table(own);
@@ -180,10 +184,10 @@ export function tablesOf(colours: BackgroundColours): Tables {
     words,
     own: a,
     second: b,
-    ownMiddle: underWords(a, words),
-    secondMiddle: underWords(b, words),
+    ownMiddle: underWords(a, words, glints),
+    secondMiddle: underWords(b, words, glints),
   };
-  made.set(colours, tables);
+  made.set(key, tables);
   return tables;
 }
 

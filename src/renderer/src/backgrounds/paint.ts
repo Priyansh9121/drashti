@@ -78,7 +78,7 @@ export function paint(
   tell: (part: number) => void = () => undefined,
 ): Uint8ClampedArray<ArrayBuffer> {
   const { width, height, colours, seed, kind } = ask;
-  const tables = tablesOf(colours);
+  const tables = tablesOf(colours, !ask.source);
   const row = PAINTERS[kind]({
     width,
     height,

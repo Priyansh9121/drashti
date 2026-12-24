@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { BACKGROUND_KINDS, type BackgroundKind, coloursOf } from '../../../shared/made-backgrounds';
+import {
+  BACKGROUND_KINDS,
+  type BackgroundKind,
+  coloursOf,
+  FROM_A_PICTURE,
+} from '../../../shared/made-backgrounds';
 import { brightness, WORDS, wordsOn } from './colours';
 import { type Ask, paint } from './paint';
+import { sourceOf } from './pictures';
 
 const ask = (kind: BackgroundKind, more: Partial<Ask> = {}): Ask => ({
   kind,
@@ -38,32 +44,52 @@ describe('a painted background', () => {
     }
   });
 
-  // White words, or dark ones on Ivory, need 7:1 against what is behind them, before their own shadow is counted.
+  /** How much of the middle its words read on at 7:1, before their own shadow is counted: 0 to 1. */
+  const reads = (asked: Ask): number => {
+    const { width, height, colours } = asked;
+    const pixels = paint(asked);
+    const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) =>
+      Number.parseInt(WORDS[wordsOn(colours)].slice(i, i + 2), 16),
+    );
+    const words = brightness(r, g, b) + 0.05;
+    let read = 0;
+    let places = 0;
+    for (let y = Math.ceil(height / 6); y < (height * 5) / 6; y++)
+      for (let x = Math.ceil(width / 6); x < (width * 5) / 6; x++) {
+        const i = (y * width + x) * 4;
+        const ground = brightness(pixels[i] ?? 0, pixels[i + 1] ?? 0, pixels[i + 2] ?? 0) + 0.05;
+        places++;
+        if (Math.max(words / ground, ground / words) >= 7) read++;
+      }
+    return read / places;
+  };
+
   it.each(BACKGROUND_KINDS)('%s: words read at 7:1 on 95 % of its middle, in every colour', (kind) => {
-    for (const colours of coloursOf(kind)) {
-      const { width, height } = { width: 640, height: 360 };
-      const pixels = paint(ask(kind, { colours, width, height }));
-      const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) =>
-        Number.parseInt(WORDS[wordsOn(colours)].slice(i, i + 2), 16),
-      );
-      const words = brightness(r, g, b) + 0.05;
-      let reads = 0;
-      let places = 0;
-      for (let y = Math.ceil(height / 6); y < (height * 5) / 6; y++)
-        for (let x = Math.ceil(width / 6); x < (width * 5) / 6; x++) {
-          const i = (y * width + x) * 4;
-          const ground = brightness(pixels[i] ?? 0, pixels[i + 1] ?? 0, pixels[i + 2] ?? 0) + 0.05;
-          places++;
-          if (Math.max(words / ground, ground / words) >= 7) reads++;
-        }
-      expect(reads / places, colours).toBeGreaterThanOrEqual(0.95);
-    }
+    for (const colours of coloursOf(kind))
+      expect(reads(ask(kind, { colours, width: 640, height: 360 })), colours).toBeGreaterThanOrEqual(0.95);
   });
+
+  it.each(FROM_A_PICTURE)(
+    '%s: words read as well on it made from a picture, all light in its middle',
+    (kind) => {
+      const side = 90;
+      const photo = new Uint8ClampedArray(side * side * 4).map((_, i) => {
+        const [x, y] = [(i >> 2) % side, Math.floor((i >> 2) / side)];
+        return x > 10 && x < 80 && y > 10 && y < 80 ? 255 - (i % 4) * 9 : 60 + ((x * 7 + y) % 40);
+      });
+      const source = sourceOf(photo, side, side);
+      for (const colours of coloursOf(kind))
+        expect(
+          reads(ask(kind, { colours, width: 640, height: 360, source })),
+          colours,
+        ).toBeGreaterThanOrEqual(0.95);
+    },
+  );
 
   it.each(BACKGROUND_KINDS)('%s: its tile shows the picture the hall gets', (kind) => {
     const tile = fromAfar(ask(kind), 24, 9);
     const hall = fromAfar(ask(kind, { width: 1920, height: 1080 }), 24, 9);
-    expect(apart(tile, hall)).toBeLessThan(5);
+    expect(apart(tile, hall)).toBeLessThan(4);
   });
 
   it('is told from every other from afar, as the window opens', () => {
