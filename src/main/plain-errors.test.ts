@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { driveFull, fileProblem, isFull, noRoomTo } from './plain-errors';
+import { driveFull, errorLine, fileProblem, isFull, noRoomTo } from './plain-errors';
 
 const coded = (code: string) => Object.assign(new Error('placeholder'), { code });
 
@@ -16,5 +16,12 @@ it('a full drive is one sentence, whoever says it: the system, a quota or the li
   expect(driveFull()).toBe('This computer’s drive is full. Free some space on it, then try again.');
   expect(noRoomTo('copy Placeholder.mp4', 2 * 1024 ** 3)).toBe(
     'Not enough free space on the drive to copy Placeholder.mp4. Drashti keeps 2 GB free for the show.',
+  );
+});
+
+it('the log has the system’s code alone, whose words may name a file; a fault of Drashti’s own, its words and its place', () => {
+  expect(errorLine(coded('EIO'))).toBe('EIO');
+  expect(errorLine(new TypeError('placeholder is not a function'))).toMatch(
+    /^TypeError: placeholder is not a function \(TypeError at .*plain-errors\.test\.ts/u,
   );
 });

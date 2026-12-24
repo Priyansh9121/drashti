@@ -175,7 +175,9 @@ it('one whose copy cannot even be asked for fails in plain words and in the log,
       message: 'Drashti could not keep this lighter copy. Check its file and free space, then Retry.',
     },
   });
-  expect(warn).toHaveBeenCalledWith('A lighter copy could not be kept: Error: Placeholder: it broke');
+  expect(warn).toHaveBeenCalledWith(
+    expect.stringMatching(/^A lighter copy could not be kept: Error: Placeholder: it broke \(Error at /u),
+  );
   expect(lib.reads()).toBeGreaterThan(1);
 });
 

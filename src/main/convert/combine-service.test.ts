@@ -1109,7 +1109,11 @@ it('ends one that breaks on its way in plain words and in the log, and lets the 
     message: 'The videos could not be combined, and nothing was added to Media. Try Combine again.',
     note: null,
   });
-  expect(warn).toHaveBeenCalledWith('Combine videos: one could not be made: Error: Placeholder: it broke');
+  expect(warn).toHaveBeenCalledWith(
+    expect.stringMatching(
+      /^Combine videos: one could not be made: Error: Placeholder: it broke \(Error at /u,
+    ),
+  );
   await settled((await started(ask(['source', 'second']))).id);
 }, 30_000);
 

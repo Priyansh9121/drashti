@@ -709,7 +709,9 @@ it('ends one that breaks on its way in plain words and in the log, and lets the 
     message: 'The clip could not be made. Open Export and try again.',
     note: null,
   });
-  expect(warn).toHaveBeenCalledWith('Export clip: one could not be made: Error: Placeholder: it broke');
+  expect(warn).toHaveBeenCalledWith(
+    expect.stringMatching(/^Export clip: one could not be made: Error: Placeholder: it broke \(Error at /u),
+  );
   // In the worker itself.
   broken = true;
   await clips.start(request);

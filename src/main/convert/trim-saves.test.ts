@@ -138,7 +138,9 @@ describe('Save as MP4', () => {
     breaks(new Error('Placeholder: it broke'));
     expect(await saves.save(part)).toEqual({ ok: false, message });
     expect(saves.list()).toMatchObject([{ state: 'failed', note: null, message }]);
-    expect(logged).toEqual(['A part could not be saved: Error: Placeholder: it broke']);
+    expect(logged).toEqual([
+      expect.stringMatching(/^A part could not be saved: Error: Placeholder: it broke \(Error at /u),
+    ]);
     // Each has a name of its own in the list, and the log has the system's code, not the file's name.
     breaks(Object.assign(new Error('ENOENT: no such file, open /Placeholder.mp4'), { code: 'ENOENT' }));
     await saves.save(part);
