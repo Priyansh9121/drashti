@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { formatDuration } from '../../../shared/format';
 import { shortcutText } from '../../../shared/keymap';
 import { DEVICE_KIND_LABEL } from '../../../shared/network';
+import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 import {
   type ScreenSwitch,
   SWITCH_NAMES,
@@ -145,7 +146,8 @@ function PhonesCard() {
   return (
     <Card name="Phones" state={on ? many : 'Off'} on={on && devices.length > 0}>
       {on && devices.length > 0 && (
-        <ul className="space-y-1">
+        // A phone is often called by its owner's name.
+        <ul className="space-y-1" {...{ [REPORT_PRIVATE_ATTR]: '' }}>
           {devices.slice(0, MOST).map((device) => (
             <Line key={device.id} what={device.name}>
               {DEVICE_KIND_LABEL[device.kind]}

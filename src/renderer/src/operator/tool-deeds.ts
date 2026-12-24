@@ -6,7 +6,7 @@ import { runningTimer } from './ToolWords';
 import type { ToolId } from './tool-dock-state';
 
 /** The one thing most often done to what a tool has up, as a small key in its row of the open panel. */
-export interface ToolDeed {
+interface ToolDeed {
   readonly label: string;
   /** For a screen reader, whose reader hears the key without its row. */
   readonly says: string;
