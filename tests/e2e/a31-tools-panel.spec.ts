@@ -55,7 +55,7 @@ const covered = (over: string) =>
 const timers = () =>
   win.evaluate(async () => (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.timers);
 
-test('nothing going on in a tool, its name stands, pointed at or not; what does is said by it, inside the column', async () => {
+test('a tool’s name stands, pointed at or not; what goes on there comes under it where there is room for both', async () => {
   const rail = win.getByRole('toolbar', { name: 'Tools' });
   const tool = win.getByTestId('tool-rail-timers');
   const said = rail.locator('.placed-tool-now');
@@ -105,9 +105,17 @@ test('nothing going on in a tool, its name stands, pointed at or not; what does 
     await expect(now).toHaveCount(0);
     await tool.hover();
     await expect(now).toHaveText(/^\d+:\d\d left$/u);
-    await expect(name).toHaveCSS('opacity', both ? '1' : '0');
-    await expect(now).toHaveCSS('opacity', '1');
     await letTimePass(win, 300, 'longer than any of its movements');
+    await expect(name).toHaveCSS('opacity', '1');
+    await expect(name).toHaveText('Timers');
+    await expect(win.getByRole('tooltip')).toHaveCount(0);
+    if (!both) {
+      await expect(now).toBeHidden();
+      await expect(name).toHaveCSS('translate', 'none');
+      await win.mouse.move(400, 500);
+      continue;
+    }
+    await expect(now).toHaveCSS('opacity', '1');
     const [box, words, called] = [
       await tool.boundingBox(),
       await now.boundingBox(),
@@ -117,7 +125,7 @@ test('nothing going on in a tool, its name stands, pointed at or not; what does 
     expect(words.x).toBeGreaterThanOrEqual(box.x);
     expect(words.x + words.width).toBeLessThanOrEqual(box.x + box.width);
     expect(words.y + words.height).toBeLessThanOrEqual(box.y + box.height);
-    if (both) expect(called.y + called.height, 'one under the other').toBeLessThanOrEqual(words.y + 0.5);
+    expect(called.y + called.height, 'one under the other').toBeLessThanOrEqual(words.y + 0.5);
     await expect(win.getByRole('tooltip')).toHaveCount(0);
     await win.mouse.move(400, 500);
     await expect(now).toHaveCount(0);

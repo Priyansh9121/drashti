@@ -151,8 +151,9 @@ test('Esc gives the keyboard back to the opener with its ring but no tooltip, af
       quietly,
     );
 
-    // The tool rail's arrows: the tool they reach says by its name what goes on there (alpha.31; no tip lies over LIVE
-    // beside it). A message is up on the stage, the second tool's.
+    // The tool rail's arrows: the tool they reach says under its name what goes on there, in a window with room for both
+    // (alpha.31; no tip lies over LIVE beside it). A message is up on the stage, the second tool's.
+    await sizeOperatorWindow(app, win, { width: 1440, height: 900 });
     await dispatch(win, { type: 'setStageMessage', text: 'Placeholder wait' });
     const rail = win.getByRole('toolbar', { name: 'Tools' });
     await expect(rail).toBeVisible();

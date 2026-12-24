@@ -430,7 +430,7 @@ function PlacedToolRail({
     const tool = TOOL_BY_ID[id];
     const status = byTool.get(id);
     const active = selected === id;
-    // Its name never gives way to say that nothing goes on.
+    // Only what goes on is said, never that nothing does.
     const says = told === id && status !== undefined;
     const privatePart = status?.private ? { [REPORT_PRIVATE_ATTR]: '' } : {};
     const statusId = `${bodyId(id)}-status`;
