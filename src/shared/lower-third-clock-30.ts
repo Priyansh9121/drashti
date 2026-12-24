@@ -1056,7 +1056,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
     movements: ['in', 'next', 'out'],
     inMs: 1700,
     nextMs: 900,
-    outMs: 720,
+    outMs: 700,
     parts: 1,
   },
   {
@@ -1080,7 +1080,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
     movements: ['in', 'next', 'out'],
     inMs: 1800,
     nextMs: 900,
-    outMs: 720,
+    outMs: 700,
     parts: 1,
   },
   {
@@ -1104,7 +1104,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
     movements: ['in', 'next', 'out'],
     inMs: 1800,
     nextMs: 900,
-    outMs: 720,
+    outMs: 700,
     parts: 1,
   },
   {

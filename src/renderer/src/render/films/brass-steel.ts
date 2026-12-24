@@ -1,4 +1,14 @@
-import { easeIn, easeInOut, easeOut, mix, part, smooth, type Film, type FilmFrame } from './film';
+import {
+  easeIn,
+  easeInOut,
+  easeOut,
+  mix,
+  part,
+  smooth,
+  type Film,
+  type FilmColours,
+  type FilmFrame,
+} from './film';
 import { shaderFilm } from './shader-film';
 
 /*
@@ -7,8 +17,7 @@ import { shaderFilm } from './shader-film';
  * on, the halves part and are drawn in, and the post goes down.
  */
 
-const LEAD = 136;
-const SETTLE = 5200;
+const LEAD = 152;
 /** A part that is driven home: fast, then a hard, exact stop. */
 const drive = (t: number) => easeInOut(t) * 0.35 + easeOut(t, 2.6) * 0.65;
 
@@ -44,7 +53,6 @@ const GLSL = `
 uniform vec4 uSlide;   // upper half, lower half, how far apart, the post's height (0 to 1)
 uniform vec4 uTurn;    // the lock, its ring, the pins, the light as it shuts
 uniform float uCut;    // how deep the words are cut
-uniform vec2 uLamp;    // the lamp that passes over the resting steel: where, how strong
 const float R = 9.0;
 
 // Light on brushed metal: long across the brushing, broken by its grain.
@@ -55,7 +63,6 @@ float brushed(float across, float lamp, float grain) {
 vec3 steel(vec2 p, float d, float high) {
   float grain = noise(vec2(p.x * 0.0009, p.y * 0.085)).x - 0.5 + (noise(vec2(p.x * 0.004, p.y * 0.21)).y - 0.5) * 0.7;
   float shine = 0.52 + brushed(p.x - p.y * 0.5, -uHalf.x * 0.30, grain) * 0.95 + brushed(p.x - p.y * 0.5, uHalf.x * 0.86, grain) * 0.5;
-  shine += uLamp.y * brushed(p.x - p.y * 0.5, uLamp.x, grain) * 0.8;
   vec3 c = uGround * shine * (1.0 + grain * 0.42) * (0.86 + 0.24 * high);
   // Its chamfer: bright above, dark below.
   float edge = smoothstep(3.2, 1.0, -d);
@@ -84,6 +91,8 @@ vec4 film(vec2 p) {
   float da = half_(a, 1.0), db = half_(b, 0.0);
   float there = step(0.02, uSlide.w);
   float shade = 0.44 * max(drop(half_(a + vec2(-6.0, 13.0), 1.0), 26.0), drop(half_(b + vec2(-6.0, 13.0), 0.0), 26.0)) * there;
+  // To the left only as the short end comes out.
+  shade *= mix(smoothstep(-34.0, 8.0, right), 1.0, smoothstep(72.0, 0.0, max(-uSlide.x, -uSlide.y)));
   c = vec4(0.0, 0.0, 0.0, shade);
   float high = smoothstep(-uHalf.y, uHalf.y, p.y);
   float cb = inside(db) * there;
@@ -111,7 +120,7 @@ vec4 film(vec2 p) {
   vec2 half2 = vec2(20.0, (uHalf.y + 11.0) * uSlide.w);
   vec2 q = p - vec2(postX, -(uHalf.y + 11.0) * (1.0 - uSlide.w));
   float d = box(q, half2, 4.0);
-  c = over(c * (1.0 - 0.42 * drop(box(q + vec2(-5.0, 6.0), half2, 4.0), 11.0) * step(0.02, uSlide.w)), vec4(0.0));
+  c.rgb *= 1.0 - 0.5 * drop(box(q + vec2(-5.0, 6.0), half2, 4.0), 11.0) * step(0.02, uSlide.w);
   if (uSlide.w > 0.02) {
     float grain = noise(vec2(q.x * 0.11, q.y * 0.0012)).x - 0.5;
     float round_ = q.x / 20.0;
@@ -160,6 +169,8 @@ vec4 film(vec2 p) {
 }
 `;
 
+const inks = ({ ink }: FilmColours) => [ink];
+
 export const brassSteel: Film = {
   font: 'Montserrat',
   type: [
@@ -167,12 +178,11 @@ export const brassSteel: Film = {
     [28, 700, 0.015],
     [25, 700, 0.015],
   ],
-  pad: [27, 64, 29, 16],
+  pad: [27, 64, 29, 0],
   lead: LEAD,
   bleed: [40, 50, 110, 50],
   colours: { ground: '#3a3f48', ink: '#fbedcb', light: '#dfae52' },
-  settleMs: SETTLE,
-  line: ({ ink }) => ({ color: ink }),
+  line: (colours, line) => ({ color: inks(colours)[line] ?? inks(colours).at(-1) }),
   words({ phase, ms }, line) {
     if (phase === 'rest') return { opacity: 1 };
     if (phase === 'in') {
@@ -187,15 +197,17 @@ export const brassSteel: Film = {
     boxShadow:
       'inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 calc(var(--film) * 12) calc(var(--film) * 26) rgba(0, 0, 0, 0.42)',
   }),
-  make: shaderFilm(GLSL, (f) => {
-    const m = moment(f);
-    const breath = f.phase === 'rest' ? part(f.ms, 500, SETTLE) : f.phase === 'in' ? 0 : 1;
-    return {
-      uSlide: [m.top, m.low, m.part, m.post],
-      uTurn: [m.lock, m.ring, m.pins, m.home],
-      uCut:
-        f.phase === 'rest' ? 1 : f.phase === 'in' ? smooth(part(f.ms, 1330, 1640)) : 1 - part(f.ms, 0, 110),
-      uLamp: [mix(-f.box.w * 0.8, f.box.w * 0.8, smooth(breath)), Math.sin(Math.PI * breath)],
-    };
-  }),
+  make: shaderFilm(
+    GLSL,
+    (f) => {
+      const m = moment(f);
+      return {
+        uSlide: [m.top, m.low, m.part, m.post],
+        uTurn: [m.lock, m.ring, m.pins, m.home],
+        uCut:
+          f.phase === 'rest' ? 1 : f.phase === 'in' ? smooth(part(f.ms, 1330, 1640)) : 1 - part(f.ms, 0, 110),
+      };
+    },
+    inks,
+  ),
 };

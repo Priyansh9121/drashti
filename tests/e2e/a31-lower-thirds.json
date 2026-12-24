@@ -969,7 +969,7 @@
     "movements": ["in", "next", "out"],
     "inMs": 1700,
     "nextMs": 900,
-    "outMs": 720,
+    "outMs": 700,
     "parts": 1
   },
   {
@@ -991,7 +991,7 @@
     "movements": ["in", "next", "out"],
     "inMs": 1800,
     "nextMs": 900,
-    "outMs": 720,
+    "outMs": 700,
     "parts": 1
   },
   {
@@ -1013,7 +1013,7 @@
     "movements": ["in", "next", "out"],
     "inMs": 1800,
     "nextMs": 900,
-    "outMs": 720,
+    "outMs": 700,
     "parts": 1
   },
   {

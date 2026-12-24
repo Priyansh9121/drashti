@@ -42,7 +42,7 @@ export interface FilmWords {
 
 export interface FilmFrame {
   phase: FilmPhase;
-  /** Milliseconds into it; at rest, since it had come in. */
+  /** Milliseconds into it; at rest always 0: nothing moves while the words are read. */
   ms: number;
   inMs: number;
   outMs: number;
@@ -54,6 +54,8 @@ export interface FilmFrame {
   /** How solid the plate is (the look's own setting). */
   opacity: number;
   words: FilmWords;
+  /** Whether a logo stands beside the words: in a design's lead, where it has one. */
+  logo: boolean;
   /** How much of the words' own relief is there: 1, but for a change of name, where it goes and comes with them. */
   said: number;
 }
@@ -99,11 +101,9 @@ export interface Film {
   pad: readonly [number, number, number, number];
   /** Room before the words for something of its own beside them; a logo stands in it. */
   lead?: number;
-  /** Room round the plate its coming and going need: top, right, bottom, left. */
+  /** Room round the plate its coming and going need: top, right, bottom, left (never past the picture's own sides). */
   bleed: readonly [number, number, number, number];
   colours: FilmColours;
-  /** How long its one breath of light lasts once it has come; after it nothing moves. */
-  settleMs: number;
   /** A line's own look on its plate. */
   line(colours: FilmColours, line: number): CSSProperties;
   words(frame: FilmFrame, line: number): WordPose;
@@ -127,3 +127,15 @@ export function linear(hex: string): [number, number, number] {
   const one = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
   return [one(((n >> 16) & 255) / 255), one(((n >> 8) & 255) / 255), one((n & 255) / 255)];
 }
+
+/** Two "#rrggbb" mixed as the screen mixes them: `t` of the second. */
+export function blend(a: string, b: string, t: number): string {
+  const [from, to] = [a, b].map((hex) => Number.parseInt(hex.slice(1, 7), 16)) as [number, number];
+  const one = (shift: number) => Math.round(mix((from >> shift) & 255, (to >> shift) & 255, t)) << shift;
+  return `#${(one(16) | one(8) | one(0)).toString(16).padStart(6, '0')}`;
+}
+
+export const luminance = (hex: string): number => {
+  const [r, g, b] = linear(hex);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
