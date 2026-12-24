@@ -349,9 +349,11 @@ function asRead(letters: readonly Letter[]): Letter[] {
     }
     const [, r, sign] = (!letter.said && R_ABOVE.exec(letter.text)) || [];
     if (r) {
+      // No syllable has more parts than twelve.
+      const first = Math.max(0, read.length - 12);
       let at = read.length - 1;
-      while (at > 0 && SIGN.test(read[at]?.text ?? '')) at -= 1;
-      while (at > 0 && JOINS.test(read[at - 1]?.text ?? '')) at -= 1;
+      while (at > first && SIGN.test(read[at]?.text ?? '')) at -= 1;
+      while (at > first && JOINS.test(read[at - 1]?.text ?? '')) at -= 1;
       const base = read[at];
       const { start = letter.start } = base ?? {};
       const bare = letter.bare || !base || !INDIAN.test(base.text);

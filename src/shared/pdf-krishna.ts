@@ -18,8 +18,8 @@ const SHAPES = new Map(
     .map((shape) => shape.split('=') as [string, string]),
 );
 
-/** More than any letter has: a file that is made to hold up the reading ends there. */
-const MOST_NUMBERS = 20_000;
+/** More than the letters of a font have: a file that is made to hold up the reading ends there. */
+const MOST_NUMBERS = 1_000_000;
 
 /**
  * What each letter of a TrueType font is, by its outline: the letters it is read as, or nothing where it is not known. A
@@ -99,9 +99,10 @@ export function krishnaReader(
       }
   };
   const known = new Map<string, string | undefined>();
+  let numbers = 0;
   return (letter) => {
     if (known.has(letter)) return known.get(letter);
-    let [name, numbers] = [0x811c9dc5, 0];
+    let name = 0x811c9dc5;
     try {
       outline(shapeOf(letter), (number) => {
         if ((numbers += 1) > MOST_NUMBERS) throw new Error('too many');

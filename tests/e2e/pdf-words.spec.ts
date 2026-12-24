@@ -5,40 +5,36 @@ import { inspectPdf, occurrences } from './pdf-export-oracle';
 import { openGeneratedPdf, savePdfCopy, usePdfTools } from './pdf-tools-fixtures';
 
 // Generated placeholder words only. First run after alpha.21 is published.
-test('PDF lines share one paragraph box and edited words wrap inside its width', async () => {
+test('each printed line of a paragraph is a line of its own, and one made longer than the page has room for stays on it', async () => {
+  const lines = ['Placeholder paragraph first line', 'Placeholder paragraph next line', 'Last words'];
   const s = await openGeneratedPdf([
-    {
-      width: 480,
-      height: 320,
-      marker: 'Placeholder footer',
-      paragraphLines: ['Placeholder paragraph first line', 'Placeholder paragraph next line', 'Last words'],
-    },
+    { width: 480, height: 320, marker: 'Placeholder footer', paragraphLines: lines },
   ]);
   try {
-    const paragraph = s.editor
-      .getByTestId('editor-slide')
-      .locator('[data-element]')
-      .filter({ hasText: 'Placeholder paragraph first line Placeholder paragraph next line Last words' });
-    await expect(paragraph).toHaveCount(1);
-    await paragraph.dblclick();
+    const slide = s.editor.getByTestId('editor-slide');
+    const line = (words: string) => slide.locator('[data-element]').filter({ hasText: words });
+    for (const words of lines) await expect(line(words)).toHaveCount(1);
+    await line('first line').dblclick();
     const typing = s.editor.getByTestId('text-editing');
     await expect(typing).toBeFocused();
     await typing.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
     const revised =
-      'Placeholder changed paragraph with enough extra words to wrap across several lines inside the original paragraph width.';
+      'Placeholder changed paragraph with enough extra words to reach past the right edge of the original page.';
     await s.ed.keyboard.insertText(revised);
-    await expect(typing).toHaveText(revised);
-    const layout = await typing.evaluate((el) => {
+    await typing.press('Escape');
+    await expect(line(revised)).toHaveCount(1);
+    const drawn = await line(revised).evaluate((el) => {
       const range = document.createRange();
       range.selectNodeContents(el);
-      const rects = [...range.getClientRects()];
+      const rects = [...range.getClientRects()].filter((rect) => rect.width > 1);
+      const page = el.closest('[data-testid="editor-slide"]')?.getBoundingClientRect().right ?? 0;
       return {
-        lines: new Set(rects.map((rect) => Math.round(rect.top))).size,
-        inside: rects.every((rect) => rect.right <= el.getBoundingClientRect().right + 1),
+        tops: new Set(rects.map((rect) => Math.round(rect.top))).size,
+        inside: rects.every((r) => r.right <= page),
       };
     });
-    expect(layout.lines).toBeGreaterThan(1);
-    expect(layout.inside).toBe(true);
+    expect(drawn).toEqual({ tops: 1, inside: true });
+    for (const words of lines.slice(1)) await expect(line(words)).toHaveCount(1);
     s.unchanged();
   } finally {
     await s.app.close();
