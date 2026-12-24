@@ -72,6 +72,18 @@ describe('MediaStore', () => {
     finish({ ok: false, message: 'Could not prepare the display copy.' });
     expect(await staged).toMatchObject({ ok: false, issue: { code: 'picture-display' } });
     expect(t.db.prepare('SELECT COUNT(*) AS n FROM media').get()).toEqual({ n: 0 });
+    // Nor does its copy stay on the drive, where no row would ever name it.
+    expect(storedFiles(t.mediaDir)).toEqual([]);
+
+    // One that is in the library keeps its file, whatever its screen copy says.
+    await new MediaStore(t.db, { dir: t.mediaDir }).importFile(path, { kind: 'media', path });
+    const kept = storedFiles(t.mediaDir);
+    expect(kept).toHaveLength(1);
+    const again = store.stage(path);
+    await vi.waitFor(() => expect(prepareDisplay).toHaveBeenCalledTimes(2));
+    finish({ ok: false, message: 'Could not prepare the display copy.' });
+    expect(await again).toMatchObject({ ok: false });
+    expect(storedFiles(t.mediaDir)).toEqual(kept);
   });
 
   it('asks for a screen copy only of a picture that plays as it is: a HEIC FFmpeg did not read is imported as before, to be converted (wave-1 full run, convert.spec.ts:36)', async () => {

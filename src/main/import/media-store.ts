@@ -666,7 +666,10 @@ export class MediaStore {
           ok: false as const,
           message: 'The picture could not be prepared. Try importing it again.',
         }));
-      if (!prepared.ok)
+      if (!prepared.ok) {
+        // Copied just now, by this stage: with no row to name it, it would stay on this computer's drive for good.
+        if (publication && !this.bySha(hashed.sha256))
+          await rm(target, { force: true }).catch(() => undefined);
         return {
           ok: false,
           issue: {
@@ -676,6 +679,7 @@ export class MediaStore {
             fix: { kind: 'import-again', sourcePath: path },
           },
         };
+      }
     }
     if (picture) return this.stageResult({ kind, name, rel, ...hashed, ...picture }, publication);
     const probe = await probeMedia(target);
