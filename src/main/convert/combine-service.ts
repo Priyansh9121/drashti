@@ -8,6 +8,7 @@ import {
   type CombineJob,
   type CombineResult,
 } from '../../shared/video-copies';
+import { log } from '../log';
 import type { DetailsRow } from '../media/media-details';
 import {
   combinedName,
@@ -266,7 +267,16 @@ export class CombineVideos {
       if (at >= 0) this.entries.splice(at, 1);
     }
     this.entries.push(entry);
-    void this.run(entry, choice, known.lengthMs);
+    // Whatever breaks on its way ends that combine, in plain words and in the log: it never stands waiting for good.
+    void this.run(entry, choice, known.lengthMs).catch((error: unknown) => {
+      log.warn('Combine videos: one could not be made', error);
+      const { job } = entry;
+      if (entry.conversionId) this.deps.conversions.cancelFile(entry.conversionId);
+      if (job.state !== 'waiting' && job.state !== 'preparing') return;
+      job.state = 'failed';
+      job.note = null;
+      job.message = 'Something went wrong in Drashti, so the videos were not combined. Try Combine again.';
+    });
     // Only asked for as yet, and what it waits for, if anything; media.combineList() says how it goes from now on.
     return { ok: true, job: { ...this.told(entry), state: 'waiting' } };
   }

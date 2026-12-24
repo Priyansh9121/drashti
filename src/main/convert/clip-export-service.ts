@@ -8,6 +8,7 @@ import {
   type ClipExportResult,
 } from '../../shared/video-copies';
 import { safeName } from '../links/names';
+import { log } from '../log';
 import { JOINED_PARTS_ORIGINAL, clipPartsLength } from '../../shared/clip-parts';
 import { clipExportArgs } from './clip-export-plan';
 import { frameFacts } from './combine-plan';
@@ -234,7 +235,7 @@ export class ClipExports {
         message: 'Drashti could not keep this export request. Check free disk space, then try again.',
       };
     }
-    void this.run(entry);
+    this.run(entry);
     return { ok: true, job: { ...entry.job } };
   }
   private add(
@@ -306,12 +307,25 @@ export class ClipExports {
           : 'The video changed while Drashti was closed. Open Export and choose the clip again.';
         continue;
       }
-      void this.run(this.add(saved.request, resolved.source, saved.destination, saved.made ?? null));
+      this.run(this.add(saved.request, resolved.source, saved.destination, saved.made ?? null));
     }
     void this.removeLeft(earlier);
     this.keep();
   }
-  private async run(entry: ExportEntry): Promise<void> {
+  /** Whatever breaks on its way ends that export, in plain words and in the log: it never stands waiting for good. */
+  private run(entry: ExportEntry): void {
+    void this.make(entry).catch((error: unknown) => {
+      log.warn('Export clip: one could not be made', error);
+      const { job } = entry;
+      if (entry.conversionId) this.deps.conversions.cancelFile(entry.conversionId);
+      if (job.state !== 'waiting' && job.state !== 'preparing') return;
+      job.state = 'failed';
+      job.note = null;
+      job.message = 'Something went wrong in Drashti, so the clip was not made. Open Export and try again.';
+      this.keep();
+    });
+  }
+  private async make(entry: ExportEntry): Promise<void> {
     const { source, request, job } = entry;
     // Kept from before a quit or a crash: what its copy into Media left (never listed) goes before it exports again.
     if (entry.made !== null) {

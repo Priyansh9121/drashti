@@ -3,6 +3,7 @@ import { initialEngineState, nothingUp, type EngineState, type SlideLayer } from
 import { saveWaitsFor } from '../../shared/save-waits';
 import { existsSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { log } from '../log';
 import { sha256File } from '../import/media-store';
 import {
   combineRequestSchema,
@@ -1089,3 +1090,20 @@ describe('Combine videos… from the open playlist (combine27, the owner’s O30
     expect(fixture.media.about(job.mediaId ?? '')).toMatchObject({ deleted: false });
   }, 30_000);
 });
+
+it('ends one that breaks on its way in plain words and in the log, and lets the next one go (alpha.31)', async () => {
+  await setUp();
+  const warn = vi.spyOn(log, 'warn').mockReturnValue(undefined);
+  cleanup.push(() => warn.mockRestore());
+  const broke = new Error('Placeholder: it broke');
+  vi.spyOn(fixture.conversions, 'saveCopy').mockImplementationOnce(() => {
+    throw broke;
+  });
+  const { id } = await started(ask(['source', 'second']));
+  expect(await ended(id, 'failed')).toMatchObject({
+    message: 'Something went wrong in Drashti, so the videos were not combined. Try Combine again.',
+    note: null,
+  });
+  expect(warn).toHaveBeenCalledWith('Combine videos: one could not be made', broke);
+  await settled((await started(ask(['source', 'second']))).id);
+}, 30_000);

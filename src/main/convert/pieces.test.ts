@@ -115,11 +115,11 @@ describe('makePieces', () => {
     const { now, runs, live, job } = bench();
     const large = { large: true };
     const made = makePieces(
-      [piece('a', large), piece('b', large), piece('c'), piece('d'), piece('copy', { oneThread: true })],
+      [piece('c'), piece('d'), piece('a', large), piece('b', large), piece('copy', { oneThread: true })],
       job,
     );
     await seen();
-    // What needs little goes beside it.
+    // What needs little goes beside it; the others wait for it, wherever in the film it stands.
     expect([...live].map((run) => run.name)).toEqual(['copy', 'a']);
     runs[1]?.end();
     await seen();

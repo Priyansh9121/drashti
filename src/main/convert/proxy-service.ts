@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import type { VideoProxy, VideoProxyResult } from '../../shared/video-copies';
+import { log } from '../log';
 import type { DetailsRow } from '../media/media-details';
 import type { ConvertService } from './convert-service';
 import { DECODE_PROFILE_NAMES, type DecodeProfile } from './decode-hardware';
@@ -401,8 +402,8 @@ export class ProxyService {
       this.keep();
     if (this.working || !this.deps.idle() || !this.active()) return;
     this.working = true;
+    let found: ProxyEntry | undefined;
     try {
-      let found: ProxyEntry | undefined;
       for (const e of this.entries.values()) {
         const scope = this.scope(e);
         if (scope === 'out') continue;
@@ -546,13 +547,13 @@ export class ProxyService {
       } finally {
         rmSync(result.copy, { force: true });
       }
-    } catch {
-      const entry = [...this.entries.values()].find((e) => e.job !== null);
-      if (entry) {
-        entry.job = null;
-        entry.snapshot.state = 'failed';
-        entry.snapshot.note = null;
-        entry.snapshot.message =
+    } catch (error) {
+      log.warn('A lighter copy could not be kept', error);
+      if (found) {
+        found.job = null;
+        found.snapshot.state = 'failed';
+        found.snapshot.note = null;
+        found.snapshot.message =
           'Drashti could not keep this lighter copy. Check its file and free space, then Retry.';
         this.keep();
       }

@@ -247,8 +247,10 @@ export async function makePieces<P extends Piece>(
       let encoding = encodes.filter((one) => one.going).length;
       const may = Math.min(atOnce, Math.max(1, encoding + (room.more ?? Infinity)));
       let chipFree = room.encoder !== SOFTWARE && going.every(({ encoder }) => encoder === SOFTWARE);
-      // Those that need one thread first, so none waits behind an encode that took all there was.
-      for (const one of waiting.sort((a, b) => Number(b.piece.oneThread) - Number(a.piece.oneThread))) {
+      // Those that need one thread first, so none waits behind an encode that took all there was; then the large ones, so
+      // the others go one at a time no longer than they must.
+      const first = ({ piece }: Slot<P>) => (piece.oneThread ? 2 : Number(piece.large === true));
+      for (const one of waiting.sort((a, b) => first(b) - first(a))) {
         const threads = Math.min(one.piece.oneThread ? 1 : most, room.threads - used);
         if (threads < Math.min(2, most) && !(one.piece.oneThread && threads === 1)) continue;
         if (!one.piece.oneThread && ++encoding > may) continue;

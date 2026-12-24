@@ -241,7 +241,7 @@ interface Running {
 export interface FitOptions {
   maxHeight: number;
   /** How far it has got (0 to 1), when it can be told. */
-  progress?(fraction: number | null): void;
+  progress?(fraction: number): void;
   /** Why it waits, or null when it goes on. */
   waiting?(note: string | null): void;
 }
@@ -321,7 +321,7 @@ export interface CopyOptions {
   /** Bounded artifacts reserve their actual upper bound, rather than a whole source-sized video. */
   estimatedBytes?: number;
   kind?: 'analysis' | 'proxy' | 'clip';
-  progress?(fraction: number | null): void;
+  progress?(fraction: number): void;
   waiting?(note: string | null): void;
 }
 
@@ -1268,7 +1268,26 @@ export class ConvertService {
     }
     if (ready < 0) return;
     const [job] = this.files.splice(ready, 1);
-    if (job) void this.runFile(job);
+    if (job)
+      void this.runFile(job).catch((error: unknown) => {
+        this.broke(job, error);
+      });
+  }
+
+  /** Whatever breaks as a file is prepared ends that one, in plain words and in the log: the next goes on. */
+  private broke(job: FileJob, error: unknown): void {
+    this.deps.log('warn', `A file could not be prepared: ${String(error)}`);
+    const running = this.runningFile;
+    if (running?.job === job) {
+      endAll(running);
+      removeQuietly(running.tmp);
+      this.runningFile = null;
+    }
+    job.resolve({
+      ok: false,
+      message: 'Drashti could not prepare this file. Check it and the choices, then try again.',
+    });
+    this.watch();
   }
 
   /** Reserve the estimated output size, with 50% headroom for a part with a higher bitrate. */
@@ -1710,57 +1729,40 @@ export class ConvertService {
         return;
       }
       const { info } = probe;
-      try {
-        const issue = job.copy.inspect(info, { words: probe.words, packets: probe.packets, more });
-        if (issue === false) {
-          done({ ok: true, copy: null });
-          return;
-        }
-        if (typeof issue === 'string') {
-          done({ ok: false, message: issue });
-          return;
-        }
-        // Combine videos… (alpha.22): its length as planned once every file was read (all of them together).
-        if (job.copy.alsoRead && job.copy.lengthMs > (lengthMs ?? 0)) {
-          lengthMs = job.copy.lengthMs;
-          running.limitMs = this.workMs(lengthMs);
-        }
-        if (!lengthMs && info.durationMs) {
-          lengthMs = info.durationMs;
-          running.limitMs = this.workMs(lengthMs);
-        }
-      } catch {
-        done({
-          ok: false,
-          message: 'This video cannot be prepared with these choices. Check its information, then try again.',
-        });
+      const issue = job.copy.inspect(info, { words: probe.words, packets: probe.packets, more });
+      if (issue === false) {
+        done({ ok: true, copy: null });
         return;
       }
+      if (typeof issue === 'string') {
+        done({ ok: false, message: issue });
+        return;
+      }
+      // Combine videos… (alpha.22): its length as planned once every file was read (all of them together).
+      if (job.copy.alsoRead && job.copy.lengthMs > (lengthMs ?? 0)) {
+        lengthMs = job.copy.lengthMs;
+        running.limitMs = this.workMs(lengthMs);
+      }
+      if (!lengthMs && info.durationMs) {
+        lengthMs = info.durationMs;
+        running.limitMs = this.workMs(lengthMs);
+      }
     }
-    let end: FfmpegEnd & { message?: string };
-    try {
-      const args = () =>
-        job.copy
-          ? job.copy.args(tmp)
-          : convertArgs('mp4', job.source, tmp, job.info, { maxHeight: job.options.maxHeight });
-      const whole = () =>
-        this.wholeFor(
-          ...([running, ffmpeg, args] as const),
-          (ms) => {
-            if (lengthMs) job.options.progress?.(Math.max(0, Math.min(1, ms / lengthMs)));
-          },
-          job.copy?.stdout?.bind(job.copy),
-        );
-      end = job.copy?.pieces
-        ? await this.piecesFor(running, ffmpeg, job.copy, job.copy.pieces, whole)
-        : await whole();
-    } catch {
-      done({
-        ok: false,
-        message: 'Drashti could not prepare these choices. Check the video, then try again.',
-      });
-      return;
-    }
+    const args = () =>
+      job.copy
+        ? job.copy.args(tmp)
+        : convertArgs('mp4', job.source, tmp, job.info, { maxHeight: job.options.maxHeight });
+    const whole = () =>
+      this.wholeFor(
+        ...([running, ffmpeg, args] as const),
+        (ms) => {
+          if (lengthMs) job.options.progress?.(Math.max(0, Math.min(1, ms / lengthMs)));
+        },
+        job.copy?.stdout?.bind(job.copy),
+      );
+    const end: FfmpegEnd & { message?: string } = job.copy?.pieces
+      ? await this.piecesFor(running, ffmpeg, job.copy, job.copy.pieces, whole)
+      : await whole();
     const { code, said, priorityFailed, outputFailed } = end;
     const stop = this.pauseForActivity(running, job.waitForShow);
     if (code !== 0 || stop || priorityFailed || outputFailed) {
