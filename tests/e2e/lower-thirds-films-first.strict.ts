@@ -21,13 +21,16 @@ import { testFfmpeg } from './stream-helpers';
  * The first showing of each lower third with a story of its own (render/films/), on a computer that never drew one, with
  * a full HD video playing under it in the hall and on the stream: no frame late because of it. Beside them two of the
  * Max designs before them. Needs a graphics chip, and a Mac with little else to do; it says its times.
- *   A31_ONLY=LG-02,MX-01   only these
+ *   A31_ONLY=LG-02,MX      only these, or all whose names begin so
+ *   A31_ONCE=1             each shown once
  *   A31_CPU=4              the hall's and the stream's page slowed so many times
  */
 const LATE_MS = 34;
 const only = process.env['A31_ONLY']?.split(',');
 const slower = Number(process.env['A31_CPU'] ?? 1);
-const wanted = designs.filter((d) => (only ? only.includes(d.id) : /^(?:LG|CL|MX-0[12])/u.test(d.id)));
+const wanted = designs.filter((d) =>
+  only ? only.some((id) => d.id.startsWith(id)) : /^(?:LG|CL|MX-0[12])/u.test(d.id),
+);
 
 type Watching = typeof globalThis & { frames?: number[] };
 
@@ -67,7 +70,7 @@ const since = (page: Page) =>
   }, LATE_MS);
 
 test('the first showing of each holds no frame of the hall or the stream', async () => {
-  test.setTimeout(420_000);
+  test.setTimeout(180_000 + wanted.length * 25_000);
   const dir = mkdtempSync(join(tmpdir(), 'drashti-lt-first-'));
   const { app } = await launchApp({
     DRASHTI_WINDOWED_OUTPUTS: '1',
@@ -118,7 +121,7 @@ test('the first showing of each holds no frame of the hall or the stream', async
       `the video alone: ${JSON.stringify({ hall: await since(hall), stream: await since(stream) })}`,
     );
     for (const d of wanted)
-      for (const time of ['first', 'second']) {
+      for (const time of process.env['A31_ONCE'] ? ['first'] : ['first', 'second']) {
         const shown = await dispatch(win, {
           type: 'showLowerThird',
           lowerThird: {
