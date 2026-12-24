@@ -74,7 +74,7 @@ const KINDS = [
   'kept picture laid:s,s~ put:s~',
   'kept line4 corner:o half:s rect:m',
   'kept off4 half:s',
-  'kept turn4 arc:+ half:o,o~',
+  'kept turn4 arc:+,o,o~ half:o,o~',
   // The operator's other windows, as each first opens.
   'fresh picture laid:l put:l',
   'fresh off4 rect:o',
