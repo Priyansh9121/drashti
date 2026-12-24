@@ -335,6 +335,7 @@ export function bindTransitionShader(
     if (images) again();
   };
   if (factory) return binding;
+  const gone = () => disposed;
   if (!nativeMoment) {
     if (!threeBackendsNow()) loadThreeBackends().then(drawLast, () => failure());
   } else if (!made)
@@ -343,7 +344,7 @@ export function bindTransitionShader(
         if (disposed) return;
         letGo = letGoUniverses;
         const here = await holdUniverses();
-        if (disposed) return;
+        if (gone()) return;
         if (!here) {
           failure();
           return;

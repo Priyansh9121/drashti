@@ -220,7 +220,7 @@ class Engine {
         after: UNMOVED,
         drag: NO_DRAG,
       } as const;
-      this.draw(96, 54, { from: place, to: place, through, glass: null, dim: 1, grain: 0 });
+      this.draw(96, 54, { from: place, to: place, through, glass: null, dim: 1, grain: 0, calm: 0 });
       await turn();
     }
     if (this.lost) throw new Error('the graphics chip was taken away');

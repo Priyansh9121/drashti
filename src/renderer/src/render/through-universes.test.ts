@@ -105,7 +105,7 @@ describe('Through the universes', () => {
   it('holds great brightness back for as long as worlds go by, and leaves the old slide its own light', () => {
     for (const f of frames(USUAL)) {
       if (!f.view) continue;
-      if (f.view.through && f.view.through.open > 0) expect(f.view.calm).toBeGreaterThan(2);
+      if ((f.view.through?.open ?? 0) > 0) expect(f.view.calm).toBeGreaterThan(2);
       if (f.view.from.sheet && f.sharp > 0) expect(f.view.calm).toBe(0);
     }
   });

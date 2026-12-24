@@ -44,7 +44,7 @@ const overThree = (results: Results, only: (kind: string) => boolean = () => tru
   );
 
 test('each change that plays because it was chosen is within the flash limits, once each', async () => {
-  const kinds = chosen([...WORD_MOVES31, 'universes'], (k) => k);
+  const kinds = chosen<TransitionKind>([...WORD_MOVES31, 'universes'], (k) => k);
   test.setTimeout(120_000 + kinds.length * 8_000);
   const results: Results = {};
   try {
@@ -57,7 +57,7 @@ test('each change that plays because it was chosen is within the flash limits, o
 });
 
 test('Next pressed four times in a second: a chosen change flashes no more than three times', async () => {
-  const kinds = chosen([...WORD_MOVES31, ...FLASH_FADES31, 'universes'], (k) => k);
+  const kinds = chosen<TransitionKind>([...WORD_MOVES31, ...FLASH_FADES31, 'universes'], (k) => k);
   test.setTimeout(120_000 + kinds.length * 8_000);
   const results: Results = {};
   try {
