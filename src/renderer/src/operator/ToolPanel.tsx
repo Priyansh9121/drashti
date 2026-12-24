@@ -125,21 +125,20 @@ function openOut(panel: HTMLElement, column: Box31 | null): void {
   const from = column
     ? { transform: from31(column, panel.getBoundingClientRect()), opacity: 1 }
     : { transform: 'translateX(24px)', opacity: 0 };
-  const pane = panel.querySelector('.tool-panel-pane');
-  if (pane) play31(pane, [from, { transform: 'none', opacity: 1 }], GROW);
-  panel.querySelectorAll('.tool-panel-find, .tool-panel-row, h3').forEach((row, i) => {
-    const { after, from: right } = i === 0 ? SEARCH : ROWS;
+  // Every place is read before the first movement begins: one read after it would lay the window out again.
+  const rows = [...panel.querySelectorAll('.tool-panel-find, .tool-panel-row, h3')].map((row) => {
     const sign = row.querySelector('[data-tool-icon]');
     const was = document
       .querySelector(`[${UNDER}] [data-tool-icon='${sign?.getAttribute('data-tool-icon') ?? ''}']`)
       ?.getBoundingClientRect();
-    if (sign && was)
-      play31(
-        sign,
-        [{ transform: fromPlace(was, sign.getBoundingClientRect()) }, { transform: 'none' }],
-        GROW,
-      );
-    const comes = was
+    return { row, sign, came: sign && was ? fromPlace(was, sign.getBoundingClientRect()) : null };
+  });
+  const pane = panel.querySelector('.tool-panel-pane');
+  if (pane) play31(pane, [from, { transform: 'none', opacity: 1 }], GROW);
+  rows.forEach(({ row, sign, came }, i) => {
+    const { after, from: right } = i === 0 ? SEARCH : ROWS;
+    if (sign && came) play31(sign, [{ transform: came }, { transform: 'none' }], GROW);
+    const comes = came
       ? row.querySelectorAll('.tool-panel-name, .tool-panel-now, .tool-panel-open ~ *')
       : [row];
     comes.forEach((part) => {
@@ -181,6 +180,10 @@ export function ToolPanel({
   );
   const first = groups[0]?.tools[0];
 
+  // A cue waits, a warning comes, music starts: the panel gives way to it. Before the opening, which lays it itself.
+  useLayoutEffect(() => {
+    layAgain.current();
+  }, [state]);
   useLayoutEffect(() => {
     const node = panel.current;
     if (!node) return;
@@ -202,10 +205,6 @@ export function ToolPanel({
       leaveTransient(node, 'pop');
     };
   }, []);
-  // A cue waits, a warning comes, music starts: the panel gives way to it.
-  useLayoutEffect(() => {
-    layAgain.current();
-  }, [state]);
   useEffect(() => {
     const outside = (event: PointerEvent) => {
       if (event.target instanceof Element && !event.target.closest(`${KEY}, #all-tools`)) foldToolPanel();
