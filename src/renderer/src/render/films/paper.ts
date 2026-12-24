@@ -332,6 +332,9 @@ function cranePoints(
   });
 }
 
+/** How many panels a sheet so wide is folded into. */
+const columnsOf = (wide: number): number => Math.max(4, Math.min(MOST, Math.round(wide / 178)));
+
 class Paper implements FilmDrawing {
   private readonly solid: Solid;
   private readonly sheet: Program;
@@ -372,6 +375,14 @@ class Paper implements FilmDrawing {
     this.bird = new Mesh(gl).data(0, [3, 2], new Float32Array(corners));
   }
 
+  ready(frame: FilmFrame, view: FilmPlace): boolean {
+    return this.solid.ready(placeOf(frame, view), [
+      [this.shade, this.square],
+      [this.sheet, this.mesh(columnsOf(frame.box.w))],
+      [this.crane, this.bird],
+    ]);
+  }
+
   paint(frame: FilmFrame, view: FilmPlace): void {
     const { solid } = this;
     const { colours, opacity, phase } = frame;
@@ -381,7 +392,7 @@ class Paper implements FilmDrawing {
     const crease = creaseOf(frame);
     const [ground, light] = [tone(colours.ground), tone(colours.light)];
     const back = colours === OWN ? RED : deeper(light, 0.8);
-    const columns = Math.max(4, Math.min(MOST, Math.round(place.w / 178)));
+    const columns = columnsOf(place.w);
     const across = place.w / columns;
     const mesh = this.mesh(columns);
 

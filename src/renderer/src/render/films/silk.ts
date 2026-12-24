@@ -302,6 +302,14 @@ class Silk implements FilmDrawing {
     this.square = sheet(gl, 1, 1);
   }
 
+  ready(frame: FilmFrame, view: FilmPlace): boolean {
+    return this.solid.ready(placeOf(frame, view), [
+      [this.shade, this.square],
+      [this.cloth, this.sheet],
+      [this.ring, this.hoop],
+    ]);
+  }
+
   paint(frame: FilmFrame, view: FilmPlace): void {
     const { solid } = this;
     const { colours, opacity, phase } = frame;

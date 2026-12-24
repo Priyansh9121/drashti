@@ -311,6 +311,15 @@ class Stone implements FilmDrawing {
     this.square = sheet(gl, 1, 1);
   }
 
+  ready(frame: FilmFrame, view: FilmPlace): boolean {
+    const { programs } = this;
+    return this.solid.ready(placeOf(frame, view), [
+      [programs.shade, this.square],
+      [programs.slab, this.block],
+      [programs.dust, this.specks(frame, placeOf(frame, view)), this.gl.POINTS],
+    ]);
+  }
+
   paint(frame: FilmFrame, view: FilmPlace): void {
     const { solid, programs } = this;
     const { colours, phase } = frame;
@@ -318,10 +327,7 @@ class Stone implements FilmDrawing {
     const { come, go } = progress(frame);
     const words = this.kit.words(frame, view.pixels);
     const rise = out3(come / 0.22);
-    const { rows } = frame.words;
-    // The chisel's way: from before the first letter to past the last.
-    const first = Math.min(...rows.map((row) => row.x)) - 24;
-    const last = Math.max(...rows.map((row) => row.x + row.width)) + 30;
+    const [first, last] = wayOf(frame.words);
     const turn = 1.5708 * ramp(go, 0.16, 0.98) ** 1.15;
     const opacity = frame.opacity * (phase === 'in' ? ramp(come, 0, 0.1) : 1 - ramp(go, 0.93, 1));
 
@@ -368,15 +374,16 @@ class Stone implements FilmDrawing {
         .set('uUnit', place.pixels)
         .set('uGround', ...tone(colours.ground))
         .set('uSolid', opacity * (1 - ramp(come, 0.84, 0.99)));
-      this.specks(frame, place, first, last).draw(this.gl.POINTS);
+      this.specks(frame, place).draw(this.gl.POINTS);
     }
     solid.end();
   }
 
   /** The dust: each speck is cut loose where and when the chisel passes. */
-  private specks({ words, inMs }: FilmFrame, place: Place, first: number, last: number): Mesh {
+  private specks({ words, inMs }: FilmFrame, place: Place): Mesh {
     if (this.dust?.words === words) return this.dust.mesh;
     this.dust?.mesh.free();
+    const [first, last] = wayOf(words);
     const random = chances(1812);
     const at: number[] = [];
     const long = words.rows.reduce((n, row) => n + row.width * row.size, 0) || 1;
@@ -405,6 +412,12 @@ class Stone implements FilmDrawing {
     return mesh;
   }
 }
+
+/** The chisel's way: from before the first letter to past the last. */
+const wayOf = ({ rows }: FilmWords): [from: number, to: number] => [
+  Math.min(...rows.map((row) => row.x)) - 24,
+  Math.max(...rows.map((row) => row.x + row.width)) + 30,
+];
 
 /** Just under the name's last row. */
 function underName({ rows, h }: FilmWords): number {

@@ -299,6 +299,17 @@ class MovingType implements FilmDrawing {
     this.square = sheet(gl, 1, 1);
   }
 
+  ready(frame: FilmFrame, view: FilmPlace): boolean {
+    const { programs } = this;
+    const { faces, sides } = this.letters(frame.words, view.pixels);
+    return this.solid.ready(placeOf(frame, view), [
+      [programs.plate, this.square],
+      [programs.shade, faces],
+      [programs.side, sides, this.gl.TRIANGLE_STRIP],
+      [programs.face, faces],
+    ]);
+  }
+
   paint(frame: FilmFrame, view: FilmPlace): void {
     const { solid, programs } = this;
     const { colours, opacity } = frame;

@@ -303,6 +303,14 @@ class Petals implements FilmDrawing {
     this.square = sheet(gl, 1, 1);
   }
 
+  ready(frame: FilmFrame, view: FilmPlace): boolean {
+    const place = placeOf(frame, view);
+    return this.solid.ready(place, [
+      [this.bed, this.square],
+      [this.petals, this.mesh(place)],
+    ]);
+  }
+
   paint(frame: FilmFrame, view: FilmPlace): void {
     const { solid } = this;
     const { colours, opacity } = frame;

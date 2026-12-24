@@ -206,6 +206,7 @@ function makeStage(): (FilmStage & { users: number; lost(): boolean; free(): voi
         gl.clear(gl.COLOR_BUFFER_BIT);
         gl.viewport(0, 0, w, h);
         const place: FilmPlace = { ...size, pixels: w / size.w };
+        if (mine.drawing.ready?.(frame, place) === false) return 'waiting';
         mine.drawing.paint(frame, place);
         if (gl.isContextLost()) lost = true;
         if (lost) return 'card';
