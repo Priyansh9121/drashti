@@ -2424,7 +2424,12 @@ test(`${String(HOLDS)} times a row in the hand while the show goes on and others
 
       // A click right after it is a click: on a slide in sight, or once or twice where the hand is.
       const after = upTo(6);
-      if (after === 1 && x > 0) {
+      // Under the last row is the list's own "Add a video…": a click there is meant for that, and opens it.
+      const onRow = await win.evaluate(
+        ([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-item-row]'),
+        [x, y] as const,
+      );
+      if (after === 1 && onRow) {
         did.push('clicks where it let go');
         for (let n = 1 + upTo(2); n > 0; n--) await win.mouse.click(x, y);
         await settle(null, said('the list and the library say one order'));
