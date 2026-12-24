@@ -124,8 +124,20 @@ interface Stage {
   free(): void;
 }
 
-function makeStage(): Stage | null {
+/** How large a picture of this size is drawn, in pixels. */
+function drawnSize(size: { w: number; h: number }, scale: number) {
+  const pixels = Math.min(scale, Math.sqrt(FILM_PIXELS / (size.w * size.h)));
+  return { w: Math.max(1, Math.round(size.w * pixels)), h: Math.max(1, Math.round(size.h * pixels)) };
+}
+
+/**
+ * `w` and `h`: of the picture it is made for. The canvas has them before its context: a change of either later has the
+ * page wait for the chip, 10 to 27 ms as a program is being made (measured), and with bad luck for some frames.
+ */
+function makeStage({ w, h }: { w: number; h: number }): Stage | null {
   const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
   const gl = canvas.getContext('webgl2', {
     alpha: true,
     antialias: false,
@@ -205,9 +217,7 @@ function makeStage(): Stage | null {
         grain = noiseTexture(gl);
         if (pageNow() >= due) return 'waiting';
       }
-      const pixels = Math.min(scale, Math.sqrt(FILM_PIXELS / (size.w * size.h)));
-      const w = Math.max(1, Math.round(size.w * pixels));
-      const h = Math.max(1, Math.round(size.h * pixels));
+      const { w, h } = drawnSize(size, scale);
       try {
         let mine = drawings.get(film);
         if (mine === null) return 'card';
@@ -228,10 +238,8 @@ function makeStage(): Stage | null {
           mine.asked = [];
         }
         // Grown to the largest so far: a gallery's many would make it anew at each of their pictures.
-        if (canvas.width < w || canvas.height < h) {
-          canvas.width = Math.max(canvas.width, w);
-          canvas.height = Math.max(canvas.height, h);
-        }
+        if (canvas.width < w) canvas.width = w;
+        if (canvas.height < h) canvas.height = h;
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.disable(gl.DEPTH_TEST);
         gl.disable(gl.BLEND);
@@ -289,7 +297,7 @@ export function takeFilmStage(): (FilmStage & { leave(): void }) | null {
       const due = pageNow() + STEP_MS;
       while (!noiseStep()) if (pageNow() >= due) return 'waiting';
       if (!mine) {
-        stage ??= makeStage();
+        stage ??= makeStage(drawnSize(what[2], what[3]));
         if (!stage) {
           over = true;
           return 'card';
