@@ -75,8 +75,8 @@ export interface Sent {
   x: number;
   r: number;
   e: number;
-  /** Whether it is drawn with this digit: the one it leaves for half of its way, the one it runs into for the rest. */
-  here: (cell: Cell) => boolean;
+  /** The character it is with now, and runs together with. */
+  by: Cell;
 }
 const SENT = 3;
 const WAY_MS = 560;
@@ -85,6 +85,7 @@ export function sentBy(row: readonly Cell[], since: number): Sent[] {
   if (since >= HOME_MS) return [];
   const all = row.filter(({ ch }) => ch !== ':');
   const middle = ({ x, w }: Cell): number => x + w / 2;
+  const past = ({ x, w }: Cell, at: number): number => Math.max(x - at, at - x - w);
   return all.flatMap((cell, at) => {
     if (!cell.changed || cell.was === '') return [];
     const to = all[at - 1] ?? all[at + 1];
@@ -95,10 +96,10 @@ export function sentBy(row: readonly Cell[], since: number): Sent[] {
       const e = smooth(q);
       if (to) {
         const x = mix(middle(cell), middle(to), e);
-        return [{ x, r, e, here: (one) => one === (e < 0.5 ? cell : to) }];
+        return [{ x, r, e, by: row.reduce((a, b) => (past(b, x) < past(a, x) ? b : a)) }];
       }
       const out = (i === 1 ? -1 : 1) * (0.95 - 0.2 * i) * Math.sin(Math.PI * q);
-      return [{ x: middle(cell) + out * cell.h, r, e: 0, here: (one) => one === cell }];
+      return [{ x: middle(cell) + out * cell.h, r, e: 0, by: cell }];
     });
   });
 }
@@ -114,10 +115,15 @@ export interface End {
   t: number;
   gathers: number;
   lit: number;
+  /** Half as long as the line is in the end. */
+  longest: number;
   /** The time that stands up from the line, and how far it has. */
   time: Cell[];
   rises: number;
 }
+/** Half as long as the line is: past the time at either hand, and clear of the picture's sides. */
+const lineIn = (f: ShowFrame, row: readonly Cell[]): number =>
+  Math.min(0.45 * f.w, Math.max(0.4 * f.w, 0.5 * row.reduce((sum, { w }) => sum + w, 0) + 0.12 * f.h));
 export function endOf(ctx: CanvasRenderingContext2D, f: ShowFrame, past: number): End {
   const t = resting(past);
   const { numbers } = f;
@@ -128,17 +134,18 @@ export function endOf(ctx: CanvasRenderingContext2D, f: ShowFrame, past: number)
   const rings =
     0.09 * Math.exp(-Math.max(0, t - 430) / 210) * Math.cos((t - 430) / 62) * smooth(between(t, 200, 430));
   const r = 0.185 * f.h * mix(0.25, 1, smooth(gathers));
+  const row = f.text === '' ? [] : cells(f);
+  const longest = lineIn(f, row);
   // It falls, longer as it goes, and runs out along the glass until it is a line.
   const falls = between(t, 1080, 1400) ** 2;
   const goes = between(t, 1400, 2150);
   const long = 0.14 * Math.sin(Math.PI * falls);
-  const wide = mix(r * (1 + rings - long), 0.4 * f.w, 1 - (1 - goes) ** 3);
+  const wide = mix(r * (1 + rings - long), longest, 1 - (1 - goes) ** 3);
   const high = goes > 0 ? mix((r * r) / wide, 0.0105 * f.h, smooth(goes)) : r * (1 - rings + long);
   const from = Math.min(numbers.y + numbers.h / 2, foot - 1.2 * r);
-  const row = f.text === '' ? [] : cells(f);
   const down = foot - Math.max(...row.map(footOf));
   return {
-    ...{ cell, foot, wide, high, t, gathers },
+    ...{ cell, foot, wide, high, t, gathers, longest },
     middle: { x: numbers.x + numbers.w / 2, y: mix(from, foot - high, falls) },
     lit: smooth(between(t, 1500, 2300)),
     time: row.map((one) => ({ ...one, y: one.y + down })),
@@ -316,9 +323,8 @@ const lineOf = (f: ShowFrame, wide: number, high: number): HTMLCanvasElement =>
   );
 
 function endPlain(ctx: CanvasRenderingContext2D, f: ShowFrame, past: number): void {
-  const { cell, foot, middle, wide, high, gathers, lit, time, rises } = endOf(ctx, f, past);
+  const { cell, foot, middle, wide, high, gathers, lit, longest, time, rises } = endOf(ctx, f, past);
   ctx.drawImage(glass(f, foot), 0, 0, f.w, f.h);
-  const grown = smooth(gathers);
   if (gathers < 1) {
     // The number goes into the ball as that grows.
     const size = 1 - smooth(between(gathers, 0, 0.7));
@@ -330,15 +336,14 @@ function endPlain(ctx: CanvasRenderingContext2D, f: ShowFrame, past: number): vo
   }
   if (lit < 1) {
     const made = ball(f, 0.185 * f.h);
-    const [a, b] = [wide * grown, high * grown];
-    ctx.globalAlpha = 1 - lit;
-    if (a > 1) ctx.drawImage(made, middle.x - a, middle.y - b, 2 * a, 2 * b);
+    ctx.globalAlpha = (1 - lit) * smooth(between(gathers, 0.1, 0.45));
+    ctx.drawImage(made, middle.x - wide, middle.y - high, 2 * wide, 2 * high);
     ctx.globalAlpha = 1;
   }
   if (lit > 0) {
     const thin = 0.0105 * f.h;
     ctx.globalAlpha = lit;
-    ctx.drawImage(lineOf(f, 0.4 * f.w, thin), middle.x - wide, foot - 13 * thin, 2 * wide, 24 * thin);
+    ctx.drawImage(lineOf(f, longest, thin), middle.x - wide, foot - 13 * thin, 2 * wide, 24 * thin);
     ctx.globalAlpha = 1;
   }
   for (const one of time) stand(ctx, f, one, one.ch, rises);

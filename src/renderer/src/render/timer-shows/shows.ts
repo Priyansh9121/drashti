@@ -1,6 +1,7 @@
 import type { TimerShow } from '../../../../shared/timer-look';
 import { chicks } from './chicks';
 import { crystal } from './crystal';
+import { crystalRow } from './crystal-plain';
 import { cubes, cubesTime } from './cubes';
 import { drums, drumsTime } from './drums';
 import { elephant, elephantTime } from './elephant';

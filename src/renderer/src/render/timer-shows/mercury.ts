@@ -32,6 +32,8 @@ const STANDS = 0.02;
 const STRAYS = 2;
 /** More than any stroke holds: a character that has run off so much is gone. */
 const EMPTY = 0.0125;
+/** How softly the metal runs together while a digit does. */
+const NECK = 0.0075;
 
 /** A character of the metal: from which other one it came, how long ago, and what runs to it and from it on the glass. */
 interface Part {
@@ -45,11 +47,11 @@ interface Part {
 
 const drops = new Float32Array(3 * DROPS);
 let many = 0;
-const drop = (x: number, y: number, r: number): void => {
-  if (r > 0 && many < DROPS) drops.set([x, y, r * r], 3 * many++);
+const drop = (x: number, y: number, r: number, less = 0): void => {
+  if (r > 0 && many < DROPS) drops.set([x, y, r * r - less], 3 * many++);
 };
 /** The drops one character runs into the other in, `p` of the way, and the few that stray. */
-function runs(f: ShowFrame, { cell: { ch }, was, since }: Part, p: number, salt: number): void {
+function runs(f: ShowFrame, { cell: { ch }, was, since }: Part, p: number, salt: number, thin: number): void {
   const from = formOf(f, was).beads;
   const to = runsTo(f, was, ch);
   const [a, b] = [from, to].map(
@@ -64,7 +66,7 @@ function runs(f: ShowFrame, { cell: { ch }, was, since }: Part, p: number, salt:
     // Out of its way a little, as a string is plucked.
     const out = Math.sin(Math.PI * e) * 0.3 * (chance(i, 12) - 0.5);
     const r = mix(ar, br, e) * (1 - 0.12 * Math.sin(Math.PI * e)) * (1 - smooth(between(p, 0.8, 1)));
-    drop(mix(ax, bx, e) - (by - ay) * out, mix(ay, by, e) + (bx - ax) * out, r - 0.002);
+    drop(mix(ax, bx, e) - (by - ay) * out, mix(ay, by, e) + (bx - ax) * out, r - 0.002, thin);
   }
   for (let i = 0; i < STRAYS; i++) {
     const own = i + 7 * salt;
@@ -110,12 +112,16 @@ function part(chip: Chip, on: Paint, f: ShowFrame, one: Part, salt: number, line
   const p = runsOver ? unit(since / RUN_MS) : 1;
   const running = p < 1;
   many = 0;
-  if (runsOver) runs(f, one, p, salt);
+  // The softer it all runs together, the more it would swell: so much less there is of each.
+  const soft = Math.sin(Math.PI * p) ** 0.7;
+  const neck = mix(line ? 0.0013 : 0.0008, NECK, soft);
+  const thin = running ? 1.1 * neck * soft : 0;
+  if (runsOver) runs(f, one, p, salt, thin);
   const place = about(cell, runsOver ? 0.42 : 0.15);
   if (line) [place.x, place.w] = [x, cell.w];
   let gulps = 0;
-  for (const { x: at, r, e, here } of sent)
-    if (here(cell)) {
+  for (const { x: at, r, e, by } of sent)
+    if (by === cell) {
       drop((at - x) / h, FOOT - r / h, r / h);
       const [from, to] = [Math.min(place.x, at - 2 * r), Math.max(place.x + place.w, at + 2 * r)];
       [place.x, place.w] = [from, to - from];
@@ -129,11 +135,11 @@ function part(chip: Chip, on: Paint, f: ShowFrame, one: Part, salt: number, line
   on.set('uHas', 1, running ? 1 : 0, many);
   on.set(
     'uLess',
-    EMPTY * Math.max(0.3 * (1 - unit(rises)), 1 - smooth(between(p, 0.3, 0.88))) - 0.0009 * gulps,
-    EMPTY * smooth(between(p, 0, 0.45)),
+    EMPTY * Math.max(0.3 * (1 - unit(rises)), 1 - smooth(between(p, 0.12, 0.84))) - 0.0009 * gulps + thin,
+    EMPTY * smooth(between(p, 0, 0.66)) + thin,
   );
   on.set('uRise', rises);
-  on.set('uNeck', mix(line ? 0.0013 : 0.0008, 0.0042, Math.sin(Math.PI * p) ** 0.7));
+  on.set('uNeck', neck);
   if (line) on.set('uBall', (line.middle.x - x) / h, (line.middle.y - y) / h, line.wide / h, line.high / h);
   both(on, f, place, footOf(cell), 0.5);
 }

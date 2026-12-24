@@ -169,11 +169,12 @@ export function formOf(f: ShowFrame, ch: string): Form {
       );
       const far = depths(round, w, h);
       // Outside it goes on falling as it fell at the edge of a stroke of the usual width.
-      const u = pool(round, w, h).map((v, i) => {
+      const falls = pool(round, w, h).map((v, i) => {
         const d = far[i] ?? 0;
         return (d > 0 ? v : v + 0.16 * FINE * d) / FINE ** 2;
       });
-      const cut = softer(deep, w, h, 1);
+      // Smooth from point to point, or its edge is seen to be made of them.
+      const [u, cut] = [softer(falls, w, h, 1), softer(deep, w, h, 1)];
       const at = new Float32Array(4 * w * h);
       const slope = (i: number, by: number): number => (((u[i + by] ?? 0) - (u[i - by] ?? 0)) / 2) * FINE;
       for (let y = 0; y < h; y++)

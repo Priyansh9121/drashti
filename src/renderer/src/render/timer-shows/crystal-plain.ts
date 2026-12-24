@@ -387,7 +387,7 @@ function room(ctx: CanvasRenderingContext2D, f: ShowFrame, { at, light, strong }
     const middle = at.y - 0.25 * at.b;
     ctx.translate(i === 0 ? x + near : x + wide - near, middle);
     ctx.scale(1, 2.4);
-    glow(ctx, hex, 0, 0, 0.2 * f.h, unit(0.75 * strong));
+    glow(ctx, hex, 0, 0, Math.min(0.2 * f.h, near + 0.01 * f.w), unit(0.75 * strong));
     ctx.restore();
     // The rods over it, fewer of them towards the block: they go over into the dark.
     const made = rods(0.5 * f.w, f.h);
