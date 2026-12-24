@@ -17,9 +17,11 @@
 
 ![Screens: the projector, the stage screen and YouTube](../screenshots/screens-cards.png)
 
-**Remove** beside a screen or a node, and **Delete group**, ask first and name the screens that go dark (since alpha.31).
+**Remove** beside a screen or a node, and **Delete group**, ask first and name the screens that go dark.
 
-On a Mac, **⌘H** (**Hide Drashti**) no longer takes the hall's picture away (since alpha.31).
+On a Mac, **⌘H** (**Hide Drashti**) never takes the hall's picture away.
+
+**Picture size**, under a screen, has its width and height. A projector or a television never needs it; a wall of LED panels may.
 
 ## A display plugged in
 
@@ -32,6 +34,7 @@ On a Mac, **⌘H** (**Hide Drashti**) no longer takes the hall's picture away (s
 1. Plug the projector in. A status card says **New screen set up**; rest the mouse on it to see its name.
 2. Press **Change…** to give it another job.
 3. Extend, never mirror: on a Mac, **System Settings**, **Displays**, then **Use as: Extended display**; on Windows, Windows+P, then **Extend**.
+4. If a red notice says that the hall's screen is dark and another display like it is connected, press **Show it there** (Pro Mode), if that display is the hall's.
 
 ![Screens with its three cards and the displays](../screenshots/screens-cards-1280x720.png)
 

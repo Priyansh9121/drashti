@@ -43,14 +43,14 @@ The library holds everything on this computer that can go on the screens: presen
 
 1. Open the **Library** and press **Import…**
 2. Choose **Files…**, **A Folder…** or **From a Link…**
-3. Choose what to bring in. It comes into the library only, never on the screens by itself. One presentation brought in with nothing live and no playlist open is opened in the middle (since alpha.31).
+3. Choose what to bring in. It comes into the library only, never on the screens by itself. One presentation brought in with nothing live and no playlist open is opened in the middle.
 4. Or drop files and folders anywhere on the open library.
 
 ![Skip for now's three steps, with Import… first](../screenshots/start-here.png)
 
 Folder imports skip file links that point outside the chosen folder and name each skipped link in the import report. Links within the folder still import; to import an outside file, choose that file itself.
 
-While files come in, a line says how many are done. **Cancel** beside it stops the import at once, even with a slow USB stick (since alpha.31). What came in before that stays in the library. You can go on with the show and with your edits meanwhile.
+While files come in, a line says how many are done. **Cancel** beside it stops the import at once, even with a slow USB stick. What came in before that stays in the library. You can go on with the show and with your edits meanwhile: an import never changes what is on the screens. When a presentation that is up comes in again, **Up next** shows its new slides, and the next press brings them.
 
 A file that does not come in has a notice saying why, and what to do. When a file is empty or damaged, its copy may have stopped part-way: copy it again, then import it again. A Word, PowerPoint or Keynote file locked with a password must have it taken off first, in its own app; the notice says where. A link to a file that is not there is skipped: copy the file itself. A bundle inside another bundle is not opened: save it as a file of its own, then import that.
 
@@ -65,7 +65,7 @@ A file that does not come in has a notice saying why, and what to do. When a fil
 1. Open the **Library** and press **New…**
 2. Give it a **Name**, then paste or type the words.
 3. Leave a blank line wherever a new slide should start.
-4. Press **Make slides**. It comes into **Presentations**.
+4. Press **Make slides**. It comes into **Presentations**. Words too long for one slide go on in the next.
 
 ![New… from words: placeholder lines in the words editor](../screenshots/new-from-words.png)
 
@@ -98,7 +98,20 @@ A file that does not come in has a notice saying why, and what to do. When a fil
 4. Press **Delete** to remove the chosen rows; **Undo** brings them back.
 5. To join videos into one, in Pro Mode, Cmd-click (Ctrl-click on Windows) two or more, right-click one and choose **Combine videos…**
 
-**Combine videos…** shows the chosen videos in the order they will play, each with its picture and length, and how long the new one will be: move one with its up and down arrows, or leave one of three or more out with its bin (it stays in **Media**), choose a **Transition** (**Dissolve**, **Fade through black** or **Cut**, 0.5 to 3 seconds), choose **Save combined video in playlist**, then press **Combine**. Videos from the same phone or camera are joined as they are, in seconds; others are made to match the first one, which takes longer. One new video, playing them one after the other, is added to **Media** and the chosen playlist; the originals stay unchanged. Each transition overlaps the two videos by its length; a video too short for it is joined with a plain cut (a video between two others needs twice its length). It has the first video's picture size: another shape gets black bars, never stretched, and a video with no sound is silent for its length. It waits while a video or a sound plays, the stream is on air or a recording goes on. The window shows how far it is, about how long it still takes, **Stop**, and when it is done, **Show in Media** and **Export…**, which saves a copy to a file (Downloads unless you choose). You can close the window: the work goes on, and a notice says when the video is ready; tick **Also save a copy to a file** to choose that file before it combines.
+**Combine videos…** makes one new video that plays the chosen ones one after the other. Your own videos stay as they are. In its window:
+
+1. Put the videos in order with the up and down arrows. With three or more, the bin leaves one out; it stays in **Media**.
+2. Choose a **Transition** between them (**Dissolve**, **Fade through black** or **Cut**) and its **Length**.
+3. Choose **Save combined video in playlist**. For a file too, tick **Also save a copy to a file**.
+4. Press **Combine**. The window says how far it is and about how long it still takes. **Stop** ends it and adds nothing.
+5. Close the window if you like: the work goes on, and a notice says when the video is ready. **Show in Media** finds it, and **Export…** saves a copy to a file.
+
+Good to know about it:
+
+- Videos from the same phone or camera are joined as they are, in seconds. Others are made to match the first one, which takes longer. Parts cut from a film in another program can be joined too.
+- The new video has the first one's picture size. A video of another shape gets black bars and is never stretched. A video with no sound is silent for its length.
+- A transition overlaps the two videos, so the new video is that much shorter. A video too short for it is joined with a plain cut.
+- It waits while a video or a sound plays, the stream is on air or a recording goes on.
 
 ![Media once its files have converted: each says what it became](../screenshots/convert-media-list-done.png)
 
@@ -121,7 +134,7 @@ A presentation's menu in the library also has **Print words…** and **Save word
 
 ## Media information
 
-**What it is.** A small window that says what a video or a sound file holds: its container, length and size, its picture's codec, profile, bit depth, size and frame rate, each sound track with its language, how Drashti plays it, and how often it has played.
+**What it is.** A small window that says what a video or a sound file holds: its length and size, what kind of picture and sound it has, each sound track with its language, how Drashti plays it, and how often it has played.
 
 **When you would use it.** When a file does not play as you expect, or someone asks what kind of file it is.
 
@@ -154,7 +167,7 @@ A video also shows its **Lighter playing copy** status; see **Lighter playing co
 
 **Original shape** follows the crop and rotation; **16:9**, **4:3**, **Square (1:1)** and **Vertical (9:16)** make a fixed frame. The picture beside the controls shows your changes at once, as the screens will, but for the fades, speed and sound; only you see it. **Hold to see the original** shows the video as it was filmed, while held. For a file marked with the wrong shape, see **Audio and the levels › Sound and picture…**; its **Shape** changes the drawing at once.
 
-**Reset edits** changes only the draft until Save. **Cancel**, or closing the window, lets you discard unsaved changes or keep editing. A failed save keeps the draft; read its reason and try Save again. If another editor saved first, reopen the video before saving again. The original, its usual thumbnail, playlist row trims and existing markers stay; tone and delays stay in **Sound and picture…**
+If the end is before the start, Drashti says so and saves nothing until you put it right. **Reset edits** changes only the draft until Save. **Cancel**, or closing the window, lets you discard unsaved changes or keep editing. A failed save keeps the draft; read its reason and try Save again. If another editor saved first, reopen the video before saving again. The original, its usual thumbnail, playlist row trims and existing markers stay; tone and delays stay in **Sound and picture…**
 
 For the waveform and scene suggestions, see **Waveforms and suggested scene markers** below. For lighter copies and clips, choose **Export** and follow the features below.
 
@@ -247,7 +260,7 @@ For the waveform and scene suggestions, see **Waveforms and suggested scene mark
 **How:**
 
 1. Open **Edit Video…** in Pro Mode and choose the start and end in **Trim**.
-2. For more parts, press **Add a part** and type its start and end, such as **20:00** and **30:00**; **×** removes it. The parts join in time order, with a cut at each join. An overlap or an empty part is refused.
+2. For more parts, press **Add a part** and type its start and end, such as **20:00** and **30:00**; **Remove** takes one out. The parts join in time order, with a cut at each join. An overlap or an empty part is refused.
 3. Choose **Export**. Under **Picture and sound**, choose **Saved edits** or **Original**; joined parts use **Original**. Under **Clip shape**, choose **As the video** or **Vertical 9:16**. Save edits and wait for them to be ready before exporting Saved edits.
 4. Choose MP4, or WebM to keep transparency. Tick **Also add the clip to Media** if wanted.
 5. Press **Export clip…** and choose a new file with Save as… The original is never replaced, even when you choose its name.

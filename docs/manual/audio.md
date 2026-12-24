@@ -6,7 +6,7 @@ Under the live picture are two levels, **Audio** and **Video**, and under them t
 
 **What it is.** Lists of sounds that play one after another, with short fades, whatever goes on the screens.
 
-The new timing, Find and M3U controls are in Pro Mode.
+**Ends at**, **Find in audio playlist**, and playlist files (M3U) are in Pro Mode.
 
 **When you would use it.** For music before the sabha, or between its parts.
 
@@ -16,7 +16,7 @@ The new timing, Find and M3U controls are in Pro Mode.
 2. Drag sounds onto a list to add them.
 3. Press **Play** to start a list; **Pause** stops it where it is. A list stopped part-way plays on from that track.
 4. Click a track to play from it.
-5. **Clear audio** along the bottom, or **F5**, stops any sound.
+5. **Clear audio** along the bottom, or **F5**, stops any sound. After a wrong press, **Oops** (**F9**) brings the music back, or takes off music started by mistake.
 
 **Shuffle** plays the tracks in a drawn order from the next Play. **Repeat** goes round again at the end. While an audio playlist plays, **Ends at** follows its remaining tracks and their start and end points; **Goes round** appears with Repeat on. An end time waits while paused or while a length is not yet known.
 

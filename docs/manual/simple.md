@@ -19,7 +19,7 @@ Simple Mode is this window with only what a small sabha with one projector needs
 
 ## Switching to Simple Mode
 
-**What it is.** One double-click on the **Pro / Simple** switch at the top right, with nothing to type. Since alpha.31 it is one switch: its knob slides to the mode you are in. Simple Mode opens the playlist that was open.
+**What it is.** One double-click on the **Pro / Simple** switch at the top right, with nothing to type. Its knob slides to the mode you are in. Simple Mode opens the playlist that was open.
 
 **When you would use it.** When handing the computer to a volunteer.
 
@@ -109,7 +109,7 @@ Simple Mode is this window with only what a small sabha with one projector needs
 
 ## A phone in Simple Mode
 
-**What it is.** A paired phone shows the **Sabha flow**, what is on the screens and the **Chat**, with no controls (since alpha.23). Anything else it asks is refused in plain words.
+**What it is.** A paired phone shows the **Sabha flow**, what is on the screens and the **Chat**, with no controls. Anything else it asks is refused in plain words.
 
 **When you would use it.** When a presenter or a volunteer follows the sabha on a phone while this computer runs it in Simple Mode.
 

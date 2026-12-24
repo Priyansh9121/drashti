@@ -34,7 +34,7 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 
 ## Today
 
-**What it is.** The middle's welcome. When Drashti opens with nothing on the screens, it greets you (જય સ્વામિનારાયણ, the date, and the Samvat date when a calendar is loaded) and shows the screens and phones, **Continue where you left off** (the playlist, and the row and slide last put up from it) and your **Recent** playlists. **Continue** shows a picture of that slide. A new library has the three first steps there instead: the first one's **Import…** brings in files, or lets you type the words yourself (**Type the Words…**). It never covers a show that is on the screens. Since alpha.31, with **Motion** set to **Bold** and nothing live, its words and cards come in one after another, and a card leans toward the mouse.
+**What it is.** The middle's welcome. When Drashti opens with nothing on the screens, it greets you (જય સ્વામિનારાયણ, the date, and the Samvat date when a calendar is loaded) and shows the screens and phones, **Continue where you left off** (the playlist, and the row and slide last put up from it) and your **Recent** playlists. **Continue** shows a picture of that slide. A new library has the three first steps there instead: the first one's **Import…** brings in files, or lets you type the words yourself (**Type the Words…**). It never covers a show that is on the screens.
 
 **When you would use it.** At the start of a sabha, to pick up where you left off.
 
@@ -79,9 +79,17 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 
 ## Notices and the screens' count
 
-**What it is.** Since alpha.29 there is no status bar along the bottom: what it said is in the places you look anyway. In the top bar, the number before **Screens** is how many screens are showing; it turns yellow or red when a screen is in trouble, and a click on it opens the screens dashboard. With no internet, after about 2 minutes **No access list · 14 days** shows last in the top bar's states, with the days left (the hours in the last day, the minutes in the last hour); rest the mouse on it (or let a screen reader read it) for the whole line, **Can’t reach the access list: Drashti keeps working for … more.** Everything else comes as a status card: **Audience off** or **Stage off** with **Turn on**, a new or missing screen with **Change…** or **Set up Stage screen…**, **Audio muted** or **Video muted**, imports, downloads, backups and updates. The **Sound** button beside the levels says where the sound goes, with a yellow ⚠ when its output is not connected. **Help** is in the bar along the bottom, before **Black-out**, and Drashti's version is in **Help › About Drashti**.
+**What it is.** Where Drashti tells you that all is well, or that something needs a look.
 
-Since alpha.31, several notices at once lie as a stack of cards: the newest in front, with how many more wait behind it (**3 more**). In a very low window they stand one under another: scroll to each. Status cards stay under the stack, each one whole. A red notice, such as a hall screen that has stopped, stands over the slides in the middle, so **LIVE**, **Back**, **Next** and **Oops** never move for it.
+- **The number before Screens**, in the top bar: how many screens are showing. It turns yellow or red when a screen is in trouble.
+- **Status cards** say what to look at, with a button that helps: **Audience off** or **Stage off** with **Turn on**, a new or missing screen with **Change…** or **Set up Stage screen…**, **Audio muted** or **Video muted**, imports, downloads, backups and updates.
+- **The Sound button**, beside the levels: where the sound goes. A yellow ⚠ on it means that its output is not connected.
+- **No access list · 14 days**, last in the top bar: there has been no internet for a while. It counts the days left, then the hours, then the minutes. Rest the mouse on it to read the whole line: **Can’t reach the access list: Drashti keeps working for … more.**
+- **A red notice**, such as a hall screen that has stopped, stands over the slides in the middle. **LIVE**, **Back**, **Next** and **Oops** never move for it.
+
+Several notices at once lie as a stack of cards: the newest in front, with how many more wait behind it (**3 more**). Status cards stay under the stack. In a very low window the notices stand one under another: scroll to each.
+
+**When Drashti cannot do what you pressed**, it says why, and what to do about it. In a window with boxes to fill in, the keyboard goes to the box to put right.
 
 **When you would use it.** Whenever you want to know at a glance that all is well.
 

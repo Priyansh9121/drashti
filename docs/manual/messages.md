@@ -34,7 +34,7 @@
 
 ## Timers
 
-**What it is.** Countdowns, count ups and clocks, one line each: start or pause, reset, show for the audience, and Edit. The default stage view shows every running timer; a custom layout shows the timers assigned to its boxes.
+**What it is.** Countdowns, count ups and clocks, one line each: start or pause, reset, show for the audience, and Edit.
 
 **When you would use it.** To keep a talk to time, or count down to an activity's end.
 
@@ -49,7 +49,7 @@
 
 ## A timer for the audience
 
-**What it is.** A timer on the hall's screens, in its own look: full screen or a corner, over the wallpaper or over what is up, with a label, a ring or a bar, and a warning colour near the end. Since alpha.31 it can also be animated: see the next part.
+**What it is.** A timer on the hall's screens, in its own look: full screen or a corner, over the wallpaper or over what is up, with a label, a ring or a bar, and a warning colour near the end. It can also be animated: see the next part.
 
 **When you would use it.** For a break, or an activity the whole hall times together.
 
@@ -65,7 +65,7 @@ With **Dots**, a full-screen countdown's last 10 seconds stand alone and large. 
 
 ## An animated timer
 
-**What it is.** Since alpha.31, twenty moving pictures for a timer on the hall's screens, six of them for children, with the time as part of the picture. Each plays full screen or in a corner.
+**What it is.** Twenty moving pictures for a timer on the hall's screens, six of them for children, with the time as part of the picture. Each plays full screen or in a corner.
 
 **When you would use it.** For a countdown the whole hall watches, such as the end of a break. The children's ones are for a children's sabha.
 
@@ -106,10 +106,12 @@ Good to know:
 
 - In a countdown's last ten seconds, one large number stands alone.
 - The end at zero lasts about three seconds. It plays also when the timer goes by itself. If you put up a slide then, the end stops and the slide is seen at once. A clock and a count up have no end.
+- Full screen, the picture covers the slide completely until the timer goes. In a corner it covers only what is under it.
+- You can change its colour, font or size in **Style…** while it is up. The time goes on, and the new look comes a moment later.
 - An animation has no ring, bar or flash. With **Time colour** on white it keeps its own colours.
 - A slow computer draws it less smoothly, or as a still picture whose time still changes. On a computer set to reduce motion it always stands still.
 - On a slow Wi-Fi, a page shows the time in plain letters until the picture has come.
-- A Drashti from before alpha.31 shows the same timer in letters.
+- Another computer with an older Drashti shows the same timer in letters.
 
 ![How it looks for the audience: where, the label, the ring and the warning](../screenshots/manual-timers.png)
 

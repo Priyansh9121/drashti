@@ -10,10 +10,9 @@ The tools a sabha needs now and then each have a tool button, with the others at
 
 **How:**
 
-1. Press the tool’s button (**Video inputs**, say). Rest the mouse on a button to see its name.
-2. Press the tool's button.
-3. Press its button or its heading again to close it.
-4. Or choose the tool from **Tools** in the menu bar.
+1. Press the tool’s button (**Video inputs**, say): its panel opens. Rest the mouse on a button to see its name.
+2. Press its button or its heading again to close it.
+3. Or choose the tool from **Tools** in the menu bar.
 
 ![The tool buttons as they looked before alpha.29, with the Video inputs tool open beside them](../screenshots/manual-more-tools.png)
 
@@ -32,13 +31,24 @@ The tools a sabha needs now and then each have a tool button, with the others at
 
 A lower third keeps clear of a message across the bottom of the hall's screens: it moves up out of the message's way, and back down when the message goes.
 
-Since alpha.29 every lower third is **Standard**, **Pro** or **Max**. A **Standard** one is a still design that fades in and out. A **Pro** or **Max** one comes in and goes out in its own way, keeps a light moving gently while it is up (its words stay still and can be read within a moment), and turns into the next lower third when one replaces another. Press **Show** on a third one while that turn is still under way, and the turn carries on smoothly into the newest from where it had got to, with no jump; press **Hide** during the turn, and both fade out together. **Max** adds depth, light and particles on a computer with a graphics chip, and plays its **Pro** version on one without. That is how the studio plays them. On the hall's screens and the stream, the 94 three-dimensional ones play in full too; every other one just fades in and out, a **Pro** or **Max** one keeping a faint light moving while it is up. With the computer set to reduce motion, it simply appears and goes.
+Every lower third is **Standard**, **Pro** or **Max**:
+
+- **Standard**: a still design that fades in and out.
+- **Pro**: it comes in and goes out in its own way, with a light moving gently while it is up. Its words stay still.
+- **Max**: as **Pro**, with depth, light and sparkles, on a computer with a graphics chip. On one without, it plays as **Pro**.
+
+When one replaces another, it turns into the next, with no jump. In the studio you see all this in full. On the hall's screens and the stream, the 94 three-dimensional ones play in full too; every other one just fades in and out, a **Pro** or **Max** one with a faint light moving while it is up. On a computer set to reduce motion, each simply appears and goes.
 
 ![The Lower Thirds panel with one up: its button says Hide](../screenshots/lower-thirds.png)
 
 ## The Lower Thirds studio
 
-**What it is.** A window of its own for making lower thirds, with a live preview and five tabs: **Words**, **Style**, **Animation**, **Background** and **Timing**. **Templates** opens **Lower third templates**: 402 ready-made ones to start from. The 94 three-dimensional ones, new in alpha.30, are under **Standard**, **Pro**, **Max**, **Like your two**, **New** and **Scenes**; the 308 from before are under **Older designs**. It opens at **Recommended**. **All templates**, **Favourites** and **Recently used** are there too. **Find a template** finds one by a word of its name, its tier or its feel. A template's own animation and style come first in **Animation** (under **This template’s own**) and **Style** while it is chosen. Lower thirds saved before alpha.29 open with their look and words; the still ones are **Standard** now, and the moving ones **Pro** or **Max**.
+**What it is.** A window of its own for making lower thirds, with a live preview and five tabs: **Words**, **Style**, **Animation**, **Background** and **Timing**. **Templates** opens **Lower third templates**: 402 ready-made ones to start from.
+
+- It opens at **Recommended**. **All templates**, **Favourites** and **Recently used** are there too.
+- The 94 three-dimensional ones are under **Standard**, **Pro**, **Max**, **Like your two**, **New** and **Scenes**. The other 308 are under **Older designs**.
+- **Find a template** finds one by a word of its name, its tier or its feel.
+- While a template is chosen, its own animation and style come first in **Animation** (under **This template’s own**) and in **Style**.
 
 **When you would use it.** Before the sabha, to make the night's lower thirds.
 
@@ -51,13 +61,15 @@ Since alpha.29 every lower third is **Standard**, **Pro** or **Max**. A **Standa
 5. To see how it looks on the screens, choose **Behind the preview**: **Wallpaper** shows the hall's wallpaper, **Live** shows what the screens show now (**Dark** and **Light** are plain).
 6. Press **Save**, then **Show** when it is time.
 
-**How solid the band is**, in **Style**, makes the band see-through, on the 200 templates new in alpha.29 too. Since alpha.29 it never goes so far that the words could not be read, on any lower third with a band: below that point the band stays as solid as its words need, whatever is behind it (about two thirds solid with the templates' own colours), and the slider moves on without changing it. Where even a solid band could not make the words readable over everything (a **Glass** one, or colours too close to the words'), it keeps its full look. Something **Moving behind the words** keeps to the same floor: its light and sparkles are dimmed behind the words, and **Colours changing gently** over the band, only as far as the words need; elsewhere it moves as it was made to. A lower third saved with the slider below that point now shows at it.
+**How solid the band is**, in **Style**, makes the band see-through. It never goes so far that the words could not be read: below that point the slider moves on and the band stays as it is. A **Glass** one, or one with colours too close to the words', keeps its full look. What is **Moving behind the words** is dimmed only behind the words, for the same reason.
+
+**Deleted one by mistake?** The studio says what went, with **Undo** beside it: press it, and the lower third is back and open.
 
 ![The Lower Thirds studio: the list, the live preview and its five tabs](../screenshots/lower-thirds-studio.png)
 
 ## Designs with their own way in and out
 
-**What it is.** Since alpha.29, 48 designs for a lower third, each with its own way in, its own life while it is up and its own way out. The studio's **Animation** tab lists them after **Goes out**, under **Designs with their own way in, while up and out (Pro and Max)**, each under its family and tier, such as **Hairline (Pro)** or **Ornament (Max)**. A **Pro** one plays on every computer. A **Max** one is drawn in 3D on a computer with a graphics chip, and plays its flat **Pro** version on one without.
+**What it is.** 48 designs for a lower third, each with its own way in, its own life while it is up and its own way out. The studio's **Animation** tab lists them after **Goes out**, under **Designs with their own way in, while up and out (Pro and Max)**, each under its family and tier, such as **Hairline (Pro)** or **Ornament (Max)**. A **Pro** one plays on every computer. A **Max** one is drawn in 3D on a computer with a graphics chip, and plays its flat **Pro** version on one without.
 
 **When you would use it.** When a lower third should arrive and leave with more character than a plain way in, for a guest speaker or a festival night.
 
@@ -151,7 +163,7 @@ Set up and pair cameras in Pro Mode. The named input can then be chosen like ano
 4. In the phone’s browser, choose the front or back camera and preferred picture size, then press **Start camera** and allow its camera. Its microphone stays off. Keep that page visible; hiding or closing it stops capture.
 5. Repeat for another named input. In **Media**, choose the input to put it up. **Change…** shows its preview and status, with **Pair or reconnect…** and **Disconnect**.
 
-After a break in the Wi-Fi, the same open page comes back by itself (since alpha.31). Disconnecting a phone, stopping connections or restarting Drashti requires a fresh pairing. **Stop connections** stops the service; **Forget secure setup** also removes its saved configuration and leaves the named inputs listed. The secure setup is kept through the operating system’s secure storage; opening its window does not itself ask for the keychain.
+After a break in the Wi-Fi, the same open page comes back by itself. Disconnecting a phone, stopping connections or restarting Drashti requires a fresh pairing. **Stop connections** stops the service; **Forget secure setup** also removes its saved configuration and leaves the named inputs listed. The secure setup is kept through the operating system’s secure storage; opening its window does not itself ask for the keychain.
 
 The camera address, certificate and phone trust must be supplied before setup; Drashti does not arrange them. A Sony FS700 uses an external HDMI/SDI wireless transmitter and receiver with a USB capture input, through the ordinary camera-input route.
 
@@ -218,7 +230,7 @@ The camera address, certificate and phone trust must be supplied before setup; D
 
 **What it is.** OSC lets a sound or lighting console, or Companion on a Stream Deck, on the mandir's network, run **Next**, **Back**, the clears, the covers, timers and messages. It is off until someone turns it on, and has no password.
 
-**When you would use it.** When the sound desk should move the slides, or a Stream Deck should (since alpha.23 Companion uses OSC, not a phone's pairing).
+**When you would use it.** When the sound desk should move the slides, or a Stream Deck should (Companion uses OSC, not a phone's pairing).
 
 **How:**
 

@@ -33,9 +33,9 @@ Changing the view keeps the running order and what is on the screens. A click st
 
 ## The open playlist
 
-**What it is.** The middle of the window. A presentation, a PDF or a deck is a row with its name, and a row under it for each slide. Since alpha.31, a slide of words says its own first line first, with the presentation's name and the slide's number small under it. A picture, a video, a sound and a video input are a row each. **One click on any row puts it on the screens at once.** The row on the screens has a red edge and a small red dot; the top bar's **LIVE** says it in words.
+**What it is.** The middle of the window. A presentation, a PDF or a deck is a row with its name, and a row under it for each slide. A slide of words says its own first line first, with the presentation's name and the slide's number small under it. A picture, a video, a sound and a video input are a row each. **One click on any row puts it on the screens at once.** The row on the screens has a red edge and a small red dot; the top bar's **LIVE** says it in words.
 
-The new timing, Find and M3U controls are in Pro Mode.
+**Ends at**, **Find in playlist**, and playlist files (M3U) are in Pro Mode.
 
 **When you would use it.** All through the sabha.
 
@@ -46,7 +46,7 @@ The new timing, Find and M3U controls are in Pro Mode.
 3. **Cmd**-click (Ctrl-click on Windows) a row to choose it without putting it up.
 4. Right-click a row for its menu.
 
-The list follows the row on the screens. While your hand is on the list it stays still, though another helper presses **Next**; a live row that was out of sight comes into view once your hand rests (since alpha.31).
+The list follows the row on the screens. While your hand is on the list it stays still, though another helper presses **Next**; a live row that was out of sight comes into view once your hand rests.
 
 Under the name, the row count and the length of its videos and sounds include their start and end points. **Ends at** appears while a video or sound from this playlist plays, when the end can be known. It follows videos set to **When it ends › Next item**, and does not appear with **Repeat all**, a loop, a pause, an unknown length or a row that waits for a person.
 
@@ -70,6 +70,10 @@ In Pro Mode, the open playlist’s **⋯** has **Shuffle** and **Repeat all**, b
 4. To move a row: drag it, or choose it and press **Alt+↑** or **Alt+↓** (**⌥↑** or **⌥↓** on a Mac).
 5. To take a row out: right-click it, then **Remove from playlist**. In Pro Mode a video's row says **Remove from playlist and Library**: the video leaves the Library too, unless something else uses it.
 6. Press **Cmd+Z** (Ctrl+Z) to undo the last change.
+
+**While you drag a row, the show goes on.** The show's keys and a clicker work as always, and **Space** is only **Next**: it never presses the row you hold. Let go to drop the row, or press **Esc** to leave it where it was.
+
+**Deleted by mistake?** Almost everything you delete comes back with **Undo**, in its old place: rows, playlists and folders, presentations, pictures, videos and sounds, audio playlists, messages, timers, lower thirds and wallpapers. A line at the foot of the left column says what went, with **Undo** beside it. It stays 10 seconds, longer while the mouse or the keyboard is on it. After that, **Cmd+Z** (Ctrl+Z on Windows) or **Edit**, then **Undo**, still brings it back, one change a press. A playlist or a folder asks first. So does a thing that is on the screens or used somewhere, and it says where.
 
 **Add a video…** adds to the playlist open now, after the chosen item, else at the end. A smart playlist takes the video as a row of its own: it is not copied into the folder it follows. Repeat Slides and templates have no **Add a video…**
 
@@ -108,11 +112,11 @@ To bring a playlist file in, choose **+ New › Import a Playlist File (M3U)…*
 
 1. Press **+ New**, then **Repeat Slides**.
 2. Put pictures, decks and presentations in it.
-3. Set **Seconds each** and the **Transition** under its name (and its **Pace**, for one of alpha.29's new transitions). **Transition** opens **Slide changes**: point at one to see it move.
+3. Set **Seconds each** and the **Transition** under its name (and its **Pace**, where it has one). **Transition** opens **Slide changes**: point at one to see it move.
 4. Press **Start**. LIVE says **Repeating**.
 5. Press **Stop (Esc)** to end it: the slide on the screens stays up.
 
-In a narrow list of playlists (alpha.29's, in a window 1280 px wide), a Repeat Slides row puts its buttons on a second line under its name: ▶, which starts it going round, at the line's start, and **Rename**, **Delete** and **⋯** at its end. So a click on the row's name opens it, and never starts it by mistake.
+In a narrow list of playlists, a Repeat Slides row puts its buttons on a second line under its name: ▶, which starts it going round, at the line's start, and **Rename**, **Delete** and **⋯** at its end. So a click on the row's name opens it, and never starts it by mistake.
 
 ![Repeat Slides going round: LIVE says so, with Stop (Esc)](../screenshots/repeat-slides-1280x720.png)
 
@@ -192,13 +196,13 @@ Picture in Picture and Lower Thirds work the hall's screens, so they stay off wh
 3. Right-click it for **Edit wallpaper…** (their order, how long **each picture stays**, the **fade into the next**), **Rename…** and **Delete…**
 4. **F12** (or the **Wallpaper** button) puts it over whatever is up.
 
-After **Delete…**, a line at the foot of the left column says what went, with **Undo**. It goes by itself after 10 seconds, waiting while the mouse is on it or the keyboard is on its **Undo**; **Cmd+Z** (Ctrl+Z on Windows) still brings the change back after it has gone.
+After **Delete…**, **Undo** brings the wallpaper back: see **Changing a playlist** above.
 
 If a wallpaper says **Picture missing**, press **Find…** and choose its folder. A file just deleted from **Media** comes back with the playlist rows and music tracks deleted with it; items removed earlier stay removed.
 
 A picture that says **Convert picture**, such as HEIC, needs converting in **Media**. Until then the screens leave it out and the wallpaper's other pictures go round. LIVE explains when the wallpaper makes the screens black, including under **F12**.
 
-In Pro Mode, since alpha.29, the wallpapers are in a picker: the **Wallpaper** button shows the one in use, and the arrow beside it, **Choose the wallpaper**, opens them all, the one in use marked **In use**. A wallpaper with a picture missing or to convert is marked in the picker, with its notice and **Find…** at the top, and on the button's small picture too while the picker is shut (rest the mouse on the button to read why). With **Help** on, the picker has its own **?**, and **Got it** leaves the picker open. A video's **When it ends** choices are there from the start, before the picker is ever opened.
+In Pro Mode the wallpapers are in a picker: the **Wallpaper** button shows the one in use, and the arrow beside it, **Choose the wallpaper**, opens them all, the one in use marked **In use**. A wallpaper with a picture missing or to convert is marked in the picker, with its notice and **Find…** at the top, and on the button's small picture too while the picker is shut (rest the mouse on the button to read why). With **Help** on, the picker has its own **?**, and **Got it** leaves the picker open. A video's **When it ends** choices are there from the start, before the picker is ever opened.
 
 ![The Wallpapers under the playlists: three placeholder wallpapers, the second chosen](../screenshots/wallpapers.png)
 
