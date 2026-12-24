@@ -1,6 +1,6 @@
 import type { Mark, Node as PMNode, NodeType } from 'prosemirror-model';
 import { Schema } from 'prosemirror-model';
-import type { Command, EditorState, Transaction } from 'prosemirror-state';
+import { type Command, type EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import type { Lang, ListMark, TextElement, TextParagraph, TextRun } from '../../../shared/model';
 import { clampLevel } from '../../../shared/text-lists';
 import { detectLang, mainLang, mergeRuns, withDetectedLangs } from '../../../shared/text-runs';
@@ -507,3 +507,19 @@ export const joinLineDown: Command = (state, dispatch) => {
   }
   return true;
 };
+
+const WORDS = new Intl.Segmenter(undefined, { granularity: 'word' });
+
+/** From where to where the word at a place in a line goes (or the one that ends there); null between words. */
+export function wordAt(line: string, at: number): [from: number, to: number] | null {
+  const segments = WORDS.segment(line);
+  const word = [at, at - 1].map((i) => segments.containing(i)).find((s) => s?.isWordLike);
+  return word ? [word.index, word.index + word.segment.length] : null;
+}
+
+/** The word at a place in the words, chosen; null between words. */
+export function wordAround(doc: PMNode, pos: number): TextSelection | null {
+  const at = doc.resolve(pos);
+  const word = at.parent.isTextblock && wordAt(at.parent.textContent, at.parentOffset);
+  return word ? TextSelection.create(doc, at.start() + word[0], at.start() + word[1]) : null;
+}

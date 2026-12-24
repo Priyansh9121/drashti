@@ -238,7 +238,7 @@ test('the slide editor’s selects show their words whole: Design’s every choi
         expect(new Set(tops).size, `${at}: Design's tools on one row (${JSON.stringify(tops)})`).toBe(1);
         continue;
       }
-      // "The language’s own", what the Font shows first, was cut at every size.
+      // What the Font shows first was cut at every size.
       await ed.getByRole('tab', { name: 'Words', exact: true }).click();
       expect(
         await ed.getByTestId('field-font').evaluate(cutChoices, true),
@@ -294,8 +294,8 @@ test('A: the studio’s Font and the Inspector’s Darken show every choice whol
       await darken.evaluate(cutChoices, false),
       'the Inspector’s Darken’s choices at 1024 × 645',
     ).toEqual([]);
-    // Below xl the Words group has no room for "The language’s own": the pointer over it shows the whole choice.
-    await expect(ed.getByTestId('field-font')).toHaveAttribute('title', 'Font: The language’s own');
+    // Below xl the Words group has no room for a long font's name: the pointer over it shows the whole choice.
+    await expect(ed.getByTestId('field-font')).toHaveAttribute('title', 'Font: Usual');
   } finally {
     await app.close();
   }
@@ -552,11 +552,9 @@ test('A: the Inspector’s Loop note and the studio’s preview note never end o
   try {
     // "…and changes it on the screens at once if it is / up.": "up." alone at 1410 × 900. Two short sentences since
     // alpha.31, the first by what the hall sees of the design: a new one only fades there.
-    const note = studio
-      .getByTestId('lt-studio')
-      .locator('p', {
-        hasText: 'On the screens this one just fades in and out. If it is up, Save changes it',
-      });
+    const note = studio.getByTestId('lt-studio').locator('p', {
+      hasText: 'On the screens this one just fades in and out. If it is up, Save changes it',
+    });
     for (const size of [
       CI_WINDOW,
       { width: 1280, height: 720 },

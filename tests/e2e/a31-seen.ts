@@ -1,4 +1,4 @@
-import type { CDPSession, Page } from '@playwright/test';
+import { type CDPSession, expect, type Page } from '@playwright/test';
 import { type Decoded, decodePng } from './png-decode';
 
 /*
@@ -315,7 +315,7 @@ async function saying(
 
 /** How a button looks in its states: the share of its own pixels that change by 1.2 to 1 or more. */
 export interface States {
-  /** The mouse goes down on it, and leaves it before it comes up: nothing is chosen. */
+  /** The mouse is down on it: told to Chromium, for with a real one the picture itself took the mouse off it. */
   press?: number;
   /** Lit, or chosen, and not. */
   lit?: number;
@@ -324,15 +324,15 @@ export interface States {
 }
 export async function statesOf(
   page: Page,
+  cdp: CDPSession,
   kind: { n: string; off: boolean },
-): Promise<States & { missed?: string }> {
+): Promise<States | null> {
   const at = page.locator(`[data-a31-kind="${kind.n}"]`).first();
-  // Its own middle, once it is in sight.
   const box = await at
     .scrollIntoViewIfNeeded({ timeout: 2000 })
     .then(() => at.boundingBox({ timeout: 2000 }))
     .catch(() => null);
-  if (!box) return { missed: 'it is no longer there, or in no sight' };
+  if (!box) return null;
   const clip = { x: box.x - 3, y: box.y - 3, width: box.width + 6, height: box.height + 6 };
   const picture = async () => {
     // What a press or a change of state sets going has come to rest.
@@ -347,39 +347,45 @@ export async function statesOf(
   const [variant, pressed, selected, checked] = await Promise.all(
     ['data-variant', 'aria-pressed', 'aria-selected', 'aria-checked'].map((name) => at.getAttribute(name)),
   );
-  const out: States & { missed?: string } = {};
+  const out: States = {};
   const rest = await picture();
   const lit = [
     ['aria-pressed', pressed],
     ['aria-selected', selected],
-    ['aria-checked', checked],
   ].find(([, value]) => value);
   if (lit?.[0])
     await saying(page, kind.n, lit[0], lit[1] === 'true' ? 'false' : 'true', async () => {
       out.lit = of(rest, await picture());
     });
+  // A switch is drawn from what it is, not from what is said of it: it is switched over, and back.
+  if (checked && !kind.off) {
+    const over = async (to: string) => {
+      await at.click();
+      await page.mouse.move(1, 1);
+      await expect(at).toHaveAttribute('aria-checked', to);
+    };
+    await over(checked === 'true' ? 'false' : 'true');
+    out.lit = of(rest, await picture());
+    await over(checked);
+  }
   // Only the app's own buttons are ever switched off; a row or a calendar's day never is.
   if (variant !== null || kind.off)
     await saying(page, kind.n, 'disabled', kind.off ? null : '', async () => {
       out.off = of(rest, await picture());
     });
   if (kind.off) return out;
-  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  await page.mouse.move(middle.x, middle.y);
+  const { root } = await cdp.send('DOM.getDocument', { depth: 0 });
+  const { nodeId } = await cdp.send('DOM.querySelector', {
+    nodeId: root.nodeId,
+    selector: `[data-a31-kind="${kind.n}"]`,
+  });
+  const hold = (forcedPseudoClasses: string[]) =>
+    cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses });
+  await hold(['hover']);
   const hover = await picture();
-  await page.mouse.down();
-  const down = await picture();
-  // A mouse that never came to it says nothing of its look: what lay there, and what the window made of the mouse.
-  const missed = await at.evaluate((el, { x, y }) => {
-    const [over, pressed] = [el.matches(':hover'), el.matches(':active')];
-    if (over && pressed) return null;
-    const there = document.elementFromPoint(x, y)?.outerHTML.slice(0, 90) ?? 'nothing';
-    return `pointed at ${String(over)}, pressed ${String(pressed)}, there: ${there}; the window ${document.visibilityState}, in front ${String(document.hasFocus())}`;
-  }, middle);
-  if (missed === null) out.press = of(hover, down);
-  else out.missed = missed;
-  await page.mouse.move(1, 1);
-  await page.mouse.up();
+  await hold(['hover', 'active']);
+  out.press = of(hover, await picture());
+  await hold([]);
   return out;
 }
 

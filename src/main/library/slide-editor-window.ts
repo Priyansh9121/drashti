@@ -282,26 +282,29 @@ export function handleSlideEditor(o: {
     const allowed = () => id.success && o.editor.isPage(e.sender) && o.pictures.allowed(id.data);
     const refused = {
       ok: false as const,
-      message: 'Open a presentation you can edit, then add the picture again.',
+      message: 'Open a presentation you can edit, then add it again.',
     };
     if (!id.success || !allowed() || !o.exists(id.data)) return refused;
     if (rawPath !== null && typeof rawPath !== 'string')
-      return { ok: false, message: 'Choose a picture from this computer.' };
+      return { ok: false, message: 'Choose a picture or video from this computer.' };
     const file = rawPath ?? (await o.pictures.choose(e));
     if (!allowed()) return refused;
     if (file === null) return { ok: true, mediaId: null };
     if (file.length > 4096 || file.includes('\0') || !isAbsolute(file))
-      return { ok: false, message: 'Choose a picture from this computer.' };
-    if (mediaKindOf(file) !== 'image')
+      return { ok: false, message: 'Choose a picture or video from this computer.' };
+    const kind = mediaKindOf(file);
+    if (kind !== 'image' && kind !== 'video')
       return {
         ok: false,
-        message: unreadPictureWords(extOf(file)) ?? 'Choose a picture such as JPEG or PNG.',
+        message:
+          unreadPictureWords(extOf(file)) ?? 'Choose a picture such as JPEG or PNG, or a video such as MP4.',
       };
     if (!(await stat(file).catch(() => null))?.isFile())
-      return { ok: false, message: 'Drashti couldn’t open that picture. Choose a picture file.' };
+      return { ok: false, message: 'Drashti couldn’t open that file. Choose a picture or video file.' };
     if (!allowed() || !o.exists(id.data)) return refused;
     const result = await o.pictures.importFile(file);
-    return allowed() ? result : refused;
+    if (!allowed()) return refused;
+    return result.ok && result.mediaId && kind === 'video' ? { ...result, kind } : result;
   });
   // The show's F-keys pressed in the editor (Clear all, Oops, the Wallpaper...): the operator window acts on them.
   handle(IPC.slideEditor.showKey, (e, key) => {

@@ -43,7 +43,7 @@ The library holds everything on this computer that can go on the screens: presen
 
 1. Open the **Library** and press **Import…**
 2. Choose **Files…**, **A Folder…** or **From a Link…**
-3. Choose what to bring in. It comes into the library only, never on the screens by itself.
+3. Choose what to bring in. It comes into the library only, never on the screens by itself. One presentation brought in with nothing live and no playlist open is opened in the middle (since alpha.31).
 4. Or drop files and folders anywhere on the open library.
 
 ![Skip for now's three steps, with Import… first](../screenshots/start-here.png)

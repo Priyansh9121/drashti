@@ -54,10 +54,15 @@ const HISTORY = 200;
 /** Arrow-key nudges this close together are one step for Undo. */
 const COALESCE_MS = 1000;
 
+/** Where a press opened a text box; `word`: a double-click, which chooses the word there. */
+export type TypeAt = Point & { word?: true };
+
 export interface EditorView {
   open: { presentationId: string; name: string } | null;
   loading: boolean;
   outsideBusy: boolean;
+  /** A picture or video on its way to a slide: closing asks, as for a change, and a save waits for it. */
+  bringing: boolean;
   /** Why it could not open or save. */
   problem: string | null;
   doc: EditDoc | null;
@@ -79,7 +84,7 @@ export interface EditorView {
   /** The text box being typed in. */
   editing: string | null;
   /** Where to put the caret when a pointer opened this text box. */
-  editingAt: Point | null;
+  editingAt: TypeAt | null;
   past: EditStep[];
   future: EditStep[];
   /** The last step that later ones may join (arrow-key nudges). */
@@ -125,6 +130,7 @@ const closed: EditorView = {
   open: null,
   loading: false,
   outsideBusy: false,
+  bringing: false,
   problem: null,
   doc: null,
   opened: null,
@@ -242,7 +248,7 @@ export function useEditorLook(): SlideLook | null {
   );
 }
 
-export const isDirty = (s: EditorView): boolean => s.doc !== null && s.doc !== s.opened;
+export const isDirty = (s: EditorView): boolean => s.doc !== null && (s.doc !== s.opened || s.bringing);
 
 let unsubscribePdfPages: (() => void) | undefined;
 
@@ -715,7 +721,7 @@ export function showSlide(slideId: string): void {
   });
 }
 
-export function startEditing(elementId: string, at: Point | null = null): void {
+export function startEditing(elementId: string, at: TypeAt | null = null): void {
   const s = useEditor.getState();
   const element = s.doc ? findSlide(s.doc, s.slideId)?.elements.find((el) => el.id === elementId) : undefined;
   if (element?.kind !== 'text') {

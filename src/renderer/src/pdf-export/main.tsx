@@ -7,6 +7,7 @@ import type { PdfCopyJob, PdfPrintPage } from '../../../shared/pdf-copy';
 import { SlideView } from '../render/SlideView';
 import { ScreenPictures } from '../render/picture-looks';
 import { preloadFonts } from '../render/fonts';
+import { stillSettled } from '../render/stills';
 import '../render/fonts.css';
 import '../styles/app.css';
 import './print.css';
@@ -97,6 +98,23 @@ async function assemble(job: PdfCopyJob, printed: Map<number, Uint8Array>): Prom
   }
 }
 
+/**
+ * A picture, whole. A video prints as its still picture: made here where no window has shown the video yet, and a dark
+ * place where none can be made (its file is missing, or cannot be played). A phone's picture never waits for one.
+ */
+async function drawn(image: HTMLImageElement, waits: boolean): Promise<void> {
+  try {
+    await image.decode();
+  } catch (error) {
+    const { still, mediaId } = image.dataset;
+    if (!waits || still === undefined || !mediaId) throw error;
+    await stillSettled(mediaId);
+    flushSync(() => undefined);
+    if (image.isConnected) await image.decode();
+  }
+  if (image.isConnected && !image.naturalWidth) throw new Error('A page picture is unavailable.');
+}
+
 async function draw(): Promise<void> {
   const job = await window.drashti.pdfExport.job();
   if (!job) return;
@@ -143,12 +161,7 @@ async function draw(): Promise<void> {
         ),
       );
       await document.fonts.ready;
-      await Promise.all(
-        [...mount.querySelectorAll('img')].map(async (image) => {
-          await image.decode();
-          if (!image.naturalWidth) throw new Error('A page picture is unavailable.');
-        }),
-      );
+      await Promise.all([...mount.querySelectorAll('img')].map((image) => drawn(image, !picture)));
       if (picture) {
         await window.drashti.pdfExport.capture(job.id, index);
         return;

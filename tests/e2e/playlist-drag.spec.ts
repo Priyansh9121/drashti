@@ -27,8 +27,8 @@ import { makeTestImage } from './test-media';
  * empty open playlist, a full one and a playlist's row in the list; and files
  * from the Finder or Explorer dropped on the open playlist.
  *
- * The mouse moves are real (page.mouse), but the drag is Chromium's own,
- * replayed by Playwright: not a native macOS drag session (mouse-drag.ts).
+ * The mouse moves are real (page.mouse), and the page carries the row itself (alpha.31, playlists/carry31.ts), as it does
+ * under the operator's hand.
  */
 
 const line = (text: string) => ({ text: [{ rtf: cocoaRtf([[text, 80, [255, 255, 255]]]) }] });
@@ -256,6 +256,117 @@ test('reordering a playlist by dragging, from the chosen item and an unchosen on
   await expect.poll(() => labels(items)).toEqual([one, two, three]);
   await win.keyboard.press('Alt+ArrowDown');
   await expect.poll(() => labels(items)).toEqual([two, one, three]);
+  await app.close();
+});
+
+test('the show goes on while a row is in the hand: a clicker’s Next reaches it, Esc puts the row back, and letting go is no click', async () => {
+  const { app, win, node, items } = await start();
+  await addSongs(win);
+  await node('Placeholder Empty').click();
+  await expect.poll(() => labels(items)).toEqual([one, two, three]);
+  // By its song: a click on a song's name folds its slide away, or shows it again.
+  const slide = (song: string) =>
+    win
+      .getByTestId('open-playlist')
+      .locator('[data-item-row]')
+      .filter({ has: win.locator('[data-label]', { hasText: song }) })
+      .getByTestId('slide-thumb');
+  const live = win.getByTestId('live-text');
+  await slide('Song One').click();
+  await expect(live).toContainText('Placeholder Song One');
+  /** Its middle pressed and taken `by` px along, still held. */
+  const hold = async (row: Locator, by: number) => {
+    const box = await row.boundingBox();
+    if (!box) throw new Error('the row is not in sight');
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await win.mouse.move(x, y);
+    await win.mouse.down();
+    await win.mouse.move(x + 5, y + 5, { steps: 2 });
+    await win.mouse.move(x + 10, y + by, { steps: 3 });
+  };
+
+  // The operator holds the last row; whoever speaks presses the clicker.
+  await hold(items.nth(2), -12);
+  await win.keyboard.press('PageDown');
+  await expect(live, 'Next, pressed while a row was held, was lost').toContainText('Placeholder Song Two');
+  // A key that is not the show's waits: the row in the hand is not taken out.
+  await win.keyboard.press('Delete');
+  const first = await items.first().boundingBox();
+  await win.mouse.move((first?.x ?? 0) + 40, (first?.y ?? 0) + 3, { steps: 4 });
+  await win.mouse.up();
+  // It lands where it was let go of, and the press counted once.
+  await expect.poll(() => labels(items)).toEqual([three, one, two]);
+  await expect(live).toContainText('Placeholder Song Two');
+
+  // Esc puts it back, clears nothing in the hall, and the button let go after it presses nothing.
+  await hold(items.nth(2), -30);
+  await win.keyboard.press('PageUp');
+  await expect(live, 'Back, pressed while a row was held, was lost').toContainText('Placeholder Song One');
+  await win.keyboard.press('Escape');
+  await win.mouse.up();
+  await expect(win.locator('[data-console-drag-ghost30]')).toHaveCount(0);
+  await expect(live).toContainText('Placeholder Song One');
+  expect(await labels(items)).toEqual([three, one, two]);
+
+  // Let go of outside the window, with the window no longer in front, or with the row taken out by another hand
+  // meanwhile: nothing moves, and every key is the page's again (Alt+Down moves the chosen row, which no held row lets it).
+  const held = win.locator('[data-console-drag-ghost30], [data-console-native-drag30]');
+  const keysAreBack = async () => {
+    await expect(held).toHaveCount(0);
+    await items.first().click();
+    await win.keyboard.press('Alt+ArrowDown');
+    await expect.poll(() => labels(items)).toEqual([one, three, two]);
+    await win.keyboard.press('Alt+ArrowUp');
+    await expect.poll(() => labels(items)).toEqual([three, one, two]);
+  };
+  await hold(items.nth(2), -30);
+  await win.mouse.move(-20, 300, { steps: 3 });
+  await win.mouse.up();
+  await keysAreBack();
+
+  await hold(items.nth(2), -30);
+  await win.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await win.mouse.up();
+  await keysAreBack();
+
+  await slide('Song One').click();
+  await expect(live).toContainText('Placeholder Song One');
+  await hold(items.nth(2), -30);
+  const last = await items
+    .nth(2)
+    .evaluate((row) => row.closest<HTMLElement>('[data-item-row]')?.dataset['itemRow']);
+  const taken = (what: 'removeItems' | 'restoreItems') =>
+    win.evaluate(
+      async ({ what, id }) => {
+        const done = await (globalThis as PageGlobals).drashti.playlists[what]([id]);
+        if (!done.ok) throw new Error(done.message);
+      },
+      { what, id: last ?? '' },
+    );
+  await taken('removeItems');
+  await expect.poll(() => labels(items)).toEqual([three, one]);
+  await win.keyboard.press('PageUp');
+  await expect(live).toContainText('Placeholder Song Three');
+  await win.keyboard.press('PageDown');
+  await expect(live).toContainText('Placeholder Song One');
+  await win.mouse.move(300, 300, { steps: 2 });
+  await win.mouse.up();
+  expect(await labels(items)).toEqual([three, one]);
+  await taken('restoreItems');
+  await expect.poll(() => labels(items)).toEqual([three, one, two]);
+  await keysAreBack();
+
+  // A slide's row taken up and let go where it is does not go to the hall.
+  await slide('Song One').click();
+  await expect(live).toContainText('Placeholder Song One');
+  await hold(slide('Song Two'), 4);
+  await win.mouse.up();
+  await expect(win.locator('[data-console-drag-ghost30]')).toHaveCount(0);
+  await expect(live).toContainText('Placeholder Song One');
+  expect(await labels(items)).toEqual([three, one, two]);
+  // And the next click is a click again.
+  await slide('Song Two').click();
+  await expect(live).toContainText('Placeholder Song Two');
   await app.close();
 });
 
