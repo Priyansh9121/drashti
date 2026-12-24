@@ -133,17 +133,23 @@ export function generatedPdf(pages: readonly GeneratedPage[]): Buffer {
 }
 
 /** A white A4 page for each list of lines, as a letter has them: its words inside a wide margin, black. */
-export function paperPdf(pages: readonly (readonly string[])[]): Buffer {
+export function paperPdf(
+  pages: readonly (readonly string[])[],
+  [width, height]: readonly [number, number] = [595, 842],
+): Buffer {
   const objects: string[] = ['<< /Type /Catalog /Pages 2 0 R >>', ''];
   const add = (body: string) => objects.push(body);
   add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
   const kids = pages.map((lines) => {
     const paint = lines
-      .map((words, at) => `BT /F1 ${at === 0 ? 30 : 18} Tf 90 ${720 - at * 44} Td ${pdfString(words)} Tj ET`)
+      .map(
+        (words, at) =>
+          `BT /F1 ${at === 0 ? 30 : 18} Tf 90 ${height - 122 - at * 44} Td ${pdfString(words)} Tj ET`,
+      )
       .join('\n');
     const contents = add(`<< /Length ${paint.length} >>\nstream\n${paint}\nendstream`);
     return add(
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ${contents} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`,
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Contents ${contents} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`,
     );
   });
   objects[1] = `<< /Type /Pages /Kids [${kids.map((id) => `${id} 0 R`).join(' ')}] /Count ${kids.length} >>`;

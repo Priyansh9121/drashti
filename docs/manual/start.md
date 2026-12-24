@@ -15,7 +15,7 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 3. Press **Next** (or **Space**) for each row after it.
 4. Watch **LIVE** on the right: it shows what the hall sees.
 
-![The operator window as it looked before alpha.29, with a placeholder sabha running](../screenshots/operator-1920x1080.png)
+![The operator window with a sabha running](../screenshots/operator-1920x1080.png)
 
 ## The first start
 
@@ -45,7 +45,7 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 3. Press **Esc**, or choose anything on the left, to go to your work. The show keys work at once.
 4. Press **Drashti** (top left) to come back to Today.
 
-![Today in a new library: the greeting, the date and the three first steps](../screenshots/start-here.png)
+![Today in a new library: the greeting and the three first steps](../screenshots/start-here.png)
 
 ## Letting this computer in
 
@@ -101,7 +101,7 @@ Several notices at once lie as a stack of cards: the newest in front, with how m
 4. Click the number to open the screens dashboard.
 5. Press **Turn on** on an **Audience off** or **Stage off** card to bring those screens back.
 
-![An earlier view of the bottom of the window, from before alpha.29: the show controls, Lower Thirds and the status bar that has since gone](../screenshots/bottom-strip.png)
+![Several notices at once lie as a stack of cards](../screenshots/notices-stack.png)
 
 ## Using this manual
 

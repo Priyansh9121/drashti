@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { PageGlobals } from './helpers';
 import { importAndGetIds } from './helpers';
+import { makeScene } from './scenery';
 import { makeTestImage, makeTestVideo } from './test-media';
 
 /*
@@ -33,7 +34,8 @@ export interface PlaceholderShow {
 
 export async function setUpPlaceholderShow(
   win: Page,
-  options: { video?: boolean } = {},
+  /** `scenes`: its picture and video drawn with something to see, for the guides' pictures. */
+  options: { video?: boolean; scenes?: boolean } = {},
 ): Promise<PlaceholderShow> {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-show-'));
   const welcome = join(dir, `${WELCOME}.txt`);
@@ -59,14 +61,14 @@ export async function setUpPlaceholderShow(
       '',
     ].join('\n'),
   );
-  const picture = await makeTestImage(win, join(dir, `${PICTURE}.png`), {
-    width: 320,
-    height: 180,
-    color: '#1d4e89',
-  });
-  const video = options.video
-    ? await makeTestVideo(win, join(dir, `${VIDEO}.webm`), { seconds: 2, width: 320, height: 180, hue: 30 })
-    : null;
+  const [picture, clip] = [join(dir, `${PICTURE}.png`), join(dir, `${VIDEO}.webm`)];
+  if (options.scenes) makeScene(picture, 'garden');
+  else await makeTestImage(win, picture, { width: 320, height: 180, color: '#1d4e89' });
+  const video = !options.video
+    ? null
+    : options.scenes
+      ? makeScene(clip, 'garden', { seconds: 8, size: '640x360' })
+      : await makeTestVideo(win, clip, { seconds: 2, width: 320, height: 180, hue: 30 });
   const [welcomeId = '', kirtanId = ''] = await importAndGetIds(win, [
     welcome,
     kirtan,

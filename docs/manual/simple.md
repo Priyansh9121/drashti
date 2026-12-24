@@ -29,7 +29,7 @@ Simple Mode is this window with only what a small sabha with one projector needs
 2. Double-click the **Pro / Simple** switch at the top right, on either side (one click only says to double-click it).
 3. Or choose **View**, then **Switch to Simple Mode**.
 
-![Simple Mode with its playlist open](../screenshots/simple-mode-1280x720.png)
+![The Pro / Simple switch: double-click it](../screenshots/mode-switch.png)
 
 ## Running a sabha in Simple Mode
 
@@ -89,7 +89,7 @@ Simple Mode is this window with only what a small sabha with one projector needs
 2. Or choose **View**, then **Switch to Pro Mode**.
 3. With the keyboard on the switch, press **Enter** twice.
 
-![Simple Mode: the window, with Pro Mode at the top right](../screenshots/simple-mode-1280x720.png)
+![Simple Mode, with the Pro / Simple switch at the top right](../screenshots/simple-mode-1280x720.png)
 
 ## Pro Mode's tools in Simple Mode
 
@@ -105,7 +105,7 @@ Simple Mode is this window with only what a small sabha with one projector needs
 4. Press the tool's button, after **Audio**'s under **LIVE**, to use it. For Picture in Picture, press **Picture in Picture ↗** at the top.
 5. To take one away again, turn its switch off in Pro Mode.
 
-![Simple Mode with none of Pro Mode's tools turned on](../screenshots/simple-mode-1280x720.png)
+![Simple Mode with one of Pro Mode’s tools beside Audio](../screenshots/simple-mode-tools.png)
 
 ## A phone in Simple Mode
 
@@ -119,4 +119,4 @@ Simple Mode is this window with only what a small sabha with one projector needs
 2. Switch the computer to Simple Mode. The phone then shows the flow, LIVE's picture and the chat.
 3. Run the show on this computer: everything goes up and comes off here.
 
-![Simple Mode on a phone before alpha.23, when it still had Play and a time bar](../screenshots/phone-simple-controls-375x812.png)
+![A phone in Simple Mode: the flow, LIVE’s picture and the chat](../screenshots/phone-simple-controls-375x812.png)
