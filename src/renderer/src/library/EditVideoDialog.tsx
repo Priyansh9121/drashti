@@ -5,7 +5,7 @@ import type { MediaMarkers } from '../../../shared/markers';
 import { useAnalysis } from '../video-analysis/use-analysis';
 import { Waveform } from '../video-analysis/Waveform';
 import { SceneSuggestions } from '../video-analysis/SceneSuggestions';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type ChangeEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { mediaUrl, STILL_WIDTH } from '../../../shared/media';
 import type { SoundTrack } from '../../../shared/media-details';
 import {
@@ -31,7 +31,7 @@ import { saveWaitEndsAt, saveWaitsFor } from '../../../shared/save-waits';
 import { useEngine } from '../engine/engine-store';
 import { useStream } from '../stream/stream-store';
 import { Dialog } from '../ui/Dialog';
-import { Field, Select, Slider, TextInput } from '../ui/Field';
+import { Field, NumberInput, Select, Slider, TextInput } from '../ui/Field';
 import { engineNow } from '../render/clock';
 import { pulsePressed31 } from '../motion/pulse31';
 import { refreshStill } from '../render/stills';
@@ -369,26 +369,35 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
       />
     </Field>
   );
+  /** A share of the picture: moved by hand, or typed. */
   const level = (
     key: 'zoom' | 'x' | 'y' | 'brightness' | 'contrast' | 'colour',
     label: string,
     min: number,
     max: number,
-  ) => (
-    <Field key={key} label={label}>
-      <Slider
-        min={min}
-        max={max}
-        step={0.01}
-        value={draft.picture[key]}
-        format={(n) => `${n > 0 && key !== 'zoom' ? '+' : ''}${String(Math.round(n * 100))}%`}
-        onChange={(e) => {
-          const n = e.currentTarget.valueAsNumber;
-          setDraft((r) => ({ ...r, picture: { ...r.picture, [key]: n } }));
-        }}
-      />
-    </Field>
-  );
+  ) => {
+    const percent = {
+      min: min * 100,
+      max: max * 100,
+      step: 1,
+      value: Math.round(draft.picture[key] * 100),
+      onChange: (e: ChangeEvent<HTMLInputElement>) => {
+        const n = e.currentTarget.valueAsNumber / 100;
+        if (Number.isFinite(n)) setDraft((r) => ({ ...r, picture: { ...r.picture, [key]: n } }));
+      },
+    };
+    return (
+      <Field key={key} label={label}>
+        <Slider
+          {...percent}
+          format={(n) => `${String(n)}%`}
+          readout={
+            <NumberInput {...percent} id={`edit-video-${key}`} aria-label={`${label}, in percent`} unit="%" />
+          }
+        />
+      </Field>
+    );
+  };
   const goTo = () => {
     const ms = parseVideoEditTime(jump);
     if (ms === null || (duration !== null && ms > duration))
