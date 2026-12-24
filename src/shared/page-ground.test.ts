@@ -118,15 +118,19 @@ it('takes the same part of a picture, also of one turned with its page', () => {
   } as SlideElement;
   const [, piece] = groundUnder(own, [picture, own], '#ffffff') ?? [];
   if (piece?.kind !== 'image' || !piece.crop) throw new Error('no piece');
-  // It goes a hair past the paper under it on all sides: on a dark picture that paper's edge would be a light frame.
   const paper = groundUnder(own, [own], '#ffffff')?.[0]?.frame ?? own.frame;
-  expect(piece.frame.x).toBeCloseTo(paper.x - 1.6, 3);
-  expect(piece.frame.y).toBeCloseTo(paper.y - 1.6, 3);
-  expect(piece.frame.width).toBeCloseTo(paper.width + 3.2, 3);
-  expect(piece.frame.height).toBeCloseTo(paper.height + 3.2, 3);
+  expect(piece.frame).toEqual(paper);
+  // Two over each other, as Chrome prints a white page under a dark band: each ends within the one over it, for
+  // its edge would be a light frame there.
+  const [under, white, band] = groundUnder(own, [picture, { ...picture, id: 'band' }, own], '#ffffff') ?? [];
+  expect(band?.frame).toEqual(piece.frame);
+  expect(white?.frame.x).toBeCloseTo(paper.x + 1.6, 3);
+  expect(white?.frame.height).toBeCloseTo(paper.height - 3.2, 3);
+  expect(under?.frame.x).toBeCloseTo(paper.x + 3.2, 3);
+  expect(under?.frame.width).toBeCloseTo(paper.width - 6.4, 3);
   // Not one that is seen through: it would be darker there.
-  const thin = groundUnder(own, [{ ...picture, opacity: 0.5 } as SlideElement, own], '#ffffff')?.[1];
-  expect(thin?.frame).toEqual(paper);
+  const thin = groundUnder(own, [{ ...picture, opacity: 0.5 } as SlideElement, own], '#ffffff') ?? [];
+  expect(thin.map(({ frame }) => frame)).toEqual([paper, paper]);
   expect(piece.crop.x * 400).toBeCloseTo(piece.frame.x, 6);
   expect(piece.crop.y * 200).toBeCloseTo(piece.frame.y, 6);
   expect(piece.crop.width * 400).toBeCloseTo(piece.frame.width, 6);

@@ -228,8 +228,8 @@ function hides(piece: SlideElement, place: Rect): boolean {
   return (Math.abs(twice) / 2) * piece.frame.width * piece.frame.height > place.width * place.height * 0.9999;
 }
 
-/** So far (of the letters' size) a shape or a picture goes on past the paper's edge: no hair of paper is seen there. */
-const PAST = 0.08;
+/** So far (of the letters' size) a piece ends within one that lies over all of it: no edge of it is seen round that. */
+const HAIR = 0.08;
 
 /**
  * What hides one of a page's own objects: the page's ground at its place. Null where it cannot be told from the page:
@@ -247,22 +247,30 @@ export function groundUnder(
     others.filter((element): element is TextElement => element.kind === 'text'),
   );
   if (!place) return null;
-  const id = (n: number) => `${own.id}-ground-${String(n)}`;
-  let pieces = [rect(id(0), place, paper)];
-  const past = own.kind === 'text' ? PAST * own.style.fontSize : 0;
-  const wide = {
-    x: place.x - past,
-    y: place.y - past,
-    width: place.width + 2 * past,
-    height: place.height + 2 * past,
-  };
-  for (const element of others) {
-    const piece = pieceOf(element, place, id(0));
+  const hair = own.kind === 'text' ? HAIR * own.style.fontSize : 0;
+  const within = (hairs: number): Rect => ({
+    x: place.x + hairs * hair,
+    y: place.y + hairs * hair,
+    width: place.width - 2 * hairs * hair,
+    height: place.height - 2 * hairs * hair,
+  });
+  const over = others.filter((element) => pieceOf(element, place, ''));
+  const last = over.findLastIndex((element) => {
+    const piece = pieceOf(element, place, '');
+    return piece !== null && hides(piece, place);
+  });
+  const pieces: SlideElement[] = [];
+  let hairs = 0;
+  for (const element of over.slice(Math.max(0, last)).reverse()) {
+    const at = within(hairs);
+    const piece = pieceOf(element, at, '');
     if (!piece) continue;
-    // One that is seen through would be darker where it lies over itself.
+    const whole = piece.frame.width * piece.frame.height > at.width * at.height * 0.9999;
+    // One that is seen through would be darker where nothing is under it.
     const solid = (element.opacity ?? 1) === 1;
-    if (hides(piece, place)) pieces = [piece];
-    else pieces.push({ ...((solid && pieceOf(element, wide, '')) || piece), id: id(pieces.length) });
+    pieces.unshift((solid && !whole && pieceOf(element, within(hairs - 1), '')) || piece);
+    if (solid && whole) hairs = Math.min(2, hairs + 1);
   }
-  return pieces;
+  if (last < 0) pieces.unshift(rect('', within(hairs), paper));
+  return pieces.map((piece, n) => ({ ...piece, id: `${own.id}-ground-${String(n)}` }));
 }
