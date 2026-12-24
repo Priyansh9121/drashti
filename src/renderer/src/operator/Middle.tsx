@@ -23,7 +23,7 @@ import { type MiddleRow, presentationRows } from '../playlists/rows';
 import { SlideRow } from '../playlists/SlideRow';
 import { Button } from '../ui/Button';
 import { Field, Select } from '../ui/Field';
-import { MoreHorizontal, Presentation, RotateCcw, SquarePen, Timer, Trash2 } from '../ui/icons';
+import { MoreHorizontal, RotateCcw, SquarePen, Timer, Trash2 } from '../ui/icons';
 import { MenuButton } from '../ui/Menu';
 import { LineFigure } from '../ui/LineFigure';
 import { CentredPlace, EmptyState, ErrorState, Loading } from '../ui/States';

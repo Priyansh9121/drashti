@@ -270,7 +270,11 @@ function MainSection({ view, setView }: { view: NodeView; setView: (v: NodeView)
         <SectionTitle className="flex-1">
           <span id="node-main-title">Main</span>
         </SectionTitle>
-        <Badge tone={LINK_TONE[link.state]} data-testid="node-link-state">
+        <Badge
+          tone={LINK_TONE[link.state]}
+          waits={link.state === 'connecting' ? 'joining' : undefined}
+          data-testid="node-link-state"
+        >
           {LINK_TEXT[link.state]}
         </Badge>
       </div>

@@ -1,5 +1,6 @@
 import { cx } from '../ui/cx';
 import { useDeviceNow } from '../ui/device-now';
+import { Waiting } from '../ui/Waiting';
 import { useFeed } from './feed';
 
 /**
@@ -29,13 +30,14 @@ export function ConnectionChip({ className }: { className?: string }) {
         className,
       )}
     >
-      <span
-        aria-hidden="true"
-        className={cx(
-          'h-2 w-2 rounded-full',
-          state === 'online' ? 'bg-success' : state === 'connecting' ? 'bg-muted' : 'bg-warning',
-        )}
-      />
+      {state === 'connecting' ? (
+        <Waiting kind="joining" />
+      ) : (
+        <span
+          aria-hidden="true"
+          className={cx('h-2 w-2 rounded-full', state === 'online' ? 'bg-success' : 'bg-warning')}
+        />
+      )}
       {state === 'online'
         ? 'Connected'
         : state === 'connecting'

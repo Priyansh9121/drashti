@@ -15,6 +15,7 @@ import { radioKeys, radioTabIndex } from '../ui/radio';
 import { LineFigure } from '../ui/LineFigure';
 import { EmptyState } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
+import { WaitWords } from '../ui/Waiting';
 import { InputPicture, useSmallPicture } from './InputPicture';
 import { WirelessCameraDialog } from './WirelessCameraDialog';
 import {
@@ -269,7 +270,7 @@ function InputDialog({
           </Notice>
         ) : found === null ? (
           <p role="status" className="text-sm text-muted">
-            <Words31>Looking for this computer’s cameras and capture inputs…</Words31>
+            <WaitWords>Looking for this computer’s cameras and capture inputs…</WaitWords>
           </p>
         ) : found.unnamed && names.length === 0 ? (
           <Notice

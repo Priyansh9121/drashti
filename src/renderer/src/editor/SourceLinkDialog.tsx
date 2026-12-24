@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { Words31 } from '../ui/Answers31';
 import type { EditDoc, EditSlide } from '../../../shared/slide-edit';
 import { renderEditedSlide } from '../../../shared/slide-design';
 import { PlacedInParent } from '../render/Placed';
@@ -7,6 +6,7 @@ import { SlideView } from '../render/SlideView';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Notice } from '../ui/Notice';
+import { WaitWords } from '../ui/Waiting';
 
 /** The operator explicitly pairs a reading-copy page with one saved source picture. */
 export function SourceLinkDialog({
@@ -217,7 +217,7 @@ export function SourceLinkDialog({
       )}
       {busy && (
         <p role="status" className="mt-3 text-sm">
-          <Words31>Preparing the reading copy…</Words31> Cancel stops this job.
+          <WaitWords>Preparing the reading copy…</WaitWords> Cancel stops this job.
         </p>
       )}
       {problem && (

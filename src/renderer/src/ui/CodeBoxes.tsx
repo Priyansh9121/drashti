@@ -127,7 +127,7 @@ export function CodeBoxes({
   const full = letters.length === boxes * size;
   const row = useRef<HTMLSpanElement>(null);
   const field = useRef<HTMLInputElement>(null);
-  useImperativeHandle(ref, () => field.current as HTMLInputElement);
+  useImperativeHandle<HTMLInputElement | null, HTMLInputElement | null>(ref, () => field.current);
   const [open, setOpen] = useState(false);
   const [caret, setCaret] = useState(0);
   const playing = useRef<() => void>(undefined);
@@ -176,7 +176,7 @@ export function CodeBoxes({
   };
   useLayoutEffect(() => {
     const node = field.current;
-    if (!full || !node || node.ownerDocument.activeElement !== node) return;
+    if (!full || !node?.matches(':focus')) return;
     const { selectionStart: from, selectionEnd: to } = node;
     if (from !== null && from === to && from < value.length)
       over(readTyped(value.slice(0, from), reads).length);

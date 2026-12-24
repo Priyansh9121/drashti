@@ -48,6 +48,7 @@ import {
 import { clickMedia, loadMedia, setDropOnly, shownMedia, useMedia } from './library-store';
 import { mediaView } from './list-views';
 import { SteadyRoom, useSteadyRoom } from '../ui/steady-room';
+import { Waiting } from '../ui/Waiting';
 import { VideoInputsSection } from '../video-inputs/VideoInputsSection';
 import { dayWords } from '../../../shared/play-history';
 
@@ -76,6 +77,7 @@ export function CannotPlayBadge({ mediaId }: { mediaId: string }) {
     <Badge
       tone="info"
       icon={Wand2}
+      waits={job.state === 'converting' ? 'making' : undefined}
       working={job.state === 'converting'}
       data-testid="badge-converting"
       title={
@@ -156,6 +158,7 @@ function MediaNote({ m, job }: { m: MediaSummary; job: ConversionJob | undefined
         title={job.note ?? convertingWords(job)}
         data-testid="media-note"
       >
+        {job.state === 'converting' && <Waiting kind="making" size={12} className="mr-1.5" />}
         <Words31 working={job.state === 'converting'}>{convertingWords(job)}</Words31>
       </span>
     );

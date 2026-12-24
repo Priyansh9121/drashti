@@ -1,4 +1,3 @@
-import { Words31 } from '../ui/Answers31';
 import { slideCanvas } from '../../../shared/document-page';
 import { DECK_MOTION_APPROXIMATION } from '../../../shared/deck-edit-motion';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -18,6 +17,7 @@ import { TabPanel } from '../ui/Tabs';
 import { AlertTriangle, Pin, PinOff, SlidersHorizontal, X } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { Loading } from '../ui/States';
+import { WaitWords } from '../ui/Waiting';
 import { Canvas } from './Canvas';
 import { foldNow, HIDE_WHEN_NARROW, HIDE_WHEN_SHORT, tabDropsRibbon, useEditorFold } from './editor-fold';
 import {
@@ -664,7 +664,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
                     notes.length > 0 ? 'left-12' : 'left-3',
                   )}
                 >
-                  <Words31>Preparing…</Words31> <span>Reading continues when {READ_WHEN}.</span>
+                  <WaitWords>Preparing…</WaitWords> <span>Reading continues when {READ_WHEN}.</span>
                 </div>
               )}
               {finding && (

@@ -53,7 +53,7 @@ for (const engine of ['webkit', 'chromium'] as const)
         await route.continue();
       });
       // As it stands in a message, its figures Gujarati.
-      const gujarati = [...code].map((d) => String.fromCodePoint(0x0ae6 + Number(d)));
+      const gujarati = Array.from(code, (d) => String.fromCodePoint(0x0ae6 + Number(d)));
       await input.fill(`${gujarati.slice(0, 3).join('')} ${gujarati.slice(3).join('')}`);
       await expect(row).toHaveAttribute('data-state', 'waiting');
       expect(await figures()).toBe(code);
