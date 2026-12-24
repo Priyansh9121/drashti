@@ -321,7 +321,7 @@ export class ClipExports {
       if (job.state !== 'waiting' && job.state !== 'preparing') return;
       job.state = 'failed';
       job.note = null;
-      job.message = 'Something went wrong in Drashti, so the clip was not made. Open Export and try again.';
+      job.message = 'The clip could not be made. Open Export and try again.';
       this.keep();
     });
   }

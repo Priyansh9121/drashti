@@ -706,7 +706,7 @@ it('ends one that breaks on its way in plain words and in the log, and lets the 
   });
   await clips.start(request);
   expect(await ended('failed')).toMatchObject({
-    message: 'Something went wrong in Drashti, so the clip was not made. Open Export and try again.',
+    message: 'The clip could not be made. Open Export and try again.',
     note: null,
   });
   expect(warn).toHaveBeenCalledWith('Export clip: one could not be made', broke);

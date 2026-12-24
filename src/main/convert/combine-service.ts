@@ -275,7 +275,7 @@ export class CombineVideos {
       if (job.state !== 'waiting' && job.state !== 'preparing') return;
       job.state = 'failed';
       job.note = null;
-      job.message = 'Something went wrong in Drashti, so the videos were not combined. Try Combine again.';
+      job.message = 'The videos could not be combined, and nothing was added to Media. Try Combine again.';
     });
     // Only asked for as yet, and what it waits for, if anything; media.combineList() says how it goes from now on.
     return { ok: true, job: { ...this.told(entry), state: 'waiting' } };

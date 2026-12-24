@@ -1101,7 +1101,7 @@ it('ends one that breaks on its way in plain words and in the log, and lets the 
   });
   const { id } = await started(ask(['source', 'second']));
   expect(await ended(id, 'failed')).toMatchObject({
-    message: 'Something went wrong in Drashti, so the videos were not combined. Try Combine again.',
+    message: 'The videos could not be combined, and nothing was added to Media. Try Combine again.',
     note: null,
   });
   expect(warn).toHaveBeenCalledWith('Combine videos: one could not be made', broke);

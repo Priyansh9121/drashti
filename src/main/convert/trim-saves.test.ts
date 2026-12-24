@@ -134,7 +134,7 @@ describe('Save as MP4', () => {
   it('ends one that breaks on its way in plain words and in the log, and lets the next one go (alpha.31)', async () => {
     const { saves, logged, breaks } = setup();
     const part = { mediaId: 'v1', startMs: 0, endMs: 4000, addToLibrary: false };
-    const message = 'Something went wrong in Drashti, so this part was not saved. Save it again.';
+    const message = 'This part could not be saved. Save it again.';
     breaks(new Error('Placeholder: it broke'));
     expect(await saves.save(part)).toEqual({ ok: false, message });
     expect(saves.list()).toMatchObject([{ state: 'failed', note: null, message }]);

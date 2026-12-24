@@ -244,7 +244,7 @@ export class TrimSaves {
       queued = this.deps.saveCopy(video.path, dest, info, copy);
     } catch (error) {
       this.deps.log('warn', `A part could not be saved: ${String(error)}`);
-      const message = 'Something went wrong in Drashti, so this part was not saved. Save it again.';
+      const message = 'This part could not be saved. Save it again.';
       update({ state: 'failed', note: null, message });
       return { ok: false, message };
     }
