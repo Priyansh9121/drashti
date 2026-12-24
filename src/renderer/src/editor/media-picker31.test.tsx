@@ -35,6 +35,10 @@ it('opens with every picture’s place, name and button, and asks for no picture
   expect(page).toContain('aria-label="Picture: Placeholder 299"');
   expect(count(page, 'disabled=""')).toBe(1);
   expect(count(page, '<img')).toBe(0);
+  // Four parts each until its picture is near: its place, its button, the picture's box and its name. With 700 in Media
+  // the window stands still as long as there are parts to style.
+  const last = page.slice(page.lastIndexOf('<li>'));
+  expect(last.slice(0, last.indexOf('</li>')).match(/<[a-z]/gu)).toHaveLength(4);
   // One place for the list itself while it is read, and none for each picture.
   expect(count(page, 'data-operator-skeleton30')).toBe(1);
 });
