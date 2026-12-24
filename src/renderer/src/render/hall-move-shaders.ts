@@ -51,9 +51,9 @@ void main() {
   float d = (uMove.x - 1. + vAt.y + here) / length(into);
   into = normalize(into);
   // The lip: a rounded edge, as thick as a finger; behind it the ripples it leaves.
-  float t = clamp(d / .085, 0., 1.), edge = 1. - t, past = max(d - .06, 0.);
+  float t = clamp(d / .105, 0., 1.), edge = 1. - t, past = max(d - .07, 0.);
   float ripple = sin(past * 46. - uMove.y * 7.) * exp(-past * 9.) * smoothstep(0., .03, past) * uMove.z;
-  vec4 b = next(vAt + into * (edge * edge * .085 + ripple * .0065), edge * 1.2);
+  vec4 b = next(vAt + into * (edge * edge * .105 + ripple * .0085), edge * 1.2);
   vec4 through = old(vAt - into * edge * edge * .055, edge * 1.5);
   b = mix(through, b, .30 + .70 * smoothstep(0., .62, t));
   float lamp = max(dot(-into, normalize(vec2(-.42, -.90))), 0.);
@@ -63,8 +63,14 @@ void main() {
   vec2 at = vAt * 8.;
   for (float i = 0.; i < 3.; i++) at += .62 * vec2(sin(at.y * 1.3 + uMove.y * 2.6 + i * 2.1), cos(at.x * 1.2 - uMove.y * 2.1 + i * 1.7));
   float net = 1. - abs(sin(at.x) * cos(at.y));
-  b = lit(b, (.30 * net * net * net * smoothstep(.05, .14, d) + .10 * ripple) * exp(-max(d, 0.) * 7.) * uMove.z);
-  vec4 a = lit(old(vAt, 0.), -.30 * exp(min(d, 0.) * 24.) * uMove.z);
+  b = lit(b, (.36 * net * net * net * smoothstep(.05, .16, d) + .12 * ripple) * exp(-max(d, 0.) * 5.) * uMove.z);
+  // A thin sheet runs before it over the old slide, with a fine bright lip of its own.
+  float ran = smoothstep(-.17, .25, uMove.x);
+  float f = d + ran * (.150 + .034 * sin(vAt.x * 3.1 - uMove.y * 4. + 2.) + .014 * sin(vAt.x * 7.3 + uMove.y * 5.));
+  float film = smoothstep(-px, px, f) * uMove.z, brim = 1. - clamp(f / .055, 0., 1.);
+  vec4 a = old(vAt - into * film * (brim * brim * .032 + .0035 * sin(f * 70. - uMove.y * 9.)), film * brim);
+  a = lit(a, film * (.62 * lamp * lamp * exp(-pow((f - .009) / .0055, 2.)) + .10 * brim + .05));
+  a = lit(a, -(.34 * exp(min(d, 0.) * 24.) + .22 * (1. - film) * exp(min(f, 0.) * 40.)) * uMove.z);
   color = mix(a, b, smoothstep(-px, px, d));
 }`,
 
