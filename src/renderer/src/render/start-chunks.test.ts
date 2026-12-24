@@ -92,6 +92,10 @@ const OPERATOR_DIALOGS = [
   'renderer/src/library/SoundPictureDialog.tsx',
   'renderer/src/playlists/TemplateDialogs.tsx',
   'renderer/src/editor/NewTimerSlide.tsx',
+  'renderer/src/screens/ScreensPanel.tsx',
+  'renderer/src/nodes/ScreensDashboard.tsx',
+  'renderer/src/setup/SetupWizard.tsx',
+  'renderer/src/pip-layouts/PipLayoutEditor.tsx',
 ];
 
 const PAGES: Record<string, { entry: string; without: readonly string[] }> = {

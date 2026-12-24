@@ -38,7 +38,6 @@ import {
   lastPipStep,
   movePipBox,
   newPipLayoutShown,
-  openPipLayouts,
   savePipLayout,
   showPipLayout,
   undoPipLayout,
@@ -179,16 +178,7 @@ export function PipLayoutEditor({ platform = '' }: { platform?: string }) {
   const [ask, setAsk] = useState<
     null | { why: 'close' } | { why: 'switch'; to: string } | { why: 'new' } | { why: 'duplicate' }
   >(null);
-  // Edit layouts… in any window (the Picture in Picture window's, when it joins): main asks this window to open it.
-  useEffect(
-    () =>
-      window.drashti.pip.onEditLayouts(({ layoutId }) => {
-        openPipLayouts(layoutId);
-      }),
-    [],
-  );
   useEffect(() => {
-    if (!s.open) return;
     const key = (event: KeyboardEvent) => {
       if (!(event.target instanceof Element)) return;
       const dialog = event.target.closest('[aria-modal="true"]');
@@ -205,8 +195,7 @@ export function PipLayoutEditor({ platform = '' }: { platform?: string }) {
       document.removeEventListener('keydown', key);
       off();
     };
-  }, [s.open]);
-  if (!s.open) return null;
+  }, []);
   const e = s.editing;
   const dirty = isPipLayoutDirty(s);
   const shown = e ?? findPipLayout(s.shownId, s.own) ?? BUILT_IN_PIP_LAYOUTS[0];
