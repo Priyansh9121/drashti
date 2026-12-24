@@ -1,6 +1,6 @@
 /*
  * A message pinned to the quick bar goes to the top of its list, and back down as it is unpinned (MessagesPanel.tsx): over
- * the rows it passes, with their shade on them, while its pin goes in.
+ * the rows it passes, with its shade on them, while its pin goes in.
  */
 [data-pin-moves] {
   position: relative;
@@ -13,13 +13,4 @@
 /* Out, the pin leans; in, it stands. */
 [data-testid='message-pin'] svg:not([fill='currentColor']) {
   rotate: 38deg;
-}
-[data-pin-moves] [data-console-icon30] svg[fill='currentColor'] {
-  animation: pin-goes-in var(--a30-move) var(--a30-out) backwards;
-}
-@keyframes pin-goes-in {
-  from {
-    translate: 3px -5px;
-    rotate: 24deg;
-  }
 }

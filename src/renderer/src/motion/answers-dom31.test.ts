@@ -129,7 +129,8 @@ beforeEach(() => {
       fontSize: '14px',
       paddingLeft: '0',
       paddingRight: '0',
-      position: '',
+      // Laid over the button, as ui/answers31.css has it: it takes no room in it.
+      position: 'answerOld31' in of.dataset ? 'absolute' : '',
       ...of.seen(),
     };
     return {

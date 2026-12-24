@@ -210,13 +210,16 @@ export function MessagesPanel() {
     pressed.current = null;
     if (!from || performance.now() - from.at > ITS_PRESS_MS || !flourish31()) return;
     const { row, top } = from;
+    const move = { duration: CONSOLE_MOTION30.move, easing: MORPH31 };
     row.setAttribute('data-pin-moves', '');
     play31(
       row,
       [{ transform: `translateY(${String(top - row.offsetTop)}px)` }, { transform: 'none' }],
-      { duration: CONSOLE_MOTION30.move, easing: MORPH31 },
+      move,
       () => row.removeAttribute('data-pin-moves'),
     );
+    const goesIn = row.querySelector('[data-testid="message-pin"] svg[fill="currentColor"]');
+    if (goesIn) play31(goesIn, [{ translate: '3px -5px', rotate: '24deg' }, {}], move);
   }, [pins]);
   return (
     <>

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { end31, play31 } from '../motion/answers31';
-import { CONSOLE_LINEAR30, CONSOLE_OUT30 } from '../motion/console-motion30';
+import { CONSOLE_GLIDE30, CONSOLE_LINEAR30, CONSOLE_OUT30 } from '../motion/console-motion30';
 import { flourish31 } from '../motion/showpiece31';
 import './ready-slip.css';
 
@@ -50,10 +50,10 @@ function print(paper: HTMLElement): Animation[] {
           play31(
             stamp,
             [
-              { opacity: 0, scale: '1.9', easing: 'ease-in' },
+              { opacity: 0, scale: '1.9' },
               { opacity: 1, scale: '1' },
             ],
-            { duration: SLIP.stamp, delay: duration + 60, fill: 'backwards' },
+            { duration: SLIP.stamp, delay: duration + 60, easing: CONSOLE_GLIDE30, fill: 'backwards' },
           ),
         ]
       : []),
