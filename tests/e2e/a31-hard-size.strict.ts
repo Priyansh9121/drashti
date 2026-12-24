@@ -225,10 +225,9 @@ async function toolPressed(tool: 'timers' | 'messages', row: string): Promise<()
 const figures = new Map<number, Record<string, Cost>>();
 const held = new Map<number, Record<string, number>>();
 
-test.describe.configure({ mode: 'serial' });
-for (const share of SHARES)
-  test(`the window with ${String(hardSizes(share).presentations)} presentations and ${String(hardSizes(share).playlists)} playlists of ${String(ROWS_EACH)} rows`, async () => {
-    test.setTimeout(1_800_000);
+/** One library's window, measured whole: what is over its limits is said, and the next one is measured all the same. */
+const measured = (share: number) =>
+  test.step(`${String(hardSizes(share).presentations)} presentations and ${String(hardSizes(share).playlists)} playlists of ${String(ROWS_EACH)} rows`, async () => {
     try {
       const ready = await start(share);
       const tree = win.getByTestId('playlist-tree');
@@ -418,9 +417,11 @@ for (const share of SHARES)
     }
   });
 
-test('no action’s work grows with the square of the library', () => {
+test('a library of each size: every action within its limit, and none whose work grows with the square', async () => {
+  test.setTimeout(1_800_000 * SHARES.length);
+  for (const share of SHARES) await measured(share);
   const sizes = [...figures.keys()].sort((a, b) => a - b);
-  test.skip(sizes.length < 2, 'one size alone was measured');
+  if (sizes.length < 2) return; // One size alone was asked for.
   const [small = 0, large = 0] = sizes.slice(-2);
   const times = large / small;
   // Between what grows with the size and what grows with its square; under 40 ms the measuring itself is as much.
