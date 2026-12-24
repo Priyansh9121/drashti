@@ -321,7 +321,7 @@ export class ImportedSlides {
         .get(opened.presentationId);
       if (kind === 'pictures')
         issues.push(
-          'Drashti doesn’t know which page of the original each of these slides shows, as with older imports. The slides and what you added to them stay as they are. To edit the original’s own words and shapes, first use Link source page… to link each slide to its page.',
+          'Drashti doesn’t know which page of the original each of these slides shows, as with older imports. The slides and what you added to them stay as they are. To edit the original’s own words and shapes, first press “Link the page it came from…” on each slide.',
         );
     }
     const work = await mkdtemp(join(tmpdir(), 'drashti-edit-source-'));
@@ -388,7 +388,7 @@ export class ImportedSlides {
         if (!allowed()) throw new Error('Source preparation cancelled.');
         if (ref.ext !== 'pdf' && ref.ext !== 'pptx') {
           issues.push(
-            'Drashti can’t read this deck’s own words and shapes. To edit them, save the deck as a PDF from its own program, then use Link source page… to link each slide to its page. The slides still show as before.',
+            'Drashti can’t read this deck’s own words and shapes. To edit them, save the deck as a PDF from its own program, then press “Link the page it came from…” on each slide. The slides still show as before.',
           );
           settle(list);
           if (list === primary) openEditor();

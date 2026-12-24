@@ -225,7 +225,7 @@ A click on a column's heading sorts by it, a second the other way (it opens with
 
 **By hand.** **File**, then **Back Up Library…**: choose a folder on a USB stick or another drive, and keep **Include the media** ticked. Do it after any evening the library changed a lot (an import, a festival's slides).
 
-**By themselves.** **File**, then **Scheduled Backups…**: **Choose…** the drive (never Drashti's own folder), tick the days, set the time (late evening, after the sabha), how many to keep (7 is a good start), keep **With the media** ticked, turn on **Back up by itself**, and **Save**. **Back up now** tries one at once.
+**By themselves.** **File**, then **Scheduled Backups…**: **Choose…** the drive (never Drashti's own folder), tick the days, set the time (late evening, after the sabha), how many to keep (7 is a good start), keep **Pictures, videos and sounds too** ticked, turn on **Back up by itself**, and **Save**. **Back up now** tries one at once.
 
 ![Scheduled backups](screenshots/scheduled-backups.png)
 
@@ -733,7 +733,7 @@ The tick belongs to this computer, not the library: it is kept in Drashti's data
 
 **Find words across PDF pages.** Open **Words › Find and replace**, or press **Cmd/Ctrl+F**. Find searches the ready PDF pages, in page order; **Next** and **Previous** choose each result and show its page number. Pages still marked **Preparing…** join the search when ready, and Find says how many are waiting. **Replace** changes the current result; **Replace all** changes every result in one Undo step, including making those pages editable. The original file stays unchanged.
 
-**An older import may need a match.** **Link source page…** lets the operator choose a PDF reading copy and match the saved picture to its page. For an older PowerPoint or Keynote import (a Keynote deck whose PowerPoint copy did not match it among them), make that PDF in the deck's own program first. Drashti does not guess an uncertain match. Check the page, its fonts and the source notes before approving; an unsupported turn, crop or other change to the old source picture may prevent linking.
+**An older import may need a match.** **Link the page it came from…** lets the operator choose a PDF reading copy and match the saved picture to its page. For an older PowerPoint or Keynote import (a Keynote deck whose PowerPoint copy did not match it among them), make that PDF in the deck's own program first. Drashti does not guess an uncertain match. Check the page, its fonts and the source notes before approving; an unsupported turn, crop or other change to the old source picture may prevent linking.
 
 **A slide from a PDF page.** **Make a slide…** makes a page, or a part of it dragged out, a presentation of one slide in the library (and in the open playlist when the operator chooses it): the page as the editor has it, drawn again from its own words, lines and pictures at the size the hall's pictures are made at (the first audience screen's canvas, or 1920 × 1080), so it stays sharp. The picture is kept in the library as any picture is; the original PDF and its slides are not changed. Pro Mode only, as Save as PDF is; not while another PDF is being saved.
 
