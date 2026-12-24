@@ -7,6 +7,7 @@ import type { TimerState } from '../../../../shared/timers';
 import type { ShowFrame } from './frame';
 import type * as MomentModule from './moment';
 import type { SHOWS as Shows } from './shows';
+import type * as StoreModule from './store';
 import type * as AheadModule from './ShowsAhead';
 import type * as StageModule from './TimerShowStage';
 
@@ -102,6 +103,7 @@ interface Drawing {
   font: string;
 }
 let drawings: Drawing[] = [];
+let seenOf: number[] = [];
 /** Every frame a show was given. */
 let shown: ShowFrame[] = [];
 let seen = 1920;
@@ -123,6 +125,10 @@ function paper(canvas: { width: number; height: number }): object {
   const own: Record<string, unknown> = {
     canvas,
     clearRect: () => drawings.push({ by: null, text: '', font: '' }),
+    // A show that comes in over its time: how much of it is seen.
+    fillRect: () => {
+      if (set['globalCompositeOperation'] === 'destination-in') seenOf.push(Number(set['globalAlpha']));
+    },
     fillText: (text: string) => {
       const now = drawings.at(-1);
       if (now?.by !== null) return;
@@ -181,12 +187,14 @@ let stage: typeof StageModule;
 let ahead: typeof AheadModule;
 let showMoment: typeof MomentModule.showMoment;
 let shows: typeof Shows;
+let store: typeof StoreModule;
 let createRoot: typeof CreateRoot;
 let root: Root;
 
 beforeEach(async () => {
   vi.useFakeTimers({ now: T0, toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
   drawings = [];
+  seenOf = [];
   shown = [];
   seen = 1920;
   due = new Map();
@@ -241,11 +249,12 @@ beforeEach(async () => {
   for (const [name, value] of Object.entries(own)) vi.stubGlobal(name, value);
   vi.resetModules();
   ({ createRoot } = await import('react-dom/client'));
-  [stage, ahead, { showMoment }, { SHOWS: shows }] = await Promise.all([
+  [stage, ahead, { showMoment }, { SHOWS: shows }, store] = await Promise.all([
     import('./TimerShowStage'),
     import('./ShowsAhead'),
     import('./moment'),
     import('./shows'),
+    import('./store'),
   ]);
   for (const show of ['volcano', 'rocket'] as const)
     vi.spyOn(shows, show).mockImplementation((_, f) => {
@@ -453,5 +462,122 @@ describe('the pictures made before a timer goes up', () => {
     await rests(6000);
     expect(shown.length).toBeGreaterThan(10);
     expect(shown[0]).toMatchObject({ w: 1920, h: 1080 });
+  });
+});
+
+describe('an animated timer put up before its pictures are made', () => {
+  /** What it is drawn from: 40 pictures that take 10 ms each, by the page's own clock. */
+  let made: Set<number>;
+  /** The moments it was asked for while some of them were missing. */
+  let asked: Set<number>;
+  let longest = 0;
+  const slowly = (show: TimerShow) => {
+    made = new Set();
+    asked = new Set();
+    longest = 0;
+    let ran = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => Date.now() - T0 + ran);
+    vi.spyOn(shows, show).mockImplementation((_, f) => {
+      const from = ran;
+      if (made.size < 40) asked.add(f.t);
+      try {
+        for (let i = 0; i < 40; i++) {
+          if (made.has(i)) continue;
+          ran += 10;
+          made.add(i);
+          store.mayStop();
+        }
+      } finally {
+        longest = Math.max(longest, ran - from);
+      }
+      const now = drawings.at(-1);
+      if (now) Object.assign(now, { by: show, text: f.text, font: drawnIn(f.font) });
+      shown.push(f);
+    });
+  };
+  /** What is on the screen after each frame. */
+  const screens = async (ms: number): Promise<Drawing[]> => {
+    const all: Drawing[] = [];
+    for (let t = 0; t < ms; t += 16) all.push(...(await frame()).slice(-1));
+    return all;
+  };
+
+  it('has its time at once, and nothing stands still while they are made; its show comes in over it', async () => {
+    slowly('volcano');
+    await up('volcano');
+    const first = (await frame()).at(-1);
+    expect(first).toEqual({ by: null, text: '5:00', font: 'Noto Sans' });
+    const all = await screens(2500);
+    // Every frame has the time: alone until all of them are made, in its show from then on.
+    expect(all.filter(({ text }) => text === '')).toEqual([]);
+    const from = all.findIndex(({ by }) => by === 'volcano');
+    expect(kinds(all.slice(0, from))).toEqual(['the time in Noto Sans']);
+    expect(kinds(all.slice(from))).toEqual(['volcano in Noto Sans']);
+    expect(times(all.slice(0, from)).at(0)).toBe('5:00');
+    // 400 ms of work, a little in every second frame, is there within a second.
+    expect(from).toBeLessThan(60);
+    expect(longest).toBeLessThanOrEqual(20);
+    // It is seen a little more with every frame, and whole after that.
+    expect(seenOf.length).toBeGreaterThan(15);
+    expect(seenOf).toEqual([...seenOf].sort((a, b) => a - b));
+    expect(seenOf[0]).toBeLessThan(0.1);
+    expect(seenOf.at(-1)).toBeGreaterThan(0.9);
+    seenOf = [];
+    await frames(500);
+    expect(seenOf).toEqual([]);
+  });
+
+  it('has its show from its first moment, whole, where they were made before', async () => {
+    slowly('volcano');
+    for (let i = 0; i < 40; i++) made.add(i);
+    await up('volcano');
+    expect(kinds(await frames(600))).toEqual(['volcano in Noto Sans']);
+    expect(seenOf).toEqual([]);
+  });
+
+  it('is drawn from the pictures of one moment until they are made: a time that goes on wants no others', async () => {
+    slowly('volcano');
+    await up('volcano');
+    await frames(1000);
+    expect(made.size).toBe(40);
+    expect([...asked]).toEqual([0]);
+  });
+
+  it('moves as fast as the page can after that: what making them took is not held against it', async () => {
+    slowly('volcano');
+    await up('volcano');
+    // A frame each 70 ms while they are made, as on an old computer.
+    while (made.size < 40) await frame(70);
+    await frames(500);
+    expect((await frames(1000)).length).toBeGreaterThan(50);
+  });
+
+  it('without a graphics chip has the pictures of a later second made before it comes, a few at a time', async () => {
+    (await import('../chipless')).setDrawsWithoutChip(true);
+    // From 4:55 on it is drawn from 40 pictures more, 10 ms each: as the lotus with one more petal open.
+    const all = new Set<number>();
+    let ran = 0;
+    let onScreen = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => Date.now() - T0 + ran);
+    vi.spyOn(shows, 'rocket').mockImplementation((_, f) => {
+      const from = ran;
+      for (let i = 0; f.left !== null && f.left <= 295_000 && i < 40; i++) {
+        if (all.has(i)) continue;
+        ran += 10;
+        all.add(i);
+        store.mayStop();
+      }
+      if (!store.forPictures()) onScreen = Math.max(onScreen, ran - from);
+      const now = drawings.at(-1);
+      if (now) Object.assign(now, { by: 'rocket', text: f.text, font: drawnIn(f.font) });
+    });
+    await up('rocket');
+    await frames(4000);
+    expect(all.size).toBe(40);
+    await frames(2000);
+    expect(onScreen).toBe(0);
+    // A timer that is set otherwise has other ones.
+    await up('rocket', {}, { ...TIMER, durationMs: 600_000 });
+    expect(times((await frames(200)).slice(-1))).toEqual(['9:54']);
   });
 });

@@ -2,8 +2,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type AudienceTimerLook, DEFAULT_TIMER_LOOK, TIMER_SHOWS } from '../../../../shared/timer-look';
 import type { TimerState } from '../../../../shared/timers';
 import { type DrawShow, END_MS, type ShowFrame } from './frame';
+import type * as Kit from './kit';
 import { showMoment, standing } from './moment';
 import type * as Shows from './shows';
+
+/** The places of characters a show asked for in its last drawing, while they are noted. */
+const placed = vi.hoisted(() => ({ on: false, all: [] as Kit.Cell[][] }));
+vi.mock('./kit', async (own) => {
+  const kit = await own<typeof Kit>();
+  const cells: typeof Kit.cells = (...of) => {
+    const made = kit.cells(...of);
+    if (placed.on) placed.all.push(made);
+    return made;
+  };
+  return { ...kit, cells };
+});
 
 /*
  * The animated timers, each held to what every one must be (alpha.31): the same picture for the same moment on
@@ -494,6 +507,41 @@ describe.each(TIMER_SHOWS)('%s', { timeout: 90_000 }, (name) => {
   });
 
   // As the number of each of the last ten seconds comes, all look: what is made anew in each frame of that is a jerk.
+  it('has its time where the time alone stands while its pictures are made', async () => {
+    const show = (await justOpened())[name];
+    const { TIMES } = await import('./shows');
+    const { cells } = await import('./kit');
+    const row = (all: readonly Kit.Cell[], high = true) =>
+      all.map(({ ch, x, y, w, h }) =>
+        [ch, ...[x, w, h, high ? y : 0].map((v) => Math.round(v * 100))].join(' '),
+      );
+    for (const [w, h, look, durationMs] of [
+      [1920, 1080, {}, 300_000],
+      [1920, 1080, { label: 'Placeholder ends in' }, 300_000],
+      [1920, 1080, { size: 3 }, 300_000],
+      [1920, 1080, {}, 3_900_000],
+      [1440, 1080, {}, 300_000],
+      [1080, 1920, {}, 300_000],
+      [499, 281, {}, 300_000],
+    ] as const) {
+      const frame = frameOf({ name: '', at: 1700, look, timer: { durationMs } }, w, h);
+      placed.all = [];
+      placed.on = true;
+      const { context } = draw(show, frame);
+      placed.on = false;
+      const alone = TIMES[name]?.(frame, context) ?? cells(frame);
+      expect(alone.map(({ ch }) => ch).join('')).toBe(frame.text);
+      for (const { x, y, w: wide, h: tall } of alone) {
+        expect(Math.min(x, y, frame.w - x - wide, frame.h - y - tall * 0.9)).toBeGreaterThan(-0.05 * h);
+        expect(tall).toBeGreaterThan(0.15 * Math.min(w, h));
+      }
+      // These two have a row of their own (rowOf), which the time alone is given; two lay theirs on what is under it.
+      if (name === 'cubes' || name === 'drums') continue;
+      const high = name !== 'lion' && name !== 'race';
+      expect(placed.all.map((all) => row(all, high))).toContainEqual(row(alone, high));
+    }
+  });
+
   it('makes its pictures once for each of its last ten seconds, not in every frame as the number comes', async () => {
     const show = (await justOpened())[name];
     const at = (left: number) => draw(show, frameOf({ name: '', left }, 1920, 1080));

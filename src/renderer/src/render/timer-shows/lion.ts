@@ -465,6 +465,15 @@ function whirl(ctx: CanvasRenderingContext2D, s: Stage, f: ShowFrame, past: numb
 /** Bright as cream on gold: the time is told from him at the first look. */
 const CREAM: Metal = ['#ffffff', '#ffe7a6', '#fffbea', '#ffc858', '#e8921c'];
 
+const rowOn = (f: ShowFrame, s: Stage): Cell[] =>
+  cells(f, { ...f.numbers, y: 0, h: s.tall }).map((cell) => ({
+    ...cell,
+    // Smaller ones lie on him too.
+    y: s.foot - cell.h * 0.9,
+  }));
+/** Where his time stands. */
+export const lionTime = (f: ShowFrame, ctx: CanvasRenderingContext2D): Cell[] => rowOn(f, stageOf(ctx, f));
+
 /** The time lying on him: it goes up and down with his breath, and shivers when he snores. */
 function time(ctx: CanvasRenderingContext2D, f: ShowFrame, s: Stage, p: LionPose): void {
   const face = metalFor(f, CREAM);
@@ -486,12 +495,7 @@ function time(ctx: CanvasRenderingContext2D, f: ShowFrame, s: Stage, p: LionPose
     }
     ctx.globalAlpha = 1;
   };
-  const row = (text: string, was: string): Cell[] =>
-    cells({ ...f, text, was }, { ...f.numbers, y: 0, h: s.tall }).map((cell) => ({
-      ...cell,
-      // Smaller ones lie on him too.
-      y: s.foot - cell.h * 0.9,
-    }));
+  const row = (text: string, was: string): Cell[] => rowOn({ ...f, text, was }, s);
   const lift = Math.min((p.lift + p.hop) * s.u, s.free);
   if (one !== null) {
     // One second alone, on his head: it drops there, and he feels it.
