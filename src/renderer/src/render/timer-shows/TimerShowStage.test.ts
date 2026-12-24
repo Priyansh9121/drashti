@@ -483,9 +483,11 @@ describe('an animated timer put up before its pictures are made', () => {
       if (made.size < 40) asked.add(f.t);
       try {
         for (let i = 0; i < 40; i++) {
-          if (made.has(i)) continue;
+          // Each colour has its own.
+          const one = f.color === null ? i : 100 + i;
+          if (made.has(one)) continue;
           ran += 10;
-          made.add(i);
+          made.add(one);
           store.mayStop();
         }
       } finally {
@@ -544,21 +546,26 @@ describe('an animated timer put up before its pictures are made', () => {
     expect([...asked]).toEqual([0]);
   });
 
-  it('in another colour while it is up has its time at once in that one, and its show again over it; set to another time it stays', async () => {
+  it('in another colour while it is up keeps the one it had until its pictures are made, and nothing stands still', async () => {
     slowly('volcano');
     await up('volcano');
     await frames(1500);
     longest = 0;
-    await up('volcano', {}, { ...TIMER, durationMs: 420_000 });
-    expect(kinds(await frames(300))).toEqual(['volcano in Noto Sans']);
-    made.clear();
-    await up('volcano', { color: '#ff0000' }, { ...TIMER, durationMs: 420_000 });
-    const all = await screens(1500);
-    expect(all.filter(({ text }) => text === '')).toEqual([]);
-    const from = all.findIndex(({ by }) => by === 'volcano');
-    expect(kinds(all.slice(0, from))).toEqual(['the time in Noto Sans']);
-    expect(kinds(all.slice(from))).toEqual(['volcano in Noto Sans']);
+    await up('volcano', { color: '#ff0000' });
+    const seen: (string | null)[] = [];
+    for (let i = 0; i < 90; i++) {
+      expect(kinds((await frame()).slice(-1))).not.toContain('the time in Noto Sans');
+      seen.push(shown.at(-1)?.color ?? null);
+    }
+    const from = seen.indexOf('#ff0000');
+    expect(from).toBeGreaterThan(10);
+    expect(from).toBeLessThan(60);
+    expect(new Set(seen.slice(0, from))).toEqual(new Set([null]));
+    expect(new Set(seen.slice(from))).toEqual(new Set(['#ff0000']));
     expect(longest).toBeLessThanOrEqual(20);
+    // Set to another time it goes on.
+    await up('volcano', { color: '#ff0000' }, { ...TIMER, durationMs: 420_000 });
+    expect(kinds(await frames(300))).toEqual(['volcano in Noto Sans']);
   });
 
   it('moves as fast as the page can after that: what making them took is not held against it', async () => {

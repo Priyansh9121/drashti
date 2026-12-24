@@ -37,10 +37,17 @@ const ANSWER_MS = 100;
 /** Once its pictures are here, its next ones are made in one frame of so many. */
 const TURNS_EVERY = 4;
 /**
- * Its pictures and what all of them are made from, whether its time was seen alone, and when it came in over that (null:
- * not yet).
+ * Its pictures, the size, font and colour they are made in, and the colour it had before, which it keeps until they are
+ * made (undefined: none); whether its time was seen alone, and when it came in over that (null: not yet).
  */
-const NONE = { its: NONE_MADE, of: '', alone: false, from: null as number | null };
+const NONE = {
+  its: NONE_MADE,
+  size: '',
+  color: null as string | null,
+  before: undefined as string | null | undefined,
+  alone: false,
+  from: null as number | null,
+};
 
 /** How many of the screen's own pixels wide a canvas is seen, whatever it is scaled by. */
 const seenOf = (canvas: HTMLCanvasElement): number =>
@@ -108,12 +115,16 @@ export function TimerShowStage({
       was.font = font;
       const rests = still || pace.current.every === 0;
       const key = `${font}|${drawnFor(frame, rests)}`;
-      // In another colour, font or size, chosen while it is up, it has none yet: as when it goes up.
+      // Another colour, font or size chosen while it is up: its pictures are made anew, a few at a time.
       const { w, h, color, numbers } = frame;
-      const of = [w, h, font, color, numbers.w, numbers.h].join('|');
-      if (asked && of !== made.current.of)
-        made.current = { ...NONE, alone: made.current.from === null && made.current.alone };
-      made.current.of = of;
+      const size = [w, h, font, numbers.w, numbers.h].join('|');
+      const had = made.current;
+      if (asked && (size !== had.size || color !== had.color)) {
+        const before = had.from === null ? had.before : had.color;
+        const waited = had.from === null && had.alone;
+        made.current = { ...NONE, alone: waited, before: size === had.size ? before : undefined };
+      }
+      Object.assign(made.current, { size, color });
       const waits = made.current.from === null && !clockHeld();
       if (rests && !whole && key === was.last && !waits) return NOTHING;
       was.last = key;
@@ -131,9 +142,11 @@ export function TimerShowStage({
         );
       // eslint-disable-next-line no-restricted-properties -- as above
       const making = performance.now() - from;
-      const { its, alone } = made.current;
+      const { its, alone, before } = made.current;
       if (waits && its.to >= now) made.current.from = alone && !rests ? now : -Infinity;
-      if (font === '' || (waits && its.to < now)) {
+      const late = font === '' || (waits && its.to < now);
+      if (late && before !== undefined) drawShow(ctx, show, { ...here, color: before });
+      else if (late) {
         made.current.alone = true;
         drawTime(ctx, show, here);
       } else {
