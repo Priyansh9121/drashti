@@ -15,6 +15,9 @@ import type { Db } from '../db/database';
 /** The phones kept across a restore: Remote and Stage devices (announcements were taken out, migration 95). */
 const PHONES = "kind IN ('remote', 'stage') AND poster = 0";
 
+/** The ports phones and nodes were paired at (network-service.ts, node-service.ts). */
+const PORTS = "'setting.network.port', 'setting.network.securePort', 'setting.nodes.port'";
+
 export type KeptAccess =
   { ok: true; phones: number; nodes: number; refused: number } | { ok: false; refused: number };
 
@@ -75,6 +78,13 @@ export function keepAccessAfterRestore(db: Db, keptLibrary: string): KeptAccess 
       const nodes = (
         db.prepare('SELECT count(*) AS n FROM main.nodes WHERE token_hash IS NOT NULL').get() as { n: number }
       ).n;
+      // And where they find this computer: today's ports too. With nobody paired (a new computer) the backup's stay.
+      if (phones + nodes > 0) {
+        db.prepare(`DELETE FROM main.app_meta WHERE key IN (${PORTS})`).run();
+        db.prepare(
+          `INSERT INTO main.app_meta (key, value) SELECT key, value FROM kept.app_meta WHERE key IN (${PORTS})`,
+        ).run();
+      }
       // Refused: the backup's phones and nodes that today's library had removed.
       return { ok: true, phones, nodes, refused: gone + unpaired };
     })();

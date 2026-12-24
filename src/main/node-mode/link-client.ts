@@ -229,6 +229,12 @@ export async function pairWithMain(input: {
       },
       tls,
     )) as { status: number; json: PairStartAnswer };
+    // Main's phones answered (network/server.ts): their secure address can have the usual port (alpha.31).
+    if (started.status === 405)
+      return {
+        ok: false,
+        message: `Main does not take nodes at ${label}. Type its address exactly as it shows it, with the number after the colon.`,
+      };
     if (!started.json.ok)
       return { ok: false, message: started.json.message, mainVersion: started.json.mainVersion };
     const key = pakeKey(own, started.json.y, {

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { installHeldPress } from './held-press';
+import { installHeldPress, STILL_HELD } from './held-press';
 
 /** A key press in a window whose focus is on `on`; whether the browser may still act on it. */
 function pressed(more: Record<string, unknown>, on: string | null = 'button') {
@@ -44,6 +44,12 @@ it('Space let go while the mouse holds a button does not press it too, and does 
   // A press that became a drag ends without its button let go.
   target.dispatchEvent(new Event('pointerdown'));
   target.dispatchEvent(new Event('pointercancel'));
+  expect(letGo()).toBe(true);
+  // A row gone with the hand (playlists/carry31.ts) is held still, until the button is let go of.
+  target.dispatchEvent(new Event('pointerdown'));
+  target.dispatchEvent(Object.assign(new Event('pointercancel'), { detail: STILL_HELD }));
+  expect(letGo()).toBe(false);
+  target.dispatchEvent(new Event('pointerup'));
   expect(letGo()).toBe(true);
   // Let go over another app, and never told: Space presses again once the window has been left.
   target.dispatchEvent(new Event('pointerdown'));

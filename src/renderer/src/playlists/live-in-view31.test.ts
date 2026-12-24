@@ -83,6 +83,17 @@ it('nor while the list is rolled, or something is dragged', () => {
   expect(scrollIntoView).toHaveBeenCalledOnce();
 });
 
+it('nor just after a drag that began elsewhere, or whose row another computer took out: its end is told there', () => {
+  vi.stubGlobal('document', { elementFromPoint: () => inList });
+  mouse('dragend', nextButton);
+  liveInView(row);
+  vi.advanceTimersByTime(600);
+  vi.unstubAllGlobals();
+  expect(scrollIntoView).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(300);
+  expect(scrollIntoView).toHaveBeenCalledOnce();
+});
+
 it('nor under a finger winding the list, of which the touches alone are told', () => {
   mouse('pointerdown', inList, 1);
   mouse('pointercancel', inList);

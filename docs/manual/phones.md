@@ -18,7 +18,7 @@
 
 After an update of Drashti, a phone's page left open loads itself again and stays paired. A page in a private window must be opened again, and paired again if it asks.
 
-Phones no longer send or receive files (since alpha.23). Copy a volunteer's files to this computer, then press **Add files…** above the playlist, or drop them on it.
+Phones no longer send or receive files. Copy a volunteer's files to this computer, then press **Add files…** above the playlist, or drop them on it.
 
 ![The Phones panel](../screenshots/phones-panel.png)
 
@@ -42,7 +42,7 @@ The Phones panel shows this computer’s current network address, including on a
 
 ## The secure address
 
-**What it is.** Since alpha.28, Remote and Stage phones pair at Drashti's secure address: `https://`, on the port after Drashti's own (8741 when Drashti uses 8740). What they send and receive is encrypted, so someone on the same Wi-Fi cannot read it or copy a phone's access. Drashti makes its own certificate for this computer's addresses. Each phone trusts it once, in its own settings. The certificate works only for addresses on a local network, never for websites.
+**What it is.** Remote and Stage phones pair at Drashti's secure address, which starts with `https://`. Nobody else on the Wi-Fi can read what they send and receive, or copy a phone's access. Each phone has to trust Drashti's certificate once, in its own settings. The certificate works only on the mandir's own network, never for websites.
 
 **When you would use it.** The first time each phone or tablet is paired as a Remote or a Stage display, and when Drashti asks a phone to move.
 
@@ -57,11 +57,11 @@ The Phones panel shows this computer’s current network address, including on a
 
 ![The Phones panel, where a Remote or Stage pairing starts](../screenshots/phones-panel.png)
 
-When this computer's address changes, Drashti makes a new certificate for it the next time a phone is paired; phones that trust Drashti need nothing new. Phones paired before alpha.28 keep working at the plain address and say **Move this phone to the secure address**: pair each again when it suits you. The Chat QR stays on the plain address. Without the computer's secure storage for passwords, there is no secure address: Phones says so, and Remote and Stage pair on the plain address as before.
+When this computer's address changes, Drashti makes a new certificate for it the next time a phone is paired; phones that trust Drashti need nothing new. A phone paired long ago may still use the plain address, and says **Move this phone to the secure address**: pair it again when it suits you. The Chat QR stays on the plain address. Without the computer's secure storage for passwords, there is no secure address: Phones says so, and Remote and Stage pair on the plain address as before.
 
 ## The phone remote
 
-**What it is.** A paired phone or tablet that shows the sabha: LIVE's picture, the **Sabha flow** and the **Chat**, in both modes. In Simple Mode that is all, with no controls. In Pro Mode it also puts up a PowerPoint or a PDF from a playlist and moves through it. A PowerPoint goes as it was made: its own videos, sounds and slide timings play just as they do from this computer, and at its end the playlist goes on, or not, as you set it here. Since alpha.23 a phone never plays or changes any other video, picture or sound, or the timers or messages.
+**What it is.** A paired phone or tablet that shows the sabha: LIVE's picture, the **Sabha flow** and the **Chat**, in both modes. In Simple Mode that is all, with no controls. In Pro Mode it also puts up a PowerPoint or a PDF from a playlist and moves through it. A PowerPoint goes as it was made: its own videos, sounds and slide timings play just as they do from this computer, and at its end the playlist goes on, or not, as you set it here. A phone never plays or changes any other video, picture or sound, or the timers or messages.
 
 **When you would use it.** For a presenter who moves their own PowerPoint or PDF, or follows the sabha from the front.
 
@@ -75,7 +75,7 @@ When this computer's address changes, Drashti makes a new certificate for it the
 
 ![The phone remote with a placeholder PDF live, and its notes](../screenshots/phone-remote-notes.png)
 
-A slow Wi-Fi never costs a phone its pairing: it finds Drashti again by itself (since alpha.31). A tap that reaches Drashti late, when the show has moved on, changes nothing. Look at the phone, then tap again if you still want it.
+**When the Wi-Fi is slow or drops out.** Wait: do not pair the phone again. It finds Drashti by itself, and what it could not get, such as a lower third's picture, comes by itself too. A tap that reaches Drashti late, when the show has moved on, changes nothing. Look at the phone, then tap again if you still want it.
 
 ## A stage display on a tablet
 

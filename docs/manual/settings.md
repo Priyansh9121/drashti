@@ -4,7 +4,7 @@ How Drashti looks on this computer, how it opens, and what it does by itself: ba
 
 ## Arrangement
 
-**What it is.** Where the parts of the Pro Mode window sit. Since alpha.30 there is one arrangement, **A Console**: the library on the left, the slides in the middle, LIVE on the right, the ten tools down the far right, and the bar with **Clear all**, **Help** and **Black-out** along the bottom. The other arrangements of alpha.29 are gone, and a computer that used one opens in this one.
+**What it is.** Where the parts of the Pro Mode window sit. There is one arrangement, **A Console**: the library on the left, the slides in the middle, LIVE on the right, the ten tools down the far right, and the bar with **Clear all**, **Help** and **Black-out** along the bottom.
 
 The top bar has the date, what is live, **Stream**, **Phones**, **Picture in Picture**, the number of screens, **Screens**, **Audience**, **Stage** and the **Pro** and **Simple** switch. In a narrow window their words give way to icons: rest the mouse on one to read its name. A long line of what is live ends in “…”: rest the mouse on it to read it whole. Simple Mode keeps its own plain window, in the chosen colours.
 
@@ -19,7 +19,7 @@ The top bar has the date, what is live, **Stream**, **Phones**, **Picture in Pic
 
 ## Appearance
 
-**What it is.** **View › Appearance**: Drashti's own colours on this computer. Since alpha.31 there are 55, in five families:
+**What it is.** The colours of Drashti's own window on this computer. The hall's screens, the stream and the phones never change with them. There are 55, in five families:
 
 - **Ultra Pro Max**: six. **Black Royale**, **Black Ember**, **White Royale**, **White Platinum** and **White Onyx** are made for a live sabha: plain black or white behind every word, a metal top bar, and red only for LIVE. **Palace Sunrise** has five lights that drift.
 - **Extreme master**: thirteen, with a softer moving light.
@@ -27,13 +27,11 @@ The top bar has the date, what is live, **Stream**, **Phones**, **Picture in Pic
 - **Shiny**: seventeen in one shiny colour each, on black or on white.
 - **Simple**: **Simple black** and **Simple white**, with plain black or white buttons, no shine and no moving light.
 
-The buttons are three-dimensional in all 55, and in your own colours. In all but the two Simple ones, each job has a colour of its own: Next, the other buttons, what the mouse is on, the switches and the sliders.
+In all but the two Simple ones, each job has a colour of its own: Next, the other buttons, what the mouse is on, the switches and the sliders. The buttons are three-dimensional in every colour: one goes down when it is pressed, and comes back up when you let go. **Next**, **Back**, **Oops**, **Black-out** and **Clear all** stay in their place.
 
-**Follow the computer**, the first choice, is **Black Royale** when the computer is set to dark and **White Royale** when it is set to light. It changes when the computer does. Your **Favourites** stand above the families, and **Your own** below them. Words stay easy to read in every colour. The hall's screens, the stream and the phones never change with it.
+**Follow the computer**, the first choice, is **Black Royale** when the computer is set to dark and **White Royale** when it is set to light. It changes when the computer does. Your **Favourites** stand above the families, and **Your own** below them. Words stay easy to read in every colour.
 
-The colours of alpha.30 and before are gone. A computer that had one of alpha.29 or alpha.30 opens in the new colour nearest to it, dark if it was dark and light if it was light. One that had a colour from alpha.28 or before, other than Black or White, opens on **Follow the computer**. Colours of your own are kept.
-
-The buttons are three-dimensional in every colour. One goes down when it is pressed, and comes back up when you let go. **Next**, **Back**, **Oops**, **Black-out** and **Clear all** stay in their place.
+If the colour you had is no longer in the list, Drashti has opened in the new one nearest to it, or on **Follow the computer**. Choose any other as below. Colours of your own are kept.
 
 **When you would use it.** To make the window easier on the eyes, or to suit the occasion.
 
@@ -64,7 +62,7 @@ The buttons are three-dimensional in every colour. One goes down when it is pres
 
 ## Moving appearances
 
-**What it is.** Since alpha.31 a soft light passes over the top bar now and then, in all 55 colours but the two **Simple** ones, which are still. In **Palace Sunrise**, five lights also drift behind the panels, and one runs along the metal under the top bar. In **Extreme master**, a soft light also drifts behind the panels. The light is always behind the words and the buttons, and it rests while anything is live, on air or recorded, and for five minutes after. On a slow computer the lights behind the panels always stand still. LIVE, Next, Back, the clears and the slides never move, and nothing of this shows on the hall's screens.
+**What it is.** A soft light passes over the top bar now and then, in all 55 colours but the two **Simple** ones, which are still. In **Palace Sunrise**, five lights also drift behind the panels, and one runs along the metal under the top bar. In **Extreme master**, a soft light also drifts behind the panels. The light is always behind the words and the buttons, and it rests while anything is live, on air or recorded, and for five minutes after. On a slow computer the lights behind the panels always stand still. LIVE, Next, Back, the clears and the slides never move, and nothing of this shows on the hall's screens.
 
 **When you would use it.** Leave it on for the look. Turn it off if it draws your eye away from the show.
 
@@ -86,7 +84,7 @@ The buttons are three-dimensional in every colour. One goes down when it is pres
 - **Calm**: dialogs, sheets, menus and notices arrive and leave gently. No big movements.
 - **Reduced**: the window stays still.
 
-Since alpha.31, **Bold** has some big movements:
+**Bold** has some big movements:
 
 - What you delete goes as gold dust, and **Undo** gathers it back.
 - What you add to a playlist flies to its row.
@@ -113,7 +111,7 @@ A new install starts in **Bold**. A computer that had Drashti before keeps what 
 
 ## The opening
 
-**What it is.** Two seconds of a photo as Drashti starts, perhaps with a quiet sound, on this computer only, never on the hall's screens. The photo is visible from the first frame, with no black; a lamp-light reveal opens into the window. Since alpha.31, with **Motion** set to **Bold**, the window puts itself together as the photo clears; you can use it at once. The computer's setting to reduce motion, or **Motion** set to **Reduced**, keeps the photo still. Any key, click or tap ends it at once.
+**What it is.** Two seconds of a photo as Drashti starts, perhaps with a quiet sound, on this computer only, never on the hall's screens. The photo is visible from the first frame, with no black; a lamp-light reveal opens into the window. With **Motion** set to **Bold**, the window puts itself together as the photo clears; you can use it at once. The computer's setting to reduce motion, or **Motion** set to **Reduced**, keeps the photo still. Any key, click or tap ends it at once.
 
 **When you would use it.** To open with the mandir's own photo.
 
@@ -141,9 +139,9 @@ A new install starts in **Bold**. A computer that had Drashti before keeps what 
 
 ![Scheduled backups: the folder, the day and the time](../screenshots/scheduled-backups.png)
 
-When the library file is damaged, no backup is made, and the older ones are kept (since alpha.31). Drashti says so: ask the admin to put back the last one. If Drashti was stopped while it was copying a backup in, the library is as it was, and the next start says so: choose **File › Restore Library…** again.
+When the library file is damaged, no backup is made, and the older ones are kept. Drashti says so: ask the admin to put back the last one. If Drashti was stopped while it was copying a backup in, the library is as it was, and the next start says so: choose **File › Restore Library…** again.
 
-Before it restores, Drashti reads the whole backup. If part of the library in it is damaged, choose another backup. When it is the only one, **Try It**: some things may be missing. The library you had is kept, in a **Before restore …** folder; the admin's guide (section 5) says where. If the restored library will not open, Drashti puts the one from before back by itself and says so. If the message says the backup cannot be read, check that its drive is still connected and not locked.
+Before it restores, Drashti reads the whole backup. Then a small window says **Putting your backup back.** Leave Drashti open until it is done: up to half a minute, or a few minutes with many videos. If part of the library in it is damaged, choose another backup. When it is the only one, **Try It**: some things may be missing. The library you had is kept, in a **Before restore …** folder; the admin's guide (section 5) says where. If the restored library will not open, Drashti puts the one from before back by itself and says so. If the message says the backup cannot be read, check that its drive is still connected and not locked.
 
 ## The drop folder
 

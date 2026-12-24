@@ -15,6 +15,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -69,6 +70,8 @@ import { testFfmpeg } from './stream-helpers';
  *   A31_WIN_DATA=/dir                   the library, made there once from A31_WIN_FROM (a31-worklag's of 3,000)
  *   A31_WIN_OUT=/file.jsonl             a line for each opening
  *   A31_WIN_SHOTS=/dir                  a picture of each when it is whole
+ *   A31_WIN_KINDS=1                     the kinds of drawing the graphics chip made new in each visit (each can hold every
+ *                                       window a quarter of a second, the hall's too, the first time on a computer)
  *   A31_WIN_TRACE=/dir                  Chromium's own trace of each visit, and a CPU profile (slower)
  *   A31_WIN_MINUTES=2                   no window is begun later than that after a build's own start
  *   A31_WIN_TURN=9                      the whole turn's minutes: no build is started, no window begun, past its end
@@ -89,6 +92,7 @@ const out = process.env['A31_WIN_OUT'] ?? join(process.cwd(), 'test-results', 'a
 const kept = process.env['A31_WIN_DATA'] ?? join(tmpdir(), 'drashti-a31-winspeed');
 const shots = process.env['A31_WIN_SHOTS'];
 const traces = process.env['A31_WIN_TRACE'];
+const kinds = process.env['A31_WIN_KINDS'] === '1';
 const judged = process.env['A31_WIN_JUDGE'] === '1';
 const pc = oldComputer();
 
@@ -241,7 +245,7 @@ async function prepare(): Promise<void> {
               raag: `Placeholder raag ${String(i % 17)}`,
               occasions: [],
               audioMediaId: null,
-            } as never),
+            }),
           );
         await ok('wallpapers', d.wallpapers.add(of('image').slice(0, 100), null));
         for (let i = 0; i < 60; i++)
@@ -914,7 +918,7 @@ function placesOf(app: ElectronApplication, win: Page): Place[] {
       open: async () => {
         chosenAt = await win.evaluate(() => {
           const at = performance.timeOrigin + performance.now();
-          (globalThis as PageGlobals).drashti.pip.openLayoutEditor(null);
+          void (globalThis as PageGlobals).drashti.pip.openLayoutEditor(null);
           return at;
         });
       },
@@ -1019,7 +1023,7 @@ async function byMenu(app: ElectronApplication, item: string): Promise<void> {
             return;
           }
           const at = performance.timeOrigin + performance.now();
-          found.click();
+          (found.click as () => void)();
           resolve(at);
         });
       }),
@@ -1125,23 +1129,29 @@ async function measure(
     const own = place.page;
     await begin(at, own === undefined ? wanted : null);
     const before = await counted(at);
-    chosenAt = null;
+    // Set again from inside `place.open`.
+    chosenAt = null as number | null;
     const coming = own === undefined ? null : app.waitForEvent('window', { timeout: 20_000 });
-    if (traces !== undefined && turn !== 'again')
-      await app.evaluate(async ({ contentTracing }) => {
-        await contentTracing.startRecording({
-          included_categories: [
-            'toplevel',
-            'devtools.timeline',
-            'disabled-by-default-devtools.timeline',
-            'disabled-by-default-v8.cpu_profiler',
-            'blink.user_timing',
-            'gpu',
-            'disabled-by-default-skia.shaders',
-          ],
-          excluded_categories: ['*'],
-        });
-      });
+    const recorded = (kinds || traces !== undefined) && turn !== 'again';
+    if (recorded)
+      await app.evaluate(
+        async ({ contentTracing }, included) => {
+          await contentTracing.startRecording({ included_categories: included, excluded_categories: ['*'] });
+        },
+        [
+          'disabled-by-default-skia.shaders',
+          'toplevel',
+          ...(traces === undefined
+            ? []
+            : [
+                'devtools.timeline',
+                'disabled-by-default-devtools.timeline',
+                'disabled-by-default-v8.cpu_profiler',
+                'blink.user_timing',
+                'gpu',
+              ]),
+        ],
+      );
     await place.open();
     const page = (await coming) ?? at;
     const pressed = chosenAt;
@@ -1232,15 +1242,16 @@ async function measure(
       line['close'] = ms(seen.pressed, stays ? seen.answer : seen.full);
       line['closeTask'] = Math.round(seen.task);
     }
-    if (traces !== undefined && turn !== 'again') {
-      mkdirSync(traces, { recursive: true });
-      await app.evaluate(
-        ({ contentTracing }, file) => contentTracing.stopRecording(file),
-        join(
-          traces,
-          `${build}-${place.name.replace(/[^a-z0-9]+/giu, '-')}-${turn}-${String(round)}.trace.json`,
-        ),
+    if (recorded) {
+      const folder = traces ?? tmpdir();
+      mkdirSync(folder, { recursive: true });
+      const file = join(
+        folder,
+        `${build}-${place.name.replace(/[^a-z0-9]+/giu, '-')}-${turn}-${String(round)}.trace.json`,
       );
+      await app.evaluate(({ contentTracing }, to) => contentTracing.stopRecording(to), file);
+      if (kinds) line['kinds'] = kindsIn(file);
+      if (traces === undefined) rmSync(file);
     }
     await place.after?.();
     await settled(win);
@@ -1256,7 +1267,10 @@ async function measure(
     console.log(
       `${build.padEnd(5)} ${place.name.padEnd(22)} ${turn.padEnd(5)} ${Object.entries(line)
         .filter(([k]) => !['build', 'round', 'pc', 'place', 'turn', 'asked'].includes(k))
-        .map(([k, v]) => `${k} ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`)
+        .map(
+          ([k, v]) =>
+            `${k} ${Array.isArray(v) ? String(v.length) : typeof v === 'string' ? v : JSON.stringify(v)}`,
+        )
         .join('  ')}`,
     );
     if (judged && turn !== 'again') {
@@ -1267,6 +1281,28 @@ async function measure(
       expect.soft(line['task'], `${place.name}, ${turn}: longest task`).toBeLessThanOrEqual(50 * slow);
     }
   }
+}
+
+/** The kinds of drawing the graphics chip made new in a recording, and how long each took to make (ms). */
+function kindsIn(file: string): [string, number][] {
+  interface Traced {
+    name: string;
+    ph: string;
+    pid: number;
+    ts: number;
+    dur?: number;
+    args?: { desc?: string };
+  }
+  const { traceEvents } = JSON.parse(readFileSync(file, 'utf8')) as { traceEvents: Traced[] };
+  const whole = traceEvents.filter((e) => e.ph === 'X').sort((a, b) => a.ts - b.ts);
+  const builds = whole.filter((e) => e.name === 'DawnPlatformImpl::RunWorkerTask');
+  return whole
+    .filter((e) => e.name === 'createGraphicsPipeline')
+    .map((e) => {
+      const at = builds.findIndex((built) => built.pid === e.pid && built.ts >= e.ts);
+      const [built] = at < 0 ? [] : builds.splice(at, 1);
+      return [(e.args?.desc ?? '').trim(), Math.round((built?.dur ?? 0) / 1000)];
+    });
 }
 
 test('every window, cold and warm', async () => {

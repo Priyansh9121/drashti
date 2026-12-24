@@ -8333,6 +8333,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       later.write(key, run);
     },
     settings,
+    nodePort: () => nodeService?.portInUse ?? null,
     spawn: () =>
       perfNetworkInMain
         ? inProcessNetworkWorker()
@@ -8608,7 +8609,6 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     net.hint('flow');
   };
   void flowLoaded.then(flowToPhones);
-  net.resume();
   stops.add('network', () => net.close());
   // The chat's day (alpha.23): a new day empties it (and unpairs its phones) within a minute of midnight, even with no
   // one asking; what waits to be written is written as Drashti quits.
@@ -8734,6 +8734,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     },
     screens: screenRepo,
     settings,
+    phonePorts: () => net.ports,
     pointed: () => pointAhead.current(),
     spawn: () =>
       spawnLinkWorker((line) => {
@@ -8860,6 +8861,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   });
   nodeService = nodes;
   nodes.resume();
+  // With the nodes known: the phones' secure address keeps off their port.
+  net.resume();
   stops.add('nodes', () => nodes.close());
   // Pictures of Main's own outputs for the dashboard, every few seconds while it is open.
   let localThumbs: NodeJS.Timeout | null = null;

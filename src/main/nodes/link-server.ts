@@ -73,6 +73,8 @@ import type { ClockStyle } from '../../shared/format';
 
 export interface LinkOptions {
   port: number;
+  /** The ports to listen on instead, in turn, where another program has that one (no node knows it yet). */
+  orElse?: readonly number[];
   /** Every interface ('0.0.0.0'), or this computer only in tests. */
   bind: string;
   cert: string;
@@ -350,17 +352,27 @@ export class LinkServer {
       this.onUpgrade(wss, req, socket, head);
     });
     return new Promise((resolve) => {
-      server.once('error', (error: NodeJS.ErrnoException) => {
-        resolve({
-          ok: false,
-          message:
-            error.code === 'EADDRINUSE'
-              ? `Port ${options.port} is in use by another program on this computer, so nodes cannot connect. Choose another port for nodes, or close that program.`
-              : `Drashti could not listen for nodes on port ${options.port}: choose another port for nodes, or restart the computer.`,
+      const ports = [options.port, ...(options.orElse ?? [])];
+      const listen = () => {
+        server.once('error', (error: NodeJS.ErrnoException) => {
+          // EACCES: Windows keeps some ports for itself.
+          if (ports.length > 0 && (error.code === 'EADDRINUSE' || error.code === 'EACCES')) {
+            listen();
+            return;
+          }
+          resolve({
+            ok: false,
+            message:
+              error.code === 'EADDRINUSE'
+                ? `Port ${options.port} is in use by another program on this computer, so nodes cannot connect. Close that program and start Drashti again, or restart the computer.`
+                : `Drashti could not listen for nodes on port ${options.port}, so they cannot connect. Restart the computer.`,
+          });
+          this.host.log('warn', `The node link did not start (${error.code ?? 'no code'})`);
         });
-        this.host.log('warn', `The node link did not start (${error.code ?? 'no code'})`);
-      });
-      server.listen(options.port, options.bind, () => {
+        server.listen(ports.shift(), options.bind);
+      };
+      listen();
+      server.once('listening', () => {
         this.server = server;
         this.heartbeat = setInterval(() => {
           this.beat();

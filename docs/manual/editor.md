@@ -2,11 +2,23 @@
 
 **Edit slides…** opens a presentation in a window of its own, the slide editor, while the operator window keeps the show controls. The slides are on the left and the slide you are changing is in the middle.
 
-Since alpha.31 one row of large tools stands above the slide, and it follows what you choose. Nothing chosen: **Add words**, **Picture or video**, **Add shape**, **Add timer**, **Background**, **How it comes in** and **Save as PDF…** Words chosen: **Smaller**, **Size**, **Bigger**, **Colour**, **Bold** and the rest for words. A picture chosen: **Fill the slide**, **Crop…**, **Turn** and the rest for pictures. While something is chosen, **Add**, the first in the row, puts on words, a picture, a shape or a timer; a click beside the slide brings the first row back. The line under the slide says what you can do next, and after each change what was done, with **Undo** beside it. **Saved** or **Not saved yet** stands under the name at the top. A new slide has the colour of the slide before it.
+One row of large tools stands above the slide, and it follows what you choose:
+
+- **Nothing chosen:** **Add words**, **Picture or video**, **Add shape**, **Add timer**, **Background**, **How it comes in** and **Save as PDF…**
+- **Words chosen:** **Smaller**, **Size**, **Bigger**, **Colour**, **Bold** and the rest for words.
+- **A picture chosen:** **Fill the slide**, **Crop…**, **Turn** and the rest for pictures.
+
+While something is chosen, **Add**, the first in the row, puts on words, a picture, a video, a shape or a timer. A click beside the slide brings the first row back.
+
+The line under the slide says what you can do next, and after each change what was done. **Undo** and **Redo** are at the top; Undo goes back past a Save too. **Saved** or **Not saved yet** stands under the name. A new slide has the colour of the slide before it.
 
 Everything else is behind **All tools**, at the top: six groups in a row of their own, **Words**, **Insert**, **Arrange**, **Design**, **Motion** and **Slides**, and at the right the settings of what is chosen. Drashti remembers whether it is on.
 
-Where the top row has no room for all its commands, as at 200% zoom, it wraps onto a second row and keeps them within reach. Use **Tab** and **Shift+Tab** between controls, and the arrow keys between the editor’s groups. In a short window the tools of a group fold under its tab: the tab shows them over the slide, **Escape** or a click elsewhere folds them, and **Keep the tools open** keeps them open. In a narrow window the **Settings of what is chosen** button (its sliders), at the slide's bottom left, opens the settings over the slide, and **Keep it open** keeps them beside it. When something in a PDF or a PowerPoint file could not be read or is missing, a warning sign, **About this file**, stands at the slide's top left and says what to do. **Tab** out of what is open folds it too.
+**In a small window** the top row takes a second line, and the tools of a group fold under its tab: press the tab to see them over the slide. **Keep the tools open** keeps them there. The **Settings of what is chosen** button (its sliders), at the slide's bottom left, opens the settings over the slide, and **Keep it open** keeps them beside it. **Escape**, or a click elsewhere, folds what is open.
+
+**With the keyboard**, **Tab** and **Shift+Tab** go from one control to the next, and the arrow keys from one group to the next.
+
+**About this file**, a warning sign at the slide's top left, shows when something in a PDF or a PowerPoint file could not be read or is missing. It says what to do.
 
 ## Edit slides…
 
@@ -83,6 +95,7 @@ Simple Mode has **Translation status…** to read the saved checks. It cannot wr
 2. Open **Arrange** and choose how to line them up or space them.
 3. Press **Keep together**, and they move as one.
 4. Hold Alt (Option ⌥ on a Mac) while dragging to place freely, without snapping.
+5. For lines to set things against, press **Place guide lines…** and add one across or down. Only you see them, never the hall.
 
 ![The arrange group in the slide editor](../screenshots/editor-arrange-1280x720.png)
 
@@ -114,15 +127,21 @@ Simple Mode has **Translation status…** to read the saved checks. It cannot wr
 3. Press **Comes on with**: **Slide changes** opens, with a small picture of each change. Point at one to see it move, then click the one you want.
 4. Press **Preview** to see it.
 
-**Slide changes**, since alpha.31, shows **The presentation’s** and **Cut (at once)** at its top, then the **Big moments**, then the others in groups (**Fade**, **Move**, **Reveal**, **Light**, **Depth**, **Words** and **Special**). The line at its foot says what to know about the one you point at. The arrow keys go from one to the next, and **Enter** chooses it. The same window opens from a presentation's **Slides come on with**, a deck slide's transition and a Repeat Slides playlist's **Transition**. With **Motion** set to **Reduced**, its pictures keep still.
+**Slide changes** shows **The presentation’s** and **Cut (at once)** at its top, then the **Big moments**, then the others in groups (**Fade**, **Move**, **Reveal**, **Light**, **Depth**, **Words** and **Special**). The line at its foot says what to know about the one you point at. The arrow keys go from one to the next, and **Enter** chooses it. The same window opens from a presentation's **Slides come on with**, a deck slide's transition and a Repeat Slides playlist's **Transition**. With **Motion** set to **Reduced**, its pictures keep still.
 
-**Comes on with** offers 73 transitions, with **Taking** for how long each takes: alpha.28's ten (**Cut**, **Fade**, **Fade through black**, **Slide**, **Slow zoom**, **Wipe**, **Push**, **Zoom**, **Line by line** and **Word by word**), alpha.29's fifty-seven, such as **Iris**, **Doors (Dwaar)**, **Light sweep**, **Push-in**, **Crane up**, **Whip pan**, **Clock wipe**, **Blinds**, **Card flip**, **Letters rise** and **Typewriter**, five **Big moments** and **Curved reveal**, below. The one you choose plays on the hall's screens too. There **Wipe**, **Push**, **Zoom** and most of alpha.29's are over in about a second, even if **Taking** says more. With reduced motion, or on a slow computer, most are a Fade. Twelve are always a Fade there. **Crash zoom**, **Impact cut** and **Soft flare** each throw a light that would flash too often when **Next** is pressed quickly. LIVE could not show **Ripple**, **Noise dissolve**, **Curtain**, **Page turn**, **Particles to words**, **Swirl**, **Pixels settle**, **Depth shutters** and **Nested frame passage** as the hall would play them. Pictures always fade, except in **Slide**, the Big moments and **Curved reveal**.
+There are 73 changes to choose from, and the hall's screens play the one you choose. **Taking** sets how many seconds it takes; many, such as **Wipe**, **Push** and **Zoom**, are over in about a second in the hall, even if **Taking** says more. Pictures always fade, except in **Slide**, the Big moments and **Curved reveal**.
 
-The five **Big moments** are **Gold dust**, **Photo tunnel**, **Through a letter**, **Line drawing** and, since alpha.31, **Whirlwind**: the slide breaks along gold seams into a turning whirlwind that closes as the next slide, in 2 seconds. They play only on a slide you choose them for, on calm screens too. They are a **Fade** with reduced motion, or on a computer that cannot draw them smoothly. Keep **Whirlwind** for words: not a slide with a murti or a saint's photo.
+Some are a plain **Fade** in the hall:
 
-**Curved reveal**, since alpha.31, brings the next slide up from below like a sheet pulled up by its middle: its edge is one large curve that flattens as it lands, in just under a second, while the slide before moves up a little and darkens slightly. The whole slide moves, its picture too. It plays only where you choose it, on calm screens too, and is a **Fade** with reduced motion or on a computer that cannot draw it smoothly.
+- Most of them, on a slow computer or one set to reduce motion.
+- Always **Crash zoom**, **Impact cut** and **Soft flare**, whose light would flash too often when **Next** is pressed quickly.
+- Always **Ripple**, **Noise dissolve**, **Curtain**, **Page turn**, **Particles to words**, **Swirl**, **Pixels settle**, **Depth shutters** and **Nested frame passage**, which LIVE could not show as the hall would play them.
 
-**Pace (ગતિ)** sits beside **Taking** for forty-one of the new ones, such as **Clock wipe**, **Blinds**, **Card flip**, **Letters rise**, **Typewriter**, **Ripple** and **Prism ignition**: **Quick (ઝડપી)**, **Steady (મધ્યમ)** or **Slow (ધીમી)** sets how long it takes, and a newly chosen one starts at **Steady**. Typing other seconds in **Taking** shows **Other (અન્ય)**. The pace is kept as the length, so it comes back with the slide. At every pace the words settle within about three quarters of a second; **Slow** gives the picture's movement more time. **Cut**, alpha.28's ten, the **Big moments** and alpha.29's other ones, such as **Iris**, **Doors (Dwaar)** and **Light sweep**, keep their seconds only. The same **Pace** is beside a presentation's **Slides come on with**, a deck slide's transition and each of its clicks, and a Repeat Slides playlist's **Transition**.
+The five **Big moments** are **Gold dust**, **Photo tunnel**, **Through a letter**, **Line drawing** and **Whirlwind**: the slide breaks along gold seams into a turning whirlwind that closes as the next slide, in 2 seconds. They play only on a slide you choose them for. Keep **Whirlwind** for words: not for a slide with a murti or a saint's photo.
+
+**Curved reveal** brings the next slide up from below like a sheet pulled up by its middle, in just under a second. The whole slide moves, its picture too. It too plays only where you choose it.
+
+**Pace (ગતિ)** sits beside **Taking** for many of them, such as **Clock wipe**, **Blinds**, **Card flip**, **Letters rise** and **Typewriter**. Choose **Quick (ઝડપી)**, **Steady (મધ્યમ)** or **Slow (ધીમી)**; a newly chosen one starts at **Steady**. Other seconds typed in **Taking** show as **Other (અન્ય)**. The words can be read within about three quarters of a second at every pace. The others have their seconds only.
 
 ![The motion group in the slide editor](../screenshots/editor-motion-1280x720.png)
 
@@ -148,12 +167,19 @@ The five **Big moments** are **Gold dust**, **Photo tunnel**, **Through a letter
 
 **How:**
 
-1. Choose the page on the left, or find it with **All pages…**
+1. Choose the page on the left, or find it with **All pages…** Tick pages there to turn, copy or delete several at once; **Undo** brings them back.
 2. Press **Highlight** or **Circle**, then drag across the words. Press **Stop** when you are done.
-3. Use **Turn page** or **Cut edges…**; delete, copy or drag pages in the list on the left.
-4. Press **Save** to keep it in the library, or **Save as PDF…** for a file to send.
+3. Use **Turn page**, or **Cut edges…** and **Cut the empty edge off** for a white border. Delete, copy or drag pages in the list on the left.
+4. For pages of another PDF, press **Add pages…**, choose the file and tick the pages.
+5. Press **Save** to keep it in the library, or **Save as PDF…** for a file to send.
 
 ![Placeholder PDF marks and the page controls](../screenshots/pdf-marks-pages.png)
+
+**Changing printed words.** Click a printed line of the page and type. Only that line changes; the rest stays as it was printed. The line under the page says that it is now in Drashti's own letters, which can look a little different from the print. **Undo** brings the print back.
+
+**Words that cannot be changed.** Click some words, and the line under the page may say **These letters cannot be changed, only written anew.** Press **Write it anew** beside it, and type your own words in their place. Type nothing, and the printed ones stay.
+
+A scanned page is one picture, so its words cannot be changed. Press **Write**, then the place on the page, and type.
 
 ## Saving your changes
 
@@ -166,6 +192,8 @@ The five **Big moments** are **Gold dust**, **Photo tunnel**, **Through a letter
 1. Press **Save** (Cmd+S, or Ctrl+S on Windows), or **Save and close** (Cmd+Return, or Ctrl+Enter).
 2. Closing with changes asks **Keep your changes?**: choose what you mean.
 3. Press **Cmd+Z** (Ctrl+Z) in the operator window to undo a saved change.
+
+If the presentation was changed somewhere else meanwhile, Drashti asks **Save over the other change?** Press **Save mine** to keep yours, or **Keep editing** to save nothing yet.
 
 If Drashti says **Not saved**, read why: this computer's drive is full, or another program is using the library file, say. Leave the editor open, put that right, then press **Save** again.
 

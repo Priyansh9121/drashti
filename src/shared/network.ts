@@ -112,7 +112,7 @@ export const PHONE_UNREACHABLE =
   'Drashti cannot be reached. Join the same Wi-Fi as the computer, then scan its new code.';
 
 /**
- * The secure address (alpha.28, src/main/network/phone-tls.ts): HTTPS and WSS on the port after Drashti's own, with a
+ * The secure address (alpha.28, src/main/network/phone-tls.ts): HTTPS and WSS on a port of its own (securePortFor), with a
  * certificate from Drashti's own authority, which each phone trusts once.
  *  - waiting: no certificate yet (made when a Remote or Stage device is first paired);
  *  - starting: opening; on: listening; failed: it could not listen (the port taken);
@@ -132,8 +132,12 @@ export interface SecureAddressView {
   message: string | null;
 }
 
-/** The secure address's port: the one after Drashti's (the one before, at the last port there is). */
-export const securePortFor = (port: number): number => (port < MAX_NETWORK_PORT ? port + 1 : port - 1);
+/**
+ * The secure address's port: the one after Drashti's (before it, at the last ports there are), never the one this
+ * computer's nodes use (`nodes`): theirs is 8741 too, and until alpha.31 whichever started second did not listen.
+ */
+export const securePortFor = (port: number, nodes: number | null = null): number =>
+  [port + 1, port + 2, port - 1, port - 2].find((p) => p <= MAX_NETWORK_PORT && p !== nodes) ?? port;
 
 /** The secure address did not open (or did not answer): what Phones says. */
 export const SECURE_COULD_NOT =

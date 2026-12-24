@@ -97,6 +97,7 @@ const Choice = memo(function Choice({
   busy: boolean;
   onChoose: (media: MediaSummary) => void;
 }) {
+  const badge = m.missing ? <MissingBadge /> : m.unplayable && <UnplayableBadge />;
   return (
     <li>
       <button
@@ -109,7 +110,8 @@ const Choice = memo(function Choice({
         }}
         className="w-full overflow-hidden rounded-lg border-2 border-line bg-black bg-clip-padding text-left hover:border-field disabled:opacity-50"
       >
-        <span
+        <Near31
+          nearing={nearing}
           className="pointer-events-none relative flex aspect-video w-full items-center justify-center"
           data-a11y-picture
         >
@@ -117,17 +119,21 @@ const Choice = memo(function Choice({
             <Music size={36} aria-hidden="true" className="text-muted" />
           ) : (
             !m.missing && (
-              <Near31 nearing={nearing}>
+              <>
                 <MediaStill mediaId={m.id} media={m.kind} />
                 <OperatorSkeleton30 identity={`media-choice-${m.id}`} />
-              </Near31>
+              </>
             )
           )}
-        </span>
-        <span className="flex h-7 items-center gap-2 bg-panel-2 px-2 text-xs text-muted">
-          <Truncate text={m.name} className="min-w-0 flex-1" />
-          {m.missing ? <MissingBadge /> : m.unplayable && <UnplayableBadge />}
-        </span>
+        </Near31>
+        {badge ? (
+          <span className="flex h-7 items-center gap-2 bg-panel-2 px-2 text-xs text-muted">
+            <Truncate text={m.name} className="min-w-0 flex-1" />
+            {badge}
+          </span>
+        ) : (
+          <Truncate text={m.name} className="h-7 bg-panel-2 px-2 text-xs leading-7 text-muted" />
+        )}
       </button>
     </li>
   );

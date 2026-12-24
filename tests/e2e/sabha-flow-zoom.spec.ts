@@ -458,15 +458,17 @@ test('a drag of the PDF ends once a move says no button is held', async () => {
     const pointerId = await win.evaluate(
       () => (globalThis as typeof globalThis & { flowPointer?: number }).flowPointer ?? -1,
     );
-    // Its release went elsewhere (a system box took the mouse): the next move says no button is held.
-    await region.dispatchEvent('pointermove', {
-      pointerId,
-      pointerType: 'mouse',
-      isPrimary: true,
-      buttons: 0,
-      clientX: point.x - 60,
-      clientY: point.y - 50,
-    });
+    // Its release went elsewhere (a system box took the mouse): every move from here on says no button is held. The first,
+    // right after a held one, may be a stray (ui/still-held.ts); the second is believed.
+    for (const by of [0, 1])
+      await region.dispatchEvent('pointermove', {
+        pointerId,
+        pointerType: 'mouse',
+        isPrimary: true,
+        buttons: 0,
+        clientX: point.x - 60 - by,
+        clientY: point.y - 50,
+      });
     expect(await scroll()).toEqual(held);
     await expect.poll(cursor).toBe('grab');
     // The drag is over: moving on (along the page, so the release lands on it too) moves nothing.

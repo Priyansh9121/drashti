@@ -1,11 +1,15 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { Nearing31 } from './in-sight31';
 
 /**
- * What is costly in a tile (its picture), drawn once the tile is near, as its grid's one watcher says, and kept from
- * then on. It fills its parent, which has its size and its place from the first.
+ * A picture's box in a tile: its size and its place are there from the first, and what is costly in it is drawn once it
+ * is near, as its grid's one watcher says, and kept from then on.
  */
-export function Near31({ nearing, children }: { nearing: Nearing31; children: ReactNode }): ReactNode {
+export function Near31({
+  nearing,
+  children,
+  ...box
+}: { nearing: Nearing31 } & Omit<ComponentProps<'span'>, 'ref'>): ReactNode {
   const place = useRef<HTMLSpanElement>(null);
   const [near, setNear] = useState(false);
   useEffect(
@@ -17,5 +21,9 @@ export function Near31({ nearing, children }: { nearing: Nearing31; children: Re
         : undefined,
     [nearing],
   );
-  return near ? children : <span ref={place} data-picture-wanted="" className="absolute inset-0" />;
+  return (
+    <span ref={place} data-picture-wanted={near ? undefined : ''} {...box}>
+      {near && children}
+    </span>
+  );
 }

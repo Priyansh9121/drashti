@@ -425,7 +425,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
     };
   }, [mac, saveWhenReady, insertingPages, outsideBusy, translating]);
 
-  // A source page can be linked where it is a picture of a deck's or an old file's page (Link source page…).
+  // A source page can be linked where it is a picture of a deck's or an old file's page (Link the page it came from…).
   const sourceLink =
     shownPage &&
     (!shownPage.documentPage ||

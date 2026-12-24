@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ReportDialog } from '../help/ReportDialog';
 import { showReport } from '../help/report-store';
 import { formatBytes } from '../../../shared/format';
-import { type LinkState, type NodeView, shortFingerprint } from '../../../shared/nodes';
+import { DEFAULT_NODE_PORT, type LinkState, type NodeView, shortFingerprint } from '../../../shared/nodes';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/Dialog';
@@ -160,7 +160,7 @@ function PairForm({
         <Field
           label="Main’s address"
           className="min-w-56 flex-1"
-          hint="For example 192.168.1.20, or the name Main shows."
+          hint="Exactly as Main shows it, for example 192.168.1.20 or 192.168.1.20:8742."
         >
           <TextInput
             value={address}
@@ -246,7 +246,7 @@ function MainSection({ view, setView }: { view: NodeView; setView: (v: NodeView)
         <dt className="text-muted">Address</dt>
         <dd>
           {paired.main.addresses.join(', ')}
-          {paired.main.port === 8741 ? '' : ` (port ${paired.main.port})`}
+          {paired.main.port === DEFAULT_NODE_PORT ? '' : ` (port ${paired.main.port})`}
         </dd>
         <dt className="text-muted">Certificate</dt>
         <dd className="font-mono" title="Main’s certificate, as this node pinned it when it paired">

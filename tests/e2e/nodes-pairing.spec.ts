@@ -1,7 +1,8 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { versionMismatch } from '../../src/shared/nodes';
 import type { PageGlobals } from './helpers';
 import { launchMain, launchNode, nodesStatus, nodeView, pairNode, typePairing, nodeCode } from './nodes';
+import { freePort } from './stream-helpers';
 
 /*
  * Output nodes, pairing and trust (Session 13): Main and a node as two
@@ -47,6 +48,40 @@ test('a node pairs with the code Main shows, and is cut off at once when removed
   } finally {
     await node.app.close();
     await main.app.close();
+  }
+});
+
+test('a node and a phone paired with one Main: each has a port of its own, and both find it there after it starts again (alpha.31)', async () => {
+  test.setTimeout(120_000);
+  // Side by side, as 8740 and 8741 are: the phones' secure address was at the nodes' port too.
+  const phones = await freePort(3);
+  const main = await launchMain({}, { port: phones + 1 });
+  const node = await launchNode();
+  const secure = (win: Page) =>
+    win.evaluate(async () => (await (globalThis as PageGlobals).drashti.network.status()).secure);
+  try {
+    await pairNode(main, node);
+    const url = await main.win.evaluate(async (port) => {
+      const { network } = (globalThis as PageGlobals).drashti;
+      await network.setPort(port);
+      await network.setOn(true);
+      // eslint-disable-next-line no-restricted-syntax -- in the page: a status asked for, not a time waited
+      while ((await network.status()).state === 'starting') await new Promise((go) => setTimeout(go, 50));
+      const offered = await network.startPairing('remote', 'Placeholder phone');
+      return offered.ok ? offered.status.pairing?.url : offered.message;
+    }, phones);
+    expect(url?.replace(/#.*/u, '')).toMatch(new RegExp(`^https://.+:${String(phones + 2)}/pair$`, 'u'));
+    await expect(node.page.getByTestId('node-link-state')).toHaveText('Online');
+    await main.app.close();
+    const again = await launchMain({}, { port: phones + 1, userData: main.userData });
+    try {
+      await expect(node.page.getByTestId('node-link-state')).toHaveText('Online', { timeout: 30_000 });
+      await expect.poll(() => secure(again.win)).toMatchObject({ state: 'on', port: phones + 2 });
+    } finally {
+      await again.app.close();
+    }
+  } finally {
+    await node.app.close();
   }
 });
 
