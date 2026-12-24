@@ -1,9 +1,11 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import WebSocket from 'ws';
+import { CHAT_API } from '../../src/shared/chat';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { cardsShow, catchAt, letGo } from './a31-cards';
-import { NETWORK_ENV, networkOn } from './devices';
+import { apiCall, NETWORK_ENV, networkOn, pairToken } from './devices';
 import { chooseMenuItem, letTimePass, openSection, type PageGlobals } from './helpers';
 import { launchMotionApp } from './ui29-operator-motion-native';
 
@@ -376,6 +378,104 @@ test('a new pairing code’s figures run and stop from left to right, and the co
     // Those still running are always the last ones.
     for (const { runs } of codes) expect(runs).toEqual(runs.map((_, i) => 6 - runs.length + i));
     expect(codes.at(-1)?.runs).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('connected phones are letters one over the other, which fan out over their names; nothing beside them moves', async () => {
+  test.setTimeout(150_000);
+  const { app, win } = await start();
+  const lines: WebSocket[] = [];
+  try {
+    const { port } = await networkOn(win);
+    for (const name of ['Placeholder door', 'Kitchen', 'Side room', 'Office', 'Mandap']) {
+      const token = await pairToken(win, port, 'stage', name);
+      const line = new WebSocket(`ws://127.0.0.1:${String(port)}/api/v1/feed`);
+      lines.push(line);
+      await new Promise((heard, failed) => {
+        line.once('open', () => line.send(JSON.stringify({ type: 'hello', token })));
+        line.once('message', heard);
+        line.once('error', failed);
+      });
+    }
+    await win.getByTestId('open-network').click();
+    const panel = win.getByTestId('network-panel');
+    const faces = panel.getByTestId('faces');
+    const fan = panel.getByTestId('faces-fan');
+    await expect(faces.locator('[data-face]')).toHaveText([/^\p{Lu}$/u, /^\p{Lu}$/u, /^\p{Lu}$/u, '+2']);
+    await expect(faces).toHaveAccessibleName(/^Connected: (?:[\w ]+, ){4}[\w ]+$/u);
+    const places = () =>
+      panel.getByTestId('device-row').evaluateAll((all) => all.map((row) => row.getBoundingClientRect().top));
+    await faces.scrollIntoViewIfNeeded();
+    await letGo(win);
+    const before = await places();
+    const box = await faces.boundingBox();
+    await faces.hover();
+    await catchAt(win, 90, "[data-testid='faces-fan']");
+    expect(await fan.locator('> span').count()).toBe(5);
+    await letGo(win);
+    await expect(fan).toContainText('Placeholder door');
+    expect(await places()).toEqual(before);
+    // Open where they lay, whole in the window, and no hand's way is barred by it.
+    const open = await fan.boundingBox();
+    if (!box || !open) throw new Error('no fan');
+    expect(open.y).toBeLessThanOrEqual(box.y + 4);
+    expect(open.y + open.height).toBeGreaterThan(box.y + box.height);
+    expect(open.x).toBeGreaterThanOrEqual(0);
+    expect(open.x + open.width).toBeLessThanOrEqual(await win.evaluate(() => innerWidth));
+    await win.mouse.move(2, 2);
+    await expect(fan).toHaveCount(0);
+    // By the keyboard it is there at once, and Esc puts it away, not the panel.
+    await faces.focus();
+    await win.keyboard.press('Enter');
+    await expect(fan).toBeVisible();
+    expect(await fan.evaluate((node) => node.getAnimations({ subtree: true }).length)).toBe(0);
+    await win.keyboard.press('Escape');
+    await expect(fan).toHaveCount(0);
+    await expect(panel).toBeVisible();
+  } finally {
+    for (const line of lines) line.close();
+    await app.close();
+  }
+});
+
+test('what is unread stands on Chat’s key as an envelope; read, it opens as its number goes down, and is gone', async () => {
+  test.setTimeout(150_000);
+  const { app, win } = await start();
+  try {
+    const { port } = await networkOn(win);
+    const token = await pairToken(win, port, 'remote', 'Placeholder phone');
+    const say = (path: string, body: object) => apiCall(port, path, { method: 'POST', token, body });
+    expect((await say(CHAT_API.name, { name: 'Placeholder sender' })).status).toBe(200);
+    const mark = win.getByTestId('tool-status-chat');
+    const number = mark.locator('[data-tool-status-badge]');
+    for (const n of ['1', '2', '3']) {
+      expect((await say(CHAT_API.send, { text: `Placeholder ${n}` })).status).toBe(200);
+      await expect(number).toHaveText(n);
+    }
+    await expect(mark.locator('[data-envelope]')).toBeVisible();
+    await expect(mark).not.toHaveAttribute('data-read', '');
+    await quiet(win);
+    const key = win.getByTestId('tool-rail-chat');
+    const { width, height } = (await key.boundingBox()) ?? {};
+    await key.click();
+    // On the key that was pressed: open, and down to none.
+    await expect(mark).toHaveAttribute('data-read', '');
+    await expect(number).toHaveText('0');
+    expect(await key.boundingBox()).toMatchObject({ width, height });
+    await expect(mark).toHaveCount(0);
+    // Read by a key press, it is gone at once.
+    await key.click();
+    expect((await say(CHAT_API.send, { text: 'Placeholder 4' })).status).toBe(200);
+    await expect(number).toHaveText('1');
+    await key.focus();
+    const opened = await seenDuring(win, "[data-testid='tool-status-chat'][data-read]", () =>
+      win.keyboard.press('Enter'),
+    );
+    await expect(win.getByTestId('chat-text')).toHaveCount(4);
+    expect(opened).toBe(false);
+    await expect(mark).toHaveCount(0);
   } finally {
     await app.close();
   }

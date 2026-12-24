@@ -557,7 +557,8 @@ export function ChatSection() {
   const operateOnly = useOperateOnly();
   const unreadCount = useChatUnread();
   useUnreadSource30(unreadCount);
-  const mark = useUnreadMark(unreadCount);
+  // Where the tools have keys, it is the one on Chat's key that opens (operator/ToolDockStatus.tsx).
+  const mark = useUnreadMark(unreadCount, operateOnly);
   const empty = useChat((s) => (s.view?.messages.length ?? 0) === 0);
   const [clearing, setClearing] = useState(false);
   useEffect(() => {

@@ -1,6 +1,5 @@
 /* The chat's envelope (chat/UnreadEnvelope.tsx): its flap turns up on its fold and the letter looks out. */
 [data-envelope] {
-  flex: none;
   overflow: visible;
   fill: var(--color-panel-2);
   stroke: currentColor;
@@ -16,6 +15,11 @@
   & [data-letter] {
     visibility: hidden;
   }
+}
+/* On Chat's key it is a lamp in the corner, as every running tool's is (styles/shine31.css). */
+[data-tool-status] [data-envelope] {
+  fill: #1b1519;
+  stroke-width: 1.5;
 }
 [data-read] [data-envelope] {
   & [data-flap] {
