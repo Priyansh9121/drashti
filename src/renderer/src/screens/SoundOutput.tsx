@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
-import { Words31 } from '../ui/Answers31';
 import { Select } from '../ui/Field';
 import { Notice } from '../ui/Notice';
 import { SectionTitle } from '../ui/Panel';
 import { Loading } from '../ui/States';
+import { WaitWords } from '../ui/Waiting';
 import { chooseOutput, connectSound, useSound } from './sound-store';
 
 /**
@@ -55,7 +55,7 @@ export function SoundOutput() {
       </label>
       {!checked && (
         <p role="status" className="text-xs text-muted">
-          <Words31>Looking for sound outputs…</Words31>
+          <WaitWords>Looking for sound outputs…</WaitWords>
         </p>
       )}
       {missing && (

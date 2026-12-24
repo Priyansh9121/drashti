@@ -212,7 +212,7 @@ function SplitPages({
           <Button disabled={busy} onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" disabled={busy} onClick={() => void split()}>
+          <Button variant="primary" waits={busy} disabled={busy} onClick={() => void split()}>
             {busy ? 'Splitting…' : 'Split in two'}
           </Button>
         </>

@@ -5,6 +5,7 @@ import { CameraPhoneClient, type CameraPhoneView } from '../../wireless-camera/p
 import '../../render/fonts.css';
 import '../../styles/app.css';
 import '../layout-phone.css';
+import { Waiting } from '../../ui/Waiting';
 
 // Admission is a fragment, never a request/query. Remove it before rendering or reporting any page error.
 const parameters = new URLSearchParams(location.hash.replace(/^#/u, ''));
@@ -99,6 +100,7 @@ function CameraApp() {
         )}
       </div>
       <p role="status" aria-live="polite" className="text-base" data-testid="camera-status">
+        {!unavailable && (!connected || starting) && <Waiting kind="joining" className="mr-2" />}
         {status}
       </p>
       {problem && (
