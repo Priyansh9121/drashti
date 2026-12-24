@@ -1,15 +1,60 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { AGAIN_MS, wait } from './font-again';
 import { loadOnceDrawnAndIdle, onceDrawnAndIdle } from './once-drawn-idle';
+
+/** The style sheets that did not come, asked for anew: Vite asks for a piece's own only once a page. */
+function sheetsAgain(): Promise<unknown> {
+  const lost = [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].filter((link) => {
+    try {
+      return !link.sheet?.cssRules;
+    } catch {
+      // The rules of one that could not load cannot be read; Drashti's own pages have no others of the kind.
+      return true;
+    }
+  });
+  return Promise.all(
+    lost.map(
+      (link) =>
+        new Promise((come, not) => {
+          const anew = link.cloneNode() as HTMLLinkElement;
+          anew.onload = come;
+          anew.onerror = () => {
+            not(new Error(`No style sheet: ${link.href}`));
+          };
+          link.replaceWith(anew);
+        }),
+    ),
+  );
+}
+
+/**
+ * A piece that could not load, asked for the `time`-th time. Safari asks the network again; Chromium keeps the failure
+ * for as long as the page stands, so there it is the same file under an address of its own. What the piece itself
+ * loads has no second address: so none of it is asked for before the piece has come (electron.vite.config.ts).
+ */
+async function askedAgain<M>(ask: () => Promise<M>, time: number): Promise<M> {
+  await sheetsAgain();
+  try {
+    return await ask();
+  } catch (error) {
+    const file = error instanceof Error ? /\S+\.js$/u.exec(error.message)?.[0] : undefined;
+    if (file === undefined) throw error;
+    return (await import(/* @vite-ignore */ `${file}?again=${String(time)}`)) as M;
+  }
+}
 
 /**
  * A piece of what the screens draw with that a page's start does without, a chunk of its own (sc-pstart, for the
  * owner's older Intel Macs; tests/e2e/page-weight.spec.ts). Each page asks for it once it has drawn and is idle (200 ms
- * at most: a film leaves no idle moment), so it is there before it is first wanted.
+ * at most: a film leaves no idle moment), so it is there before it is first wanted. One that could not load (a phone or
+ * a stage tablet whose Wi-Fi was gone for a moment) is asked for again by itself, 2, 10 and 30 s after (font-again.ts),
+ * and by the next that draws with it.
  */
 export function laterPiece<M extends object>(ask: () => Promise<M>) {
   let piece: M | null = null;
   let loading: Promise<M> | null = null;
   let asked = false;
+  let times = 0;
   const heard = new Set<() => void>();
 
   /** The piece once loaded; null until then. */
@@ -23,13 +68,9 @@ export function laterPiece<M extends object>(ask: () => Promise<M>) {
     };
   };
 
-  /**
-   * Loads it (once; every later call shares the first). One that fails is asked for again by the next call: Safari then
-   * asks the network, Chromium keeps the failure until the page is opened again, which a phone's page does once by
-   * itself (web/recover-once.ts).
-   */
+  /** Loads it (once; every later call shares the first). One that fails is asked for again: soon, and by the next call. */
   const load = (): Promise<M> => {
-    loading ??= ask().then(
+    loading ??= (times++ === 0 ? ask() : askedAgain(ask, times)).then(
       (loaded) => {
         piece = loaded;
         for (const listener of [...heard]) listener();
@@ -37,6 +78,11 @@ export function laterPiece<M extends object>(ask: () => Promise<M>) {
       },
       (error: unknown) => {
         loading = null;
+        const after = AGAIN_MS[times - 1];
+        if (after !== undefined)
+          void wait(after)
+            .then(load)
+            .catch(() => undefined);
         throw error;
       },
     );
@@ -64,8 +110,7 @@ export function laterPiece<M extends object>(ask: () => Promise<M>) {
       : loadOnceDrawnAndIdle(load);
 
   /**
-   * The piece, or null until it is there: asked for at once with something up that draws with it (`up`; one that could
-   * not load is asked for again by the next), else ahead.
+   * The piece, or null until it is there: asked for at once with something up that draws with it (`up`), else ahead.
    */
   const use = (up: unknown): M | null => {
     const there = useSyncExternalStore(on, now, now);

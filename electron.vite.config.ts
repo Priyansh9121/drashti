@@ -103,6 +103,13 @@ function phoneRecover(): Plugin {
 }
 
 /**
+ * What a page loads once it has drawn (src/renderer/src/render/later-piece.ts). One that could not load is asked for
+ * again under an address of its own; the scripts it loads itself have none, and Chromium keeps a failure for as long as
+ * the page stands: so they are not asked for beside it, only once it has come.
+ */
+const LATER_PIECE = /(?:LowerThirdDrawing|message-motion|big-moment-backends)-[^/]+\.js$/u;
+
+/**
  * The built stylesheets with Tailwind's group-has selectors written with their class last: the same selectors, so the
  * page's :has() invalidation is never "the whole subtree" (src/main/css-group-has.ts; sc-panim, alpha.29).
  */
@@ -189,6 +196,7 @@ export default defineConfig({
       // The network's pages run in phones' browsers too: Safari 16.4 on an iPhone is the oldest
       // (Tailwind's styles need it), so the code is built for that as well as Electron's Chromium.
       target: ['chrome140', 'safari16', 'firefox128'],
+      modulePreload: { resolveDependencies: (file, scripts) => (LATER_PIECE.test(file) ? [] : scripts) },
       rollupOptions: {
         input: {
           index: resolve('src/renderer/index.html'),

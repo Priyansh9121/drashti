@@ -1,14 +1,23 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { laterPiece } from './later-piece';
 
 /* A piece the page's start does without (later-piece.ts); its page-by-page use is lower-third-drawing-load.test.ts's. */
 
+/** No style sheet of this page's is missing. */
+const sheets = (all: unknown[] = []) => {
+  vi.stubGlobal('document', { querySelectorAll: () => all });
+};
+
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
 describe('a piece a page asks for later', () => {
   it('is asked for again after a failure, by the next that wants it', async () => {
+    sheets();
     const ask = vi.fn<() => Promise<{ there: true }>>();
     ask.mockRejectedValueOnce(new Error('no network')).mockResolvedValue({ there: true });
     const piece = laterPiece(ask);
@@ -20,7 +29,67 @@ describe('a piece a page asks for later', () => {
     expect(ask).toHaveBeenCalledTimes(2);
   });
 
+  it('asks again by itself 2, 10 and 30 s after a failure, and tells those that wait for it', async () => {
+    vi.useFakeTimers();
+    sheets();
+    const ask = vi.fn<() => Promise<{ there: true }>>().mockRejectedValue(new Error('no network'));
+    const piece = laterPiece(ask);
+    const heard = vi.fn();
+    piece.on(heard);
+    await expect(piece.load()).rejects.toThrow('no network');
+    for (const [after, times] of [
+      [2000, 2],
+      [10_000, 3],
+      [30_000, 4],
+    ] as const) {
+      await vi.advanceTimersByTimeAsync(after - 1);
+      expect(ask).toHaveBeenCalledTimes(times - 1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(ask).toHaveBeenCalledTimes(times);
+    }
+    // No more by itself after that: the next that draws with it asks once more.
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(ask).toHaveBeenCalledTimes(4);
+    ask.mockResolvedValue({ there: true });
+    await piece.load();
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(piece.now()).toEqual({ there: true });
+  });
+
+  it('has its style sheet asked for anew first: it draws nothing without it', async () => {
+    let fresh: { onload?: () => void } = {};
+    const lost = {
+      href: 'piece.css',
+      get sheet(): never {
+        throw new Error('it could not load');
+      },
+      cloneNode: () => (fresh = {}),
+      replaceWith: vi.fn(),
+    };
+    sheets([{ sheet: { cssRules: [] } }, lost]);
+    const ask = vi.fn<() => Promise<object>>().mockRejectedValueOnce(new Error('gone')).mockResolvedValue({});
+    const piece = laterPiece(ask);
+    await expect(piece.load()).rejects.toThrow('gone');
+    const again = piece.load();
+    await Promise.resolve();
+    expect(lost.replaceWith).toHaveBeenCalledExactlyOnceWith(fresh);
+    expect(ask).toHaveBeenCalledTimes(1);
+    fresh.onload?.();
+    await again;
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+
+  it('is built with none of its own scripts asked for beside it: they have no second address', () => {
+    const read = (file: string) => readFileSync(join(__dirname, file), 'utf8');
+    const config = /LATER_PIECE = \/\(\?:([^)]+)\)/u.exec(read('../../../../electron.vite.config.ts'))?.[1];
+    const pieces = ['lower-third-drawing-load.ts', 'message-motion-load.ts', 'big-moments-load.ts'].map(
+      (file) => /laterPiece[^]*?import\('.*\/([\w-]+)'\)/u.exec(read(file))?.[1],
+    );
+    expect(config?.split('|').sort()).toEqual(pieces.sort());
+  });
+
   it('asked for ahead: a failure says nothing, and it can be asked for ahead again', async () => {
+    sheets();
     const waiting: (() => void)[] = [];
     vi.stubGlobal('requestAnimationFrame', (run: () => void) => waiting.push(run));
     vi.stubGlobal('cancelAnimationFrame', () => undefined);

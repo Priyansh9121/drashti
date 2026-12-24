@@ -116,6 +116,21 @@ describe('a phone page that could not load one of its parts (GA28)', () => {
     expect(second.seen.said).toBe(0);
   });
 
+  it('a page that runs keeps its picture: a style sheet it asks for later and does not get puts no words over it', () => {
+    const notes = new Map([[openedAgainKey('/stage'), 'yes']]);
+    const { seen, fire } = stand('/stage', notes);
+    fire('DOMContentLoaded', null);
+    fire('error', element('LINK', 'stylesheet'));
+    fire('vite:preloadError', null);
+    expect(seen).toMatchObject({ reloads: 0, said: 0 });
+    // The first time in a tab it is opened once more, by the import's own failure.
+    const first = stand('/stage');
+    first.fire('DOMContentLoaded', null);
+    first.fire('error', element('LINK', 'stylesheet'));
+    expect(first.fire('vite:preloadError', null).defaultPrevented).toBe(true);
+    expect(first.seen).toMatchObject({ reloads: 1, said: 0 });
+  });
+
   it('without the tab’s storage it is never opened again by itself (it could go round), it says so at once', () => {
     const { seen, fire } = stand('/pair', new Map(), false);
     fire('error', element('SCRIPT'));

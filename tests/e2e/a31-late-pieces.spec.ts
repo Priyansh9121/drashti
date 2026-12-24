@@ -2,6 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
+import { NEW_LOWER_THIRD } from '../../src/shared/lower-thirds';
 import { DEFAULT_MESSAGE_LOOK, type MessageLook } from '../../src/shared/message-look';
 import { nodeScreenReady, waitsFor } from './ci-virtual-mac';
 import { device, NETWORK_ENV, networkOn, pairByQr, pairingCode } from './devices';
@@ -24,12 +25,14 @@ import { makeTestVideo } from './test-media';
  * (message-motion.ts) and what draws the Big moments (big-moment-backends.ts). Pressed before they have come, on a hall
  * six times slower with a film playing, or where they never come (a node's or a phone's page): the message stands at
  * once, whole, and the Whirlwind's slide fades in on its clock, never back and never empty; once they are there, the
- * next message moves and the next Whirlwind flies. A page keeps a piece that could not load as it is until it is
- * opened again (Chromium does), which a phone's page does once by itself (web/recover-once.ts). Placeholder words and
- * a generated film only.
+ * next message moves and the next Whirlwind flies. A phone or a tablet whose Wi-Fi is gone as they are asked for opens
+ * its page once more by itself (web/recover-once.ts), and then asks for them again while the page stands: a lower
+ * third, drawn by nothing else, is seen on a speaker's tablet as soon as its drawing has come. Placeholder words and a
+ * generated film only.
  */
 
-const PIECE = /\/(message-motion|big-moment-backends)-[^/]+\.js$/u;
+/** Either piece, under its own address and under those it is asked for again by. */
+const PIECE = /\/(message-motion|big-moment-backends)-[^/]+\.js(?:\?again=\d+)?$/u;
 type How = 'hold' | 'refuse' | 'let';
 type Pieces = typeof globalThis & {
   pieces?: { how: How; asked: string[]; held: (() => void)[] };
@@ -240,7 +243,33 @@ test('A message and a Whirlwind pressed before what moves them has come go up at
   }
 });
 
-test('A phone whose network loses what moves a message shows it whole, and moves the next once it has it', async () => {
+/**
+ * The Wi-Fi of a phone or a tablet gone in each opening of its page from the first later piece on that `lost` names,
+ * until it is let back. How often the page was opened, and how often something was refused in this opening.
+ */
+async function losesWifi(page: Page, path: string, lost: RegExp) {
+  const wifi = { opened: 0, refused: 0, back: false };
+  let gone = false;
+  page.on('response', (r) => {
+    if (r.request().resourceType() !== 'document' || new URL(r.url()).pathname !== path) return;
+    wifi.opened++;
+    wifi.refused = 0;
+    gone = false;
+  });
+  await page.route('**/assets/**', (route) => {
+    gone ||= lost.test(route.request().url());
+    if (!gone || wifi.back) return route.continue();
+    wifi.refused++;
+    return route.abort('internetdisconnected');
+  });
+  return wifi;
+}
+
+/** Both openings lost it: the page's own, and the one it made by itself. */
+const lostTwice = (wifi: { opened: number; refused: number }) =>
+  expect.poll(() => ({ opened: wifi.opened, lost: wifi.refused > 0 })).toEqual({ opened: 2, lost: true });
+
+test('A phone whose Wi-Fi is gone as what moves a message is asked for shows it whole, and moves the next once it is back', async () => {
   test.setTimeout(180_000);
   const { app } = await launchApp(NETWORK_ENV);
   const phone = await device('chromium');
@@ -249,30 +278,59 @@ test('A phone whose network loses what moves a message shows it whole, and moves
     await operatorReady(win);
     await setUpScreen(win);
     const { base } = await networkOn(win);
-    let refused = 0;
-    await phone.page.route(PIECE, (route) => {
-      refused++;
-      return route.abort('internetdisconnected');
-    });
+    const wifi = await losesWifi(phone.page, '/remote', PIECE);
     await pairByQr(phone.page, base, await pairingCode(win, 'remote', 'Placeholder phone'), '/remote');
-    // Asked for once drawn; the page opens itself once more, asks again, and stays.
-    await expect.poll(() => refused).toBeGreaterThan(1);
+    await lostTwice(wifi);
     await expect(phone.page.getByTestId('remote-live')).toBeVisible();
     const seen = await watchMessage(phone.page, 'early');
     await show(win, 'early');
     await expect(phone.page.locator('[data-message="early"]')).toHaveCount(1);
     await stoodAtOnce(phone.page, 'early', seen);
-    await takeOff(win, 'early');
-    await expect(phone.page.locator('[data-message="early"]')).toHaveCount(0);
-    await phone.page.unroute(PIECE);
-    await phone.page.reload();
-    await expect(phone.page.getByTestId('remote-live')).toBeVisible();
+    wifi.back = true;
     await nextMoves(phone.page, win);
+    expect(wifi.opened, 'the page stood').toBe(2);
   } finally {
     await phone.close();
     await app.close();
   }
 });
+
+for (const engine of ['chromium', 'webkit'] as const)
+  test(`A speaker’s tablet whose Wi-Fi is gone as the lower thirds’ drawing is asked for shows the one that is up soon after it is back, with no word over it (${engine})`, async () => {
+    test.setTimeout(180_000);
+    const { app } = await launchApp(NETWORK_ENV);
+    const tablet = await device(engine);
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      await setUpScreen(win);
+      const { base } = await networkOn(win);
+      const third = (id: string) =>
+        dispatch(win, {
+          type: 'showLowerThird',
+          lowerThird: { ...NEW_LOWER_THIRD, id, lines: [`Placeholder ${id}`, '', ''] },
+        });
+      // With Stage off a tablet shows the audience picture.
+      await win.evaluate(() => (globalThis as PageGlobals).drashti.screenSwitches.turn('stage', false));
+      await third('early');
+      const wifi = await losesWifi(tablet.page, '/stage', /\/LowerThirdDrawing-[^/]+$/u);
+      await pairByQr(tablet.page, base, await pairingCode(win, 'stage', 'Placeholder tablet'), '/stage');
+      await lostTwice(wifi);
+      await expect(tablet.page.getByTestId('stage-audience-picture')).toBeVisible();
+      await expect(tablet.page.getByTestId('page-not-loaded')).toHaveCount(0);
+      await expect(tablet.page.getByTestId('lower-third-layer')).toHaveCount(0);
+      wifi.back = true;
+      // By itself, 2 or 10 s after the last time.
+      const layer = tablet.page.getByTestId('lower-third-layer').last();
+      await expect(layer).toContainText('Placeholder early', { timeout: 15_000 });
+      await third('next');
+      await expect(layer).toContainText('Placeholder next');
+      expect(wifi.opened, 'the page stood').toBe(2);
+    } finally {
+      await tablet.close();
+      await app.close();
+    }
+  });
 
 test('A node’s screen that cannot load what moves a message shows it whole', async () => {
   test.setTimeout(240_000);

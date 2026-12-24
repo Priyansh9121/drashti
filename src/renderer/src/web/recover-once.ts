@@ -4,7 +4,8 @@
  * Wi-Fi loses one the same way). This small script, loaded before the page's own (a classic script of its own, built
  * by electron.vite.config.ts as assets/recover-*.js: the pages' policy allows no inline script), opens the page once
  * more by itself, a moment later. A second time, on the same page in the same tab, it says so, with Try again. A module the page
- * imports later (vite:preloadError) is opened once more the same way; a second time its failure is left to the page.
+ * imports later (vite:preloadError) is opened once more the same way; a second time its failure is left to the page,
+ * which asks for it again while it stands (render/later-piece.ts): never these words over a page that runs.
  */
 
 /** What a page that didn't load says the second time (English: the phone pages have no translations). */
@@ -45,6 +46,11 @@ export function isPagePart(target: unknown): boolean {
 export function recoverOnce(w: Place, say: () => void): void {
   const key = openedAgainKey(w.location.pathname);
   let lost = false;
+  // Its own code has run, or could not: what fails to load from here on, it asked for itself.
+  let ran = false;
+  w.addEventListener('DOMContentLoaded', () => {
+    ran = true;
+  });
   const openedAgain = (): boolean => {
     try {
       return w.sessionStorage.getItem(key) !== null;
@@ -64,7 +70,7 @@ export function recoverOnce(w: Place, say: () => void): void {
   w.addEventListener(
     'error',
     (event) => {
-      if (lost || !isPagePart(event.target)) return;
+      if (lost || ran || !isPagePart(event.target)) return;
       lost = true;
       if (openedAgain()) say();
       else openAgain();
