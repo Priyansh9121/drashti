@@ -23,6 +23,7 @@ import { ring, ringTime } from './ring';
 import { rocket, rocketTime } from './rocket';
 import { sand, sandTime } from './sand';
 import { sparks } from './sparks';
+import { universes, universesTime } from './universes';
 import { volcano, volcanoTime } from './volcano';
 
 /** Every animated timer (alpha.31), by its name in shared/timer-look.ts. */
@@ -41,6 +42,7 @@ export const SHOWS: Record<TimerShow, DrawShow> = {
   film,
   lotus,
   mandir,
+  universes,
   chicks,
   lion,
   popcorn,
@@ -62,6 +64,7 @@ export const TIMES: Partial<Record<TimerShow, (f: ShowFrame, ctx: CanvasRenderin
   film: (f) => cells(f, filmTime(f)),
   lotus: (f) => cells(f, lotusTime(f), 0.02),
   mandir: (f) => cells(f, mandirTime(f), 0.02),
+  universes: universesTime,
   chicks: (f) => cells(f, chicksTime(f)),
   lion: lionTime,
   popcorn: (f) => cells(f, popcornTime(f)),
