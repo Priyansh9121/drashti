@@ -43,7 +43,7 @@ vi.mock('electron', () => ({
   },
 }));
 
-const contents = (steps: string[], page: unknown, width = 4) =>
+const contents = (steps: string[], page: unknown, window = image(4, 4, Buffer.alloc(64, 9))) =>
   ({
     executeJavaScript: () => {
       steps.push('read');
@@ -51,7 +51,7 @@ const contents = (steps: string[], page: unknown, width = 4) =>
     },
     capturePage: () => {
       steps.push('take');
-      return Promise.resolve(image(width, 4, Buffer.alloc(width * 16, 9)));
+      return Promise.resolve(window);
     },
   }) as unknown as WebContents;
 const PAGE = { width: 4, height: 4, rects: [[0, 0, 4, 4]] };
@@ -71,8 +71,18 @@ describe('Report a Problem’s picture of the window', () => {
     expect(made).toHaveLength(2);
   });
 
+  it('is blanked as it is taken: nothing of the unblanked pixels is needed, or kept, for what is made later', async () => {
+    const pixels = Buffer.alloc(64, 9);
+    const taken = await takeWindow(
+      contents([], { width: 4, height: 4, rects: [[0, 0, 0.5, 0.5]] }, image(4, 4, pixels)),
+    );
+    pixels.fill(200);
+    const ready = taken?.made()?.picture.pixels ?? new Uint8Array();
+    expect([ready[0], ready.at(-1)]).toEqual([128, 9]);
+  });
+
   it('is none at all when the page cannot say what is private, or the window has no picture', async () => {
     expect(await takeWindow(contents([], null))).toBeNull();
-    expect(await takeWindow(contents([], PAGE, 0))).toBeNull();
+    expect(await takeWindow(contents([], PAGE, image(0, 0, Buffer.alloc(0))))).toBeNull();
   });
 });

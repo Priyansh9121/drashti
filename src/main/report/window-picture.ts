@@ -10,8 +10,8 @@ import {
 
 /*
  * Help › Report a Problem…'s picture of the window it is opened over (the operator's, or a node's), in two steps, so
- * that the dialog need not wait for the slow one (alpha.31): taken before the dialog draws, so it is never in it; then
- * made ready, with what the page marks private (the chat's words and names, alpha.23) blanked, once the dialog is there.
+ * that the dialog need not wait for the slow one (alpha.31): taken before the dialog draws, so it is never in it, with
+ * what the page marks private (the chat's words and names, alpha.23) blanked; then its small copy, once the dialog is there.
  */
 
 /** The window's pixels, blanked, and a small copy to show beside the tick. */
@@ -35,29 +35,34 @@ export async function takeWindow(contents: WebContents): Promise<TakenPicture | 
       () => contents.capturePage(),
     );
     if (!held || held.taken.isEmpty()) return null;
-    const image = held.taken;
+    // Out of `held`, which the small copy's making below would keep: the picture as taken goes as this ends.
+    const { taken: image, parts } = held;
     // A Retina window's picture is at twice its size in points: its pixels at the scale they were taken.
     for (const scaleFactor of [...image.getScaleFactors(), 1]) {
       const { width, height } = image.getSize(scaleFactor);
       const pixels = image.toBitmap({ scaleFactor });
       if (width <= 0 || height <= 0 || pixels.length !== width * height * 4) continue;
-      // What was taken, with nothing blanked, is let go as soon as the picture is made.
-      let taken: Uint8Array | null = new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.length);
-      let ready: HeldPicture | null = null;
+      // Blanked here, at once: nothing kept from now on shows a private part. Only the small copy waits to be asked for.
+      const picture = blankPrivateParts(
+        {
+          width,
+          height,
+          pixels: new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.length),
+          order: capturedPixelOrder(),
+        },
+        parts,
+      );
+      let ready: HeldPicture | null | undefined;
       return {
         width,
         height,
         made: () => {
-          if (taken) {
+          if (ready === undefined)
             try {
-              const order = capturedPixelOrder();
-              const picture = blankPrivateParts({ width, height, pixels: taken, order }, held.parts);
-              ready = { picture, thumb: smallCopy(picture, scaleFactor, held.parts) };
+              ready = { picture, thumb: smallCopy(picture, scaleFactor, parts) };
             } catch {
               ready = null;
             }
-            taken = null;
-          }
           return ready;
         },
       };
