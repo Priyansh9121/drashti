@@ -13,8 +13,8 @@ import { makeTestTone } from './test-media';
  * drawn (alpha.27 U5: the rail review's N5 and N7). Each word's room is worked out from the row's parts as
  * ui/Button.tsx sizes them and from the font's advances (src/main/music-play-row.test.ts), and skips.spec.ts proves
  * one window, 1024 × 645. Here the row is drawn at each word's room and a pixel under it. At its room the words show,
- * the row is on one line, its parts need no more than the room and only a step less, and the button has the md sizes
- * that sum counts. A pixel under, the words are for screen readers only and the button is a 32 px square, the row
+ * the row is on one line, its parts need no more than the room and only a step less, and the button has the lg sizes
+ * that sum counts. A pixel under, the words are for screen readers only and the button is a 40 px square, the row
  * still on one line. A button with more padding or border, a wider part or gap, or another font, and a room no longer
  * holds its row, or holds it well over, and this fails.
  */
@@ -104,7 +104,7 @@ test('Play’s and Pause’s words show at their room and are hidden a pixel und
   const row = win.getByTestId('music-panel').getByRole('group', { name: 'Play the music' });
   // The window's font, its medium face with these words, there before anything is measured.
   const faces = await win.evaluate(
-    async () => (await document.fonts.load('500 14px "Noto Sans"', 'Pause Play')).length,
+    async () => (await document.fonts.load('500 16px "Noto Sans"', 'Pause Play')).length,
   );
   expect(faces, 'Noto Sans Medium loaded').toBeGreaterThan(0);
   // A room is in rem, which a width query reads from the root's font size.
@@ -132,15 +132,15 @@ test('Play’s and Pause’s words show at their room and are hidden a pixel und
     // Its room holds the row with its words, and only a step over it (as music-play-row.test.ts works it out).
     expect(at.need, `${said}: the room the row needs`).toBeLessThanOrEqual(room);
     expect(room - at.need, `${said}: the room over what it needs`).toBeLessThan(4);
-    // ui/Button.tsx's md sizes, which that sum counts: 32 px tall, px-3, a 1 px border, gap-1.5, a 16 px icon, and
-    // the words medium at 14 px.
+    // ui/Button.tsx's lg sizes, which that sum counts: 40 px tall, px-4, a 1 px border, gap-2, an 18 px icon, and
+    // the words medium at 16 px.
     expect(at.button, said).toMatchObject({
-      height: 32,
-      padding: '12px 12px',
+      height: 40,
+      padding: '16px 16px',
       border: '1px 1px',
-      gap: '6px',
-      font: '500 14px',
-      icon: 16,
+      gap: '8px',
+      font: '500 16px',
+      icon: 18,
     });
 
     const under = await drawnAt(row, word, room - 1);
@@ -148,7 +148,7 @@ test('Play’s and Pause’s words show at their room and are hidden a pixel und
     expect(under.words, `${saidUnder}: the words for screen readers only`).toBeLessThanOrEqual(1);
     expect(oneLine(under), `${saidUnder}: one line`).toBe(true);
     expect(under.scrollWidth, saidUnder).toBeLessThanOrEqual(under.clientWidth);
-    expect(under.button, saidUnder).toMatchObject({ width: 32, height: 32, padding: '0px 0px', icon: 16 });
+    expect(under.button, saidUnder).toMatchObject({ width: 40, height: 40, padding: '0px 0px', icon: 18 });
   }
   await app.close();
 });
