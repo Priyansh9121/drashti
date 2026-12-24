@@ -6,6 +6,8 @@ import { DEFAULT_LOWER_THIRD_LOOK, type LowerThirdLook } from '../../../shared/l
 import { wallAhead } from '../../../shared/wall-clock';
 import { fontFamilyFor } from './fonts';
 import { createElement, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
 import { buildAuthored30, nameUnits30, type Piece30 } from './authored-geometry-30';
 import {
   fallbackNameChangeClock30,
@@ -138,21 +140,25 @@ function piecesOf(lib: ReturnType<typeof buildAuthored30>, id: string, phase: Lo
   }
   return [];
 }
-/** Makes one of them for nobody to see. */
+/** Draws one of them outside the page, for nobody to see. */
 export function readyAuthored30(): 'none' {
-  const names = nameRecord(['Placeholder name', 'Placeholder role']);
-  const s = { acc: 'own', met: 'own', nameSlots: 1, tileWidths: [], now: timeOfDay(), fitWidths: {} };
-  for (const piece of growAuthoredPlates30(piecesOf(buildAuthored30(s, [names, names]), 'MX-01', 'in'), 1))
-    for (const face of piece.faces) {
-      recolour30(face.f, DEFAULT_LOWER_THIRD_LOOK);
-      for (const markup of [face.t, face.t2, ...face.words.map((word) => word.t)])
-        if (markup) void markupTree(markup, DEFAULT_LOWER_THIRD_LOOK);
-    }
+  const root = createRoot(document.createElement('div'));
+  flushSync(() => {
+    root.render(
+      <AuthoredLowerThird30
+        id="MX-01"
+        lines={['Placeholder name', 'Placeholder role']}
+        phase="in"
+        elapsedMs={0}
+      />,
+    );
+  });
+  root.unmount();
   return 'none';
 }
 /**
  * The first drawing of any of them held a page 17 ms, a slow computer's four times as long, most of it to read the code
- * above: so it is read before one is wanted, while the show stands still.
+ * of this and what it needs: so one is drawn before one is wanted, while the show stands still.
  */
 export const authoredAhead30 = (): (() => void) => whenStill({ turn: readyAuthored30 });
 export function AuthoredLowerThird30({
