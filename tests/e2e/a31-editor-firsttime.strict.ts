@@ -39,7 +39,7 @@ test('ten everyday jobs, for the first time', async () => {
   const size = { width: WIDTH, height: HEIGHT };
   await app.evaluate(({ BrowserWindow }, want) => {
     BrowserWindow.getAllWindows()
-      .find((w) => /\/index\.html/u.test(w.webContents.getURL()))
+      .find((w) => w.webContents.getURL().includes('/index.html'))
       ?.setContentSize(want.width, want.height);
   }, size);
   await win.setViewportSize(size);
@@ -95,12 +95,6 @@ test('ten everyday jobs, for the first time', async () => {
     await page.keyboard.insertText(words);
     say(`   ${String(presses)}. types ${what}`);
     await shot(page, `typed ${what}`);
-  };
-  const key = async (page: Page, what: string) => {
-    presses += 1;
-    await page.keyboard.press(what);
-    say(`   ${String(presses)}. key ${what}`);
-    await shot(page, `key ${what}`);
   };
   const job = async (name: string, fn: () => Promise<void>) => {
     presses = 0;

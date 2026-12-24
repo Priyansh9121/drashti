@@ -7,6 +7,7 @@ import { expectNoSeriousA11yIssues } from './a11y';
 import {
   importAndGetIds,
   launchApp,
+  letTimePass,
   openLibrary,
   operatorPage,
   operatorReady,
@@ -255,8 +256,7 @@ test('a bhajan’s slides, by somebody who opens no help: one word gold, two sli
     await expect.poll(chosen).toBe('golden');
     await ed.keyboard.press('Escape');
     await ed.mouse.click(at.x, at.y);
-    // Slower than a double-click with it: the words are only chosen by now.
-    await ed.waitForTimeout(700);
+    await letTimePass(ed, 700, 'slower than a double-click with it: the words are only chosen by now');
     await ed.mouse.dblclick(at.x, at.y);
     await expect.poll(chosen).toBe('golden');
     await press(editor.getByTestId('quick-colour'));
