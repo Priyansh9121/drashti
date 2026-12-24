@@ -20,7 +20,7 @@ import type { EngineState } from '../../../shared/engine/state';
 import { playbackAtMs, playbackLeftMs } from '../../../shared/media';
 import { inLastSeconds } from '../../../shared/wallpapers';
 import { showFocusedRow } from './bar-room';
-import { barNow, moveCommand, pauseCommand, playCommand, type PlayingRow, playingRows } from './playing-rows';
+import { barNow, pauseCommand, playCommand, type PlayingRow, playingRows } from './playing-rows';
 import { Scrub } from './scrub';
 import { useFrameMs } from './frame-length';
 
