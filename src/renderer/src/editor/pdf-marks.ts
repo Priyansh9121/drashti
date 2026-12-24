@@ -1,4 +1,11 @@
-import type { NativePath, NativePathCommand, ShapeElement, TextElement } from '../../../shared/model';
+import type {
+  NativePath,
+  NativePathCommand,
+  ShapeElement,
+  SlideElement,
+  TextElement,
+} from '../../../shared/model';
+import { WORDS_AS_PRINTED } from '../../../shared/pdf-word-font';
 import type { EditSlide, SlideLook } from '../../../shared/slide-edit';
 import { luminance } from '../../../shared/contrast';
 import { boundsOf, type Point } from './geometry';
@@ -160,5 +167,28 @@ export function pdfWords(
       outline: null,
       glow: null,
     },
+  };
+}
+
+/** A line for new words where printed ones cannot be changed: in their place, and as high as such lines are on the page. */
+export function pdfLineAnew(
+  slide: EditSlide,
+  page: { width: number; height: number },
+  printed: SlideElement,
+  look: SlideLook,
+): TextElement {
+  const { x, y, width, height } = printed.frame;
+  const box = pdfWords(slide, page, { x, y: y + height / 2 }, look);
+  // One picture may hold several lines: it is no higher than most of the others.
+  const heights = slide.elements
+    .flatMap((el) => (el.name === WORDS_AS_PRINTED ? [el.frame.height] : []))
+    .sort((a, b) => a - b);
+  const fontSize = Math.min(height, heights[Math.floor(heights.length / 2)] ?? height);
+  const line = fontSize * box.style.lineHeight;
+  return {
+    ...box,
+    frame: { x, y: y + (fontSize - line) / 2, width, height: line * 1.2 },
+    // As wide as its words, however long they are (page-picture.ts).
+    style: { ...box.style, fontSize, noWrap: true, stretch: 1 },
   };
 }

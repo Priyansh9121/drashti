@@ -12,7 +12,7 @@ export async function markPdfCopy(
   data: Uint8Array,
   pages: readonly (PageMarks | undefined)[],
 ): Promise<Uint8Array> {
-  if (!pages.some((page) => page?.turns || page?.over)) return data;
+  if (!pages.some((page) => Boolean(page?.turns) || page?.over !== undefined)) return data;
   const doc = await PDFDocument.load(data.slice(), { updateMetadata: false });
   if (pages.length !== doc.getPageCount()) throw new Error('The PDF page count does not match.');
   for (const [index, page] of doc.getPages().entries()) {

@@ -235,7 +235,7 @@ export class PdfEditor {
       const over = {
         ...still,
         background: null,
-        elements: rendered.elements.filter((each) => !each.ofPage),
+        elements: rendered.elements.filter((each) => each.ofPage !== 'picture'),
       };
       if (over.elements.some((element) => element.kind === 'timer'))
         throw new PdfEditorError(
@@ -264,17 +264,22 @@ export class PdfEditor {
           if (Buffer.from(data.buffer, data.byteOffset, data.length).includes('/Encrypt'))
             locked.add(ref.sha256);
         }
-        // Nothing can be laid over a page of a PDF its owner locked.
-        if (!untouched && locked.has(ref.sha256)) {
-          pages.push(printed);
-          continue;
-        }
+        // Nothing can be laid over a page of a PDF its owner locked, nor over words that were taken off.
+        const pictured =
+          !untouched &&
+          (locked.has(ref.sha256) || over.elements.some((element) => element.ofPage === 'patch'));
+        // Its other words go along, to be found and copied there as before.
+        if (pictured)
+          over.elements.unshift(
+            ...slide.elements.filter((element) => element.ofPage === 'object' && element.kind === 'text'),
+          );
         pages.push({
           kind: 'original',
           sourceId: ref.sha256,
           page: ref.page,
           ...(!untouched && turns ? { turns } : {}),
-          ...(!untouched && over.elements.length ? { over } : {}),
+          ...(pictured || (!untouched && over.elements.length) ? { over } : {}),
+          ...(pictured ? { pictured } : {}),
           ...(ref.crop ? { crop: ref.crop } : {}),
         });
       } else {

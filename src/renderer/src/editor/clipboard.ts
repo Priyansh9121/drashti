@@ -1,7 +1,9 @@
 import { slideCanvas } from '../../../shared/document-page';
 import type { Outline, Rect, SlideElement, TextShadow } from '../../../shared/model';
+import { pdfParagraphs } from '../../../shared/pdf-paragraphs';
 import type { EditDoc } from '../../../shared/slide-edit';
 import { scaleParagraphSpacing } from '../../../shared/slide-size';
+import { widthOfWords } from '../render/words-width';
 import { copyElement, findSlide, mapSlide } from './ops';
 import { freshGroups } from '../../../shared/element-groups';
 
@@ -44,12 +46,22 @@ export function setCopied(c: Copied | null): void {
 /** How far Paste moves elements whose place is taken (slide pixels). */
 const OFFSET = 24;
 
+/** A PDF page's own lines go along as the paragraphs they are, to be written on anywhere. */
+const copiesOf = (elements: SlideElement[]): SlideElement[] =>
+  elements.some((element) => element.ofPage)
+    ? pdfParagraphs(elements).map((element): SlideElement => {
+        const { ofPage: _of, ...copy } = element;
+        if (copy.kind !== 'text' || !copy.style.noWrap) return copy;
+        return { ...copy, frame: { ...copy.frame, width: widthOfWords(copy) || copy.frame.width } };
+      })
+    : elements;
+
 /** Copy these elements of a slide (bottom to top, as they are drawn). */
 export function copyElements(doc: EditDoc, slideId: string, ids: readonly string[]): number {
   const slide = findSlide(doc, slideId);
   const elements = slide?.elements.filter((el) => ids.includes(el.id)) ?? [];
   if (elements.length === 0) return 0;
-  copied = { elements: structuredClone(elements), ...slideCanvas(slide, doc) };
+  copied = { elements: structuredClone(copiesOf(elements)), ...slideCanvas(slide, doc) };
   keep?.(copied);
   return elements.length;
 }

@@ -3,7 +3,8 @@ import { join, resolve } from 'node:path';
 import type * as FsPromises from 'node:fs/promises';
 import { describe, expect, it, vi } from 'vitest';
 import { makeTestPdf } from '../import/testing/make-pdf';
-import { writePdfCopy, MAX_PDF_COPY_BYTES } from './pdf-copy-file';
+import { MAX_PDF_COPY_BYTES } from '../../shared/pdf-copy';
+import { writePdfCopy } from './pdf-copy-file';
 
 // All filesystem work stays real except an explicit final-rename failure. This
 // exercises the same staging/verification/protection path before publication.

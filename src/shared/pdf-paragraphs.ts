@@ -8,9 +8,7 @@ function sameLook(a: TextElement, b: TextElement): boolean {
     !b.rotation &&
     a.lang === b.lang &&
     a.opacity === b.opacity &&
-    JSON.stringify(a.style) === JSON.stringify(b.style) &&
-    JSON.stringify((a.runs ?? [{ text: a.text }]).map(({ text: _text, ...look }) => look)) ===
-      JSON.stringify((b.runs ?? [{ text: b.text }]).map(({ text: _text, ...look }) => look))
+    JSON.stringify(a.style) === JSON.stringify(b.style)
   );
 }
 
@@ -41,6 +39,7 @@ export function pdfParagraphs(elements: SlideElement[]): SlideElement[] {
       )
         break;
       leading ??= gap;
+      const { noWrap: _noWrap, ...look } = first.style;
       const separator = /\s$/u.test(box.text) || /^\s/u.test(next.text) ? '' : ' ';
       const runs = mergeRuns([
         ...(box.runs ?? [{ text: box.text }]),
@@ -55,7 +54,7 @@ export function pdfParagraphs(elements: SlideElement[]): SlideElement[] {
           width: Math.max(box.frame.width, next.frame.width),
           height: Math.round((next.frame.y - first.frame.y + next.frame.height) * 10000) / 10000,
         },
-        style: { ...first.style, lineHeight: leading / size },
+        style: { ...look, lineHeight: leading / size },
         ...(box.runs || next.runs ? { runs } : {}),
       };
       previous = next;
