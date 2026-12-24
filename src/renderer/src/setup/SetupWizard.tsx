@@ -489,7 +489,7 @@ export function SetupWizard({ platform }: { platform: string }) {
           <div className="space-y-2 text-sm">
             <p>What each display shows, where the sound goes, and the stream’s camera and sound.</p>
             <p className="text-muted">
-              Any step can be skipped, and you can come back at any time: View › Set Up Screens…
+              Any step can be skipped, and the setup can be run again from View › Set Up Screens…
             </p>
             <MoreAbout label="When it changes something">
               <p>Plugged in, the first extra screen shows the audience picture; the next shows the stage.</p>
