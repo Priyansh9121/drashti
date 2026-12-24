@@ -2,6 +2,7 @@ import { nativeTextureSize30 } from './native-texture-size30';
 import { WHIRLWIND_WAITS31 } from '../../../shared/big-moments30';
 import { drawsWholeSlides, HALL_MOVES_WAIT, isHallMove } from '../../../shared/hall-moves';
 import { bigMoments } from './big-moments-load';
+import { sizeCanvas } from './gpu-release';
 import type { Size } from '../../../shared/scaling';
 import type {
   Phase2TransitionKind,
@@ -238,14 +239,22 @@ export function bindTransitionShader(
           ? bigMoments.now()?.BIG_MOMENT_BACKENDS[options.shader]
           : threeBackendsNow()?.createOutputEffectBackend);
       if (!make || late || stays) return 'pending';
-      session ??= createOutputEffectSession(
-        {
-          ...options,
-          visible: true,
-          onFailure: failure,
-        },
-        make,
-      );
+      if (!session) {
+        const drawn = nativeMoment ? images.pixels : size;
+        sizeCanvas(
+          options.canvas,
+          Math.max(1, Math.round(drawn.width)),
+          Math.max(1, Math.round(drawn.height)),
+        );
+        session = createOutputEffectSession(
+          {
+            ...options,
+            visible: true,
+            onFailure: failure,
+          },
+          make,
+        );
+      }
       if (!session) {
         failure();
         return 'fallback';

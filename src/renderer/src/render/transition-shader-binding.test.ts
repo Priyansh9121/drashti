@@ -152,6 +152,19 @@ describe('production native-part shader binding', () => {
     expect(Number(x.incoming[0]?.style.opacity)).toBeGreaterThan(0);
     binding?.dispose();
   });
+  it('gives its canvas the drawing size before what draws, and its graphics context, is made', async () => {
+    const x = fixture();
+    const sizes: number[][] = [];
+    const binding = bindTransitionShader(x.options, x.capture, (canvas) => {
+      sizes.push([canvas.width, canvas.height]);
+      return x.backend;
+    });
+    binding?.paint(0.3, 0.5, size);
+    await decoded();
+    binding?.paint(0.35, 0.6, size);
+    expect(sizes).toEqual([[1280, 720]]);
+    binding?.dispose();
+  });
   it('drops an interrupted asynchronous capture before it can hide words or create a backend', async () => {
     const x = fixture();
     let resolve: (canvas: HTMLCanvasElement) => void = () => undefined;

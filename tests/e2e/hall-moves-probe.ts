@@ -73,7 +73,7 @@ window.runHallProbe = async () => {
       { width: 1280, height: 720 },
     ]) {
       const { width, height } = size;
-      const scene = createHallMoveScene(document);
+      const scene = createHallMoveScene(document, width, height);
       const outgoing = slide(width, height, '#26304a', '#5a3038', 0.1);
       const incoming = slide(width, height, '#3a6c96', '#45662e', 0.4);
       const paper = document.createElement('canvas');

@@ -244,7 +244,7 @@ function hallScene(): HallMoveScene | null {
   window.clearTimeout(rests);
   if (scene === undefined)
     try {
-      scene = effectsChip() ? createHallMoveScene(document) : null;
+      scene = effectsChip() ? createHallMoveScene(document, W, H) : null;
     } catch {
       scene = null;
     }

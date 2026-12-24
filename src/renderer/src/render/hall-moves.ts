@@ -1,10 +1,10 @@
 import { HALL_MOVES_WAIT, isHallMove, type HallMove } from '../../../shared/hall-moves';
 import { MAX_EFFECT_POWER_PREFERENCE } from '../../../shared/capability-profile';
 import { EASE } from './easing';
-import { leaveThenRelease } from './gpu-release';
+import { leaveThenRelease, sizeCanvas } from './gpu-release';
 import { HALL_MOVE_SHADERS, HALL_MOVE_VERTEX } from './hall-move-shaders';
 import type { OutputEffectBackend } from './output-effect-session';
-import { glProgram, WHIRLWIND_PIXELS31 } from './whirlwind31';
+import { glProgram, whirlwindSize31 } from './whirlwind31';
 
 const clamp = (x: number) => (x > 0 ? (x < 1 ? x : 1) : 0);
 
@@ -61,10 +61,12 @@ export interface HallMoveScene {
   ) => HTMLCanvasElement | null;
   dispose: () => void;
 }
-export function createHallMoveScene(doc: Document): HallMoveScene {
+/** `width` and `height`: what it is drawn at first. */
+export function createHallMoveScene(doc: Document, width: number, height: number): HallMoveScene {
   const scene = doc.createElement('canvas'),
     small = doc.createElement('canvas'),
     pen = small.getContext('2d');
+  sizeCanvas(scene, width, height);
   const gl = scene.getContext('webgl2', {
     alpha: true,
     antialias: false,
@@ -127,8 +129,7 @@ export function createHallMoveScene(doc: Document): HallMoveScene {
     draw(kind, clock, outgoing, incoming, width, height) {
       if (gl.isContextLost()) return null;
       if (scene.width !== width || scene.height !== height) {
-        scene.width = width;
-        scene.height = height;
+        sizeCanvas(scene, width, height);
         shown.fill(undefined);
       }
       const { program, view, move: moved } = programFor(kind);
@@ -154,7 +155,8 @@ export function createHallMoveScene(doc: Document): HallMoveScene {
 export function createHallMoveBackend(canvas: HTMLCanvasElement): OutputEffectBackend {
   const context = canvas.getContext('2d', { alpha: true });
   if (!context) throw new Error('No surface for this slide change');
-  const scene = createHallMoveScene(canvas.ownerDocument);
+  const first = whirlwindSize31(canvas.width, canvas.height);
+  const scene = createHallMoveScene(canvas.ownerDocument, first.w, first.h);
   let disposed = false;
   return {
     draw(
@@ -163,20 +165,10 @@ export function createHallMoveBackend(canvas: HTMLCanvasElement): OutputEffectBa
     ) {
       if (disposed || !isHallMove(kind) || !incoming || !outgoing || context.isContextLost()) return false;
       if (reuseSnapshot) return true;
-      if (canvas.width !== width || canvas.height !== height) {
-        canvas.width = width;
-        canvas.height = height;
-      }
-      const scale = Math.min(1, Math.sqrt(WHIRLWIND_PIXELS31 / (width * height)));
+      sizeCanvas(canvas, width, height);
+      const { w, h, scale } = whirlwindSize31(width, height);
       const sharp = scale < 1 ? hallSharp(clock) : 0;
-      const drawn = scene.draw(
-        kind,
-        clock,
-        outgoing,
-        incoming,
-        Math.max(1, Math.round(width * scale)),
-        Math.max(1, Math.round(height * scale)),
-      );
+      const drawn = scene.draw(kind, clock, outgoing, incoming, w, h);
       if (!drawn) return false;
       context.globalCompositeOperation = 'copy';
       context.globalAlpha = 1 - sharp;

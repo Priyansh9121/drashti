@@ -261,7 +261,7 @@ describe('the drawing', () => {
   it('draws every change of the gallery on one canvas, sending the two slides again only at a new size', () => {
     const x = surfaces(),
       { outgoing, incoming } = slides();
-    const scene = createHallMoveScene(x.doc);
+    const scene = createHallMoveScene(x.doc, 352, 198);
     for (const kind of KINDS) expect(scene.draw(kind, 0.6, outgoing, incoming, 352, 198)).toBe(x.made[0]);
     expect(x.calls['linkProgram']).toBe(KINDS.length);
     expect(x.calls['texImage2D']).toBe(3);

@@ -1,6 +1,6 @@
 import { WHIRLWIND_WAITS31 } from '../../../shared/big-moments30';
 import { MAX_EFFECT_POWER_PREFERENCE } from '../../../shared/capability-profile';
-import { leaveThenRelease } from './gpu-release';
+import { leaveThenRelease, sizeCanvas } from './gpu-release';
 import type { OutputEffectBackend } from './output-effect-session';
 import { WHIRLWIND_SHADERS31 } from './whirlwind-shaders31';
 
@@ -378,6 +378,12 @@ export function glProgram(gl: WebGL2RenderingContext, vertex: string, fragment: 
   return made;
 }
 
+/** How large a canvas of this size is drawn, in points, and how much smaller that is. */
+export function whirlwindSize31(width: number, height: number): { w: number; h: number; scale: number } {
+  const scale = Math.min(1, Math.sqrt(WHIRLWIND_PIXELS31 / (width * height)));
+  return { w: Math.max(1, Math.round(width * scale)), h: Math.max(1, Math.round(height * scale)), scale };
+}
+
 /** Made only through the existing Max admission session, as the other Big moments are. */
 export function createWhirlwindBackend31(canvas: HTMLCanvasElement): OutputEffectBackend {
   const doc = canvas.ownerDocument;
@@ -385,6 +391,8 @@ export function createWhirlwindBackend31(canvas: HTMLCanvasElement): OutputEffec
   const scene = doc.createElement('canvas'),
     small = doc.createElement('canvas'),
     smallPen = small.getContext('2d');
+  const first = whirlwindSize31(canvas.width, canvas.height);
+  sizeCanvas(scene, first.w, first.h);
   const gl = scene.getContext('webgl2', {
     alpha: true,
     antialias: true,
@@ -502,22 +510,16 @@ export function createWhirlwindBackend31(canvas: HTMLCanvasElement): OutputEffec
         return false;
       if (frame.reuseSnapshot) return true;
       const { width, height } = frame.size;
-      if (canvas.width !== width || canvas.height !== height) {
-        canvas.width = width;
-        canvas.height = height;
-      }
+      sizeCanvas(canvas, width, height);
       const p = clamp((frame.progress - WHIRLWIND_WAITS31) / (1 - WHIRLWIND_WAITS31)),
         sharp = whirlwindSharp31(p);
-      const scale = Math.min(1, Math.sqrt(WHIRLWIND_PIXELS31 / (width * height)));
-      const w = Math.max(1, Math.round(width * scale)),
-        h = Math.max(1, Math.round(height * scale));
+      const { w, h } = whirlwindSize31(width, height);
       context.globalCompositeOperation = 'source-over';
       context.globalAlpha = 1;
       context.clearRect(0, 0, width, height);
       if (p < 1) {
         if (scene.width !== w || scene.height !== h || !pieces) {
-          scene.width = w;
-          scene.height = h;
+          sizeCanvas(scene, w, h);
           shown.fill(undefined);
           pieces = piecesFor(w / h);
           vertices = pieces.vertices.length / VERTEX;
