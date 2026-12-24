@@ -102,20 +102,24 @@ export function packagedDrawsNoGl(
   return maxDrawsOn(profile) ? null : `${profile} (${reasons.join(' ')})`;
 }
 
-type Contexts = { heldContexts?: WebGL2RenderingContext[] };
+interface Contexts {
+  heldContexts?: WebGL2RenderingContext[];
+}
 /**
  * Keeps every WebGL2 context a page makes from now on, for loseContexts: a change of the whole slide is drawn on a
  * canvas that is never in the page (render/hall-moves.ts), so no test can find its context there.
  */
 export const holdContexts = (page: Page): Promise<void> =>
   page.evaluate(() => {
-    const held: WebGL2RenderingContext[] = ((globalThis as Contexts).heldContexts = []);
-    const make = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: unknown[]) {
-      const made: unknown = Reflect.apply(make, this, args);
+    const held: WebGL2RenderingContext[] = [];
+    (globalThis as Contexts).heldContexts = held;
+    const canvas = HTMLCanvasElement.prototype as unknown as { getContext: (...args: unknown[]) => unknown };
+    const make = canvas.getContext;
+    canvas.getContext = function (this: unknown, ...args: unknown[]) {
+      const made = make.apply(this, args);
       if (made instanceof WebGL2RenderingContext) held.push(made);
       return made;
-    } as typeof make;
+    };
   });
 /** Loses those of them that still live: how many. */
 export const loseContexts = (page: Page): Promise<number> =>
