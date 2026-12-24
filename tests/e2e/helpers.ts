@@ -121,9 +121,8 @@ export async function launchApp(
   const userData = userDataDir ?? mkdtempSync(join(tmpdir(), 'drashti-e2e-'));
   const version = extraEnv['DRASHTI_TEST_VERSION'];
   const lock = await letInBeforeStart(userData, version ? { version, ...access } : access);
-  // A run with classic scrollbars (C014): DRASHTI_E2E_CLASSIC_SCROLLBARS=1 asks AppKit for them in this process only,
-  // as the BASICS launcher's classic11 runs do (ui29-arrangement-helpers.ts launchQaApp); the Mac's own setting stays
-  // as it is. Only a Mac has that request, and no CSS scrollbar stands in for it.
+  // A run with classic scrollbars (C014): DRASHTI_E2E_CLASSIC_SCROLLBARS=1 asks AppKit for them in this process only;
+  // the Mac's own setting stays as it is. Only a Mac has that request, and no CSS scrollbar stands in for it.
   const classic = process.env['DRASHTI_E2E_CLASSIC_SCROLLBARS'] === '1';
   if (classic && process.platform !== 'darwin')
     throw new Error('DRASHTI_E2E_CLASSIC_SCROLLBARS asks AppKit for classic scrollbars: this Mac only');

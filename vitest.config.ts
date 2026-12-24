@@ -35,10 +35,11 @@ const SERIAL_TESTS = [
 
 /**
  * Unit tests that live beside the window tests. Four check the judges two window tests use (a wrong judge would pass
- * anything), three check all 108 lower thirds from before alpha.29 and the 48 made in it. Until alpha.31 someone had to
- * start them by hand.
+ * anything), three check all 108 lower thirds from before alpha.29 and the 48 made in it, and one that no lower third
+ * reaches the old art of flowers and lamps. Until alpha.31 someone had to start them by hand.
  */
 const BESIDE_THE_WINDOW_TESTS = [
+  'tests/e2e/ui29-lt-art-source.test.ts',
   'tests/e2e/ui29-lt-lifecycle-source.test.ts',
   'tests/e2e/ui29-lt-phone-source.test.ts',
   'tests/e2e/ui29-lt-readability-source.test.ts',
