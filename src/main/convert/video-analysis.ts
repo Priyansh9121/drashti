@@ -189,7 +189,7 @@ export class VideoAnalysisService {
       } catch {
         entry.state = 'failed';
         entry.message =
-          'Drashti could not keep this preparation request. Free some disk space, then try again.';
+          'Drashti could not keep this preparation request. Free some space on the drive, then try again.';
       }
       if (entry.state !== 'failed') void this.run(key, entry);
     }

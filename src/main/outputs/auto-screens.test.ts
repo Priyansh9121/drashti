@@ -275,24 +275,15 @@ describe('giving them their jobs', () => {
     expect(t.ended).toHaveBeenCalledTimes(1);
   });
 
-  it('its line stays while it is so: a display given its job says so first, never instead (alpha.31)', () => {
-    const shown = (t: ReturnType<typeof auto>) => t.said.at(-1)?.kind;
-    const both = auto({ displays: [laptop, pjA], mirrored: ['PLACEHOLDER TV'] });
-    both.a.check();
-    expect(both.said.map((s) => s.kind)).toEqual(['set', 'mirroring']);
-    const later = auto({ displays: [laptop], mirrored: ['PLACEHOLDER TV'] });
-    later.a.check();
-    later.plugIn(pjA);
-    later.a.check();
-    expect(later.given).toHaveLength(1);
-    expect(shown(later)).toBe('mirroring');
-    later.a.check();
-    expect(later.said).toHaveLength(3);
-    // Over as another is plugged in: that one's line is what stays.
-    later.mirror([]);
-    later.plugIn(pjB);
-    later.a.check();
-    expect(shown(later)).toBe('set');
+  it('said once while it is so, whatever is plugged in meanwhile: its line stays beside the other’s (alpha.31)', () => {
+    const t = auto({ displays: [laptop], mirrored: ['PLACEHOLDER TV'] });
+    t.a.check();
+    t.plugIn(pjA);
+    t.a.check();
+    t.a.check();
+    expect(t.given).toHaveLength(1);
+    expect(t.said.map((s) => s.kind)).toEqual(['mirroring', 'set']);
+    expect(t.ended).not.toHaveBeenCalled();
   });
 
   /*

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { trimmedTitle, type TrimMediaKind } from '../../shared/trim';
 import { safeName } from '../links/names';
+import { openedAt } from '../media/ffmpeg-input';
 import { alphaTold } from '../media/ffmpeg-words';
 import type { ConvertService, CopyOptions } from './convert-service';
 import { keptParts, worthKeeping } from './pieced-video';
@@ -18,7 +19,7 @@ export interface TrimCopyInput {
   alpha?: boolean;
   startMs: number;
   endMs: number;
-  progress?: (fraction: number | null) => void;
+  progress?: (fraction: number) => void;
   waiting?: (note: string | null) => void;
 }
 
@@ -46,9 +47,8 @@ function trimCopyArgs(input: TrimCopyInput, target: VideoTarget, output: string,
     ...args.slice(0, inputAt),
     '-nostdin',
     ...alphaDecoder,
-    '-ss',
     // FFmpeg accepts microseconds. Round toward the frame instead of skipping it by a fraction.
-    seconds(Math.floor(input.startMs * 1000) / 1000),
+    ...openedAt(seconds(Math.floor(input.startMs * 1000) / 1000)),
     '-i',
     input.path,
     '-t',
@@ -133,8 +133,7 @@ export function audioTrimArgs(input: TrimCopyInput, output: string, id: string):
   return [
     ...args.slice(0, inputAt),
     '-nostdin',
-    '-ss',
-    seconds(input.startMs),
+    ...openedAt(seconds(input.startMs)),
     '-i',
     input.path,
     '-t',

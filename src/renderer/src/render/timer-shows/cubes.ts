@@ -1,6 +1,7 @@
 import { type Box, type DrawShow, END_MS, type ShowFrame } from './frame';
 import {
   between,
+  type Cell,
   chance,
   clear,
   fromUnderLabel,
@@ -505,7 +506,7 @@ function flecks(
 /** One block: glass, what is seen through it, its characters, the light over it, its gold edges. */
 function block(ctx: CanvasRenderingContext2D, f: ShowFrame, metal: Metal, eye: Eye, b: Block): void {
   const { half } = b;
-  const bevel = Math.min(...half) * 0.13;
+  const bevel = Math.min(...half) * BEVEL;
   const way = (v: V) => turned(v, b.yaw, b.tip);
   const place = (v: V) => add(b.at, way(v));
   /** The corner `c` where the face across axis `k` ends. */
@@ -678,6 +679,19 @@ function rowOf(text: string, box: Box): Stand[] {
   });
 }
 
+/** The floor a row of cubes so `tall` stands on. */
+const under = ({ numbers: n }: ShowFrame, tall: number): number => n.y + n.h / 2 + tall * 0.53;
+/** What of a face its bevels leave, of the smaller half of its cube. */
+const BEVEL = 0.13;
+/** Where its time stands: the row's near faces lie in the picture itself, as large as they are. */
+export function cubesTime(f: ShowFrame): Cell[] {
+  return rowOf(f.text, f.numbers).map(({ ch, x, wide, tall }) => {
+    const h = ((tall - BEVEL * Math.min(wide, tall)) * WRITTEN) / 1.12;
+    const y = Math.min(under(f, tall), f.h * 0.9) - (tall / 2) * OVER;
+    return { ch, was: '', changed: false, x: f.w / 2 + x - wide / 2, y: y - h / 2, w: wide, h };
+  });
+}
+
 const QUARTER = Math.PI / 2;
 /** How far a block's middle is over the floor as it rolls: it comes nearer too, so it seems to lift half as much. */
 const over = (half: V, tip: number): number =>
@@ -744,7 +758,7 @@ export const cubes: DrawShow = (ctx, f) => {
   const [one, was] = [now[0]?.tall ?? side, before[0]?.tall];
   const row = second === null && (f.past === null || back > 0) ? mix(was ?? one, one, p) : one;
   const tall = mix(row, side, second === null && f.past === null ? 0 : come);
-  const floor = Math.min(mix(n.y + n.h / 2 + tall * 0.53, box.y + box.h, shut), h * 0.9);
+  const floor = Math.min(mix(under(f, tall), box.y + box.h, shut), h * 0.9);
   const eye: Eye = { x: w / 2, y: floor - (tall / 2) * OVER, far: tall * 5 };
 
   // The air: deep blue, rays turning slowly in it, stronger to the end.

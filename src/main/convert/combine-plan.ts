@@ -223,8 +223,12 @@ const ENDS_WITHIN_S = 0.1;
 export const PIECE_S = 20;
 /** How much of a video's start and end is listed to find its keyframes (s): past any usual gap between two. */
 const LISTED_S = 12;
+/** The pixels of a 4K picture (millions): what is larger is made one piece at a time. */
+const MP_4K = (3840 * 2160) / 1e6;
 /** A copied stretch shorter than this (s) is not worth its own piece. */
 const COPY_LEAST_S = 1;
+/** A video whose last keyframe is this far from its end (s) is made in one go. */
+const KEYS_FAR_S = 60;
 /** Read this much before a stretch (s), so the picture showing as it starts is there however far apart they are. */
 const LEAD_S = 1;
 
@@ -488,6 +492,7 @@ function made(frame: Frame, from: number, to: number, startS: number, endS: numb
     lengthS: endS - startS,
     whole: ({ streams: [pictures] }) => pictures.length === to - from,
     oneThread: false,
+    large: [picked, ...parts.map(({ input }) => input.info.video)].some((one) => megapixels(one) > MP_4K),
     work: parts.reduce(
       (sum, { input, a, b }) =>
         sum + (b - a) * (0.5 * megapixels(input.info.video) + megapixels({ width, height })),
@@ -522,16 +527,21 @@ function made(frame: Frame, from: number, to: number, startS: number, endS: numb
   };
 }
 
-/** Frames [from, to) made in pieces of PIECE_S, none of them ending inside a transition. */
+/** Whether a video's last keyframe is far from its end: each piece of it would be read from there, over and over. */
+const keysFar = (end: readonly Packet[] = []): boolean =>
+  lastShown(end) - (end.findLast(({ key }) => key)?.pts ?? 0) > KEYS_FAR_S;
+/** Frames [from, to) made in pieces of PIECE_S (`keysFar`: a video in one go), none of them ending inside a transition. */
 function makeAll(frame: Frame, from: number, to: number, startS: number, endS: number): CombinePiece[] {
-  const { fps, at, into, overlap } = frame;
+  const { inputs, fps, at, into, overlap } = frame;
   const pieces: CombinePiece[] = [];
   const each = Math.round(PIECE_S * fps);
   let a = from;
   while (a < to) {
     // A plain cut always ends a piece; so does the length, unless what is left is short.
     const cut = at.find((start, n) => start > a && start < to && into[n] !== true) ?? to;
-    let b = cut - a <= each * 1.5 ? cut : a + each;
+    const n = at.findLastIndex((start) => start <= a);
+    const wanted = keysFar(inputs[n]?.packets?.[1]) ? (at[n + 1] ?? to) + overlap : a + each;
+    let b = cut - a <= each * 1.5 ? cut : Math.min(cut, wanted);
     const within = at.find((start, n) => into[n] === true && b > start && b < start + overlap);
     if (within !== undefined) b = Math.min(cut, within + overlap);
     pieces.push(made(frame, a, b, a === from ? startS : a / fps, b === to ? endS : b / fps));

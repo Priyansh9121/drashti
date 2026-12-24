@@ -10,8 +10,7 @@ import { drawsWithoutChip } from '../chipless';
 import { framesAhead, showChanged, showStands, sinceChange } from './ahead';
 import type { ShowFrame } from './frame';
 import { keepAhead } from './let-go';
-import { canvasSize, drawShow, hidden, showReady } from './paint';
-import { drawnWithin } from './store';
+import { canvasSize, hidden, madeAhead, showReady } from './paint';
 
 /*
  * The pictures of the library's animated timers, made before one goes up (alpha.31, ahead.ts), at the very size this
@@ -22,9 +21,8 @@ import { drawnWithin } from './store';
 
 /** The newest ones of the library, at the most: the shows keep about as many pictures. */
 const MOST_TIMERS = 3;
-/** How long a page that is busy is left alone before it is looked at again; how long it makes pictures at a time, and rests. */
+/** How long a page that is busy is left alone before it is looked at again, and the pause after each few pictures. */
 const BUSY_MS = 1000;
-const TURN_MS = 15;
 const PAUSE_MS = 20;
 
 const busy = (): boolean => hidden() || !showStands(document, sinceChange(engineNow()));
@@ -136,19 +134,10 @@ export function ShowsAhead({
       const [frame] = frames;
       sheet ??= document.createElement('canvas').getContext('2d');
       if (frame && sheet) {
-        const on = sheet;
-        const { canvas: own } = on;
-        // Without a graphics chip only its pictures are wanted: drawing the frame itself would hold the page for nothing.
-        const chip = !drawsWithoutChip();
-        const [w, h] = chip ? [frame.w, frame.h] : [1, 1];
-        if (own.width !== w || own.height !== h) {
-          own.width = w;
-          own.height = h;
-        }
-        if (!drawnWithin(TURN_MS, () => drawShow(on, show, frame))) return 'more';
+        if (!madeAhead(sheet, show, frame)) return 'more';
         // Asked for as a picture, the graphics chip draws it now, and not as the timer goes up; nobody waits for it.
-        if (chip)
-          void createImageBitmap(own).then(
+        if (!drawsWithoutChip())
+          void createImageBitmap(sheet.canvas).then(
             (made) => {
               made.close();
             },
