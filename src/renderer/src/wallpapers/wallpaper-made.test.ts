@@ -21,7 +21,8 @@ function library(first: string | null) {
     add: vi.fn((mediaIds: string[]) => {
       const id = `made-${String(++made)}`;
       const name = `Placeholder ${mediaIds[0] ?? ''}`;
-      change({ wallpapers: [...view.wallpapers, { id, name, pictures: [] } as unknown as Wallpaper] });
+      const pictures = mediaIds.map((mediaId) => ({ mediaId }));
+      change({ wallpapers: [...view.wallpapers, { id, name, pictures } as unknown as Wallpaper] });
       return Promise.resolve({ ok: true as const, ids: [id] });
     }),
     choose: vi.fn((id: string | null) => {
@@ -53,4 +54,18 @@ it.each([
   expect(undo?.text).toBe('“Placeholder felt” is the wallpaper');
   await undo?.restore();
   expect(now()).toBe(was);
+});
+
+it('one made twice stands once in the list: it is only chosen, and Undo leaves it there', async () => {
+  const now = library('first');
+  await putUpAsWallpaper('felt');
+  await window.drashti.wallpapers.choose('first');
+  await putUpAsWallpaper('felt');
+  expect(now()).toBe('first made-1 | made-1');
+  await useUndo.getState().stack.at(-1)?.restore();
+  expect(now()).toBe('first made-1 | first');
+  const steps = useUndo.getState().stack.length;
+  await putUpAsWallpaper('felt');
+  await putUpAsWallpaper('felt');
+  expect(useUndo.getState().stack).toHaveLength(steps + 1);
 });

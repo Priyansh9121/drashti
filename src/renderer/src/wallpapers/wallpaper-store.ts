@@ -133,16 +133,21 @@ export async function chooseWallpaper(id: string | null): Promise<void> {
   settled(await api().choose(id));
 }
 
-/** A picture in the library made the wallpaper in use (Make a background's Use it); one Undo takes both back. */
+/**
+ * A picture in the library made the wallpaper in use (Make a background's Use it); one Undo takes both back. One that
+ * is a wallpaper already is only chosen.
+ */
 export async function putUpAsWallpaper(mediaId: string): Promise<void> {
-  const before = useWallpapers.getState().view?.chosenId ?? null;
-  const added = await api().add([mediaId], null);
-  const [id] = settled(added) ? added.ids : [];
-  if (id === undefined) return;
+  const view = useWallpapers.getState().view;
+  const before = view?.chosenId ?? null;
+  const already = view?.wallpapers.find((w) => w.pictures.length === 1 && w.pictures[0]?.mediaId === mediaId);
+  const added = already ? null : await api().add([mediaId], null);
+  const id = already?.id ?? (added && settled(added) ? added.ids[0] : undefined);
+  if (id === undefined || id === before) return;
   await chooseWallpaper(id);
   pushRemoval({
     text: `“${wallpaperOf(id)?.name ?? 'The background'}” is the wallpaper`,
-    restore: inParts([() => api().choose(before), () => api().remove(id)]),
+    restore: inParts([() => api().choose(before), ...(already ? [] : [() => api().remove(id)])]),
   });
 }
 
