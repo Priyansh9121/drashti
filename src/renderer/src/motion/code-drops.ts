@@ -1,23 +1,27 @@
-import { TICK31, TICK_WIDE31, tickPath31 } from '../ui/code-figures31';
+import { TICK, TICK_WIDE, tickPath } from '../ui/code-figures';
 import { CONSOLE_GLIDE30, CONSOLE_LINEAR30, CONSOLE_OUT30 } from './console-motion30';
 
 /*
- * A typed code's liquid (alpha.31; ui/CodeBoxes31.tsx): the field draws in to a thread, and boxes swell along it like
- * drops, joined by necks that thin and part. When the answer is yes the boxes shrink to drops, and those run together
- * into a tick. One outline, drawn over the boxes while it plays; the figures are the page's own, there from the first
- * frame, and typing never waits. Loaded once a place for a code is on the page.
+ * A typed code's liquid (alpha.31; ui/CodeBoxes.tsx): the field draws in to a bar, and boxes swell out of it like drops,
+ * thinning it to necks that snap with a short light. When the answer is yes the boxes shrink to drops in a row, and
+ * those gather into a tick. One outline, drawn over the boxes while it plays; the figures are the page's own, there from
+ * the first frame, and typing never waits. Loaded once a place for a code is on the page.
  */
-export const DROPS31 = {
-  /** The field to a thread; how far apart the boxes start, how long each swells, and a neck's parting. */
-  thread: 90,
-  apart: 34,
+export const DROPS = {
+  /** The field to a thread; when the second box starts, how far apart the others do, how long each swells. */
+  thread: 210,
+  begin: 30,
+  apart: 46,
   swell: 230,
-  part: 140,
-  /** Right: how far apart they shrink, how long each takes, runs to its place, and the line that joins them. */
-  shrinkApart: 30,
-  shrink: 190,
-  run: 250,
-  join: 170,
+  /** A neck's parting, and the light in its gap. */
+  part: 120,
+  snap: 170,
+  /** Right: the figures go first; then how far apart the boxes shrink, how long each takes, all gather, and are joined. */
+  clear: 70,
+  shrinkApart: 28,
+  shrink: 180,
+  gather: 230,
+  join: 150,
   /** The boxes' own paint takes over from the drops'. */
   over: 120,
 } as const;
@@ -26,14 +30,14 @@ export const DROPS31 = {
 const THREAD = 1.25;
 
 /** Its middle, half its width and height, and its corners. */
-export interface Drop31 {
+export interface Drop {
   x: number;
   a: number;
   b: number;
   r: number;
 }
 /** Between two drops: a neck this thick at its middle, or, parted, what is left of it at each (0 to 1). */
-export interface Neck31 {
+export interface Neck {
   mid: number;
   tip: number;
 }
@@ -61,7 +65,7 @@ const SPREAD = 9;
  * The outline round drops on one line, as a path: `half` is the upper side of each stretch of joined drops, and the
  * lower is the same in the mirror. Heights are from the line's middle, up.
  */
-export function outline31(drops: readonly Drop31[], necks: readonly Neck31[], y: number): string {
+export function outlineOf(drops: readonly Drop[], necks: readonly Neck[], y: number): string {
   let path = '';
   let half: Stretch[] = [];
   const line = (x: number, up: number) => half.push({ to: [x, up] });
@@ -91,17 +95,14 @@ export function outline31(drops: readonly Drop31[], necks: readonly Neck31[], y:
     const from = drops[i - 1];
     const next = drops[i + 1];
     /** A neck's thickness where it meets this drop, and how far it spreads there. */
-    const meets = (neck: Neck31 | undefined) => {
+    const meets = (neck: Neck | undefined) => {
       const strength = neck ? Math.max(neck.mid > 0 ? 1 : 0, neck.tip) : 0;
-      const thick = Math.min(b, THREAD * 1.6 * strength);
-      return { thick, spread: Math.min(SPREAD * strength, (b - thick) * 0.55) };
+      const thick = Math.min(b, Math.max(neck?.mid ?? 0, THREAD * 1.6 * strength));
+      const spread = Math.min(SPREAD * strength, (b - thick) * 0.55);
+      return { thick, spread, corner: Math.max(0, Math.min(r, a, b - thick - spread)) };
     };
     const left = meets(before);
     const right = meets(after);
-    const corner = Math.max(
-      0,
-      Math.min(r, a, b - Math.max(left.thick + left.spread, right.thick + right.spread)),
-    );
     if (before && from && before.mid > 0) {
       const mid = (from.x + from.a + x - a) / 2;
       curve(mix(mid, x - a, 0.45), before.mid, x - a, left.thick, x - a, left.thick + left.spread);
@@ -110,10 +111,10 @@ export function outline31(drops: readonly Drop31[], necks: readonly Neck31[], y:
       line(x - a - far, 0);
       if (far > 0) curve(x - a - far * 0.4, 0, x - a, left.thick * 0.5, x - a, left.thick + left.spread);
     }
-    line(x - a, b - corner);
-    curve(x - a, b - corner * QUARTER, x - a + corner * QUARTER, b, x - a + corner, b);
-    line(x + a - corner, b);
-    curve(x + a - corner * QUARTER, b, x + a, b - corner * QUARTER, x + a, b - corner);
+    line(x - a, b - left.corner);
+    curve(x - a, b - left.corner * QUARTER, x - a + left.corner * QUARTER, b, x - a + left.corner, b);
+    line(x + a - right.corner, b);
+    curve(x + a - right.corner * QUARTER, b, x + a, b - right.corner * QUARTER, x + a, b - right.corner);
     line(x + a, right.thick + right.spread);
     if (after && next && after.mid > 0) {
       const mid = (x + a + next.x - next.a) / 2;
@@ -129,61 +130,65 @@ export function outline31(drops: readonly Drop31[], necks: readonly Neck31[], y:
 }
 
 /** Where a box stands in the row: its middle, its size and its corners. */
-export interface Place31 {
+export interface Place {
   x: number;
   w: number;
   h: number;
   r: number;
 }
-interface Row31 {
+interface Row {
   w: number;
   h: number;
   r: number;
 }
 
-export const swellMs31 = (boxes: number): number =>
-  DROPS31.thread + (boxes - 1) * DROPS31.apart + DROPS31.swell * 0.55 + DROPS31.part;
+/** When a box after the first starts to swell, and when the neck before it has snapped. */
+const starts = (box: number): number => DROPS.begin + (box - 1) * DROPS.apart;
+const snaps = (box: number): number => starts(box) + DROPS.swell * 0.55 + DROPS.part * 0.4;
+export const swellMs = (boxes: number): number => snaps(boxes - 1) + DROPS.snap;
 
-/** The field and the boxes in it, `ms` after it was entered. */
-export function swelling31(places: readonly Place31[], row: Row31, ms: number): string {
-  const y = row.h / 2;
-  const thread = both(ms / DROPS31.thread);
-  const first = places[0];
-  const last = places.at(-1);
-  if (!first || !last) return '';
-  if (thread < 1) {
-    const from = mix(0.5, first.x, thread);
-    const to = mix(row.w - 0.5, last.x, thread);
-    const b = mix((row.h - 1) / 2, THREAD, thread);
-    return outline31([{ x: (from + to) / 2, a: (to - from) / 2, b, r: Math.min(row.r, b) }], [], y);
-  }
-  const since = ms - DROPS31.thread;
-  const drops = places.map((place, i) => {
-    const t = clamp((since - i * DROPS31.apart) / DROPS31.swell);
-    const size = out(t);
+/** The field and the boxes in it, `ms` after it was entered; and how bright the light is in each gap. */
+export function swelling(
+  places: readonly Place[],
+  row: Row,
+  ms: number,
+): { edge: string; lights: readonly number[] } {
+  const bar = mix((row.h - 1) / 2, THREAD, both(ms / DROPS.thread));
+  const drops = places.map((place, i): Drop => {
+    const t = clamp((ms - starts(i)) / DROPS.swell);
+    // The first is what the field draws in to at its beginning: it only gives a little, and fills again.
+    const size = i === 0 ? 1 - 0.16 * Math.sin(Math.PI * clamp(ms / DROPS.thread)) : out(t);
     // A little taller than it will be as it fills, and back: 2 % at most, as all that goes too far here.
-    const tall = t > 0.45 ? 1 + 0.02 * Math.sin((Math.PI * (t - 0.45)) / 0.55) : 1;
+    const tall = i > 0 && t > 0.45 ? 1 + 0.02 * Math.sin((Math.PI * (t - 0.45)) / 0.55) : 1;
+    const half = i === 0 ? place.w / 2 : mix(THREAD, place.w / 2, size);
+    // The field's far end comes in to the last of them, and is met there by its box.
+    const far = i === places.length - 1 ? mix(row.w - 0.5, place.x + THREAD, both(ms / DROPS.thread)) : 0;
+    const right = Math.max(place.x + half, far);
     return {
-      x: place.x,
-      a: mix(THREAD, place.w / 2, size),
-      b: mix(THREAD, place.h / 2, size) * tall,
-      // Small, it is round.
-      r: mix(place.h / 2, place.r, size),
+      x: (place.x - half + right) / 2,
+      a: (right - place.x + half) / 2,
+      b: Math.max(bar, (place.h / 2) * size * tall),
+      r: place.r,
     };
   });
-  const necks = places.slice(1).map((_, i) => {
-    const parted = (since - (i + 1) * DROPS31.apart - DROPS31.swell * 0.55) / DROPS31.part;
-    return { mid: THREAD * (1 - clamp(parted * 2.5)), tip: 1 - both((parted - 0.4) / 0.6) };
+  const gaps = places.slice(1).map((_, i) => ms - snaps(i + 1));
+  const necks = gaps.map((since) => {
+    const parted = since / DROPS.part + 0.4;
+    return { mid: since < 0 ? bar * (1 - clamp(parted * 2.5)) : 0, tip: 1 - both((parted - 0.4) / 0.6) };
   });
-  return outline31(drops, necks, y);
+  return {
+    edge: outlineOf(drops, necks, row.h / 2),
+    lights: gaps.map((since) => (since < 0 ? 0 : 1 - out(since / DROPS.snap))),
+  };
 }
 
-export const togetherMs31 = (boxes: number): number =>
-  (boxes - 1) * DROPS31.shrinkApart + DROPS31.shrink * 0.8 + DROPS31.run + DROPS31.join * 0.6;
+/** When the last of them is a drop, and all of them set out. */
+const gathers = (boxes: number): number => DROPS.clear + (boxes - 1) * DROPS.shrinkApart + DROPS.shrink * 0.9;
+export const togetherMs = (boxes: number): number => gathers(boxes) + DROPS.gather * 0.8 + DROPS.join;
 
 /** A share of the way along the tick's line, as a point from its middle. */
-export function onTick31(share: number): [number, number] {
-  const [a, b, c] = TICK31;
+export function onTick(share: number): [number, number] {
+  const [a, b, c] = TICK;
   const short = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const long = Math.hypot(c[0] - b[0], c[1] - b[1]);
   const along = share * (short + long);
@@ -191,19 +196,20 @@ export function onTick31(share: number): [number, number] {
     ? [mix(a[0], b[0], along / short), mix(a[1], b[1], along / short)]
     : [mix(b[0], c[0], (along - short) / long), mix(b[1], c[1], (along - short) / long)];
 }
-/** The boxes shrinking, the drops they leave running to the tick, and how much of its line is drawn (0 to 1). */
-export function together31(
-  places: readonly Place31[],
-  row: Row31,
+/** The boxes shrinking, the drops they leave gathering in the tick, and how much of its line is drawn (0 to 1). */
+export function together(
+  places: readonly Place[],
+  row: Row,
   ms: number,
 ): { boxes: string; drops: string; line: number } {
   const y = row.h / 2;
-  const least = TICK_WIDE31 / 2;
-  const boxes: Drop31[] = [];
+  const least = TICK_WIDE / 2;
+  const boxes: Drop[] = [];
   let drops = '';
+  const gone = both((ms - gathers(places.length)) / DROPS.gather);
   places.forEach((place, i) => {
-    const since = ms - i * DROPS31.shrinkApart;
-    const size = both(since / DROPS31.shrink);
+    const since = ms - DROPS.clear - i * DROPS.shrinkApart;
+    const size = both(since / DROPS.shrink);
     if (size < 0.98) {
       boxes.push({
         x: place.x,
@@ -213,17 +219,15 @@ export function together31(
       });
       return;
     }
-    const gone = both((since - DROPS31.shrink * 0.8) / DROPS31.run);
-    const [dx, dy] = onTick31(i / Math.max(1, places.length - 1));
+    const [dx, dy] = onTick(i / Math.max(1, places.length - 1));
     const x = mix(place.x, row.w / 2 + dx, gone);
-    // Not straight there: they hang a little on their way, as drops on a thread.
-    const down = y + dy * gone + 5 * Math.sin(Math.PI * gone);
+    const down = y + dy * gone;
     const round = `a${String(least)} ${String(least)} 0 1 0 `;
-    drops += `M${at(x - least)} ${at(down)}${round}${String(TICK_WIDE31)} 0${round}${String(-TICK_WIDE31)} 0Z`;
+    drops += `M${at(x - least)} ${at(down)}${round}${String(TICK_WIDE)} 0${round}${String(-TICK_WIDE)} 0Z`;
   });
   const apart = boxes.slice(1).map(() => ({ mid: 0, tip: 0 }));
-  const joins = togetherMs31(places.length) - DROPS31.join;
-  return { boxes: outline31(boxes, apart, y), drops, line: both((ms - joins) / DROPS31.join) };
+  const joins = togetherMs(places.length) - DROPS.join;
+  return { boxes: outlineOf(boxes, apart, y), drops, line: both((ms - joins) / DROPS.join) };
 }
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -232,15 +236,15 @@ function over(row: HTMLElement) {
   const { ownerDocument: doc, offsetWidth: w, offsetHeight: h } = row;
   const svg = doc.createElementNS(NS, 'svg');
   svg.setAttribute('aria-hidden', 'true');
-  svg.dataset['codePaint31'] = '';
+  svg.dataset['codePaint'] = '';
   row.append(svg);
   const path = (kind: string) => {
     const node = doc.createElementNS(NS, 'path');
-    node.dataset['codePart31'] = kind;
+    node.dataset['codePart'] = kind;
     svg.append(node);
     return node;
   };
-  const places = [...row.querySelectorAll<HTMLElement>('[data-code-box31]')].map((box) => ({
+  const places = [...row.querySelectorAll<HTMLElement>('[data-code-box]')].map((box) => ({
     x: box.offsetLeft + box.offsetWidth / 2,
     // The line lies on the box's own edge.
     w: box.offsetWidth - 1,
@@ -277,17 +281,29 @@ function plays(ms: number, frame: (at: number) => void, done: () => void): () =>
 }
 
 /** The field becomes its boxes. What it answers ends it at once. */
-export function swell31(row: HTMLElement): () => void {
+export function swellOut(row: HTMLElement): () => void {
   const { svg, path, places, field } = over(row);
   const edge = path('edge');
-  row.dataset['codePlays31'] = 'open';
+  const lights = places.slice(1).map((place, i) => {
+    const before = places[i] ?? place;
+    const x = (before.x + before.w / 2 + place.x - place.w / 2) / 2;
+    const light = path('light');
+    light.setAttribute('d', `M${at(x)} ${at(field.h * 0.2)}V${at(field.h * 0.8)}`);
+    light.style.opacity = '0';
+    return light;
+  });
+  row.dataset['codePlays'] = 'open';
   return plays(
-    swellMs31(places.length),
-    (ms) => edge.setAttribute('d', swelling31(places, field, ms)),
+    swellMs(places.length),
+    (ms) => {
+      const now = swelling(places, field, ms);
+      edge.setAttribute('d', now.edge);
+      for (const [i, light] of lights.entries()) light.style.opacity = String(now.lights[i] ?? 0);
+    },
     () => {
-      delete row.dataset['codePlays31'];
+      delete row.dataset['codePlays'];
       const fade = svg.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: DROPS31.over,
+        duration: DROPS.over,
         easing: CONSOLE_LINEAR30,
       });
       const gone = () => svg.remove();
@@ -298,28 +314,28 @@ export function swell31(row: HTMLElement): () => void {
 }
 
 /** The boxes run together into the tick, which then stands there as the page draws it. */
-export function runTogether31(row: HTMLElement, done: () => void): () => void {
+export function runTogether(row: HTMLElement, done: () => void): () => void {
   const { svg, path, places, field } = over(row);
   const boxes = path('edge');
   const drops = path('drop');
   const line = path('line');
-  line.setAttribute('d', tickPath31(field.w / 2, field.h / 2));
+  line.setAttribute('d', tickPath(field.w / 2, field.h / 2));
   const long = line.getTotalLength();
-  line.style.strokeDasharray = `${String(long)} ${String(long + TICK_WIDE31)}`;
-  row.dataset['codePlays31'] = 'taken';
-  for (const cell of row.querySelectorAll('[data-code-cell31]'))
-    cell.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DROPS31.over, easing: CONSOLE_LINEAR30 });
+  line.style.strokeDasharray = `${String(long)} ${String(long + TICK_WIDE)}`;
+  row.dataset['codePlays'] = 'taken';
+  for (const cell of row.querySelectorAll('[data-code-cell]'))
+    cell.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DROPS.clear, easing: CONSOLE_LINEAR30 });
   return plays(
-    togetherMs31(places.length),
+    togetherMs(places.length),
     (ms) => {
-      const now = together31(places, field, ms);
+      const now = together(places, field, ms);
       boxes.setAttribute('d', now.boxes);
       drops.setAttribute('d', now.drops);
       line.style.strokeDashoffset = String(long * (1 - now.line));
       line.style.visibility = now.line > 0 ? 'visible' : 'hidden';
     },
     () => {
-      delete row.dataset['codePlays31'];
+      delete row.dataset['codePlays'];
       svg.remove();
       done();
     },
@@ -327,43 +343,43 @@ export function runTogether31(row: HTMLElement, done: () => void): () => void {
 }
 
 /** A figure rolls in from below as it is typed; a whole code pasted, one after another. */
-export const rollIn31 = (cell: HTMLElement, after: number): Animation =>
+export const rollIn = (cell: HTMLElement, after: number): Animation =>
   cell.animate(
     [
       { opacity: 0, transform: 'translateY(55%)', filter: 'blur(2px)' },
       { opacity: 1, transform: 'none', filter: 'blur(0px)' },
     ],
     {
-      duration: DROPS31.shrink,
-      delay: Math.min(after, 6) * DROPS31.apart,
+      duration: DROPS.shrink,
+      delay: Math.min(after, 6) * DROPS.apart,
       easing: CONSOLE_OUT30,
       fill: 'backwards',
     },
   );
 
 /** One taken away falls out of its box, drawn from an attribute: nothing reads it, and the box is empty already. */
-export function fallOut31(cell: HTMLElement, letter: string): void {
-  cell.dataset['was31'] = letter;
+export function fallOut(cell: HTMLElement, letter: string): void {
+  cell.dataset['was'] = letter;
   const falls = cell.animate(
     [
       { opacity: 1, transform: 'none' },
       { opacity: 0, transform: 'translateY(45%)' },
     ],
-    { duration: DROPS31.over, easing: CONSOLE_LINEAR30, pseudoElement: '::after' },
+    { duration: DROPS.over, easing: CONSOLE_LINEAR30, pseudoElement: '::after' },
   );
-  const gone = () => delete cell.dataset['was31'];
+  const gone = () => delete cell.dataset['was'];
   falls.addEventListener('finish', gone);
   falls.addEventListener('cancel', gone);
 }
 
 /** Waiting for the answer: a shade goes along the boxes, three times at most, then they rest. */
-export const waits31 = (boxes: readonly HTMLElement[]): Animation[] =>
+export const waitsAlong = (boxes: readonly HTMLElement[]): Animation[] =>
   boxes.map((box, i) =>
     box.animate(
       [{ opacity: 1 }, { opacity: 0.5, offset: 0.3 }, { opacity: 1, offset: 0.6 }, { opacity: 1 }],
       {
-        duration: DROPS31.swell * 4,
-        delay: i * DROPS31.apart * 2,
+        duration: DROPS.swell * 4,
+        delay: i * DROPS.apart * 2,
         iterations: 3,
         easing: CONSOLE_GLIDE30,
       },

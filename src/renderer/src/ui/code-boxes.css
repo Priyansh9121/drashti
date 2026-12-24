@@ -1,0 +1,221 @@
+/*
+ * A code in boxes (ui/CodeBoxes.tsx). Flat paint and hairlines alone: no gradient, no shadow. One loud thing, the box
+ * the next letter goes into. The row is a field until it is entered; then its boxes are.
+ */
+[data-code-row] {
+  --code-lit: var(--color-accent);
+  --code-floor: var(--color-panel-2);
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  display: flex;
+}
+/* The phone pages have one look, and their gold is the lamp's (ui/Mark.tsx). */
+body.web [data-code-row] {
+  --code-lit: #f2c464;
+}
+[data-code-row]:not([data-code-row='shown'], [data-open]) {
+  box-shadow: inset 0 0 0 1px var(--color-field);
+  background-color: var(--code-floor);
+}
+[data-code-row]:not([data-open]):hover {
+  box-shadow: inset 0 0 0 1px var(--color-muted);
+}
+[data-code-row='shown'],
+[data-code-boxes] {
+  display: flex;
+  gap: 8px;
+}
+[data-code-row='letters'] [data-code-boxes] {
+  gap: 6px;
+}
+[data-code-boxes] {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+  container-type: size;
+}
+[data-code-box] {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+}
+/* A code is read out in two halves. */
+[data-code-box][data-half] {
+  margin-left: 8px;
+}
+:is([data-code-row='shown'], [data-code-row][data-open]:not([data-state='taken'], [data-code-plays]))
+  [data-code-box] {
+  border-color: var(--color-field);
+  background-color: var(--code-floor);
+}
+[data-code-row][data-open][data-wrong]:not([data-code-plays]) [data-code-box] {
+  border-color: var(--color-danger);
+}
+
+/* A figure, or, until there is one, a dot in its place. */
+[data-code-cell] {
+  position: relative;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+/* As large as the boxes are high. */
+[data-code-row='figures'] [data-code-cell] {
+  font-size: 46cqh;
+  width: 100%;
+  height: 100%;
+}
+[data-code-row='letters'] [data-code-cell] {
+  font-size: min(34cqh, 3.5cqw);
+  width: 1.15ch;
+  height: 1.4em;
+}
+[data-code-cell]::before {
+  content: attr(data-letter) / '';
+}
+[data-code-cell='empty']::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background-color: var(--color-muted);
+}
+[data-code-row='letters'] [data-code-cell='empty']::before {
+  width: 3px;
+  height: 3px;
+}
+[data-code-cell][data-was]::before {
+  visibility: hidden;
+}
+[data-code-cell][data-was]::after {
+  content: attr(data-was) / '';
+  position: absolute;
+}
+[data-state='waiting'] [data-code-cell] {
+  color: var(--color-muted);
+}
+[data-state='taken'] [data-code-cell] {
+  opacity: 0;
+}
+
+/* Where the next letter goes: its box lit, and in it a still line where the dot was. */
+[data-code-row]:focus-within [data-code-box][data-at] {
+  outline: 2px solid var(--code-lit);
+  outline-offset: -1px;
+}
+[data-code-row]:is([data-state='taken'], [data-code-plays]) [data-code-box][data-at] {
+  outline: none;
+}
+[data-code-row]:focus-within [data-code-cell='empty'][data-at]::before {
+  width: 2px;
+  height: min(1.1em, 60%);
+  border-radius: 1px;
+  background-color: var(--code-lit);
+}
+
+/* The field itself, over the boxes: all of it but its letters, which the boxes draw. Never less than 16 px, or a phone
+   draws the page larger as it is entered. */
+[data-code-row] > [data-code-field] {
+  position: relative;
+  z-index: 2;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  font-size: 16px;
+  color: var(--color-fg);
+  -webkit-text-fill-color: transparent;
+  caret-color: transparent;
+  forced-color-adjust: none;
+}
+[data-code-field]::selection {
+  background: transparent;
+}
+/* A shown code's one text: a press takes the whole of it, to be copied. */
+[data-code-text] {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  -webkit-text-fill-color: transparent;
+  -webkit-user-select: all;
+  user-select: all;
+}
+[data-code-text]::selection {
+  background: color-mix(in srgb, var(--code-lit) 24%, transparent);
+}
+[data-code-field]:autofill {
+  background-clip: text;
+  -webkit-background-clip: text;
+}
+[data-code-row][data-disabled] {
+  opacity: 0.4;
+}
+
+/* The drops (motion/code-drops.ts), and the tick they run together into. */
+[data-code-paint],
+[data-code-tick] {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+[data-code-paint] {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+[data-code-tick] {
+  top: calc(50% - 20px);
+  left: calc(50% - 24px);
+}
+[data-code-plays] [data-code-tick] {
+  visibility: hidden;
+}
+[data-code-part='edge'] {
+  fill: color-mix(in srgb, var(--code-lit) 14%, var(--code-floor));
+  stroke: var(--code-lit);
+  stroke-width: 1px;
+}
+[data-code-part='light'] {
+  fill: none;
+  stroke: var(--code-lit);
+  stroke-width: 2px;
+  stroke-linecap: round;
+}
+[data-code-part='drop'] {
+  fill: var(--code-lit);
+}
+[data-code-part='line'],
+[data-code-tick] path {
+  fill: none;
+  stroke: var(--code-lit);
+  stroke-width: 6.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (forced-colors: active) {
+  [data-code-box] {
+    border-color: CanvasText;
+  }
+  [data-code-row]:focus-within [data-code-box][data-at] {
+    outline-color: Highlight;
+  }
+  [data-code-cell='empty']::before {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+  [data-code-tick] path {
+    stroke: CanvasText;
+  }
+}

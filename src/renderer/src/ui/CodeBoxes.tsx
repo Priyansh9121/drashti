@@ -2,10 +2,10 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } fro
 import type { InputHTMLAttributes, KeyboardEvent, MouseEvent, Ref } from 'react';
 import { ANSWERS31, byKey31, moving31, play31, shakeFrames31 } from '../motion/answers31';
 import { CONSOLE_LINEAR30 } from '../motion/console-motion30';
-import type * as Drops31 from '../motion/code-drops31';
-import type { Reads31 } from './code-figures31';
-import { placeOf31, read31, TICK_WIDE31, tickPath31 } from './code-figures31';
-import './code-boxes31.css';
+import type * as Drops from '../motion/code-drops';
+import type { Reads } from './code-figures';
+import { placeOf, readTyped, TICK_WIDE, tickPath } from './code-figures';
+import './code-boxes.css';
 import type { DataAttributes } from './cx';
 import { cx } from './cx';
 import { useField } from './Field';
@@ -13,15 +13,15 @@ import { useField } from './Field';
 /*
  * A code in boxes (alpha.31, the owner's recording of 25 Dec): six figures that pair a phone or a node, or an access
  * token's seven fours. One real field lies over the boxes, its own letters unseen, so typing, pasting a whole code, a
- * phone's code from a message, undo and a screen reader are as in any field; the boxes are a drawing of what it holds.
- * Entered, the field draws in and its boxes swell out of it like drops (motion/code-drops31.ts); a yes runs them
+ * phone's code from a message, undo and a screen reader are as in any field; the boxes are a drawing of what it holds, not text.
+ * Entered, the field draws in and its boxes swell out of it like drops (motion/code-drops.ts); a yes runs them
  * together into a tick. Nothing waits for any of it, and by key, or with less motion asked for, each is there at once.
  */
 
 /** Its drawing in movement, once it is there: what does not come is only not seen. */
-let drops: typeof Drops31 | undefined;
+let drops: typeof Drops | undefined;
 const fetchDrops = () =>
-  import('../motion/code-drops31').then(
+  import('../motion/code-drops').then(
     (code) => {
       drops = code;
     },
@@ -29,7 +29,7 @@ const fetchDrops = () =>
   );
 
 /** Whether this page moves now, and whether for what is as large as the whole row. */
-function moves31(row: HTMLElement, large: boolean): boolean {
+function movesHere(row: HTMLElement, large: boolean): boolean {
   const { hidden, body, documentElement } = row.ownerDocument;
   const { interfaceMotion = 'lively', perf } = documentElement.dataset;
   // On a phone every figure is a key's, and no hand has a mouse.
@@ -42,22 +42,12 @@ function moves31(row: HTMLElement, large: boolean): boolean {
 }
 
 /** The boxes and what stands in them. In the middle of six there is a little more room, as a code is read out. */
-function Boxes31({
-  boxes,
-  size,
-  letters,
-  at,
-}: {
-  boxes: number;
-  size: number;
-  letters: string;
-  at?: number;
-}) {
+function Boxes({ boxes, size, letters, at }: { boxes: number; size: number; letters: string; at?: number }) {
   const here = at === undefined ? -1 : Math.min(at, boxes * size - 1);
   return Array.from({ length: boxes }, (_, box) => (
     <span
       key={box}
-      data-code-box31=""
+      data-code-box=""
       data-at={Math.floor(here / size) === box ? '' : undefined}
       data-half={size === 1 && box * 2 === boxes ? '' : undefined}
     >
@@ -67,19 +57,18 @@ function Boxes31({
         return (
           <span
             key={i}
-            data-code-cell31={letter === '' ? 'empty' : ''}
+            data-code-cell={letter === '' ? 'empty' : ''}
+            data-letter={letter === '' ? undefined : letter}
             data-at={place === here ? '' : undefined}
-          >
-            {letter}
-          </span>
+          />
         );
       })}
     </span>
   ));
 }
 
-/** A code to be read from this window and typed somewhere else. */
-export function CodeShown31({
+/** A code to be read from this window and typed somewhere else: one text over its boxes, so it is copied as one. */
+export function CodeShown({
   code,
   className,
   ...data
@@ -88,16 +77,17 @@ export function CodeShown31({
     <p
       role="img"
       aria-label={code.split('').join(' ')}
-      data-code31="shown"
+      data-code-row="shown"
       className={cx('tabular-nums', className)}
       {...data}
     >
-      <Boxes31 boxes={code.length} size={1} letters={code} />
+      <Boxes boxes={code.length} size={1} letters={code} />
+      <span data-code-text="">{code}</span>
     </p>
   );
 }
 
-export function CodeBoxes31({
+export function CodeBoxes({
   boxes,
   size = 1,
   reads,
@@ -116,8 +106,8 @@ export function CodeBoxes31({
     /** How many boxes, and how many letters in each. */
     boxes: number;
     size?: number;
-    /** What each letter typed is read as (ui/code-figures31.ts). The value stays as it was typed. */
-    reads: Reads31;
+    /** What each letter typed is read as (ui/code-figures.ts). The value stays as it was typed. */
+    reads: Reads;
     value: string;
     onChange: (typed: string) => void;
     /** `waiting` for the answer: it can be read, not changed. `taken`: the answer was yes. */
@@ -133,7 +123,7 @@ export function CodeBoxes31({
   }) {
   const tie = useField(props);
   const wrong = invalid ?? tie['aria-invalid'] ?? false;
-  const letters = read31(value, reads).slice(0, boxes * size);
+  const letters = readTyped(value, reads).slice(0, boxes * size);
   const full = letters.length === boxes * size;
   const row = useRef<HTMLSpanElement>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -147,7 +137,7 @@ export function CodeBoxes31({
     if (open) return;
     setOpen(true);
     const node = row.current;
-    if (node && drops && moves31(node, true)) playing.current = drops.swell31(node);
+    if (node && drops && movesHere(node, true)) playing.current = drops.swellOut(node);
   };
 
   useEffect(() => {
@@ -169,18 +159,18 @@ export function CodeBoxes31({
     const was = before.current;
     before.current = letters;
     const node = row.current;
-    if (!node || !drops || letters.length === was.length || !moves31(node, false)) return;
-    const cells = [...node.querySelectorAll<HTMLElement>('[data-code-cell31]')];
-    for (const [i, cell] of cells.slice(was.length, letters.length).entries()) drops.rollIn31(cell, i);
+    if (!node || !drops || letters.length === was.length || !movesHere(node, false)) return;
+    const cells = [...node.querySelectorAll<HTMLElement>('[data-code-cell]')];
+    for (const [i, cell] of cells.slice(was.length, letters.length).entries()) drops.rollIn(cell, i);
     for (const [i, cell] of cells.slice(letters.length, was.length).entries())
-      drops.fallOut31(cell, was.charAt(letters.length + i));
+      drops.fallOut(cell, was.charAt(letters.length + i));
   }, [letters]);
 
   // Full, and gone back to one of its letters: the next one typed takes that one's place.
   const over = (place: number) => {
     const node = field.current;
     if (!node) return;
-    const from = placeOf31(value, place, reads);
+    const from = placeOf(value, place, reads);
     node.setSelectionRange(from, Math.min(from + 1, value.length));
     setCaret(place);
   };
@@ -188,7 +178,8 @@ export function CodeBoxes31({
     const node = field.current;
     if (!full || !node || node.ownerDocument.activeElement !== node) return;
     const { selectionStart: from, selectionEnd: to } = node;
-    if (from !== null && from === to && from < value.length) over(read31(value.slice(0, from), reads).length);
+    if (from !== null && from === to && from < value.length)
+      over(readTyped(value.slice(0, from), reads).length);
     // Only as what it holds changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
@@ -200,14 +191,14 @@ export function CodeBoxes31({
     said.current = { wrong, refused };
     const node = row.current;
     if (!wrong || !node || (was.wrong && was.refused === refused) || moving31(node.ownerDocument)) return;
-    if (moves31(node, false))
+    if (movesHere(node, false))
       play31(node, shakeFrames31(), { duration: ANSWERS31.shake, easing: CONSOLE_LINEAR30 });
   }, [wrong, refused]);
 
   useEffect(() => {
     const node = row.current;
-    if (state !== 'waiting' || !node || !drops || !moves31(node, true)) return;
-    const waits = drops.waits31([...node.querySelectorAll<HTMLElement>('[data-code-box31]')]);
+    if (state !== 'waiting' || !node || !drops || !movesHere(node, true)) return;
+    const waits = drops.waitsAlong([...node.querySelectorAll<HTMLElement>('[data-code-box]')]);
     return () => {
       for (const one of waits) one.cancel();
     };
@@ -222,15 +213,20 @@ export function CodeBoxes31({
     if (state !== 'taken' || !node) return;
     playing.current?.();
     const done = () => taken.current?.();
-    if (drops && moves31(node, true)) playing.current = drops.runTogether31(node, done);
+    if (drops && movesHere(node, true)) playing.current = drops.runTogether(node, done);
     else done();
   }, [state]);
+
+  // From what the field itself holds: as it is typed, `value` is still what it was before.
+  const caretAt = (node: HTMLInputElement) => {
+    setCaret(readTyped(node.value.slice(0, node.selectionStart ?? 0), reads).length);
+  };
 
   /** The letter under the pointer is the one to be typed over; past the last, the next is typed on. */
   const pressed = (event: MouseEvent) => {
     const node = field.current;
     if (event.detail > 1 || !node || node.selectionStart !== node.selectionEnd) return;
-    const cells = [...(row.current?.querySelectorAll('[data-code-cell31]') ?? [])];
+    const cells = [...(row.current?.querySelectorAll('[data-code-cell]') ?? [])];
     const on = cells.findIndex((cell) => event.clientX <= cell.getBoundingClientRect().right);
     over(on < 0 ? letters.length : Math.min(on, letters.length));
   };
@@ -239,14 +235,14 @@ export function CodeBoxes31({
     const by = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
     if (by === 0 || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return;
     event.preventDefault();
-    const from = read31(value.slice(0, event.currentTarget.selectionStart ?? 0), reads).length;
+    const from = readTyped(value.slice(0, event.currentTarget.selectionStart ?? 0), reads).length;
     over(Math.min(letters.length, Math.max(0, from + by)));
   };
 
   return (
     <span
       ref={row}
-      data-code31={size === 1 ? 'figures' : 'letters'}
+      data-code-row={size === 1 ? 'figures' : 'letters'}
       data-open={open || value !== '' || state !== 'typing' ? '' : undefined}
       data-state={state}
       data-wrong={wrong ? '' : undefined}
@@ -256,12 +252,12 @@ export function CodeBoxes31({
         byHand.current = true;
       }}
     >
-      <span aria-hidden="true" data-code-boxes31="">
-        <Boxes31 boxes={boxes} size={size} letters={letters} at={Math.min(caret, letters.length)} />
+      <span aria-hidden="true" data-code-boxes="">
+        <Boxes boxes={boxes} size={size} letters={letters} at={Math.min(caret, letters.length)} />
       </span>
       {state === 'taken' && (
-        <svg aria-hidden="true" data-code-tick31="" viewBox="-24 -20 48 40" width={48} height={40}>
-          <path d={tickPath31()} strokeWidth={TICK_WIDE31} />
+        <svg aria-hidden="true" data-code-tick="" viewBox="-24 -20 48 40" width={48} height={40}>
+          <path d={tickPath()} strokeWidth={TICK_WIDE} />
         </svg>
       )}
       <input
@@ -277,14 +273,15 @@ export function CodeBoxes31({
         aria-busy={state === 'waiting' ? true : undefined}
         readOnly={state !== 'typing'}
         value={value}
-        data-code-field31=""
+        data-code-field=""
         className={cx('w-full rounded-md bg-transparent', className)}
         onChange={(event) => {
           const typed = event.target.value;
-          onChange(typed.slice(0, placeOf31(typed, boxes * size, reads)));
+          caretAt(event.target);
+          onChange(typed.slice(0, placeOf(typed, boxes * size, reads)));
         }}
         onSelect={(event) => {
-          setCaret(read31(value.slice(0, event.currentTarget.selectionStart ?? 0), reads).length);
+          caretAt(event.currentTarget);
           props.onSelect?.(event);
         }}
         onFocus={(event) => {
