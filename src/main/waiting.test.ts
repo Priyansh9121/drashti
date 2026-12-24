@@ -5,10 +5,10 @@ import { describe, expect, it } from 'vitest';
  * The six signs of waiting (alpha.31, ui/waiting.css) at the pace the owner's older computers bear: 30 steps a second at
  * most, whatever the screen does, by place, size, turn and light alone, and only while ui/Waiting.tsx says so.
  */
-const css = readFileSync(new URL('../renderer/src/ui/waiting.css', import.meta.url), 'utf8').replace(
-  /\/\*[\s\S]*?\*\//gu,
-  '',
-);
+const read = (file: string) => readFileSync(new URL(`../renderer/src/${file}`, import.meta.url), 'utf8');
+const css = read('ui/waiting.css')
+  .replace(/\/\*[\s\S]*?\*\//gu, '')
+  .replace('var(--dur-spin)', /--dur-spin: (\w+);/u.exec(read('styles/app.css'))?.[1] ?? '');
 const seconds = (words: string) => {
   const [, count = '0', unit] = /([\d.]+)(ms|s)\b/u.exec(words) ?? [];
   return unit === 'ms' ? Number(count) / 1000 : Number(count);
@@ -27,7 +27,7 @@ const stops = (name: string) => {
   );
   return said.sort((a, b) => a.at - b.at);
 };
-const played = [...css.matchAll(/animation: (wait-[a-z]+31) ([^;]+);/gu)].map(([, name = '', how = '']) => ({
+const played = [...css.matchAll(/animation: (wait-[a-z]+) ([^;]+);/gu)].map(([, name = '', how = '']) => ({
   name,
   how,
 }));

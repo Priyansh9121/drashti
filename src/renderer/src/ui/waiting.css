@@ -24,7 +24,7 @@
   stroke-linecap: butt;
 }
 [data-waiting='short'][data-going] {
-  animation: wait-turn 900ms steps(27) infinite;
+  animation: wait-turn var(--dur-spin) steps(30) infinite;
 }
 [data-waiting='files'][data-going] {
   animation: wait-turn 1200ms steps(12) infinite;
