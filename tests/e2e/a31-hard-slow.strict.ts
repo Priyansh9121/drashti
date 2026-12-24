@@ -1237,8 +1237,8 @@ test('first: an animated timer put up as soon as it is made has its time in ever
   pc.begin();
   await pc.slow(app);
   for (const digits of TIMER_SHOWS.filter((s) => only.test(s))) {
-    // How much of the canvas has something on it, frame by frame.
-    await hall().evaluate(() => {
+    // How much of its own canvas has something on it, frame by frame: the one before it is still fading out.
+    await hall().evaluate((show) => {
       const page = globalThis as unknown as { seen31: [number, number][] };
       const mine: [number, number][] = (page.seen31 = []);
       const small = document.createElement('canvas');
@@ -1247,7 +1247,7 @@ test('first: an animated timer put up as soon as it is made has its time in ever
       const ctx = small.getContext('2d', { willReadFrequently: true });
       const look = (at: number) => {
         if (page.seen31 !== mine) return;
-        const timer = document.querySelector<HTMLCanvasElement>('canvas[data-timer-show]');
+        const timer = document.querySelector<HTMLCanvasElement>(`canvas[data-timer-show="${show}"]`);
         if (ctx && timer && timer.width > 0) {
           ctx.clearRect(0, 0, 96, 54);
           ctx.drawImage(timer, 0, 0, 96, 54);
@@ -1259,7 +1259,7 @@ test('first: an animated timer put up as soon as it is made has its time in ever
         requestAnimationFrame(look);
       };
       requestAnimationFrame(look);
-    });
+    }, digits);
     const timerId = await win.evaluate(
       async (look) => {
         const { timers, engine } = (globalThis as PageGlobals).drashti;
