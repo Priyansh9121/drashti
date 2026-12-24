@@ -51,8 +51,15 @@ let many = 0;
 const drop = (x: number, y: number, r: number, less = 0): void => {
   if (r > 0 && many < DROPS) drops.set([x, y, r * r - less], 3 * many++);
 };
-/** The drops one character runs into the other in, `p` of the way, and the few that stray. */
-function runs(f: ShowFrame, { cell: { ch }, was, since }: Part, p: number, salt: number, thin: number): void {
+/** The drops one character runs into the other in, `p` of the way, `thin` so much less, and the few that stray. */
+function runs(
+  f: ShowFrame,
+  { cell: { ch }, was, since }: Part,
+  p: number,
+  thin: number,
+  strays: number,
+  salt: number,
+): void {
   const from = formOf(f, was).beads;
   const to = runsTo(f, was, ch);
   const [a, b] = [from, to].map(
@@ -69,7 +76,7 @@ function runs(f: ShowFrame, { cell: { ch }, was, since }: Part, p: number, salt:
     const r = mix(ar, br, e) * (1 - 0.12 * Math.sin(Math.PI * e)) * (1 - smooth(between(p, 0.8, 1)));
     drop(mix(ax, bx, e) - (by - ay) * out, mix(ay, by, e) + (bx - ax) * out, r - 0.002, thin);
   }
-  for (let i = 0; i < STRAYS; i++) {
+  for (let i = 0; i < strays; i++) {
     const own = i + 7 * salt;
     const [ax, ay] = a(Math.floor(chance(own, 14) * BEADS));
     const [bx, by] = b(Math.floor(chance(own, 13) * BEADS));
@@ -117,7 +124,7 @@ function part(chip: Chip, on: Paint, f: ShowFrame, one: Part, salt: number, line
   const soft = Math.sin(Math.PI * p) ** 0.7;
   const neck = mix(line ? 0.0013 : 0.0008, NECK, soft);
   const thin = running ? 1.1 * neck * soft : 0;
-  if (runsOver) runs(f, one, p, salt, thin);
+  if (runsOver) runs(f, one, p, thin, line ? 0 : STRAYS, salt);
   const place = about(cell, runsOver ? 0.42 : 0.15);
   if (line) [place.x, place.w] = [x, cell.w];
   let gulps = 0;
