@@ -84,6 +84,24 @@ it('takes the box the words stand in, and nothing under it', () => {
   expect(groundUnder(own, page, '#ffffff')).toMatchObject([{ fill: '#123456' }]);
 });
 
+it('has no light line where stripes meet: what is under them is of their colour, not of the paper', () => {
+  const own = words('own', {});
+  const stripe = (id: string, x: number, width: number, fill: string) =>
+    box(id, { x, y: 0, width, height: 800 }, fill);
+  const page = box('page', { x: 0, y: 0, width: 600, height: 800 }, '#ffffff');
+  const stripes = [
+    stripe('a', 0, 140.3, '#301c40'),
+    stripe('b', 140.3, 90, '#123b4f'),
+    stripe('c', 230.3, 90, '#301c40'),
+  ];
+  const fills = (elements: SlideElement[]) =>
+    groundUnder(own, [...elements, own], '#ffffff')?.map((each) => each.kind === 'shape' && each.fill);
+  expect(fills(stripes)).toEqual(['#123b4f', '#301c40', '#123b4f', '#301c40']);
+  expect(fills([page, ...stripes])).toEqual(['#123b4f', '#301c40', '#123b4f', '#301c40']);
+  // With a gap between them the paper is seen there.
+  expect(fills([page, ...stripes.slice(0, 2)])?.[0]).toBe('#ffffff');
+});
+
 it('cuts a shape that reaches only partly under the words, straight and round', () => {
   const own = words('own', {});
   const [paper, half] = groundUnder(

@@ -231,6 +231,24 @@ function hides(piece: SlideElement, place: Rect): boolean {
   return (Math.abs(twice) / 2) * piece.frame.width * piece.frame.height > place.width * place.height * 0.9999;
 }
 
+/** Whether pieces side by side, as stripes are, leave nothing of a place to be seen between them. */
+function fills(pieces: readonly SlideElement[], place: Rect): boolean {
+  const parts = (at: 'x' | 'y', size: 'width' | 'height') =>
+    [place, ...pieces.map((piece) => piece.frame)]
+      .flatMap((frame) => [frame[at], frame[at] + frame[size]])
+      .sort((a, b) => a - b)
+      .flatMap((to, n, all) => {
+        const from = all[n - 1] ?? to;
+        return to - from > 0.05 ? [(from + to) / 2] : [];
+      });
+  const down = parts('y', 'height');
+  return parts('x', 'width').every((x) =>
+    down.every((y) =>
+      pieces.some(({ frame: at }) => x > at.x && x < at.x + at.width && y > at.y && y < at.y + at.height),
+    ),
+  );
+}
+
 /** So far (of the letters' size) a piece ends within one that lies over all of it: no edge of it is seen round that. */
 const HAIR = 0.08;
 
@@ -262,9 +280,15 @@ export function groundUnder(
     const piece = pieceOf(element, place, '');
     return piece !== null && hides(piece, place);
   });
+  // Where two stripes meet, a line of what is under them is seen: of a stripe's colour it is none.
+  const stripes = over.slice(last + 1).flatMap((element) => {
+    const piece = pieceOf(element, place, '');
+    return piece?.kind === 'shape' && hides(piece, piece.frame) ? [piece] : [];
+  });
+  const stripe = fills(stripes, place) ? stripes[stripes.length >> 1]?.fill : null;
   const pieces: SlideElement[] = [];
   let hairs = 0;
-  for (const element of over.slice(Math.max(0, last)).reverse()) {
+  for (const element of over.slice(stripe ? last + 1 : Math.max(0, last)).reverse()) {
     const at = within(hairs);
     const piece = pieceOf(element, at, '');
     if (!piece) continue;
@@ -274,6 +298,6 @@ export function groundUnder(
     pieces.unshift((solid && !whole && pieceOf(element, within(hairs - 1), '')) || piece);
     if (solid && whole) hairs = Math.min(2, hairs + 1);
   }
-  if (last < 0) pieces.unshift(rect('', within(hairs), paper));
+  if (stripe || last < 0) pieces.unshift(rect('', within(hairs), stripe ?? paper));
   return pieces.map((piece, n) => ({ ...piece, id: `${own.id}-ground-${String(n)}` }));
 }

@@ -381,7 +381,8 @@ test('one changed line is written in its place, in English and in Gujarati; ever
     keep('line-6-pdf', Buffer.from(saved.png));
     expect(saved.words).toContain('sword');
     expect(saved.words).not.toContain('નમૂના');
-    expect(next.words).toContain('second page');
+    // The title breaks into two lines on its page.
+    expect(next.words.replaceAll('\n', ' ')).toContain('second page');
   });
   await app.close();
 });
