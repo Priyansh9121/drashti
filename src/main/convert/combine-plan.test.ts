@@ -202,6 +202,15 @@ describe('combinePlan: what is copied and what is made', () => {
     expect(pieces.at(-1)?.[3]).toBe(plan.lengthMs / 1000);
   });
 
+  it('says which pieces are larger than 4K, in what they read or make: those are made one at a time (secread5)', () => {
+    const large = (width: number, height: number) =>
+      combinePlan([input('/media/a.mp4'), input('/media/b.mp4', { width, height })]).pieces.map(
+        (piece) => piece.large,
+      );
+    expect(large(3840, 2160)).toEqual([undefined, false, false]);
+    expect(large(5120, 2880)).toEqual([undefined, false, true]);
+  });
+
   it('names a piece by what it holds, so the same one is never made twice and another file never takes it', () => {
     const names = (sha256: string) =>
       combinePlan([{ ...whole('/media/a.mp4'), sha256 }, whole('/media/b.mp4')], dissolve).pieces.map(

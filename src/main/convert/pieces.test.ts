@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SOFTWARE } from './file-encoder';
-import { makePieces, type Piece, type PieceEnd, type PiecesDone, piecesRoom } from './pieces';
+import { makePieces, type Piece, type PieceEnd, type PieceJob, type PiecesDone, piecesRoom } from './pieces';
 import { Written } from './written';
 
 /*
@@ -28,7 +28,7 @@ interface Going {
 }
 function bench({ threads = 6, encodes = 3, encoder = SOFTWARE } = {}) {
   const now = {
-    room: { threads, encodes, encoder },
+    room: { threads, encodes, encoder } as ReturnType<PieceJob['room']>,
     stopping: false,
     progress: [] as number[],
     work: [] as number[],
@@ -109,6 +109,31 @@ describe('makePieces', () => {
     expect((await made).pieces?.map((one) => one.name)).toEqual(['a', 'b', 'c', 'd', 'e']);
     expect(most()).toBe(3);
     expect(readdirSync(folder).sort()).toEqual(['a', 'b', 'c', 'd', 'e']);
+  });
+
+  it('one larger than 4K alone, and beside one going no more than there is free memory for (secread5)', async () => {
+    const { now, runs, live, job } = bench();
+    const large = { large: true };
+    const made = makePieces(
+      [piece('a', large), piece('b', large), piece('c'), piece('d'), piece('copy', { oneThread: true })],
+      job,
+    );
+    await seen();
+    // What needs little goes beside it.
+    expect([...live].map((run) => run.name)).toEqual(['copy', 'a']);
+    runs[1]?.end();
+    await seen();
+    expect([...live].map((run) => run.name)).toEqual(['copy', 'b']);
+    // No memory free for another: one goes all the same, the rest wait.
+    now.room = { threads: 6, encodes: 3, encoder: SOFTWARE, more: 0 };
+    runs[2]?.end();
+    await seen();
+    expect([...live].map((run) => run.name)).toEqual(['copy', 'c']);
+    now.room = { threads: 6, encodes: 3, encoder: SOFTWARE, more: 1 };
+    await looked();
+    expect([...live].map((run) => run.name)).toEqual(['copy', 'c', 'd']);
+    for (const run of [...live]) run.end();
+    expect((await made).pieces).toHaveLength(5);
   });
 
   it('something put up: they stop, and go on one after the other on one thread; taken down, side by side again', async () => {
@@ -273,5 +298,7 @@ describe('piecesRoom', () => {
     expect(room(8, 4)).toMatchObject({ threads: 8, encodes: 2 });
     expect(room(10, 16)).toMatchObject({ threads: 10, encodes: 3 });
     expect(room(64, 128)).toMatchObject({ threads: 64, encodes: 6 });
+    // What other programs left free says how many more may begin.
+    expect(piecesRoom(SOFTWARE, false, { threads: 10, memory: 16 * GB, free: 5 * GB }).more).toBe(2);
   });
 });

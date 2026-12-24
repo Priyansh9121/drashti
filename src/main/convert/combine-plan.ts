@@ -223,6 +223,8 @@ const ENDS_WITHIN_S = 0.1;
 export const PIECE_S = 20;
 /** How much of a video's start and end is listed to find its keyframes (s): past any usual gap between two. */
 const LISTED_S = 12;
+/** The pixels of a 4K picture (millions): what is larger is made one piece at a time. */
+const MP_4K = (3840 * 2160) / 1e6;
 /** A copied stretch shorter than this (s) is not worth its own piece. */
 const COPY_LEAST_S = 1;
 /** Read this much before a stretch (s), so the picture showing as it starts is there however far apart they are. */
@@ -488,6 +490,7 @@ function made(frame: Frame, from: number, to: number, startS: number, endS: numb
     lengthS: endS - startS,
     whole: ({ streams: [pictures] }) => pictures.length === to - from,
     oneThread: false,
+    large: [picked, ...parts.map(({ input }) => input.info.video)].some((one) => megapixels(one) > MP_4K),
     work: parts.reduce(
       (sum, { input, a, b }) =>
         sum + (b - a) * (0.5 * megapixels(input.info.video) + megapixels({ width, height })),
