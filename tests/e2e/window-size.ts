@@ -24,6 +24,7 @@ export async function sizeAtScale(
   app: ElectronApplication,
   page: Page,
   size: { width: number; height: number },
+  scale = E2E_DPR,
 ): Promise<{ width: number; height: number }> {
   const native = await app.browserWindow(page);
   const given = await native.evaluate((w: BrowserWindow, want) => {
@@ -38,18 +39,18 @@ export async function sizeAtScale(
       async () => {
         const now = await read();
         return (
-          now.dpr === Number(E2E_DPR) &&
+          now.dpr === Number(scale) &&
           Math.abs(now.width - given.width) <= 1 &&
           Math.abs(now.height - given.height) <= 1
         );
       },
-      `the page at ${E2E_DPR} pixels to a pixel, ${String(given.width)} × ${String(given.height)}`,
+      `the page at ${scale} pixels to a pixel, ${String(given.width)} × ${String(given.height)}`,
     )
     .toBe(true);
   const now = await read();
   if (Math.abs(now.width - size.width) > 1 || Math.abs(now.height - size.height) > 1)
     console.log(
-      `AT_SCALE ${E2E_DPR}: asked ${String(size.width)} × ${String(size.height)}, the display gave ${String(now.width)} × ${String(now.height)}`,
+      `AT_SCALE ${scale}: asked ${String(size.width)} × ${String(size.height)}, the display gave ${String(now.width)} × ${String(now.height)}`,
     );
   return { width: now.width, height: now.height };
 }
@@ -61,14 +62,20 @@ export async function sizeAtScale(
  * Mac can bring well after innerWidth has changed (alpha.27's CI Mac: sabha-flow-space:50 measured the left column
  * still 1024's 220 px at 1280, and video-cue-still:1200 met the event during its watch). Where no columns show, there
  * is nothing more to wait for.
+ *
+ * `real`: the window's own size and nothing laid over it, for a test of what the graphics chip is asked for. The viewport
+ * says one pixel to a pixel on every screen, and a Mac's own is still drawn at two: what the page places by half a pixel,
+ * or softens by a few, is then another drawing than any person's.
  */
 export async function sizeOperatorWindow(
   app: ElectronApplication,
   win: Page,
   size: { width: number; height: number },
+  real = false,
 ): Promise<void> {
-  if (E2E_DPR !== '') {
-    await columnsLaidOutFor(win, (await sizeAtScale(app, win, size)).width);
+  if (E2E_DPR !== '' || real) {
+    const scale = E2E_DPR || String(await win.evaluate(() => devicePixelRatio));
+    await columnsLaidOutFor(win, (await sizeAtScale(app, win, size, scale)).width);
     return;
   }
   await app.evaluate(({ BrowserWindow }, want) => {
