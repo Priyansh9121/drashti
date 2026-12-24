@@ -6,7 +6,6 @@ import {
   approvedConsoleVars30,
   keyTop30,
   nearestApprovedColour30,
-  trimDown31,
 } from './approved-look30';
 import { oklabMix } from './oklab';
 import { COLOUR_COUNT } from './colour-count.fixture';
@@ -64,24 +63,6 @@ describe('the owner’s colours: eleven of glass, 53 shiny ones and two simple (
       ['Simple white', false],
     ]);
   });
-  it('draws the trim down the tools’ rail in its own paints, at the nine stops timed without a graphics chip', () => {
-    for (const { id, group, t } of APPROVED_COLOURS_30) {
-      const vars = approvedConsoleVars30(t);
-      const [across = '', down = ''] = [vars['--console-ems-across'], vars['--console-ems-down']];
-      if (group === 'Simple') {
-        expect(across, id).toBe(t.ems);
-        expect(down, id).toBe(t.ems);
-        continue;
-      }
-      // tests/e2e/measured-ways.ts has them as the page writes them.
-      expect(down.match(/\d+%/gu), id).toEqual('0% 10% 22% 36% 52% 66% 80% 90% 100%'.split(' '));
-      const [trim, line] = [across, down].map((list) => list.match(/#[0-9a-f]{6}/gu) ?? []);
-      expect(line?.slice(0, 3), `${id}: it begins as the trim does`).toEqual(trim?.slice(0, 3));
-      expect(line?.slice(-3), `${id}: and ends as it does`).toEqual(trim?.slice(-3));
-      expect(trim, id).toEqual(expect.arrayContaining(line ?? []));
-    }
-    expect(trimDown31('var(--console-ln),var(--console-ln)')).toBe('var(--console-ln),var(--console-ln)');
-  });
   it('keeps a metal line in sight along its whole length: on white its glints were as white as the panel', () => {
     const channels = (paint: string) => [1, 3, 5].map((i) => parseInt(paint.slice(i, i + 2), 16));
     /** A gradient's paint at each half hundredth of its length, as the browser mixes it. */
@@ -112,7 +93,7 @@ describe('the owner’s colours: eleven of glass, 53 shiny ones and two simple (
     for (const { id, group, dark, t } of APPROVED_COLOURS_30) {
       if (group === 'Simple') continue;
       const vars = approvedConsoleVars30(t);
-      const [across = '', down = ''] = [vars['--console-ems-across'], vars['--console-ems-down']];
+      const across = vars['--console-ems-across'] ?? '';
       if (dark) {
         expect(across, `${id}: a dark colour's line is its metal as it is`).toBe(t.ems);
         continue;
@@ -122,7 +103,6 @@ describe('the owner’s colours: eleven of glass, 53 shiny ones and two simple (
         least(across, t),
         `${id}: under a name, the top bar and over the show bar`,
       ).toBeGreaterThanOrEqual(1.35);
-      expect(least(down, t), `${id}: down the tools`).toBeGreaterThanOrEqual(1.35);
       expect(vars['--console-ems'], `${id}: the metal its keys take their light from`).toBe(t.ems);
     }
     expect(light).toBe(21);

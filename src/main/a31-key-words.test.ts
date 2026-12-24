@@ -20,12 +20,16 @@ import { COLOUR_COUNT } from '../shared/appearance/colour-count.fixture';
  * while the band of light crosses it, pressed, chosen and on. Worked out from the sheets that draw the keys
  * (styles/buttons31.css, styles/calm31.css) and the colours themselves: the face's own light, its gloss, what washes over
  * it and the band, at every place a letter can be. "Download" had stood at 1.0 to 2.7 under the mouse in 40 of them.
+ * The ten tools stand in one pane of glass (operator/tool-pill.css), under the light that goes with the mouse
+ * (ui/follow-light.css): their words, and their signs at 3:1, on both.
  */
 type Vars = Record<string, string>;
 const rulesOf = (name: string) =>
   styleRulesOf(name, readFileSync(new URL(`../renderer/src/styles/${name}`, import.meta.url), 'utf8'));
 const KEYS = rulesOf('buttons31.css');
 const CALM = rulesOf('calm31.css');
+const PILL = rulesOf('../operator/tool-pill.css');
+const LIGHT = rulesOf('../ui/follow-light.css');
 /** The one rule that says `mark` (its selectors ending as `subject` when given): its declarations. */
 function said(sheet: typeof KEYS, mark: string, subject?: RegExp): Vars {
   const found = sheet.filter(
@@ -237,7 +241,13 @@ const DOWN = said(KEYS, '--k3-wash: var(--k3-shade)');
 const OFF = said(KEYS, 'opacity:');
 const BAR = said(KEYS, '--k3-bar-key:');
 const CALM_ROOM = said(CALM, '--calm-lit:');
-const CALM_TOOLS = said(CALM, '--k3-face-a:', /\.placed-tools$/u);
+const PANE = said(PILL, 'var(--console-s2)) 38%');
+const TOOL = said(PILL, 'color: var(--console-tx)');
+const LIT = said(PILL, 'var(--console-rail-ring) 14%');
+const GLIDE = said(LIGHT, '--follow31-edge:');
+/** Dark keys in a light window: its light is the colour's own glow. */
+const GLOW = said(LIGHT, 'var(--console-acb)');
+const TRAY = said(KEYS, '--follow31:');
 const CALM_POINTED = said(CALM, '--k3-face-a: var(--console-h1)');
 const CALM_QUIET = said(CALM, '--k3-face-a: color-mix(in oklab, var(--console-k1) 60%');
 const COPPER = said(CALM, '--k3-band: transparent');
@@ -290,7 +300,7 @@ function every(colour: ApprovedColour30): Record<string, number> {
     drawn('pointed at', { ...pointed, ...POINTED });
     drawn('with the light on it', { ...pointed, ...POINTED }, true);
     drawn('pressed', { ...pointed, ...DOWN, ...down });
-    if (name === 'a plain key' || name === 'a tool') {
+    if (name === 'a plain key') {
       drawn('chosen', CHOSEN);
       drawn('chosen, pointed at', { ...pointed, ...POINTED, ...CHOSEN });
       drawn('chosen, pressed', { ...pointed, ...DOWN, ...CHOSEN });
@@ -298,7 +308,6 @@ function every(colour: ApprovedColour30): Record<string, number> {
   };
   const hover = CALM_POINTED;
   kind('a plain key', {}, hover, {}, ANYWHERE);
-  kind('a tool', CALM_TOOLS, hover, {}, ANYWHERE);
   kind('the main button', MAIN, {}, MAIN_DOWN, MIDDLE);
   kind('a key that asks for care', CARE, {}, {}, MIDDLE);
   kind('a red key', RED, {}, {}, MIDDLE);
@@ -312,6 +321,27 @@ function every(colour: ApprovedColour30): Record<string, number> {
     out['a quiet key, at rest'] = least(
       { words: now('var(--k3-words)'), ground: now('var(--k3-face-b)'), image: now('var(--k3-face)') },
       MIDDLE,
+    );
+  }
+  // A tool: anywhere in the column's one pane, the light over it when it is pointed at, and the open one's lit glass.
+  for (const [what, words] of [
+    ['', TOOL['color'] ?? ''],
+    ['’s sign', 'var(--console-ic)'],
+  ] as const) {
+    const own = !dark && t.kt !== undefined && t.kt !== t.tx;
+    const now = (value: string) => plain(value, { ...base, ...GLIDE, ...(own ? GLOW : {}) }, dark);
+    const onPane = (washes: string[]) =>
+      least({ words: now(words), ground: t.s1, image: now(PANE['background-image'] ?? ''), washes }, [0, 1]);
+    // The light where it is thickest, at its top.
+    const [, thickest = ''] = /linear-gradient\(\s*180deg,\s*color-mix\(in srgb, .+? (\d+)%, transparent\)/u.exec(
+      GLIDE['--follow31'] ?? '',
+    ) ?? [''];
+    const glide = `rgb(from ${now('var(--follow31-wash)')} r g b / ${thickest}%)`;
+    out[`a tool${what}, at rest`] = onPane([]);
+    out[`a tool${what}, pointed at`] = onPane([glide]);
+    out[`a tool${what}, chosen`] = least(
+      { words: now(words), ground: t.s2, image: now(LIT['background-image'] ?? '') },
+      what === '' ? ANYWHERE : [0.1, 0.6],
     );
   }
   // On the metal bar: over the darkest and the lightest of it.
@@ -332,6 +362,15 @@ function every(colour: ApprovedColour30): Record<string, number> {
       ),
     );
   }
+  // In the bar's tray the light goes from key to key; the one whose panel is open is the bar turned about.
+  const lit = `${now(TRAY['--follow31'] ?? '')}, ${now(BAR['background-image'] ?? '')}`;
+  const tray = paint(now(BAR['background-color'] ?? ''));
+  out['a key in the tray, pointed at'] = Math.min(
+    ...metal.map((ground) =>
+      least({ words: t.hdt, ground: over(tray.hex, tray.a, ground), image: lit }, MIDDLE),
+    ),
+  );
+  out['a key in the tray, its panel open'] = contrastRatio(t.hd, t.hdt);
   // Off: its words, thinned, on whatever it lies; one that is chosen keeps its face, thinned as much.
   const thin = Number(OFF['opacity']);
   for (const ground of [t.bg, t.s1, t.s2, t.wbg, t.w1]) {
@@ -377,7 +416,7 @@ describe('the words on every key', () => {
     expect(OWN.length).toBeGreaterThan(25);
     const short = OWN.flatMap((colour) =>
       Object.entries(every(colour))
-        .filter(([, ratio]) => ratio < 4.5)
+        .filter(([where, ratio]) => ratio < (where.includes('’s sign') ? 3 : 4.5))
         .map(([where, ratio]) => `${colour.id} ${where}: ${ratio.toFixed(2)}`),
     );
     expect(short).toEqual([]);
@@ -387,7 +426,7 @@ describe('the words on every key', () => {
     expect(APPROVED_COLOURS_30).toHaveLength(COLOUR_COUNT);
     const short = APPROVED_COLOURS_30.flatMap((colour) =>
       Object.entries(every(colour))
-        .filter(([, ratio]) => ratio < 4.5)
+        .filter(([where, ratio]) => ratio < (where.includes('’s sign') ? 3 : 4.5))
         .map(([where, ratio]) => `${colour.id} ${where}: ${ratio.toFixed(2)}`),
     );
     expect(short).toEqual([]);
@@ -416,10 +455,10 @@ describe('the ring of what is chosen, and the keyboard’s on a tool', () => {
       const now = (own: Vars) => (value: string) => plain(value, { ...base, ...own }, dark);
       const words = now({})('var(--console-rail-ring)');
       expect(words, id).toBe(t.ch);
-      const [tool, chosenTool, chosenKey] = [CALM_TOOLS, { ...CALM_TOOLS, ...CHOSEN }, CHOSEN].map((own) => ({
+      const [tool, chosenTool, chosenKey] = [PANE, LIT, CHOSEN].map((own) => ({
         words,
-        ground: now(own)('var(--k3-face-b)'),
-        image: now(own)(own === CALM_TOOLS ? 'var(--k3-face)' : (CHOSEN['background-image'] ?? '')),
+        ground: now(own === CHOSEN ? own : {})('var(--k3-face-b)'),
+        image: now(own === CHOSEN ? own : {})(own['background-image'] ?? ''),
       }));
       const on: Record<string, number> = {};
       for (const [what, key] of Object.entries({

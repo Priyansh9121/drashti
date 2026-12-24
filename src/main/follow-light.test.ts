@@ -53,8 +53,12 @@ it('is one gradient and three lines without a blur, the same on the way as on th
   );
   expect(worn).toHaveLength(2);
   expect(new Set(worn).size).toBe(1);
-  for (const { file, body } of [...saying31('--follow31'), ...saying31('var(--follow31')]) {
-    expect(file).toBe(SHEET);
+  for (const { file, selectors, body } of [...saying31('--follow31'), ...saying31('var(--follow31')]) {
+    // The top bar's keys stand on metal or on the bar's glass, so their light is made with those
+    // (a31-key-words.test.ts has its words); every list's is this one.
+    if (selectors.every((s) => s.endsWith('[data-top-keys]')))
+      expect(['styles/buttons31.css', 'styles/glass-material.css']).toContain(file);
+    else expect(file).toBe(SHEET);
     expect(declarationsOf(body).map((d) => d.property)).not.toContain('backdrop-filter');
   }
 });

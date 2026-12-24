@@ -58,8 +58,7 @@ const WAYS: readonly (readonly [why: string, ways: readonly string[]])[] = [
   [
     'metal and plates (shine31.css, look31.css), the opening 113 / 158 and 183 / 169, after a change of colour 80 / 79 and 124 / 85, a playlist’s row chosen first 29 / 38 and 71 / 79',
     [
-      // The metal edge of the rail, and of the row that is next.
-      'linear-gradient(C 0%, C 10%, C 22%, C 36%, C 52%, C 66%, C 80%, C 90%, C 100%)',
+      // The metal edge of the row that is next.
       'linear-gradient(C 0%, C 28%, C 46%, C 64%, C 100%)',
       'linear-gradient(C, C)',
       // The chosen playlist's row: its metal edge over the light on its plate, and that light alone at the row's end.
