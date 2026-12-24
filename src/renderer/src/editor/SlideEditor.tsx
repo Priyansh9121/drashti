@@ -2,63 +2,32 @@ import { Words31 } from '../ui/Answers31';
 import { slideCanvas } from '../../../shared/document-page';
 import { DECK_MOTION_APPROXIMATION } from '../../../shared/deck-edit-motion';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import type { EditDoc } from '../../../shared/slide-edit';
-import { slidesOf } from '../../../shared/slide-edit';
-import { renderEditedSlide } from '../../../shared/slide-design';
 import { keyText, SHOW_F_KEYS } from '../../../shared/keymap';
 import { editorKeys } from '../../../shared/window-keys';
 import { isTyping, shortcutKey } from '../operator/useKeymap';
 import { loadMedia } from '../library/library-store';
-import { PlacedInParent } from '../render/Placed';
-import { SlideView } from '../render/SlideView';
-import { OversetMark, OversetWatch } from '../render/measure';
 import { Button, IconButton } from '../ui/Button';
 import { usePersistentState } from '../ui/persist';
-import { Tooltip } from '../ui/Tooltip';
 import { cx } from '../ui/cx';
-import { dragsOver } from '../ui/drags-over';
 import { ConfirmDialog, Dialog, useFocusTrap } from '../ui/Dialog';
 import { KeepChangesDialog, SAVES_LIBRARY, savesLive } from '../ui/KeepChanges';
 import { plural } from '../ui/text';
 import { useEngine } from '../engine/engine-store';
 import { showQuiet } from '../engine/show-quiet';
-import type { TabItem } from '../ui/Tabs';
-import { TabPanel, Tabs } from '../ui/Tabs';
-import {
-  ArrowLeftRight,
-  Download,
-  EyeOff,
-  LayoutTemplate,
-  Languages,
-  ListPlus,
-  Palette,
-  AlertTriangle,
-  Pin,
-  PinOff,
-  Redo2,
-  SlidersHorizontal,
-  Sparkles,
-  Type,
-  Undo2,
-  X,
-} from '../ui/icons';
-import '../ui/drop-line.css';
+import { TabPanel } from '../ui/Tabs';
+import { AlertTriangle, Pin, PinOff, SlidersHorizontal, X } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { Loading } from '../ui/States';
-import { Truncate } from '../ui/Truncate';
 import { Canvas } from './Canvas';
 import { foldNow, HIDE_WHEN_NARROW, HIDE_WHEN_SHORT, tabDropsRibbon, useEditorFold } from './editor-fold';
-import type { EditorGroup } from './editor-store';
 import {
   acceptSourceConversion,
   cancelSourceConversion,
   closeSlideEditor,
   commit,
-  isDirty,
   keepEditing,
   requestClose,
   revokeSourceContent,
-  saveSlides,
   select,
   showSlide,
   tell,
@@ -68,9 +37,14 @@ import { FindPanel } from './FindPanel';
 import { Inspector } from './Inspector';
 import { MediaPicker, naturalSize } from './MediaPicker';
 import type { Point } from './geometry';
-import { addElement, changeSlide, findSlide, newMedia, placeOf, placeSlide, setSoundCue } from './ops';
+import { addElement, changeSlide, findSlide, newMedia, setSoundCue } from './ops';
 import { ArrangeGroup, DesignGroup, InsertGroup, MotionGroup, SlidesGroup } from './Ribbon';
-import { finishTextEditing, redoAny, undoAny } from './TextBoxEditor';
+import { type Saving, saveSlides } from './save-slides';
+import { finishTextEditing, pauseTyping, redoAny, undoAny } from './TextBoxEditor';
+import { EditorTop } from './EditorTop';
+import { QuickTools } from './QuickTools';
+import { READ_WHEN, SlideList } from './SlideList';
+import { editorHasChanges } from './window/editor-events';
 import { WordsGroup } from './WordsGroup';
 import { TranslationDialog } from './TranslationDialog';
 import { useMode } from '../operator/mode-store';
@@ -79,7 +53,6 @@ import { SOURCE_CONVERSION_WARNING } from './source-conversion';
 import { PdfDialogs, PdfRow } from './PdfWork';
 import { usePdfWork } from './use-pdf-work';
 import { SourceIssues, sourceNotes } from './SourceIssues';
-import { pdfEditorTabs } from './pdf-context';
 
 /*
  * The slide editor (PLAN.md 5.2, Session 7), since Session 55 (Part 17a) in a window of its own, as a presentation
@@ -90,37 +63,17 @@ import { pdfEditorTabs } from './pdf-context';
  * first when there are changes, and so does closing the window.
  */
 
-/** The groups along the top, in their order (Session 55, Part 17a). */
-const GROUPS: readonly TabItem<EditorGroup>[] = [
-  { id: 'words', label: 'Words', icon: Type },
-  { id: 'insert', label: 'Insert', icon: ListPlus },
-  { id: 'arrange', label: 'Arrange', icon: ArrowLeftRight },
-  { id: 'design', label: 'Design', icon: Palette },
-  { id: 'motion', label: 'Motion', icon: Sparkles },
-  { id: 'slides', label: 'Slides', icon: LayoutTemplate },
-];
-
-/** Undo's and Redo's words, shown where the top has room for them (alpha.21: a 60rem top). */
-const WORDS_WHEN_ROOM = 'hidden @[60rem]/editor-top:inline';
-
-/**
- * When Drashti reads a page's or slide's words and shapes for editing (Session 58, PD-2): one phrase for the Preparing
- * chip, a slide's name in the list and the operator guide (operator-guide.md's PowerPoint and PDF paragraph).
- */
-const READ_WHEN = 'nothing is up and the stream is neither on air nor recording';
-
 export function SlideEditor({ platform }: { platform: string }) {
   const open = useEditor((s) => s.open);
   if (!open) return <Loading label="Opening the slides…" className="h-screen" />;
   return <Editor key={open.presentationId} platform={platform} name={open.name} />;
 }
 
-/** As the renderer sees a slide being edited. */
-const renderSlide = renderEditedSlide;
-
 function Editor({ platform, name }: { platform: string; name: string }) {
   const translationReadOnly = useMode((state) => state.mode !== 'pro');
   const [translating, setTranslating] = useState(false);
+  // The one row of tools used most (QuickTools.tsx), or every tool and the settings beside the slide: remembered.
+  const [more, setMore] = usePersistentState('editor.more', false, isBoolean);
   const root = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const sourceWarningId = useId();
@@ -137,6 +90,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
   const pdfDrawing = useEditor((s) => s.pdfDrawing);
   const steps = useEditor((s) => s.past.length);
   const strip = useEditor((s) => s.strip);
+  const nothingChosen = useEditor((s) => s.selection.length === 0);
   const finding = useEditor((s) => s.finding);
   // A small window (a22-ribbonfold): the ribbon folds when it is short, a group's tab dropping it over the slide; the
   // Inspector folds when it is narrow, its button opening it over the slide. Either kept open by choice, for this
@@ -146,22 +100,17 @@ function Editor({ platform, name }: { platform: string; name: string }) {
   const [inspectorKept, keepInspector] = usePersistentState('editor.inspectorKept', false, isBoolean, 'run');
   const [ribbonDropped, setRibbonDropped] = useState(false);
   const [inspectorOver, setInspectorOver] = useState(false);
-  // A PDF's "Source document limits" notes fold too in a short window, behind a button over the slide (QA23-X95N-1d).
-  const [notesOver, setNotesOver] = useState(false);
-  const ribbonFolded = fold.ribbon && !ribbonKept;
-  const inspectorFolded = fold.inspector && !inspectorKept;
+  // What is said about an imported file's own limits: behind a button over the slide, never a bar over it (alpha.31).
+  const [notesShown, setNotesShown] = useState(false);
+  const ribbonFolded = more && fold.ribbon && !ribbonKept;
+  const inspectorFolded = more && fold.inspector && !inspectorKept;
   const dropped = ribbonFolded && ribbonDropped;
   const over = inspectorFolded && inspectorOver;
-  const notesFolded = fold.ribbon;
-  const notesShown = notesFolded && notesOver;
   // Nothing comes back open by itself: what was open when its fold ended is closed (a22-review-ribbonfold nit).
   const [foldSeen, setFoldSeen] = useState(fold);
   if (foldSeen !== fold) {
     setFoldSeen(fold);
-    if (!fold.ribbon) {
-      setRibbonDropped(false);
-      setNotesOver(false);
-    }
+    if (!fold.ribbon) setRibbonDropped(false);
     if (!fold.inspector) setInspectorOver(false);
   }
   const notesBox = useRef<HTMLDivElement>(null);
@@ -198,7 +147,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
         !box?.contains(t) && !toggle?.contains(t);
       if (notesShown && away(notesBox.current, notesButton.current)) {
         if (press) letGo(notesBox.current);
-        setNotesOver(false);
+        setNotesShown(false);
       }
       // The ribbon's own: its tabs for a press (a press on the title folds it), the whole top for the keyboard, which
       // goes from the tabs through the top's buttons into the ribbon (round 2, R2-M1: WCAG 2.1.1). The ribbon hangs
@@ -229,7 +178,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
   const foldOver = (): boolean => {
     const at = document.activeElement;
     if (notesShown) {
-      setNotesOver(false);
+      setNotesShown(false);
       if (notesBox.current?.contains(at) || notesButton.current === at) notesButton.current?.focus();
       return true;
     }
@@ -270,21 +219,13 @@ function Editor({ platform, name }: { platform: string; name: string }) {
     (e) => presentationId !== undefined && e.state?.layers.slide?.presentationId === presentationId,
   );
   const conflict = useEditor((s) => s.conflict);
-  // Undo and Redo, typing too (Session 55, Part 17a): while typing, its own steps first, then the editor's.
-  const canUndo = useEditor(
-    (s) => !s.outsideBusy && (s.past.length > 0 || (s.editing !== null && s.typing.undo > 0)),
-  );
-  const canRedo = useEditor(
-    (s) => !s.outsideBusy && (s.future.length > 0 || (s.editing !== null && s.typing.redo > 0)),
-  );
-  const dirty = useEditor(isDirty);
   const unreadable = useEditor((s) => s.unreadable);
   const sourceIssues = useEditor((s) => s.sourceIssues);
   const preparingSource = useEditor((s) => s.slideId !== null && s.preparingSource.has(s.slideId));
   const note = useEditor((s) => s.note);
   const [picking, setPicking] = useState<'picture' | 'sound' | null>(null);
   const [pickingBusy, setPickingBusy] = useState(false);
-  const pendingPick = useRef<{ id: number; busy: boolean; save: boolean | null }>({
+  const pendingPick = useRef<{ id: number; busy: boolean; save: Saving | null }>({
     id: 0,
     busy: false,
     save: null,
@@ -307,11 +248,15 @@ function Editor({ platform, name }: { platform: string; name: string }) {
     setPicking(null);
   }, []);
   const saveWhenReady = useCallback(
-    (force = false) => {
-      if (atWork() || useEditor.getState().sourceConversion || useEditor.getState().pdfDrawing) return;
-      finishTextEditing();
-      if (pendingPick.current.busy) pendingPick.current.save = force;
-      else void saveSlides(force);
+    (how: Saving = {}) => {
+      const s = useEditor.getState();
+      const { busy } = pendingPick.current;
+      if (atWork() || s.sourceConversion || s.pdfDrawing) return;
+      if (how.stay && !busy && !editorHasChanges(s)) return;
+      const typeOn = pauseTyping();
+      if (busy) pendingPick.current.save = how;
+      else void saveSlides(how);
+      if (how.stay) typeOn?.();
     },
     [atWork],
   );
@@ -421,7 +366,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
       }
       if (key === 's' || e.key === 'Enter') {
         e.preventDefault();
-        saveWhenReady();
+        saveWhenReady({ stay: key === 's' });
         return;
       }
       if (key === 'f') {
@@ -472,6 +417,12 @@ function Editor({ platform, name }: { platform: string; name: string }) {
       ? pdf.openSourceLink
       : undefined;
   const notes = sourceNotes(sourceIssues);
+  const blocked = loading || saving || outsideBusy || pickingBusy || pdfDrawing || sourceConversion !== null;
+  const pictures = {
+    busy: pickingBusy,
+    fromComputer: () => pictureFromComputer(null),
+    fromLibrary: () => setPicking('picture'),
+  };
   return (
     <div
       ref={root}
@@ -480,132 +431,22 @@ function Editor({ platform, name }: { platform: string; name: string }) {
       data-testid="slide-editor"
       className="flex h-screen flex-col bg-ink text-fg focus:outline-none"
     >
-      {/* Undo's and Redo's words only from a 60rem top (alpha.21's fit pass: at the window's least on Windows, 884 px
-          inside, the top was 905 px and Save ran off the window); their icons alone narrower, named either way. */}
-      {/* Below xl the top wraps whole controls, in their order, only where one row cannot hold them (200% zoom): the
-          title's basis is its least width, so a line breaks only where one row would overflow, and a row that fits
-          is laid out exactly as before, the title taking the room left (a22-review-x96 M1: with an 8rem basis, Save
-          dropped to a second row at 1024 × 645). Its least is 5rem: at the window's least on Windows (884 inside) one
-          row needs the title at 91 px or less, so with 6rem Done went to a second row there. From xl up it never
-          wraps. */}
-      <header
+      <EditorTop
         ref={header}
-        data-window-bar=""
-        className="@container/editor-top flex shrink-0 items-center gap-1.5 border-b border-line bg-panel px-3 py-1.5 max-xl:flex-wrap"
-      >
-        {/* In Rekha a name the operator typed is set in its words' face (the art director, ART-DIRECTION.md §7). */}
-        <h1 id={titleId} className="min-w-20 flex-[1_1_5rem] font-display text-sm font-bold rekha:font-sans">
-          <Truncate text={`Slides of “${name}”`} />
-        </h1>
-        <Tabs
-          group="editor"
-          label="The editor’s groups"
-          items={pdfEditorTabs(GROUPS, pdf.page)}
-          value={pdf.shownGroup}
-          size="sm"
-          className="max-xl:[&_svg]:hidden xl:gap-1"
-          {...(ribbonFolded ? { expanded: dropped } : {})}
-          onChange={(next) => {
-            const now = useEditor.getState();
-            if (next !== 'pdf') {
-              if (now.pdfTool && now.slideId) revokeSourceContent(now.slideId);
-              useEditor.setState({ group: next, pdfTool: null, pdfDrawing: false });
-            } else useEditor.setState({ group: next });
-            // Folded, a group's tab drops its ribbon over the slide.
-            if (tabDropsRibbon(ribbonKept, ribbonFolded, foldNow())) setRibbonDropped(true);
-          }}
-        />
-        <Tooltip content="Undo the last change" kbd={shown('undo')} side="bottom">
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={Undo2}
-            aria-label="Undo"
-            disabled={!canUndo}
-            onClick={undoAny}
-          >
-            <span className={WORDS_WHEN_ROOM}>Undo</span>
-          </Button>
-        </Tooltip>
-        <Tooltip content="Redo the change you undid" kbd={shown('redo')} side="bottom">
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={Redo2}
-            aria-label="Redo"
-            disabled={!canRedo}
-            onClick={redoAny}
-          >
-            <span className={WORDS_WHEN_ROOM}>Redo</span>
-          </Button>
-        </Tooltip>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={!doc}
-          icon={Languages}
-          aria-label={translationReadOnly ? 'Translation status…' : 'Translate…'}
-          title={translationReadOnly ? 'Translation status…' : 'Translate…'}
-          onClick={() => {
-            finishTextEditing();
-            setTranslating(true);
-          }}
-        >
-          <span className={WORDS_WHEN_ROOM}>
-            {translationReadOnly ? 'Translation status…' : 'Translate…'}
-          </span>
-        </Button>
-        {!pdf.rowShown && (
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={Download}
-            data-testid="pdf-save-copy"
-            // Its words only where the top has room, as Undo's, Redo's and Translate's (audit middle E9).
-            successKey={pdf.copied}
-            aria-label="Save a PDF copy…"
-            title="Save a PDF copy…"
-            disabled={!doc || pdf.busy}
-            onClick={() => {
-              void pdf.saveCopy();
-            }}
-          >
-            <span className={WORDS_WHEN_ROOM}>Save a PDF copy…</span>
-          </Button>
-        )}
-        <Button
-          size="sm"
-          disabled={pdf.pending !== null}
-          onClick={() => {
-            // Words still being typed count as a change: keep them first, so closing asks.
-            finishTextEditing();
-            requestClose();
-          }}
-        >
-          Cancel
-        </Button>
-        <Button
-          variant="primary"
-          size="sm"
-          kbd={shown('save')}
-          disabled={
-            saving ||
-            outsideBusy ||
-            loading ||
-            !doc ||
-            pickingBusy ||
-            pdfDrawing ||
-            pdf.pending !== null ||
-            sourceConversion !== null
-          }
-          data-testid="save-slides"
-          onClick={() => {
-            saveWhenReady();
-          }}
-        >
-          {dirty ? 'Save' : 'Done'}
-        </Button>
-      </header>
+        titleId={titleId}
+        name={name}
+        more={more}
+        onMore={setMore}
+        pdf={pdf}
+        shown={shown}
+        blocked={blocked || !doc || pdf.pending !== null}
+        onSave={saveWhenReady}
+        {...(ribbonFolded ? { dropped } : {})}
+        onGroup={() => {
+          // Folded, a group's tab drops its ribbon over the slide.
+          if (tabDropsRibbon(ribbonKept, ribbonFolded, foldNow())) setRibbonDropped(true);
+        }}
+      />
       {translating && (
         <TranslationDialog readOnly={translationReadOnly} onClose={() => setTranslating(false)} />
       )}
@@ -623,6 +464,18 @@ function Editor({ platform, name }: { platform: string; name: string }) {
           <Words31>Adding the picture…</Words31>
         </p>
       )}
+      {!more && doc && (
+        <div
+          data-testid="editor-quick"
+          className="@container/editor-tools flex min-h-15 shrink-0 items-center overflow-x-auto border-b border-line bg-panel-2 px-3 py-1"
+        >
+          {pdf.page && nothingChosen ? (
+            <PdfRow work={pdf} blocked={blocked} />
+          ) : (
+            <QuickTools pictures={pictures} />
+          )}
+        </div>
+      )}
       {/* Folded (a short window), the ribbon is dropped over the slide by its tab, under the top; else in its place,
           its wrappers no boxes of their own (display: contents), so it is laid out exactly as before. */}
       <div
@@ -633,7 +486,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
               ? 'contents'
               : cx('contents', HIDE_WHEN_SHORT)
         }
-        hidden={ribbonFolded && !dropped}
+        hidden={!more || (ribbonFolded && !dropped)}
         data-testid={ribbonFolded ? 'editor-ribbon-folded' : undefined}
       >
         <div
@@ -644,81 +497,78 @@ function Editor({ platform, name }: { platform: string; name: string }) {
               : 'contents'
           }
         >
-          <TabPanel
-            group="editor"
-            id={pdf.shownGroup}
-            className={
-              ribbonFolded
-                ? 'flex shrink-0 items-center overflow-x-auto px-3 py-1'
-                : 'flex shrink-0 items-center overflow-x-auto border-b border-line bg-panel-2 px-3 py-1'
-            }
-          >
-            {/* First in its row, in view however far the row scrolls sideways: Show the ribbon where it is dropped,
-                Fold the ribbon where it is kept open in a short window. */}
-            {ribbonFolded ? (
-              <Button
-                size="sm"
-                variant="ghost"
-                icon={Pin}
-                className="mr-2 shrink-0"
-                onClick={() => {
-                  keepRibbon(true);
-                  setRibbonDropped(false);
-                }}
-              >
-                Show the ribbon
-              </Button>
-            ) : (
-              fold.ribbon && (
+          {more && (
+            <TabPanel
+              group="editor"
+              id={pdf.shownGroup}
+              className={
+                ribbonFolded
+                  ? 'flex shrink-0 items-center overflow-x-auto px-3 py-1'
+                  : 'flex shrink-0 items-center overflow-x-auto border-b border-line bg-panel-2 px-3 py-1'
+              }
+            >
+              {/* First in its row, in view however far the row scrolls sideways: Keep the tools open where it is dropped,
+                Fold the tools where it is kept open in a short window. */}
+              {ribbonFolded ? (
                 <Button
                   size="sm"
                   variant="ghost"
-                  icon={PinOff}
+                  icon={Pin}
                   className="mr-2 shrink-0"
                   onClick={() => {
-                    keyboardTo.current = 'tab';
-                    keepRibbon(false);
+                    keepRibbon(true);
+                    setRibbonDropped(false);
                   }}
                 >
-                  Fold the ribbon
+                  Keep the tools open
                 </Button>
-              )
-            )}
-            <div data-testid="editor-ribbon" data-group={pdf.shownGroup} className="flex min-w-0 items-start">
-              {pdf.shownGroup === 'words' && (
-                <WordsGroup
-                  findKbd={shown('find')}
-                  outdentKbd={shown('outdent')}
-                  indentKbd={shown('indent')}
-                  onFind={() => {
-                    useEditor.setState({ finding: true });
-                  }}
-                />
+              ) : (
+                fold.ribbon && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon={PinOff}
+                    className="mr-2 shrink-0"
+                    onClick={() => {
+                      keyboardTo.current = 'tab';
+                      keepRibbon(false);
+                    }}
+                  >
+                    Fold the tools
+                  </Button>
+                )
               )}
-              {pdf.shownGroup === 'insert' && (
-                <InsertGroup
-                  onPicture={() => {
-                    setPicking('picture');
-                  }}
-                  onPictureFile={() => pictureFromComputer(null)}
-                  pictureBusy={pickingBusy}
-                  onSound={() => setPicking('sound')}
-                />
-              )}
-              {pdf.shownGroup === 'arrange' && <ArrangeGroup />}
-              {pdf.shownGroup === 'design' && <DesignGroup key={slideId} />}
-              {pdf.shownGroup === 'motion' && <MotionGroup key={slideId} />}
-              {pdf.shownGroup === 'slides' && <SlidesGroup />}
-              {pdf.rowShown && (
-                <PdfRow
-                  work={pdf}
-                  blocked={
-                    loading || saving || outsideBusy || pickingBusy || pdfDrawing || sourceConversion !== null
-                  }
-                />
-              )}
-            </div>
-          </TabPanel>
+              <div
+                data-testid="editor-ribbon"
+                data-group={pdf.shownGroup}
+                className="flex min-w-0 items-start"
+              >
+                {pdf.shownGroup === 'words' && (
+                  <WordsGroup
+                    findKbd={shown('find')}
+                    outdentKbd={shown('outdent')}
+                    indentKbd={shown('indent')}
+                    onFind={() => {
+                      useEditor.setState({ finding: true });
+                    }}
+                    translate={translationReadOnly ? 'Translation status…' : 'Translate…'}
+                    onTranslate={() => {
+                      finishTextEditing();
+                      setTranslating(true);
+                    }}
+                  />
+                )}
+                {pdf.shownGroup === 'insert' && (
+                  <InsertGroup pictures={pictures} onSound={() => setPicking('sound')} />
+                )}
+                {pdf.shownGroup === 'arrange' && <ArrangeGroup />}
+                {pdf.shownGroup === 'design' && <DesignGroup key={slideId} />}
+                {pdf.shownGroup === 'motion' && <MotionGroup key={slideId} />}
+                {pdf.shownGroup === 'slides' && <SlidesGroup />}
+                {pdf.rowShown && <PdfRow work={pdf} blocked={blocked} />}
+              </div>
+            </TabPanel>
+          )}
         </div>
       </div>
       {doc?.master?.id === slideId && (
@@ -726,9 +576,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
           className="flex shrink-0 items-center justify-between gap-3 border-b border-second/30 bg-second/10 px-3 py-1"
           data-testid="editor-master-banner"
         >
-          <p className="text-sm text-fg">
-            Editing the master — shared behind this presentation’s own slides.
-          </p>
+          <p className="text-sm text-fg">This is behind every slide: what you put here shows on them all.</p>
           <Button
             size="sm"
             data-testid="master-done"
@@ -742,7 +590,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
               if (target) showSlide(target);
             }}
           >
-            Done editing master
+            Back to the slides
           </Button>
         </div>
       )}
@@ -765,25 +613,16 @@ function Editor({ platform, name }: { platform: string; name: string }) {
       )}
       {unreadable > 0 && (
         <Notice tone="warning" className="m-2">
-          {unreadable === 1 ? 'One element' : `${unreadable} elements`} on these slides could not be read. It
-          is kept as it is, but not shown here.
+          {unreadable === 1 ? 'One thing' : `${unreadable} things`} on these slides could not be read, and so
+          not shown here. Nothing of it is lost: it stays in the presentation as it was.
         </Notice>
-      )}
-      {/* In a short window they fold behind a button over the slide (below), never dropped. */}
-      {!notesFolded && (
-        <SourceIssues
-          issues={sourceIssues}
-          blocked={pdf.busy}
-          onLink={sourceLink}
-          className={cx('m-2', HIDE_WHEN_SHORT)}
-        />
       )}
       {loading || !doc ? (
         <Loading label="Opening the slides…" className="flex-1" />
       ) : (
         <main className="flex min-h-0 flex-1 flex-col" aria-label="The slides">
           <div className="relative flex min-h-0 flex-1">
-            {!strip && <SlideList doc={doc} current={slideId} />}
+            {!strip && <SlideList platform={platform} />}
             <div className="relative flex min-w-0 flex-1">
               <Canvas
                 platform={platform}
@@ -798,7 +637,10 @@ function Editor({ platform, name }: { platform: string; name: string }) {
                   role="status"
                   // A chip in the corner (Session 58, PD-3): at most two lines at 1024 × 645, never a bar across the
                   // slide's top.
-                  className="pointer-events-none absolute left-3 top-3 z-10 max-w-sm rounded-sm bg-panel px-2 py-1 text-sm text-muted shadow-overlay"
+                  className={cx(
+                    'pointer-events-none absolute top-3 z-10 max-w-sm rounded-sm bg-panel px-2 py-1 text-sm text-muted shadow-overlay',
+                    notes.length > 0 ? 'left-12' : 'left-3',
+                  )}
                 >
                   <Words31>Preparing…</Words31> <span>Reading continues when {READ_WHEN}.</span>
                 </div>
@@ -810,22 +652,22 @@ function Editor({ platform, name }: { platform: string; name: string }) {
                   }}
                 />
               )}
-              {notesFolded && notes.length > 0 && (
-                // Folded (a short window), the source notes are behind this button at the slide's top left, in the
-                // warning's colours, and open over the slide. A small square, its name in its tooltip, so it covers
-                // as little of the slide as it can (a22-review-ribbonfold S4).
+              {notes.length > 0 && (
+                // What is said about the file is behind this button at the slide's top left, and opens over the slide. A
+                // small square, its name in its tooltip, so it covers as little of the slide as it can
+                // (a22-review-ribbonfold S4).
                 <IconButton
                   ref={notesButton}
                   variant="warning"
                   size="sm"
                   icon={AlertTriangle}
-                  label={`Source notes (${String(notes.length)})`}
+                  label="About this file"
                   tooltipSide="bottom"
                   className="absolute top-2 left-2 z-10 shadow-overlay"
                   aria-expanded={notesShown}
                   aria-controls={notesShown ? notesId : undefined}
                   onClick={() => {
-                    setNotesOver(!notesShown);
+                    setNotesShown(!notesShown);
                   }}
                 />
               )}
@@ -846,10 +688,10 @@ function Editor({ platform, name }: { platform: string; name: string }) {
                   <IconButton
                     icon={X}
                     size="sm"
-                    label="Close the source notes"
+                    label="Close About this file"
                     className="absolute top-1 right-1"
                     onClick={() => {
-                      setNotesOver(false);
+                      setNotesShown(false);
                       notesButton.current?.focus();
                     }}
                   />
@@ -863,7 +705,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
                   variant="secondary"
                   size="sm"
                   icon={SlidersHorizontal}
-                  label="Inspector"
+                  label="Settings of what is chosen"
                   className="absolute bottom-2 left-2 z-10 shadow-overlay"
                   aria-expanded={over}
                   aria-controls={over ? overId : undefined}
@@ -873,7 +715,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
                 />
               )}
             </div>
-            {!fold.inspector ? (
+            {!more ? null : !fold.inspector ? (
               <Inspector {...(inspectorKept ? {} : { className: HIDE_WHEN_NARROW })} />
             ) : !inspectorFolded ? (
               <div className="grid shrink-0 grid-rows-[auto_minmax(0,1fr)]">
@@ -888,7 +730,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
                       keepInspector(false);
                     }}
                   >
-                    Fold the Inspector
+                    Fold the settings
                   </Button>
                 </div>
                 <Inspector />
@@ -917,7 +759,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
                   <IconButton
                     icon={X}
                     size="sm"
-                    label="Close the Inspector"
+                    label="Close the settings"
                     onClick={() => {
                       setInspectorOver(false);
                       opener.current?.focus();
@@ -928,7 +770,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
               </div>
             ) : null}
           </div>
-          {strip && <SlideList doc={doc} current={slideId} horizontal />}
+          {strip && <SlideList platform={platform} horizontal />}
         </main>
       )}
       {picking && (
@@ -1032,10 +874,10 @@ function Editor({ platform, name }: { platform: string; name: string }) {
             useEditor.setState({ conflict: null });
           }}
           onConfirm={() => {
-            saveWhenReady(true);
+            saveWhenReady({ force: true, stay: conflict.stay });
           }}
         >
-          <p>{conflict}</p>
+          <p>{conflict.words}</p>
           <p>Saving yours replaces that change. Undo brings it back afterwards.</p>
         </ConfirmDialog>
       )}
@@ -1049,219 +891,6 @@ function zoomBy(way: 'in' | 'out'): void {
   const canvas = document.querySelector<HTMLElement>('[data-testid="editor-canvas"]');
   const fit = Number(canvas?.dataset['fit'] ?? '0.5') || 0.5;
   useEditor.setState({ zoom: way === 'in' ? zoomIn(s.zoom, fit) : zoomOut(s.zoom, fit) });
-}
-
-/** The slides, group by group: the one being edited is marked; click another to edit it, drag to move it. */
-function SlideList({
-  doc,
-  current,
-  horizontal = false,
-}: {
-  doc: EditDoc;
-  current: string | null;
-  horizontal?: boolean;
-}) {
-  const numbers = new Map(slidesOf(doc).map((s, i) => [s.id, i + 1]));
-  const preparing = useEditor((s) => s.preparingSource);
-  const [dragging, setDragging] = useState<string | null>(null);
-  // Slides with words past a box (Sessions 31–36, SLD-1), marked on their thumbnails.
-  const [overset, setOverset] = useState<ReadonlySet<string>>(new Set());
-  const [dropAt, setDropAt] = useState<{ groupId: string; index: number } | null>(null);
-  const drop = () => {
-    const s = useEditor.getState();
-    const moving = dragging && s.doc ? findSlide(s.doc, dragging) : undefined;
-    if (moving && dropAt && s.doc) {
-      const from = placeOf(s.doc, moving.id);
-      const group = s.doc.groups.find((g) => g.id === dropAt.groupId);
-      // Later in the same group: the slide itself no longer counts before the place.
-      const index =
-        from && group && s.doc.groups[from.group]?.id === group.id && from.index < dropAt.index
-          ? dropAt.index - 1
-          : dropAt.index;
-      commit(placeSlide(s.doc, moving, dropAt.groupId, index));
-    }
-    setDragging(null);
-    setDropAt(null);
-  };
-  return (
-    <nav
-      aria-label="Slides"
-      className={
-        horizontal
-          ? 'h-40 w-full shrink-0 border-t border-line bg-panel'
-          : 'flex w-44 shrink-0 flex-col border-r border-line bg-panel xl:w-52'
-      }
-      data-testid="editor-slides"
-      data-direction={horizontal ? 'across' : 'down'}
-      // The one drop line stands upright between slides laid across (ui/drop-line.css).
-      data-drop-across={horizontal ? '' : undefined}
-      onDragLeave={(e) => {
-        // Out of the list (over the canvas, say): its drop place goes until the drag comes back (audit middle E4).
-        const into = e.relatedTarget;
-        if (dragging && !(into instanceof Node && e.currentTarget.contains(into))) setDropAt(null);
-      }}
-    >
-      <div
-        className={
-          horizontal ? 'flex h-full gap-4 overflow-x-auto p-2' : 'min-h-0 flex-1 overflow-y-auto p-2'
-        }
-      >
-        {doc.groups.map((g) => (
-          <section
-            key={g.id}
-            className={horizontal ? 'shrink-0' : 'mb-3'}
-            aria-label={g.name || 'Slides without a group name'}
-            data-testid="editor-group"
-            data-group={g.name}
-            {...dragsOver((e) => {
-              if (!dragging) return;
-              e.preventDefault();
-              // Over the group but no slide: at its end.
-              if (e.target === e.currentTarget) setDropAt({ groupId: g.id, index: g.slides.length });
-            })}
-            onDrop={(e) => {
-              e.preventDefault();
-              drop();
-            }}
-          >
-            <h3 className="mb-1 flex items-center gap-2 text-xs font-bold text-fg">
-              <span
-                aria-hidden="true"
-                className="h-3 w-3 shrink-0 rounded-sm border border-line-strong"
-                style={{ background: g.color ?? 'transparent' }}
-              />
-              <Truncate text={g.name || 'No name'} />
-            </h3>
-            <ol className={cx(horizontal ? 'flex gap-2' : 'space-y-2', '[--drop-gap:0.5rem]')}>
-              {g.slides.map((s, index) => {
-                const n = numbers.get(s.id) ?? 0;
-                const label = `Slide ${n}${s.label ? `: ${s.label}` : ''}${s.enabled ? '' : ' (hidden in the show)'}${overset.has(s.id) ? ', words run past a box' : ''}${preparing.has(s.id) ? `, preparing when ${READ_WHEN}` : ''}`;
-                const here = s.id === current;
-                // Where a dragged slide lands: the one drop line, as the operator's (audit middle E3, J5).
-                const marker =
-                  dropAt?.groupId !== g.id
-                    ? undefined
-                    : dropAt.index === index
-                      ? 'before'
-                      : dropAt.index === g.slides.length && index === g.slides.length - 1
-                        ? 'after'
-                        : undefined;
-                return (
-                  <li
-                    key={s.id}
-                    data-editor-slide=""
-                    // The one being edited: its rail (editor-looks.css, audit middle E5).
-                    data-current={here ? '' : undefined}
-                    data-across={horizontal ? '' : undefined}
-                    data-drop={marker}
-                    className={cx('rounded-md', horizontal && 'w-36 shrink-0')}
-                    {...dragsOver((e) => {
-                      if (!dragging) return;
-                      e.preventDefault();
-                      const r = e.currentTarget.getBoundingClientRect();
-                      setDropAt({
-                        groupId: g.id,
-                        index: (
-                          horizontal ? e.clientX > r.left + r.width / 2 : e.clientY > r.top + r.height / 2
-                        )
-                          ? index + 1
-                          : index,
-                      });
-                    })}
-                  >
-                    <button
-                      type="button"
-                      draggable
-                      data-testid="editor-slide-thumb"
-                      data-slide-id={s.id}
-                      data-source-preparing={preparing.has(s.id) || undefined}
-                      aria-current={here ? 'true' : undefined}
-                      aria-label={label}
-                      title={label}
-                      onDragStart={(e) => {
-                        finishTextEditing();
-                        e.dataTransfer.effectAllowed = 'move';
-                        e.dataTransfer.setData('text/plain', s.id);
-                        setDragging(s.id);
-                      }}
-                      onDragEnd={() => {
-                        setDragging(null);
-                        setDropAt(null);
-                      }}
-                      onClick={() => {
-                        finishTextEditing();
-                        showSlide(s.id);
-                      }}
-                      className={cx(
-                        // The black stops at the edge: under it, a light colour's thin line was a black frame on every slide.
-                        'w-full overflow-hidden rounded-md border-2 bg-black bg-clip-padding text-left',
-                        // Chosen in the look's second colour; the accent is the focus ring's alone (audit middle M7).
-                        here
-                          ? 'border-[var(--console-chosen-edge,var(--color-second))]'
-                          : 'border-line hover:border-field',
-                        !s.enabled && 'opacity-50',
-                        dragging === s.id && 'opacity-40',
-                      )}
-                    >
-                      <span
-                        className="pointer-events-none relative block aspect-video w-full bg-black"
-                        data-a11y-picture
-                      >
-                        <PlacedInParent
-                          fractional
-                          content={renderSlide(doc, s)}
-                          mode="fit"
-                          className="absolute inset-0"
-                        >
-                          <OversetWatch
-                            onChange={(over) => {
-                              setOverset((was) => {
-                                if (was.has(s.id) === over) return was;
-                                const next = new Set(was);
-                                if (over) next.add(s.id);
-                                else next.delete(s.id);
-                                return next;
-                              });
-                            }}
-                          >
-                            <SlideView slide={renderSlide(doc, s)} media="still" />
-                          </OversetWatch>
-                        </PlacedInParent>
-                        {overset.has(s.id) && <OversetMark />}
-                      </span>
-                      <span
-                        data-slide-caption
-                        className="flex h-6 items-center gap-1 bg-panel-2 px-1.5 text-2xs text-muted"
-                      >
-                        <span className="font-bold tabular-nums">{n}</span>
-                        {/* Hidden in the show: said by a mark, not by its faded picture alone (audit middle E5). */}
-                        {!s.enabled && (
-                          <EyeOff
-                            size={12}
-                            aria-hidden="true"
-                            className="shrink-0"
-                            data-testid="slide-hidden-mark"
-                          />
-                        )}
-                        {s.label && <Truncate text={s.label} className="min-w-0 flex-1" />}
-                        {s.autoAdvanceMs !== null && (
-                          <span className="ml-auto">{s.autoAdvanceMs / 1000} s</span>
-                        )}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-            {/* A group with no slides: the drop line where its first will go. */}
-            {dropAt?.groupId === g.id && g.slides.length === 0 && (
-              <div aria-hidden="true" data-drop="before" className="mt-2 [--drop-gap:0px]" />
-            )}
-          </section>
-        ))}
-      </div>
-    </nav>
-  );
 }
 
 /** A remembered choice that is yes or no. */

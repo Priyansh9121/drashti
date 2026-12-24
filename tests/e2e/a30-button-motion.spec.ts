@@ -7,6 +7,7 @@ import {
   operatorPage,
   operatorReady,
   type PageGlobals,
+  leaveSlideEditor,
 } from './helpers';
 import { sizeOperatorWindow } from './window-size';
 
@@ -68,7 +69,7 @@ for (const colour of ['s58', 's37']) {
       expect(await make.boundingBox()).toEqual(makeBefore);
       await win.mouse.move(1, 1);
       await win.mouse.up();
-      await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await leaveSlideEditor(editor);
       await expect(editor).toHaveCount(0);
       await library.getByTestId('presentation-row').filter({ hasText: 'Motion real slides' }).click();
       await win.getByTestId('slide-thumb').first().click();

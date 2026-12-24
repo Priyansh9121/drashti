@@ -1,0 +1,160 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { EditDoc, EditSlide, EditSlidesResult } from '../../../shared/slide-edit';
+import { slidesOf } from '../../../shared/slide-edit';
+import { commit, isDirty, undo, useEditor } from './editor-store';
+import { changeSlide, newShape, newSlide } from './ops';
+import { saveSlides } from './save-slides';
+import { newNames, renamed } from './saved-names';
+
+/*
+ * Save, and go on (alpha.31): the slides stay open as they are, their Undo too, with the library's own ids for what was
+ * made here, so the next save changes those same slides and the one on the screens stays the one on the screens.
+ */
+
+const look = {
+  frame: { x: 0, y: 0, width: 100, height: 100 },
+  style: {
+    fontFamily: null,
+    fontSize: 60,
+    fontWeight: 400,
+    color: '#ffffff',
+    align: 'center' as const,
+    verticalAlign: 'middle' as const,
+    lineHeight: 1.2,
+    shadow: false,
+  },
+  langs: {},
+  background: null,
+};
+const size = { width: 1920, height: 1080 };
+const slide = (id: string, more: Partial<EditSlide> = {}): EditSlide => ({ ...newSlide(null), id, ...more });
+const first: EditDoc = {
+  presentationId: 'p',
+  name: 'Placeholder',
+  ...size,
+  transition: null,
+  loop: false,
+  groups: [{ id: 'g', name: 'Verse', color: null, slides: [slide('one'), slide('two')] }],
+};
+const made = slide('made-here', { elements: [{ ...newShape('rectangle', look, size), id: 'shape-here' }] });
+const withMade = (doc: EditDoc): EditDoc => ({
+  ...doc,
+  groups: doc.groups.map((g) => ({ ...g, slides: [...g.slides, made] })),
+});
+const asRead = (doc: EditDoc): EditDoc =>
+  renamed(
+    doc,
+    new Map([
+      ['made-here', 'lib-slide'],
+      ['shape-here', 'lib-shape'],
+    ]),
+  );
+const labelled = (doc: EditDoc, id: string, label: string) => changeSlide(doc, id, { label });
+
+describe('the library’s ids for what was made here', () => {
+  it('are found by its place, and put wherever it is named; the rest is the very same', () => {
+    const doc = withMade(first);
+    const names = newNames(doc, asRead(doc));
+    expect([...names]).toEqual([
+      ['made-here', 'lib-slide'],
+      ['shape-here', 'lib-shape'],
+    ]);
+    const now = renamed(doc, names);
+    expect(now).toEqual(asRead(doc));
+    expect(slidesOf(now)[0]).toBe(slidesOf(doc)[0]);
+    expect(renamed(first, names)).toBe(first);
+    expect(newNames(first, first).size).toBe(0);
+  });
+});
+
+describe('Save, and go on', () => {
+  let library: EditDoc;
+  const saves: EditDoc[] = [];
+  beforeEach(() => {
+    library = first;
+    saves.length = 0;
+    vi.stubGlobal('window', {
+      drashti: {
+        slideEditor: { onSourcePrepared: () => () => undefined },
+        library: {
+          saveSlides: (_id: string, doc: EditDoc, stamp: string) => {
+            if (stamp !== `stamp${String(saves.length)}`)
+              return Promise.resolve({ ok: false, message: 'Changed', changedElsewhere: true });
+            saves.push(doc);
+            library = asRead(doc);
+            return Promise.resolve({ ok: true, revisionId: 'r' });
+          },
+          slidesForEdit: (): Promise<EditSlidesResult> =>
+            Promise.resolve({
+              ok: true,
+              doc: library,
+              stamp: `stamp${String(saves.length)}`,
+              look,
+              unreadable: 0,
+            }),
+        },
+      },
+    });
+    useEditor.setState({
+      open: { presentationId: 'p', name: 'Placeholder' },
+      doc: first,
+      opened: first,
+      stamp: 'stamp0',
+      look,
+      slideId: 'one',
+      past: [],
+      future: [],
+      selection: [],
+      editing: null,
+      saving: false,
+      conflict: null,
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('keeps the slide, what is chosen and every step of Undo, and is saved', async () => {
+    commit(withMade(first), { select: [] });
+    useEditor.setState({ slideId: 'made-here', selection: ['shape-here'] });
+    await saveSlides({ stay: true });
+    const s = useEditor.getState();
+    expect(isDirty(s)).toBe(false);
+    expect([s.slideId, s.selection, s.saving, s.stamp]).toEqual([
+      'lib-slide',
+      ['lib-shape'],
+      false,
+      'stamp1',
+    ]);
+    undo();
+    expect(slidesOf(useEditor.getState().doc ?? first).map((x) => x.id)).toEqual(['one', 'two']);
+    expect(isDirty(useEditor.getState()), 'taken back after the save: a change again').toBe(true);
+  });
+
+  it('saves the same slides a second time under the ids they have by then', async () => {
+    commit(withMade(first), { select: [] });
+    await saveSlides({ stay: true });
+    commit(labelled(useEditor.getState().doc ?? first, 'lib-slide', 'Placeholder label'), {});
+    await saveSlides({ stay: true });
+    expect(saves).toHaveLength(2);
+    expect(slidesOf(saves[1] ?? first).map((x) => x.id)).toEqual(['one', 'two', 'lib-slide']);
+  });
+
+  it('keeps what is changed while it saves, as a change to save', async () => {
+    commit(withMade(first), { select: [] });
+    const saving = saveSlides({ stay: true });
+    commit(labelled(useEditor.getState().doc ?? first, 'two', 'Meanwhile'), {});
+    await saving;
+    const s = useEditor.getState();
+    expect(slidesOf(s.doc ?? first).map((x) => [x.id, x.label])).toEqual([
+      ['one', ''],
+      ['two', 'Meanwhile'],
+      ['lib-slide', ''],
+    ]);
+    expect(isDirty(s)).toBe(true);
+  });
+
+  it('does nothing with nothing to save', async () => {
+    await saveSlides({ stay: true });
+    expect(saves).toEqual([]);
+    expect(useEditor.getState().open).not.toBeNull();
+  });
+});
