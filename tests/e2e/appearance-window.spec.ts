@@ -2,6 +2,7 @@ import { ACTIVE_APPEARANCES, DEFAULT_LIGHT, DEFAULT_DARK } from './approved-appe
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { familyOf, FOLLOW } from '../../src/shared/appearance/appearances';
+import { APPROVED_COLOURS_30 } from '../../src/shared/appearance/approved-look30';
 import { expectNoSeriousA11yIssues, settled } from './a11y';
 import {
   chooseMenuItem,
@@ -78,6 +79,41 @@ test('every appearance in its family, in the window’s order; found by a word o
   await expect(sheet(win).getByText('No appearance is called that.')).toBeVisible();
   await search.fill('');
   await expect(choices(win)).toHaveCount(CATALOGUE.length + 1);
+  await app.close();
+});
+
+test('Made for a purpose: each card says its use, a word of the use finds it, and the chosen one is the window at once', async () => {
+  const { app } = await launchApp(OWN_APPEARANCE);
+  const win = await operatorPage(app);
+  await win.setViewportSize({ width: 1440, height: 900 });
+  await operatorReady(win);
+  await openWindow(win, app);
+  const made = APPROVED_COLOURS_30.flatMap((c) =>
+    c.group === 'Made for a purpose' && 'use' in c
+      ? [{ id: c.id, name: c.name, use: c.use ?? '', t: c.t }]
+      : [],
+  );
+  expect(made).toHaveLength(8);
+  const search = sheet(win).getByRole('searchbox', { name: 'Find an appearance' });
+  for (const { id, name, use, t } of made) {
+    await search.fill(use);
+    await expect(choices(win)).toHaveCount(1);
+    const card = sheet(win).locator(`[data-choice="${id}"]`);
+    await expect(card).toContainText(name);
+    await expect(card).toContainText(use);
+    await card.click();
+    await expect(card).toHaveAttribute('aria-checked', 'true');
+    const html = win.locator('html');
+    await expect(html).toHaveAttribute('data-appearance', id);
+    await expect(html).toHaveAttribute('data-material', 'glass');
+    // Keys of another tone than the window's have words of their own.
+    await expect(html).toHaveAttribute('data-key-tone', t.kt === t.tx ? 'window' : 'own');
+    await expect
+      .poll(() => html.evaluate((el) => getComputedStyle(el).getPropertyValue('--console-bg').trim()), {
+        message: id,
+      })
+      .toBe(t.bg);
+  }
   await app.close();
 });
 
