@@ -473,6 +473,7 @@ for (const proof of [
       'letter-portal',
       'line-drawing',
       'whirlwind',
+      'universes',
     ]);
     expect(GL).toHaveLength(7);
     const data = info.outputPath('retained-user-data');

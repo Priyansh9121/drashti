@@ -51,15 +51,16 @@ describe('the reviewed R3 structures and owner-directed word timing preserve the
   });
   it('pins the approved source and retains all40 new IDs and the27 original slots', () => {
     expect(fixture.sourceSha256).toBe(TRANSITION_REWORK_SOURCE_SHA256);
-    expect(PHASE2_TRANSITIONS).toHaveLength(46);
-    expect(TRANSITION_KINDS).toHaveLength(73);
-    expect(new Set(TRANSITION_KINDS).size).toBe(73);
+    expect(PHASE2_TRANSITIONS).toHaveLength(47);
+    expect(TRANSITION_KINDS).toHaveLength(74);
+    expect(new Set(TRANSITION_KINDS).size).toBe(74);
     expect(TRANSITION_KINDS.slice(67)).toEqual([
       'gold-dust',
       'photo-tunnel',
       'letter-portal',
       'line-drawing',
       'whirlwind',
+      'universes',
       'curved-reveal',
     ]);
   });

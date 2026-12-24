@@ -42,11 +42,10 @@ export interface Place {
   go: number;
   at: number;
   roll: number;
-  sheets?: readonly Sheet[];
+  sheet?: Sheet;
 }
-/** A slide in a world, like a sheet: where it is, how far away (0: exactly the screen's size), how much it bends. */
+/** The slide that leaves, like a sheet: where it is, how far away (0: exactly the screen's size), how much it bends. */
 export interface Sheet {
-  slide: 'old' | 'new';
   x: number;
   y: number;
   away: number;
@@ -168,12 +167,12 @@ class Engine {
   private readonly gl: WebGL2RenderingContext;
   private readonly programs = new Map<Name, Program>();
   private readonly pictures = new Map<Picture, WebGLTexture>();
-  private readonly slides = new Map<'old' | 'new', WebGLTexture>();
   private readonly targets = new Map<string, Target>();
   private readonly deep: boolean;
   private landNet: Net | null = null;
   private slideNet: Net | null = null;
   private plain: WebGLVertexArrayObject | null = null;
+  private slide: WebGLTexture | null = null;
   lost = false;
 
   constructor() {
@@ -310,21 +309,26 @@ class Engine {
     return { array, many: order.length };
   }
 
-  /** The two slides of a Big moment, taken once before it begins. */
-  slide(which: 'old' | 'new', from: HTMLCanvasElement): void {
+  /** The slide that leaves in a Big moment, taken once before it does; none once it is over. */
+  take(slide: CanvasImageSource | null, w = 0, h = 0): void {
     const { gl } = this;
-    const texture = this.slides.get(which) ?? gl.createTexture();
-    this.slides.set(which, texture);
-    gl.bindTexture(gl.TEXTURE_2D, texture);
+    if (this.slide) gl.deleteTexture(this.slide);
+    this.slide = null;
+    const paper = slide && document.createElement('canvas').getContext('2d');
+    if (!paper) return;
+    // No larger than the worlds are drawn: it is seen from afar.
+    const small = Math.min(1, Math.sqrt(WORLD_PIXELS / (w * h)));
+    paper.canvas.width = Math.max(1, Math.round(w * small));
+    paper.canvas.height = Math.max(1, Math.round(h * small));
+    paper.drawImage(slide, 0, 0, paper.canvas.width, paper.canvas.height);
+    this.slide = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.slide);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, from);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, paper.canvas);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.generateMipmap(gl.TEXTURE_2D);
     this.smooth();
-  }
-  forgetSlides(): void {
-    for (const texture of this.slides.values()) this.gl.deleteTexture(texture);
-    this.slides.clear();
+    paper.canvas.width = paper.canvas.height = 0;
   }
 
   private target(w: number, h: number): Target {
@@ -457,7 +461,7 @@ class Engine {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (place.world === 'clouds') this.cards(place, aspect, h, false);
     }
-    for (const sheet of place.sheets ?? []) this.sheet(sheet, aspect);
+    if (place.sheet) this.sheet(place.sheet, aspect);
     gl.bindVertexArray(null);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, on.colour);
@@ -465,15 +469,14 @@ class Engine {
   }
 
   private sheet(sheet: Sheet, aspect: number): void {
-    const { gl, slideNet } = this;
-    const texture = this.slides.get(sheet.slide);
-    if (!texture || !slideNet || sheet.show <= 0) return;
+    const { gl, slideNet, slide } = this;
+    if (!slide || !slideNet || sheet.show <= 0) return;
     const p = this.use('sheet');
     gl.uniform1f(p.at('uAspect'), aspect);
     gl.uniform1f(p.at('uAway'), sheet.bend);
     gl.uniform4f(p.at('uPose'), sheet.x, sheet.y, sheet.away, sheet.lean);
     gl.uniform1f(p.at('uShow'), sheet.show);
-    this.give(p, 'uSlide', 0, texture);
+    this.give(p, 'uSlide', 0, slide);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
@@ -587,8 +590,6 @@ export function letGoUniverses(): void {
 export const drawUniverses = (w: number, h: number, view: View): HTMLCanvasElement | null =>
   engine?.draw(w, h, view) ? engine.canvas : null;
 
-/** The slides of a Big moment, for its sheets; none once it is over. */
-export function takeSlides(slides: { old: HTMLCanvasElement; new: HTMLCanvasElement } | null): void {
-  if (!slides) engine?.forgetSlides();
-  else for (const which of ['old', 'new'] as const) engine?.slide(which, slides[which]);
-}
+/** The slide that leaves in a Big moment, `w` x `h` large, for its sheet; null once it is over. */
+export const takeSlide = (slide: CanvasImageSource | null, w?: number, h?: number): void =>
+  engine?.take(slide, w, h);

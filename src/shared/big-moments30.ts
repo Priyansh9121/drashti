@@ -45,6 +45,15 @@ export const BIG_MOMENTS_30 = [
     durationMs: 2000,
     nativeEffect: 'whirlwind',
   },
+  {
+    kind: 'universes',
+    name: 'Through the universes',
+    family: 'Big moments',
+    tier: 'max',
+    calmSafe: true,
+    durationMs: 2800,
+    nativeEffect: 'universes',
+  },
 ] as const;
 export type BigMoment30 = (typeof BIG_MOMENTS_30)[number]['kind'];
 export const isBigMoment30 = (kind: string): kind is BigMoment30 =>
@@ -54,6 +63,11 @@ export const isBigMoment30 = (kind: string): kind is BigMoment30 =>
  * crack is not missed. Always, and by the clock: a key and its fill, or two halls, never play it out of step.
  */
 export const WHIRLWIND_WAITS31 = 0.1;
+/** The same of Through the universes, which is longer. */
+export const UNIVERSES_WAIT = 0.06;
+/** How long, as a share of it, a change shows the old slide whole while what it is drawn with is made ready. */
+export const bigMomentWait = (kind: string): number =>
+  kind === 'whirlwind' ? WHIRLWIND_WAITS31 : kind === 'universes' ? UNIVERSES_WAIT : 0;
 /** Existing forty presets retain their exact bound; the owner gave these longer reviewed changes. */
 export const phase2Maximum30 = (kind: string): number => (isBigMoment30(kind) ? 3000 : 1500);
 

@@ -375,7 +375,7 @@ describe('production native-part shader binding', () => {
   });
 });
 
-it.each(['gold-dust', 'photo-tunnel', 'letter-portal', 'line-drawing', 'whirlwind'] as const)(
+it.each(['gold-dust', 'photo-tunnel', 'letter-portal', 'line-drawing', 'whirlwind', 'universes'] as const)(
   'lets %s own captured content for its full clock, restoring DOM at settlement',
   async (shader) => {
     const x = fixture({ kind: shader, shader });
@@ -562,7 +562,7 @@ describe('a slide whose Timer ticks while a change runs', () => {
       for (const tick of ticks) tick([{ type: 'characterData' } as MutationRecord], {} as MutationObserver);
     };
   };
-  it.each(['gold-dust', 'photo-tunnel', 'letter-portal', 'line-drawing', 'whirlwind'] as const)(
+  it.each(['gold-dust', 'photo-tunnel', 'letter-portal', 'line-drawing', 'whirlwind', 'universes'] as const)(
     '%s flies on with the two pictures it took',
     async (shader) => {
       const tick = ticking(),
@@ -620,9 +620,12 @@ describe('a slide whose Timer ticks while a change runs', () => {
   });
 });
 
-describe('Whirlwind, its pictures not ready at once', () => {
+describe.each([
+  ['whirlwind', [0, 0.1, 0.2]],
+  ['universes', [0, 0.06, 0.12]],
+] as const)('%s, its pictures not ready at once', (kind, whole) => {
   it('leaves the old slide whole meanwhile, then fades: the next never ghosts in and goes back', () => {
-    const x = fixture({ kind: 'whirlwind', shader: 'whirlwind' });
+    const x = fixture({ kind, shader: kind });
     const [next, wordsIn] = x.incoming,
       [old, wordsOut] = x.outgoing;
     const binding = bindTransitionShader(x.options, () => new Promise<never>(() => undefined), x.factory);
@@ -635,13 +638,13 @@ describe('Whirlwind, its pictures not ready at once', () => {
           wordsOut: wordsOut ?? null,
           effects: x.options.host,
         },
-        'whirlwind',
+        kind,
         progress,
         size,
       );
       return [next, wordsIn, old, wordsOut].map((part) => Number(part?.style.opacity));
     };
-    for (const progress of [0, 0.1, 0.2]) expect(at(progress)).toEqual([0, 0, 1, 1]);
+    for (const progress of whole) expect(at(progress)).toEqual([0, 0, 1, 1]);
     const [half = 0] = at(0.6);
     expect(half).toBeCloseTo(0.5, 1);
     expect(at(1)).toEqual([1, 1, 0, 0]);

@@ -30,8 +30,9 @@ import { engineState, goLive, holdClock, makeSlides, setTransition } from './pla
  *   - Any ninth: at most 3 flashes in any second, WCAG's own limit. A flash is there and back: two swings.
  *   - Saturated red (red to black shows it most): the same, by the design lab's rule or W3C's own, whichever counts more.
  *
- * The suite runs Whirlwind, the boldest, on the pairs and lengths that failed, and Through a letter, whose black letters
- * go past as tall as the hall (3.5 flashes a second on a portrait screen). UI29_FLASH_IDS=<kinds> (as
+ * The suite runs Whirlwind, the boldest, on the pairs and lengths that failed, Through the universes, where whole worlds
+ * go by, at its longest in each shape and at its shortest with two of them, and Through a letter, whose black letters go
+ * past as tall as the hall (3.5 flashes a second on a portrait screen). UI29_FLASH_IDS=<kinds> (as
  * flash-pixels) judges those kinds, on every pair, shape and length: 14 to 40 minutes a kind.
  * FLASH_NINTHS_ONLY='white to white, 16:9, 1200 ms;red to red, 16:9' judges those alone. FLASH_NINTHS_OUT=<folder>
  * keeps nine pictures of each 1200 ms change, how its worst ninth went, and the table.
@@ -43,7 +44,7 @@ const KINDS: readonly TransitionKind[] = FULL
       TRANSITION_KINDS.filter((k) => k !== 'cut'),
       (k) => k,
     )
-  : ['whirlwind', 'letter-portal'];
+  : ['whirlwind', 'universes', 'letter-portal'];
 const OUT = process.env['FLASH_NINTHS_OUT'];
 const ONLY = process.env['FLASH_NINTHS_ONLY']?.split(';');
 
@@ -75,9 +76,12 @@ const LENGTHS = [
 const inSuite = (kind: TransitionKind, shape: string, pair: string, ms: number): boolean =>
   kind === 'letter-portal'
     ? ms === 600 && (pair === 'white to white' || (pair === 'black to white' && shape === 'portrait'))
-    : (pair === 'white to white' && (ms === 1200 || (shape === '16:9' && ms === 2000))) ||
-      (shape === '16:9' && ms === 1200 && (pair === 'photo to photo' || pair === 'red to red')) ||
-      (shape !== '4:3' && ms === 1200 && pair === 'red to black');
+    : kind === 'universes'
+      ? (ms === 3000 && (pair === 'photo to photo' || (pair === 'red to red' && shape === '16:9'))) ||
+        (ms === 1200 && pair === 'white to white' && shape !== '4:3')
+      : (pair === 'white to white' && (ms === 1200 || (shape === '16:9' && ms === 2000))) ||
+        (shape === '16:9' && ms === 1200 && (pair === 'photo to photo' || pair === 'red to red')) ||
+        (shape !== '4:3' && ms === 1200 && pair === 'red to black');
 
 /** A picture with a photo's lights and darks: a pale sky, dark hills, a bed of small bright flowers. Drawn here. */
 async function drawPlace(page: Page, file: string, evening: boolean): Promise<string> {

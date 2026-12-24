@@ -378,7 +378,9 @@ void main() {
 export const SHEET_INK = `#version 300 es
 precision highp float; uniform sampler2D uSlide; uniform float uShow; in vec2 vAt; in float vLight; out vec4 oInk;
 vec3 lit(vec3 c) { return c * c * (c * .305 + .682) + c * .0125; }
-void main() { vec4 c = texture(uSlide, vAt); oInk = vec4(lit(c.rgb) * clamp(vLight, .5, 1.45), 1.) * uShow; }`;
+/** The light that the last pass (its film) makes this colour of again: a slide keeps its colours as it goes and comes. */
+vec3 unfilm(vec3 y) { y = min(y, .96); vec3 a = 2.51 - 2.43 * y, b = .59 * y - .03; return (b + sqrt(b * b + .56 * a * y)) / (2. * a) / .92; }
+void main() { vec4 c = texture(uSlide, vAt); oInk = vec4(unfilm(lit(c.rgb)) * clamp(vLight, .5, 1.45) * c.a, c.a) * uShow; }`;
 
 /**
  * The last pass: the world before and the world after, with the skin of light between them that gives, stretches and
@@ -428,18 +430,18 @@ vec3 sharp(vec2 p) {
   return c;
 }
 /** The skin itself: silk threads that run to where it is touched, hairs of light along its edge. */
-vec3 skin(vec2 p) {
+vec3 skin(vec2 p) { float quiet = min(uCalm, 1.);
   vec2 w = p - uPush * .16; float r = length(w), a = atan(w.y, w.x); vec3 ice = vec3(.55, .85, 1.35), gold = vec3(1.45, .86, .40);
   vec3 ink = mix(ice, gold, smoothstep(-.6, .8, dot(gWay, normalize(uPush + 1e-4))));
   float threads = pow(soft(gWay * 22. + r + 40.), 3.) + .6 * pow(soft(gWay * 61. + r * 2. + 90.), 4.);
   threads *= .35 + .9 * soft(gWay * 2.6 + r * 1.7 + 20.);
-  vec3 c = ink * threads * uThrow.x * (1. - .80 * uCalm) * (.50 * exp(-r * 2.) + .14 * exp(-r * .8)) * smoothstep(.02, .22, r);
-  c += ink * .07 * uThrow.x * (1. - .9 * uCalm) * pow(.5 + .5 * sin(gTorn * 34. - uThrow.x * 9.), 6.) * exp(-r * 1.8);
+  vec3 c = ink * threads * uThrow.x * (1. - .80 * quiet) * (.50 * exp(-r * 2.) + .14 * exp(-r * .8)) * smoothstep(.02, .22, r);
+  c += ink * .07 * uThrow.x * (1. - .9 * quiet) * pow(.5 + .5 * sin(gTorn * 34. - uThrow.x * 9.), 6.) * exp(-r * 1.8);
   if (uThrow.y > 0.) {
     float d = abs(gOut), fibre = .35 + .65 * soft(gWay * 24. + uThrow.y * 2. + 60.);
-    float edge = exp(-d * d / (uPixel * uPixel * 5.)) * 1.5 + .55 * exp(-d * 60.) + .16 * exp(-d * 13.);
+    float edge = exp(-d * d / (uPixel * uPixel * 5.)) * 1.5 + (.55 * exp(-d * 60.) + .16 * exp(-d * 13.)) * (1. - clamp(uCalm - 1., 0., 1.));
     float hairs = 0.; for (int i = 1; i < 4; i++) { float o = .030 * float(i) * (1. + .6 * sin(a * (2. + float(i)) + uThrow.y * 4. + float(i))); float t = (gOut - o) / (uPixel * 1.6 + .0012); hairs += exp(-t * t) * soft(gWay * 12. + float(i) * 37.); }
-    c += ink * (edge * fibre + hairs * .55) * uThrow.z * (1. - .4 * uCalm);
+    c += ink * (edge * fibre + hairs * .55) * uThrow.z * (1. - .4 * quiet) * (1. - .3 * clamp(uCalm - 1., 0., 1.));
   }
   return c;
 }
@@ -449,14 +451,16 @@ void main() {
   // An eye that is thrown about closes a little: what is bright over a whole part of the picture is held back there, so
   // that no part of it flashes as the worlds go by.
   if (uCalm > 0.) {
-    float much = uCalm * dot(soften(7.4), vec3(.3, .6, .1)); c /= 1. + 6.5 * much;
+    // Held more than whole (a Big moment, a world every half second), the dark is lifted too: all are about as bright.
+    float lift = 1. + 1.2 * max(uCalm - 1., 0.), much = lift * uCalm * dot(soften(7.4), vec3(.3, .6, .1)); c *= lift / (1. + 6.5 * much);
     // Light held back is deeper in colour, not greyer.
     c = max(mix(vec3(dot(c, vec3(.3, .6, .1))), c, 1. + .45 * min(much * 2.5, 1.)), 0.);
   }
   if (uThrow.x + uThrow.y > 0.) {
     // A sheet that bulges towards us: bright on the side to the light, shaded on the other, with folds that run to its middle.
+    float quiet = min(uCalm, 1.);
     vec2 w = p - uPush * .16; float r = length(w), rise = uThrow.x * exp(-r * r * 5.) * r * 5.; vec2 n = -w / max(r, 1e-3) * rise + (soft(w / max(r, 1e-3) * 15. + 70.) - .5) * uThrow.x * vec2(-w.y, w.x) * 2.2 * exp(-r * 1.6);
-    float side = dot(n, normalize(vec2(-.6, .8))); c *= clamp(1. - side * .55, .45, 1.5 - .3 * uCalm); c += vec3(.75, .95, 1.25) * pow(clamp(-side * .8, 0., 1.), 3.) * .30 * uThrow.x * (1. - .6 * uCalm);
+    float side = dot(n, normalize(vec2(-.6, .8))); c *= clamp(1. - side * .55, .45, 1.5 - .3 * quiet); c += vec3(.75, .95, 1.25) * pow(clamp(-side * .8, 0., 1.), 3.) * .30 * uThrow.x * (1. - .6 * quiet);
     c += skin(p);
   }
   float rim = length(p / vec2(max(uAspect, 1.), 1.)); c *= 1. - .62 * smoothstep(.30, .82, rim);

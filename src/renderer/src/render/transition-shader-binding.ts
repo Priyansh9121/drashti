@@ -1,5 +1,5 @@
 import { nativeTextureSize30 } from './native-texture-size30';
-import { isBigMoment30, WHIRLWIND_WAITS31 } from '../../../shared/big-moments30';
+import { bigMomentWait, isBigMoment30, WHIRLWIND_WAITS31 } from '../../../shared/big-moments30';
 import { bigMoments } from './big-moments-load';
 import type { Size } from '../../../shared/scaling';
 import type {
@@ -43,6 +43,7 @@ export interface TransitionShaderBinding {
     progress: number,
     wordProgress: number,
     size: Size,
+    durationMs?: number,
   ): 'painted' | 'pending' | 'inactive' | 'fallback' | 'settled';
   dispose(): void;
 }
@@ -68,6 +69,9 @@ export function bindTransitionShader(
     spent = false,
     asked = false,
     late = false;
+  // Through the universes is drawn with worlds that are made beside its code: ahead, where Next comes with it.
+  let made = factory !== undefined || options.shader !== 'universes';
+  let letGo: (() => void) | null = null;
   let controller: AbortController | null = null;
   let generation = 0;
   let pending = false;
@@ -86,19 +90,15 @@ export function bindTransitionShader(
     outgoingBackground: HTMLCanvasElement | undefined;
   } | null = null;
   let session: OutputEffectSession | null = null;
-  let last: { progress: number; wordProgress: number; size: Size } | null = null;
+  let last: { progress: number; wordProgress: number; size: Size; durationMs?: number } | null = null;
+  let first: number | null = null;
   const roots = () => [...options.incoming(), ...options.outgoing()];
+  /** Draws the last supplied clock value once more. */
+  const again = () => {
+    if (last) binding.paint(last.progress, last.wordProgress, last.size, last.durationMs);
+  };
   const restore = () => {
     options.canvas.style.display = 'none';
-    if (
-      nativeMoment &&
-      options.shader !== 'gold-dust' &&
-      options.shader !== 'letter-portal' &&
-      options.shader !== 'photo-tunnel' &&
-      options.shader !== 'line-drawing' &&
-      options.shader !== 'whirlwind'
-    )
-      return;
     const p = Math.min(1, Math.max(0, last?.progress ?? 0));
     const alpha = (last?.wordProgress ?? 0) >= 1 ? 1 : p * p * (3 - 2 * p);
     for (const root of options.incoming()) root.style.opacity = String(alpha);
@@ -192,7 +192,7 @@ export function bindTransitionShader(
           outgoingBackground,
         };
         // Decode completion may draw the last supplied clock value; it never invents a time or schedules a loop.
-        if (last) binding.paint(last.progress, last.wordProgress, last.size);
+        again();
       },
       () => {
         if (!signal.aborted && requested === generation) failure('capture');
@@ -202,8 +202,9 @@ export function bindTransitionShader(
   const unwatch = watchNativeParts(options.host, roots(), invalidate);
   doc.addEventListener('visibilitychange', visibility);
   const binding: TransitionShaderBinding = {
-    paint(progress, wordProgress, size) {
-      last = { progress, wordProgress, size };
+    paint(progress, wordProgress, size, durationMs) {
+      last = { progress, wordProgress, size, ...(durationMs === undefined ? {} : { durationMs }) };
+      first ??= progress;
       if (disposed || !visible()) return 'inactive';
       if (failed) return 'fallback';
       if ((nativeMoment ? progress : wordProgress) >= 1) {
@@ -239,7 +240,7 @@ export function bindTransitionShader(
         (isBigMoment30(options.shader)
           ? bigMoments.now()?.BIG_MOMENT_BACKENDS[options.shader]
           : threeBackendsNow()?.createOutputEffectBackend);
-      if (!make || late) return 'pending';
+      if (!make || !made || late) return 'pending';
       session ??= createOutputEffectSession(
         {
           ...options,
@@ -276,6 +277,7 @@ export function bindTransitionShader(
       if (
         !session.draw(options.shader, {
           progress: nativeMoment ? progress : wordProgress,
+          ...(durationMs === undefined ? {} : { durationMs }),
           ...(nativeMoment ? { reuseSnapshot } : {}),
           size: nativeMoment ? images.pixels : size,
           outgoing: images.outgoing,
@@ -290,15 +292,7 @@ export function bindTransitionShader(
       }
       nativePaintKey = nativeKey;
       options.canvas.style.display = '';
-      if (
-        !nativeMoment ||
-        options.shader === 'gold-dust' ||
-        options.shader === 'letter-portal' ||
-        options.shader === 'photo-tunnel' ||
-        options.shader === 'line-drawing' ||
-        options.shader === 'whirlwind'
-      )
-        for (const root of roots()) root.style.opacity = '0';
+      for (const root of roots()) root.style.opacity = '0';
       return 'painted';
     },
     dispose() {
@@ -306,6 +300,7 @@ export function bindTransitionShader(
       disposed = true;
       stopCapture();
       release();
+      letGo?.();
       unwatch();
       doc.removeEventListener('visibilitychange', visibility);
       options.canvas.removeEventListener('contextrestored', restored);
@@ -314,18 +309,36 @@ export function bindTransitionShader(
   };
   const restored = () => {
     nativePaintKey = null;
-    if (last) binding.paint(last.progress, last.wordProgress, last.size);
+    again();
   };
   if (nativeMoment) options.canvas.addEventListener('contextrestored', restored);
   bindings.set(options.host, binding);
   // Its load ending may draw the last supplied clock value, as a capture's does.
   const drawLast = () => {
-    if (last && images) binding.paint(last.progress, last.wordProgress, last.size);
+    if (images) again();
   };
   if (factory) return binding;
   if (!nativeMoment) {
     if (!threeBackendsNow()) loadThreeBackends().then(drawLast, () => failure());
-  } else if (!bigMoments.now())
+  } else if (!made)
+    bigMoments.load().then(
+      async ({ holdUniverses, letGoUniverses }) => {
+        if (disposed) return;
+        letGo = letGoUniverses;
+        const here = await holdUniverses();
+        if (disposed) return;
+        if (!here) {
+          failure();
+          return;
+        }
+        made = true;
+        // Once the slide is fading in, it is left to that fade, as below. A clock that stands (the warm-up's) is not late.
+        late = (last?.progress ?? 0) > 2 * bigMomentWait('universes') && last?.progress !== first;
+        drawLast();
+      },
+      () => undefined,
+    );
+  else if (!bigMoments.now())
     // A Big moment's that comes once the slide is fading in, or not at all (a node or a phone on the mandir's Wi-Fi),
     // leaves it to that fade: going back to the old slide would be seen. The next asks for it again.
     bigMoments.load().then(
@@ -342,6 +355,7 @@ export function paintBoundTransitionShader(
   progress: number,
   wordProgress: number,
   size: Size,
+  durationMs?: number,
 ): ReturnType<TransitionShaderBinding['paint']> {
-  return bindings.get(host)?.paint(progress, wordProgress, size) ?? 'inactive';
+  return bindings.get(host)?.paint(progress, wordProgress, size, durationMs) ?? 'inactive';
 }

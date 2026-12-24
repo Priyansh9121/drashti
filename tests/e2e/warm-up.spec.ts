@@ -437,7 +437,7 @@ const FADE_500 = 'the 500 ms Fade';
  * (alpha.31, HELD_FADES31, chosen-plays31.test.ts; the ones that play there as on Bold are warmed once, on Bold); so is
  * a WebGL or 3D one where its page draws without the GPU (`gpu`); a refrain is held only where both kirtan slides share
  * one, else it is a Focus pull (catalogue-motion.test.ts). Every other kind is drawn as itself, for the length it is
- * asked. The five native moments use Fade without a chip; a capable hall must paint each one before its first show.
+ * asked. The six native moments use Fade without a chip; a capable hall must paint each one before its first show.
  */
 function drawnAs(
   kind: TransitionKind,
@@ -456,7 +456,14 @@ function drawnAs(
 
 async function expectNativeWarmPaint(page: Page, scope: string, what: string): Promise<void> {
   const native = PHASE2_TRANSITIONS.filter((item) => 'nativeEffect' in item).map((item) => item.kind);
-  expect(native).toEqual(['gold-dust', 'photo-tunnel', 'letter-portal', 'line-drawing', 'whirlwind']);
+  expect(native).toEqual([
+    'gold-dust',
+    'photo-tunnel',
+    'letter-portal',
+    'line-drawing',
+    'whirlwind',
+    'universes',
+  ]);
   // Before the first show, each native effect must actually paint part-way, not merely advertise its kind.
   await expect
     .poll(
@@ -490,7 +497,7 @@ async function expectNativeWarmPaint(page: Page, scope: string, what: string): P
           },
           { scope, native, movements: [...MOVEMENTS] },
         ),
-      { message: `${what}: all five native effects painted before first show` },
+      { message: `${what}: all six native effects painted before first show` },
     )
     .toEqual(Array.from({ length: native.length * MOVEMENTS.length }, () => true));
 }

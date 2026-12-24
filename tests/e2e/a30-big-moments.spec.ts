@@ -1,5 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
 import { BIG_MOMENTS_30 } from '../../src/shared/big-moments30';
 import {
   launchApp,
@@ -13,10 +14,18 @@ import {
   importAndGetIds,
   type PageGlobals,
 } from './helpers';
-import { makeSlides, goLive, engineState, holdClock, setTransition } from './placeholder-slides';
+import {
+  drawPicture,
+  engineState,
+  goLive,
+  halves,
+  holdClock,
+  makeSlides,
+  setTransition,
+} from './placeholder-slides';
 import { recordMomentHall, timeMomentHall } from './big-moment-recording';
 import { makeTestVideo } from './test-media';
-import { writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { pressDuringMoment } from './big-moment-controls';
 import { streamWatched } from './hall-looks';
 import { momentOccupancy } from './big-moment-occupancy';
@@ -114,7 +123,16 @@ for (const moment of moments)
             console.log('NATIVE_LOG', message.text());
         });
       await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('off'));
-      const [picture] = await importAndGetIds(win, [resolve('resources/opening/default.jpg')]);
+      // Drawn here for the one that throws the slide away into space: the bundled one is a portrait of a saint.
+      const file =
+        moment.kind === 'universes'
+          ? await drawPicture(
+              win,
+              join(mkdtempSync(join(tmpdir(), 'drashti-moment-')), 'Placeholder place.png'),
+              halves('200,120,40', '40,90,160'),
+            )
+          : resolve('resources/opening/default.jpg');
+      const [picture] = await importAndGetIds(win, [file]);
       if (!picture) throw new Error('Bundled picture not imported');
       const id = await makeSlides(
         win,
