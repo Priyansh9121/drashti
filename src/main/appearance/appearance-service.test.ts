@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest';
 import { APPEARANCE_FILE, isNewInstall } from './appearance-file';
 import { APPROVED_APPEARANCES_30 } from '../../shared/appearance/approved-appearance30';
 import { hexToOklch } from '../../shared/appearance/oklch';
-import { switchesFor } from '../../shared/appearance/switches';
 import { type ComputerTheme, createConsoleAppearanceService } from './appearance-service';
 
 /*
@@ -385,14 +384,20 @@ describe('AppearanceService', () => {
     service.start(new Computer(true));
     const { win, sent } = aWindow();
     service.track(win as never);
-    const own = () => switchesFor(service.shown());
-    expect(service.now().switches).toBe(own());
+    // This computer's colour is one of glass, and so are the first of the list: the later ones are of metal.
+    expect(service.now()).toMatchObject({ switches: 'glass', vars: { '--console-mat': 'glass' } });
     // Another thing kept says nothing of them: nobody has chosen.
     service.setMoving(false);
     expect(kept(dir)).not.toHaveProperty('switches');
-    for (const colour of APPROVED_APPEARANCES_30.slice(0, 3)) {
-      service.choose(colour.id);
-      expect(service.now().switches).toBe(switchesFor(colour));
+    for (const [id, own] of [
+      ['s82', 'glass'],
+      ['s100', 'glass'],
+      ['s76', 'plain'],
+      ['s75', 'plain'],
+      ['s02', 'plain'],
+    ] as const) {
+      expect(service.choose(id)).toBe(true);
+      expect(service.now().switches, id).toBe(own);
     }
     expect(service.setSwitches('tide')).toBe(true);
     expect(service.now().switches).toBe('tide');

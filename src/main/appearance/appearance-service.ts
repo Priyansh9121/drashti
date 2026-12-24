@@ -23,7 +23,7 @@ import {
   type OwnAppearance,
 } from '../../shared/appearance/derive';
 import { isSlow } from '../../shared/appearance/moving';
-import { isSwitchStyle, switchesFor, type SwitchStyle } from '../../shared/appearance/switches';
+import { isSwitchStyle, switchStyleFor, type SwitchStyle } from '../../shared/appearance/switches';
 import { appearanceVars } from '../../shared/appearance/vars';
 import { IPC } from '../../shared/ipc';
 import { cleanRenameName } from '../../shared/rename-name';
@@ -295,7 +295,10 @@ export class AppearanceService {
 
   /** How the on/off switches are drawn: the one chosen, or until then the shown colour's own. */
   private switches(): SwitchStyle {
-    return this.settings.switches ?? switchesFor(this.shown());
+    const shown = this.shown().id;
+    return (
+      this.settings.switches ?? switchStyleFor(APPROVED_COLOURS_30.find((entry) => entry.id === shown)?.t)
+    );
   }
 
   /** Choose how the on/off switches are drawn (alpha.31), in every one of Drashti's own windows at once. */

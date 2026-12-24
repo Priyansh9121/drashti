@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { APPROVED_APPEARANCES_30 } from './approved-appearance30';
+import { APPROVED_COLOURS_30 } from './approved-look30';
 import {
   CHILDREN_SWITCHES,
-  GLASS_FAMILY,
   isSwitchStyle,
   SWITCH_NAMES,
   SWITCH_STYLES,
-  switchesFor,
+  switchStyleFor,
   switchStyleOf,
 } from './switches';
 
@@ -31,13 +30,14 @@ describe('the switches', () => {
       expect(switchStyleOf(other)).toBe('plain');
   });
 
-  it('are Glass only in the colours made of glass; every other colour, and one’s own, keeps Plain', () => {
-    expect(switchesFor({ family: GLASS_FAMILY })).toBe('glass');
-    expect(switchesFor({})).toBe('plain');
-    for (const colour of APPROVED_APPEARANCES_30)
-      expect(switchesFor(colour), colour.name).toBe(colour.family === GLASS_FAMILY ? 'glass' : 'plain');
-    expect(APPROVED_APPEARANCES_30.filter((c) => switchesFor(c) === 'plain').length).toBeGreaterThanOrEqual(
-      55,
-    );
+  it('are Glass in every colour made of glass, whatever its group; every other colour, and one’s own, keeps Plain', () => {
+    expect(switchStyleFor(undefined)).toBe('plain');
+    expect(switchStyleFor({})).toBe('plain');
+    const groups = (style: string) =>
+      APPROVED_COLOURS_30.filter(({ t }) => switchStyleFor(t) === style).map(({ group }) => group);
+    expect(new Set(groups('glass'))).toEqual(new Set(['Day and night', 'Made for a purpose']));
+    expect(groups('plain').filter((group) => groups('glass').includes(group))).toEqual([]);
+    // The 55 colours there were before the new ones.
+    expect(groups('plain')).toHaveLength(55);
   });
 });

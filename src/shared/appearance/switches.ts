@@ -51,9 +51,9 @@ export const isSwitchStyle = (value: unknown): value is SwitchStyle =>
 /** What is kept or said, read: one this Drashti does not know is Plain. */
 export const switchStyleOf = (value: unknown): SwitchStyle => (isSwitchStyle(value) ? value : 'plain');
 
-/** The colours made of glass and paper, whose switches are glass until another is chosen. */
-export const GLASS_FAMILY = 'Day and night';
-
-/** The switches of a colour while none is chosen: nothing changes for anybody unasked. */
-export const switchesFor = (appearance: { readonly family?: string }): SwitchStyle =>
-  appearance.family === GLASS_FAMILY ? 'glass' : 'plain';
+/**
+ * The switches of a colour, by its paints (approved-colours30.json), while none is chosen: Glass where it is made of glass
+ * (`mat`), and Plain in every other and in one's own. Nothing changes for anybody unasked.
+ */
+export const switchStyleFor = (paints: object | undefined): SwitchStyle =>
+  paints !== undefined && 'mat' in paints && paints.mat === 'glass' ? 'glass' : 'plain';
