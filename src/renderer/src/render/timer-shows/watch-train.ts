@@ -1,5 +1,5 @@
 import type { ShowFrame } from './frame';
-import { smooth, unit } from './kit';
+import { settle, smooth, unit } from './kit';
 
 /*
  * The movement of Grand watch (alpha.31): its wheels, where they stand so that their teeth mesh, and the one beat that
@@ -75,5 +75,6 @@ export function shown(f: ShowFrame): number {
     return n === 10 || !Number.isFinite(f.since) ? n : n + 1 - jump(n - left);
   }
   const tick = Math.ceil(left * BEAT);
-  return (tick - smooth(unit((tick - left * BEAT) / 0.5))) / BEAT;
+  // Let go at once, and then it settles: from a slow start it would come late.
+  return (tick - settle(unit((tick - left * BEAT) / 0.5))) / BEAT;
 }

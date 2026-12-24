@@ -421,7 +421,7 @@ const well = (wide: number, high: number): HTMLCanvasElement =>
     black.addColorStop(1, '#121829');
     ctx.fillStyle = black;
     ctx.beginPath();
-    ctx.roundRect(e, e, w - 2 * e, h - 2 * e, round - e);
+    ctx.roundRect(e, e, w - 2 * e, h - 2 * e, Math.max(0, round - e));
     ctx.fill();
   });
 

@@ -54,7 +54,7 @@ const REACH = { x: 2.62, y: 1.72 };
 /** Champagne, warm where the horizon lights it from under. */
 const CHAMPAGNE: Metal = ['#fffdf4', '#f7e5bd', '#fff5da', '#dcb167', '#8d5f22'];
 /** The time on the risen gold. */
-const DARK: Metal = ['#4a2607', '#301804', '#3d2008', '#200f03', '#0d0602'];
+const DARK: Metal = ['#381c05', '#2a1503', '#331905', '#200f03', '#0d0602'];
 /** The risen gold, from its middle to its rim. */
 export const GOLD = [
   [0, '#fff4d0'],
@@ -517,7 +517,7 @@ function numerals(
 /** The metal of the time on the gold: dark, and in the operator's own colour if there is one. */
 export function darkFor(f: Pick<ShowFrame, 'color' | 'warn'>): Metal {
   const c = f.warn ?? f.color;
-  return c === null ? DARK : [tone(c, -0.84), tone(c, -0.89), tone(c, -0.86), tone(c, -0.92), tone(c, -0.96)];
+  return c === null ? DARK : [tone(c, -0.87), tone(c, -0.9), tone(c, -0.88), tone(c, -0.92), tone(c, -0.96)];
 }
 
 /** The dawn in the glass: it comes up from its foot as the ring closes, and stays under the foot of the time. */
