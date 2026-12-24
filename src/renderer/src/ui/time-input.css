@@ -50,7 +50,7 @@
 }
 [data-time-drum] {
   position: relative;
-  width: 32px;
+  width: 30px;
   font-size: 1rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -61,11 +61,14 @@
   letter-spacing: 0.02em;
   cursor: pointer;
 }
-/* The colon stands on the glass between the two, and turns with neither. */
+/* The colon stands on the glass between the two, clear of the ring round either, and turns with neither. */
+[data-time-drum='minute'] {
+  margin-inline-start: 6px;
+}
 [data-time-drum='minute']::before {
   content: ':';
   position: absolute;
-  inset: 0 auto 0 -4px;
+  inset: 0 auto 0 -7px;
   width: 8px;
   display: grid;
   place-items: center;
