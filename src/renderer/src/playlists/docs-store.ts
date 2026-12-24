@@ -26,6 +26,13 @@ export const useDocs = create<DocsView>(() => ({ docs: {}, coming: new Set() }))
 
 /** Ids asked for and not answered yet: never asked twice at once. */
 const asking = new Set<string>();
+/**
+ * How many of them the main process is asked for at a time; the rest wait here. It answers in turn: asked for a hundred
+ * (2 ms each on a new Mac, more on an old one), it heard a press of Next only after them all (alpha.31).
+ */
+const AT_ONCE = 6;
+let asked = 0;
+const toAsk: (() => void)[] = [];
 let watching = false;
 
 /**
@@ -105,6 +112,8 @@ function show(): void {
 async function read(id: string): Promise<void> {
   if (asking.has(id)) return;
   asking.add(id);
+  if (asked < AT_ONCE) asked += 1;
+  else await new Promise<void>((go) => toAsk.push(go));
   let doc: PresentationDoc | null;
   try {
     doc = await window.drashti.library.getPresentation(id);
@@ -112,6 +121,9 @@ async function read(id: string): Promise<void> {
     doc = null;
   } finally {
     asking.delete(id);
+    const next = toAsk.shift();
+    if (next) next();
+    else asked -= 1;
   }
   arrived.set(id, doc);
   const enough = Math.max(SLIDES_AT_ONCE, slidesIn(Object.values(useDocs.getState().docs)));
