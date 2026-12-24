@@ -202,12 +202,16 @@ export class VideoAnalysisService {
     }
     if (!entry) {
       if (this.entries.size >= 200) {
-        const removable = [...this.entries].find(
-          ([, value]) => value.state === 'ready' || value.state === 'failed',
-        );
+        const all = [...this.entries];
+        // For a video also a song that still waits, never one being read: it is asked for again when it plays.
+        const removable =
+          all.find(([, value]) => value.state === 'ready' || value.state === 'failed') ??
+          (sound ? undefined : all.find(([, value]) => value.sound && value.state === 'waiting'));
         if (removable) {
-          this.entries.delete(removable[0]);
-          this.requested.delete(removable[0]);
+          const [old, { job }] = removable;
+          this.entries.delete(old);
+          this.requested.delete(old);
+          if (job) this.deps.conversions.cancelFile(job);
         } else
           return {
             ok: false,

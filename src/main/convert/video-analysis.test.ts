@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -6,8 +7,9 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { MediaRepo } from '../db/media';
 import { openDatabase, type Db } from '../db/database';
 import { sha256File } from '../import/media-store';
+import type { DetailsRow } from '../media/media-details';
 import { testFfmpeg } from '../testing/ffmpeg-here';
-import { ConvertService } from './convert-service';
+import { ConvertService, type CopyOptions, type FitResult } from './convert-service';
 import { VideoAnalysisService } from './video-analysis';
 
 const ffmpeg = testFfmpeg({ linux: true });
@@ -236,4 +238,56 @@ it('does not try a song that cannot be read again at every start', async () => {
   analysis = new VideoAnalysisService({ mediaDir: dir, conversions, row });
   analysis.resume();
   expect(queued).not.toHaveBeenCalled();
+}, 15_000);
+
+it('drops a song that still waits for a video’s request once two hundred stand there, never the one being read nor a video', async () => {
+  dir = mkdtempSync(join(tmpdir(), 'drashti-analysis-full-'));
+  const queued: { options: CopyOptions; end(result: FitResult): void }[] = [];
+  const stopped: string[] = [];
+  const service = () => {
+    const made = new VideoAnalysisService({
+      mediaDir: dir,
+      row: (id) =>
+        ({
+          kind: id.startsWith('song') ? 'audio' : 'video',
+          path: `${id}.m4a`,
+          sha256: createHash('sha256').update(id).digest('hex'),
+          deleted: false,
+          missing: false,
+          durationMs: 1000,
+        }) as unknown as DetailsRow,
+      conversions: {
+        saveCopy: (_source, _dest, _info, options) => {
+          const done = new Promise<FitResult>((end) => queued.push({ options, end }));
+          return { id: String(queued.length - 1), done };
+        },
+        cancelFile: (id) => {
+          stopped.push(id);
+          queued[Number(id)]?.end({ ok: false, message: 'Stopped.', stopped: true });
+          return true;
+        },
+      },
+    });
+    cleanup.push(() => made.close());
+    return made;
+  };
+  const songs = service();
+  for (let song = 0; song < 200; song++) expect(songs.get(`song ${String(song)}`).ok).toBe(true);
+  queued[0]?.options.progress?.(0);
+  expect(songs.get('video of today')).toMatchObject({ ok: true, analysis: { state: 'waiting' } });
+  // The one waiting longest, but not the one being read; it is not tried at the next start either.
+  expect(stopped).toEqual(['1']);
+  await vi.waitFor(() => {
+    const kept = readFileSync(join(dir, 'video-analysis', 'requests.json'), 'utf8');
+    expect(kept).toContain('"video of today"');
+    expect(kept).toContain('"song 0"');
+    expect(kept).not.toContain('"song 1"');
+  });
+  // It is asked for again when it plays: another waits for its place, none is dropped for a song.
+  expect(songs.get('song 1').ok).toBe(false);
+
+  const videos = service();
+  for (let video = 0; video < 200; video++) expect(videos.get(`video ${String(video)}`).ok).toBe(true);
+  expect(videos.get('video of today').ok).toBe(false);
+  expect(stopped).toEqual(['1']);
 }, 15_000);
