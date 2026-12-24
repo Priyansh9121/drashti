@@ -455,6 +455,34 @@ describe('the operator focus keeper', () => {
     expect(page.activeElement).toBe(main);
   });
 
+  it('a question that went with the old mode and is asked again in the new one gives the keyboard to the new middle', () => {
+    for (const [was, is] of [
+      [{}, { 'aria-label': 'Playlist' }],
+      [{ 'aria-label': 'Playlist' }, {}],
+    ] as Record<string, string>[][]) {
+      const mode = page.node('div');
+      const opener = page.node('button', {}, page.node('main', was, mode));
+      keeper.installFocusKeeper();
+      opener.focus();
+      const question = () => {
+        const dialog = page.node('div', { role: 'dialog', 'aria-modal': 'true' });
+        const before = keeper.focusOrigin(html(dialog));
+        page.node('button', {}, dialog).focus();
+        return { dialog, before };
+      };
+      question().dialog.remove();
+      mode.remove();
+      const middle = page.node('main', is);
+      const { dialog, before } = question();
+      page.settle();
+      dialog.remove();
+      if (before) keeper.giveFocusBack(before);
+      expect(page.activeElement).toBe(middle);
+      middle.remove();
+      page.settle();
+    }
+  });
+
   it('never recovers to the page behind an open modal', () => {
     const main = page.node('main');
     const opener = page.node('button', {}, main);

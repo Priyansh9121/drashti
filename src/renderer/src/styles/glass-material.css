@@ -338,6 +338,13 @@
       border-radius: 11px;
       box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--glass-line) 46%, transparent);
     }
+    /* So does a choice in a window of its own, and what is pointed at there is lighter, as in a list. */
+    & :is(label, [role='option']):hover {
+      --color-panel-3: var(--d-hover);
+    }
+    & :is(label, button, [role='option']).bg-panel-3:not([data-variant]) {
+      background-color: var(--console-selected);
+    }
     /* What comes next is as good as chosen, and wears the same. */
     & [data-testid='up-next']:not([data-nothing-next]) {
       background-color: var(--console-selected);
