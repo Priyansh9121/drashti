@@ -142,22 +142,23 @@ In the Appearance window, **Motion** is a choice of one: the arrows choose **Bol
 | Close a dialog, a menu or a tooltip                                     | **Esc**                                       |
 | Tabs, and choices of one: the next, the one before, the first, the last | **←**, **→**, **↑**, **↓**, **Home**, **End** |
 
-| What it does                                                                                    | Windows                                                             | Mac with Apple silicon                                      | Mac with Intel                                              |
-| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------- |
-| Move through the window, part by part, and back                                                 | **Tab**, **Shift+Tab**                                              | **Tab**, **⇧Tab**                                           | **Tab**, **⇧Tab**                                           |
-| Press the button or switch the keyboard is on                                                   | **Enter**                                                           | **↩**                                                       | **↩**                                                       |
-| In an open menu: up and down, the first, the last, and choose                                   | **↑**, **↓**, **Home**, **End**, **Enter**, **Space**               | **↑**, **↓**, **Home**, **End**, **↩**, **Space**           | **↑**, **↓**, **Home**, **End**, **↩**, **Space**           |
-| A divider between panels: move it (four times as far with Shift), to its ends, back to its size | **←**, **→**, **↑**, **↓**, **Shift**, **Home**, **End**, **Enter** | **←**, **→**, **↑**, **↓**, **⇧**, **Home**, **End**, **↩** | **←**, **→**, **↑**, **↓**, **⇧**, **Home**, **End**, **↩** |
+| What it does                                                                                                                  | Windows                                                             | Mac with Apple silicon                                              | Mac with Intel                                                      |
+| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Move through the window, part by part, and back                                                                               | **Tab**, **Shift+Tab**                                              | **Tab**, **⇧Tab**                                                   | **Tab**, **⇧Tab**                                                   |
+| Press the button or switch the keyboard is on                                                                                 | **Enter**                                                           | **↩**                                                               | **↩**                                                               |
+| In an open menu: up and down, the first, the last, and choose                                                                 | **↑**, **↓**, **Home**, **End**, **Enter**, **Space**               | **↑**, **↓**, **Home**, **End**, **↩**, **Space**                   | **↑**, **↓**, **Home**, **End**, **↩**, **Space**                   |
+| A divider between panels: move it (four times as far with Shift), to its ends, back to its size                               | **←**, **→**, **↑**, **↓**, **Shift**, **Home**, **End**, **Enter** | **←**, **→**, **↑**, **↓**, **⇧**, **Home**, **End**, **↩**         | **←**, **→**, **↑**, **↓**, **⇧**, **Home**, **End**, **↩**         |
+| New message, New timer, Picture in Picture, the Lower Thirds studio and the Access List: the show’s F-keys act on the screens | **F1** to **F3**, **F5**, **F6**, **F9**, **F12**                   | **F1** to **F3**, **F5**, **F6**, **F9**, **F12** (fn or Touch Bar) | **F1** to **F3**, **F5**, **F6**, **F9**, **F12** (fn or Touch Bar) |
 
 ### LIVE’s time bar, and the audio’s
 
-| What it does                     | Every computer             |
-| -------------------------------- | -------------------------- |
-| Back 5 seconds                   | **←**, **↓**               |
-| On 5 seconds                     | **→**, **↑**               |
-| Back or on 30 seconds            | **Page Down**, **Page Up** |
-| To the start or the end          | **Home**, **End**          |
-| Let go of a drag, moving nothing | **Esc**                    |
+| What it does                            | Every computer             |
+| --------------------------------------- | -------------------------- |
+| Back 5 seconds                          | **←**, **↓**               |
+| On 5 seconds                            | **→**, **↑**               |
+| Back or on 30 seconds, reached with Tab | **Page Down**, **Page Up** |
+| To the start or the end                 | **Home**, **End**          |
+| Let go of a drag, moving nothing        | **Esc**                    |
 
 | What it does                                | Windows              | Mac with Apple silicon | Mac with Intel |
 | ------------------------------------------- | -------------------- | ---------------------- | -------------- |
@@ -195,6 +196,7 @@ In the Appearance window, **Motion** is a choice of one: the arrows choose **Bol
 | Close the editor (it asks first when something is not saved)                                  | **Ctrl+W**                                        | **⌘W**                                                              | **⌘W**                                                              |
 | Move the chosen thing a pixel; with Shift, ten                                                | **←**, **→**, **↑**, **↓**, **Shift**             | **←**, **→**, **↑**, **↓**, **⇧**                                   | **←**, **→**, **↑**, **↓**, **⇧**                                   |
 | Choose the next thing, or the one before                                                      | **Tab**, **Shift+Tab**                            | **Tab**, **⇧Tab**                                                   | **Tab**, **⇧Tab**                                                   |
+| To the tools of the chosen thing                                                              | **Alt+F10**                                       | **⌥F10** (fn or Touch Bar)                                          | **⌥F10** (fn or Touch Bar)                                          |
 | Type in the chosen text box                                                                   | **Enter**                                         | **↩**                                                               | **↩**                                                               |
 | Choose everything                                                                             | **Ctrl+A**                                        | **⌘A**                                                              | **⌘A**                                                              |
 | Bold, italic, underline                                                                       | **Ctrl+B**, **Ctrl+I**, **Ctrl+U**                | **⌘B**, **⌘I**, **⌘U**                                              | **⌘B**, **⌘I**, **⌘U**                                              |

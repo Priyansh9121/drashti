@@ -37,7 +37,7 @@ import { FindPanel } from './FindPanel';
 import { Inspector } from './Inspector';
 import { MediaPicker, naturalSize } from './MediaPicker';
 import type { Point } from './geometry';
-import { addElement, changeSlide, findSlide, newMedia, setSoundCue } from './ops';
+import { addElement, changeSlide, findSlide, newMedia, setBackdrop, setSoundCue } from './ops';
 import { ArrangeGroup, DesignGroup, InsertGroup, MotionGroup, SlidesGroup } from './Ribbon';
 import { type Saving, saveSlides } from './save-slides';
 import { finishTextEditing, pauseTyping, redoAny, undoAny } from './TextBoxEditor';
@@ -91,6 +91,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
   const steps = useEditor((s) => s.past.length);
   const strip = useEditor((s) => s.strip);
   const nothingChosen = useEditor((s) => s.selection.length === 0);
+  const pdfTool = useEditor((s) => s.pdfTool !== null);
   const finding = useEditor((s) => s.finding);
   // A small window (a22-ribbonfold): the ribbon folds when it is short, a group's tab dropping it over the slide; the
   // Inspector folds when it is narrow, its button opening it over the slide. Either kept open by choice, for this
@@ -196,7 +197,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
     return false;
   };
   // The dropped ribbon reaches no lower than the window: it scrolls within it there. Measured again at every render
-  // (the top can gain a row while it is down: Save a PDF copy…, Adding the picture…; a22-review-ribbonfold S3) and
+  // (the top can gain a row while it is down: a notice; a22-review-ribbonfold S3) and
   // as the window changes size.
   useLayoutEffect(() => {
     const box = droppedBox.current;
@@ -264,7 +265,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
     load: (
       presentationId: string,
     ) => Promise<{ id: string; kind: 'image' | 'video' } | { message: string } | null>,
-    at?: Point,
+    place?: Point | 'behind',
   ) => {
     const before = useEditor.getState();
     if (
@@ -297,11 +298,19 @@ function Editor({ platform, name }: { platform: string; name: string }) {
         const now = useEditor.getState();
         const slide = now.doc ? findSlide(now.doc, target.slideId) : undefined;
         if (now.doc?.presentationId !== target.presentationId || !slide) return;
-        const element = newMedia({ ...media, ...(size ?? {}) }, slideCanvas(slide, now.doc), at);
-        commit(
-          addElement(now.doc, slide.id, element),
-          now.slideId === slide.id ? { select: [element.id] } : {},
-        );
+        if (place === 'behind') {
+          if (media.kind === 'video') {
+            tell('Only a picture goes behind the words here. For a video, press Picture or video.');
+            return;
+          }
+          commit(setBackdrop(now.doc, slide, { kind: 'picture', mediaId: media.id, fit: 'fill' }));
+        } else {
+          const element = newMedia({ ...media, ...(size ?? {}) }, slideCanvas(slide, now.doc), place);
+          commit(
+            addElement(now.doc, slide.id, element),
+            now.slideId === slide.id ? { select: [element.id] } : {},
+          );
+        }
         const queuedSave = pendingPick.current.save;
         if (queuedSave !== null) void saveSlides(queuedSave);
       } catch {
@@ -311,13 +320,13 @@ function Editor({ platform, name }: { platform: string; name: string }) {
       }
     })();
   };
-  const pictureFromComputer = (path: string | null, at?: Point) => {
+  const pictureFromComputer = (path: string | null, place?: Point | 'behind') => {
     if (atWork() || picking !== null) return;
     placeMedia(async (presentationId) => {
       const result = await window.drashti.slideEditor.addPicture(presentationId, path);
       if (!result.ok) return { message: result.message };
-      return result.mediaId ? { id: result.mediaId, kind: 'image' } : null;
-    }, at);
+      return result.mediaId ? { id: result.mediaId, kind: result.kind ?? 'image' } : null;
+    }, place);
   };
   const mac = platform === 'darwin';
   // Its buttons' keys, as this computer writes them, from the keys the window acts on (alpha.24, keyplat R5).
@@ -422,6 +431,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
     busy: pickingBusy,
     fromComputer: () => pictureFromComputer(null),
     fromLibrary: () => setPicking('picture'),
+    behind: () => pictureFromComputer(null, 'behind'),
   };
   return (
     <div
@@ -448,31 +458,27 @@ function Editor({ platform, name }: { platform: string; name: string }) {
         }}
       />
       {translating && (
-        <TranslationDialog readOnly={translationReadOnly} onClose={() => setTranslating(false)} />
-      )}
-      {pdf.pending === 'save-copy' && !pdf.rowShown && (
-        <p
-          className="border-b border-line px-3 py-1 text-xs text-muted"
-          role="status"
-          data-testid="pdf-pages-pending"
-        >
-          <Words31>Writing the PDF copy…</Words31>
-        </p>
-      )}
-      {pickingBusy && picking === null && (
-        <p className="border-b border-line px-3 py-1 text-xs text-muted" role="status">
-          <Words31>Adding the picture…</Words31>
-        </p>
+        <TranslationDialog
+          readOnly={translationReadOnly}
+          onClose={() => {
+            // The text made larger while it was open: its button is folded away, under its tab.
+            if (ribbonFolded && !dropped) keyboardTo.current = 'tab';
+            setTranslating(false);
+          }}
+        />
       )}
       {!more && doc && (
         <div
           data-testid="editor-quick"
           className="@container/editor-tools flex min-h-15 shrink-0 items-center overflow-x-auto border-b border-line bg-panel-2 px-3 py-1"
         >
-          {pdf.page && nothingChosen ? (
-            <PdfRow work={pdf} blocked={blocked} />
+          {pdf.page && (nothingChosen || pdfTool) ? (
+            <PdfRow work={pdf} blocked={blocked} all={false} />
           ) : (
-            <QuickTools pictures={pictures} />
+            <QuickTools
+              pictures={pictures}
+              savePdf={blocked || pdf.busy ? null : () => void pdf.saveCopy()}
+            />
           )}
         </div>
       )}
@@ -626,10 +632,17 @@ function Editor({ platform, name }: { platform: string; name: string }) {
             <div className="relative flex min-w-0 flex-1">
               <Canvas
                 platform={platform}
+                doing={
+                  pdf.pending === 'save-copy' && !pdf.rowShown
+                    ? 'Saving the PDF…'
+                    : pickingBusy && picking === null
+                      ? 'Bringing it in…'
+                      : null
+                }
                 onPictureDrop={(file, at) => {
                   const path = window.drashti.files.pathFor(file);
                   if (path) pictureFromComputer(path, at);
-                  else tell('Drop a picture file from this computer.');
+                  else tell('Drop a picture or video file from this computer.');
                 }}
               />
               {preparingSource && (

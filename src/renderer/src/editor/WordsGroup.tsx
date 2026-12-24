@@ -35,7 +35,7 @@ import { Cluster, Divider, GROUP_ROW, NumberTool } from './RibbonParts';
 import { SystemFontOptions } from './FontOptions';
 import type { TextPatch } from './ops';
 import { withSameAlpha } from './ops';
-import { useWords } from './use-words';
+import { USUAL_FONT, useWords } from './use-words';
 import { shownLineSpacing } from './line-spacing';
 
 /*
@@ -48,9 +48,6 @@ import { shownLineSpacing } from './line-spacing';
  * the presentation. Every change is one step for Undo; a number typed or a colour dragged is one step however long.
  * Gujarati and Devanagari words are drawn upright (Sessions 31–36): no italic and no letter spacing for them.
  */
-
-/** The Font's first choice: no font of the box's own, each language's. */
-const LANGUAGE_FONT = 'The language’s own';
 
 /** A bullet's and a number's name, as offered. */
 export const LIST_NAMES: Record<ListMark, string> = {
@@ -153,12 +150,11 @@ export function WordsGroup({
   return (
     <div className={GROUP_ROW} data-testid="words-group">
       <Cluster name="Font">
-        {/* Wider from xl (alpha.27, ui-editor12: "The language’s own", what it shows first, was cut at every size, at
-            1920 × 1080 too); below xl the group has no room to spare. Where its words are cut (below xl, or a long
-            font's name) the pointer over it shows them whole (alpha.27 A). */}
+        {/* Wider from xl (alpha.27, ui-editor12); below xl the group has no room to spare, and the pointer over it shows
+            a font's name whole (alpha.27 A). */}
         <Select
           aria-label="Font"
-          title={`Font: ${shown.font ?? LANGUAGE_FONT}`}
+          title={`Font: ${shown.font ?? USUAL_FONT}`}
           className="w-32 xl:w-46"
           data-testid="field-font"
           disabled={none}
@@ -167,7 +163,7 @@ export function WordsGroup({
             apply({ font: e.target.value === '' ? null : e.target.value });
           }}
         >
-          <option value="">{LANGUAGE_FONT}</option>
+          <option value="">{USUAL_FONT}</option>
           {!fontKnown && shown.font !== null && <option value={shown.font}>{shown.font}</option>}
           {LOWER_THIRD_FONTS.map((f) => (
             <option key={f} value={f}>

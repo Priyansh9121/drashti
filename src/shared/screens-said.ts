@@ -6,6 +6,18 @@ import type { ScreensSaid } from './screens';
  * cycle through engine/state and stage-layouts.ts, which reads screens.ts as it loads).
  */
 
+/**
+ * The lines said now, with the next one (null: the computer mirrors its screen no more). Mirroring's stays while it is
+ * so, beside the newest of the others: "No Stage screen", which answers a press, had taken its place (alpha.31). It is
+ * the last, nearest the messages: what the hall sees comes first (operator/notice-place.ts).
+ */
+export function saidWith(said: readonly ScreensSaid[], next: ScreensSaid | null): readonly ScreensSaid[] {
+  const mirroring = next === null || next.kind === 'mirroring';
+  const others = said.filter((s) => (s.kind === 'mirroring') !== mirroring);
+  if (!next) return others;
+  return mirroring ? [...others, next] : [next, ...others];
+}
+
 /** What each action button does, in words (its tooltip after its name, and its description). */
 const DOES = {
   'no-stage': 'opens Screens, to give a display the Stage job',

@@ -1,15 +1,17 @@
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import type { VideoEditSnapshot } from '../../shared/video-edit';
+import { videoEditNeedsCopy, type VideoEditSnapshot } from '../../shared/video-edit';
 import type { VideoEditsRepo } from '../db/video-edits';
 import type { SourceWrite } from '../documents/source-write';
-import type { ConvertService, CopyOptions } from './convert-service';
+import { log } from '../log';
+import type { ConvertService, CopyOptions, ReadWords } from './convert-service';
 import { editPlan, type EditPlan } from './edit-plan';
+import { keptParts } from './pieced-video';
 import { hasAlpha, type MediaInfo } from './plan';
 
 /** Shared worker hooks are supplied by x63's foundation; this service never starts a subprocess itself. */
 export type EditCopyOptions = CopyOptions & {
-  inspect(info: MediaInfo): undefined | string;
+  inspect(info: MediaInfo, read: ReadWords): undefined | string;
   validate(info: MediaInfo): undefined | string;
   strictPriority: true;
   preparePublish(temporary: string, signal: AbortSignal): Promise<void>;
@@ -32,6 +34,8 @@ export interface EditServiceDeps {
   changed(edit: VideoEditSnapshot): void;
   write: SourceWrite;
 }
+
+type Pending = ReturnType<VideoEditsRepo['waiting']>[number];
 
 /** Desired recipes persist in SQLite. Interrupted work is rediscovered after restart, with no unedited fallback. */
 export class EditService {
@@ -63,6 +67,22 @@ export class EditService {
     if (!this.deps.idle()) return;
     const pending = this.deps.repo.waiting()[0];
     if (!pending || this.failing.has(`${pending.mediaId}/${String(pending.revision)}`)) return;
+    try {
+      this.prepare(pending);
+    } catch (error) {
+      this.broke(pending, error);
+    }
+  }
+  /** Whatever breaks on its way ends that edited copy, in plain words and in the log: the next one goes on. */
+  private broke({ mediaId, revision }: Pending, error: unknown): void {
+    log.warn('An edited video could not be prepared', error);
+    this.fail(
+      mediaId,
+      revision,
+      'The edited video could not be prepared. Check its file and free space, then Save again.',
+    );
+  }
+  private prepare(pending: Pending): void {
     const source = this.deps.source(pending.mediaId);
     if (!source || !existsSync(source.path)) {
       this.fail(
@@ -85,12 +105,30 @@ export class EditService {
         return false;
       }
     };
+    const identity = `${pending.mediaId}-${String(pending.revision)}`;
+    const whole = (temporary: string) => {
+      if (!plan) throw new Error('The video has not been read by the idle worker.');
+      return plan.args(temporary);
+    };
+    const { trim } = pending.recipe;
+    // Only its start and end changed (alpha.31): what of it is known to be good to copy is not encoded again.
+    const kept = videoEditNeedsCopy({ ...pending.recipe, trim: { startMs: null, endMs: null } })
+      ? null
+      : keptParts(
+          source.path,
+          [{ startMs: trim.startMs ?? 0, endMs: trim.endMs ?? Infinity }],
+          join(this.work, identity),
+          whole,
+          ['-metadata', `drashti_edit_id=${identity}`],
+        );
     const options: EditCopyOptions = {
+      args: whole,
+      ...kept,
       lengthMs: 0,
       // Only what plays, the stream or a recording holds Edit Video's Save (alpha.22, shared/save-waits.ts).
       waitForPlaying: true,
       strictPriority: true,
-      inspect: (read) => {
+      inspect: (read, words) => {
         if (!current()) return 'These edits have been replaced by a newer save.';
         Object.assign(info, read);
         try {
@@ -98,7 +136,7 @@ export class EditService {
             file: source.path,
             recipe: pending.recipe,
             info,
-            identity: `${pending.mediaId}-${String(pending.revision)}`,
+            identity,
           });
           options.lengthMs = plan.durationMs;
         } catch (error) {
@@ -106,11 +144,8 @@ export class EditService {
             ? error.message
             : 'The source video could not be prepared. Check its edits, then Save again.';
         }
+        kept?.inspect(read, words);
         return undefined;
-      },
-      args: (temporary) => {
-        if (!plan) throw new Error('The video has not been read by the idle worker.');
-        return plan.args(temporary);
       },
       validate: (read) => {
         if (
@@ -135,7 +170,7 @@ export class EditService {
     };
     const job = this.deps.conversions.saveCopy(
       source.path,
-      join(this.work, `${pending.mediaId}-${String(pending.revision)}.copy`),
+      join(this.work, `${identity}.copy`),
       info,
       options,
     );
@@ -165,13 +200,8 @@ export class EditService {
         );
         if (completed) this.tell(pending.mediaId);
       })
-      .catch(() => {
-        if (current())
-          this.fail(
-            pending.mediaId,
-            pending.revision,
-            'The edited video could not be prepared. Check its file and free space, then Save again.',
-          );
+      .catch((error: unknown) => {
+        if (current()) this.broke(pending, error);
       })
       .finally(() => {
         this.active = null;

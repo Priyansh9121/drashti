@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { slideCanvas } from '../../../shared/document-page';
 import type { CropRect, CropShape } from '../../../shared/picture-look';
 import { FULL_CROP } from '../../../shared/picture-look';
-import { PDF_CROP_WAIT } from '../../../shared/pdf-work';
+import { PDF_CUT_WAIT } from '../../../shared/pdf-work';
 import { renderEditedSlide } from '../../../shared/slide-design';
 import type { EditDoc } from '../../../shared/slide-edit';
+import { slidesOf } from '../../../shared/slide-edit';
 import { CropBox, CropShapes, cropForShape } from '../pictures/CropBox';
 import { cropReadout } from '../pictures/crop-box';
 import { PlacedInParent } from '../render/Placed';
@@ -12,78 +13,100 @@ import { SlideView } from '../render/SlideView';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field, Select } from '../ui/Field';
+import { Crop } from '../ui/icons';
+import { plural } from '../ui/text';
 import { findSlide } from './ops';
-import { cropPdfPages, type PdfCropPages } from './pdf-crop';
+import { cropPdfPages, pagesToCut, type PdfCropPages, withoutEmptyEdge } from './pdf-crop';
 
-const SCOPES = [
-  ['this', 'This page'],
-  ['every', 'Every page'],
-  ['odd', 'Odd pages'],
-  ['even', 'Even pages'],
-] as const;
+/** The part of a page that shows (alpha.21), on this page, those ticked, or all: the rest is only hidden. */
 export function PdfCropDialog({
   doc,
   slideId,
+  ticked,
   offAir,
   onClose,
   onKeep,
 }: {
   doc: EditDoc;
   slideId: string;
+  ticked: readonly string[];
   offAir: boolean;
   onClose: () => void;
-  onKeep: (next: EditDoc) => Promise<boolean>;
+  /** `cut`: how many pages were. */
+  onKeep: (next: EditDoc, cut: number) => Promise<boolean>;
 }) {
   const slide = findSlide(doc, slideId);
   const canvas = slideCanvas(slide, doc);
-  const [crop, setCrop] = useState<CropRect>(slide?.documentPage?.crop ?? FULL_CROP);
+  const several = ticked.length > 1;
+  const [pages, setPages] = useState<PdfCropPages>(several ? 'ticked' : 'this');
+  const [dragged, setDragged] = useState<CropRect>(slide?.documentPage?.crop ?? FULL_CROP);
+  // The empty edge off is found again for the pages it is for, until the frame is dragged.
+  const [edge, setEdge] = useState(false);
   const [shape, setShape] = useState<CropShape>('free');
-  const [pages, setPages] = useState<PdfCropPages>('this');
   const [busy, setBusy] = useState(false);
   const area = useRef<HTMLDivElement>(null);
   const blocked = busy || !offAir;
+  const cut = useMemo(() => pagesToCut(doc, slideId, pages, ticked), [doc, slideId, pages, ticked]);
+  const without = useMemo(() => withoutEmptyEdge(doc, cut), [doc, cut]);
+  const crop = (edge ? without : null) ?? dragged;
+  const put = (next: CropRect, kept: CropShape) => {
+    setEdge(false);
+    setShape(kept);
+    setDragged(next);
+  };
+  const scopes: [PdfCropPages, string][] = [
+    ['this', 'This page'],
+    ...(several
+      ? ([['ticked', `The ${String(ticked.length)} pages ticked`]] satisfies [PdfCropPages, string][])
+      : []),
+    ['every', `Every page (${String(slidesOf(doc).length)})`],
+    ['odd', 'Pages 1, 3, 5 …'],
+    ['even', 'Pages 2, 4, 6 …'],
+  ];
+  const which = cut.length === 1 && pages === 'this' ? 'this page' : plural(cut.length, 'page');
   return (
     <Dialog
-      title="Crop page"
-      subtitle="Show only the part you choose"
+      title="Cut the edges"
+      subtitle="Drag the corners round the part to show. The rest is only hidden: you can bring it back."
       testId="pdf-crop-dialog"
-      size="md"
+      size="lg"
       onClose={busy ? null : onClose}
       footer={
         <>
+          {!offAir && (
+            <p role="status" className="mr-auto text-sm text-muted">
+              {PDF_CUT_WAIT}
+            </p>
+          )}
           <Button disabled={busy} onClick={onClose}>
             Cancel
           </Button>
           <Button
             variant="primary"
-            disabled={blocked || !slide}
+            disabled={blocked || !slide || cut.length === 0}
             onClick={() => {
               setBusy(true);
-              void onKeep(cropPdfPages(doc, slideId, crop, pages))
+              void onKeep(cropPdfPages(doc, slideId, crop, pages, ticked), cut.length)
                 .then((kept) => {
                   if (kept) onClose();
                 })
                 .finally(() => setBusy(false));
             }}
           >
-            Keep crop
+            {crop.w === 1 && crop.h === 1 ? `Show all of ${which}` : `Cut ${which}`}
           </Button>
         </>
       }
     >
-      <p className="mb-2 text-sm text-muted">
-        Drag the frame, its sides or corners over the part to show. The arrows move it; Shift and the arrows
-        change its size. The whole page stays underneath.
-      </p>
-      <fieldset disabled={blocked} className="min-w-0">
-        <legend className="sr-only">Page crop</legend>
+      <fieldset disabled={blocked} className="flex min-w-0 flex-wrap gap-5">
+        <legend className="sr-only">The part to show</legend>
         <div
           data-testid="pdf-crop-page"
           data-a11y-picture
-          className={`relative mx-auto touch-none rounded-md border border-line bg-black ${blocked ? 'pointer-events-none' : ''}`}
+          className={`relative m-2 shrink-0 touch-none rounded-md border border-line bg-black ${blocked ? 'pointer-events-none' : ''}`}
           style={{
             aspectRatio: `${String(canvas.width)} / ${String(canvas.height)}`,
-            width: `min(100%, ${String(Math.round((260 * canvas.width) / canvas.height))}px)`,
+            width: `min(calc(100% - 1rem), 32rem, calc(min(27rem, 52vh) * ${String(canvas.width / canvas.height)}))`,
           }}
         >
           {slide && (
@@ -102,7 +125,9 @@ export function PdfCropDialog({
               picture={{ left: 0, top: 0, width: 100, height: 100 }}
               crop={crop}
               change={(next) => {
-                if (!blocked) setCrop(next);
+                if (blocked) return;
+                setEdge(false);
+                setDragged((was) => next((edge ? without : null) ?? was));
               }}
               shape={shape}
               turned={canvas}
@@ -111,57 +136,48 @@ export function PdfCropDialog({
             />
           </div>
         </div>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <CropShapes
-            shape={shape}
-            choose={(next) => {
-              if (blocked) return;
-              setShape(next);
-              setCrop((was) => cropForShape(next, canvas, was));
-            }}
-            testId="pdf-crop-shapes"
-            idPrefix="pdf-crop-shape"
-          />
-          <Button
-            size="sm"
-            onClick={() => {
-              setShape('free');
-              setCrop(FULL_CROP);
-            }}
-          >
-            The whole page
-          </Button>
-          <p id="pdf-crop-readout" data-testid="crop-readout" className="text-xs text-muted tabular-nums">
-            {cropReadout(crop)}
-          </p>
-        </div>
-        <div className="mt-3">
-          <Field label="Apply to">
+        <div className="flex min-w-56 flex-1 flex-col items-start gap-3">
+          {without && (
+            <Button
+              icon={Crop}
+              onClick={() => {
+                setShape('free');
+                setEdge(true);
+              }}
+            >
+              Cut the empty edge off
+            </Button>
+          )}
+          <Button onClick={() => put(FULL_CROP, 'free')}>The whole page</Button>
+          <div>
+            <p className="mb-1 text-xs font-medium text-muted">Keep it this shape</p>
+            <CropShapes
+              shape={shape}
+              choose={(next) => put(cropForShape(next, canvas, crop), next)}
+              testId="pdf-crop-shapes"
+              idPrefix="pdf-crop-shape"
+            />
+          </div>
+          <Field label="Which pages">
             <Select
               value={pages}
               onChange={(e) => {
-                const scope = SCOPES.find(([value]) => value === e.target.value);
+                const scope = scopes.find(([value]) => value === e.target.value);
                 if (scope) setPages(scope[0]);
               }}
             >
-              {SCOPES.map(([value, label]) => (
+              {scopes.map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
                 </option>
               ))}
             </Select>
           </Field>
+          <p id="pdf-crop-readout" data-testid="crop-readout" className="text-xs text-muted tabular-nums">
+            {cropReadout(crop)}
+          </p>
         </div>
-        <p className="mt-2 text-xs text-muted">
-          Odd and even follow the page order here. Save keeps this crop in the library. Undo restores the
-          previous crop.
-        </p>
       </fieldset>
-      {!offAir && (
-        <p role="status" className="mt-2 text-sm text-muted">
-          {PDF_CROP_WAIT}
-        </p>
-      )}
     </Dialog>
   );
 }

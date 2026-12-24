@@ -406,7 +406,7 @@ test('Edit Video…, a video’s Media information… and Sound and picture…, 
       },
       () => Promise.resolve(),
     );
-    for (const section of ['Picture', 'Preparation and export'])
+    for (const section of ['Picture', 'Export'])
       await dialog(
         `Edit Video…, ${section}`,
         editor,
@@ -414,7 +414,7 @@ test('Edit Video…, a video’s Media information… and Sound and picture…, 
           await editor.getByRole('button', { name: section, exact: true }).click();
         },
         async () => {
-          if (section === 'Preparation and export') await byEscape(win, editor);
+          if (section === 'Export') await byEscape(win, editor);
         },
       );
     await dialog(

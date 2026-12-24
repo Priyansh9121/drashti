@@ -97,8 +97,7 @@ describe('what a screen reader is told', () => {
   });
   it('and never says it where a screen reader does not look', () => {
     const hidden = elements('Loading').filter(({ tag }) => around(tag).some((at) => said(at, 'aria-hidden')));
-    // The stage preview is a picture, hidden whole, its words with it.
-    expect(hidden.map(({ where }) => where.split(':')[0])).toEqual(['operator/StageControls.tsx']);
+    expect(hidden.map(({ where }) => where)).toEqual([]);
   });
   it('words that say Drashti is looking, asking or reading are a status', () => {
     const silent = elements('Words31').filter(({ tag }) => {
@@ -200,6 +199,17 @@ describe('small targets grown to their half of the gap (ui/hit-areas30.css)', ()
     expect(read('lower-thirds/LowerThirdsPanel.tsx')).toMatch(
       /data-testid="lower-thirds"\s+data-targets-box31=""/u,
     );
+  });
+  it('gives a switch, a tick box and a choice in a dialog 32 px to press, and moves nothing for it', () => {
+    // A line of their words is 20 px high: 6 px above and below it, by what is not laid out.
+    expect(sheet).toMatch(
+      /\[role='dialog'\] :is\(\[data-console-choice-toggle\], \[data-tick31\]\) \{ position: relative; &::before \{ content: ''; position: absolute; inset: -6px 0; \} \}/u,
+    );
+    const toggles = read('ui/Toggle.tsx');
+    expect(toggles).toContain('data-console-choice-toggle=""');
+    expect(toggles).toMatch(/<label\s+data-tick31=""/u);
+    for (const path of ['screens/LanguagePicker.tsx', 'stage/StageTemplateDialog.tsx'])
+      expect(read(path).match(/<label data-tick31="" className="inline-flex/gu), path).toHaveLength(2);
   });
   it('leaves the Screens key its own edge, 2 px beside the count of screens', () => {
     expect(css('operator/header-arrangement.css')).toMatch(/\[data-top-group\] \{[^}]*gap: 2px;/u);

@@ -63,6 +63,7 @@ const bridge: DrashtiBridge = {
       on(IPC.app.redo, () => {
         listener();
       }),
+    undoTyping: (how) => invoke(IPC.app.undoTyping, how),
     onNotice: (listener) =>
       on(IPC.app.notice, ({ text, mediaId }) => {
         listener(text, mediaId);
@@ -151,6 +152,7 @@ const bridge: DrashtiBridge = {
   },
   report: {
     open: () => invoke(IPC.report.open),
+    picture: () => invoke(IPC.report.picture),
     close: () => invoke(IPC.report.close),
     prepare: (draft) => invoke(IPC.report.prepare, draft),
     discard: (id) => invoke(IPC.report.discard, id),

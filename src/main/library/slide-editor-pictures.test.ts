@@ -68,6 +68,24 @@ describe('pictures from the computer in Edit slides', () => {
     }
   });
 
+  it('takes a video too, and says that it is one', async () => {
+    const { add, pictures } = pictureHandlers();
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-editor-video-'));
+    try {
+      const path = join(dir, 'Placeholder film.MP4');
+      writeFileSync(path, 'Placeholder contents for the stand-in importer');
+      const added = { ok: true, mediaId: 'placeholder-picture', kind: 'video' };
+      await expect(add(page, presentationId, path)).resolves.toEqual(added);
+      pictures.importFile.mockResolvedValueOnce({ ok: false, message: 'Placeholder refusal' });
+      await expect(add(page, presentationId, path)).resolves.toEqual({
+        ok: false,
+        message: 'Placeholder refusal',
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    }
+  });
+
   it('refuses other pages, unlisted presentations, relative paths, non-pictures and folders', async () => {
     const { add, pictures } = pictureHandlers();
     const dir = mkdtempSync(join(tmpdir(), 'drashti-editor-refuse-'));

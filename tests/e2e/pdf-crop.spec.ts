@@ -14,20 +14,20 @@ import { openGeneratedPdf, PDF_PAGES, savePdfCopy, usePdfTools } from './pdf-too
 import { inspectPdf, inspectPdfContentWords } from './pdf-export-oracle';
 import { near, pixels } from './pixels';
 
-for (const [choice, indices] of [
-  ['This page', [0]],
-  ['Every page', [0, 1, 2]],
-  ['Odd pages', [0, 2]],
-  ['Even pages', [1]],
+for (const [choice, indices, cut] of [
+  ['This page', [0], 'Cut this page'],
+  ['Every page (3)', [0, 1, 2], 'Cut 3 pages'],
+  ['Pages 1, 3, 5 …', [0, 2], 'Cut 2 pages'],
+  ['Pages 2, 4, 6 …', [1], 'Cut 1 page'],
 ] as const) {
-  test(`Crop page applies to ${choice}, fits thumbnails and retains underlying PDF content`, async () => {
+  test(`Cut edges applies to ${choice}, fits thumbnails and retains underlying PDF content`, async () => {
     const s = await openGeneratedPdf();
     try {
       await usePdfTools(s.ed);
-      await s.ed.getByRole('button', { name: 'Crop page…', exact: true }).click();
+      await s.ed.getByRole('button', { name: 'Cut edges…', exact: true }).click();
       const dialog = s.ed.getByTestId('pdf-crop-dialog');
       await settled(s.ed);
-      await expectNoSeriousA11yIssues(s.ed, 'Crop page');
+      await expectNoSeriousA11yIssues(s.ed, 'Cut edges');
       const box = dialog.getByTestId('pdf-crop-box');
       const whole = await box.boundingBox();
       const corner = await box.locator('[data-edge="se"]').boundingBox();
@@ -39,8 +39,10 @@ for (const [choice, indices] of [
       await s.ed.mouse.up();
       await expect(dialog.getByTestId('crop-readout')).toContainText('right 50%');
       await expect(dialog.getByTestId('crop-readout')).toContainText('bottom 50%');
-      await dialog.getByRole('combobox', { name: 'Apply to', exact: true }).selectOption({ label: choice });
-      await dialog.getByRole('button', { name: 'Keep crop', exact: true }).click();
+      await dialog
+        .getByRole('combobox', { name: 'Which pages', exact: true })
+        .selectOption({ label: choice });
+      await dialog.getByRole('button', { name: cut, exact: true }).click();
       await expect(dialog).toHaveCount(0);
       for (let i = 0; i < 3; i++)
         await expect(
@@ -124,12 +126,12 @@ for (const [choice, indices] of [
   });
 }
 
-test('Crop page waits through stream and recording transitions, and Main refusal uses crop words', async () => {
+test('Cut edges waits through stream and recording transitions, and Main refusal uses crop words', async () => {
   const s = await openGeneratedPdf(undefined, undefined, { DRASHTI_TEST_ON_AIR_HOOK: '1' });
   try {
     await usePdfTools(s.ed);
     const status = await s.win.evaluate(() => (globalThis as PageGlobals).drashti.stream.status());
-    const crop = s.ed.getByRole('button', { name: 'Crop page…', exact: true });
+    const crop = s.ed.getByRole('button', { name: 'Cut edges…', exact: true });
     for (const [live, recording] of [
       ['starting', 'off'],
       ['off', 'starting'],
@@ -154,7 +156,7 @@ test('Crop page waits through stream and recording transitions, and Main refusal
       else {
         await expect(crop).toBeDisabled();
         await expect(s.ed.getByTestId('pdf-crop-wait')).toHaveText(
-          'Crop page waits until the stream and recording are off.',
+          'Cut edges waits until the stream and recording are off.',
         );
       }
     }
@@ -166,7 +168,7 @@ test('Crop page waits through stream and recording transitions, and Main refusal
     await crop.click();
     await expect(s.ed.getByTestId('pdf-crop-dialog')).toHaveCount(0);
     await expect(s.ed.getByTestId('editor-note')).toHaveText(
-      'Crop page waits until the stream and recording are off.',
+      'Cut edges waits until the stream and recording are off.',
     );
     s.unchanged();
   } finally {
@@ -175,11 +177,11 @@ test('Crop page waits through stream and recording transitions, and Main refusal
   }
 });
 
-test('Turn page right turns the crop with the full page, Undo restores it, and the hall fits its square viewport', async () => {
+test('Turn page turns the crop with the full page, Undo restores it, and the hall fits its square viewport', async () => {
   const s = await openGeneratedPdf();
   try {
     await usePdfTools(s.ed);
-    await s.ed.getByRole('button', { name: 'Crop page…', exact: true }).click();
+    await s.ed.getByRole('button', { name: 'Cut edges…', exact: true }).click();
     const dialog = s.ed.getByTestId('pdf-crop-dialog');
     await settled(s.ed);
     const box = await dialog.getByTestId('pdf-crop-box').boundingBox();
@@ -204,11 +206,11 @@ test('Turn page right turns the crop with the full page, Undo restores it, and t
     await expect(dialog.getByTestId('crop-readout')).toHaveText(
       'Taken off: left 0%, top 0%, right 50%, bottom 25%',
     );
-    await dialog.getByRole('button', { name: 'Keep crop', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Cut this page', exact: true }).click();
     const thumb = s.editor.getByTestId('editor-slide-thumb').first();
     await expect(thumb.locator('[data-page-crop]')).toHaveCSS('width', '240px');
     await expect(thumb.locator('[data-page-crop]')).toHaveCSS('height', '240px');
-    await s.ed.getByRole('button', { name: 'Turn page right', exact: true }).click();
+    await s.ed.getByRole('button', { name: 'Turn page', exact: true }).click();
     await expect(thumb.locator('[data-slide]')).toHaveCSS('width', '320px');
     await expect(thumb.locator('[data-slide]')).toHaveCSS('height', '480px');
     await s.ed.getByRole('button', { name: 'Undo', exact: true }).click();

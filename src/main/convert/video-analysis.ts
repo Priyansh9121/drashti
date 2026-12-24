@@ -189,7 +189,7 @@ export class VideoAnalysisService {
       } catch {
         entry.state = 'failed';
         entry.message =
-          'Drashti could not keep this preparation request. Free some disk space, then try again.';
+          'Drashti could not keep this preparation request. Free some space on the drive, then try again.';
       }
       if (entry.state !== 'failed') void this.run(key, entry);
     }
@@ -342,7 +342,9 @@ export class VideoAnalysisService {
     if (going) return going;
     const make = async (): Promise<Visual> => {
       let cuts = new SceneReducer(1);
-      const scenesFile = await queue('scenes.json', {
+      let scenes: number[] = [];
+      // The cuts and the row of small pictures from one reading: decoding is nearly all it costs, an hour's twice over.
+      const sheet = await queue('sheet.jpg', {
         lengthMs: 0,
         inspect: (read) => {
           if (!read.durationMs || read.durationMs > 86_400_000 || !read.video || read.video.still)
@@ -350,54 +352,24 @@ export class VideoAnalysisService {
           Object.assign(info, read);
           entry.durationMs = read.durationMs;
         },
-        args: () => {
+        args: (tmp) => {
           cuts = new SceneReducer(entry.durationMs);
+          const small = `fps=${String(STORY_FRAMES * 1000)}/${String(entry.durationMs)}:round=up,scale=160:90:force_original_aspect_ratio=decrease,pad=160:90:(ow-iw)/2:(oh-ih)/2,tile=20x1`;
           return [
             ...base,
-            '-map',
-            '0:V:0',
-            '-an',
-            '-sn',
-            '-dn',
-            '-vf',
-            "scale=320:-2,select='gt(scene,0.3)',metadata=mode=print:file=-",
-            '-f',
-            'null',
-            '-',
+            '-filter_complex_threads',
+            '1',
+            '-filter_complex',
+            `[0:V:0]split=2[whole][few];[whole]scale=320:-2,select='gt(scene,0.3)',metadata=mode=print:file=-[cuts];[few]${small}[sheet]`,
+            ...['-map', '[cuts]', '-f', 'null', '-'],
+            ...['-map', '[sheet]', '-frames:v', '1', '-q:v', '4', '-threads', '1'],
+            ...['-f', 'image2', '-update', '1', tmp],
           ];
         },
         stdout: (chunk) => cuts.push(chunk),
-        finish: (tmp) => {
-          writeFileSync(tmp, JSON.stringify(cuts.finish()));
+        finish: () => {
+          scenes = z.array(z.number().int().positive()).max(50).parse(cuts.finish());
         },
-      });
-      const scenes = z
-        .array(z.number().int().positive())
-        .max(50)
-        .parse(JSON.parse(this.readThenRemove(scenesFile)));
-      const sheet = await queue('sheet.jpg', {
-        lengthMs: entry.durationMs,
-        args: (tmp) => [
-          ...base,
-          '-map',
-          '0:V:0',
-          '-an',
-          '-sn',
-          '-dn',
-          '-vf',
-          `fps=${String(STORY_FRAMES * 1000)}/${String(entry.durationMs)}:round=up,scale=160:90:force_original_aspect_ratio=decrease,pad=160:90:(ow-iw)/2:(oh-ih)/2,tile=20x1`,
-          '-frames:v',
-          '1',
-          '-q:v',
-          '4',
-          '-threads',
-          '1',
-          '-f',
-          'image2',
-          '-update',
-          '1',
-          tmp,
-        ],
       });
       let storyboard: string;
       try {

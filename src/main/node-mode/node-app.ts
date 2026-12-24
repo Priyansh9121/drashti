@@ -91,14 +91,14 @@ import { LinkClient, openMediaFromMain, pairWithMain, postReportToMain } from '.
 import { isReportId, readReportDraft } from '../../shared/report';
 import type { GuideFiles } from '../guides';
 import { readManual } from '../manual-service';
-import { capturedPixelOrder } from '../library/pixel-order';
 import type {
   DiagnosticsTextJob,
   DiagnosticsTextMade,
   ReportFilesJob,
   ReportFilesMade,
 } from '../report/report-files';
-import { type HeldPicture, ReportService } from '../report/report-service';
+import { ReportService } from '../report/report-service';
+import { takeWindow } from '../report/window-picture';
 import { MediaCache } from './media-cache';
 import { NodeCueCopying, subscribedWord } from './node-cue-copying';
 import { NodeStore, PairingSaver, ShowSaver, type NodeFile } from './node-state';
@@ -1555,31 +1555,8 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
   };
   const fromNodeWindow = (event: { sender: { id: number } }) =>
     pageAlive(nodeWindow) && event.sender.id === nodeWindow.webContents.id;
-  /** The node's window as it is now, before Report a Problem draws: its pixels and a small copy. */
-  const captureNodeWindow = async (): Promise<HeldPicture | null> => {
-    if (!pageAlive(nodeWindow)) return null;
-    try {
-      const image = await nodeWindow.webContents.capturePage();
-      if (image.isEmpty()) return null;
-      for (const scaleFactor of [...image.getScaleFactors(), 1]) {
-        const { width, height } = image.getSize(scaleFactor);
-        const pixels = image.toBitmap({ scaleFactor });
-        if (width > 0 && height > 0 && pixels.length === width * height * 4)
-          return {
-            picture: {
-              width,
-              height,
-              pixels: new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.length),
-              order: capturedPixelOrder(),
-            },
-            thumb: `data:image/jpeg;base64,${image.resize({ width: 320, quality: 'good' }).toJPEG(70).toString('base64')}`,
-          };
-      }
-      return null;
-    } catch {
-      return null;
-    }
-  };
+  /** The node's window as it is now, before Report a Problem draws (report/window-picture.ts). */
+  const captureNodeWindow = async () => (pageAlive(nodeWindow) ? takeWindow(nodeWindow.webContents) : null);
   const notPaired = {
     ok: false as const,
     message: 'Report a Problem works once this node is paired with Main.',
@@ -1593,6 +1570,7 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
   handle(IPC.report.open, async (e) =>
     fromNodeWindow(e) && paired ? problemReports.opened(await captureNodeWindow()) : notPaired,
   );
+  handle(IPC.report.picture, (e) => (fromNodeWindow(e) ? problemReports.picture() : null));
   handle(IPC.report.close, (e) => {
     if (fromNodeWindow(e)) problemReports.closed();
     return true;

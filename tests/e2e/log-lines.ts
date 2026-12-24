@@ -1,5 +1,6 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { SHOW_FAULT } from '../../src/main/uncaught';
 
 /*
  * Drashti's log in a data folder, as the end-to-end tests read it (startup-reads.spec.ts): every file the log keeps
@@ -77,4 +78,11 @@ export function instanceLines(userData: string): string[] {
   const lines = logLines(userData);
   const start = lines.findLastIndex((line) => START.test(line));
   return start < 0 ? [] : lines.slice(start);
+}
+
+/** This start's lines of a fault beside a press that the show went on from: the hall never saw it, and a test must. */
+export function showFaults(userData: string): string[] {
+  return existsSync(join(userData, 'logs'))
+    ? instanceLines(userData).filter((l) => l.includes(SHOW_FAULT))
+    : [];
 }

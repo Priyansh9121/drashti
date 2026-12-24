@@ -39,20 +39,26 @@ const HERE: QuitRemovalDeps = {
   now: () => performance.now(),
 };
 
-/** Remove a part-file as Drashti quits: whether it is gone (false: the next start removes it). */
-export function removeAtQuit(path: string, deps: QuitRemovalDeps = HERE): boolean {
+/** Remove part-files as Drashti quits, in one wait for all: whether they are gone (false: the next start removes them). */
+export function removeAtQuit(paths: string | readonly string[], deps: QuitRemovalDeps = HERE): boolean {
   const started = deps.now();
   let wait = FIRST_WAIT_MS;
-  for (;;) {
-    try {
-      deps.remove(path);
-      return true;
-    } catch (error) {
-      const code = (error as { code?: unknown } | null)?.code;
-      const left = QUIT_REMOVAL_MS - (deps.now() - started);
-      if (typeof code !== 'string' || !STILL_HELD.has(code) || left <= 0) return false;
-      deps.pause(Math.min(wait, left));
-      wait *= 2;
+  let gone = true;
+  for (const path of typeof paths === 'string' ? [paths] : paths)
+    for (;;) {
+      try {
+        deps.remove(path);
+        break;
+      } catch (error) {
+        const code = (error as { code?: unknown } | null)?.code;
+        const left = QUIT_REMOVAL_MS - (deps.now() - started);
+        if (typeof code !== 'string' || !STILL_HELD.has(code) || left <= 0) {
+          gone = false;
+          break;
+        }
+        deps.pause(Math.min(wait, left));
+        wait *= 2;
+      }
     }
-  }
+  return gone;
 }

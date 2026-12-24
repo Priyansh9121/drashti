@@ -8,6 +8,8 @@ import { TimeBar } from './TimeBar';
  * a DOM: React's refs and state are stood in for, and what it hears is called as Chromium would. 100 px for 100 s.
  */
 const react = vi.hoisted(() => ({ at: 0, slots: [] as unknown[] }));
+const focus = vi.hoisted(() => ({ byTab: false }));
+vi.mock('../operator/focus-origin', () => ({ isKeyboardFocused: () => focus.byTab }));
 vi.mock('react', async (original) => ({
   ...(await original<object>()),
   useRef: (first: unknown) => (react.slots[react.at++] ??= { current: first }),
@@ -28,7 +30,8 @@ const onMove = vi.fn();
 const onScrub = vi.fn();
 let holds: Set<number>;
 /** What the bar hears next, drawn anew before each as React does. */
-function hears(what: string, x: number, buttons: number, follows = true): void {
+function hears(what: string, x: number, buttons: number, follows = true, key = 'Escape'): boolean {
+  const taken = vi.fn();
   react.at = 0;
   const bar = elements(
     TimeBar({ label: 'Placeholder', atMs: 0, durationMs: 100_000, onMove, ...(follows && { onScrub }) }),
@@ -47,11 +50,12 @@ function hears(what: string, x: number, buttons: number, follows = true): void {
     button: 0,
     buttons,
     clientX: x,
-    key: 'Escape',
+    key,
     currentTarget: own,
-    preventDefault: () => undefined,
-    stopPropagation: () => undefined,
+    preventDefault: taken,
+    stopPropagation: taken,
   });
+  return taken.mock.calls.length > 0;
 }
 /** The ways a hand is gone that are no `pointerup`: a move with no button held, a cancel, a lost hold. */
 const GONE = ['onPointerMove', 'onPointerCancel', 'onLostPointerCapture'] as const;
@@ -61,6 +65,18 @@ beforeEach(() => {
   holds = new Set();
   onMove.mockClear();
   onScrub.mockClear();
+});
+
+it('a clicker’s Next and Back after the mouse was on it are the show’s, never the hall’s video half a minute back', () => {
+  const press = (key: string) => hears('onKeyDown', 0, 0, true, key);
+  focus.byTab = false;
+  expect([press('PageDown'), press('PageUp')]).toEqual([false, false]);
+  expect(onMove).not.toHaveBeenCalled();
+  // The arrows go on in its fine steps; reached with Tab, all its keys are its own.
+  expect(press('ArrowRight')).toBe(true);
+  focus.byTab = true;
+  expect(press('PageUp')).toBe(true);
+  expect(onMove.mock.calls).toEqual([[5000], [30_000]]);
 });
 
 it('goes with the hand, and is moved once, to where it is let go', () => {

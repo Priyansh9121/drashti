@@ -37,7 +37,7 @@ const pendingSchema = z.object({
 });
 type Pending = z.infer<typeof pendingSchema>;
 const NOT_SAVED =
-  'This could not be saved on this computer’s disk. Free up some space, then choose it again.';
+  'This could not be saved on this computer’s drive. Free up some space, then choose it again.';
 const SHA512 = /^[A-Za-z0-9+/]{86}==$/u;
 
 /** A file's size, time and identity, as checked: one changed since is refused at quit. */

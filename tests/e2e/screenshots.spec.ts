@@ -3711,7 +3711,7 @@ test('the Drashti Manual’s pictures: Edit Video, its Picture and export choice
     await editor.getByRole('region', { name: 'Picture', exact: true }).scrollIntoViewIfNeeded();
     await part(win, 'manual-edit-video-picture', [editor]);
 
-    await editor.getByRole('button', { name: 'Preparation and export', exact: true }).click();
+    await editor.getByRole('button', { name: 'Export', exact: true }).click();
     const clip = editor.getByTestId('video-clip-export');
     await clip.getByLabel('Picture and sound').selectOption('original');
     await clip.getByLabel('Clip shape').selectOption('vertical');

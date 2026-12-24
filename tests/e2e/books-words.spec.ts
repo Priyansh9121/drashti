@@ -221,7 +221,8 @@ test('the operator window: the Books tab, its dialogs, notices and errors, a pas
   const card = (name: string) => win.getByTestId('playlist-item').filter({ hasText: name });
   await expect(card('Placeholder Granth 14').getByTestId('item-what')).toHaveText('Passage from a book');
   const slot = card('Placeholder reading slot');
-  await expect(slot).toContainText('A slot · Books · choose what goes here');
+  await expect(slot.getByTestId('item-what')).toHaveText('Slot · Books');
+  await expect(slot).toContainText('Press to choose what goes here');
   await expect(slot).toHaveAccessibleName(
     'Slot: Placeholder reading slot (Books). Press to choose what goes here.',
   );

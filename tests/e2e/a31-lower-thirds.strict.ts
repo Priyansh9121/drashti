@@ -198,7 +198,7 @@ for (const d of designs.filter((x) => !only || x.id === only))
             (t) =>
               ![...lines, lines.slice(1).join('')].some((line) => asRead(line).includes(t)) &&
               !today().includes(t) &&
-              !([...t].length <= 8 && [...t].every((c) => asRead(lines[0] ?? '').includes(c))),
+              !(Array.from(t).length <= 8 && Array.from(t).every((c) => asRead(lines[0] ?? '').includes(c))),
           ),
           `${name.kind} name: no words that nobody typed`,
         )

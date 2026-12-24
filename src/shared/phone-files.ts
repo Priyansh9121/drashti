@@ -30,7 +30,6 @@ export const UPLOAD_RESERVE_BYTES = 2 * 1024 ** 3;
 /** The most a phone sends in one piece; it starts smaller, and sends more at a time on a fast Wi-Fi. */
 export const UPLOAD_PIECE_MAX = 8 * 1024 * 1024;
 export const UPLOAD_PIECE_FIRST = 1024 * 1024;
-export const UPLOAD_PIECE_MIN = 256 * 1024;
 
 /** While the stream is on air or recording, files from phones come at most this fast, so the stream keeps its Wi-Fi. */
 export const UPLOAD_ON_AIR_BYTES_PER_SECOND = 2 * 1024 * 1024;
@@ -194,7 +193,7 @@ export const tooLargeWords = (maxBytes: number): string =>
   `This file is larger than ${sizeWords(maxBytes)}: Drashti takes files up to ${sizeWords(maxBytes)} from a phone.`;
 
 export const noRoomWords = (reserveBytes: number): string =>
-  `There is not enough free space on Drashti’s computer for this file: Drashti keeps ${sizeWords(reserveBytes)} free on its disk for the show.`;
+  `There is not enough free space on Drashti’s computer for this file: Drashti keeps ${sizeWords(reserveBytes)} free on its drive for the show.`;
 
 /**
  * The name the phone gave a file, as Drashti shows it: one line, in one form (NFC), with no control characters or

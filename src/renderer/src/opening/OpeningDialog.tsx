@@ -3,6 +3,7 @@ import { Words31 } from '../ui/Answers31';
 import { mediaUrl } from '../../../shared/media';
 import { type OpeningPlan, openingPhotoUrl, openingPlanOf, type OpeningView } from '../../../shared/opening';
 import { MediaPicker } from '../editor/MediaPicker';
+import { ImportFilesButton } from '../library/MediaList';
 import { MediaStill } from '../render/MediaStill';
 import { SectionTitle } from '../ui/SectionTitle';
 import { Button } from '../ui/Button';
@@ -215,6 +216,7 @@ export function OpeningForm({ view }: { view: OpeningView }) {
         <MediaPicker
           title="Choose a photo for the opening"
           picturesOnly
+          importButton={<ImportFilesButton />}
           onChoose={(media) => {
             setPicking(false);
             keep(media.id);

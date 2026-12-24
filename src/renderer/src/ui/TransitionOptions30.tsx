@@ -3,7 +3,7 @@ import type { ComponentProps, SyntheticEvent } from 'react';
 import { BIG_MOMENTS_30, isBigMoment30 } from '../../../shared/big-moments30';
 import { TRANSITION_KINDS, TRANSITION_NAMES } from '../../../shared/model';
 import { CHIP_FADES31, FLASH_FADES31, WORD_MOVES31 } from '../../../shared/transition-registry';
-import { useLaterPart } from '../lower-thirds/studio/later-part';
+import { chunk31 } from './chunk31';
 import { Select } from './Field';
 
 /** The same stored choices in every existing picker, with the owner's deliberate large changes together. */
@@ -47,7 +47,7 @@ export function transitionNote31(kind: string): string | null {
     : null;
 }
 
-const loadGallery = () => import('../editor/TransitionGallery31');
+const slideChanges = chunk31(() => import('../editor/TransitionGallery31'));
 /** The keys that open a list, on a Mac and on Windows. */
 const OPENS = ['Enter', ' ', 'ArrowDown', 'ArrowUp', 'F4'];
 
@@ -74,7 +74,7 @@ export function TransitionSelect31({
     setOpen(null);
     setBroken(true);
   }, []);
-  const gallery = useLaterPart(loadGallery, open !== null, failed);
+  const gallery = slideChanges.useCode(open !== null, failed);
   const show = (e: SyntheticEvent<HTMLSelectElement>) => {
     if (broken) return;
     e.preventDefault();

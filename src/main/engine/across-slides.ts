@@ -137,5 +137,11 @@ export function playsOn(across: AcrossSlides, live: LiveCursor): boolean {
 
 /** The layers Back puts back, the sound playing across slides now playing on as it is (Back never stops it). */
 export function keptPlaying(layers: Layers, playing: AudioLayer | null): Layers {
-  return playing?.across && layers.audio !== playing ? { ...layers, audio: playing } : layers;
+  if (layers.audio === playing) return layers;
+  if (playing?.across) return { ...layers, audio: playing };
+  // Over the operator's own sound too.
+  const over = playing?.over;
+  return over?.across && layers.audio && !layers.audio.cue
+    ? { ...layers, audio: { ...layers.audio, over } }
+    : layers;
 }

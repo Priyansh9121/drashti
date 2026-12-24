@@ -15,15 +15,15 @@ export function SceneSuggestions({
   onChange: (points: MediaMarkers) => void;
 }) {
   const [dropped, setDropped] = useState<number[]>([]);
-  if (analysis?.state !== 'ready') return null;
+  if (analysis?.state !== 'ready' || analysis.scenes.length === 0) return null;
   const suggestions = analysis.scenes.filter(
     (atMs) => !dropped.includes(atMs) && !points.markers.some((m) => m.atMs === atMs),
   );
   return (
     <section aria-label="Suggested scene markers" className="space-y-2" data-testid="scene-suggestions">
       <p className="text-xs text-muted">
-        Scene changes are suggestions. Keep adds one to this draft; your saved markers stay as they are until
-        Save.
+        Drashti found where the picture changes. Keep makes a marker there when you save; your saved markers
+        stay.
       </p>
       {suggestions.length === 0 ? (
         <p className="text-xs text-muted">No scene suggestions remain.</p>

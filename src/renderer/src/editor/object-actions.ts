@@ -7,6 +7,7 @@ import { commit, sayDone, useEditor } from './editor-store';
 import { type Alignment, boundsOf, centerOf, unionOf } from './geometry';
 import type { Arrange } from './ops';
 import { arrange, deleteElements, duplicateElements, findSlide, mapElements, rotateElements } from './ops';
+import { slideWord } from './slide-actions';
 import { finishTextEditing } from './TextBoxEditor';
 
 /*
@@ -35,7 +36,7 @@ function act(
     slide: EditSlide,
     ids: readonly string[],
   ) => { doc: EditDoc; select?: string[] } | null,
-  said: (name: string) => string,
+  said: (name: string, word: 'slide' | 'page') => string,
 ): void {
   finishTextEditing();
   const { doc, slideId, selection } = useEditor.getState();
@@ -45,7 +46,7 @@ function act(
   if (!done) return;
   commit(done.doc, done.select ? { select: done.select } : {});
   if (useEditor.getState().doc !== doc)
-    sayDone(said(chosenName(slide.elements.filter((e) => selection.includes(e.id)))));
+    sayDone(said(chosenName(slide.elements.filter((e) => selection.includes(e.id))), slideWord(doc)));
 }
 
 export function copySelectedObjects(cut = false): void {
@@ -99,7 +100,7 @@ export function orderSelected(how: Arrange): void {
 export function alignSelected(...how: Alignment[]): void {
   act(
     (doc, slide, ids) => ({ doc: how.reduce((d, one) => lineUpElements(d, slide.id, ids, one), doc) }),
-    (name) => (how.length > 1 ? `${name}: in the middle of the slide.` : `${name}: lined up.`),
+    (name, word) => (how.length > 1 ? `${name}: in the middle of the ${word}.` : `${name}: lined up.`),
   );
 }
 
@@ -132,6 +133,6 @@ export function fillSlideWithSelected(): void {
       });
       return { doc: arrange(filled, slide.id, ids, 'back') };
     },
-    (name) => `${name} fills the slide, behind the words.`,
+    (name, word) => `${name} fills the ${word}, behind the words.`,
   );
 }

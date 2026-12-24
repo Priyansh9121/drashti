@@ -75,7 +75,7 @@ export function withSceneMarkers<T extends { ok: true } | SceneMarkerFailure>(
       : {
           ok: false,
           message:
-            'The video edits and scene markers could not be saved. Check the file and free disk space, then try Save again.',
+            'The video edits and scene markers could not be saved. Check the file and the drive’s free space, then try Save again.',
         };
   }
 }
