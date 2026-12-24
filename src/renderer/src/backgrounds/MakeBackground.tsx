@@ -17,6 +17,7 @@ import { Image as PictureIcon, Shuffle } from '../ui/icons';
 import { Progress } from '../ui/Progress';
 import { radioKeys, radioTabIndex } from '../ui/radio';
 import { Truncate } from '../ui/Truncate';
+import { WaitWords } from '../ui/Waiting';
 import { swatch, WORDS, wordsOn } from './colours';
 import { madeSize } from './made-size';
 import { Painter } from './painter';
@@ -238,6 +239,7 @@ export function MakeBackground({
 
   const families = coloursOf(kind);
   const busy = making !== null;
+  const painting = `Painting it at ${String(size.width)} by ${String(size.height)}`;
   const words = wordsOn(colours);
   return (
     <>
@@ -251,8 +253,12 @@ export function MakeBackground({
         note={
           problem ? (
             <span role="alert">{problem}</span>
-          ) : making === 'keeping' ? (
-            <span role="status">Putting it into the library…</span>
+          ) : making !== null ? (
+            <span role="status">
+              <WaitWords kind={making === 'keeping' ? 'files' : 'making'}>
+                {making === 'keeping' ? 'Putting it into the library…' : `${painting}…`}
+              </WaitWords>
+            </span>
           ) : undefined
         }
         footer={
@@ -301,11 +307,7 @@ export function MakeBackground({
               <span>and are easy to read from the last row</span>
             </p>
             {typeof making === 'number' && (
-              <Progress
-                value={making}
-                label={`Painting it at ${String(size.width)} by ${String(size.height)}`}
-                className="made-progress"
-              />
+              <Progress value={making} label={painting} className="made-progress" />
             )}
           </div>
           <div className="made-line">

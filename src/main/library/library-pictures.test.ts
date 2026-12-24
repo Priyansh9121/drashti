@@ -85,6 +85,17 @@ it('says the import’s own reason: a full disk, an import that never ran, a fol
   expect(log).toHaveBeenCalledWith('Library: a picture Drashti made could not be kept (ENOENT)');
 });
 
+it('does not ask to choose another of a picture nobody chose: its import was stopped', async () => {
+  items = [];
+  await expect(pictures.keep(bytes, 'QR code.png', 'drashti-qr-')).resolves.toEqual({
+    ok: false,
+    message: 'The picture was not kept: its import was stopped. Try again.',
+  });
+  await expect(pictures.take('/a.png')).resolves.toMatchObject({
+    message: 'Drashti couldn’t add that file. Choose another.',
+  });
+});
+
 it('gives a chosen file’s own words, a video cut short among them', async () => {
   items = [full];
   await expect(pictures.take('/a.png')).resolves.toEqual({ ok: false, message: FULL });

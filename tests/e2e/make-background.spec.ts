@@ -140,7 +140,7 @@ test('Cancel behind another import takes the picture back: it never comes into t
       });
     }, songs);
     await made.getByTestId('background-use').click();
-    await expect(made.getByText('Putting it into the library…')).toBeVisible({ timeout: 60_000 });
+    await expect(made.getByRole('status')).toContainText('Putting it into the library…', { timeout: 60_000 });
     await expect(made.getByRole('progressbar')).toHaveCount(0);
     await made.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(made).toHaveCount(0);
@@ -155,6 +155,8 @@ test('Cancel behind another import takes the picture back: it never comes into t
     await importAndGetIds(win, [last]);
     expect(await pictures(win)).toEqual([]);
     expect(await wallpapers(win)).toEqual([]);
+    // Nor does it stand in the status line as an import that waits.
+    await expect(win.getByTestId('import-progress')).toHaveCount(0);
   } finally {
     await app.close();
   }

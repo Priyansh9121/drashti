@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { IPC } from '../../shared/ipc';
 import { ipcChannelAllowed, PAGE_METHODS, type IpcPage } from '../../shared/ipc-policy';
@@ -22,9 +23,10 @@ const keep = vi.fn((_jpeg: Uint8Array, _fileName: string, _signal: AbortSignal) 
 );
 /** The operator window for a wallpaper; the editor's for its own presentation. */
 let allowed = (page: unknown, presentationId: string | null) =>
-  presentationId === null ? page === 'operator' : page === 'editor' && presentationId === 'deck';
-const ask = (page: string, ...args: unknown[]) =>
-  handlers.get(IPC.library.keepBackground)?.({ sender: page }, ...args);
+  presentationId === null ? page === pages.operator : page === pages.editor && presentationId === 'deck';
+const pages = { operator: new EventEmitter(), editor: new EventEmitter(), output: new EventEmitter() };
+const ask = (page: keyof typeof pages, ...args: unknown[]) =>
+  handlers.get(IPC.library.keepBackground)?.({ sender: pages[page] }, ...args);
 
 beforeEach(() => {
   keep.mockClear();
@@ -84,7 +86,7 @@ it('says the import’s own reason when it kept nothing, and gives nothing to a 
   allowed = before;
 });
 
-it('lets go of what this page is having kept when it no longer wants it, and of no other’s', async () => {
+it('lets go of what this page is having kept when it no longer wants it or is closed, and of no other’s', async () => {
   const signals: AbortSignal[] = [];
   const ends: (() => void)[] = [];
   const slow = (_jpeg: Uint8Array, _name: string, signal: AbortSignal) => {
@@ -99,9 +101,12 @@ it('lets go of what this page is having kept when it no longer wants it, and of 
   const [wall, slide] = [ask('operator', made, null), ask('editor', made, 'deck')];
   await expect(ask('operator', null, null)).resolves.toEqual({ ok: true, mediaId: null });
   expect(signals.map((s) => s.aborted)).toEqual([true, false]);
+  pages.editor.emit('destroyed');
+  expect(signals.map((s) => s.aborted)).toEqual([true, true]);
   for (const end of ends) end();
   await expect(wall).resolves.toMatchObject({ ok: false });
-  await expect(slide).resolves.toMatchObject({ ok: true });
+  await expect(slide).resolves.toMatchObject({ ok: false });
+  expect(pages.editor.listenerCount('destroyed')).toBe(0);
   // With nothing on its way there is nothing to let go of.
   await expect(ask('editor', null, 'deck')).resolves.toEqual({ ok: true, mediaId: null });
 });

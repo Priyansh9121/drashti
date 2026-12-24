@@ -43,10 +43,17 @@ export function registerMadeBackgrounds(deps: {
     const made = madeSchema.safeParse(raw);
     if (!made.success) return { ok: false, message: 'That background could not be kept: make it again.' };
     const { kind, colours, jpeg } = made.data;
+    const page = e.sender;
     const wish = new AbortController();
-    keeping.set(e.sender, wish);
+    // Its window closed is a Cancel too: the page has no time to say so.
+    const gone = () => {
+      wish.abort();
+    };
+    keeping.set(page, wish);
+    page.once('destroyed', gone);
     const kept = await deps.keep(jpeg, `${madeBackgroundName(kind, colours)}.jpg`, wish.signal);
-    if (keeping.get(e.sender) === wish) keeping.delete(e.sender);
+    page.off('destroyed', gone);
+    if (keeping.get(page) === wish) keeping.delete(page);
     return allowed() ? kept : refused;
   });
 }

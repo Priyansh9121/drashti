@@ -35,7 +35,7 @@ export interface WallpaperIpcDeps {
   operatorWindow: () => BrowserWindow | null;
   /** The picture types Import… offers (every one Drashti imports as a picture). */
   pictureExtensions: () => string[];
-  /** Keep a quote's picture in the library, as any picture Drashti makes: its media id, or null. */
+  /** Keep a quote's picture in the library, as any picture Drashti makes. */
   keepPicture: (png: Uint8Array, name: string) => Promise<KeptPicture>;
   /** The wallpapers changed: the operator window hears, and nodes copy their pictures. */
   changed: (view: WallpapersView) => void;

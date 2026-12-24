@@ -193,12 +193,18 @@ export class ImportService {
     });
   }
 
+  /** The page takes a run off its line that ends with no last word of its own: never started, or its worker gone. */
+  private sayOver(runId: string): void {
+    this.deps.onProgress({ runId, phase: 'finished', done: 0, total: 0, current: null });
+  }
+
   /** Stop a run: a waiting one never starts; a running one stops after the file it is on. */
   cancel(runId: string): boolean {
     const waiting = this.queue.findIndex((j) => j.runId === runId);
     if (waiting >= 0) {
       const [job] = this.queue.splice(waiting, 1);
       job?.resolve({ ok: false, message: CANCELLED });
+      this.sayOver(runId);
       this.checkHold();
       return true;
     }
@@ -364,6 +370,7 @@ export class ImportService {
       );
       this.recordFailure(job, message);
       job.resolve({ ok: false, message });
+      this.sayOver(job.runId);
       this.deps.onFinished(null);
       this.next();
       return;
@@ -415,6 +422,7 @@ export class ImportService {
       // The result is the worker's last message (it has closed the library by then): stop it.
       worker.kill();
       job.resolve(result);
+      if (!run) this.sayOver(job.runId);
       if (run && recoveredMediaIds?.length) this.deps.onRecovered?.(recoveredMediaIds);
       this.deps.onFinished(run, finishNames({ job: job.job, finished: run !== null, shownChanged }));
       this.next();

@@ -24,7 +24,13 @@ export class LibraryPictures {
     },
   ) {}
 
-  async take(file: string, signal?: AbortSignal): Promise<KeptPicture> {
+  /** One chosen. */
+  take(file: string): Promise<KeptPicture> {
+    return this.bring(file, 'Drashti couldn’t add that file. Choose another.');
+  }
+
+  /** `otherwise`: what is said when the import has no reason of its own. */
+  private async bring(file: string, otherwise: string, signal?: AbortSignal): Promise<KeptPicture> {
     const done = await this.deps.start(file, signal);
     if (!done.ok) return done;
     const item = this.deps.report(done.run.id)?.items[0];
@@ -35,10 +41,10 @@ export class LibraryPictures {
       if (!signal?.aborted) return { ok: true, mediaId };
       // Its import was already at it when it was let go.
       if (item.outcome === 'imported') this.deps.takeBack(mediaId);
-      return { ok: false, message: 'It was not kept.' };
+      return { ok: false, message: otherwise };
     }
     const issue = cut ?? item?.issues.find((problem) => problem.severity === 'error');
-    return { ok: false, message: issue?.message ?? 'Drashti couldn’t add that file. Choose another.' };
+    return { ok: false, message: issue?.message ?? otherwise };
   }
 
   /** One Drashti made, from a temporary file under the name it gets in Media. */
@@ -53,7 +59,7 @@ export class LibraryPictures {
       dir = await mkdtemp(join(tmpdir(), prefix));
       const file = join(dir, fileName);
       await writeFile(file, picture);
-      return await this.take(file, signal);
+      return await this.bring(file, 'The picture was not kept: its import was stopped. Try again.', signal);
     } catch (error) {
       this.deps.log(`Library: a picture Drashti made could not be kept (${errorLine(error)})`);
       return { ok: false, message: `The picture could not be kept. ${fileProblem(error, 'own')}` };
