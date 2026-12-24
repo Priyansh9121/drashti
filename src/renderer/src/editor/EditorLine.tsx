@@ -92,9 +92,8 @@ export function EditorLine({
       {pdfTool && <PdfToolLine tool={pdfTool} />}
       {!pdfTool && !said && (
         <p className={cx('line-clamp-2 min-w-0 text-muted', live && 'hidden @[52rem]/editor-line:block')}>
-          {hint}
-          {/* Only where two lines hold both: not beside every panel in the least window. */}
-          {letGo && <span className="hidden @[32rem]/editor-line:inline"> {letGo}</span>}
+          {hint} {/* Only where two lines hold both: not beside every panel in the least window. */}
+          {letGo && <span className="hidden @[32rem]/editor-line:inline-block">{letGo}</span>}
         </p>
       )}
       {live && (
