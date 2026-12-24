@@ -38,6 +38,7 @@ import {
 } from './appearance-store';
 import { usePageReducedMotion } from '../render/page-reduced-motion';
 import { OwnAppearanceForm, type OwnStart } from './OwnAppearanceForm';
+import { APPROVED_COLOURS_30 } from '../../../shared/appearance/approved-look30';
 import { CORE_DISPLAY_GROUP } from '../../../shared/appearance/combination-manifest';
 import { burst31 } from '../motion/burst31';
 
@@ -68,6 +69,12 @@ export function FollowPreview({ defaults }: { defaults?: readonly Appearance[] }
       <DepthPreview appearance={light} />
     </div>
   );
+}
+
+/** What is said of a colour beside its name, where its entry has something: its colours, or what it is for. */
+function saidOf(id: string): string {
+  const colour = APPROVED_COLOURS_30.find((entry) => entry.id === id);
+  return colour && 'use' in colour ? ` · ${colour.use}` : '';
 }
 
 interface Choice {
@@ -207,13 +214,13 @@ export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
   const all: Choice[] = (view?.list ?? []).map((a) => ({
     id: a.id,
     name: a.name,
-    note: `${a.base === 'dark' ? 'Dark' : 'Light'}${a.moving ? ', moves' : ''}${ownIds.has(a.id) ? ', your own' : ''}`,
+    note: `${a.base === 'dark' ? 'Dark' : 'Light'}${a.moving ? ', moves' : ''}${ownIds.has(a.id) ? ', your own' : ''}${saidOf(a.id)}`,
     appearance: a,
     family: familyOf(a),
   }));
-  // Found by a word of its name or of its family (Session 60).
+  // Found by a word of its name, of its family (Session 60) or of what is said of it.
   const found = (c: Choice) =>
-    words === '' || c.name.toLowerCase().includes(words) || (c.family ?? '').toLowerCase().includes(words);
+    [c.name, c.family ?? '', saidOf(c.id)].some((said) => said.toLowerCase().includes(words));
   // Favourites first, in the order they were starred, each shown there and not again in its family.
   const starred = new Set(view?.favourites ?? []);
   const hasCatalogue = all.some((choice) => choice.family === CORE_DISPLAY_GROUP);

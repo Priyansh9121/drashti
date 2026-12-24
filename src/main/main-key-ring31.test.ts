@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { APPROVED_COLOURS_30 } from '../shared/appearance/approved-look30';
 import { contrastRatio } from '../shared/contrast';
+import { COLOUR_COUNT } from '../shared/appearance/colour-count.fixture';
 
 /*
  * In the live column and in a tool the keyboard's ring lies inside its control. On a main key (Next, Go live) the
@@ -34,8 +35,8 @@ it("draws it in the header's own ring colour on the header's states too, which h
   );
 });
 
-it("stands 3:1 or more on every part of a main key's fill, in all 55 colours", () => {
-  expect(APPROVED_COLOURS_30).toHaveLength(55);
+it("stands 3:1 or more on every part of a main key's fill, in every colour", () => {
+  expect(APPROVED_COLOURS_30).toHaveLength(COLOUR_COUNT);
   const faint = APPROVED_COLOURS_30.flatMap(({ id, t }) => {
     const fill = t.acbi === 'none' ? [t.acb] : (t.acbi.match(/#[0-9a-f]{6}/giu) ?? []);
     expect(fill.length, id).toBeGreaterThan(0);
