@@ -244,7 +244,7 @@ describe('the two lower-thirds scenarios: alpha.17’s rows, and every row added
     const alpha29 = [...(await playedRows('lower-thirds-29')), ...(await playedRows('lower-thirds-29-more'))];
     const alpha30 = [...(await playedRows('lower-thirds-30')), ...(await playedRows('lower-thirds-30-more'))];
     expect(alpha30.map((r) => r.row)).toEqual(LOWER_THIRD_DESIGNS_30.map((d) => `template lt30-${d.id}`));
-    expect(alpha30).toHaveLength(94);
+    expect(alpha30).toHaveLength(94 + LOWER_THIRD_DESIGNS_30.filter((d) => d.group === 'film').length);
     for (const [i, row] of alpha30.entries()) {
       const design = LOWER_THIRD_DESIGNS_30[i];
       if (!design) throw new Error('Missing approved design');

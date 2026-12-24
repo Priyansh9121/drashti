@@ -79,12 +79,19 @@ const QUICK_WORDS = TEMPLATE_QUICK_WORDS.filter(
   (q) => findTemplates(LOWER_THIRD_TEMPLATES, q.word).length > 0,
 );
 
+/** The designs with a story of their own (alpha.31, render/films/) stand first where the richest and the newest are. */
+const filmsFirst = (group: string): LowerThirdTemplate[] => {
+  const of = (wanted: string) =>
+    LOWER_THIRD_TEMPLATES.filter((t) => designForStyle30(t.input.look.style)?.group === wanted);
+  return [...of('film'), ...of(group)];
+};
+
 function templatesIn(collection: Collection, favourites: readonly string[], recent: readonly string[]) {
   switch (collection) {
     case 'like':
       return LOWER_THIRD_TEMPLATES.filter((t) => designForStyle30(t.input.look.style)?.group === 'like');
     case 'fresh':
-      return LOWER_THIRD_TEMPLATES.filter((t) => designForStyle30(t.input.look.style)?.group === 'new');
+      return filmsFirst('new');
     case 'scenes':
       return LOWER_THIRD_TEMPLATES.filter((t) => designForStyle30(t.input.look.style)?.group === 'scene');
     case 'older':
@@ -93,9 +100,10 @@ function templatesIn(collection: Collection, favourites: readonly string[], rece
       return RECOMMENDED_LOWER_THIRD_TEMPLATES;
     case 'all':
       return LOWER_THIRD_TEMPLATES;
+    case 'max':
+      return filmsFirst('max');
     case 'standard':
     case 'pro':
-    case 'max':
       return templatesOfTier(collection).filter(
         (t) =>
           designForStyle30(t.input.look.style)?.group === (collection === 'standard' ? 'std' : collection),
