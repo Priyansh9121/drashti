@@ -20,16 +20,22 @@ import {
 /** The most pixels one is drawn with; more (a 4K screen) and the picture is drawn a little softer. Never the words. */
 export const FILM_PIXELS = 1_300_000;
 
+/** 'waiting': the graphics chip still makes it ready, ask again next frame; 'card': it cannot, now or later. */
+export type FilmDrawn = 'drawn' | 'waiting' | 'card';
+
 export interface FilmStage {
-  /** Draws `film`'s moment and puts it on `to`, `scale` screen pixels to a unit; false: it cannot, now or later. */
+  /** Draws `film`'s moment and puts it on `to`, `scale` screen pixels to a unit. */
   draw(
     film: Film,
     frame: FilmFrame,
     size: { w: number; h: number },
     scale: number,
     to: HTMLCanvasElement,
-  ): boolean;
+  ): FilmDrawn;
 }
+
+/** The longest a page is let wait for the chip to say that it is ready, before it is asked so that it must answer. */
+const READY_MS = 1000;
 
 /** Four smooth repeating noises, made once a page: the same on every computer, from one seed. */
 function makeNoise(size: number): Uint8Array {
@@ -120,6 +126,9 @@ function makeStage(): (FilmStage & { users: number; lost(): boolean; free(): voi
   /** The last few pictures of words, newest first: one leaving and one coming are drawn turn by turn. */
   const written: { words: FilmWords; pixels: number; ink: WebGLTexture }[] = [];
   const paper = document.createElement('canvas');
+  /** Compiled beside the page where the chip can (most can), which would else stand still for up to a third of a second. */
+  const beside = gl.getExtension('KHR_parallel_shader_compile');
+  let asked: { program: WebGLProgram; parts: WebGLShader[] }[] = [];
   const kit: FilmKit = {
     noise: noiseTexture(gl),
     program(vertex, fragment) {
@@ -127,9 +136,7 @@ function makeStage(): (FilmStage & { users: number; lost(): boolean; free(): voi
       const parts = [shader(gl.VERTEX_SHADER, vertex), shader(gl.FRAGMENT_SHADER, fragment)];
       for (const one of parts) gl.attachShader(program, one);
       gl.linkProgram(program);
-      if (!gl.getProgramParameter(program, gl.LINK_STATUS))
-        throw new Error(parts.map((one) => gl.getShaderInfoLog(one)).join('\n') || 'No program');
-      for (const one of parts) gl.deleteShader(one);
+      asked.push({ program, parts });
       return program;
     },
     fill() {
@@ -152,19 +159,34 @@ function makeStage(): (FilmStage & { users: number; lost(): boolean; free(): voi
     },
   };
   /** null: one that cannot be drawn here. It shows its card; the others draw on. */
-  const drawings = new Map<Film, FilmDrawing | null>();
+  const drawings = new Map<Film, { drawing: FilmDrawing; asked: typeof asked; at: number } | null>();
   return {
     users: 0,
     lost: () => lost,
     draw(film, frame, size, scale, to) {
-      if (lost) return false;
+      if (lost) return 'card';
       const pixels = Math.min(scale, Math.sqrt(FILM_PIXELS / (size.w * size.h)));
       const w = Math.max(1, Math.round(size.w * pixels));
       const h = Math.max(1, Math.round(size.h * pixels));
       try {
-        let drawing = drawings.get(film);
-        if (drawing === null) return false;
-        if (!drawing) drawings.set(film, (drawing = film.make(gl, kit)));
+        let mine = drawings.get(film);
+        if (mine === null) return 'card';
+        if (!mine) {
+          asked = [];
+          mine = { drawing: film.make(gl, kit), asked, at: performance.now() };
+          drawings.set(film, mine);
+        }
+        if (mine.asked.length > 0) {
+          const ready = (one: (typeof asked)[number]) =>
+            gl.getProgramParameter(one.program, beside?.COMPLETION_STATUS_KHR ?? 0) === true;
+          if (beside && performance.now() - mine.at < READY_MS && !mine.asked.every(ready)) return 'waiting';
+          for (const { program, parts } of mine.asked) {
+            if (!gl.getProgramParameter(program, gl.LINK_STATUS))
+              throw new Error(parts.map((one) => gl.getShaderInfoLog(one)).join('\n') || 'No program');
+            for (const one of parts) gl.deleteShader(one);
+          }
+          mine.asked = [];
+        }
         // Grown to the largest so far: a gallery's many would make it anew at each of their pictures.
         if (canvas.width < w || canvas.height < h) {
           canvas.width = Math.max(canvas.width, w);
@@ -178,26 +200,26 @@ function makeStage(): (FilmStage & { users: number; lost(): boolean; free(): voi
         gl.clear(gl.COLOR_BUFFER_BIT);
         gl.viewport(0, 0, w, h);
         const place: FilmPlace = { ...size, pixels: w / size.w };
-        drawing.paint(frame, place);
+        mine.drawing.paint(frame, place);
         if (gl.isContextLost()) lost = true;
-        if (lost) return false;
+        if (lost) return 'card';
       } catch (error) {
         if (gl.isContextLost()) lost = true;
         else {
           drawings.set(film, null);
           console.error('Lower third drawing failed', error);
         }
-        return false;
+        return 'card';
       }
       if (to.width !== w || to.height !== h) {
         to.width = w;
         to.height = h;
       }
       const pen = to.getContext('2d');
-      if (!pen) return false;
+      if (!pen) return 'card';
       pen.globalCompositeOperation = 'copy';
       pen.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, w, h);
-      return true;
+      return 'drawn';
     },
     free() {
       gl.getExtension('WEBGL_lose_context')?.loseContext();
@@ -217,7 +239,7 @@ export function takeFilmStage(): (FilmStage & { leave(): void }) | null {
   let here = true;
   return {
     draw: (...args) => {
-      const drawn = here && mine.draw(...args);
+      const drawn = here ? mine.draw(...args) : 'card';
       // A lost one is never asked again: the next film to come makes its own.
       if (mine.lost() && stage === mine) stage = null;
       return drawn;

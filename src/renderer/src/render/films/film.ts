@@ -71,7 +71,10 @@ export interface WordPose {
 
 /** What a drawing may use of the one context the page has. */
 export interface FilmKit {
-  /** A program, or an error that says why. */
+  /**
+   * A program, asked for in `make` and first used in `paint`: the chip makes it ready between the two, beside the page.
+   * One that cannot be made leaves this design to its card.
+   */
   program(vertex: string, fragment: string): WebGLProgram;
   /** Draws the bound program over the whole place. */
   fill(): void;
@@ -108,7 +111,7 @@ export interface Film {
   line(colours: FilmColours, line: number): CSSProperties;
   words(frame: FilmFrame, line: number): WordPose;
   /** The plate without a graphics chip. */
-  card(colours: FilmColours): CSSProperties;
+  card(colours: FilmColours, logo: boolean): CSSProperties;
   make(gl: WebGL2RenderingContext, kit: FilmKit): FilmDrawing;
 }
 

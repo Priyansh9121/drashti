@@ -115,15 +115,16 @@ export function shaderFilm(
       else if (value.length === 3) gl.uniform3fv(at, value);
       else gl.uniform4fv(at, value);
     };
-    gl.useProgram(program);
-    gl.uniform1i(gl.getUniformLocation(program, 'uNoise'), 0);
-    gl.uniform1i(gl.getUniformLocation(program, 'uWords'), 1);
     return {
       paint(frame, place) {
         const { box, colours, phase, ms, inMs } = frame;
         const there =
           phase === 'rest' ? 1 : phase === 'in' ? smooth(part(ms / inMs, 0.6, 1)) : 1 - part(ms, 0, 200);
         gl.useProgram(program);
+        if (places.size === 0) {
+          gl.uniform1i(gl.getUniformLocation(program, 'uNoise'), 0);
+          gl.uniform1i(gl.getUniformLocation(program, 'uWords'), 1);
+        }
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D, kit.words(frame, place.pixels));
         gl.activeTexture(gl.TEXTURE0);
