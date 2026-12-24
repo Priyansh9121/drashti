@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BIG_MOMENTS_30, UNIVERSES_WAIT } from '../../../shared/big-moments30';
+import { BIG_MOMENTS_30, bigMomentRepeatSeconds30, UNIVERSES_WAIT } from '../../../shared/big-moments30';
 import { PHASE2_PACES, phase2TransitionPace } from '../../../shared/phase2-transition-registry';
+import { drawnSlideTransition } from './catalogue-motion';
 import { createThroughUniversesBackend } from './through-universes';
 import { throughUniverses } from './through-universes-way';
 
@@ -11,7 +12,7 @@ import { throughUniverses } from './through-universes-way';
 
 const USUAL = BIG_MOMENTS_30.find((item) => item.kind === 'universes')?.durationMs ?? 0;
 const PACES = PHASE2_PACES.map((pace) => phase2TransitionPace('universes', pace));
-/** The least and the most a slide may give it, its three paces, and between. */
+/** Shorter than the hall ever draws it, its shortest, its three paces, and between. */
 const LENGTHS = [300, 600, 1200, 2000, ...PACES];
 const SHAPES = [16 / 9, 4 / 3, 9 / 16];
 const frames = (ms: number, aspect = 16 / 9) =>
@@ -24,6 +25,31 @@ describe('Through the universes', () => {
   it('is three seconds at the most', () => {
     expect(USUAL).toBeGreaterThan(2400);
     expect(Math.max(...PACES)).toBe(3000);
+  });
+
+  it('is 1.2 seconds at the least, on Calm and Bold, however short a time the slide gives it', () => {
+    const drawn = (movement: 'calm' | 'bold', requestedMs: number, prefersReducedMotion = false) =>
+      drawnSlideTransition({
+        fading: true,
+        requested: 'universes',
+        requestedMs,
+        native: false,
+        kirtan: false,
+        policy: { movement, prefersReducedMotion, sharedRefrain: false, gpuAvailable: true, failedKinds: [] },
+      });
+    for (const movement of ['calm', 'bold'] as const) {
+      expect([100, 300, 1199, 1200, USUAL].map((ms) => drawn(movement, ms).ms)).toEqual([
+        1200,
+        1200,
+        1200,
+        1200,
+        USUAL,
+      ]);
+      expect(drawn(movement, 100, true)).toEqual({ kind: 'dissolve', ms: 500 });
+    }
+    // Repeat gives a change twice its time: that of what is drawn, not of what was asked.
+    expect(bigMomentRepeatSeconds30('universes', 1, 300)).toBe(3);
+    expect(bigMomentRepeatSeconds30('whirlwind', 1, 300)).toBe(1);
   });
 
   it.each(LENGTHS)('of %i ms begins on the old slide and ends on the new one, whole and still', (ms) => {

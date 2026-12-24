@@ -70,8 +70,15 @@ export const bigMomentWait = (kind: string): number =>
   kind === 'whirlwind' ? WHIRLWIND_WAITS31 : kind === 'universes' ? UNIVERSES_WAIT : 0;
 /** Existing forty presets retain their exact bound; the owner gave these longer reviewed changes. */
 export const phase2Maximum30 = (kind: string): number => (isBigMoment30(kind) ? 3000 : 1500);
+/**
+ * The shortest an added change is drawn in, whatever is asked. Through the universes needs 1.2 seconds: in less, its
+ * dark space is all there is time for, and the whole hall is darker for a moment than either slide (flash-pixels).
+ */
+export const phase2Minimum = (kind: string): number => (kind === 'universes' ? 1200 : 300);
 
 /** Explicit long-effect selection keeps Repeat's half-interval safety rule instead of silently shortening it. */
 export function bigMomentRepeatSeconds30(kind: string, secondsEach: number, durationMs: number): number {
-  return isBigMoment30(kind) ? Math.max(secondsEach, Math.ceil(durationMs / 500)) : secondsEach;
+  return isBigMoment30(kind)
+    ? Math.max(secondsEach, Math.ceil(Math.max(phase2Minimum(kind), durationMs) / 500))
+    : secondsEach;
 }

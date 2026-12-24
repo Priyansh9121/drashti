@@ -171,6 +171,9 @@ async function framesOf(
     return (await engineState(win)).layers.slide?.shownAt ?? 0;
   };
   const settled = async (at: number) => {
+    // Begun before the clock leaps: a change whose picture is not decoded yet begins when it is, by the hall's clock;
+    // on one that already stands four seconds on it would begin there, and never end.
+    await expect(layer).toHaveAttribute('data-fade', '0.000');
     await holdClock(app, at + 4000);
     await expect(hall.locator('[data-layer="slide"][data-fading="true"]')).toHaveCount(0);
   };
