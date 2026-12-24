@@ -11,6 +11,7 @@ import { Tooltip } from '../ui/Tooltip';
 import { cx } from '../ui/cx';
 import { useMode } from '../operator/mode-store';
 import { closeOsc, openOsc, saveOsc, useOsc } from './osc-store';
+import { MoreAbout } from '../ui/MoreAbout';
 
 /**
  * Keep the enabled door visible even with OSC control's section folded away, in either mode. Drawn as the states
@@ -121,10 +122,6 @@ function OscDialog({ status, error, pro }: { status: OscStatus; error: string | 
         </>
       }
     >
-      <p className="text-sm text-muted">
-        OSC has no password. Use a trusted private network and list only the senders you trust. Nothing
-        listens until you enable it and save.
-      </p>
       {!pro && <Notice tone="warning">Set up OSC in Pro Mode on this computer.</Notice>}
       {error && <Notice tone="danger">{error}</Notice>}
       {status.message && <Notice tone="warning">{status.message}</Notice>}
@@ -167,10 +164,12 @@ function OscDialog({ status, error, pro }: { status: OscStatus; error: string | 
           data-testid="osc-senders"
         />
       </Field>
-      <p className="text-xs text-muted">
-        The API guide lists the /drashti/ addresses. Drashti sends no OSC replies. Simple Mode keeps its usual
-        limits.
-      </p>
+      <MoreAbout label="Keeping it safe">
+        <p>OSC has no password: use the mandir’s own network, and list only the senders you trust.</p>
+        <p>Nothing listens until it is turned on here and saved.</p>
+        <p>The API guide lists the /drashti/ addresses. Drashti sends no replies.</p>
+        <p>In Simple Mode a sender can do only what Simple Mode does.</p>
+      </MoreAbout>
       <p className="text-xs text-muted" data-testid="osc-counts">
         {status.actions} actions run · {status.dropped} packets or actions refused · {status.pending} waiting
       </p>

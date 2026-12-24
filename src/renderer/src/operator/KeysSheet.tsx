@@ -13,7 +13,7 @@ import { HOLD_FOR_KEYS, keysOn } from '../../../shared/window-keys';
 import { Button } from '../ui/Button';
 import { insetCard } from '../ui/cards';
 import { Dialog } from '../ui/Dialog';
-import { DialogSectionTitle } from '../ui/DialogSectionTitle';
+import { SectionTitle } from '../ui/SectionTitle';
 import { Kbd } from '../ui/Kbd';
 import { Toggle } from '../ui/Toggle';
 import { useKeymapNow, useSingleKeys } from './single-keys-store';
@@ -141,9 +141,9 @@ export function KeysList({
             data-testid="keys-group"
             className="mb-4 break-inside-avoid"
           >
-            <DialogSectionTitle id={`${ids}-${String(n)}`} className="mb-1.5">
+            <SectionTitle id={`${ids}-${String(n)}`} className="mb-1.5">
               {group.title}
-            </DialogSectionTitle>
+            </SectionTitle>
             <dl className="space-y-1 text-sm">
               {group.actions.map((action) => {
                 const binding = KEYMAP.find((b) => b.action === action);
@@ -183,9 +183,9 @@ export function KeysList({
         ))}
         {/* The key held to see the buttons' keys (a25 item 24; alpha.24 uihelp's Alt hold, help/HelpSwitch.tsx). */}
         <section aria-labelledby={`${ids}-hold`} data-testid="keys-hold" className="mb-4 break-inside-avoid">
-          <DialogSectionTitle id={`${ids}-hold`} className="mb-1.5">
+          <SectionTitle id={`${ids}-hold`} className="mb-1.5">
             Seeing the keys
-          </DialogSectionTitle>
+          </SectionTitle>
           <dl className="space-y-1 text-sm">
             <div className={KEY_ROW}>
               <dt className="flex-1 text-fg">{HOLD_LABEL}</dt>

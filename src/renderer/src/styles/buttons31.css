@@ -93,7 +93,12 @@
     }
     /* The quiet ones: low keys of the panel's own stuff, in the thinned metal of the keys beside them: a grey side among
        gold ones looked switched off. The full metal comes when they are pointed at or chosen. */
-    & :where([data-variant='ghost']:not(.placed-tool-trigger, .placed-tool-more), [data-key31='quiet']) {
+    &
+      :where(
+        [data-variant='ghost']:not(.placed-tool-trigger, .placed-tool-more),
+        [data-variant='danger'],
+        [data-key31='quiet']
+      ) {
       --k3-down: 2px;
       --k3-fall: 7px 9px -5px;
       --k3-fall-on: 7px 9px -5px;
@@ -329,7 +334,8 @@
           linear-gradient(180deg, rgb(0 0 0 / 26%), transparent 70%), var(--console-primary-image, none);
       }
     }
-    /* What takes something away: set in the words' own colour. Red is for what is on the screens. */
+    /* What takes something away: a quiet key set in the words' own colour, so that it is never taken for the one beside
+       it. Red is for what is on the screens. */
     & [data-variant='danger'] {
       --k3-ring-top: var(--console-tx);
       --k3-ring: var(--console-tx);

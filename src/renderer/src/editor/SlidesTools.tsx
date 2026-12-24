@@ -60,7 +60,7 @@ export function SlidesTools() {
             For the stage screens, never the hall or stream. Changes are kept as you type, with Undo.
           </p>
           <Textarea
-            autoFocus
+            data-autofocus=""
             aria-label="Notes for the stage screens"
             data-testid="slides-notes-text"
             rows={8}

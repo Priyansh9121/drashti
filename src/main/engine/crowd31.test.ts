@@ -12,6 +12,7 @@ import {
   type Slide,
 } from '../../../tests/e2e/crowd-model31';
 import { stepOf } from '../../shared/deck-show';
+import { ownOrderId } from '../../shared/order';
 import { DEFAULT_REPEAT, repeatPresentationId } from '../../shared/repeat';
 import { RepeatSlides } from '../playlists/repeat-slides';
 import { savedFrom } from '../recovery/live-state';
@@ -306,6 +307,29 @@ it('a slide put in just after the one cleared, that then deleted: Oops knows whi
   }
 });
 
+it('so of a playlist’s own order, Repeat Slides and a passage, whose changes name no presentation', () => {
+  for (const [id, own] of [
+    ['p', ownOrderId('i-p')],
+    [repeatPresentationId('x'), null],
+    ['shastra:sd#1', null],
+  ] as const) {
+    const s = show([deck('i-p', id)]);
+    const now = (names: string) => {
+      const all = own ? 'ABC' : names;
+      const order = names.split('').map((n) => all.indexOf(n));
+      s.source.set(id, slides(all), [], own ? { arrangements: { [own]: order } } : {});
+      s.engine.reorderLive();
+      s.engine.refreshNext();
+    };
+    now('AB');
+    s.press({ ...PRESS_ROW(1, id), arrangementId: own } as EngineCommand, 'clearAll');
+    for (const names of ['ABC', 'AC', 'C']) now(names);
+    s.press('oops');
+    now('AC');
+    expect([s.hall(), s.promised()], id).toEqual(['B', 'C']);
+  }
+});
+
 it('every slide replaced by fewer new ones, and put back by Undo: LIVE, Oops and Back are at their own slide again', () => {
   const all = 'ABCDEFGH';
   const replaced = (s: ReturnType<typeof show>, then: string = all) => {
@@ -332,6 +356,14 @@ it('every slide replaced by fewer new ones, and put back by Undo: LIVE, Oops and
   const gone = start();
   replaced(gone, 'ABCDEGH');
   expect([gone.hall(), gone.promised()]).toEqual(['F', 'G']);
+  // One that goes on by itself does so all the same.
+  const timed = show();
+  for (const names of [all, 'XYZ', 'ABCDEGH']) {
+    timed.source.set('p', slides(names), [], { autoAdvance: names.split('').map(() => 5000) });
+    timed.engine.refreshLive('p');
+    if (names === all) timed.press(PRESS_ROW(5));
+  }
+  expect(timed.engine.current.autoAdvance).toMatchObject({ durationMs: 5000 });
   for (const back of ['oops', 'back'] as const) {
     const s = start();
     s.press(back === 'back' ? 'next' : PRESS_ROW(1, 'q', 'i-q'));
@@ -426,6 +458,17 @@ describe('a row that plays an order of its own', () => {
     order(indexes);
     return { ...s, order };
   };
+
+  it('gone with every slide replaced, and both put back by Undo: LIVE is at its slide again, not beside it', () => {
+    // The chorus C first, and again after B.
+    const s = arranged([2, 3, 0, 1, 2]);
+    s.press({ ...PRESS_ROW(0), arrangementId: 'x' } as EngineCommand);
+    s.edit('XYZ');
+    s.order([2, 3, 0, 1, 2]);
+    expect(s.engine.current.live).toMatchObject({ slideIndex: 2 });
+    expect(s.engine.current.live.goneAt).toBeUndefined();
+    expect([s.hall(), s.promised()]).toEqual(['C', 'D']);
+  });
 
   it('deleted while something else is up, and put back by Undo: Oops and Back play it still', () => {
     for (const back of ['oops', 'back'] as const) {

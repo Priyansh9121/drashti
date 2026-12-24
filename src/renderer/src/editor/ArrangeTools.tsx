@@ -7,9 +7,9 @@ import { Field, NumberInput } from '../ui/Field';
 import { Checkbox } from '../ui/Toggle';
 import { FlipHorizontal2, FlipVertical2, Group, RotateCcw, RotateCw, Trash2, Ungroup } from '../ui/icons';
 import { commit, useEditor } from './editor-store';
-import { changeSlide, findSlide, rotateElements } from './ops';
-import { boundsOf, centerOf, unionOf } from './geometry';
+import { changeSlide, findSlide } from './ops';
 import { arrangementUnits, flipElements, groupElements, ungroupElements } from './arrange-ops';
+import { turnSelected } from './object-actions';
 import { Cluster, Divider } from './RibbonParts';
 import { finishTextEditing } from './TextBoxEditor';
 
@@ -23,19 +23,14 @@ export function ArrangeTools() {
   const selected = slide?.elements.filter((el) => selection.includes(el.id)) ?? [];
   const units = arrangementUnits(slide?.elements ?? [], selection);
   const none = selected.length === 0;
-  const edit = (what: 'group' | 'ungroup' | 'left' | 'right' | 'x' | 'y') => {
+  const edit = (what: 'group' | 'ungroup' | 'x' | 'y') => {
     finishTextEditing();
     const s = useEditor.getState();
     if (!s.doc || !s.slideId) return;
     const ids = s.selection;
-    const current = findSlide(s.doc, s.slideId)?.elements.filter((el) => ids.includes(el.id)) ?? [];
     if (what === 'group') commit(groupElements(s.doc, s.slideId, ids));
     else if (what === 'ungroup') commit(ungroupElements(s.doc, s.slideId, ids));
-    else if (what === 'x' || what === 'y') commit(flipElements(s.doc, s.slideId, ids, what));
-    else {
-      const box = unionOf(current.map(boundsOf));
-      if (box) commit(rotateElements(s.doc, s.slideId, ids, centerOf(box), what === 'left' ? -90 : 90));
-    }
+    else commit(flipElements(s.doc, s.slideId, ids, what));
   };
   const aid = (key: keyof typeof aids, checked: boolean) => {
     finishTextEditing();
@@ -54,7 +49,7 @@ export function ArrangeTools() {
         <IconButton
           size="sm"
           icon={Group}
-          label="Group the selected elements"
+          label="Keep together: they move and turn as one"
           data-testid="arrange-group-elements"
           disabled={units.length < 2}
           onClick={() => edit('group')}
@@ -62,7 +57,7 @@ export function ArrangeTools() {
         <IconButton
           size="sm"
           icon={Ungroup}
-          label="Ungroup"
+          label="Take apart"
           data-testid="arrange-ungroup"
           disabled={!selected.some((el) => el.groupId)}
           onClick={() => edit('ungroup')}
@@ -76,7 +71,7 @@ export function ArrangeTools() {
           label="Turn left 90°"
           data-testid="arrange-turn-left"
           disabled={none}
-          onClick={() => edit('left')}
+          onClick={() => turnSelected(-90)}
         />
         <IconButton
           size="sm"
@@ -84,7 +79,7 @@ export function ArrangeTools() {
           label="Turn right 90°"
           data-testid="arrange-turn-right"
           disabled={none}
-          onClick={() => edit('right')}
+          onClick={() => turnSelected(90)}
         />
         <IconButton
           size="sm"
@@ -108,7 +103,9 @@ export function ArrangeTools() {
         {(['snap', 'guides', 'rulers', 'grid'] as const).map((key) => (
           <Checkbox
             key={key}
-            label={{ snap: 'Snap', guides: 'Guides', rulers: 'Rulers', grid: '50 px grid' }[key]}
+            label={
+              { snap: 'Line up by itself', guides: 'Guide lines', rulers: 'Rulers', grid: 'Squares' }[key]
+            }
             data-testid={`arrange-${key}`}
             checked={aids[key]}
             onChange={(e) => aid(key, e.target.checked)}
@@ -123,7 +120,7 @@ export function ArrangeTools() {
             setGuidesOpen(true);
           }}
         >
-          Place guides…
+          Place guide lines…
         </Button>
       </Cluster>
       {guidesOpen && <GuideDialog onClose={() => setGuidesOpen(false)} />}
@@ -143,7 +140,7 @@ function GuideDialog({ onClose }: { onClose: () => void }) {
   };
   return (
     <Dialog
-      title="Place guides"
+      title="Place guide lines"
       size="sm"
       testId="editor-guide-settings"
       onClose={onClose}

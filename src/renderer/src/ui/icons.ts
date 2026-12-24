@@ -151,6 +151,7 @@ export {
   SkipBack,
   SkipForward,
   Square,
+  SquareCheck,
   SquareDashed,
   SquarePen,
   StepBack,
