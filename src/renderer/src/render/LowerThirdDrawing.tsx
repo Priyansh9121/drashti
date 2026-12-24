@@ -1,4 +1,6 @@
 import { AuthoredLowerThird30 } from './authored-lower-third-30';
+export { authoredAhead30 } from './authored-lower-third-30';
+import { useFilms } from './films-load';
 import { designForStyle30, fallbackNameChangeClock30 } from '../../../shared/lower-third-clock-30';
 import { NativeVectorOrnament29 } from './native-vector-ornament-29';
 import { isTemplateStyle29 } from '../../../shared/lower-third-template-registration-29';
@@ -6,7 +8,8 @@ import { TemplateLowerThird29, templateFrameAt29, templatePhase29 } from './temp
 import type { TemplateSceneFrame29 } from '../../../shared/lower-third-template-scene-frame-29';
 import { vectorOrnament29 } from '../../../shared/lower-third-vector-ornaments-29';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ComponentProps, CSSProperties, ReactNode } from 'react';
+import type * as Films from './films/FilmLowerThird';
 import { flushSync } from 'react-dom';
 import type { LowerThirdLayer, LowerThirdTakeover } from '../../../shared/engine/state';
 import { drawnTakeover29, heldUnder29 } from './lower-third-takeover-chain-29';
@@ -146,6 +149,7 @@ import { ltLineClip29 } from './lt-line-clip-29';
  * words beside it. One <img> (never a CSS background), moved with the panel, or on its own beat (Pro and Max).
  */
 
+type FilmProps30 = ComponentProps<(typeof Films)['FilmLowerThird']>;
 type Phase = 'in' | 'still' | 'out' | 'gone';
 interface Run {
   layer: LowerThirdLayer | null;
@@ -944,6 +948,12 @@ const LIGHT_VIDEO: CSSProperties = {
   opacity: 0,
 };
 
+/** One with a story of its own (films/): a piece of its own, nothing drawn until it is there. */
+function Film30(props: FilmProps30) {
+  const films = useFilms(props);
+  return films && <films.FilmLowerThird {...props} />;
+}
+
 /** A lower third's logo (alpha.28): the library's picture, whole; a phone fetches it as it fetches every picture. */
 function LogoPicture({ media }: { media: string }) {
   const attempt = useMediaAttempt(media);
@@ -1086,8 +1096,9 @@ function LowerThirdPicture({
   const rootRef = useRef<HTMLDivElement>(null);
   // An alpha.29 template's paint for each later frame (template-lower-third-29.tsx), fed by the frame loop below.
   const authored30Idle = useRef(false);
-  const authored30Paint = useRef<((elapsed: number) => void) | null>(null);
-  const onAuthored30Painter = useCallback((paint: ((elapsed: number) => void) | null, idle = false) => {
+  /** One that says false has come to rest: no later frame differs. */
+  const authored30Paint = useRef<((elapsed: number) => unknown) | null>(null);
+  const onAuthored30Painter = useCallback((paint: ((elapsed: number) => unknown) | null, idle = false) => {
     authored30Paint.current = paint;
     authored30Idle.current = idle;
   }, []);
@@ -1368,8 +1379,8 @@ function LowerThirdPicture({
         return;
       }
       if (shown && designForStyle30(shown.look.style)) {
-        authored30Paint.current?.(replacing ? at - replacement.at : t);
-        frame = requestAnimationFrame(tick);
+        const more = authored30Paint.current?.(replacing ? at - replacement.at : t);
+        if (moving || replacing || more !== false) frame = requestAnimationFrame(tick);
         return;
       }
       const targets = targetsRef.current;
@@ -1441,22 +1452,26 @@ function LowerThirdPicture({
   if (!shown || phase === 'gone') return null;
   if (replacement?.role === 'from' && replacement.authored30) return null;
   const authoredDesign30 = designForStyle30(shown.look.style);
-  if (authoredDesign30)
-    return (
-      <AuthoredLowerThird30
-        id={authoredDesign30.id}
-        layerId={shown.id}
-        viewPhase={phase}
-        look={shown.look}
-        lines={shown.lines}
-        phase={replacing ? 'next' : phase === 'still' ? 'rest' : phase}
-        previousLines={replacement?.previousLines}
-        elapsedMs={replacing ? now - replacement.at : now - start}
-        reducedMotion={reduced || environment.frozen}
-        onPainter={onAuthored30Painter}
-        userLogo={shown.logo ? <LogoPicture media={shown.logo.media} /> : undefined}
-      />
+  if (authoredDesign30) {
+    const drawn = {
+      id: authoredDesign30.id,
+      layerId: shown.id,
+      viewPhase: phase,
+      look: shown.look,
+      lines: shown.lines,
+      phase: replacing ? 'next' : phase === 'still' ? 'rest' : phase,
+      previousLines: replacement?.previousLines,
+      elapsedMs: replacing ? now - replacement.at : now - start,
+      reducedMotion: reduced || environment.frozen,
+      onPainter: onAuthored30Painter,
+      userLogo: shown.logo ? <LogoPicture media={shown.logo.media} /> : undefined,
+    } as const;
+    return authoredDesign30.group === 'film' ? (
+      <Film30 {...drawn} gpu={environment.gpu} lift={lift} />
+    ) : (
+      <AuthoredLowerThird30 {...drawn} />
     );
+  }
   // An alpha.29 template: its own authored scene at the engine's time (template-lower-third-29.tsx).
   if (isTemplateStyle29(shown.look.style))
     return (

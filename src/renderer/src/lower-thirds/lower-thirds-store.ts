@@ -9,6 +9,8 @@ import { describeSome, pushRemoval } from '../library/undo';
 import { dispatch, useNotice } from '../operator/actions';
 import { stopPractice, usePractice } from '../practice/practice-store';
 import { dustAway31, gatherBack31 } from '../motion/dust31';
+import { SAVED_STYLES } from '../render/films-load';
+import { writePersisted } from '../ui/persist';
 
 /*
  * The Lower Thirds panel's state (Session 44): the library's lower thirds, and those chosen together to delete at
@@ -28,17 +30,19 @@ export const useLowerThirds = create<LowerThirdsState>(() => ({
   anchor: null,
 }));
 
+/** Their styles are kept for the screens' own pages, which make those ready first (render/films/ahead.ts). */
+function heard(list: LowerThird[]): void {
+  useLowerThirds.setState({ list });
+  writePersisted(SAVED_STYLES, [...new Set(list.map((l) => l.look.style))]);
+}
+
 let connected = false;
 /** Read the list, and follow it as it changes (once per window). */
 export function connectLowerThirds(): void {
   if (connected) return;
   connected = true;
-  window.drashti.lowerThirds.onChanged((list) => {
-    useLowerThirds.setState({ list });
-  });
-  void window.drashti.lowerThirds.list().then((list) => {
-    useLowerThirds.setState({ list });
-  });
+  window.drashti.lowerThirds.onChanged(heard);
+  void window.drashti.lowerThirds.list().then(heard);
 }
 
 /**
