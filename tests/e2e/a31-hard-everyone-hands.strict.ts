@@ -95,8 +95,8 @@ test('a wrong letter mended, the words larger, and gold', async () => {
   await tabTo('the slide', canvas());
   await press('Tab');
   await expect(chosen()).toContainText('selected, at');
-  // To the start of the words, past "Welcom", and the letter that is missing.
-  await press('Enter', `${MOD}+ArrowUp`, ...Array.from('Welcom', () => 'ArrowRight'));
+  // Enter puts the caret at the end of the words: back to just after "Welcom", and the letter that is missing.
+  await press('Enter', ...Array.from(TYPO.slice('Welcom'.length), () => 'ArrowLeft'));
   await ed.keyboard.type('e');
   await expect(things().filter({ hasText: 'Welcome everybody' })).toHaveCount(1);
   await press('Escape');
@@ -112,7 +112,6 @@ test('a wrong letter mended, the words larger, and gold', async () => {
   await choose('Gold');
   await expect(title.locator('span').first()).toHaveCSS('color', 'rgb(245, 189, 61)');
   await kept('Gold');
-  expect(TYPO).toContain('Welcom everybody');
 });
 
 test('the thing in the middle of a slide: its own tools', async () => {
@@ -184,9 +183,8 @@ test('slides: several ticked, moved, copied and taken out, with Undo; a new one 
   await kept('Delete');
   await press(`${MOD}+z`);
   await expect.poll(names).toEqual([a, d, b, c, ...rest]);
-  await tabTo('Choose, done', editor.getByTestId('slides-choose'), 'Shift+Tab');
-  await press('Enter');
-  await tabTo('New slide', editor.getByTestId('slide-new'));
+  // Taken out, the choosing is over: the list has its New slide again.
+  await tabTo('New slide', editor.getByTestId('slide-new'), 'Shift+Tab');
   await press('Enter');
   await expect(thumbs()).toHaveCount(7);
   await kept('New slide');
