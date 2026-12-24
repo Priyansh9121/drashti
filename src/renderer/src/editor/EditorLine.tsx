@@ -36,7 +36,7 @@ export function EditorLine({
   empty: boolean;
   fit: number;
 }) {
-  const said = useEditor((s) => (s.said && s.said.doc === s.doc && !s.editing ? s.said.words : null));
+  const said = useEditor((s) => (s.said?.doc === s.doc && !s.editing ? s.said.words : null));
   const typing = useEditor((s) => s.editing !== null);
   const zoom = useEditor((s) => s.zoom);
   const onScreens = useEngine((e) => e.state?.layers.slide?.slide.id.split('/')[0]);

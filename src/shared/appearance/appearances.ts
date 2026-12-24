@@ -275,8 +275,11 @@ export interface AppearanceView {
   favourites: readonly string[];
 }
 
-/** The editor's marks, seen against any slide: the same in every appearance. */
-export const EDITOR = { guide: '#ff4fd8', selection: '#2563eb' } as const;
+/**
+ * The editor's marks, seen against any slide: the same in every appearance. A guide line is a blue deep enough that it, or
+ * its white edge (boxes/guide-line.ts), is 3:1 on every slide.
+ */
+export const EDITOR = { guide: '#17409f', selection: '#2563eb' } as const;
 
 /** The states on dark surfaces: Drashti's as they always were. */
 export const DARK_STATES = {

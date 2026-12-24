@@ -1601,10 +1601,12 @@ function cannotOpenLibrary(error: unknown, before = ''): void {
   );
 }
 
-/** Carry out a restore asked for before the restart, if there is one (ids and counts only in the log). */
 /** The small window that says what is done to the library before Drashti opens (library/in-order.ts). */
 let openingWindow: BrowserWindow | null = null;
-/** What came of it `beforehand`, in a process of its own (library/in-order.ts); without that, done here. */
+/**
+ * Carry out a restore asked for before the restart, if there is one (ids and counts only in the log). `beforehand`: what
+ * came of it in a process of its own (library/in-order.ts); without that, it is done here.
+ */
 function pendingRestore(beforehand?: () => RestoreOutcome): RestoreOutcome {
   try {
     const outcome =
@@ -3893,12 +3895,13 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       });
     };
   let eventsScreensWas: ScreenState[] | null = [];
-  const manager = new OutputManager({
+  const manager: OutputManager = new OutputManager({
     listDisplays,
     screens: () => screenRepo.screens(),
     saveDisplayKey: (id, key) => {
       screenRepo.setDisplayKey(id, key);
     },
+    others: (key) => screens.others(key),
     openWindow: (config, display) => {
       log.info(
         `Opening output "${config.name}" on ${display.label || display.id} (${display.pixelWidth}x${display.pixelHeight} @ ${display.refreshHz} Hz)`,
