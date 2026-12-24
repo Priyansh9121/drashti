@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { A_TURN, AT_ONCE, placesFor, rowsDrawn, type RowsDrawn } from './rows-drawn';
+import { A_TURN, AT_ONCE, nextTurn, placesFor, rowsDrawn, type RowsDrawn } from './rows-drawn';
 
 /*
  * alpha.31: a long list draws more than a screenful at once and the rest a few rows a turn (useRowsDrawn). Placeholder
@@ -59,5 +59,27 @@ describe('how many of a long list’s rows are drawn', () => {
     expect(rowsDrawn(at, 'a', 300, -1)).toBe(at);
     const all = rowsDrawn({ which: 'a', drawn: 300 }, 'a', 300, -1);
     expect(rowsDrawn(all, 'a', 300, -1)).toBe(all);
+  });
+
+  it('draws as many in a turn as 40 ms are enough for, by the turn before: twice as many at most, never fewer than 20', () => {
+    /** The turns of a list of `count` rows, one taking `aTurn` ms and each of its rows `aRow` more. */
+    const turns = (count: number, aTurn: number, aRow: number) => {
+      const sizes = [A_TURN];
+      for (let left = count - A_TURN; left > 0; left -= sizes.at(-1) ?? count) {
+        const size = sizes.at(-1) ?? A_TURN;
+        sizes.push(nextTurn(size, aTurn + size * aRow));
+      }
+      return sizes;
+    };
+    // Light rows: more and more, until a turn takes 40 ms.
+    const light = turns(3000, 10, 0.5);
+    expect(light.slice(0, 3)).toEqual([20, 40, 53]);
+    expect(Math.max(...light) * 0.5 + 10).toBeLessThanOrEqual(40);
+    expect(light.length).toBeLessThan(60);
+    // Heavy ones, on an old computer: as before.
+    expect(new Set(turns(300, 40, 8))).toEqual(new Set([A_TURN]));
+    // No turn, however fast, is trusted with a whole library.
+    expect(nextTurn(A_TURN, 0)).toBe(40);
+    expect(nextTurn(160, 1)).toBe(160);
   });
 });

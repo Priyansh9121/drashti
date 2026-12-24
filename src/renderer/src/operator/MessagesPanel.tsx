@@ -19,6 +19,7 @@ import { pinKey, type QuickPin } from '../../../shared/quick-bar';
 import { EmptyState, Loading } from '../ui/States';
 import { TrashButton } from '../ui/TrashButton';
 import { Truncate } from '../ui/Truncate';
+import { useRowsDrawn } from '../ui/rows-drawn';
 import { dispatch } from './actions';
 import { useOperateOnly } from '../simple/simple-features-store';
 
@@ -180,17 +181,14 @@ export function MessagesPanel() {
       if (what === 'messages' || what === 'presentations') reload();
     });
   }, []);
+  const isShown = (t: MessageTemplate) => messages.some((m) => m.id === messageItemId(t.id));
+  const drawn = useRowsDrawn('messages', templates?.length ?? 0, templates?.findLastIndex(isShown));
   return (
     <>
       {templates === null && <Loading label="Loading the messages…" />}
       <ul className="space-y-1.5">
-        {(templates ?? []).map((t) => (
-          <TemplateRow
-            key={t.id}
-            t={t}
-            timers={timers}
-            shown={messages.some((m) => m.id === messageItemId(t.id))}
-          />
+        {templates?.slice(0, drawn).map((t) => (
+          <TemplateRow key={t.id} t={t} timers={timers} shown={isShown(t)} />
         ))}
       </ul>
       {templates?.length === 0 && (

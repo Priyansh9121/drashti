@@ -19,6 +19,7 @@ vi.mock('react', async (original) => ({
 vi.mock('./actions', () => ({ dispatch }));
 vi.mock('../engine/engine-store', () => ({ useEngine: () => undefined }));
 vi.mock('../quick-bar/quick-bar-store', () => ({ useQuickBar: () => false }));
+vi.mock('../ui/rows-drawn', () => ({ useRowsDrawn: (_: string, count: number) => count }));
 vi.mock('../simple/simple-features-store', () => ({ useOperateOnly: () => true }));
 
 type View = ReactElement<Record<string, unknown>>;

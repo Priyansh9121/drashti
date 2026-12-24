@@ -6,7 +6,7 @@ import { reportRenderError } from '../../ui/render-errors';
 import type { ShowFrame } from './frame';
 import { canvasSize, drawShow } from './paint';
 import { SHOWS } from './shows';
-import { drawnWithin, mayStop } from './store';
+import { drawnBy, drawnWithin, inParts, mayStop } from './store';
 
 const both = (seen: number, width: number, height: number) =>
   [false, true].map((small) => {
@@ -207,5 +207,42 @@ describe('an animated timer whose drawing fails', () => {
       expect(drawn, `${String(w)} x ${String(h)}`).toHaveBeenCalledTimes(times);
       expect(wrote.join('')).toBe(times === 0 ? '0:45' : '');
     }
+  });
+});
+
+describe('a long picture made in parts for a moment that is still to come', () => {
+  it('goes on where it stopped, whatever this and other timers draw in between', () => {
+    let parts = 0;
+    let begun = 0;
+    // Each turn is over after one part.
+    const turn = () => {
+      try {
+        return drawnWithin(-1, () => {
+          drawnBy('lotus', () => {
+            inParts(
+              'petals',
+              () => begun++,
+              5,
+              () => {
+                parts++;
+              },
+            );
+          });
+          return true;
+        });
+      } catch {
+        return false;
+      }
+    };
+    for (let i = 0; i < 6; i++) {
+      turn();
+      // A frame of the lotus that is up, and a turn of another timer whose pictures are all here.
+      drawnBy('lotus', () => undefined);
+      drawnWithin(1000, () => {
+        drawnBy('volcano', () => undefined);
+        return true;
+      });
+    }
+    expect({ begun, parts }).toEqual({ begun: 1, parts: 5 });
   });
 });
