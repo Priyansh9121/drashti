@@ -13,8 +13,27 @@
   width: 132px;
   height: 112px;
 }
-/* The words and the keys keep their room first: in a short one there is no figure. */
+/* The words and the keys keep their room first. Under the live picture (301 px at 1440 × 900) it is smaller; where the
+   place gives keys too it waits for 436 px, or Audio's own switch under them would be pushed out of sight; and in a
+   shorter room or window there is none. */
 @container (height < 340px) {
+  [data-empty] > [data-line-figure] {
+    width: 112px;
+    height: 95px;
+  }
+}
+@media (height < 800px) {
+  [data-empty='compact'] > [data-line-figure] {
+    width: 112px;
+    height: 95px;
+  }
+}
+@container (height < 436px) {
+  [data-empty] > [data-line-figure]:has(~ [data-empty-action]) {
+    display: none;
+  }
+}
+@container (height < 296px) {
   [data-empty] > [data-line-figure] {
     display: none;
   }

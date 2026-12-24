@@ -28,7 +28,7 @@
 /* On a light ground a strong one is a stain. The window's scheme is its colour's (ui/Art.tsx). */
 @media (prefers-color-scheme: light) {
   [data-about-light] {
-    --about-strength: 13%;
+    --about-strength: 16%;
   }
 }
 [data-about-stand] {
@@ -56,6 +56,10 @@
 /* Where each lamp stands. */
 [data-about-stand] ellipse {
   fill: color-mix(in oklab, var(--color-panel), #000 26%);
+}
+/* Only once the lamps are there: the one lamp drawn until then, or instead, stands on its own tile (ui/Art.tsx). */
+[data-about-stage]:not(:has(picture)) ellipse {
+  display: none;
 }
 [data-about-stand] [data-edge] {
   stroke: var(--console-lit-line, var(--color-accent));

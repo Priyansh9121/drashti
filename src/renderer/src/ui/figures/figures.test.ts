@@ -67,7 +67,7 @@ describe('the line figures', () => {
 
   it('go first in a short room: the words and the keys stay', () => {
     const css = readFileSync(join(HERE, '../line-figure.css'), 'utf8');
-    for (const room of ['@container (height < 340px)', '@media (height < 700px)'])
+    for (const room of ['@container (height < 296px)', '@media (height < 700px)'])
       expect(css.slice(css.indexOf(room))).toMatch(
         /^[^{]+\{\s*\[data-empty\] > \[data-line-figure\] \{\s*display: none;/u,
       );
