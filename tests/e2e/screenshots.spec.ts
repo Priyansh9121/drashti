@@ -18,6 +18,7 @@ import { join } from 'node:path';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../src/shared/lower-thirds';
 import type { PageGlobals } from './helpers';
 import { helpOn } from './help';
+import { expectLiveWords } from './live-words';
 import { logLines } from './log-lines';
 import { pointAtNotices } from './notices31';
 import { apiCall, device, networkOn, NETWORK_ENV, pairByQr, pairingCode, pairToken, TABLET } from './devices';
@@ -1360,7 +1361,7 @@ test('Books, timers in the running order, Samvat and tithi (Session 12; the idle
   const passage = win.getByTestId('slide-grid');
   await expect(passage).toHaveAttribute('data-presentation-id', 'shastra:pg#14-15');
   await passage.getByTestId('slide-thumb').first().click();
-  await expect(win.getByTestId('live-text')).toHaveText(/^Live: Placeholder Granth 14–15 · slide 1 of \d+$/u);
+  await expectLiveWords(win, /^Placeholder Granth 14–15 · slide 1 of \d+$/u);
   await panel.getByTestId('shastra-search').fill('placeholder meaning 14');
   await expect(panel.getByTestId('shastra-hit').first()).toContainText('Placeholder Granth 14');
   await shot(win, 'shastra-tab');
