@@ -136,18 +136,20 @@ With the mouse, **Shift**-click chooses a run of rows and **Ctrl**-click (**⌘*
 
 ### Moving round any window: dialogs, menus, tabs and dividers
 
-In the Appearance window, **Motion** is a choice of one: the arrows choose **Bold**, **Calm** or **Reduced**, at once.
+A time can also be typed straight in: `730p` is 7:30 in the evening, and `1930` is the same. In the Appearance window, **Motion** is a choice of one: the arrows choose **Bold**, **Calm** or **Reduced**, at once.
 
-| What it does                                                            | Every computer                                |
-| ----------------------------------------------------------------------- | --------------------------------------------- |
-| Close a dialog, a menu or a tooltip                                     | **Esc**                                       |
-| Tabs, and choices of one: the next, the one before, the first, the last | **←**, **→**, **↑**, **↓**, **Home**, **End** |
+| What it does                                                                       | Every computer                                |
+| ---------------------------------------------------------------------------------- | --------------------------------------------- |
+| Close a dialog, a menu or a tooltip                                                | **Esc**                                       |
+| Tabs, and choices of one: the next, the one before, the first, the last            | **←**, **→**, **↑**, **↓**, **Home**, **End** |
+| A time or a date: up and down change it, left and right go to its next part or day | **←**, **→**, **↑**, **↓**                    |
 
 | What it does                                                                                                                  | Windows                                                             | Mac with Apple silicon                                              | Mac with Intel                                                      |
 | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | Move through the window, part by part, and back                                                                               | **Tab**, **Shift+Tab**                                              | **Tab**, **⇧Tab**                                                   | **Tab**, **⇧Tab**                                                   |
 | Press the button or switch the keyboard is on                                                                                 | **Enter**                                                           | **↩**                                                               | **↩**                                                               |
 | In an open menu: up and down, the first, the last, and choose                                                                 | **↑**, **↓**, **Home**, **End**, **Enter**, **Space**               | **↑**, **↓**, **Home**, **End**, **↩**, **Space**                   | **↑**, **↓**, **Home**, **End**, **↩**, **Space**                   |
+| “Hold to delete” and the like: hold the key until it is done, or press it twice                                               | **Enter**, **Space**                                                | **↩**, **Space**                                                    | **↩**, **Space**                                                    |
 | A divider between panels: move it (four times as far with Shift), to its ends, back to its size                               | **←**, **→**, **↑**, **↓**, **Shift**, **Home**, **End**, **Enter** | **←**, **→**, **↑**, **↓**, **⇧**, **Home**, **End**, **↩**         | **←**, **→**, **↑**, **↓**, **⇧**, **Home**, **End**, **↩**         |
 | New message, New timer, Picture in Picture, the Lower Thirds studio and the Access List: the show’s F-keys act on the screens | **F1** to **F3**, **F5**, **F6**, **F9**, **F12**                   | **F1** to **F3**, **F5**, **F6**, **F9**, **F12** (fn or Touch Bar) | **F1** to **F3**, **F5**, **F6**, **F9**, **F12** (fn or Touch Bar) |
 

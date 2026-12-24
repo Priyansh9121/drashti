@@ -4,7 +4,7 @@ import { STOP_NAMES, SWITCH_STOPS } from '../../../../shared/appearance/switch-s
 import { nearing31 } from '../in-sight31';
 import { Near31 } from '../Near31';
 import { onPagePress } from '../page-press';
-import { radioKeys, radioTabIndex } from '../radio';
+import { onePress, radioKeys, radioTabIndex } from '../radio';
 import { Tooltip } from '../Tooltip';
 import { useMediaQuery } from '../use-media-query';
 import { useAppearance } from '../../appearance/appearance-store';
@@ -35,8 +35,6 @@ function useDay(): { stop: number; rest: number; dark: boolean; going: boolean }
 /** The large one is drawn once its window stands, as the colours' pictures under it are (DepthPreview.tsx). */
 const nearing = nearing31(null);
 
-/** The keys that choose here (radioKeys). */
-const HOLDS = /^(?:Arrow|Home$|End$)/u;
 /** From where a hand that has moved this far takes the knob along. */
 const TAKES = 4;
 
@@ -94,14 +92,11 @@ export function DaySwitch({ size, onDone }: { size: 'small' | 'large'; onDone?: 
       onFocus={() => {
         setNear(true);
       }}
-      onKeyDown={(event) => {
-        // Held down, a key is one choice: each is a file written and every window told, also while live.
-        if (event.repeat && HOLDS.test(event.key)) event.preventDefault();
-        else
-          radioKeys(STOP_NAMES, STOP_NAMES[stop] ?? 'Sunrise', (name) => {
-            go(STOP_NAMES.indexOf(name));
-          })(event);
-      }}
+      onKeyDown={onePress(
+        radioKeys(STOP_NAMES, STOP_NAMES[stop] ?? 'Sunrise', (name) => {
+          go(STOP_NAMES.indexOf(name));
+        }),
+      )}
       // The mouse leaves the keyboard where it is: a clicker's arrows are the show's, never the colour's.
       onMouseDown={(event) => {
         event.preventDefault();

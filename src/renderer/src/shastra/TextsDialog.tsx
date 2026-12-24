@@ -127,6 +127,7 @@ export function TextsDialog() {
         <ConfirmDialog
           title={`Remove “${removing.name}”?`}
           confirmLabel="Remove"
+          forGood
           testId="shastra-remove-confirm"
           onCancel={() => {
             setRemoving(null);

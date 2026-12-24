@@ -62,7 +62,15 @@ const sizes: Record<ButtonSize, string> = {
   tool: 'h-13 min-w-13 flex-col gap-1 px-1.5 text-xs leading-none rounded-lg',
 };
 
-const iconSizes: Record<ButtonSize, number> = { xs: 14, sm: 14, md: 16, lg: 18, xl: 26, xxl: 36, tool: 20 };
+export const iconSizes: Record<ButtonSize, number> = {
+  xs: 14,
+  sm: 14,
+  md: 16,
+  lg: 18,
+  xl: 26,
+  xxl: 36,
+  tool: 20,
+};
 const squareSizes: Record<ButtonSize, string> = {
   xs: 'h-6 w-6 rounded-md',
   sm: 'h-7 w-7 rounded-md',

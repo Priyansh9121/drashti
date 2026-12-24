@@ -6,6 +6,7 @@ import { device, NETWORK_ENV, networkOn, pairByQr, pairingCode, TABLET } from '.
 import {
   chooseMenuItem,
   holdStill,
+  holdTo,
   launchApp,
   operatorPage,
   operatorReady,
@@ -148,7 +149,7 @@ test('Nothing of the Sabha flow reaches a screen: the hall’s and the stage’s
     );
     // Removed.
     await panel.getByTestId('flow-remove').click();
-    await win.getByTestId('flow-remove-confirm').getByRole('button', { name: 'Remove', exact: true }).click();
+    await holdTo(win.getByTestId('flow-remove-confirm'), 'remove');
     await expect(panel.getByTestId('flow-empty')).toBeVisible();
 
     // Each screen still watching (never loaded again), none of the words ever shown, nor in any attribute now.

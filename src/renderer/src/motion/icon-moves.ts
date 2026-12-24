@@ -13,9 +13,12 @@ export const ICON_MOVES_MS = 320;
 const RESTS_MS = 60;
 
 const CONTROL = 'button, a[href], summary, .today-tile, [data-panel-heading]';
-/** The keys of the show, the hall's switches, what cannot be pressed now, and pictures of a window keep still. */
+/**
+ * The keys of the show, the hall's switches, what cannot be pressed now, and pictures of a window keep still; and a key
+ * that is held for, whose bin opens only as it is full (ui/hold-button.css).
+ */
 const STILL =
-  '[data-show-control], [data-testid="screen-switches"], [data-a11y-picture], :disabled, [aria-disabled="true"]';
+  '[data-show-control], [data-testid="screen-switches"], [data-a11y-picture], [data-hold], :disabled, [aria-disabled="true"]';
 
 /** The movements come with the first hand that asks for one, so a window opens without them. */
 const sheet = () => import('../styles/icon-moves.css');
