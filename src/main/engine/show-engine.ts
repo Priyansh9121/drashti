@@ -186,12 +186,12 @@ function keepingOver(next: AudioLayer, was: AudioLayer | null): AudioLayer {
 
 /**
  * The music playing now under what is put back (`was`): a slide's own sound over it comes and goes with its slide, as it
- * does with no music (alpha.31); the one on all along goes on, and so does one that plays across a deck's slides.
+ * does with no music (alpha.31); the one on all along goes on. Back keeps a deck's soundtrack besides (keptPlaying).
  */
 function withItsOver(music: AudioLayer, was: AudioLayer | null): AudioLayer {
   const { over: now, ...alone } = music;
   const over = operatorSound(was)?.over;
-  if (now?.across || (now?.mediaId === over?.mediaId && now?.startedAt === over?.startedAt)) return music;
+  if (now?.mediaId === over?.mediaId && now?.startedAt === over?.startedAt) return music;
   return over ? { ...alone, over } : alone;
 }
 
