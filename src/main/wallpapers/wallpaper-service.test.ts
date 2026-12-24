@@ -42,7 +42,7 @@ function setup(db = openDatabase(':memory:')) {
       const id = `drawn-${String(kept.length + 1)}`;
       add.run(id, 'image', `${name}.png`, `ab/${id}`);
       kept.push(name);
-      return Promise.resolve(id);
+      return Promise.resolve({ ok: true, mediaId: id });
     },
     changed: (view) => {
       views.push(view);

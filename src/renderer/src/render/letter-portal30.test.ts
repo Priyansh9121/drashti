@@ -8,6 +8,7 @@ import {
   portalPale30,
 } from './letter-portal30';
 import { luminance } from '../../../shared/flash';
+import { drawsWholeSlides, isHallMove } from '../../../shared/hall-moves';
 import { PHASE2_TRANSITIONS } from '../../../shared/phase2-transition-registry';
 import { resolveTransitionKind } from './catalogue-motion';
 import effects from './TransitionShaderEffects.tsx?raw';
@@ -152,6 +153,7 @@ it('starts from the slide exactly as it was, its words pale before they are big 
   expect(212 * (1 - portalPale30(46)) + 46 * portalPale30(46)).toBeGreaterThan(80);
   // They pale into their slide's own ground, so it is taken too.
   expect(effects).toMatch(
-    /shader === 'letter-portal'\s*\? \{[^}]*outgoingBackground: \(\) => roots\(\[outgoingPictures\]\)/u,
+    /whole && !isHallMove\(shader\) && shader !== 'universes'\s*\? \{[^?]*\? \{\} : \{[^}]*\}\),\s*outgoingBackground: \(\) => roots\(\[outgoingPictures\]\)/u,
   );
+  expect([drawsWholeSlides('letter-portal'), isHallMove('letter-portal')]).toEqual([true, false]);
 });

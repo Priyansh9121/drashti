@@ -1,13 +1,14 @@
-import { isBigMoment30, leastTime, phase2Maximum30 } from '../../../shared/big-moments30';
+import { drawsWholeSlides } from '../../../shared/hall-moves';
 import type { Movement } from '../../../shared/looks';
 import type { TransitionKind } from '../../../shared/model';
 import { resolveSlideMotion } from '../motion/policy';
 import {
   isPhase2Transition,
+  phase2Length,
   PHASE2_TRANSITIONS,
   type Phase2TransitionKind,
 } from '../../../shared/phase2-transition-registry';
-import { isAddedTransition, WORD_MOVES31 } from '../../../shared/transition-registry';
+import { chosenLength31, isAddedTransition, WORD_MOVES31 } from '../../../shared/transition-registry';
 
 export interface CatalogueMotionPolicy {
   /** Existing per-group design choice, independent of the operator window's comfort preference. */
@@ -59,8 +60,8 @@ export const failedKindsAt = (
 /**
  * Whether a change plays on a Calm screen because a volunteer chose it, drawn as a Bold screen draws it (alpha.31). It
  * keeps to Curved reveal's rules: a Fade with reduced motion, on a weak computer, and where slides are drawn as a lower
- * third. The ones held for their flash, or because LIVE could not show them, are not in WORD_MOVES31. A kirtan's words
- * never come word by word: there Word by word is Line cascade.
+ * third. One the graphics chip draws (CHIP_MOVES) is a Fade where there is none to draw it, as in LIVE. A kirtan's
+ * words never come word by word: there Word by word is Line cascade.
  */
 export function playsAsChosen31(requested: TransitionKind, policy: CatalogueMotionPolicy): boolean {
   if (policy.movement !== 'calm' || policy.prefersReducedMotion || policy.weak || policy.fullSlide === false)
@@ -77,7 +78,7 @@ export function resolveTransitionKind(
     ? { ...asked, movement: 'bold' }
     : asked;
   if (isPhase2Transition(requested) && policy.failedKinds?.includes(requested)) return 'dissolve';
-  if (isBigMoment30(requested)) {
+  if (drawsWholeSlides(requested)) {
     return policy.prefersReducedMotion || policy.gpuAvailable === false || policy.fullSlide === false
       ? 'dissolve'
       : requested;
@@ -93,12 +94,7 @@ export function resolveTransitionKind(
   if (isPhase2Transition(requested)) {
     if (policy.prefersReducedMotion) return 'dissolve';
     const item = PHASE2_TRANSITIONS.find((candidate) => candidate.kind === requested);
-    if (
-      item &&
-      ('shader' in item || 'scene' in item || 'nativeEffect' in item) &&
-      policy.gpuAvailable === false
-    )
-      return 'dissolve';
+    if (item && 'shader' in item && policy.gpuAvailable === false) return 'dissolve';
     if (policy.movement === 'calm' && item?.tier !== 'standard') return 'dissolve';
     if (policy.kirtan && ['words-drift', 'letters-rise', 'typewriter'].includes(requested))
       return 'lines-settle';
@@ -147,11 +143,8 @@ export function drawnSlideTransition(input: {
   if (kind === 'dissolve' || !playsAsChosen31(requested, { ...policy, kirtan })) return { kind, ms };
   // On a Calm screen the length of most was never seen (one saved at five seconds was the 500 ms Fade), and a Slow one
   // may ask a second and a half. Where one plays it is over in about a second, whatever was saved.
-  return { kind, ms: Math.min(LONGEST_CHOSEN_MS31, isAddedTransition(requested) ? Math.max(300, ms) : ms) };
+  return { kind, ms: chosenLength31(requested, ms) };
 }
-
-/** The longest a change runs that plays because it was chosen (the lead, 23 Dec: nothing over about a second). */
-export const LONGEST_CHOSEN_MS31 = 1100;
 
 /**
  * The Movement a slide layer draws its change by: its screen's, but Bold's where the change plays because it was chosen
@@ -174,7 +167,5 @@ export function resolveTransitionDuration(
   durationMs: number,
 ): number {
   if (isAddedTransition(requested) && resolved === 'dissolve') return 500;
-  return isPhase2Transition(requested)
-    ? Math.min(phase2Maximum30(requested), Math.max(leastTime(requested, 300), durationMs))
-    : durationMs;
+  return isPhase2Transition(requested) ? phase2Length(requested, durationMs) : durationMs;
 }

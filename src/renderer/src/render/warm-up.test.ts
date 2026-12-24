@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { isHallMove } from '../../../shared/hall-moves';
 import { nativeDeckMotion } from '../../../shared/deck';
 import {
   deckEffectsByTarget,
@@ -73,7 +74,7 @@ describe('the warm-up', () => {
     for (const movement of MOVEMENTS)
       for (const kind of TRANSITION_KINDS.filter((k) => k !== 'cut')) {
         // One Calm draws as Bold does, being chosen (alpha.31), is drawn once: the start takes no longer for it.
-        const once = movement === 'calm' && WORD_MOVES31.includes(kind);
+        const once = movement === 'calm' && (WORD_MOVES31.includes(kind) || isHallMove(kind));
         expect(keys.includes(`${kind}/${movement}`), `${kind}/${movement}`).toBe(!once);
         expect(keys.includes(`${kind}/${movement}/clipped`), `${kind}/${movement}/clipped`).toBe(!once);
       }

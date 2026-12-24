@@ -22,6 +22,7 @@ import {
 import type { Movement } from '../../src/shared/looks';
 import { ltMotion29 } from '../../src/shared/lt-motion-29';
 import type { TransitionKind } from '../../src/shared/model';
+import { fadesPressedAgain } from '../../src/shared/transition-registry';
 import { device, NETWORK_ENV, networkOn, pairByQr, pairingCode, type Device } from './devices';
 import { longestStill } from './flash-gpu-end';
 import {
@@ -1046,8 +1047,9 @@ export async function flashTransitions(
             );
             if (drawn) {
               const want = drawn(kind, movement);
-              // Through the universes, pressed again while it still runs, is a Fade by the engine's word (asPressed).
-              const again = pair === QUICK_PRESSES && kind === 'universes' ? 'dissolve 500' : null;
+              // Through the universes, or one the graphics chip draws, pressed again while it still runs, is a Fade by the
+              // engine's word (asPressed).
+              const again = pair === QUICK_PRESSES && fadesPressedAgain(kind) ? 'dissolve 500' : null;
               expect(
                 (await drawnSeen(first.page)).filter((was, i) => i === 0 || was !== again),
                 `${label}: what the ${first.name} drew`,

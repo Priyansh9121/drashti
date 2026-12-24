@@ -159,12 +159,14 @@
         --k3-stand: -1px -1px 0 0 var(--k3-ring-top), 0 0 0 1px var(--k3-ring), 1px 2px 0 0 var(--glass-foot);
         --glass-foot: color-mix(in srgb, var(--console-k3), var(--console-set-side) 24%);
       }
+      /* Not what is on the screens: Black-out that is on stays red under the hand that lifts it. */
       &
         :is([data-variant], [data-console-button30], .today-tile, [data-key31]):not(
           :disabled,
           [aria-disabled='true'],
           [data-variant='primary'],
           [data-variant='live'],
+          :where([data-testid*='blackout'], [data-testid*='wallpaper'])[data-lit='true'],
           [data-header] *
         ):active {
         --k3-face-a: var(--console-s3);

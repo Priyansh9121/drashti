@@ -1,10 +1,11 @@
-import { bigMomentWait, isBigMoment30 } from '../../../shared/big-moments30';
+import { bigMomentWait } from '../../../shared/big-moments30';
+import { drawsWholeSlides, HALL_MOVES_WAIT, isHallMove } from '../../../shared/hall-moves';
 import type { TransitionKind } from '../../../shared/model';
 import type { Size } from '../../../shared/scaling';
 import { CATALOGUE_TRANSITIONS } from '../../../shared/transition-registry';
 import { EASE, seg } from './easing';
 import { cascadeUnitFrame, refrainWordFrame, transitionAFrame } from './transitions-a';
-import { transitionBFrame } from './transitions-b';
+import { transitionBFrame, WHITE_LIGHT } from './transitions-b';
 import { phase2UnitFrame, transitionPhase2Frame } from './transitions-phase2';
 import { isPhase2Transition } from '../../../shared/phase2-transition-registry';
 import type { PartFrame, TransitionPartsFrame } from './transition-parts';
@@ -249,22 +250,23 @@ export function paintCatalogueLayers(
       size,
       durationMs,
     );
-    if (isBigMoment30(kind) && layers.wordsIn)
-      layers.wordsIn.style.zIndex = kind === 'line-drawing' ? '4' : '';
-    if (isBigMoment30(kind) && kind !== 'line-drawing' && result === 'painted') {
+    const whole = drawsWholeSlides(kind);
+    if (whole && layers.wordsIn) layers.wordsIn.style.zIndex = kind === 'line-drawing' ? '4' : '';
+    if (whole && kind !== 'line-drawing' && result === 'painted') {
       paint(layers.in, { opacity: 0, transform: '', clip: '' });
       paint(layers.out, { opacity: 0, transform: '', clip: '' });
     }
     if (result !== 'painted' && result !== 'settled') {
-      // Until its pictures are ready the old slide stands whole, or the next would ghost in and go back.
-      const waits = result === 'pending' ? 2 * bigMomentWait(kind) : 0;
-      const at = Math.max(0, (progress - waits) / (1 - waits));
+      // Until these have their pictures the old slide stands whole, or the next would ghost in and go back.
+      const move = isHallMove(kind);
+      const waits = result === 'pending' ? 2 * (move ? HALL_MOVES_WAIT : bigMomentWait(kind)) : 0;
+      const at = Math.max(0, ((move ? (frame.gpuProgress ?? progress) : progress) - waits) / (1 - waits));
       const fallback = catalogueFrame('dissolve', at, size);
-      if (isBigMoment30(kind)) {
+      if (whole) {
         paint(layers.in, { opacity: fallback.pictures.in, transform: '', clip: '' });
         paint(layers.out, { opacity: fallback.pictures.out, transform: '', clip: '' });
       }
-      const words = isBigMoment30(kind)
+      const words = whole
         ? catalogueFrame('dissolve', waits ? at : (frame.gpuProgress ?? progress), size).words
         : fallback.words;
       paint(layers.wordsIn, words.in);
@@ -307,7 +309,7 @@ export function paintCatalogueLayers(
   )
     flash = catalogueFrame(kind, (progress * durationMs) / pace, size).flash;
   const white = effects.querySelector<HTMLElement>('[data-transition-flash]');
-  if (white) white.style.opacity = String(Math.min(0.36, Math.max(0, flash)));
+  if (white) white.style.opacity = String(Math.min(WHITE_LIGHT, Math.max(0, flash)));
   paint(
     effects.querySelector<HTMLElement>('[data-transition-sweep]'),
     frame.sweep ?? { opacity: 0, transform: '', clip: '' },
