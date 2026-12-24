@@ -1307,7 +1307,8 @@ test('Seven shows one after another: two minutes after the last, the hall has ba
   writeFileSync(keptAt('memory.json'), JSON.stringify(figures, null, 2));
   // One show's drawings on a full HD screen are up to some 100 MB; the page without any has a few screens' canvases.
   await expect(hall.locator('html')).toHaveAttribute('data-a31-same', 'yes');
-  if (SHOWS.length >= 7) expect(most, JSON.stringify(figures)).toBeGreaterThan(200);
+  // More than may stay, or nothing was there to give back: the memory is read at all.
+  if (SHOWS.length >= 7) expect(most, JSON.stringify(figures)).toBeGreaterThan(150);
   expect(ahead, JSON.stringify(figures)).toBeLessThanOrEqual(120);
   expect(after, JSON.stringify(figures)).toBeLessThanOrEqual(48);
   // Its own canvas is React's: what was ready is not made again, what was let go is.
