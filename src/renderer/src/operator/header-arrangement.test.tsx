@@ -148,7 +148,7 @@ describe('the arranged Header', () => {
     },
   );
 
-  it('keeps the inline switch names, state and tooltip while their words can give way', async () => {
+  it('keeps the inline switch names, state and card while their words can give way', async () => {
     const html = await header(true, { known: true, audience: false, stage: true });
     for (const [which, name, on] of [
       ['audience', 'Audience', false],
@@ -162,7 +162,8 @@ describe('the arranged Header', () => {
       expect(button).toContain(`aria-checked="${String(on)}"`);
       expect(button).toContain('data-header-words=""');
       expect(button).toContain('<svg');
-      expect(html).toContain(`data-tip-words="${name}:`);
+      // Pointed at, it has the bar's card (alpha.31); by keyboard its tooltip (tests/e2e/top-bar-still.spec.ts).
+      expect(button).toContain(`data-card="${which}"`);
     }
     expect(html.match(/data-testid="simple-mode-switch"/gu)).toHaveLength(1);
     expect(html).toContain('data-tip-words="Simple Mode:');
