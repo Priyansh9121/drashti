@@ -30,6 +30,7 @@ import {
   useConvert,
 } from './convert-store';
 import { conversionLabel, convertingWords, jobBusy } from './converting';
+import { LineFigure } from '../ui/LineFigure';
 import { EmptyState, Loading } from '../ui/States';
 import { importWithDialog } from './import-store';
 import { deleteKey, useRowPlace } from './row-place';
@@ -550,7 +551,13 @@ function MediaFiles({ platform }: { platform: string }) {
             >
               <div className="my-auto">
                 {/* Its way on is Import…'s Files… (welcome audit E6). */}
-                <EmptyState icon={Image} title="No media yet" compact lamp action={<ImportFilesButton />}>
+                <EmptyState
+                  figure={<LineFigure name="reels" />}
+                  title="No media yet"
+                  compact
+                  lamp
+                  action={<ImportFilesButton />}
+                >
                   Pictures, videos and sounds live here, with what presentations use.
                 </EmptyState>
               </div>

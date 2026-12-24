@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BYE_TEXT, type ByeReason, DEVICE_KIND_LABEL, type DeviceKind } from '../../../../shared/network';
 import { Mark } from '../../ui/Mark';
 import { Button } from '../../ui/Button';
+import { asFigure, readTyped } from '../../ui/code-figures';
+import { CodeBoxes } from '../../ui/CodeBoxes';
 import { Notice } from '../../ui/Notice';
 import { api, current, keepPairing, PAGE_OF } from '../device';
 import { PhoneProblem } from '../PhoneStates';
@@ -88,9 +90,8 @@ export function PairPage() {
     }
   }, [retry]);
 
-  const pair = async (typed: string) => {
+  const pair = async (digits: string) => {
     if (pairing.current || done) return;
-    const digits = typed.replace(/\D/gu, '');
     if (digits.length !== 6) {
       setProblem('Type the six numbers Drashti shows.');
       setRetry((n) => n + 1);
@@ -112,7 +113,8 @@ export function PairPage() {
       }
       keepPairing({ token: r.token, name: r.device.name, kind: r.device.kind });
       setDone(r.device);
-      location.replace(PAGE_OF[r.device.kind]);
+      // Scanned, nothing was typed: on at once. Typed, once its boxes have run together into the tick.
+      if (FROM_QR) location.replace(PAGE_OF[r.device.kind]);
     } finally {
       pairing.current = false;
       setBusy(false);
@@ -149,7 +151,7 @@ export function PairPage() {
         <h1 className="text-2xl font-bold text-fg">Pair this device</h1>
       </header>
       {reason && <Notice tone="warning">{BYE_TEXT[reason]}</Notice>}
-      {done ? (
+      {done && FROM_QR ? (
         <PairDone done={done} />
       ) : (
         <>
@@ -163,28 +165,35 @@ export function PairPage() {
           >
             <label className="block space-y-2">
               <span className="block text-base text-fg">The code Drashti shows</span>
-              <input
+              <CodeBoxes
                 ref={input}
+                boxes={6}
+                reads={asFigure}
                 value={code}
-                onChange={(e) => {
-                  const next = e.target.value,
-                    digits = next.replace(/\D/gu, '');
-                  setCode(next);
-                  if (digits.length === 6 && digits !== code.replace(/\D/gu, '')) void pair(next);
+                onChange={(typed) => {
+                  const digits = readTyped(typed, asFigure);
+                  setCode(digits);
+                  if (digits.length === 6 && digits !== code) void pair(digits);
                 }}
-                inputMode="numeric"
+                state={done ? 'taken' : busy ? 'waiting' : 'typing'}
+                onTaken={() => {
+                  if (done) location.replace(PAGE_OF[done.kind]);
+                }}
+                invalid={problem !== null}
+                refused={retry}
                 autoComplete="one-time-code"
-                maxLength={7}
-                placeholder="123 456"
-                aria-invalid={problem ? true : undefined}
                 data-testid="pair-code"
-                className="h-16 w-full rounded-md border border-field bg-panel-2 px-4 text-center font-mono text-3xl tracking-widest text-fg placeholder:text-faint aria-invalid:border-danger"
+                className="h-16 text-3xl"
               />
             </label>
             {problem && <PairProblem problem={problem} />}
-            <Button type="submit" variant="primary" size="xl" disabled={busy} className="w-full">
-              {busy ? 'Pairing…' : 'Pair'}
-            </Button>
+            {done ? (
+              <PairDone done={done} />
+            ) : (
+              <Button type="submit" variant="primary" size="xl" disabled={busy} className="w-full">
+                {busy ? 'Pairing…' : 'Pair'}
+              </Button>
+            )}
           </form>
         </>
       )}

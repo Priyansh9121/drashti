@@ -74,7 +74,7 @@ import { Button } from '../ui/Button';
 import { LookMotion } from '../appearance/LookMotion';
 import { MovingLight31 } from '../appearance/MovingLight31';
 import { HeaderStates } from '../ui/Decoration';
-import { ListMusic } from '../ui/icons';
+import { LineFigure } from '../ui/LineFigure';
 import { CentredPlace, EmptyState, Loading } from '../ui/States';
 import { Tooltip } from '../ui/Tooltip';
 import { GujaratiName } from '../ui/Mark';
@@ -423,7 +423,7 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
               ) : (
                 // None open (Session 56: its open one deleted, or the last one): empty, never a stale one.
                 <CentredPlace data-testid="no-playlist-open">
-                  <EmptyState icon={ListMusic} title="No playlist open">
+                  <EmptyState figure={<LineFigure name="shelf" />} title="No playlist open">
                     Open one on the left, or drop files here to start one.
                   </EmptyState>
                 </CentredPlace>
