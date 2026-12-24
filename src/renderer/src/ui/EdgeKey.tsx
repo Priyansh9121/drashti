@@ -1,6 +1,6 @@
 import { Tooltip } from './Tooltip';
 import { TurningChevron } from './TurningChevron';
-import './edge-key31.css';
+import './edge-key.css';
 
 /**
  * The small round key that stands half on a side panel's edge and folds it (alpha.31, the owner's film of a glass side
@@ -30,7 +30,7 @@ export function EdgeKey({
   className?: string;
 }) {
   return (
-    <span className={`edge-key31 ${className}`} data-side={side}>
+    <span className={`edge-key ${className}`} data-side={side}>
       <Tooltip content={label} kbd={kbd} side="bottom" describes={false}>
         <button
           type="button"

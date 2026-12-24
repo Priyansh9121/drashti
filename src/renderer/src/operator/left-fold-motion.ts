@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { ANSWERS31, end31, MORPH31, play31 } from '../motion/answers31';
 import { CONSOLE_MOTION30, CONSOLE_OUT30 } from '../motion/console-motion30';
 import { flourish31 } from '../motion/showpiece31';
-import { RAIL31 } from './ArrangementGrid';
+import { RAIL_WIDTH } from './ArrangementGrid';
 
 const across = (x: number): string => `translateX(${String(x)}px)`;
 
@@ -12,7 +12,7 @@ const across = (x: number): string => `translateX(${String(x)}px)`;
  * opacity. Pressed again half-way it turns back from where it is. While anything is live, for a key and without Lively it
  * is simply there.
  */
-export function useLeftFoldMotion31(column: RefObject<HTMLElement | null>, folded: boolean): void {
+export function useLeftFoldMotion(column: RefObject<HTMLElement | null>, folded: boolean): void {
   const was = useRef(folded);
   const ends = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
@@ -23,19 +23,19 @@ export function useLeftFoldMotion31(column: RefObject<HTMLElement | null>, folde
     if (folded && pane.contains(pane.ownerDocument.activeElement))
       pane.ownerDocument.querySelector<HTMLElement>('[data-testid="left-fold"]')?.focus();
     const slot = pane.parentElement;
-    const by = pane.offsetWidth - RAIL31;
+    const by = pane.offsetWidth - RAIL_WIDTH;
     const now = ends.current
       ? pane.getBoundingClientRect().left - (slot?.getBoundingClientRect().left ?? 0)
       : null;
     ends.current?.();
     if (slot && by > 0 && flourish31())
-      ends.current = slide31(pane, slot, folded, by, now ?? (folded ? 0 : -by));
+      ends.current = slidePane(pane, slot, folded, by, now ?? (folded ? 0 : -by));
   }, [column, folded]);
   useLayoutEffect(() => () => ends.current?.(), []);
 }
 
 /** `from`: how far left of its open place the pane is seen now. */
-function slide31(
+function slidePane(
   pane: HTMLElement,
   slot: HTMLElement,
   folded: boolean,
@@ -48,7 +48,7 @@ function slide31(
   };
   const rail = folded ? pane.nextElementSibling : null;
   const words = pane.querySelector('[data-left-column]');
-  const key = slot.parentElement?.querySelector('[data-left-edge31]');
+  const key = slot.parentElement?.querySelector('[data-left-edge]');
   // The pane alone is the column's ground on its way: its slot shows what the slides stand on, and the rail lies over it.
   const ground = folded ? (rail as HTMLElement | null) : slot;
   if (ground) ground.style.background = folded ? 'var(--console-s1)' : 'transparent';

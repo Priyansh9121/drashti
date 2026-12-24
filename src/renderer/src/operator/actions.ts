@@ -188,7 +188,7 @@ export function runAction(action: OperatorAction, ui: OperatorUi): Promise<void>
 
 async function perform(action: OperatorAction, ui: OperatorUi): Promise<void> {
   // The quick bar's keys (Session 55, Part 8) are its own (quick-bar-store.ts), and so is the playlists' column's
-  // (left-fold31.ts): Pro Mode's window sends them there.
+  // (left-fold.ts): Pro Mode's window sends them there.
   if (action === 'quickBar' || action === 'foldPlaylists') return;
   if (action === 'goVideoCue') {
     // Recheck in this action's turn: a queued key never starts a stale cue or the hall's cue during practice.

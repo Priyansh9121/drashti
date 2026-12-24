@@ -9,8 +9,8 @@ import { useFlowPanel } from '../sabha-flow/flow-store';
 import { useLibraryTab } from '../library/library-store';
 import { LeftColumn } from './Layout';
 import { LeftRail } from './LeftRail';
-import { connectLeftFold31, useLeftFolded31 } from './left-fold31';
-import { useLeftFoldMotion31 } from './left-fold-motion31';
+import { connectLeftFold, useLeftFolded } from './left-fold';
+import { useLeftFoldMotion } from './left-fold-motion';
 import { LibrarySheet, SpaceButtons } from './LibrarySheet';
 import './arrangement-left.css';
 
@@ -36,10 +36,10 @@ export function ArrangementListColumn({
   const openId = usePlaylists((state) => state.openId);
   // Folded to its rail (alpha.31), the list stays as it is, unseen: where it was scrolled to, what was marked, and the
   // questions it asks.
-  const folded = useLeftFolded31();
+  const folded = useLeftFolded();
   const column = useRef<HTMLDivElement>(null);
-  useLeftFoldMotion31(column, folded);
-  useLayoutEffect(connectLeftFold31, []);
+  useLeftFoldMotion(column, folded);
+  useLayoutEffect(connectLeftFold, []);
   return (
     <>
       <div ref={column} className="arrangement-list-column">

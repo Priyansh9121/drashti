@@ -19,36 +19,36 @@ interface LeftFold {
   /** Open all the same, for what needs it. */
   readonly lent: boolean;
 }
-export const useLeftFold31 = create<LeftFold>(() => ({
+export const useLeftFold = create<LeftFold>(() => ({
   folded: readPersisted(KEY, false, (v): v is boolean => typeof v === 'boolean'),
   lent: false,
 }));
 
 const isFolded = ({ folded, lent }: LeftFold): boolean => folded && !lent;
 /** The column is drawn as its rail. */
-export const useLeftFolded31 = (): boolean => useLeftFold31(isFolded);
+export const useLeftFolded = (): boolean => useLeftFold(isFolded);
 
 /** The list has to be seen: a name is being typed in it, or it has something to say. */
 const speaks = ({ renaming, renameIn, tree, problem }: ReturnType<typeof usePlaylists.getState>): boolean =>
   problem !== null || (renaming !== null && renameIn === 'tree' && tree.some((node) => node.id === renaming));
 
 function lend(): void {
-  if (isFolded(useLeftFold31.getState())) useLeftFold31.setState({ lent: true });
+  if (isFolded(useLeftFold.getState())) useLeftFold.setState({ lent: true });
 }
 function giveBack(): void {
   const needed =
     useLibraryTab.getState().open || useFlowPanel.getState().open || speaks(usePlaylists.getState());
-  if (useLeftFold31.getState().lent && !needed) useLeftFold31.setState({ lent: false });
+  if (useLeftFold.getState().lent && !needed) useLeftFold.setState({ lent: false });
 }
 
-export function toggleLeft31(): void {
-  const folded = !isFolded(useLeftFold31.getState());
+export function toggleLeftColumn(): void {
+  const folded = !isFolded(useLeftFold.getState());
   if (folded) {
     if (useLibraryTab.getState().open) closeLibrary();
     if (useFlowPanel.getState().open) setFlowPanelOpen(false);
     if (usePlaylists.getState().problem !== null) dismissProblem();
   }
-  useLeftFold31.setState({ folded, lent: false });
+  useLeftFold.setState({ folded, lent: false });
   writePersisted(KEY, folded);
 }
 
@@ -57,7 +57,7 @@ const spaceTurned = (now: { open: boolean }, before: { open: boolean }): void =>
   else if (before.open && !now.open) giveBack();
 };
 /** Hears what needs the column while Pro Mode's window is up. */
-export function connectLeftFold31(): () => void {
+export function connectLeftFold(): () => void {
   // Left open as the window was closed, Sabha flow is open again at the start.
   if (useFlowPanel.getState().open) lend();
   const stops = [
@@ -71,7 +71,7 @@ export function connectLeftFold31(): () => void {
 }
 
 /** The keyboard back to what opened the Library or Sabha flow, as it closes: its key in the column, or in the rail. */
-export function backToSpaceKey31(space: 'library' | 'flow'): void {
+export function backToSpaceKey(space: 'library' | 'flow'): void {
   const key = space === 'library' ? 'library-button' : 'sabha-flow-button';
   const keys = document.querySelectorAll<HTMLElement>(
     `[data-testid="left-rail-${space}"], [data-testid="${key}"]`,
@@ -84,7 +84,7 @@ export function backToSpaceKey31(space: 'library' | 'flow'): void {
 const HELD_MS = 450;
 const ENDS = ['drop', 'dragend', 'dragleave'] as const;
 /** For a drag that has come over the rail; what it returns ends the wait, as the drag leaves the rail. */
-export function openForDrag31(): () => void {
+export function openForDrag(): () => void {
   const wait = setTimeout(() => {
     lend();
     const over = (event: Event) => {

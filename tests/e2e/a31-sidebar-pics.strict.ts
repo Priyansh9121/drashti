@@ -23,7 +23,7 @@ const sizes = [
 
 /** Its key pressed by the mouse, and the movement held `at` ms from its start. */
 async function foldHeld(win: Page, at: number): Promise<void> {
-  const caught = catchAt(win, at, '.arrangement-list-column', '[data-arrangement-slot], [data-left-edge31]');
+  const caught = catchAt(win, at, '.arrangement-list-column', '[data-arrangement-slot], [data-left-edge]');
   await win.getByTestId('left-fold').click();
   await caught;
 }

@@ -43,7 +43,7 @@ import { Middle } from './Middle';
 import { ArrangementListColumn } from './ArrangementLeftColumn';
 import { ArrangementLiveTools } from './ArrangementLiveTools';
 import { useArrangementColumnState } from './arrangement-column-state';
-import { toggleLeft31 } from './left-fold31';
+import { toggleLeftColumn } from './left-fold';
 import { JumpBox } from './JumpBox';
 import { FileMenu } from '../files/FileMenu';
 import { answerUndo } from '../ui/edit-undo';
@@ -311,7 +311,7 @@ function ProApp({ info }: { info: AppInfo | null }) {
         return;
       }
       if (action === 'foldPlaylists') {
-        toggleLeft31();
+        toggleLeftColumn();
         return;
       }
       void runAction(action, { openScreens, showKeys: showKeysSheet });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { from31, inSight31, rowAt31 } from './follow-light31';
+import { from31, inSight31, rowAt31 } from './follow-light';
 
-/* The light that goes with the mouse. Its paints: main/follow-light31.test.ts; in the app: tests/e2e/a31-sidebar.spec.ts. */
+/* The light that goes with the mouse. Its paints: main/follow-light.test.ts; in the app: tests/e2e/a31-sidebar.spec.ts. */
 const box = (left: number, top: number, width: number, height: number) => ({ left, top, width, height });
 
 describe('where the light stands', () => {

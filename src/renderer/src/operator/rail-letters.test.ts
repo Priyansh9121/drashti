@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { railLetters31 } from './rail-letters31';
+import { railLetters } from './rail-letters';
 
 describe('what stands for a playlist in the folded rail', () => {
   it.each([
@@ -15,11 +15,11 @@ describe('what stands for a playlist in the folded rail', () => {
     ['', ''],
     ['…', ''],
   ])('%j: %j', (name, letters) => {
-    expect(railLetters31(name)).toBe(letters);
+    expect(railLetters(name)).toBe(letters);
   });
 
   it('never cuts a Gujarati or Hindi letter in two', () => {
-    expect(railLetters31('ક્ષમા પ્રાર્થના')).toBe('ક્ષપ્રા');
-    expect(railLetters31('श्री सभा')).toBe('श्रीस');
+    expect(railLetters('ક્ષમા પ્રાર્થના')).toBe('ક્ષપ્રા');
+    expect(railLetters('श्री सभा')).toBe('श्रीस');
   });
 });

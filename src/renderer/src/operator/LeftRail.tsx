@@ -24,14 +24,14 @@ import {
 } from '../ui/icons';
 import { isMenuKey, Menu, MenuButton, menuBelow, menuPlace, type MenuPlace } from '../ui/Menu';
 import { plural } from '../ui/text';
-import { openForDrag31 } from './left-fold31';
-import { railLetters31 } from './rail-letters31';
+import { openForDrag } from './left-fold';
+import { railLetters } from './rail-letters';
 
 /**
  * The playlists' column folded (alpha.31, the owner's film of a glass side panel, 25 Dec): the Library, Sabha flow and New
  * as their icons, and the playlists as their first letters, a folder's joined to it by a line. One name tip goes from one
  * to the next with the light. A playlist opens from here as from the list; what needs the list opens the column
- * (left-fold31.ts).
+ * (left-fold.ts).
  */
 export function LeftRail({ foot }: { foot: ReactNode }) {
   const tree = usePlaylists((s) => s.tree);
@@ -60,11 +60,11 @@ export function LeftRail({ foot }: { foot: ReactNode }) {
     <section
       ref={rail}
       aria-label="Playlists"
-      className="left-rail31"
+      className="left-rail"
       data-testid="left-rail"
       data-follow31=""
       onDragEnter={() => {
-        held.current ??= openForDrag31();
+        held.current ??= openForDrag();
       }}
       onDragLeave={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) letGo();
@@ -85,11 +85,11 @@ export function LeftRail({ foot }: { foot: ReactNode }) {
         icon={Plus}
         goo
         variant="secondary"
-        className="left-rail31-new"
+        className="left-rail-new"
         entries={newPlaylistEntries(false)}
         besideTip
       />
-      <span aria-hidden="true" className="left-rail31-line" />
+      <span aria-hidden="true" className="left-rail-line" />
       {unread && (
         <RailKey
           icon={AlertTriangle}
@@ -110,7 +110,7 @@ export function LeftRail({ foot }: { foot: ReactNode }) {
             <li key={node.id} data-in={depth > 0 ? '' : undefined}>
               <button
                 type="button"
-                className="left-rail31-tile"
+                className="left-rail-tile"
                 data-testid="left-rail-playlist"
                 data-follow-row31=""
                 data-tip={node.name}
@@ -139,7 +139,7 @@ export function LeftRail({ foot }: { foot: ReactNode }) {
                     <Folder size={18} aria-hidden="true" />
                   )
                 ) : (
-                  <span aria-hidden="true">{railLetters31(node.name) || <ListMusic size={18} />}</span>
+                  <span aria-hidden="true">{railLetters(node.name) || <ListMusic size={18} />}</span>
                 )}
               </button>
             </li>
@@ -187,7 +187,7 @@ function RailKey({
   return (
     <button
       type="button"
-      className="left-rail31-tile"
+      className="left-rail-tile"
       data-testid={testId}
       data-follow-row31=""
       data-tip={name}

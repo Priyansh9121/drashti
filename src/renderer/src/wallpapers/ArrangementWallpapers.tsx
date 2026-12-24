@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
 import type { OperatorAction } from '../../../shared/keymap';
-import { useLeftFolded31 } from '../operator/left-fold31';
+import { useLeftFolded } from '../operator/left-fold';
 import { dragKind, droppedIds, droppedPaths, dragsOver, hasFiles } from '../playlists/drag';
 import { addWallpaperFiles, addWallpapers } from './wallpaper-store';
 import { WallpaperRow } from './WallpaperRow';
@@ -26,7 +26,7 @@ export function ArrangementWallpapers({
     setOpen(false);
   }, []);
   // In the folded rail only its own key has room (operator/left-rail.css): the chooser goes with the column.
-  if (useLeftFolded31() && open) setOpen(false);
+  if (useLeftFolded() && open) setOpen(false);
   // Closed by its own button it leaves as it does by a press anywhere else (alpha.31): until then it only vanished.
   const toggle = useCallback(() => {
     if (open) dismissWallpaperPicker(document.getElementById('wallpaper-picker'), close);

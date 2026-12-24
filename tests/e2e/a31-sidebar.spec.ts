@@ -188,7 +188,7 @@ test('folded, it opens for the Library and gives the room back with the keyboard
           document.getAnimations().filter((a) => {
             const on = (a.effect as KeyframeEffect | null)?.target;
             return (
-              on?.closest('.arrangement-list-column, [data-testid="left-rail"], [data-left-edge31]') != null
+              on?.closest('.arrangement-list-column, [data-testid="left-rail"], [data-left-edge]') != null
             );
           }).length,
       ),
@@ -237,7 +237,7 @@ test('while something is live the column folds at once, and nothing of the show 
       at.a31Moved = 0;
       const animate = Element.prototype.animate;
       Element.prototype.animate = function (...args) {
-        if (this.closest('[data-arrangement-slot="left"], [data-left-edge31]'))
+        if (this.closest('[data-arrangement-slot="left"], [data-left-edge]'))
           at.a31Moved = (at.a31Moved ?? 0) + 1;
         return animate.apply(this, args);
       };

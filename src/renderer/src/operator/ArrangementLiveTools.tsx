@@ -5,7 +5,7 @@ import type { ArrangementGridProps, ArrangementSlots } from './ArrangementGrid';
 import { ArrangementGrid } from './ArrangementGrid';
 import { arrangementGrid } from './arrangement-grid';
 import { EdgeKey } from '../ui/EdgeKey';
-import { useLeftFolded31 } from './left-fold31';
+import { useLeftFolded } from './left-fold';
 import { AudioGroup } from '../music/AudioGroup';
 import { MarkerJumps } from '../markers/MarkersDialog';
 import { PlayingBars } from '../markers/PlayingBars';
@@ -64,7 +64,7 @@ export function ArrangementLiveTools({
   const compact = useCompactTools(placement);
   const controller = dock?.controller ?? toolDockStore;
   const presentation = geometry.livePresentation;
-  const leftFolded = useLeftFolded31();
+  const leftFolded = useLeftFolded();
   return (
     <ToolDock
       {...dock}

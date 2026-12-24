@@ -37,14 +37,14 @@ export interface ArrangementGridProps {
   readonly slots: ArrangementSlots;
   readonly columnSizes?: ArrangementColumnSizes;
   readonly onColumnResize?: (column: ArrangementResizableColumn, width: number | null) => void;
-  /** The playlists' column is its slim rail (left-fold31.ts): the middle has the room. */
+  /** The playlists' column is its slim rail (left-fold.ts): the middle has the room. */
   readonly leftFolded?: boolean;
   /** The round key on that column's edge, which folds it. */
   readonly leftEdge?: ReactNode;
 }
 
 /** The playlists' column folded. */
-export const RAIL31 = 60;
+export const RAIL_WIDTH = 60;
 
 function currentWidth(): number {
   return typeof window === 'undefined' ? 1024 : window.innerWidth;
@@ -152,7 +152,7 @@ export function ArrangementGrid({
       : undefined;
   const style: CSSProperties & Record<`--arrangement-${string}`, string> = {
     gridTemplateColumns: columns.columns
-      .map((column, index) => (leftFolded && index === grid.listIndex ? RAIL31 : column))
+      .map((column, index) => (leftFolded && index === grid.listIndex ? RAIL_WIDTH : column))
       .map((column) => (column === '1fr' ? 'minmax(0, 1fr)' : `${column}px`))
       .join(' '),
     gridTemplateRows: rows,
@@ -168,7 +168,7 @@ export function ArrangementGrid({
   // Folded, the list keeps the width it has open, so nothing in it is laid out anew.
   const leftStyle: CSSProperties & Record<`--left-${string}`, string> = {
     gridArea: 'left',
-    '--left-open31': `${columns.listColumn}px`,
+    '--left-open': `${columns.listColumn}px`,
   };
   const toolZone = grid.side ? 'side' : 'right';
   const desk = (
@@ -192,7 +192,7 @@ export function ArrangementGrid({
       data-arrangement-resizable={onColumnResize ? 'true' : undefined}
       data-tool-placement={grid.tools}
       data-slide-presentation={grid.slides}
-      data-left-rail31={leftFolded ? '' : undefined}
+      data-left-rail={leftFolded ? '' : undefined}
       style={style}
     >
       <div
@@ -220,7 +220,7 @@ export function ArrangementGrid({
         <section
           aria-label="The playlists’ column"
           className="arrangement-left-edge"
-          data-left-edge31=""
+          data-left-edge=""
           style={{ gridColumnStart: grid.listIndex + 2, gridRowStart: 2 }}
         >
           {leftEdge}
@@ -234,7 +234,7 @@ export function ArrangementGrid({
         id="playlists-column"
         data-arrangement-gutter={gutter('left')}
         data-arrangement-before-line={beforeLine}
-        data-left-folded31={leftFolded ? '' : undefined}
+        data-left-folded={leftFolded ? '' : undefined}
         style={leftStyle}
       >
         {slots.left}

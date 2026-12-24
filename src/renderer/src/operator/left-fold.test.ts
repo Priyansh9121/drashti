@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlaylistNode } from '../../../shared/playlists';
-import type * as Fold from './left-fold31';
+import type * as Fold from './left-fold';
 import type * as LibraryStore from '../library/library-store';
 import type * as FlowStore from '../sabha-flow/flow-store';
 import type * as PlaylistStore from '../playlists/playlist-store';
@@ -19,15 +19,15 @@ let stop: () => void;
 async function start(): Promise<void> {
   vi.resetModules();
   [fold, library, flow, playlists] = await Promise.all([
-    import('./left-fold31'),
+    import('./left-fold'),
     import('../library/library-store'),
     import('../sabha-flow/flow-store'),
     import('../playlists/playlist-store'),
   ]);
-  stop = fold.connectLeftFold31();
+  stop = fold.connectLeftFold();
 }
 const folded = () => {
-  const { folded: by, lent } = fold.useLeftFold31.getState();
+  const { folded: by, lent } = fold.useLeftFold.getState();
   return by && !lent;
 };
 const node = { id: 'a', name: 'Placeholder', parentId: null } as PlaylistNode;
@@ -53,12 +53,12 @@ afterEach(() => {
 describe('the playlists’ column folded to its rail', () => {
   it('is open at a first start, folds and opens by its key, and is as it was left at the next start', async () => {
     expect(folded()).toBe(false);
-    fold.toggleLeft31();
+    fold.toggleLeftColumn();
     expect(folded()).toBe(true);
     stop();
     await start();
     expect(folded()).toBe(true);
-    fold.toggleLeft31();
+    fold.toggleLeftColumn();
     expect(folded()).toBe(false);
     stop();
     await start();
@@ -66,7 +66,7 @@ describe('the playlists’ column folded to its rail', () => {
   });
 
   it('opens for the Library and for Sabha flow, from one to the other too, and folds again as they close', () => {
-    fold.toggleLeft31();
+    fold.toggleLeftColumn();
     library.openLibrary();
     expect(folded()).toBe(false);
     flow.setFlowPanelOpen(true);
@@ -76,7 +76,7 @@ describe('the playlists’ column folded to its rail', () => {
   });
 
   it('is open at a start with Sabha flow open, and folds as that closes', async () => {
-    fold.toggleLeft31();
+    fold.toggleLeftColumn();
     flow.setFlowPanelOpen(true);
     stop();
     await start();
@@ -87,41 +87,41 @@ describe('the playlists’ column folded to its rail', () => {
 
   it('folded by hand with the Library open, closes it: nothing is left open that is not seen', () => {
     library.openLibrary();
-    fold.toggleLeft31();
+    fold.toggleLeftColumn();
     expect(folded()).toBe(true);
     expect(library.useLibraryTab.getState().open).toBe(false);
-    fold.toggleLeft31();
+    fold.toggleLeftColumn();
     expect(folded()).toBe(false);
   });
 
   it('opens for a name being typed in the list, and is not folded again by what ends it: that may be a press on a slide', () => {
-    fold.toggleLeft31();
+    fold.toggleLeftColumn();
     playlists.usePlaylists.setState({ tree: [node], renaming: 'a', renameIn: 'tree' });
     expect(folded()).toBe(false);
     playlists.usePlaylists.setState({ renaming: null });
     expect(folded()).toBe(false);
-    fold.toggleLeft31();
+    fold.toggleLeftColumn();
     expect(folded()).toBe(true);
   });
 
   it('stays folded for a heading named in the middle, and opens for what the list has to say', () => {
-    fold.toggleLeft31();
+    fold.toggleLeftColumn();
     playlists.usePlaylists.setState({ tree: [node], renaming: 'a heading of the open playlist' });
     expect(folded()).toBe(true);
     playlists.usePlaylists.setState({ renaming: null, problem: 'Placeholder problem' });
     expect(folded()).toBe(false);
-    fold.toggleLeft31();
+    fold.toggleLeftColumn();
     expect(folded()).toBe(true);
     expect(playlists.usePlaylists.getState().problem).toBeNull();
   });
 
   it('opens for a drag held over the rail, not for one that passes, and folds once it is over', () => {
     vi.useFakeTimers();
-    fold.toggleLeft31();
-    fold.openForDrag31()();
+    fold.toggleLeftColumn();
+    fold.openForDrag()();
     vi.advanceTimersByTime(1000);
     expect(folded(), 'passed over').toBe(true);
-    fold.openForDrag31();
+    fold.openForDrag();
     vi.advanceTimersByTime(449);
     expect(folded()).toBe(true);
     vi.advanceTimersByTime(1);

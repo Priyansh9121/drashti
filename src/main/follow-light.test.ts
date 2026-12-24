@@ -5,8 +5,8 @@ import { contrastRatio, over } from '../shared/contrast';
 import { glass31, parts31, said31, saying31 } from './testing/glass31';
 import { declarationsOf } from './testing/window-style-rules';
 
-/* What is pointed at in a list of choices, a pane of glass (ui/follow-light31.css; alpha.31). How it goes: ui/follow-light31.test.ts. */
-const SHEET = 'ui/follow-light31.css';
+/* What is pointed at in a list of choices, a pane of glass (ui/follow-light.css; alpha.31). How it goes: ui/follow-light.test.ts. */
+const SHEET = 'ui/follow-light.css';
 const room = said31(SHEET, '--follow31-wash:');
 /** How much of a mix is its second colour, or its first where that one says so. */
 const share = (mix: string | undefined) =>
