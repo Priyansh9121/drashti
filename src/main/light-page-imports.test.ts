@@ -71,4 +71,14 @@ describe('small page startup imports', () => {
     ])
       expect(files).not.toContain(later);
   });
+
+  // Until 25 Dec 2026 the "?" on a panel brought the whole show's state and its checks with it, over 130 KB, by way of
+  // the manual's list of chapters: one question asked only by the manual's own Print… (shared/print-waits.ts).
+  it('a panel and its "?" do not bring the show\'s state and its checks along', () => {
+    const files = [...eagerFiles(resolve('src/renderer/src/help/WhatIsThis.tsx'))].map((file) =>
+      relative(resolve('src'), file).split(sep).join('/'),
+    );
+    expect(files).toContain('shared/manual.ts');
+    expect(files).not.toContain('shared/engine/state.ts');
+  });
 });

@@ -8,11 +8,11 @@ import {
   manualChapter,
   manualPictureName,
   manualPictureUrl,
-  manualPrintWaits,
   savedWhere,
   searchManual,
 } from '../../../shared/manual';
 import { parseMarkdown } from '../../../shared/markdown';
+import { manualPrintWaits } from '../../../shared/print-waits';
 import { useEngine } from '../engine/engine-store';
 import { useStream } from '../stream/stream-store';
 import { Button } from '../ui/Button';
