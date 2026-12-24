@@ -103,7 +103,7 @@ When this computer's address changes, Drashti makes a new certificate for it the
 1. Press **Chat** among the tool buttons, after **Messages**.
 2. Type in the box and press **Send** (or Enter). It says **Sent** once your message is in the chat. You write as **Operator**.
 3. For more people, press **Show the Chat QR code** in **Phones**, and let each phone scan it within 10 minutes.
-4. While Chat is closed, its tool button shows how many new messages came in.
+4. While Chat is closed, an envelope on its tool button says that new messages came in; in a smaller window their number stands beside it. It opens as you open Chat.
 5. **Clear chat** empties it for everyone. **Remove…** under **People in the chat** cuts a phone off at once.
 6. To delete one message for everyone, point at it, press the bin beside its time, then **Delete**. A person can delete their own on their phone.
 7. **Chat logs** opens the folder of the chat logs: a plain-text file a day, every message with its time and sender, and who deleted one and when.
