@@ -277,16 +277,21 @@ async function openTimerLook(win: Page): Promise<Locator> {
   return win.getByTestId('timer-look');
 }
 
+/** The mouse comes to it, as it does before any press: the code of its choices is read then. */
+async function comeTo(win: Page, key: Locator): Promise<void> {
+  await key.scrollIntoViewIfNeeded();
+  await key.hover();
+  await letTimePass(win, 300, 'its code is read as the mouse comes');
+}
+
 test('a dropdown of a few choices opens in its own key and is a key again; a long one has a search line', async () => {
   test.setTimeout(150_000);
   const { app, win } = await start();
   try {
     const look = await openTimerLook(win);
     const left = look.getByRole('combobox', { name: 'Time left' });
-    await left.scrollIntoViewIfNeeded();
+    await comeTo(win, left);
     await letGo(win);
-    await left.hover();
-    await letTimePass(win, 300, 'its code is read as the mouse comes');
     const key = await left.boundingBox();
     const caught = catchAt(win, 90, '[data-choices-here]');
     await left.click();
@@ -362,9 +367,7 @@ test('a clicker’s Next and Back go on while a dropdown is open, and one press 
     const size = win.getByRole('combobox', { name: 'Size of the stage message' });
     const row = win.getByTestId('choices-row');
     const list = win.getByTestId('choices-list');
-    await size.scrollIntoViewIfNeeded();
-    await size.hover();
-    await letTimePass(win, 300, 'its code is read as the mouse comes');
+    await comeTo(win, size);
     await size.click();
     await expect(row).toBeVisible();
     await letGo(win);
@@ -395,7 +398,7 @@ test('a clicker’s Next and Back go on while a dropdown is open, and one press 
 
     // A long one has the keyboard in its search line: a clicker's keys are still the show's.
     const look = await openTimerLook(win);
-    const font = look.getByRole('combobox', { name: 'Font' });
+    const font = look.locator('select[aria-label="Font"]');
     const face = await font.inputValue();
     await font.click();
     await expect(list.getByRole('combobox')).toBeFocused();
@@ -422,7 +425,7 @@ test('a press on a control that an open dropdown half covers only closes it, and
     // "Its colour" looks out from under the row of "Time left"; with "Neither" it is switched off.
     const left = look.getByRole('combobox', { name: 'Time left' });
     const colour = look.locator('input[type="color"]').filter({ visible: true });
-    await left.scrollIntoViewIfNeeded();
+    await comeTo(win, left);
     await left.click();
     await row.getByRole('radio', { name: 'A ring' }).click();
     await expect(left).toHaveValue('ring');
