@@ -12,6 +12,7 @@ import { Field, Select, TextInput } from '../ui/Field';
 import { RotateCw, Settings, Video } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { radioKeys, radioTabIndex } from '../ui/radio';
+import { LineFigure } from '../ui/LineFigure';
 import { EmptyState } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import { InputPicture, useSmallPicture } from './InputPicture';
@@ -285,7 +286,7 @@ function InputDialog({
           </Notice>
         ) : names.length === 0 ? (
           <EmptyState
-            icon={Video}
+            figure={<LineFigure name="cable" />}
             title="No camera or capture input is connected"
             compact
             data-testid="video-input-none"

@@ -101,6 +101,7 @@ import { slideRowAt, type SlideRowAt } from './slide-order';
 import { Notice } from '../ui/Notice';
 import { rowClass } from '../ui/ListRow';
 import { CARD_UNDER_MOUSE, RowDelete } from '../ui/RowDelete';
+import { LineFigure } from '../ui/LineFigure';
 import { EmptyState, Loading } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import { TurningChevron } from '../ui/TurningChevron';
@@ -2127,7 +2128,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
             )}
           >
             <EmptyState
-              icon={ListPlus}
+              figure={<LineFigure name="shelf" />}
               title="This playlist is empty"
               compact
               lamp

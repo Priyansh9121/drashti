@@ -29,6 +29,7 @@ import {
 import { nearing31 } from '../ui/in-sight31';
 import { Near31 } from '../ui/Near31';
 import { useScrolls } from '../ui/scrolls';
+import { LineFigure } from '../ui/LineFigure';
 import { EmptyState, Loading } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import { WallpaperEditor } from './WallpaperEditor';
@@ -443,7 +444,7 @@ export function WallpapersPanel({
             tabIndex={emptyScrolls ? 0 : undefined}
           >
             <EmptyState
-              icon={WallpaperIcon}
+              figure={<LineFigure name="projector" />}
               title="No wallpapers yet"
               compact
               first
