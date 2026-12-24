@@ -323,8 +323,9 @@
       border-radius: 14px;
       background-color: var(--glass-words);
     }
-    /* Words that stand on the silk itself have a piece of a panel under them, in the silk's own quiet shade: nothing to see
-       where the silk is quiet too, and a light of it that passes there, in a small window or scrolled, never takes them. */
+    /* Words that stand on the silk itself have a piece of the ground under them: nothing to see where the silk is quiet, and
+       a light of it that passes there, in a small window or scrolled, never takes them. Never of a panel: in the colours
+       whose panels are the second colour that would be a box round the greeting. */
     &
       [data-light-ground31]
       [data-zone='middle']
@@ -336,16 +337,12 @@
         [data-today-under] > .overflow-y-auto > .my-auto > [role='alert'],
         [data-today-under] > * > [data-shown]
       ) {
-      --glass-plate: color-mix(
-        in srgb,
-        light-dark(color-mix(in srgb, var(--console-s1) 40%, var(--console-bg)), var(--console-s1))
-          max(0%, var(--console-pa) - var(--console-hp, 0%)),
-        transparent
-      );
+      --glass-plate: color-mix(in srgb, var(--console-bg) max(0%, 97% - var(--console-hp, 0%)), transparent);
       width: fit-content;
       border-radius: 6px;
       background-color: var(--glass-plate);
-      box-shadow: 0 0 0 4px var(--glass-plate);
+      /* No edge of its own: it ends as a shade does. */
+      box-shadow: 0 0 10px 4px var(--glass-plate);
       /* Its line above goes across the page. */
       &.today-foot {
         width: auto;
