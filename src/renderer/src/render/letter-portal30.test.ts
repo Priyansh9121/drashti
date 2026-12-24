@@ -153,7 +153,7 @@ it('starts from the slide exactly as it was, its words pale before they are big 
   expect(212 * (1 - portalPale30(46)) + 46 * portalPale30(46)).toBeGreaterThan(80);
   // They pale into their slide's own ground, so it is taken too.
   expect(effects).toMatch(
-    /whole && !isHallMove\(shader\)\s*\? \{[^?]*\? \{\} : \{[^}]*\}\),\s*outgoingBackground: \(\) => roots\(\[outgoingPictures\]\)/u,
+    /whole && !isHallMove\(shader\) && shader !== 'universes'\s*\? \{[^?]*\? \{\} : \{[^}]*\}\),\s*outgoingBackground: \(\) => roots\(\[outgoingPictures\]\)/u,
   );
   expect([drawsWholeSlides('letter-portal'), isHallMove('letter-portal')]).toEqual([true, false]);
 });
