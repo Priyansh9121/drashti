@@ -1,7 +1,14 @@
-import { canBeSaved, type EditDoc, type EditSlide, slidesOf } from '../../../shared/slide-edit';
-import { closeSlideEditor, type EditStep, isDirty, readSlides, useEditor } from './editor-store';
+import { asSaved } from '../../../shared/as-saved';
+import {
+  canBeSaved,
+  type EditDoc,
+  type EditSlide,
+  onlyChanged,
+  type SlidesNow,
+  slidesOf,
+} from '../../../shared/slide-edit';
+import { closeSlideEditor, type EditStep, isDirty, useEditor } from './editor-store';
 import { findSlide, mapSlide } from './ops';
-import { newNames, renamed } from './saved-names';
 import { named } from './slide-actions';
 import { pauseTyping } from './TextBoxEditor';
 
@@ -22,7 +29,11 @@ export async function saveSlides({ force = false, stay = false }: Saving = {}): 
     return;
   }
   useEditor.setState({ saving: true, problem: null, conflict: null });
-  const result = await window.drashti.library.saveSlides(s.open.presentationId, s.doc, s.stamp, force);
+  const { saveSlides: send } = window.drashti.library;
+  const { presentationId } = s.open;
+  // Over somebody else's change all of it goes: what Main has is then not what was opened.
+  let result = await send(presentationId, force ? s.doc : onlyChanged(s.doc, s.opened), s.stamp, force);
+  if (!result.ok && result.sendAll) result = await send(presentationId, s.doc, s.stamp, force);
   if (!result.ok) {
     if (!result.changedElsewhere && (await saveTheOthers(s.doc, s.opened, force))) return;
     useEditor.setState(
@@ -32,7 +43,7 @@ export async function saveSlides({ force = false, stay = false }: Saving = {}): 
     );
     return;
   }
-  if (stay) await goOnFrom(s.doc);
+  if (stay) goOnFrom(s.doc, result.now);
   else closeSlideEditor();
 }
 
@@ -73,53 +84,46 @@ async function saveTheOthers(doc: EditDoc, opened: EditDoc | null, force: boolea
   const words = `${which.charAt(0).toUpperCase()}${which.slice(1)} could not be saved with ${its} last changes, so ${it} before. Undo brings them back.`;
   // Not saved after all: asked with that question, for Save anyway saves without them.
   if (s.conflict) useEditor.setState({ conflict: { ...s.conflict, words: `${words} ${s.conflict.words}` } });
-  else
-    useEditor.setState({
-      problem: words,
-      // A file's pages come back without their steps: this one is kept.
-      past: s.past.length > 0 ? s.past : [withSlides(s.doc, refused)],
-    });
+  else useEditor.setState({ problem: words });
   return true;
 }
 
 /**
- * The same slides, saved: read again quietly for the ids and the mark of this save, everything staying where it is, and
- * what was changed meanwhile a change to save. The pages of a file come as they are read anew, their objects with them,
- * so their Undo begins again; everything else keeps its own.
+ * The same slides, saved: everything stays where it is, its Undo too, and what was changed meanwhile is a change to
+ * save.
  */
-async function goOnFrom(saved: EditDoc): Promise<void> {
-  await readSlides(saved.presentationId, useEditor.getState().slideId, (read) => {
-    const names = newNames(saved, read.doc);
-    const name = (id: string) => names.get(id) ?? id;
-    const { editing, slideId } = useEditor.getState();
-    const typeOn = (editing && names.has(editing)) || (slideId && names.has(slideId)) ? pauseTyping() : null;
-    const s = useEditor.getState();
-    const own = !read.preparingSource && !slidesOf(read.doc).some((slide) => slide.documentPage);
-    const opened = own ? renamed(saved, names) : read.doc;
-    const steps = (all: EditStep[]) =>
-      own ? all.map((step) => ('outside' in step ? step : renamed(step, names))) : [];
-    const doc = s.doc === saved || !s.doc ? opened : renamed(s.doc, names);
-    const shown = s.slideId && name(s.slideId);
-    const things = new Set(findSlide(doc, shown)?.elements.map((el) => el.id));
-    useEditor.setState({
-      saving: false,
-      doc,
-      opened,
-      stamp: read.stamp,
-      look: read.look,
-      unreadable: read.unreadable,
-      sourceIssues: read.sourceIssues ?? [],
-      preparingSource: new Set(read.preparingSource),
-      slideId: shown,
-      masterReturnId: s.masterReturnId && name(s.masterReturnId),
-      chosenSlides: s.chosenSlides.map(name),
-      selection: s.selection.map(name).filter((id) => things.has(id)),
-      made: s.made.map(name),
-      past: steps(s.past),
-      future: steps(s.future),
-      gesture: s.gesture && renamed(s.gesture, names),
-      coalesce: null,
-    });
-    typeOn?.(name);
+function goOnFrom(saved: EditDoc, now: SlidesNow): void {
+  const names = new Map(now.ids);
+  const name = (id: string) => names.get(id) ?? id;
+  const { editing, slideId } = useEditor.getState();
+  const typeOn = (editing && names.has(editing)) || (slideId && names.has(slideId)) ? pauseTyping() : null;
+  const s = useEditor.getState();
+  const settled = asSaved(now);
+  const steps = (all: EditStep[]) => all.map((step) => ('outside' in step ? step : settled(step)));
+  // A page linked to its file stays so once it is saved: Undo goes back no further than that.
+  const pages = new Set(slidesOf(saved).flatMap(({ id, documentPage }) => (documentPage ? [id] : [])));
+  const linking = s.past.findLastIndex(
+    (step) =>
+      !('outside' in step) && slidesOf(step).some(({ id, documentPage }) => !documentPage && pages.has(id)),
+  );
+  const doc = settled(s.doc ?? saved);
+  const shown = s.slideId && name(s.slideId);
+  const things = new Set(findSlide(doc, shown)?.elements.map((el) => el.id));
+  useEditor.setState({
+    saving: false,
+    doc,
+    opened: settled(saved),
+    stamp: now.stamp,
+    look: now.look,
+    slideId: shown,
+    masterReturnId: s.masterReturnId && name(s.masterReturnId),
+    chosenSlides: s.chosenSlides.map(name),
+    selection: s.selection.map(name).filter((id) => things.has(id)),
+    made: s.made.map(name),
+    past: steps(s.past.slice(linking + 1)),
+    future: steps(s.future),
+    gesture: s.gesture && settled(s.gesture),
+    coalesce: null,
   });
+  typeOn?.(name);
 }

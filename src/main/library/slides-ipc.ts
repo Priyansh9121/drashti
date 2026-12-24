@@ -9,25 +9,27 @@ import { IPC } from '../../shared/ipc';
 import { CUT, type Transition } from '../../shared/model';
 import { idSchema, transitionSchema } from '../../shared/model-schema';
 import type {
+  EditDoc,
   EditSlidesResult,
   EditSourceUpdate,
   SaveSlidesResult,
+  SentDoc,
   SlideLook,
+  SlidesNow,
   SlidesSaved,
 } from '../../shared/slide-edit';
-import { editDocSchema } from '../../shared/slide-edit';
+import { editDocSchema, idsIn, isWhole, sentDocSchema, slidesOf } from '../../shared/slide-edit';
 import type { Db } from '../db/database';
 import type { ContentRows } from '../db/content';
 import type { PresentationRepo } from '../db/presentations';
 import type { SettingsRepo } from '../db/settings';
 import { handle } from '../ipc/handle';
 import type { Revisions } from './revisions';
-import { applySlideEdit, editDocOf, mediaIdsOf } from './slides';
+import { applySlideEdit, editDocOf, mediaIdsOf, rowsOf } from './slides';
 import { nfcEditDoc } from '../../shared/nfc';
 import { ImportedSlides, type PdfEditorProgress } from './imported-slides';
 import type { SourceReader } from '../documents/source-reader';
 import type { SourceWrite } from '../documents/source-write';
-import type { EditDoc } from '../../shared/slide-edit';
 
 /*
  * The slide editor's requests: anyone of Drashti's pages may read a
@@ -142,6 +144,8 @@ export function registerSlidesIpc({
   // Cancellation removes controllers immediately; these complete chains outlive
   // the reader queue while Main stages assets or removes its private files.
   const preparations = new Set<Promise<unknown>>();
+  /** Tells the reading behind an open editor that its slides were saved, under this stamp. */
+  const readings = new Map<string, (stamp: string) => void>();
   const insertions = new Map<string, { controller: AbortController; sender: number; stamp: string }>();
   const stopPreparations = (presentationId?: string, reason?: typeof FOR_INSERT) => {
     for (const [id, controller] of generations)
@@ -211,12 +215,17 @@ export function registerSlidesIpc({
         cancelSourcePreparation();
         const controller = new AbortController();
         generations.set(rows.presentationId, controller);
+        let current = stamp.stamp;
+        const restamp = (to: string) => {
+          current = to;
+        };
+        readings.set(rows.presentationId, restamp);
         const allowed = () =>
           !controller.signal.aborted &&
           generations.get(rows.presentationId) === controller &&
           fromOperator(e) &&
           mayPrepareSource(e, rows.presentationId) &&
-          stampOf(rows.presentationId)?.stamp === stamp.stamp;
+          stampOf(rows.presentationId)?.stamp === current;
         const request = editSourceRequest.safeParse(rawRequest);
         let initial: ((result: EditSlidesResult) => void) | undefined;
         let opened = false;
@@ -281,6 +290,7 @@ export function registerSlidesIpc({
           })
           .finally(() => {
             if (generations.get(rows.presentationId) === controller) generations.delete(rows.presentationId);
+            if (readings.get(rows.presentationId) === restamp) readings.delete(rows.presentationId);
             preparations.delete(preparing);
             tellShown();
           });
@@ -433,18 +443,46 @@ export function registerSlidesIpc({
     },
   );
 
+  /** Whether the slides only named are the stored ones, with nothing of theirs in the others too. */
+  const hasThese = (before: ContentRows, whole: EditDoc, named: string[], unchanged: boolean) => {
+    const theirs = rowsOf(before, new Set(named));
+    const sent = new Set(slidesOf(whole).flatMap(idsIn));
+    return (
+      unchanged &&
+      theirs.slides.length === named.length &&
+      ![...theirs.elements, ...theirs.cues].some((row) => sent.has(row.id))
+    );
+  };
+
+  /**
+   * `asSent` is what came whole, `doc` the same as it is to be stored; `sent` all of it, with the slides that were only
+   * named at their places.
+   */
   const validateDocument = (
     presentationId: unknown,
     edited: unknown,
     stamp: unknown,
     force: unknown,
+    schema: z.ZodType<SentDoc> = editDocSchema,
   ):
-    | { ok: true; doc: EditDoc; before: ContentRows; now: { name: string; stamp: string }; id: string }
+    | {
+        ok: true;
+        doc: EditDoc;
+        asSent: EditDoc;
+        sent: SentDoc;
+        before: ContentRows;
+        now: { name: string; stamp: string };
+        id: string;
+      }
     | Extract<SaveSlidesResult, { ok: false }> => {
     const id = idSchema.safeParse(presentationId);
-    const doc = editDocSchema.safeParse(edited);
-    if (!id.success || !doc.success || typeof stamp !== 'string' || doc.data.presentationId !== id.data)
+    const sent = schema.safeParse(edited);
+    if (!id.success || !sent.success || typeof stamp !== 'string' || sent.data.presentationId !== id.data)
       return { ok: false, message: 'Those slides cannot be saved: something in them is not valid.' };
+    const whole: EditDoc = {
+      ...sent.data,
+      groups: sent.data.groups.map((g) => ({ ...g, slides: g.slides.filter(isWhole) })),
+    };
     const before = presentations.content(id.data);
     const now = stampOf(id.data);
     if (!before || !now) return { ok: false, message: 'That presentation is no longer in the library.' };
@@ -455,11 +493,14 @@ export function registerSlidesIpc({
         message: 'This presentation was changed somewhere else since the editor opened it (an import, say).',
       };
     if (
-      (before.width !== doc.data.width || before.height !== doc.data.height) &&
+      (before.width !== whole.width || before.height !== whole.height) &&
       before.slides.some((s) => s.deck != null)
     )
       return { ok: false, message: 'An imported deck keeps its original slide size.' };
-    const prepared = imported.forSave(before, doc.data, stamp);
+    const named = sent.data.groups.flatMap((g) => g.slides.flatMap((s) => (isWhole(s) ? [] : [s.id])));
+    if (named.length > 0 && !hasThese(before, whole, named, now.stamp === stamp && force !== true))
+      return { ok: false, sendAll: true, message: 'Those slides cannot be saved. Reopen the editor.' };
+    const prepared = imported.forSave(before, whole, stamp);
     if (!prepared.ok) return prepared;
     // Every picture, video and sound must be in the library.
     const media = mediaIdsOf(prepared.doc);
@@ -471,7 +512,14 @@ export function registerSlidesIpc({
           message: 'A picture, video or sound on these slides is no longer in the library.',
         };
     }
-    return { ok: true as const, doc: nfcEditDoc(prepared.doc), before, now, id: id.data };
+    const doc = nfcEditDoc(prepared.doc);
+    const byId = new Map(slidesOf(doc).map((slide) => [slide.id, slide]));
+    const groups = sent.data.groups.map((g, at) => ({
+      ...g,
+      name: doc.groups[at]?.name ?? g.name,
+      slides: g.slides.map((slide) => byId.get(slide.id) ?? slide),
+    }));
+    return { ok: true, doc, asSent: whole, sent: { ...doc, groups }, before, now, id: id.data };
   };
 
   handle(
@@ -539,21 +587,35 @@ export function registerSlidesIpc({
 
   handle(IPC.library.saveSlides, (e, presentationId, edited, stamp, force): SaveSlidesResult => {
     if (!fromOperator(e)) return onlyOperator;
-    const checked = validateDocument(presentationId, edited, stamp, force);
+    const checked = validateDocument(presentationId, edited, stamp, force, sentDocSchema);
     if (!checked.ok) return checked;
-    if (
-      !mayChangeTranslations() &&
-      !translationsUnchanged(editDocOf(checked.before, checked.now.name).doc, checked.doc)
-    )
+    const { id, doc, asSent, before } = checked;
+    const theirs = rowsOf(before, new Set(slidesOf(doc).map((slide) => slide.id)));
+    if (!mayChangeTranslations() && !translationsUnchanged(editDocOf(theirs, checked.now.name).doc, doc))
       return { ok: false, message: 'Use Pro Mode to change or check translations.' };
-    cancelSourcePreparation(checked.id);
+    const reading = readings.get(id);
+    if (!reading || insertions.has(id)) cancelSourcePreparation(id);
     // Its words in one form, NFC, exactly as in the validated export document.
-    const after = applySlideEdit(checked.before, checked.doc);
+    const names = new Map<string, string>();
+    const after = applySlideEdit(before, checked.sent, undefined, names);
     presentations.setContent(after);
-    const revisionId = revisions.keep([checked.before]);
-    changed([checked.id]);
-    saved?.({ presentationId: checked.id, name: checked.now.name, revisionId });
-    return { ok: true, revisionId };
+    const now: SlidesNow = {
+      stamp: stampOf(id)?.stamp ?? checked.now.stamp,
+      look: lookFor(after.themeId, after),
+      ids: [...names],
+      own: slidesOf(doc).flatMap(({ id: was, documentPage, deck }) =>
+        documentPage?.edited ? [{ id: names.get(was) ?? was, ...(deck?.motion ? { deck } : {}) }] : [],
+      ),
+    };
+    const stay = new Set(after.slides.map((slide) => slide.id));
+    const left = new Set(before.slides.flatMap((slide) => (stay.has(slide.id) ? [] : [slide.id])));
+    imported.saved(asSent, before, left, checked.now.stamp, now);
+    // The pages still being read behind go on being read, for the slides as they are now.
+    reading?.(now.stamp);
+    const revisionId = revisions.keep([before]);
+    changed([id]);
+    saved?.({ presentationId: id, name: checked.now.name, revisionId });
+    return { ok: true, revisionId, now };
   });
 
   handle(IPC.library.getDefaultTransition, () => defaultTransition(settings));

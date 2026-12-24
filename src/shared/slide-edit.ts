@@ -170,10 +170,49 @@ export type EditSlidesResult =
     }
   | { ok: false; message: string };
 
+/** A slide nobody touched since the slides were read or last saved: Main has it. */
+export interface SameSlide {
+  id: string;
+  same: true;
+}
+/** The slides as they are sent to be saved: whole those that were changed, by their id the others. */
+export interface SentDoc extends Omit<EditDoc, 'groups'> {
+  groups: (Omit<EditGroup, 'slides'> & { slides: (EditSlide | SameSlide)[] })[];
+}
+export const isWhole = (slide: EditSlide | SameSlide): slide is EditSlide => !('same' in slide);
+
+/** Only what was changed since `opened`: a page of 400 is saved as one page is. */
+export function onlyChanged(doc: EditDoc, opened: EditDoc | null): SentDoc {
+  // What is said of all the slides together is in each of them.
+  if (!opened || doc.master !== opened.master || doc.width !== opened.width || doc.height !== opened.height)
+    return doc;
+  const had = new Set(slidesOf(opened));
+  return {
+    ...doc,
+    groups: doc.groups.map((group) => ({
+      ...group,
+      slides: group.slides.map((slide) => (had.has(slide) ? { id: slide.id, same: true } : slide)),
+    })),
+  };
+}
+
+/** What the window needs to go on after a save, with the slides it has. */
+export interface SlidesNow {
+  stamp: string;
+  look: SlideLook;
+  /** The library's ids for what was new. */
+  ids: [from: string, to: string][];
+  /** The pages of a file that are Drashti's own from now on, and what is left of their deck. */
+  own: { id: string; deck?: DeckSlide }[];
+}
+
 export type SaveSlidesResult =
-  | { ok: true; revisionId: string }
-  /** `changedElsewhere`: the presentation changed since the editor opened it; saving again with force overwrites that. */
-  | { ok: false; message: string; changedElsewhere?: boolean };
+  | { ok: true; revisionId: string; now: SlidesNow }
+  /**
+   * `changedElsewhere`: the presentation changed since the editor opened it; saving again with force overwrites that.
+   * `sendAll`: Main has not every slide that was only named; all of them whole are taken.
+   */
+  | { ok: false; message: string; changedElsewhere?: boolean; sendAll?: boolean };
 
 /**
  * The slide editor's window (Session 55, Part 17a): a window of its own, so the show goes on in the operator window
@@ -285,42 +324,53 @@ export function masterFromJson(text: string | null | undefined): EditSlide | und
   }
 }
 
-export const editDocSchema: z.ZodType<EditDoc> = z
-  .object({
-    presentationId: idSchema,
-    name: z.string().max(200),
-    width: z.number().int().min(16).max(16384),
-    height: z.number().int().min(16).max(16384),
-    transition: transitionSchema.nullable(),
-    loop: z.boolean(),
-    master: slideSchema.nullable().optional(),
-    groups: z
-      .array(
-        z.object({
-          id: idSchema,
-          name: z.string().max(200),
-          color: hexColorSchema.nullable(),
-          slides: z.array(slideSchema).max(MAX_SLIDES),
-        }),
-      )
-      .max(500),
-  })
-  .refine((d) => d.groups.reduce((n, g) => n + g.slides.length, 0) <= MAX_SLIDES, 'too many slides')
-  .refine((d) => {
-    // Every id once: groups, slides, elements and cues.
-    const ids = d.groups.flatMap((g) => [
-      g.id,
-      ...g.slides.flatMap((s) => [
-        s.id,
+/** The ids of a slide and of all that is in it. */
+export const idsIn = (s: EditSlide | SameSlide): string[] => [
+  s.id,
+  ...(isWhole(s)
+    ? [
         ...(s.pagePicture ? [s.pagePicture.id] : []),
         ...s.elements.map((e) => e.id),
         ...s.cues.map((c) => c.id),
-      ]),
-    ]);
-    if (d.master)
-      ids.push(d.master.id, ...d.master.elements.map((e) => e.id), ...d.master.cues.map((c) => c.id));
-    return new Set(ids).size === ids.length;
-  }, 'an id is used twice');
+      ]
+    : []),
+];
+
+const docOf = <S extends EditSlide | SameSlide>(slide: z.ZodType<S>) =>
+  z
+    .object({
+      presentationId: idSchema,
+      name: z.string().max(200),
+      width: z.number().int().min(16).max(16384),
+      height: z.number().int().min(16).max(16384),
+      transition: transitionSchema.nullable(),
+      loop: z.boolean(),
+      master: slideSchema.nullable().optional(),
+      groups: z
+        .array(
+          z.object({
+            id: idSchema,
+            name: z.string().max(200),
+            color: hexColorSchema.nullable(),
+            slides: z.array(slide).max(MAX_SLIDES),
+          }),
+        )
+        .max(500),
+    })
+    .refine((d) => d.groups.reduce((n, g) => n + g.slides.length, 0) <= MAX_SLIDES, 'too many slides')
+    .refine((d) => {
+      // Every id once: groups, slides, elements and cues.
+      const ids = [
+        ...d.groups.flatMap((g) => [g.id, ...g.slides.flatMap(idsIn)]),
+        ...(d.master ? idsIn(d.master) : []),
+      ];
+      return new Set(ids).size === ids.length;
+    }, 'an id is used twice');
+
+export const editDocSchema: z.ZodType<EditDoc> = docOf(slideSchema);
+export const sentDocSchema: z.ZodType<SentDoc> = docOf(
+  z.union([z.object({ id: idSchema, same: z.literal(true) }).strict(), slideSchema]),
+);
 
 /** Every slide in the editor's order (groups in order, then their slides). */
 export function slidesOf(doc: EditDoc): EditSlide[] {

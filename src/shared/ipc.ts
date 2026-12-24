@@ -163,6 +163,7 @@ import type {
   EditSourceRequest,
   EditSourceUpdate,
   SaveSlidesResult,
+  SentDoc,
   SlidesSaved,
 } from './slide-edit';
 import type { RecoveryNotice } from './recovery';
@@ -2019,7 +2020,7 @@ export interface InvokeContract {
   [IPC.library.pdfWorkAllowed]: { args: []; result: boolean };
   [IPC.library.showExtractedPdfCopy]: { args: [id: string, visible: boolean]; result: boolean };
   [IPC.library.saveSlides]: {
-    args: [presentationId: string, doc: EditDoc, stamp: string, force: boolean];
+    args: [presentationId: string, doc: SentDoc, stamp: string, force: boolean];
     result: SaveSlidesResult;
   };
   [IPC.library.getDefaultTransition]: { args: []; result: Transition };

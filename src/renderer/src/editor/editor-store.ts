@@ -314,11 +314,15 @@ function applySourceUpdate(update: EditSourceUpdate): void {
       .map((slide) => [slide.id, slide]),
   );
   const rebased = new Map<EditDoc, EditDoc>();
+  // One slide of two documents stays one: a save knows by it what was not changed.
+  const taken = new Map<EditSlide, EditSlide>();
   const withPages = (doc: EditDoc): EditDoc => {
     const done = rebased.get(doc);
     if (done) return done;
     const groups = doc.groups.map((group) => {
       const slides = group.slides.map((slide) => {
+        const ready = taken.get(slide);
+        if (ready) return ready;
         const previous = before.get(slide.id);
         const page = pages.get(slide.id);
         // Keep an operator's picture edits and preserve notes, order and other slide settings on every history step.
@@ -333,7 +337,7 @@ function applySourceUpdate(update: EditSourceUpdate): void {
           slide.pageSize !== previous.pageSize
         )
           return slide;
-        return {
+        const next = {
           ...slide,
           elements: slide.pagePicture
             ? [...page.elements.filter((element) => element.ofPage), ...slide.elements]
@@ -344,6 +348,8 @@ function applySourceUpdate(update: EditSourceUpdate): void {
           pageSize: page.pageSize,
           ...preparedDeck(page, slide),
         };
+        taken.set(slide, next);
+        return next;
       });
       return slides.some((slide, index) => slide !== group.slides[index]) ? { ...group, slides } : group;
     });
