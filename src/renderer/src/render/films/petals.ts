@@ -10,6 +10,7 @@ import {
 } from './film';
 import {
   CAMERA,
+  FLYING,
   chances,
   deeper,
   MATTER,
@@ -98,6 +99,7 @@ void main() {
 `;
 const FRAGMENT = `
 ${MATTER}
+${FLYING}
 uniform vec4 uPlate;
 uniform vec3 uGround;
 uniform vec3 uAccent;
@@ -143,8 +145,7 @@ void main() {
   col += vec3(1., .95, .88) * pow(max(0., dot(n, normalize(LIGHT + vec3(0, 0, 1)))), 24.) * (vKind.x == 0. ? .05 * soft : .16);
   // Darker at its foot and where another lies over it.
   col *= mix(1., mix(.72, 1., smoothstep(0., .45, t)), soft);
-  // High in the air they are lost to sight before the drawing's own upper edge.
-  float a = uSolid * mix(1., smoothstep(6., 90., vWhere.y), vAir);
+  float a = uSolid * inSight();
   colour = vec4(clamp(col, 0., 1.) * a, a);
 }
 `;

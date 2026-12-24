@@ -168,7 +168,10 @@ void main() {
   col += vec3(1., .95, .85) * gloss * fallen * mix(.10, .5, metal) * (1. - deep);
   col += c * vec3(1., .9, .7) * brim * .30 * (1. - uGone);
   col = mix(col, uInk * (.55 + .75 * d) * mix(.25, 1., fallen), deep * .35);
-  if (metal > 0.) col = mix(col, c * mix(.22, 1.02, fallen), metal * .75);
+  // As the light leaves them the words keep a last gold of it: they are read until the slab turns away.
+  float dusk = smoothstep(0., .22, uGone * 1.2 - slant);
+  col = mix(col, mix(uAccent, vec3(1., .90, .68), .55) * (.82 + .30 * d), deep * dusk);
+  if (metal > 0.) col = mix(col, c * mix(.62, 1.02, fallen), metal * .75);
   // The chisel: a blade of light where it cuts.
   if (face) {
     float near = m.x - uCut;

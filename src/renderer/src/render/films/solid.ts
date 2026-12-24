@@ -124,6 +124,16 @@ float shade(vec2 p, vec2 middle, vec2 halfSize, float soft) {
 }
 `;
 
+/** For a fragment of something that flies: it is lost to sight before the drawing's own upper and lower edge. */
+export const FLYING = `
+uniform vec2 uCanvas;
+uniform float uPixels;
+float inSight() {
+  float up = gl_FragCoord.y / uPixels;
+  return smoothstep(2., 42., up) * smoothstep(2., 42., uCanvas.y - up);
+}
+`;
+
 /** For a fragment: the words on the plate (`uText`, its whole size), and which way their edges slope. */
 export const WORDS = `
 uniform sampler2D uText;
@@ -170,6 +180,7 @@ export class Program {
   /** The canvas and the viewer, straight in front of the plate's middle. */
   place(p: Place): this {
     return this.set('uCanvas', p.width, p.height)
+      .set('uPixels', p.pixels)
       .set('uEye', p.x + p.w / 2, p.y + p.h / 2)
       .set('uPlate', p.x, p.y, p.w, p.h);
   }

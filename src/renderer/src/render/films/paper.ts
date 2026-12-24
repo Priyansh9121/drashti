@@ -10,6 +10,7 @@ import {
 } from './film';
 import {
   CAMERA,
+  FLYING,
   deeper,
   EYE,
   in2,
@@ -211,6 +212,7 @@ void main() {
 `;
 const CRANE = `
 ${MATTER}
+${FLYING}
 ${PAPER}
 uniform vec3 uBack;
 uniform vec3 uAccent;
@@ -226,7 +228,8 @@ void main() {
   vec3 c = paperLight(back(vAt * 1.5, uBack, uAccent) * (1. + f), n, vEye);
   // Light comes a little through one sheet of paper.
   c += uBack * .16 * max(0., -dot(n, LIGHT));
-  colour = vec4(clamp(c, 0., 1.) * uSolid, uSolid);
+  float a = uSolid * inSight();
+  colour = vec4(clamp(c, 0., 1.) * a, a);
 }
 `;
 
@@ -503,7 +506,7 @@ class Paper implements FilmDrawing {
           high -
             22 -
             60 * ramp(t, 0.04, 0.4) -
-            (high - 120) * 0.6 * ramp(t, 0.1, 1.1) -
+            (high - 120) * 0.48 * ramp(t, 0.1, 1.1) -
             12 * wings(0.1) * open,
           420 * away,
         ],
