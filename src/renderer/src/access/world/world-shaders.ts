@@ -176,11 +176,14 @@ vec3 stars(vec3 way, float dim) {
   vec2 along = mat2(0.80, -0.60, 0.60, 0.80) * (g - vec2(1.93, 0.16));
   vec2 p = along + (texture(grain, along * vec2(0.7, 1.1) + 0.13).xz - vec2(0.62, 0.5)) * 0.075;
   float puffs = texture(grain, p * vec2(0.55, 1.1)).x * 0.5 + texture(grain, p * vec2(1.7, 2.9) + 0.3).x * 0.3 + texture(grain, p * vec2(4.6, 6.7) + 0.7).z * 0.2;
-  float lanes = texture(grain, p * vec2(0.8, 2.1) + 0.5).y * 0.5 + texture(grain, p * vec2(2.4, 5.2) + 0.9).y * 0.3 + texture(grain, p * vec2(6.5, 10.0)).z * 0.2;
+  float lanes = texture(grain, p * vec2(1.1, 2.0) + 0.5).y * 0.42 + texture(grain, p * vec2(3.7, 5.0) + 0.9).y * 0.33 + texture(grain, p * vec2(9.0, 11.0)).z * 0.25;
   float band = exp(-sq(p.y / 0.125)), heart = exp(-sq(p.y / 0.050));
-  float dust = smoothstep(0.36, 0.74, lanes + 0.17 * exp(-sq((p.y - 0.012 - 0.018 * sin(along.x * 7.0)) / 0.024))) * exp(-sq(p.y / 0.085));
-  float milk = band * (0.30 + 0.85 * smoothstep(0.34, 0.86, puffs)) * (1.0 - 0.82 * dust);
-  sum += milk * mix(vec3(0.026, 0.040, 0.078), vec3(0.118, 0.096, 0.078), heart * (0.45 + 0.55 * exp(-sq((along.x + 0.12) / 0.34))));
+  float dust = smoothstep(0.34, 0.80, lanes + 0.17 * exp(-sq((p.y - 0.012 - 0.018 * sin(along.x * 7.0)) / 0.024))) * exp(-sq(p.y / 0.085));
+  float milk = band * (0.34 + 0.85 * smoothstep(0.34, 0.86, puffs));
+  vec3 pale = mix(vec3(0.026, 0.044, 0.092), vec3(0.142, 0.118, 0.098), heart * (0.30 + 0.70 * exp(-sq((along.x + 0.12) / 0.30))));
+  // Its light is stars, not mist: a fine sand of them, each hardly more than a point.
+  float sand = texture(grain, g / (camera.z * 1500.0)).w;
+  sum += milk * pale * mix(vec3(1.0), vec3(0.20, 0.23, 0.34), dust) * (0.70 + 5.5 * pow(sand, 14.0));
 #ifdef FINE
   const int LAYERS = 5;
 #else
@@ -200,7 +203,7 @@ vec3 stars(vec3 way, float dim) {
     float s = flux * (exp(-dot(d, d) / (r * r)) + 0.020 * min(flux, 1.4) * exp(-length(d) / 3.0));
     sum += s * mix(mix(vec3(1.0, 0.72, 0.46), vec3(0.66, 0.80, 1.0), smoothstep(0.2, 0.7, fract(b * 17.0))), vec3(1.0), 0.15);
   }
-  return sum * dim;
+  return sum * dim * (0.60 + 0.75 * dim);
 }
 
 /** Cook and Torrance's shine, as wide as the wind makes the sea. */
@@ -317,12 +320,14 @@ void main() {
     c *= mix(1.0, 0.75 + 0.6 * grit.y, 1.0 - sea);
 #endif
     // The red deserts of the picture lean to pink: brought back to ochre.
-    vec3 earth = vec3(c.r, max(c.g, c.r * 0.50), min(c.b, max(c.g, c.r * 0.50) * 0.80));
+    vec3 earth = vec3(c.r, max(c.g, c.r * 0.56), min(c.b, max(c.g, c.r * 0.56) * 0.62));
     c = mix(earth * vec3(1.56, 1.50, 1.34), c, sea);
 
     c *= 1.0 + sea * (0.9 * (texture(grain, m * vec2(9.0, 2.25) + 0.63).x - 0.62) + 0.5 * (grit.z - 0.5));
 
     vec3 day = sunAt(up, 0.0);
+    float late = smoothstep(0.50, 0.04, up) * (1.0 - sea);
+    day *= mix(vec3(1.0), vec3(1.70, 1.22, 0.62), late);
     // The clouds stand over the ground: where the sun's way passes one, its shadow falls, long in the morning.
     vec3 overhead = from + way * meets(from, way, 1.0 + CLOUD).x;
     vec2 cm = onMap(placeOf(normalize(overhead)), turn.y);
@@ -335,7 +340,7 @@ void main() {
 
     float lit = max(dot(slope, sun), 0.0) * smoothstep(-0.02, 0.06, up);
     vec3 fill = vec3(0.10, 0.17, 0.30) * smoothstep(-0.12, 0.4, up);
-    vec3 look = c * (day * lit * open * 1.25 + fill * 0.55) * SUN / PI;
+    vec3 look = c * (day * lit * open * 1.25 + fill * mix(vec3(0.55), vec3(0.62, 0.42, 0.20), late)) * SUN / PI;
 
     // The sea: dark by itself, and the sun's own road on it.
     vec3 h = normalize(sun - way);
@@ -373,7 +378,7 @@ void main() {
     look += towns * on * night * (1.0 - 0.93 * cloud);
     // The moon's faint light, so the land and the clouds are there in the dark.
     float moon = max(dot(slope, normalize(vec3(0.5, 0.8, -0.35))), 0.0);
-    vec3 dark = vec3(0.0360, 0.0740, 0.1750) * night;
+    vec3 dark = vec3(0.0440, 0.1060, 0.2650) * night;
     look += (0.022 + mix(vec3(dot(c, vec3(0.3, 0.5, 0.2))), c, 0.22) * (1.0 - 0.6 * sea)) * dark * moon * 3.2;
     look += sea * dark * vec3(0.10, 0.17, 0.26) * (0.35 + 1.6 * pow(max(dot(waves, normalize(normalize(vec3(0.35, 0.75, 0.55)) - way)), 0.0), 14.0));
 
@@ -410,7 +415,7 @@ void main() {
     vec3 foot = mix(mix(vec3(0.66, 0.36, 0.08), vec3(0.62, 0.50, 0.30), clamp(lit * 1.4, 0.0, 1.0)), vec3(0.10, 0.25, 0.62), smoothstep(0.004, 0.024, tallest));
     seen += lit * (foot * 0.62 * exp(-tallest / 0.026) + vec3(0.026, 0.085, 0.280) * 0.62 * exp(-tallest / 0.085) * smoothstep(0.0, 0.020, tallest) + vec3(0.005, 0.020, 0.080) * exp(-tallest / 0.30));
     // Before the sun: its warmth over the edge, where it will come.
-    float coming = smoothstep(-0.20, 0.0, sun.y + sqrt(1.0 - 1.0 / sq(1.0 + camera.x))) * light.y;
+    float coming = smoothstep(-0.30, 0.0, sun.y + sqrt(1.0 - 1.0 / sq(1.0 + camera.x))) * light.y;
     behind += coming / light.x * (vec3(1.0, 0.66, 0.30) * 0.60 * exp(-a / 0.080) + vec3(1.0, 0.66, 0.34) * 0.10 * exp(-a / 0.20)) * exp(-tallest / 0.16);
   }
   seen += behind * clear;
@@ -440,7 +445,8 @@ void main() {
   float turnA = atan(dot(way, normalize(sx)), dot(way, normalize(cross(sx, sun))));
   float spikes = pow(abs(cos(turnA * 3.0 + 0.35)), 160.0) * (0.6 + 0.4 * cos(turnA * 2.0)) + 0.22 * pow(abs(cos(turnA * 8.0 + 1.1)), 30.0);
   float halo = 0.230 / (1.0 + sq(a / 0.0125)) + 0.012 * exp(-a / 0.040);
-  seen += glare * (halo + spikes * 0.010 * exp(-a / 0.045)) * vec3(1.0, 0.93, 0.80) + glare * vec3(1.0, 0.57, 0.21) * 0.0078 * exp(-a / 0.095) + glare * vec3(0.20, 0.42, 1.0) * 0.0016 * exp(-a / 0.45);
+  seen += glare * (halo + spikes * 0.010 * exp(-a / 0.045)) * mix(vec3(1.0, 0.93, 0.80), vec3(1.0, 0.58, 0.20), smoothstep(0.015, 0.085, a));
+  seen += glare * (vec3(1.0, 0.54, 0.17) * 0.0080 * exp(-a / 0.100) + vec3(0.12, 0.36, 1.0) * 0.0018 * exp(-a / 0.45) * smoothstep(0.10, 0.45, a));
 
   // A shooting star.
   if (falling.y > 0.0) {
@@ -452,9 +458,14 @@ void main() {
     seen += vec3(1.0, 0.93, 0.80) * falling.y * exp(-sq(off / w)) * (trail * trail + 1.2 * exp(-sq((s - head) * l / 0.006)));
   }
 
+  // Gold, white, blue: the light over the edge is never rose, and the last light on the land never a dull red.
+  seen.g = max(seen.g, max(0.95 * min(seen.r, seen.b), 0.42 * seen.r));
+  float reds = max(seen.r - seen.g, 0.0);
+  seen.b = mix(seen.b, min(seen.b, max(seen.g - 0.5 * reds, 0.2 * seen.g)), smoothstep(0.0, 0.12, reds / (seen.r + 0.0001)));
+
   seen *= light.x;
   float full = arrival.z, off = length(view - arrival.xy);
-  seen += vec3(1.0, 0.66, 0.30) * full * 0.50 / (0.012 + off * off * mix(7.0, 1.6, full));
+  seen += mix(vec3(1.0, 0.50, 0.15), vec3(1.0, 0.72, 0.40), full) * (exp2(full * 11.0) - 1.0) * 0.010 / (0.0010 + 0.015 * full + pow(off, mix(2.8, 1.5, full)) * mix(6.5, 0.45, full));
 
   vec3 c = film(seen);
   c = mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0031308)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
@@ -463,7 +474,7 @@ void main() {
     float d = off - full * 1.5;
     vec3 gold = mix(vec3(0.985, 0.70, 0.33), vec3(1.0, 0.875, 0.62), smoothstep(1.5, 0.35, d));
     gold = mix(gold, vec3(1.0, 0.975, 0.91), smoothstep(0.55, -1.1, d));
-    c = mix(c, gold, smoothstep(0.0, 1.0, (full * 4.4 - off) / 1.9) * smoothstep(0.02, 0.8, full) * 0.93);
+    c = mix(c, gold, smoothstep(0.80, 1.0, full) * 0.93);
   }
   // A grain of half a step, or the dark sky would stand in bands.
   float r1 = hash(gl_FragCoord.xy + 0.5), r2 = hash(gl_FragCoord.yx + 71.3);
