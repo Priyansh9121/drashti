@@ -15,6 +15,7 @@ import { preloadStudioFontsOnceDrawn } from '../render/studio-fonts';
 import { preloadTemplateDesignsOnceDrawn29 } from '../render/template-designs-29';
 import { onceDrawnAndIdle } from '../render/once-drawn-idle';
 import { loadThreeBackends } from '../render/three-effects';
+import { readyFilms } from '../render/films-load';
 import { PlacedInParent } from '../render/Placed';
 import { SceneBoundary } from '../render/SceneBoundary';
 import { StageScreen } from '../render/StageScreen';
@@ -373,6 +374,11 @@ function Output() {
     return onceDrawnAndIdle(() => {
       if (effectsChip()) void loadThreeBackends().catch(() => undefined);
     });
+  }, [ready, stage, chipless]);
+  // And the lower thirds with a story of their own: each drawn once, unseen, while the show stands still.
+  useEffect(() => {
+    if (!ready || stage || chipless) return;
+    return onceDrawnAndIdle(readyFilms);
   }, [ready, stage, chipless]);
   useEffect(() => {
     connectOutput();

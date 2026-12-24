@@ -321,7 +321,6 @@ export class Solid {
   private w = 0;
   private h = 0;
   private made = 0;
-  private asked: WebGLSync | null = null;
 
   constructor(private readonly gl: WebGL2RenderingContext) {
     this.frame = gl.createFramebuffer();
@@ -330,14 +329,8 @@ export class Solid {
     this.samples = Math.min(4, Number(gl.getParameter(gl.MAX_SAMPLES)) || 0);
   }
 
-  /** `FilmDrawing.ready`: each program drawn once, with what it will draw, the next when the chip is done with it. */
+  /** `FilmDrawing.ready`: one more program a call, drawn once with what it will draw. */
   ready(place: Place, parts: readonly (readonly [Program, Mesh, number?])[]): boolean {
-    const { gl } = this;
-    if (this.asked) {
-      if (gl.getSyncParameter(this.asked, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
-      gl.deleteSync(this.asked);
-      this.asked = null;
-    }
     const part = parts[this.made];
     if (!part) return true;
     this.made++;
@@ -345,8 +338,6 @@ export class Solid {
     part[0].use().place(place);
     part[1].draw(part[2]);
     this.end();
-    this.asked = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-    gl.flush();
     return false;
   }
 

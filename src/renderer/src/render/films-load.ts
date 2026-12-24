@@ -9,3 +9,15 @@ export const {
   preload: preloadFilmsOnceDrawn,
   use: useFilms,
 } = laterPiece<FilmPiece>(() => import('./films/FilmLowerThird'));
+
+/** The styles of the saved lower thirds, as the operator window last heard them (ui/persist.ts). */
+export const SAVED_STYLES = 'lower-third-styles';
+
+/** Has each of them drawn once for nobody to see, while the show on this page stands still (films/ahead.ts). */
+export const readyFilms = (): void => {
+  void loadFilms()
+    .then((piece) => {
+      piece.drawFilmsAhead();
+    })
+    .catch(() => undefined);
+};

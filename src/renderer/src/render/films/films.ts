@@ -1,6 +1,6 @@
 import { brassSteel } from './brass-steel';
+import { circleOfLight } from './circle-of-light';
 import { crystalSlab } from './crystal-slab';
-import { eclipseRing } from './eclipse-ring';
 import type { Film } from './film';
 import { goldLeaf } from './gold-leaf';
 import { lightDrawing } from './light-drawing';
@@ -16,7 +16,7 @@ import { water } from './water';
 export const FILMS: Readonly<Record<string, Film>> = {
   'LG-01': liquidChrome,
   'LG-02': crystalSlab,
-  'LG-03': eclipseRing,
+  'LG-03': circleOfLight,
   'LG-04': lightDrawing,
   'LG-05': goldLeaf,
   'LG-06': brassSteel,

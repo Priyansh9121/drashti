@@ -31,6 +31,9 @@ const OLD_GO = [0, 300] as const;
 const GLIDE = [160, 640] as const;
 const NEW_COME = [440, 880] as const;
 
+/** Asked for with this piece (films-load.ts). */
+export { drawFilmsAhead } from './ahead';
+
 const u = (units: number) => `calc(var(--film) * ${units.toFixed(3)})`;
 
 export function FilmLowerThird({

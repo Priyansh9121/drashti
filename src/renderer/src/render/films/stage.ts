@@ -1,7 +1,6 @@
 import { MAX_EFFECT_POWER_PREFERENCE } from '../../../../shared/capability-profile';
 import { maxEffectsAllowed } from '../capability';
 import { leaveThenRelease } from '../gpu-release';
-import { onceDrawnAndIdle } from '../once-drawn-idle';
 import {
   mix,
   smooth,
@@ -21,7 +20,7 @@ import {
 /** The most pixels one is drawn with; more (a 4K screen) and the picture is drawn a little softer. Never the words. */
 export const FILM_PIXELS = 1_300_000;
 
-/** 'waiting': the graphics chip still makes it ready, ask again next frame; 'card': it cannot, now or later. */
+/** 'waiting': it is still made ready, a little each frame, so ask again at the next; 'card': it cannot be, ever. */
 export type FilmDrawn = 'drawn' | 'waiting' | 'card';
 
 export interface FilmStage {
@@ -38,8 +37,13 @@ export interface FilmStage {
 /** The longest a page is let wait for the chip to say that it is ready, before it is asked so that it must answer. */
 const READY_MS = 1000;
 
-/** Four smooth repeating noises, made once a page: the same on every computer, from one seed. */
-function makeNoise(size: number): Uint8Array {
+/** So long at most a frame spends on making things ready (ms), but for the one step that goes past it. */
+const STEP_MS = 5;
+// eslint-disable-next-line no-restricted-properties -- how long making ready takes: never a moment anything is drawn at
+const pageNow = (): number => performance.now();
+
+/** Four smooth repeating noises, made once a page, one a step: the same on every computer, from one seed. */
+function* makeNoise(size: number): Generator<undefined, Uint8Array> {
   const data = new Uint8Array(size * size * 4);
   let s = 20261225;
   const chance = () => {
@@ -73,18 +77,22 @@ function makeNoise(size: number): Uint8Array {
     }
     for (const v of sum) most = Math.max(most, Math.abs(v));
     for (let i = 0; i < sum.length; i++) data[i * 4 + c] = Math.round(127.5 + (127.5 * (sum[i] ?? 0)) / most);
+    yield;
   }
   return data;
 }
 
+const noiseSteps = makeNoise(256);
 let noise: Uint8Array | null = null;
-// There before the first film is wanted, made at an idle moment: on a slow computer it is a tenth of a second's work.
-if (typeof requestAnimationFrame === 'function')
-  onceDrawnAndIdle(() => {
-    noise ??= makeNoise(256);
-  });
+/** One step more of the noise; whether it is there. */
+function noiseStep(): boolean {
+  if (!noise) {
+    const step = noiseSteps.next();
+    if (step.done) noise = step.value;
+  }
+  return noise !== null;
+}
 function noiseTexture(gl: WebGL2RenderingContext): WebGLTexture {
-  noise ??= makeNoise(256);
   const texture = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, noise);
@@ -108,7 +116,15 @@ function writeWords(canvas: HTMLCanvasElement, words: FilmWords, pixels: number)
   }
 }
 
-function makeStage(): (FilmStage & { users: number; lost(): boolean; free(): void }) | null {
+interface Stage {
+  /** As a FilmStage's, making ready until `due` (the page's clock) at the most. */
+  draw(due: number, ...what: Parameters<FilmStage['draw']>): FilmDrawn;
+  users: number;
+  lost(): boolean;
+  free(): void;
+}
+
+function makeStage(): Stage | null {
   const canvas = document.createElement('canvas');
   const gl = canvas.getContext('webgl2', {
     alpha: true,
@@ -135,8 +151,11 @@ function makeStage(): (FilmStage & { users: number; lost(): boolean; free(): voi
   /** Compiled beside the page where the chip can (most can), which would else stand still for up to a third of a second. */
   const beside = gl.getExtension('KHR_parallel_shader_compile');
   let asked: { program: WebGLProgram; parts: WebGLShader[] }[] = [];
+  let grain: WebGLTexture | null = null;
   const kit: FilmKit = {
-    noise: noiseTexture(gl),
+    get noise() {
+      return (grain ??= noiseTexture(gl));
+    },
     program(vertex, fragment) {
       const program = gl.createProgram();
       const parts = [shader(gl.VERTEX_SHADER, vertex), shader(gl.FRAGMENT_SHADER, fragment)];
@@ -165,12 +184,27 @@ function makeStage(): (FilmStage & { users: number; lost(): boolean; free(): voi
     },
   };
   /** null: one that cannot be drawn here. It shows its card; the others draw on. */
-  const drawings = new Map<Film, { drawing: FilmDrawing; asked: typeof asked; at: number } | null>();
+  const drawings = new Map<
+    Film,
+    { drawing: FilmDrawing; asked: typeof asked; at: number; seen: boolean } | null
+  >();
+  /** Told when the chip is through with a drawing it had never drawn: it makes the last of it then, in one piece. */
+  let making: WebGLSync | null = null;
+  const madeAll = (): boolean => {
+    if (making && gl.getSyncParameter(making, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
+    gl.deleteSync(making);
+    making = null;
+    return true;
+  };
   return {
     users: 0,
     lost: () => lost,
-    draw(film, frame, size, scale, to) {
+    draw(due, film, frame, size, scale, to) {
       if (lost) return 'card';
+      if (!grain) {
+        grain = noiseTexture(gl);
+        if (pageNow() >= due) return 'waiting';
+      }
       const pixels = Math.min(scale, Math.sqrt(FILM_PIXELS / (size.w * size.h)));
       const w = Math.max(1, Math.round(size.w * pixels));
       const h = Math.max(1, Math.round(size.h * pixels));
@@ -179,13 +213,13 @@ function makeStage(): (FilmStage & { users: number; lost(): boolean; free(): voi
         if (mine === null) return 'card';
         if (!mine) {
           asked = [];
-          mine = { drawing: film.make(gl, kit), asked, at: performance.now() };
+          mine = { drawing: film.make(gl, kit), asked, at: pageNow(), seen: false };
           drawings.set(film, mine);
         }
         if (mine.asked.length > 0) {
           const ready = (one: (typeof asked)[number]) =>
             gl.getProgramParameter(one.program, beside?.COMPLETION_STATUS_KHR ?? 0) === true;
-          if (beside && performance.now() - mine.at < READY_MS && !mine.asked.every(ready)) return 'waiting';
+          if (beside && pageNow() - mine.at < READY_MS && !mine.asked.every(ready)) return 'waiting';
           for (const { program, parts } of mine.asked) {
             if (!gl.getProgramParameter(program, gl.LINK_STATUS))
               throw new Error(parts.map((one) => gl.getShaderInfoLog(one)).join('\n') || 'No program');
@@ -206,8 +240,16 @@ function makeStage(): (FilmStage & { users: number; lost(): boolean; free(): voi
         gl.clear(gl.COLOR_BUFFER_BIT);
         gl.viewport(0, 0, w, h);
         const place: FilmPlace = { ...size, pixels: w / size.w };
-        if (mine.drawing.ready?.(frame, place) === false) return 'waiting';
-        mine.drawing.paint(frame, place);
+        if (mine.seen) mine.drawing.paint(frame, place);
+        else {
+          // One at a time: every window waits while the chip makes it.
+          if (!madeAll()) return 'waiting';
+          mine.seen = mine.drawing.ready?.(frame, place) ?? true;
+          if (mine.seen) mine.drawing.paint(frame, place);
+          making = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+          gl.flush();
+          if (!mine.seen) return 'waiting';
+        }
         if (gl.isContextLost()) lost = true;
         if (lost) return 'card';
       } catch (error) {
@@ -234,31 +276,43 @@ function makeStage(): (FilmStage & { users: number; lost(): boolean; free(): voi
   };
 }
 
-let stage: ReturnType<typeof makeStage> = null;
+let stage: Stage | null = null;
 
 /** The page's stage for one more film, and how to leave it; null where the graphics chip may not draw one. */
 export function takeFilmStage(): (FilmStage & { leave(): void }) | null {
   if (typeof document === 'undefined' || !maxEffectsAllowed()) return null;
-  stage ??= makeStage();
-  const mine = stage;
-  if (!mine) return null;
-  mine.users++;
-  let here = true;
+  let mine: Stage | null = null;
+  let over = false;
   return {
-    draw: (...args) => {
-      const drawn = here ? mine.draw(...args) : 'card';
+    draw(...what) {
+      if (over) return 'card';
+      const due = pageNow() + STEP_MS;
+      while (!noiseStep()) if (pageNow() >= due) return 'waiting';
+      if (!mine) {
+        stage ??= makeStage();
+        if (!stage) {
+          over = true;
+          return 'card';
+        }
+        mine = stage;
+        mine.users++;
+        if (pageNow() >= due) return 'waiting';
+      }
+      const drawn = mine.draw(due, ...what);
       // A lost one is never asked again: the next film to come makes its own.
       if (mine.lost() && stage === mine) stage = null;
       return drawn;
     },
     leave() {
-      if (!here) return;
-      here = false;
-      mine.users--;
+      over = true;
+      const was = mine;
+      mine = null;
+      if (!was) return;
+      was.users--;
       leaveThenRelease(null, () => {
-        if (mine.users > 0) return;
-        if (stage === mine) stage = null;
-        mine.free();
+        if (was.users > 0) return;
+        if (stage === was) stage = null;
+        was.free();
       });
     },
   };
