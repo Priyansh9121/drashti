@@ -42,6 +42,7 @@ export type OperatorAction =
   | 'findInLibrary'
   | 'undo'
   | 'showKeys'
+  | 'foldPlaylists'
   | 'quickBar';
 
 /** The quick bar's keys (Session 55, Part 8): its first to eighth pin, Alt+1 to Alt+8 (Option+1 to Option+8 on a Mac). */
@@ -144,6 +145,14 @@ export const KEYMAP: readonly KeyBinding[] = [
   // The keys sheet (Help > Keyboard Shortcuts…, Session 25), as no field has the focus: Simple Mode's too since alpha.24
   // (a25 item 3), of its own keys.
   { action: 'showKeys', keys: ['?'], label: 'This list of keys' },
+  // The playlists' column to its slim rail and back (alpha.31): Mod+B, most programs' key for it, is one letter from
+  // Black-out's. Pro Mode's, whose column folds.
+  {
+    action: 'foldPlaylists',
+    keys: ['Mod+Shift+L'],
+    label: 'Fold the playlists, or open them',
+    proOnly: true,
+  },
   // The quick bar (Session 55, Part 8): its first to eighth pin, one press each (quickSlotFor says which). Alt and a
   // digit: never a key typed by itself, nothing the operators press already (Cmd/Ctrl+1 and +2 are Audience and Stage),
   // and on a Mac Option+1 to Option+8, matched by the key's place on the keyboard (keyMatches), since Option+1 types
@@ -201,7 +210,7 @@ export const KEY_GROUPS: readonly {
     title: 'The library and playlists',
     // Simple Mode's Undo alone: what Clear all took down, else its playlist's last step (operator/actions.ts).
     simpleTitle: 'Taking back a step',
-    actions: ['findInLibrary', 'moveItemUp', 'moveItemDown', 'removeSelected', 'undo'],
+    actions: ['findInLibrary', 'foldPlaylists', 'moveItemUp', 'moveItemDown', 'removeSelected', 'undo'],
   },
   {
     title: 'Screens, and this list',

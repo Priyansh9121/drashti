@@ -55,12 +55,12 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 
 **How:**
 
-1. Under **Request Access**, type your Gmail and press **Request Access**.
-2. Wait for the email with your token, once access is approved.
-3. Under **I Have a Token**, type the same Gmail and the token.
+1. Type your Gmail and press **Request Access**.
+2. Wait for the email with your token, once access is approved. The page asks by itself every 30 seconds, then opens the token's boxes.
+3. Type the token, or paste it whole. With a token already, press **I Have a Token** first.
 4. Press **Let This Computer In**. A token works once, on one computer, for 3 days.
 
-![The lock screen: Request Access with a placeholder Gmail](../screenshots/lock-request.png)
+![The lock screen once access is asked for with a placeholder Gmail: waiting for approval](../screenshots/lock-request.png)
 
 ## Ready? before the sabha
 

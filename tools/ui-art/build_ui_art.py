@@ -1,5 +1,7 @@
 """The operator window's art (alpha.28, P13), drawn in Blender: a diya, lit or not, for each place it shows.
 
+About's three lamps have a script of their own since alpha.31: build_about_lamps.py.
+
 The owner, 10 Dec 2026: "we use blender to create the best UI AS WELL." The places, sizes and names are ui29's
 (reports/ui29/P13-art-slots.md): a PNG with transparency per place and theme, at 1x and 2x, named
 <slot>-<theme>@<scale>.png. No words, no red (red means "on the screens now" in Drashti), a saffron flame.
@@ -67,7 +69,6 @@ SLOTS = [
     ("empty", 64, 64, ("light", "dark"), "unlit"),
     ("empty-compact", 44, 44, ("light", "dark"), "unlit-simple"),
     ("empty-start", 72, 72, ("light", "dark"), "start"),
-    ("about", 480, 270, ("light", "dark"), "about"),
 ]
 
 LIGHT_DIR = Vector((-0.35, -0.55, 0.76)).normalized()
@@ -324,14 +325,14 @@ def glow_disc(theme, radius, strength):
     return obj
 
 
-def leaves(theme, at, size, spread=1.15):
+def leaves(theme, at, size):
     """Two mango leaves fanned out behind a lamp's foot."""
     mat = shaded("leaf", THEMES[theme]["leaf"], 0.75, 1.05)
     made = []
     for side in (-1, 1):
         lf = leaf("leaf", 0.75, 0.2, mat)
         lf.rotation_euler = (0.0, math.radians(-24 * side), 0.0)
-        lf.location = Vector(at) + Vector((side * 0.66 * spread, 0.5, -0.42)) * size
+        lf.location = Vector(at) + Vector((side * 0.66 * 1.15, 0.5, -0.42)) * size
         lf.scale = (size, size, size)
         made.append(lf)
     return made
@@ -351,11 +352,6 @@ def scene_objects(what, theme):
         return diya(theme, lit=False, detail=False)
     if what == "start":
         return diya(theme, lit=False) + leaves(theme, (0, 0, 0), 1.0)
-    if what == "about":
-        made = []
-        for x, s in ((-2.05, 0.72), (0.0, 1.0), (2.05, 0.72)):
-            made += diya(theme, at=(x, 0.0, (s - 1) * 0.56), size=s, lit=True)
-        return made + leaves(theme, (0, 0, 0), 1.0, spread=1.6)
     raise ValueError(what)
 
 
@@ -450,7 +446,7 @@ def main():
         for theme in themes:
             scene = stage(samples)
             objects = scene_objects(what, theme)
-            margin = {"about": 0.14, "emblem": 0.083}.get(what, 0.07)
+            margin = {"emblem": 0.083}.get(what, 0.07)
             frame(scene, objects, width, height, tilt_of(what), margin, nudge_px=1.5 if what == "emblem" else 0.0)
             for scale in scales:
                 path = os.path.join(opts["out"], f"{name}-{theme}@{scale}x.png")

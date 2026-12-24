@@ -28,7 +28,7 @@ function Picture({
 }: {
   mediaId: string;
   role: 'current' | 'next';
-  /** Its picture has come and can be drawn (Q60-31 (3): the scene keeps what was up under it until then). */
+  /** Its picture has come and can be drawn, or never can (Q60-31 (3): what was up stays until then). */
   onDrawn?: () => void;
 }) {
   // On a node, a picture whose copy landed after it was asked for is drawn again (a new element).
@@ -67,6 +67,7 @@ function Picture({
                   void e.currentTarget.decode().then(onDrawn, onDrawn);
                 })
               }
+              onError={onDrawn}
             />
           )}
         </Looked>
@@ -80,7 +81,7 @@ export function WallpaperView({
   onDrawn,
 }: {
   wallpaper: ChosenWallpaper;
-  /** The picture up has come and can be drawn (Q60-31 (3)). */
+  /** The picture up has come and can be drawn, or never can (Q60-31 (3)). */
   onDrawn?: () => void;
 }) {
   // Which pictures are up, drawn again as it steps on, and just before each fade so its frames are painted from its

@@ -17,8 +17,8 @@ export function TurningChevron({
   inShowRow = false,
 }: {
   open: boolean;
-  /** Where it points while shut: right (it turns down), or down (it turns up). */
-  from?: 'right' | 'down';
+  /** Where it points while shut: right (it turns down), down (it turns up), or aside, a panel's edge (right, then left). */
+  from?: 'right' | 'down' | 'aside';
   size?: number;
   turning?: boolean;
   /** In a playlist's row: a show control, which stands still (app.css), but a presentation's name there only folds. */
@@ -27,7 +27,7 @@ export function TurningChevron({
   // Decided as it turns, and kept until it turns again.
   const [last, setLast] = useState({ open, moves: true });
   if (last.open !== open) setLast({ open, moves: showQuiet() });
-  const Shape = from === 'right' ? ChevronRight : ChevronDown;
+  const Shape = from === 'down' ? ChevronDown : ChevronRight;
   return (
     <Shape
       size={size}

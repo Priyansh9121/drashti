@@ -4,6 +4,7 @@ import { JOINED_PARTS_ORIGINAL, clipPartsSummary, type ClipPart } from '../../..
 import { Button } from '../ui/Button';
 import { Field, Select } from '../ui/Field';
 import { Checkbox } from '../ui/Toggle';
+import { Waiting } from '../ui/Waiting';
 
 /**
  * One range supplied by the editor in source time, or (alpha.24) two or more parts joined into one clip, in time
@@ -186,6 +187,7 @@ export function ClipExportPanel({
             data-state={job.state}
           >
             <p role="status">
+              {job.state === 'preparing' && <Waiting kind="making" className="mr-1.5" />}
               {job.state === 'done'
                 ? `Saved “${job.name}”${job.added ? ' and added to Media' : ''}.`
                 : job.state === 'waiting'

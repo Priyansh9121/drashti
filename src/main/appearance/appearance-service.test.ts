@@ -118,6 +118,23 @@ describe('AppearanceService', () => {
     expect(service.now()).not.toHaveProperty('windowVisible');
   });
 
+  it('draws the access page in the colour it keeps to, whatever is chosen, and nothing else in it', () => {
+    const service = createConsoleAppearanceService({ userData: fresh(), say: () => undefined });
+    service.start(new Computer(false));
+    const { win } = aWindow();
+    for (const chosen of ['s82', 's75']) {
+      expect(service.choose(chosen)).toBe(true);
+      expect(service.nowFor(win as never, 's83')).toMatchObject({ id: 's83', base: 'dark' });
+      expect(service.nowFor(win as never, 's83').vars['--console-mat']).toBe('glass');
+      expect(service.background('s83')).toBe('#060505');
+      expect(service.now().id).toBe(chosen);
+      expect(service.nowFor(win as never).id).toBe(chosen);
+      expect(service.background()).not.toBe('#060505');
+    }
+    // One there is not: the colour chosen, as every other window.
+    expect(service.nowFor(win as never, 'none').id).toBe('s75');
+  });
+
   it('follows the computer by default, turning with it, and tells each window at once', () => {
     const dir = fresh();
     const said: string[] = [];

@@ -4,6 +4,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { EngineCommand } from '../../src/shared/engine/commands';
+import { DEFAULT_TIMER_LOOK } from '../../src/shared/timer-look';
 import {
   importAndGetIds,
   launchApp,
@@ -187,7 +188,7 @@ interface SeenFrame {
   seen: string;
   /** A slide up that still waits for its picture. */
   waiting: boolean;
-  /** Black-out or the Wallpaper button's over it all; '' for neither. */
+  /** Black-out, the Wallpaper button's or a timer's own wallpaper over it all; '' for none. */
   cover: string;
   /** The words of every slide that could be seen but for a cover. */
   words: string;
@@ -239,7 +240,9 @@ function seenWatcher(): void {
         ? 'blackout'
         : document.querySelector('[data-testid="wallpaper"]')
           ? 'wallpaper'
-          : '',
+          : document.querySelector('[data-wallpaper-backdrop]')
+            ? 'timer'
+            : '',
       words: [...document.querySelectorAll('[data-slide-in], [data-slide-out]')]
         .filter(visible)
         .map((slide) => slide.textContent)
@@ -624,5 +627,132 @@ test('the hall and the stream never show black, nor what a cover hid, while a sl
   for (const page of Object.values(pages))
     await expect(page.getByTestId('scene')).toHaveAttribute('data-pip', 'up', { timeout: 20_000 });
   noBlack(await until('with a box up', 11, () => goLive(win, deck, 11)));
+  await app.close();
+});
+
+test('the chosen wallpaper is there at once, never black before it: as a slide or a background is taken off, at Clear all, under the Wallpaper button, behind a timer and at its end, and as another is chosen (alpha.31)', async () => {
+  test.setTimeout(300_000);
+  const { app } = await launchApp({
+    DRASHTI_WINDOWED_OUTPUTS: '1',
+    DRASHTI_TEST_MEDIA_DELAY_MS: String(DELAY_MS),
+  });
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-hall-wallpaper-'));
+  const files: string[] = [];
+  for (const [n, rgb] of ['120,80,40', '32,64,96', '96,32,64', '64,96,32', '96,96,32'].entries())
+    files.push(await drawPicture(win, join(dir, `Placeholder picture ${String(n)}.png`), plain(rgb)));
+  const [first = '', second = '', ...ids] = await importAndGetIds(win, files);
+  const papers = await win.evaluate(
+    async (ids) => {
+      const { wallpapers } = (globalThis as PageGlobals).drashti;
+      const added = await wallpapers.add(ids, null);
+      if (!added.ok) throw new Error(added.message);
+      return added.ids;
+    },
+    [first, second],
+  );
+  const choose = (at: number) =>
+    win.evaluate(async (id) => {
+      const chosen = await (globalThis as PageGlobals).drashti.wallpapers.choose(id);
+      if (!chosen.ok) throw new Error(chosen.message);
+    }, papers[at] ?? null);
+  await choose(0);
+  const cut = await makeSlides(
+    win,
+    'Placeholder over it',
+    ids.map((picture, n) => ({ picture, words: `Placeholder over it ${String(n)}` })),
+    { kind: 'cut', durationMs: 0 },
+  );
+  const timers = await win.evaluate(async (usual) => {
+    const d = (globalThis as PageGlobals).drashti;
+    const make = async (name: string, look: Partial<typeof usual>) => {
+      const made = await d.timers.create({
+        name,
+        kind: 'countdown',
+        durationMs: 3000,
+        targetTime: null,
+        allowsOverrun: false,
+        look: { ...usual, place: 'full', ...look },
+      });
+      if (!made.ok) throw new Error(made.message);
+      return made.id;
+    };
+    return {
+      over: await make('Placeholder over the wallpaper', { over: 'wallpaper' }),
+      ends: await make('Placeholder ends in the wallpaper', { over: 'content', atZero: 'wallpaper' }),
+    };
+  }, DEFAULT_TIMER_LOOK);
+  await setUpScreen(win);
+  const hall = await outputPage(app);
+  await outputReady(hall);
+  await hall.evaluate(seenWatcher);
+  const now = () =>
+    hall.evaluate(() => (globalThis as unknown as { drashtiTestSeen: SeenFrame[] }).drashtiTestSeen.at(-1));
+  const send = (command: EngineCommand) =>
+    win.evaluate(async (c) => {
+      const said = await (globalThis as PageGlobals).drashti.engine.dispatch(c);
+      if (!said.ok) throw new Error(said.message);
+    }, command);
+  const cdp = await hall.context().newCDPSession(hall);
+  /** `run`, until the wallpaper's picture is what the hall shows: none of its frames black, nor a cover with nothing on it. */
+  const atOnce = async (what: string, run: () => Promise<unknown>, cover = '') => {
+    // What nothing on this page holds any more goes from its memory.
+    await cdp.send('HeapProfiler.collectGarbage');
+    const from = await hallNow(hall);
+    await run();
+    await expect
+      .poll(now, { timeout: 20_000, message: what })
+      .toMatchObject({ seen: expect.stringContaining('wallpaper'), cover });
+    const all = await hall.evaluate(
+      (from) =>
+        (globalThis as unknown as { drashtiTestSeen: SeenFrame[] }).drashtiTestSeen.filter(
+          (f) => f.t >= from,
+        ),
+      from,
+    );
+    const black = all.filter((f) => f.seen === '' || (f.cover !== '' && !f.seen.includes('wallpaper')));
+    expect
+      .soft(
+        `${String(black.length)} black frames over ${String(Math.round((black.at(-1)?.t ?? 0) - (black[0]?.t ?? 0)))} ms`,
+        what,
+      )
+      .toBe('0 black frames over 0 ms');
+  };
+  const slide = async (n: number) => {
+    await goLive(win, cut, n);
+    await expect.poll(now, { timeout: 20_000 }).toMatchObject({ seen: 'slide', waiting: false, cover: '' });
+  };
+  const timer = async (timerId: string) => {
+    await send({ type: 'startTimer', timerId });
+    await send({ type: 'showAudienceTimer', timerId });
+  };
+
+  await expect.poll(now, { timeout: 20_000 }).toMatchObject({ seen: 'wallpaper' });
+  await slide(0);
+  await atOnce('a slide taken off', () => send({ type: 'clearLayer', layer: 'slide' }));
+  await slide(1);
+  await atOnce('Clear all', () => send({ type: 'clearAll' }));
+  await send({
+    type: 'setBackground',
+    background: { kind: 'media', mediaId: ids[0] ?? '', media: 'image', fit: 'fill', loop: true },
+  });
+  await expect.poll(now, { timeout: 20_000 }).toMatchObject({ seen: 'background' });
+  await atOnce('a background taken off', () => send({ type: 'clearLayer', layer: 'background' }));
+  await slide(2);
+  await atOnce('the Wallpaper button', () => send({ type: 'toggleWallpaper' }), 'wallpaper');
+  await send({ type: 'clearAll' });
+  await slide(0);
+  await atOnce('a timer over the wallpaper, with a slide up', () => timer(timers.over), 'timer');
+  await send({ type: 'clearAll' });
+  await slide(1);
+  await atOnce('a timer that ends in the wallpaper, over a slide', () => timer(timers.ends), 'timer');
+  await send({ type: 'clearAll' });
+  await expect.poll(now, { timeout: 20_000 }).toMatchObject({ seen: 'wallpaper', cover: '' });
+  await atOnce('another wallpaper chosen', async () => {
+    await choose(1);
+    await expect(hall.locator(`[data-wallpaper="${papers[1] ?? ''}"]`)).toBeVisible({ timeout: 20_000 });
+    await expect(hall.locator(`[data-wallpaper="${papers[0] ?? ''}"]`)).toHaveCount(0);
+  });
   await app.close();
 });

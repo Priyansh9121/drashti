@@ -210,8 +210,10 @@ export class AppearanceService {
     return this.settings.choice;
   }
 
-  /** The appearance shown now. */
-  shown(): Appearance {
+  /** The appearance shown now; or the approved one named, for the one page that keeps to its own (the access page). */
+  shown(keepsTo?: string): Appearance {
+    const kept = APPROVED_APPEARANCES_30.find((entry) => entry.id === keepsTo);
+    if (kept) return kept;
     const own = this.settings.own.find((entry) => entry.id === this.settings.choice);
     if (own) return deriveAppearance(own);
     const approved =
@@ -224,8 +226,8 @@ export class AppearanceService {
   }
 
   /** What a page draws in now. */
-  now(): AppearanceNow {
-    const shown = this.shown();
+  now(keepsTo?: string): AppearanceNow {
+    const shown = this.shown(keepsTo);
     const approved = APPROVED_COLOURS_30.find((entry) => entry.id === shown.id)?.t;
     // One's own has every paint an approved colour has, worked out from its main colour (alpha.31).
     const paints = approved ?? ownPaints31(shown);
@@ -257,8 +259,8 @@ export class AppearanceService {
   }
 
   /** Native visibility is per window; Chromium can keep a hidden page's visibilityState at visible. */
-  nowFor(win: AppearanceWindow | null): AppearanceNow {
-    return { ...this.now(), windowVisible: this.visible(win) };
+  nowFor(win: AppearanceWindow | null, keepsTo?: string): AppearanceNow {
+    return { ...this.now(keepsTo), windowVisible: this.visible(win) };
   }
 
   private visible(win: AppearanceWindow | null): boolean {
@@ -341,8 +343,8 @@ export class AppearanceService {
   }
 
   /** The colour a window of Drashti's own opens on: its appearance's window colour. */
-  background(): string {
-    return this.shown().colours.ink;
+  background(keepsTo?: string): string {
+    return this.shown(keepsTo).colours.ink;
   }
 
   /** Choose FOLLOW or an appearance by its id; false for one there is not. */

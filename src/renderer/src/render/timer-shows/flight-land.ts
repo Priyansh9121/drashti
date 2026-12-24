@@ -80,7 +80,7 @@ export function layFloor(ctx: Ctx, way: Way, hour: number, flood: number, a: num
   });
   const tall = ART.ground.height;
   // Near the eye two and three lines of a large picture are as good as one: they show less than one of the floor's.
-  for (let y = from, thick = 1; y < to; y += thick) {
+  for (let y = from, thick: number; y < to; y += thick) {
     thick = h < 700 || y < 0.09 * h ? 1 : y < 0.27 * h ? 2 : 3;
     const far = (up * near) / (y + thick / 2);
     // How many rows of the picture lie in this one.

@@ -4,6 +4,8 @@ import type { DataAttributes } from './cx';
 import { cx } from './cx';
 import type { Icon } from './icons';
 import { Ban, FileQuestion } from './icons';
+import type { WaitingKind } from './Waiting';
+import { Waiting } from './Waiting';
 
 export type BadgeTone = 'neutral' | 'live' | 'warning' | 'danger' | 'success' | 'info';
 
@@ -21,6 +23,7 @@ const tones: Record<BadgeTone, string> = {
 export function Badge({
   tone = 'neutral',
   icon: IconShape,
+  waits,
   title,
   children,
   working,
@@ -29,6 +32,8 @@ export function Badge({
 }: {
   tone?: BadgeTone;
   icon?: Icon;
+  /** The sign of what it waits for, in its icon's place, while that goes on. */
+  waits?: WaitingKind | undefined;
   title?: string;
   children: ReactNode;
   /** Whether its words say work that runs, where they cannot tell it from work that waits (Words31). */
@@ -46,7 +51,11 @@ export function Badge({
       )}
       {...data}
     >
-      {IconShape && <IconShape size={11} aria-hidden="true" strokeWidth={2.5} />}
+      {waits ? (
+        <Waiting kind={waits} size={12} />
+      ) : (
+        IconShape && <IconShape size={11} aria-hidden="true" strokeWidth={2.5} />
+      )}
       {/* LIVE and what else is on the screens never moves. */}
       {typeof children === 'string' && tone !== 'live' ? (
         <Words31 working={working}>{children}</Words31>

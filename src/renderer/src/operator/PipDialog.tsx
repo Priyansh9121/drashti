@@ -1,5 +1,4 @@
 import { useEffect, useId, useState } from 'react';
-import { Words31 } from '../ui/Answers31';
 import type { EngineCommand } from '../../../shared/engine/commands';
 import type { PipMotion, PipPlace, PipSource } from '../../../shared/engine/state';
 import { PIP_CORNERS, PIP_MOTIONS, PIP_SIZES } from '../../../shared/engine/state';
@@ -19,6 +18,7 @@ import { ArrowLeftRight, Image, PictureInPicture2, Presentation, Video, X } from
 import { Notice } from '../ui/Notice';
 import { radioKeys, radioTabIndex } from '../ui/radio';
 import { Toggle } from '../ui/Toggle';
+import { WaitWords } from '../ui/Waiting';
 import { dispatch } from './actions';
 import {
   boxName,
@@ -375,7 +375,7 @@ function PipDialogBody() {
             {kind === 'input' &&
               (inputs === null ? (
                 <p role="status" className="text-xs text-muted">
-                  <Words31>Looking for video inputs…</Words31>
+                  <WaitWords>Looking for video inputs…</WaitWords>
                 </p>
               ) : inputs.length === 0 ? (
                 <p className="text-xs text-muted" data-testid="pip-no-inputs">
@@ -401,7 +401,7 @@ function PipDialogBody() {
             {kind === 'media' &&
               (!mediaLoaded ? (
                 <p role="status" className="text-xs text-muted">
-                  <Words31>Looking for pictures and videos…</Words31>
+                  <WaitWords>Looking for pictures and videos…</WaitWords>
                 </p>
               ) : media.length === 0 ? (
                 <p className="text-xs text-muted" data-testid="pip-no-media">
