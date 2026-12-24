@@ -10,8 +10,10 @@ import {
   mix,
   picture,
   put,
+  rises,
   settle,
   smooth,
+  underLabel,
   unit,
 } from './kit';
 import { rough, shadeInto } from './matter';
@@ -239,6 +241,22 @@ export const inked = (n: Box, top: number, foot: number): Box => ({
   y: top - (foot - top) * 0.125,
   h: (foot - top) * 1.25,
 });
+
+/**
+ * From where to where the large one reaches, clear of a label also in a font with tall digits: as much lower and smaller
+ * as they need. It comes three tenths larger, and grows down from its top by what most fonts have over their middle.
+ */
+export function belowLabel(
+  ctx: CanvasRenderingContext2D,
+  f: ShowFrame,
+  top: number,
+  foot: number,
+): [number, number] {
+  if (!labelled(f)) return [top, foot];
+  const rim = 0.3 * Math.max(0, rises(ctx, f) - 0.4);
+  const { y, h } = underLabel(ctx, f, { y: (top + foot) / 2, h: (foot - top) * 1.25 }, rim);
+  return [y - 0.4 * h, y + 0.4 * h];
+}
 
 /**
  * The time, cast: each new character comes up from below white hot and cools; each of the last ten seconds lands alone

@@ -19,8 +19,8 @@ const LEVELS = 6;
 function floorAt(level: number): CanvasImageSource & { width: number; height: number } {
   if (level === 0) return ART.ground;
   const from = ART.ground;
-  const w = from.width / Math.SQRT2 ** level;
-  const h = from.height / 2 ** level;
+  const w = Math.max(1, from.width / Math.SQRT2 ** level);
+  const h = Math.max(1, from.height / 2 ** level);
   return picture(`flight floor ${String(level)} ${String(from.width)}`, w, h, (ctx, wide, high) => {
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(floorAt(level - 1), 0, 0, wide, high);
@@ -288,7 +288,7 @@ const hill = (name: Hill, hour: number): HTMLCanvasElement | null => {
 const airOf = (name: Hill, hour: number): HTMLCanvasElement | null => {
   const from = ART[name];
   // Soft enough at half its size.
-  const [w, h] = [from.width / 2, from.height / 2];
+  const [w, h] = [Math.max(1, from.width / 2), Math.max(1, from.height / 2)];
   return staying(`flight air ${name}`, w, h, String(hour), (on) => {
     on.drawImage(from, 0, 0, w, h);
     on.globalCompositeOperation = 'source-in';

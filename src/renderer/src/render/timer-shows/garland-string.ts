@@ -168,7 +168,6 @@ const REACHES = 0.45;
 export function clearOf(f: ShowFrame, box: Box): Box {
   const across = acrossOf(f.text);
   const most = Math.min(box.h, box.w / across);
-  if (!Number.isFinite(most)) return box;
   const rope = ropeOf({ ...f, t: 0 }, { landed: () => -1, closed: () => -1, flies: 1 }, 0);
   const flowers = Array.from({ length: MANY }, (_, i) => lies(i, rope));
   const top = box.y + box.h / 2 - (INK / 2) * most;

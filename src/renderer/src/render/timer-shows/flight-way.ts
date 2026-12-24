@@ -1,5 +1,5 @@
 import type { Box, ShowFrame } from './frame';
-import { chance, labelled, mix, smooth, unit } from './kit';
+import { chance, labelled, mix, smooth, underLabel, unit } from './kit';
 
 /*
  * The way of the flight to sunrise (alpha.31): where the eye is at each moment, and where a place of the land or a cloud
@@ -90,11 +90,12 @@ export function wayAt(f: ShowFrame): Way {
 }
 
 /** Where the time stands: over the horizon, where the sky is deep to the end; no larger than leaves the valley to be seen. */
-export function flightTime(f: ShowFrame): Box {
+export function flightTime(f: ShowFrame, ctx: CanvasRenderingContext2D): Box {
   const n = f.numbers;
   const middle = labelled(f) ? 0.445 : 0.42;
-  const h = 0.85 * Math.min(n.h, f.h * (labelled(f) ? 0.46 : 0.6));
-  return { x: n.x, w: n.w, y: middle * f.h - h / 2, h };
+  const own = 0.85 * Math.min(n.h, f.h * (labelled(f) ? 0.46 : 0.6));
+  const { y, h } = underLabel(ctx, f, { y: middle * f.h, h: own });
+  return { x: n.x, w: n.w, y: y - h / 2, h };
 }
 
 /** A thing of a kind that comes again and again as one flies: how far away it is now, and its own number. */

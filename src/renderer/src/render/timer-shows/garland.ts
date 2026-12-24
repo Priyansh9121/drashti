@@ -1,4 +1,4 @@
-import { type Casting, castTime } from './cast';
+import { belowLabel, type Casting, castTime } from './cast';
 import type { Box, DrawShow, ShowFrame } from './frame';
 import { cloth, type Flower, lay, pool, shade, type Sheet } from './garland-cloth';
 import {
@@ -31,6 +31,7 @@ import {
   smooth,
   sparkle,
   tone,
+  underLabel,
   unit,
 } from './kit';
 import { spark } from './matter';
@@ -53,9 +54,11 @@ interface Hall {
 }
 
 /** Where the time stands: over the curve. */
-export function garlandTime(f: ShowFrame): Box {
-  const h = Math.min(f.numbers.h, f.h * (labelled(f) ? 0.42 : 0.58));
-  return clearOf(f, { ...f.numbers, y: f.h * (labelled(f) ? 0.445 : 0.325) - h / 2, h });
+export function garlandTime(f: ShowFrame, ctx: CanvasRenderingContext2D): Box {
+  const { x, w, h: most } = f.numbers;
+  const own = Math.min(most, f.h * (labelled(f) ? 0.42 : 0.58));
+  const { y, h } = underLabel(ctx, f, { y: f.h * (labelled(f) ? 0.445 : 0.325), h: own });
+  return clearOf(f, { x, w, y: y - h / 2, h });
 }
 
 export const garland: DrawShow = (ctx, f) => {
@@ -101,10 +104,10 @@ export const garland: DrawShow = (ctx, f) => {
     poured: 0.52,
     lit: 0.15,
   };
-  const usual = garlandTime(f);
+  const usual = garlandTime(f, ctx);
   castTime(ctx, f, cast, 0, {
     usual,
-    large: [usual, h * (labelled(f) ? 0.275 : 0.11), h * 0.635],
+    large: [usual, ...belowLabel(ctx, f, h * (labelled(f) ? 0.275 : 0.11), h * 0.635)],
     back: 1500,
   });
 };
@@ -332,7 +335,7 @@ function drifting(hall: Hall): void {
     const hand = n % 2 === 0 ? -1 : 1;
     const x = w / 2 + hand * w * (0.36 + 0.1 * chance(n, 561)) + 0.03 * w * Math.sin(p * 9 + n);
     const y = mix(-0.05 * h, 1.05 * h, p);
-    petal(hall, n, { x, y, size: 0.52 * hall.rope.size, turn: p * 5 * hand + n, above: 1 });
+    petal(hall, n, { x, y, size: 0.52 * hall.rope.size, turn: p * 5 * hand + (n % 100), above: 1 });
   }
 }
 /** At zero: petals come down through the light, and some lie on the border's edge in the end. */

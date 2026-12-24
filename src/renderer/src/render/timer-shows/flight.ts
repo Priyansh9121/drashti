@@ -1,4 +1,4 @@
-import { type Casting, castTime } from './cast';
+import { belowLabel, type Casting, castTime } from './cast';
 import { layFloor, layLamps, layMountains, layRipples } from './flight-land';
 import {
   layBloom,
@@ -91,10 +91,10 @@ export const flight: DrawShow = (ctx, f) => {
     // The horizon's light on them from the last ten seconds on.
     lit: burns ? 0.8 : 0.2,
   };
-  const usual = flightTime(f);
+  const usual = flightTime(f, ctx);
   castTime(ctx, f, cast, 0, {
     usual,
-    large: [usual, h * (labelled(f) ? 0.27 : 0.13), h * 0.63],
+    large: [usual, ...belowLabel(ctx, f, h * (labelled(f) ? 0.27 : 0.13), h * 0.63)],
     back: f.past !== null && f.past >= END_MS ? 0 : 1500,
   });
 };
