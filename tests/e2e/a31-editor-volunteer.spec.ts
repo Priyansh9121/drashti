@@ -313,6 +313,7 @@ test('a bhajan’s slides, by somebody who opens no help: one word gold, two sli
     expect(existsSync(pdf)).toBe(true);
   });
   await test.step('a video from this computer, on a slide of its own', async () => {
+    counted();
     const film = join(dir, 'Placeholder film.mp4');
     const made = ['-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=25:d=2'];
     spawnSync(testFfmpeg() ?? '', [...made, '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', film]);
