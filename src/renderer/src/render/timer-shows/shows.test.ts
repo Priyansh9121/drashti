@@ -1099,3 +1099,30 @@ it('the volcano’s sky goes down to the picture’s foot, however high its crat
     ).toBeGreaterThanOrEqual(h - 0.001);
   }
 });
+
+// Two whose numbers and steps are dear: a video plays behind them, and each second would hold it (alpha.31).
+it.each(['rangoli', 'diyas'] as const)(
+  'the %s of a coming second finds its pictures made',
+  { timeout: 90_000 },
+  async (name) => {
+    const show = (await justOpened())[name];
+    const { drawnBy, makeComing } = await import('./store');
+    /** The digits made in the frame with so much left. */
+    const made = (left: number): string[] => {
+      const before = page.made.length;
+      drawnBy(name, () => {
+        draw(show, frameOf({ name: '', left }, 1920, 1080));
+      });
+      return page.made.slice(before).flatMap((one) => ('id' in one ? [String(one.id)] : []));
+    };
+    const faults: string[] = [];
+    // The number alone in each of the last ten seconds, and 0:44 for 0:45, after the frames of the second before.
+    for (const second of [45, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2]) {
+      do made(second * 1000 - 500);
+      while (!makeComing());
+      const late = made((second - 1) * 1000 - 1).filter((id) => /^(strewn|cut)/u.test(id));
+      if (late.length > 0) faults.push(`${String(second - 1)}: ${late.join('; ')}`);
+    }
+    expect(faults).toEqual([]);
+  },
+);

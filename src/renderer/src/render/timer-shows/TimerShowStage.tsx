@@ -11,6 +11,7 @@ import { drawnFor, standing } from './moment';
 import { FULL_PACE, paceAfter } from './pace';
 import { canvasSize, comeIn, drawShow, drawTime, hidden } from './paint';
 import { fontHere, fontLate, holdFont } from './show-font';
+import { makeComing } from './store';
 
 /*
  * One animated timer on a screen (alpha.31): a canvas as sharp as it is seen and no sharper, drawn from the engine's
@@ -177,7 +178,10 @@ export function TimerShowStage({
       // While the clock is held (tests alone): which moment this is.
       if (clockHeld()) canvas.dataset['moment'] = String(now);
       // eslint-disable-next-line no-restricted-properties -- as above
-      return { drawing: performance.now() - from - making, making };
+      const drawing = performance.now() - from - making;
+      makeComing();
+      // eslint-disable-next-line no-restricted-properties -- as above
+      return { drawing, making: performance.now() - from - drawing };
     },
     [show, frameAt, width, height, still, covered],
   );

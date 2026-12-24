@@ -6,7 +6,7 @@ import { reportRenderError } from '../../ui/render-errors';
 import type { ShowFrame } from './frame';
 import { canvasSize, drawShow } from './paint';
 import { SHOWS } from './shows';
-import { drawnBy, drawnWithin, inParts, mayStop, soon } from './store';
+import { drawnBy, drawnWithin, inParts, makeComing, mayStop, soon } from './store';
 
 const both = (seen: number, width: number, height: number) =>
   [false, true].map((small) => {
@@ -246,38 +246,43 @@ describe('a long picture made in parts for a moment that is still to come', () =
     expect({ begun, parts }).toEqual({ begun: 1, parts: 5 });
   });
 
-  it('is made a little in each frame of the timer that is up, and holds none of them', () => {
+  it('is made a little after each frame of the timer that is up, and holds none of them', () => {
     let now = 0;
     const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
-    let [begun, parts, made] = [0, 0, 0];
-    const longest: number[] = [];
-    // Each part takes 2 ms: a picture of 20 would hold a frame for 40.
-    for (let frame = 0; frame < 15 && made === 0; frame++) {
+    let [begun, parts, frames] = [0, 0, 0];
+    const took: number[] = [];
+    const frame = (make: () => void): boolean => {
       const from = now;
       drawnBy('diyas', () => {
-        soon(() => {
-          inParts(
-            'the next number',
-            () => begun++,
-            20,
-            () => {
-              parts++;
-              now += 2;
-            },
-          );
-          made++;
-        });
+        soon(make);
       });
-      longest.push(now - from);
-    }
-    clock.mockRestore();
-    expect({ begun, parts, made }).toEqual({ begun: 1, parts: 20, made: 1 });
-    expect(Math.max(...longest)).toBeLessThanOrEqual(5);
-    // What goes wrong in it is not kept quiet.
-    expect(() => {
-      soon(() => {
+      // Nothing is made in the drawing itself.
+      expect(now).toBe(from);
+      const done = makeComing();
+      took.push(now - from);
+      return done;
+    };
+    // Twenty parts of 2 ms: made at once, a frame would be held for 40.
+    const next = () =>
+      inParts(
+        'the next number',
+        () => begun++,
+        20,
+        () => {
+          parts++;
+          now += 2;
+        },
+      );
+    while (!frame(next) && frames < 50) frames++;
+    expect({ begun, parts }).toEqual({ begun: 1, parts: 20 });
+    expect(Math.max(...took)).toBeLessThanOrEqual(4);
+    // Nothing is asked for twice, and what is broken holds no frame.
+    expect(makeComing()).toBe(true);
+    expect(
+      frame(() => {
         throw new Error('broken');
-      });
-    }).toThrow('broken');
+      }),
+    ).toBe(true);
+    clock.mockRestore();
   });
 });

@@ -55,22 +55,34 @@ export function drawnWithin(ms: number, draw: () => boolean): boolean {
     until = Infinity;
   }
 }
-/** So long each frame works at what a later one needs, ms. */
-const SOON_MS = 3;
+/** What the timer drawn last wants for its coming moments. */
+let coming: (() => void) | null = null;
 /**
- * Makes what a later moment of the timer that is up is drawn from, a little in each frame until then: the frame that is
- * to have it finds it made. Nothing of it is seen. Without a graphics chip it is made already (making.ts).
+ * Within a drawing: `make` makes what a later moment of it is drawn from. It is done after the frame, a little each time
+ * (makeComing), so that the frame that is to have it finds it made; without a graphics chip making.ts has done it.
  */
 export function soon(make: () => void): void {
-  if (until < Infinity || drawsWithoutChip()) return;
+  const by = drawing;
+  if (by === null || until < Infinity || drawsWithoutChip()) return;
+  coming = () => {
+    drawnBy(by, make);
+  };
+}
+/** So long a frame works at that, ms. */
+const COMING_MS = 3;
+/** Makes a little of it, once the frame itself is drawn; whether nothing is left to make. */
+export function makeComing(): boolean {
+  const make = coming;
+  coming = null;
+  if (!make) return true;
   try {
-    drawnWithin(SOON_MS, () => {
+    return drawnWithin(COMING_MS, () => {
       make();
       return true;
     });
-    for (const [name, { by }] of waiting) if (by === drawing) waiting.delete(name);
   } catch (error) {
-    if (!isLater(error)) throw error;
+    // What is broken fails again in the frame that is to have it, and is told there (paint.ts).
+    return !isLater(error);
   }
 }
 /**
