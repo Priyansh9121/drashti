@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { contrastRatio } from '../../../shared/contrast';
 import { BUILT_IN } from '../../../shared/appearance/appearances';
+import { APPROVED_APPEARANCES_30 } from '../../../shared/appearance/approved-appearance30';
+import { OWN_SAMPLES } from '../../../shared/appearance/own-samples.fixture';
 import { inZone } from '../../../shared/appearance/rules';
 import { ZONES } from '../../../shared/appearance/zones';
 import { ChatList } from './ChatList';
@@ -101,9 +103,10 @@ describe('a message’s Delete: always there, faint, fully shown under the point
     expect(classes.filter((c) => c.includes('forced-color-adjust'))).toEqual([]);
   });
 
-  it('keeps 3:1 or more at rest on a message, in every built-in appearance and every zone, light and dark', () => {
+  it('keeps 3:1 or more at rest on a message, in every appearance and every zone, light and dark', () => {
     const short: string[] = [];
-    for (const a of BUILT_IN) {
+    const every = [...BUILT_IN, ...OWN_SAMPLES, ...APPROVED_APPEARANCES_30];
+    for (const a of every) {
       for (const drawn of [a, ...ZONES.map((z) => inZone(a, z))]) {
         // A message is panel-2; Follow the computer's Depth draws its cards on the zone's panel or panel-3.
         for (const surface of ['panel', 'panel-2', 'panel-3'] as const) {
@@ -112,7 +115,7 @@ describe('a message’s Delete: always there, faint, fully shown under the point
         }
       }
     }
-    expect(BUILT_IN.some((a) => a.base === 'light')).toBe(true);
+    expect(every.some((a) => a.base === 'light')).toBe(true);
     expect(short).toEqual([]);
   });
 });

@@ -2,11 +2,11 @@ import type { TimerShow } from '../../../../shared/timer-look';
 import { reportAnimation } from '../../ui/render-errors';
 import { artHere, loadArt } from './art';
 import type { ShowFrame } from './frame';
-import { cells, fontOf, metalFill, metalFor, put } from './kit';
+import { cells, fontOf, metalFill, metalFor, newBenches, put } from './kit';
 import { drawnNow } from './let-go';
 import { SHOWS } from './shows';
 import { fontHere, showFont } from './show-font';
-import { drawnBy } from './store';
+import { drawnBy, isLater } from './store';
 
 /** The canvas as new: cleared, and nothing left set by what drew on it before. */
 function wipe(ctx: CanvasRenderingContext2D): void {
@@ -42,20 +42,23 @@ const DEEPEST = 32;
 /** The shows that failed on this page. */
 const failed = new Set<TimerShow>();
 
-/** One moment of an animated timer on a canvas, whatever was on it before (alpha.31): a screen's, or a small picture. */
-export function drawShow(ctx: CanvasRenderingContext2D, show: TimerShow, wanted: ShowFrame): void {
+/**
+ * One moment of an animated timer on a canvas, whatever was on it before (alpha.31): a screen's, or a small picture.
+ * False: it stopped half-way, its time being over (store.ts drawnWithin).
+ */
+export function drawShow(ctx: CanvasRenderingContext2D, show: TimerShow, wanted: ShowFrame): boolean {
   // Only ever in a font that is here: it keeps pictures of its digits (show-font.ts).
   const frame = { ...wanted, font: fontHere(wanted.font) ?? wanted.font };
   wipe(ctx);
   if (Math.min(frame.w, frame.h) < LEAST) {
     plain(ctx, frame);
-    return;
+    return true;
   }
   if (!artHere(show)) {
     // The time is there at once; the show with its pictures.
     void loadArt(show);
     plain(ctx, frame);
-    return;
+    return true;
   }
   ctx.save();
   try {
@@ -67,17 +70,20 @@ export function drawShow(ctx: CanvasRenderingContext2D, show: TimerShow, wanted:
     // A drawing that fails is the time without its picture: thrown on, it would take the whole screen to black. It is
     // said in the log, or nobody would know that it is broken: once, for it fails in every frame. What it left open (its
     // saves, a clip) goes with the rest.
-    if (!failed.has(show)) {
+    const later = isLater(error);
+    if (!later && !failed.has(show)) {
       failed.add(show);
       reportAnimation(show, error);
     }
     // One too many does nothing. Not CanvasRenderingContext2D.reset, which Safari has only since 17.
     for (let i = 0; i < DEEPEST; i++) ctx.restore();
+    newBenches();
     wipe(ctx);
-    plain(ctx, frame);
-    return;
+    if (!later) plain(ctx, frame);
+    return !later;
   }
   ctx.restore();
+  return true;
 }
 
 /** All a show is drawn from: its font, then its pictures. */

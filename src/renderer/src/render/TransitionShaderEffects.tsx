@@ -20,7 +20,6 @@ export function TransitionShaderEffects({
   size,
   scope,
   gpu,
-  reducedPreview,
   onFailure,
 }: {
   kind: Phase2TransitionKind;
@@ -33,9 +32,8 @@ export function TransitionShaderEffects({
   incomingOrnaments: RefObject<HTMLDivElement | null>;
   outgoingOrnaments: RefObject<HTMLDivElement | null>;
   size: Size;
-  scope: 'output' | 'preview' | 'operator';
+  scope: 'output' | 'operator';
   gpu: boolean;
-  reducedPreview: boolean;
   onFailure: (kind: Phase2TransitionKind, what: EffectFailure) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -61,7 +59,6 @@ export function TransitionShaderEffects({
       active: true,
       visible: true,
       gpu,
-      reducedPreview,
       // Whirlwind alone needs WebGL2: a chip that refuses it still draws every other change.
       onFailure: () => onFailure(kind, shader === 'whirlwind' ? 'kind' : 'chip'),
       onCaptureFailure: () => onFailure(kind, 'slide'),
@@ -114,11 +111,10 @@ export function TransitionShaderEffects({
     height,
     scope,
     gpu,
-    reducedPreview,
     onFailure,
     surface,
   ]);
-  if (scope === 'operator' || (scope === 'preview' && reducedPreview) || !gpu) return null;
+  if (scope === 'operator' || !gpu) return null;
   return (
     <canvas
       key={surface}

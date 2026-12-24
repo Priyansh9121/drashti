@@ -19,13 +19,6 @@ export interface CaptionCleanView {
   words: CaptionWord[];
   /** How many words Drashti's own list has, per language (never the words). */
   own: Record<SpeechLanguage, number>;
-  /** How many words captions have left out since they were last turned on. */
-  leftOut: number;
-}
-
-/** What the operator window is told as captions leave words out: a number, never a word. */
-export interface CaptionCleanCount {
-  leftOut: number;
 }
 
 /** A change's answer: the view as it is now, and a sentence for the admin (what an import added, or why not). */

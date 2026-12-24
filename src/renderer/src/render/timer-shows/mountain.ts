@@ -1,5 +1,6 @@
 import { between, chance, mix, picture, smooth, unit } from './kit';
 import { crest, grainOf, noise, rough, shadeInto, type Star, tint } from './matter';
+import { inParts } from './store';
 
 /*
  * The volcano's mountain and sky (alpha.31): worked out by the pixel once, at one size, for every size it is drawn at.
@@ -56,29 +57,31 @@ const ridge = (x: number, n: number): number =>
 export const ground = (): HTMLCanvasElement =>
   picture('volcano ground', 2 * SIDE, 2 * (ABOVE + TALL), (ctx, gw, both) => {
     const gh = both / 2;
-    const [stone, sand] = [grainOf(16, 4), grainOf(64, 2)];
-    const across = <T>(of: (x: number) => T): T[] => Array.from({ length: gw }, (_, i) => of(i - SIDE));
-    const [rock, far, farther, front, rim] = [
-      across(nearTop),
-      across((x) => ridge(x, 1)),
-      across((x) => ridge(x, 0)),
-      across(frontAt),
-      across(
-        (x) =>
-          DEEP *
-          (Math.sqrt(Math.max(0, 1 - (x / MOUTH) ** 2)) +
-            0.9 * (rough(x / (MOUTH * 0.24) + 70, 4, 3) - 0.35)),
-      ),
-    ];
-    const down = <T>(of: (v: number) => T): T[] => Array.from({ length: TALL + 1 }, (_, j) => of(j / TALL));
-    const onEachSide = (of: typeof halfAt) => [down((v) => of(v, 0)), down((v) => of(v, 1))] as const;
-    const halves = onEachSide(halfAt);
-    const shafts = onEachSide(shaftAt);
+    const { stone, sand, rock, far, farther, front, rim, halves, shafts } = inParts('volcano lines', () => {
+      const across = <T>(of: (x: number) => T): T[] => Array.from({ length: gw }, (_, i) => of(i - SIDE));
+      const down = <T>(of: (v: number) => T): T[] => Array.from({ length: TALL + 1 }, (_, j) => of(j / TALL));
+      const onEachSide = (of: typeof halfAt) => [down((v) => of(v, 0)), down((v) => of(v, 1))] as const;
+      return {
+        stone: grainOf(16, 4),
+        sand: grainOf(64, 2),
+        rock: across(nearTop),
+        far: across((x) => ridge(x, 1)),
+        farther: across((x) => ridge(x, 0)),
+        front: across(frontAt),
+        rim: across(
+          (x) =>
+            DEEP *
+            (Math.sqrt(Math.max(0, 1 - (x / MOUTH) ** 2)) +
+              0.9 * (rough(x / (MOUTH * 0.24) + 70, 4, 3) - 0.35)),
+        ),
+        halves: onEachSide(halfAt),
+        shafts: onEachSide(shaftAt),
+      };
+    });
     // First how high the ground stands at each pixel, and where on the cone that is; then its light.
-    const high = new Float32Array(gw * gh).fill(NaN);
-    const spot = new Float32Array(gw * gh);
-    for (let j = 0, at = 0; j < gh; j++)
-      for (let i = 0; i < gw; i++, at++) {
+    const start = () => ({ high: new Float32Array(gw * gh).fill(NaN), spot: new Float32Array(gw * gh) });
+    const { high, spot } = inParts('volcano heights', start, gh, ({ high, spot }, j) => {
+      for (let i = 0, at = j * gw; i < gw; i++, at++) {
         const x = i - SIDE;
         const y = j - ABOVE;
         if (y > (rock[i] ?? 0)) {
@@ -100,6 +103,7 @@ export const ground = (): HTMLCanvasElement =>
         high[at] = TALL * (0.03 + 0.12 * unit(v * 2.5)) * (gully + rill * 0.42 + stone(i, j) * 0.62);
         spot[at] = u;
       }
+    });
     const slope = (at: number, step: number): number => {
       const by = ((high[at + step] ?? NaN) - (high[at - step] ?? NaN)) / 2;
       return Number.isNaN(by) ? 0 : Math.max(-2, Math.min(2, by));
@@ -184,14 +188,15 @@ export const ground = (): HTMLCanvasElement =>
 /** The night's clouds and stars, the fire on the clouds under them, and the clouds in gold for the wave of light. */
 export const sky = (): HTMLCanvasElement =>
   picture('volcano sky', SKY.w, 3 * SKY.h, (ctx) => {
-    const clouds = new Float32Array(SKY.w * SKY.h);
-    for (let j = 0, at = 0; j < SKY.h; j++)
-      for (let i = 0; i < SKY.w; i++, at++) {
+    const start = () => new Float32Array(SKY.w * SKY.h);
+    const clouds = inParts('volcano clouds', start, SKY.h, (thick, j) => {
+      for (let i = 0; i < SKY.w; i++) {
         const a = (i / SKY.w) * 6;
         const b = (j / SKY.h) * 5.3;
         const bend = rough(a, b * 1.3, 2);
-        clouds[at] = rough(a + 1.3 * bend + 40, b * 1.5 + 1.3 * bend, 5);
+        thick[j * SKY.w + i] = rough(a + 1.3 * bend + 40, b * 1.5 + 1.3 * bend, 5);
       }
+    });
     const cloud = (x: number, y: number): number =>
       clouds[
         Math.max(0, Math.min(SKY.h - 1, Math.round(y))) * SKY.w +

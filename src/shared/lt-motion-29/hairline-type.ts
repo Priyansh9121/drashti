@@ -13,8 +13,6 @@ import {
 } from './contract';
 import {
   clamp01,
-  lerp,
-  lerpRect,
   lineGeometry,
   partRect,
   rectPaint,
@@ -29,6 +27,7 @@ import {
   type Rw1aTime,
 } from './rw1a-shared';
 import { ltOutFromLoop29 } from './out-from-loop';
+import { lerp, lerpRect } from '../lerp';
 
 const ID = 'hairline-type';
 /** The takeover track that eases the outgoing parts and the native panel from the outgoing band's place home. */

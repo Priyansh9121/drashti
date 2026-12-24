@@ -85,8 +85,7 @@
 /* ---------- Saral (the default): calm and warm ----------
  * The header's bottom edge is a 2 px lit line in place of its border (never both): the border's own pixel in --d-lit
  * and one more inside it, so the bar keeps its height and every word its place. The layer bar's top edge is the same
- * light, 1 px. A look with its own rule under the top bar (the combos, looks-combos.css) keeps it: its rule is the
- * more particular one. */
+ * light, 1 px. */
 @media not (forced-colors: active) {
   :root[data-layout='saral'] [data-header] {
     border-bottom-color: var(--d-lit);
@@ -126,9 +125,8 @@
 
 /* ---------- Rekha: crisp and ruled ----------
  * The header's bottom edge is a double rule: its border in line-strong, 3 px of the header's own colour, then 1 px of
- * next (a line drawn just inside the header, which is positioned, app.css), never over its words. Under a look's own
- * rule (the combos) the next line still sits 3 px over it. The layer bar's top edge is the same rule, mirrored. The
- * bars' buttons take --radius-sm, the group around them --radius-md. */
+ * next (a line drawn just inside the header, which is positioned, app.css), never over its words. The layer bar's top
+ * edge is the same rule, mirrored. The bars' buttons take --radius-sm, the group around them --radius-md. */
 @media not (forced-colors: active) {
   :root[data-layout='rekha'] [data-header] {
     border-bottom-color: var(--color-line-strong);

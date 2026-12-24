@@ -3,8 +3,10 @@ import { contrastRatio, deltaE00, VISIONS } from '../contrast';
 import type { Appearance } from './appearances';
 import { BLACK, BUILT_IN, WHITE } from './appearances';
 import { brandGold, GOLD_APART, GOLD_SHADES, goldGrounds, HAIRLINE_ALPHA, tickProblems } from './brand';
+
 import { madeAppearance } from './derive';
 import { hexToOklch } from './oklch';
+import { OWN_SAMPLES } from './own-samples.fixture';
 import { appearanceProblems, DISTANCE_RULES, measureBrand } from './rules';
 import { SIGNAL_MIN } from './signals';
 import { appearanceVars } from './vars';
@@ -52,7 +54,7 @@ describe('the brand’s gold (alpha.28, Signature 3)', () => {
     expect(rows.every((r) => r.ok)).toBe(true);
   });
 
-  it.each(BUILT_IN.map((a) => [a.name, a] as const))(
+  it.each([...BUILT_IN, ...OWN_SAMPLES].map((a) => [a.name, a] as const))(
     '%s: its tick at 3:1 on every surface and 10 from every signal; gold, or its own colour where no gold can be',
     (_name, a: Appearance) => {
       const gold = brandGold(a);

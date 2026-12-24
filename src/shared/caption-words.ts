@@ -1,13 +1,9 @@
-import { toGujaratiScript } from './scripts';
 import { SPEECH_LANGUAGES, type SpeechLanguage } from './speech';
 
 /*
- * Caption words (alpha.22): names and terms a speaker says that a general speech model gets wrong, each spelt as
- * the captions should show it, per language. The admin keeps them (File › Live Captions… › Caption Words…, Pro
- * Mode); they are kept with the library's settings (migration 091, so in its backups), never in a recording, and
- * imported and exported as a small CSV file. The captions engine is given the first ones as hints
- * (main/speech/caption-hints.ts), and a word heard close to one is spelt as written (main/speech/spelling-fixer.ts).
- * Nothing changes while the list is empty.
+ * One word as an admin types it for captions, per language, and the small CSV file such words are kept in: Words Left
+ * Out (shared/caption-clean/words.ts) checks, imports and exports its list with these. Live captions' own list of
+ * names (alpha.22 to alpha.29) is gone; an old library keeps its row (migration 091).
  */
 
 export interface CaptionWord {
@@ -16,8 +12,6 @@ export interface CaptionWord {
   word: string;
 }
 
-/** At most this many words a language: the fixer looks at each against every word heard. */
-export const CAPTION_WORDS_PER_LANGUAGE = 200;
 /** At most this many letters (code points) in one entry, and this many words. */
 export const CAPTION_WORD_LETTERS = 40;
 export const CAPTION_WORD_PARTS = 3;
@@ -58,62 +52,8 @@ export function checkCaptionWord(text: string): CheckedCaptionWord {
   return { ok: true, word };
 }
 
-/**
- * How Drashti compares a word with a caption word: NFC, without the joiners, lower case (for English); Sanskrit
- * in Gujarati letters, whichever script it came in (the engine writes it in Devanagari, the screens in Gujarati).
- */
-export function captionWordKey(text: string, language: SpeechLanguage): string {
-  const key = text.normalize('NFC').replace(JOINERS, '').toLowerCase();
-  return language === 'sa' ? toGujaratiScript(key) : key;
-}
-
 export const isCaptionLanguage = (value: unknown): value is SpeechLanguage =>
   (SPEECH_LANGUAGES as readonly unknown[]).includes(value);
-
-/**
- * Words added to a list: each to the end of its language's words, unless it is there already (the same word as
- * compared) or its language has 200. The counts say what happened to the words given.
- */
-export function addCaptionWords(
-  list: readonly CaptionWord[],
-  added: readonly CaptionWord[],
-): { words: CaptionWord[]; added: number; already: number; full: number } {
-  const words = [...list];
-  const keys = new Set(words.map((w) => `${w.language}:${captionWordKey(w.word, w.language)}`));
-  const counts = new Map<SpeechLanguage, number>();
-  for (const w of words) counts.set(w.language, (counts.get(w.language) ?? 0) + 1);
-  let addedCount = 0;
-  let already = 0;
-  let full = 0;
-  for (const w of added) {
-    const key = `${w.language}:${captionWordKey(w.word, w.language)}`;
-    if (keys.has(key)) already += 1;
-    else if ((counts.get(w.language) ?? 0) >= CAPTION_WORDS_PER_LANGUAGE) full += 1;
-    else {
-      keys.add(key);
-      counts.set(w.language, (counts.get(w.language) ?? 0) + 1);
-      words.push({ language: w.language, word: w.word });
-      addedCount += 1;
-    }
-  }
-  return { words, added: addedCount, already, full };
-}
-
-/** A list as stored or sent: each entry checked, repeats and anything past 200 a language left out. */
-export function parseCaptionWords(raw: unknown): CaptionWord[] {
-  if (!Array.isArray(raw)) return [];
-  const checked: CaptionWord[] = [];
-  for (const item of raw as unknown[]) {
-    if (typeof item !== 'object' || item === null) continue;
-    const fields = item as Record<string, unknown>;
-    const language = fields['language'];
-    const word = fields['word'];
-    if (!isCaptionLanguage(language) || typeof word !== 'string') continue;
-    const c = checkCaptionWord(word);
-    if (c.ok) checked.push({ language, word: c.word });
-  }
-  return addCaptionWords([], checked).words;
-}
 
 /** The list as its file: UTF-8 with the byte-order mark (so a spreadsheet reads the letters right), a heading line. */
 export function captionWordsCsv(words: readonly CaptionWord[]): string {
@@ -195,19 +135,4 @@ export function readCaptionWordsCsv(text: string): {
     add(language, fields[1] ?? '');
   });
   return { words, problems };
-}
-
-/** What the Caption Words dialog shows: the list, and how many of each language's words go to the engine as hints. */
-export interface CaptionWordsView {
-  words: CaptionWord[];
-  hinted: Record<SpeechLanguage, number>;
-  /** Each language's switch: its words go to the engine as hints. */
-  hintsOn: Record<SpeechLanguage, boolean>;
-}
-
-/** A change's answer: the list as it is now, and a sentence for the admin (what an import added, or why not). */
-export interface CaptionWordsResult {
-  ok: boolean;
-  view: CaptionWordsView;
-  message: string | null;
 }

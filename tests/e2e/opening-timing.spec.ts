@@ -13,6 +13,7 @@ import type { ProbeRead } from '../../src/renderer/src/render/motion-probe';
 import {
   chooseMenuItem,
   launchApp,
+  letTimePass,
   operatorPage,
   operatorReady,
   type PageGlobals,
@@ -571,12 +572,11 @@ test('the window’s own GPU warm-up gives way: nothing of it is drawn while som
       win.evaluate(() => performance.getEntriesByName('drashti-warm-up:live-lot', 'mark').length);
     await expect.poll(lots, { timeout: 60_000, intervals: [50] }).toBeGreaterThan(0);
     await win.keyboard.press('Shift');
-    // The lot being drawn as the first press comes is drawn to its end.
-    await win.waitForTimeout(500);
+    await letTimePass(win, 500, 'the lot being drawn as the first press comes is drawn to its end');
     const before = await lots();
     for (let i = 0; i < 12; i++) {
       await win.keyboard.press('Shift');
-      await win.waitForTimeout(250);
+      await letTimePass(win, 250, 'somebody types, four keys a second');
     }
     expect(await lots(), 'drawn while somebody typed').toBe(before);
     await expect(win.locator(LIVE_WARM_UP)).toHaveCount(0, { timeout: 60_000 });
@@ -625,8 +625,7 @@ test('a countdown running in the operator window never shows another time while 
       };
       requestAnimationFrame(look);
     });
-    // Nothing asked of the window meanwhile.
-    await win.waitForTimeout(12_000);
+    await letTimePass(win, 12_000, 'nothing is asked of the window meanwhile');
     const { seen, lots } = await win.evaluate(() => ({
       seen: (globalThis as TimingGlobals).openingCountdown ?? [],
       lots: performance.getEntriesByName('drashti-warm-up:live-lot', 'mark').length,

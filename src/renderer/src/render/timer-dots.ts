@@ -1,7 +1,8 @@
 import type { AudienceTimerLook } from '../../../shared/timer-look';
 import { LAUNCH_MS, launchSecond } from '../../../shared/audience-timer';
 import { changedAt, type TimerState, zeroAt } from '../../../shared/timers';
-import { EASE, lerp, seg } from './easing';
+import { EASE, seg } from './easing';
+import { lerp } from '../../../shared/lerp';
 
 /*
  * A time drawn as a board of round lamps (alpha.31, the owner's "Dot matrix"), as pure functions of what it says and

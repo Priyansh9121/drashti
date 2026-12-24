@@ -1,5 +1,5 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   OPENING_COPY_MAX_BYTES,
@@ -17,6 +17,7 @@ import { probeMedia } from '../import/probe';
 import { fileProblem } from '../plain-errors';
 import { openingCopyPath, openingSoundPath } from '../media/media-protocol';
 import { isJpeg } from '../media/stills';
+import { writeWhole } from '../write-whole';
 
 export { openingCopyPath, openingSoundPath };
 
@@ -71,18 +72,6 @@ export async function readPack(dir: string): Promise<PackRead> {
   const problem = packSoundProblem({ name: sound.name, bytes, ...probe });
   if (problem) return { ok: false, message: problem };
   return { ok: true, photo: photoPath, sound: { path, name: sound.name, kind: sound.kind } };
-}
-
-/** Write a file whole, by a temporary file renamed into place, so a half-written one never takes its name. */
-async function writeWhole(file: string, bytes: Uint8Array): Promise<void> {
-  const part = `${file}.${randomUUID()}.part`;
-  try {
-    await writeFile(part, bytes);
-    await rename(part, file);
-  } catch (error) {
-    await rm(part, { force: true }).catch(() => undefined);
-    throw error;
-  }
 }
 
 /** Keep a copy of the pack's sound in the media folder's opening/, named by its sha256: what the opening keeps. */

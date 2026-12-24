@@ -49,6 +49,7 @@ import {
   ltGpuTrack29,
 } from './gpu-points';
 import { ltOutFromLoop29 } from './out-from-loop';
+import { lerp } from '../lerp';
 
 export const GOLD_SPARKS_ID_29 = 'gold-sparks';
 export const GOLD_SPARKS_SHA256_29 = '27f0128ba7eedef1210e10611d124a8271f2c99a680461cfea6036914ec1d4f9';
@@ -167,7 +168,6 @@ const DEPTH = (() => {
   return Array.from({ length: N }, () => next());
 })();
 
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const round = (n: number) => {
   const r = Math.round(n * 1000) / 1000;
   return Object.is(r, -0) ? 0 : r;

@@ -24,7 +24,6 @@ import {
 } from './contract';
 import {
   clamp01,
-  lerp,
   lnaLanded,
   lnaLoopValue,
   lnaNative,
@@ -37,6 +36,7 @@ import {
   num,
 } from './lifecycle-kit-lna';
 import { ltOutFromLoop29 } from './out-from-loop';
+import { lerp } from '../lerp';
 
 export const UNDERLINE_INK_ID = 'underline-ink';
 export const UNDERLINE_INK_SHA256 = '3c4c91220349019c92f72ace975837a67f1df21f026d78f7ac67b9099832130d';

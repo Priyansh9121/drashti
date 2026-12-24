@@ -50,7 +50,13 @@ function used(show: TimerShow): Art | null {
 /** Whether a show can be drawn: its pictures are here, or it has none. */
 export const artHere = (show: TimerShow): boolean => used(show)?.made !== null;
 
+/**
+ * From its bytes a picture is decoded beside the page's own work; from an `<img>` in it, and an old computer's Next waited
+ * a third of a second behind the hare. Only one so small that it is written in the script itself comes from an `<img>`:
+ * a page may not ask for those bytes.
+ */
 async function decoded(file: string): Promise<ImageBitmap> {
+  if (!file.startsWith('data:')) return createImageBitmap(await (await fetch(file)).blob());
   const image = new Image();
   image.src = file;
   await image.decode();

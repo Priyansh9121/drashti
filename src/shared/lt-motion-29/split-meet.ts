@@ -12,13 +12,13 @@ import {
   lcaDash,
   lcaDashFade,
   lcaFromAt,
-  lerp,
   registerLca,
   LCA_HOME,
   type LcaAt,
   type LcaGeo,
   type LcaItem,
 } from './lca-common';
+import { lerp } from '../lerp';
 
 export const SPLIT_MEET_SHA256 = '338d33b7458442024b320c75a0194d7b4a99c30f1b54750d49dc332e221522ff';
 export const SPLIT_MEET_OUT = keys([

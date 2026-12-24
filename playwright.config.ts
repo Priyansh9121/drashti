@@ -97,9 +97,7 @@ const suite = defineConfig({
   // both specs out; that step (DRASHTI_E2E_REAL_CAPTIONS=1) names them.
   // alpha.29 (the lead, 16 Dec, from the Windows quick check 49657583698): the suite is the .spec.ts files only.
   // tests/e2e also holds Vitest's *.test.ts (its own unit project runs them), which Playwright cannot load: listed with
-  // the whole suite they stop every part. And seven real-app sweeps run only under their own configs (tests/ui29-*
-  // .playwright.config.ts, which spread this one) with the input each needs; without it they fail, and
-  // ui29-basics.spec.ts throws as it loads (stopping a whole part) and lists 4800 cells. So each is left out unless its
+  // the whole suite they stop every part. And a sweep that needs an input, or a long time, is left out unless that
   // input is set, as the real caption specs are.
   testIgnore: [
     '**/*.test.ts',
@@ -107,16 +105,8 @@ const suite = defineConfig({
     ...(process.env['DRASHTI_E2E_REAL_CAPTIONS'] === '1'
       ? []
       : ['**/caption-ai-chain.spec.ts', '**/caption-ai-real.spec.ts']),
-    ...(process.env['UI29_BASICS_SCOPE'] ? [] : ['**/ui29-basics.spec.ts']),
-    ...(process.env['UI29_BASICS_PILOT_CANDIDATE'] ? [] : ['**/ui29-basics-focus-pilot.spec.ts']),
-    ...(process.env['UI29_BASICS_REGRESSION_CANDIDATE'] ? [] : ['**/ui29-basics-focus-regression.spec.ts']),
-    ...(process.env['UI29_QA_HANDOFF']
-      ? []
-      : ['**/ui29-arrangement-matrix.spec.ts', '**/ui29-arrangement-sabha-flow.spec.ts']),
-    ...(process.env['UI29_LT_COMPAT_CANDIDATE'] ? [] : ['**/ui29-lt-saved-app.spec.ts']),
-    ...(Object.keys(process.env).some((k) => /^UI29_SOUND_[A-Z]+_COMBINATION$/u.test(k))
-      ? []
-      : ['**/ui29-sound-desk.spec.ts']),
+    // Every lower third from before alpha.29 saved, shown and found again: a long sweep, run with its input.
+    ...(process.env['UI29_LT_SAVED'] ? [] : ['**/ui29-lt-saved-app.spec.ts']),
     // The flash check of all 108 templates saved before alpha.29 (about 17 min on a Mac): a long sweep, so it is run
     // with its input, UI29_FLASH_SAVED=1, and kept out of the gate's parts (the lead, 16 Dec 2026). The default suite
     // keeps a saved template of each tier (flash-29-bright, -screens, -studio, -reduced).
