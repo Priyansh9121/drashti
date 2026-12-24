@@ -98,4 +98,29 @@ describe('small page startup imports', () => {
     expect(files).toContain(entry);
     expect(files.filter((file) => later.includes(file))).toEqual([]);
   });
+
+  // Until 25 Dec 2026 these were 80 KB of the 2348 the main window may start with: each is drawn only once it is
+  // opened, and its code is read ahead as the window rests (operator/LazyDialogs.tsx).
+  it('the main window starts without the dialogs that wait for a press', () => {
+    const files = [...eagerFiles(resolve('src/renderer/src/operator/main.tsx'))].map((file) =>
+      relative(resolve('src'), file).split(sep).join('/'),
+    );
+    expect(files).toContain('renderer/src/operator/LazyDialogs.tsx');
+    const later = [
+      'renderer/src/markers/MarkersDialog.tsx',
+      'renderer/src/markers/Timeline.tsx',
+      'renderer/src/pictures/PictureEditor.tsx',
+      'renderer/src/pictures/CropBox.tsx',
+      'renderer/src/operator/PipDialog.tsx',
+      'renderer/src/operator/PipPreview.tsx',
+      'renderer/src/operator/TimerLookDialog.tsx',
+      'renderer/src/operator/KeysSheet.tsx',
+      'renderer/src/backups/BackupsDialog.tsx',
+      'renderer/src/ui/TimeInput.tsx',
+      'renderer/src/ui/time-wheel.ts',
+      'shared/window-keys.ts',
+    ];
+    expect(later.filter((file) => !existsSync(resolve('src', file)))).toEqual([]);
+    expect(files.filter((file) => later.includes(file))).toEqual([]);
+  });
 });

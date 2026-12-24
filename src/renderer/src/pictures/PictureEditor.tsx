@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent, WheelEvent } from 'react';
-import { create } from 'zustand';
 import { mediaUrl } from '../../../shared/media';
 import type { CropShape, PictureLook, PixelSize } from '../../../shared/picture-look';
-import type { OnSlide } from '../../../shared/picture-on-slide';
 import {
   autoLevels,
   editLayout,
@@ -20,8 +18,6 @@ import {
   turnedSize,
   ZOOM,
 } from '../../../shared/picture-look';
-import { addFileMenuItems } from '../files/file-menu';
-import { useNotice } from '../operator/actions';
 import { frameTransform, lookFilter, placed } from '../render/picture-looks';
 import { whileHeld } from '../ui/while-held';
 import { useElementSize } from '../render/useElementSize';
@@ -32,7 +28,7 @@ import { Field, Slider } from '../ui/Field';
 import { Crop, FlipAcross, FlipDown, Maximize2, Minimize2, RotateCcw, RotateCw, Wand2 } from '../ui/icons';
 import { Toggle } from '../ui/Toggle';
 import { CropBox, cropForShape, CropShapes } from './CropBox';
-import { savePictureItems } from './save-picture';
+import { closePictureEditor } from './picture-editor';
 import { stillHeld } from '../ui/still-held';
 
 /*
@@ -51,44 +47,9 @@ import { stillHeld } from '../ui/still-held';
  * for a deck's slide); and As it was taken puts all of it back.
  */
 
-export const usePictureEditor = create<{ media: { id: string; name: string } | null }>(() => ({
-  media: null,
-}));
-
-export function openPictureEditor(media: { id: string; name: string }): void {
-  usePictureEditor.setState({ media });
-}
-
-const close = () => {
-  usePictureEditor.setState({ media: null });
-};
-
-/** Save picture… (Session 55, Part 5): the main process asks where; a notice says where it went, or why not. */
-async function savePictureOf(mediaId: string, name: string, onSlide?: OnSlide): Promise<void> {
-  const result = await (onSlide
-    ? window.drashti.media.savePicture(mediaId, name, onSlide)
-    : window.drashti.media.savePicture(mediaId, name));
-  if (result.ok) {
-    const file = result.path.split(/[\\/]/u).at(-1) ?? result.path;
-    useNotice.setState({ text: `Saved the picture as “${file}”.` });
-  } else if (!('cancelled' in result)) useNotice.setState({ text: result.message });
-}
-
-export function PictureEditor() {
-  const media = usePictureEditor((s) => s.media);
+export function PictureEditor({ media }: { media: { id: string; name: string } }) {
   const [loaded, setLoaded] = useState<{ id: string; look: PictureLook; photo: boolean } | null>(null);
-  // Save picture… in the one right-click menu, while the operator window is open (Session 55, Part 5).
-  useEffect(
-    () =>
-      addFileMenuItems((target) =>
-        savePictureItems(target, (mediaId, name, onSlide) => {
-          void savePictureOf(mediaId, name, onSlide);
-        }),
-      ),
-    [],
-  );
   useEffect(() => {
-    if (!media) return;
     let live = true;
     void Promise.all([window.drashti.media.look(media.id), window.drashti.media.photo(media.id)]).then(
       ([look, photo]) => {
@@ -99,7 +60,7 @@ export function PictureEditor() {
       live = false;
     };
   }, [media]);
-  if (!media || loaded?.id !== media.id) return null;
+  if (loaded?.id !== media.id) return null;
   return <EditorForm key={media.id} media={media} start={loaded.look} photo={loaded.photo} />;
 }
 
@@ -206,7 +167,7 @@ export function EditorForm({
       return;
     }
     const result = await window.drashti.media.setLook(media.id, isPlain(final) ? null : final);
-    if (result.ok) close();
+    if (result.ok) closePictureEditor();
     else setProblem(result.message);
   };
   // The blurred fill, as the screens draw it: here the picture itself, blurred and darker (a small window's only).
@@ -215,7 +176,7 @@ export function EditorForm({
     <Dialog
       title={`Picture: ${media.name}`}
       size="lg"
-      onClose={close}
+      onClose={closePictureEditor}
       closeLabel="Close the Picture editor"
       testId="picture-editor"
       footer={
@@ -230,7 +191,7 @@ export function EditorForm({
             As it was taken
           </Button>
           <span className="flex-1" />
-          <Button onClick={close}>Cancel</Button>
+          <Button onClick={closePictureEditor}>Cancel</Button>
           <Button variant="primary" data-testid="pe-save" onClick={() => void save()}>
             Save
           </Button>
