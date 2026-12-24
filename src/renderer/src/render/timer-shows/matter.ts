@@ -1,4 +1,4 @@
-import { chance, light, mix, picture, smooth, tone, unit } from './kit';
+import { chance, clear, light, mix, picture, smooth, tone, unit } from './kit';
 import { forPictures, inParts, ours } from './store';
 
 /*
@@ -251,5 +251,38 @@ export function fadeSides(
     ctx.fillStyle = ink;
     ctx.fillRect(from === 0 ? 0 : w - right, 0, from === 0 ? left : right, h);
   }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+/**
+ * All that is drawn so far goes softly to nothing at its edges, as the light of a lamp does, and leaves its corners open:
+ * over `side` of the width at the left and the right, `top` of the height above and `foot` of it below.
+ */
+export function softEdges(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  [side, top, foot]: readonly [number, number, number] = [0.13, 0.1, 0.1],
+): void {
+  const key = [w / h, side, top, foot].map((v) => v.toFixed(2)).join();
+  const mask = picture(`soft edges ${key}`, 480, (480 * h) / w, (c, a, b) => {
+    // Across and then down: what is left is the one times the other.
+    for (const [x, y, from, to] of [
+      [a, 0, side, side],
+      [0, b, top, foot],
+    ] as const) {
+      const g = c.createLinearGradient(0, 0, x, y);
+      for (let i = 0; i <= 12; i++) {
+        const ink = clear('#000000', smooth(i / 12));
+        g.addColorStop((i / 12) * from, ink);
+        g.addColorStop(1 - (i / 12) * to, ink);
+      }
+      c.fillStyle = g;
+      c.fillRect(0, 0, a, b);
+      c.globalCompositeOperation = 'destination-in';
+    }
+  });
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.drawImage(mask, 0, 0, w, h);
   ctx.globalCompositeOperation = 'source-over';
 }

@@ -5,7 +5,6 @@ import {
   cells,
   chance,
   clear,
-  fontOf,
   glow,
   labelled,
   lastSecond,
@@ -13,7 +12,6 @@ import {
   metalFor,
   mix,
   picture,
-  put,
   resting,
   settle,
   smooth,
@@ -21,7 +19,8 @@ import {
   tone,
   unit,
 } from './kit';
-import { rough, spark } from './matter';
+import { rough, softEdges, spark } from './matter';
+import { satin } from './satin';
 import glowFile from './pictures/eclipse/glow.webp';
 import horizonFile from './pictures/eclipse/horizon.webp';
 import moonFile from './pictures/eclipse/moon.webp';
@@ -122,7 +121,7 @@ const sky = (w: number, h: number, foot: number, inks: readonly string[]): HTMLC
   });
 /** Towards the horizon neither is blue any more: sunlight laid over blue turns mauve. */
 const NIGHT = ['#03050e', '#050a1b', '#091229', '#0c1630', '#0f1526', '#141210'];
-const MORNING = ['#0b2050', '#143673', '#2a5596', '#6486ae', '#c9bfa4', '#ffcf86'];
+const MORNING = ['#0b2050', '#143673', '#2a5596', '#6a8ab4', '#d6cabb', '#ffc987'];
 
 /** Two ridges of hills, black against the glow; and as the morning finds them. */
 const hills = (w: number, h: number, foot: number, lit: boolean): HTMLCanvasElement =>
@@ -145,6 +144,20 @@ const hills = (w: number, h: number, foot: number, lit: boolean): HTMLCanvasElem
       ctx.lineTo(w, 2 * h);
       ctx.fill();
     });
+    // Out of the dark on both sides, and into it below.
+    ctx.globalCompositeOperation = 'destination-in';
+    for (const [x, y, from, to] of [
+      [w, 0, 0.24, 0.24],
+      [0, 1.03 * h - foot, 0, 0.45],
+    ] as const) {
+      const g = ctx.createLinearGradient(0, 0, x, y);
+      for (const p of [0, 0.25, 0.5, 0.75, 1]) {
+        if (from) g.addColorStop(p * from, clear('#000000', smooth(p)));
+        g.addColorStop(1 - p * to, clear('#000000', smooth(p)));
+      }
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    }
   });
 
 /** A ball cut out of its picture, at the size it is seen. */
@@ -206,23 +219,35 @@ function corona(ctx: CanvasRenderingContext2D, s: Scene, much: number, breath: n
   ctx.globalAlpha = 1;
 }
 
-/** The sun, `off` radii from the moon's middle towards `angle`; the air round it shines as much as it is seen. */
-function sun(ctx: CanvasRenderingContext2D, s: Scene, angle: number, off: number): void {
-  const seen = off + SUN - 1;
+/** The sun, `off` radii from the moon's middle towards `angle`: where it is, and how much of it is seen. */
+interface Sun {
+  angle: number;
+  off: number;
+  seen: number;
+  strong: number;
+}
+const sunOf = (angle: number, off: number): Sun => {
+  const seen = Math.max(0, off + SUN - 1);
+  return { angle, off, seen, strong: unit(seen / 0.4) ** 0.45 };
+};
+/** The air round the sun, which shines as much as the sun is seen: laid over the blue, not added to it. */
+function air(ctx: CanvasRenderingContext2D, s: Scene, { angle, off, seen, strong }: Sun): void {
   if (seen <= 0) return;
   const [x, y] = edge(s, angle, off);
-  const strong = unit(seen / 0.4) ** 0.45;
-  // Laid over the blue, not added to it.
   glow(ctx, '#e8963a', x, y, s.r * mix(1.5, 2.8, strong), 0.42 * strong);
   ctx.globalCompositeOperation = 'screen';
   glow(ctx, '#ffd9a0', x, y, s.r * mix(1.15, 1.75, strong), 0.7 * strong);
   ctx.globalCompositeOperation = 'source-over';
+}
+/** The sun itself; it dazzles where it is seen widest. */
+function sun(ctx: CanvasRenderingContext2D, s: Scene, { angle, off, seen, strong }: Sun): void {
+  if (seen <= 0) return;
+  const [x, y] = edge(s, angle, off);
   const pic = ball('sun', s.r * SUN);
   ctx.drawImage(pic, x - pic.width / 2, y - pic.height / 2);
-  // It dazzles where it is seen widest.
   ctx.globalCompositeOperation = 'screen';
   const [a, b] = edge(s, angle, 1 + seen * 0.5);
-  glow(ctx, '#ffe9cc', a, b, s.r * mix(0.5, 1.25, strong), 0.5);
+  glow(ctx, '#ffe9cc', a, b, s.r * mix(0.5, 0.9, strong), 0.55);
   ctx.globalCompositeOperation = 'source-over';
 }
 
@@ -374,62 +399,14 @@ function flare(ctx: CanvasRenderingContext2D, s: Scene, angle: number, size: num
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = unit(a);
   ctx.drawImage(diamond(), x - far, y - far, 2 * far, 2 * far);
-  ctx.drawImage(bead(), x - far * 2.2, y - far * 0.035, far * 4.4, far * 0.07);
+  // The bar comes to nothing before the picture ends, on either side.
+  const [left, right] = [Math.min(2.2 * far, x), Math.min(2.2 * far, s.f.w - x)];
+  ctx.drawImage(bead(), 0, 0, 64, 128, x - left, y - far * 0.035, left, far * 0.07);
+  ctx.drawImage(bead(), 64, 0, 64, 128, x, y - far * 0.035, right, far * 0.07);
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
 }
 
-/** A character in satin metal: lit from the upper left, where the sun goes in, and warm at its foot from the horizon. */
-const numeral = (f: ShowFrame, metal: Metal, ch: string, h: number): HTMLCanvasElement => {
-  const size = Math.round(h);
-  const name = `eclipse ${ch} ${String(size)} ${metal.join()} ${f.font}`;
-  return picture(name, size * 0.96, size * 1.3, (ctx, w, high) => {
-    const at = { x: 0, y: (high - size) / 2, w, h: size };
-    const line = at.y + size / 2 + size * 1.12 * 0.357;
-    const write = (by: number): void => {
-      put(ctx, ch, { ...at, x: by, y: at.y + by });
-    };
-    ctx.font = fontOf(f, size);
-    ctx.lineJoin = 'round';
-    const deep = Math.max(1, Math.round(size * 0.014));
-    for (let i = deep; i > 0; i--) {
-      ctx.fillStyle = tone(metal[4], -0.78 + 0.25 * (1 - i / deep));
-      write(i);
-    }
-    const body = ctx.createLinearGradient(w * 0.2, at.y + size * 0.08, w * 0.62, at.y + size * 0.95);
-    [metal[0], metal[2], metal[1], metal[3]].forEach((ink, i) => {
-      body.addColorStop([0, 0.34, 0.7, 1][i] ?? 1, ink);
-    });
-    ctx.fillStyle = body;
-    write(0);
-    // Its edges, inside the character alone: round towards the light, and turned away from it on the other side.
-    const top = document.createElement('canvas');
-    top.width = w;
-    top.height = high;
-    const on = top.getContext('2d');
-    if (!on) return;
-    on.font = ctx.font;
-    on.lineJoin = 'round';
-    on.fillStyle = '#000000';
-    put(on, ch, at);
-    on.globalCompositeOperation = 'source-in';
-    on.fillStyle = body;
-    on.fillRect(0, 0, w, high);
-    on.globalCompositeOperation = 'source-atop';
-    const steps = Math.min(6, Math.max(1, Math.round(size * 0.012)));
-    for (const [ink, side] of [
-      [clear(metal[4], 0.72 / steps), -1],
-      [clear(tone(metal[0], 0.7), 1.2 / steps), 1],
-    ] as const)
-      for (let k = 1; k <= steps; k++) {
-        const e = (size * 0.0125 * k) / steps;
-        on.strokeStyle = ink;
-        on.lineWidth = e * 2;
-        on.strokeText(ch, w / 2 + side * e, line + side * e);
-      }
-    ctx.drawImage(top, 0, 0);
-  });
-};
 function numerals(
   ctx: CanvasRenderingContext2D,
   s: Scene,
@@ -443,7 +420,7 @@ function numerals(
   ctx.globalAlpha = unit(look.a);
   cells({ ...s.f, text }, rowOf(s, h)).forEach((cell, i) => {
     if (look.only && !look.only(i)) return;
-    const pic = numeral(s.f, metal, cell.ch, h);
+    const pic = satin(ctx, s.f, metal, cell.ch, h);
     const [w, high] = [pic.width * size, pic.height * size];
     const [x, y] = [cell.x + cell.w / 2 - w / 2, cell.y + cell.h / 2 - high / 2];
     // Standing, on whole pixels: laid down as it is.
@@ -462,7 +439,7 @@ function numbers(ctx: CanvasRenderingContext2D, s: Scene): void {
       size: 1 + f.past / 5000,
     });
     if (f.text === '') return;
-    numerals(ctx, s, f.text, tall(s, f.text, false), { a: smooth(between(f.past, 180, 520)) });
+    numerals(ctx, s, f.text, tall(s, f.text, false), { a: smooth(between(f.past, 90, 300)) });
     return;
   }
   const n = lastSecond(f);
@@ -512,7 +489,6 @@ export const eclipse: DrawShow = (ctx, f) => {
   ctx.globalAlpha = unit(0.3 + 0.7 * s.dark - 0.45 * day);
   ctx.drawImage(ART.horizon, 0, foot + 0.13 * high - high, w, high);
   ctx.globalAlpha = 1;
-  stars(ctx, s, day);
   // Held back while the beads are there; whole as the ring is.
   const held =
     f.left === null
@@ -521,11 +497,17 @@ export const eclipse: DrawShow = (ctx, f) => {
   corona(ctx, s, s.dark * held * (1 - 0.55 * day) * (1 - 0.45 * calm), breath + 0.35 * flash);
   ctx.globalCompositeOperation = 'source-over';
 
-  // A crescent, to a thread at the last ten seconds; the thread breaks into beads.
+  // A crescent, to a thread at the last ten seconds; the thread breaks into beads. Then the sun of the new day.
   const left = past === null && f.left !== null ? f.left : 0;
-  if (left > 0)
-    sun(ctx, s, IN - 0.31 * (1 - gone), mix(0.5, 0.05, gone) * smooth(between(left, 9_850, 10_350)));
-  if (day > 0) sun(ctx, s, OUT, 0.24 * day);
+  const going = mix(0.5, 0.05, gone) * smooth(between(left, 9_850, 10_350));
+  const lit = left > 0 ? sunOf(IN - 0.31 * (1 - gone), going) : sunOf(OUT, 0.24 * day);
+  air(ctx, s, lit);
+  // The sky is as wide as its light: it has no edge, and the moon stands free in it.
+  softEdges(ctx, w, h, [Math.min(0.26, (0.46 * h) / w), Math.min(0.2, (0.3 * w) / h), 1 - foot / h]);
+  ctx.globalCompositeOperation = 'screen';
+  stars(ctx, s, day);
+  ctx.globalCompositeOperation = 'source-over';
+  sun(ctx, s, lit);
   const moon = ball('moon', r);
   ctx.drawImage(moon, Math.round(s.x - moon.width / 2), Math.round(s.y - moon.height / 2));
   rim(
@@ -536,17 +518,17 @@ export const eclipse: DrawShow = (ctx, f) => {
     f.left === null || past !== null ? 0.75 : 0.5 * s.dark ** 3,
   );
   beads(ctx, s);
-  for (const [lit, a] of [
+  for (const [bright, a] of [
     [false, 1],
     [true, 0.85 * day],
   ] as const) {
     if (a <= 0.004) continue;
     ctx.globalAlpha = a;
-    ctx.drawImage(hills(w, h, foot, lit), 0, Math.round(foot - 0.03 * h));
+    ctx.drawImage(hills(w, h, foot, bright), 0, Math.round(foot - 0.03 * h));
   }
   ctx.globalAlpha = 1;
   if (past !== null) {
-    flare(ctx, s, IN, 1.6 * flash ** 0.7, 12 * flash);
+    flare(ctx, s, IN, 1.45 * flash ** 0.7, 12 * flash);
     const out = smooth(between(past, 1050, 1500)) * mix(1, 0.62, smooth(between(past, 1500, END_MS - 400)));
     flare(ctx, s, OUT, 1.15 * out, 2 * out);
   }

@@ -877,6 +877,8 @@ const EDGES = {
   // A tall one stands whole on its glass.
   cubes: () => Math.max(0.07, edgeIn(1.12 / 1.17)()),
   lion: edgeIn(1.24),
+  eclipse: edgeIn(1.3),
+  watch: edgeIn(1.3),
 } as const;
 
 /** The highest a digit's upper edge has come in the frame being drawn (px). */

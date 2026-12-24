@@ -25,6 +25,7 @@ import { rocket, rocketTime } from './rocket';
 import { sand, sandTime } from './sand';
 import { sparks } from './sparks';
 import { volcano, volcanoTime } from './volcano';
+import { GAP, watch, watchTime } from './watch';
 
 /** Every animated timer (alpha.31), by its name in shared/timer-look.ts. */
 export const SHOWS: Record<TimerShow, DrawShow> = {
@@ -43,6 +44,7 @@ export const SHOWS: Record<TimerShow, DrawShow> = {
   lotus,
   mandir,
   eclipse,
+  watch,
   chicks,
   lion,
   popcorn,
@@ -65,6 +67,7 @@ export const TIMES: Partial<Record<TimerShow, (f: ShowFrame, ctx: CanvasRenderin
   lotus: (f) => cells(f, lotusTime(f), 0.02),
   mandir: (f) => cells(f, mandirTime(f), 0.02),
   eclipse: (f) => cells(f, eclipseTime(f)),
+  watch: (f) => cells(f, watchTime(f), GAP),
   chicks: (f) => cells(f, chicksTime(f)),
   lion: lionTime,
   popcorn: (f) => cells(f, popcornTime(f)),
