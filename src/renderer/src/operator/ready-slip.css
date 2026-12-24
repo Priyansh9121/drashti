@@ -4,6 +4,7 @@
  */
 [data-slip] {
   --slip-paper: light-dark(#fffdf7, #efe8da);
+  --slip-edge: rgb(60 40 20 / 24%);
   --slip-ink: #211c16;
   --slip-look: #8a4b00;
 }
@@ -12,6 +13,7 @@
   display: flex;
   justify-content: space-between;
   gap: 12px;
+  max-width: none;
   padding: 9px 16px 21px;
   border-radius: 12px;
   background: light-dark(#26282d, #17181b);
@@ -56,6 +58,10 @@
   z-index: -1;
   inset: 0 0 6px;
   background: var(--slip-paper);
+  /* Its own edge, for a panel as light as it is. */
+  box-shadow:
+    inset 1px 0 0 var(--slip-edge),
+    inset -1px 0 0 var(--slip-edge);
 }
 [data-slip-torn] {
   position: absolute;
@@ -63,6 +69,7 @@
   left: 0;
   display: block;
   fill: currentColor;
+  stroke: var(--slip-edge);
 }
 /* The slot's shade on it. */
 [data-slip-under]::after {

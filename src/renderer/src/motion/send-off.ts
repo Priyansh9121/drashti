@@ -65,17 +65,24 @@ const draw = (
   return part;
 };
 let nth = 0;
-const middle = (part: Element): Place => {
-  const box = part.getBoundingClientRect();
-  return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
-};
+/** The place on a part that is nearest: a plane lands on its edge, not across its words. */
+export function nearestOn(box: DOMRectReadOnly, { x, y }: Place): Place {
+  const aside = Math.min(14, box.width / 2);
+  return {
+    x: Math.max(box.left + aside, Math.min(x, box.right - aside)),
+    y: Math.max(box.top, Math.min(y, box.bottom)),
+  };
+}
 
 /** From a key to what was sent, or a little way up and to the side where that is out of sight. */
 export function flyPlane(key: Element, lands: Element | null, sent = true): void {
   const doc = key.ownerDocument;
-  const from = middle(key.querySelector('svg') ?? key);
+  const box = (key.querySelector('svg') ?? key).getBoundingClientRect();
+  const from = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
   const wide = doc.documentElement.clientWidth;
-  const to = lands ? middle(lands) : { x: from.x + (from.x + 90 > wide ? -76 : 76), y: from.y - 34 };
+  const to = lands
+    ? nearestOn(lands.getBoundingClientRect(), from)
+    : { x: from.x + (from.x + 90 > wide ? -76 : 76), y: from.y - 34 };
   const over = arcOf(from, to);
   const layer = layer31('plane', key);
   const d = `M${[from.x, from.y].join(' ')}Q${[over.x, over.y, to.x, to.y].join(' ')}`;
@@ -89,17 +96,27 @@ export function flyPlane(key: Element, lands: Element | null, sent = true): void
     draw(doc, 'path', { d: 'M9 0L-8 -7L-4.5 0Z' }),
     draw(doc, 'path', { d: 'M9 0L-4.5 0L-8 7Z' }),
   );
-  const all = { x: '0', y: '0', width: '100%', height: '100%' };
-  layer.append(
+  // No larger than the line: a mask is painted apart.
+  const [xs, ys] = [
+    [from.x, over.x, to.x],
+    [from.y, over.y, to.y],
+  ];
+  const [x, y] = [Math.min(...xs) - 4, Math.min(...ys) - 4];
+  const [width, height] = [Math.max(...xs) + 4 - x, Math.max(...ys) + 4 - y].map(String) as [string, string];
+  const line = draw(
+    doc,
+    'svg',
+    { viewBox: [x, y, width, height].join(' '), width, height },
     draw(
       doc,
-      'svg',
-      {},
-      draw(doc, 'mask', { id, maskUnits: 'userSpaceOnUse', ...all }, through),
-      draw(doc, 'path', { d, mask: `url(#${id})` }),
+      'mask',
+      { id, maskUnits: 'userSpaceOnUse', x: String(x), y: String(y), width, height },
+      through,
     ),
-    plane,
+    draw(doc, 'path', { d, mask: `url(#${id})` }),
   );
+  line.style.translate = `${String(x)}px ${String(y)}px`;
+  layer.append(line, plane);
   doc.body.append(layer);
   key.setAttribute('data-plane-out', '');
   const options = {

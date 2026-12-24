@@ -44,7 +44,7 @@
     color: var(--color-fg);
     font-size: 13px;
     white-space: nowrap;
-    transition: color var(--a30-swap, 0s);
+    transition: color var(--a30-swap);
   }
   & > button[aria-checked='true'] {
     color: var(--console-kt, var(--color-fg));

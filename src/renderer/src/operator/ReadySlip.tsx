@@ -106,10 +106,11 @@ export function ReadySlip({
           <svg data-slip-torn="" aria-hidden="true" width="100%" height="6">
             <defs>
               <pattern id="slip-torn" width="9" height="6" patternUnits="userSpaceOnUse">
-                <path d="M0 0H9L4.5 5.2Z" />
+                <path stroke="none" d="M0 0H9L4.5 5.2Z" />
+                <path fill="none" d="M0 0L4.5 5.2L9 0" />
               </pattern>
             </defs>
-            <rect width="100%" height="6" fill="url(#slip-torn)" />
+            <rect width="100%" height="6" fill="url(#slip-torn)" stroke="none" />
           </svg>
         </div>
       </div>

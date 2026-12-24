@@ -37,7 +37,7 @@ export const Envelope = ({ size }: { size: number }) => (
     className="shrink-0"
   >
     <path d="M1.75 5.5H14.25V13.5H1.75Z" />
-    <path data-letter="" d="M4 6H12V12H4ZM6 8H10M6 10H9" />
+    <path data-letter="" d="M4 6H12V12H4ZM6.25 8.75H9.75" />
     <path d="M1.75 5.5L8 10.25L14.25 5.5V13.5H1.75Z" />
     <path data-flap="" d="M1.75 5.5H14.25L8 10.25Z" />
   </svg>
