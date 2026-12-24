@@ -179,7 +179,12 @@ function Blocks({ blocks, current, sizes, pictureOf }: Text): ReactNode {
         );
       case 'list': {
         const items = b.items.map((item) => (
-          <li key={item.pid} {...mark(item.pid, current)} className={cx('my-1', marked(item.pid, current))}>
+          <li
+            key={item.pid}
+            {...mark(item.pid, current)}
+            // A tick stands on its words' own line, not above them.
+            className={cx('my-1', item.task && '[&>p:first-of-type]:inline', marked(item.pid, current))}
+          >
             {item.task && (
               <span aria-hidden="true" className="mr-1.5">
                 {item.task === 'done' ? '☑' : '☐'}

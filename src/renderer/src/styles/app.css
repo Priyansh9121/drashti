@@ -600,6 +600,11 @@ body.web {
     outline-width: 4px !important;
     outline-offset: -4px !important;
   }
+
+  /* A colour's own button keeps its colours in a contrast theme, and so did its ring: gold on white. */
+  input[type='color']:focus-visible {
+    outline-color: CanvasText;
+  }
 }
 
 /*

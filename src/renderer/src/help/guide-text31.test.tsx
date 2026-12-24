@@ -19,3 +19,11 @@ it('opened at a passage far down, it has that one and those round it', () => {
   expect(passages(300)).toBeGreaterThan(306);
   expect(passages(300)).toBeLessThan(330);
 });
+
+it('a line to tick has its tick beside its words, not alone on a line above them', () => {
+  const list = parseMarkdown('- [ ] Placeholder line');
+  const html = renderToStaticMarkup(<GuideText of="placeholder" blocks={list} current={null} sizes={{}} />)
+    .replaceAll('&amp;', '&')
+    .replaceAll('&gt;', '>');
+  expect(html).toMatch(/<li [^☐]*\[&>p:first-of-type\]:inline[^☐]*☐<\/span>.*<p [^<]*>Placeholder line/u);
+});
