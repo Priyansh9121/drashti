@@ -119,8 +119,15 @@ test('a wrong letter mended, the words larger, and gold', async () => {
   await ed.keyboard.type('e');
   await expect(things().filter({ hasText: 'Welcome everybody' })).toHaveCount(1);
   await press('Escape');
-  await expect(canvas()).toBeFocused();
   const title = things().filter({ hasText: 'everybody to the' });
+  const across = async () => (await title.boundingBox())?.x ?? 0;
+  const stood = await across();
+  await press('Shift+ArrowRight');
+  await expect
+    .poll(across, { message: 'after Escape the arrows move what was written in' })
+    .toBeGreaterThan(stood);
+  await press('Shift+ArrowLeft');
+  await expect(canvas()).toBeFocused();
   const before = await sizeOf(title);
   await tabTo('Bigger', editor.getByTestId('quick-bigger'), 'Shift+Tab');
   await press('Enter');
@@ -300,7 +307,7 @@ test('a PDF: two pages found and taken out, back again, a page turned, and saved
     (await editor.getByTestId('editor-slide').boundingBox()) ?? { width: 0, height: 0 };
   const upright = await page();
   expect(upright.height).toBeGreaterThan(upright.width);
-  await tabTo('Turn page', button('Turn page'));
+  await tabTo('Turn page', button('Turn page'), 'Shift+Tab');
   await press('Enter');
   await expect.poll(async () => (await page()).width > (await page()).height).toBe(true);
   await kept('Turn page');
