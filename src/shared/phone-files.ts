@@ -194,7 +194,7 @@ export const tooLargeWords = (maxBytes: number): string =>
   `This file is larger than ${sizeWords(maxBytes)}: Drashti takes files up to ${sizeWords(maxBytes)} from a phone.`;
 
 export const noRoomWords = (reserveBytes: number): string =>
-  `There is not enough free space on Drashti’s computer for this file: Drashti keeps ${sizeWords(reserveBytes)} free on its disk for the show.`;
+  `There is not enough free space on Drashti’s computer for this file: Drashti keeps ${sizeWords(reserveBytes)} free on its drive for the show.`;
 
 /**
  * The name the phone gave a file, as Drashti shows it: one line, in one form (NFC), with no control characters or

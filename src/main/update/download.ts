@@ -59,7 +59,7 @@ export async function sha512Of(file: string): Promise<string> {
 }
 
 /** What a person is told when the update cannot be saved, and not for a full disk. */
-const NOT_SAVED = 'The update could not be saved on this computer’s disk. Try the download again.';
+const NOT_SAVED = 'The update could not be saved on this computer’s drive. Try the download again.';
 
 /** What a person is told when the disk fails under a download: full (or a quota), or another write error. */
 function diskWords(error: NodeJS.ErrnoException): string {

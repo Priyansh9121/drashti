@@ -424,7 +424,7 @@ function StatesSection() {
           Sound is playing on the system default until it is back.
         </Notice>
         <Notice tone="danger" role="none" compact>
-          The import stopped: the disk is full.
+          The import stopped: the drive is full.
         </Notice>
       </div>
       <Row label="Badges">

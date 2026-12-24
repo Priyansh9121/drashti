@@ -310,7 +310,7 @@ export function RecordingControls({ status }: { status: StreamStatus }) {
             testId="recording-for"
           />
           <div className="rounded-md border border-line bg-panel-2 px-2.5 py-1.5">
-            <div className="text-2xs font-bold tracking-wide text-muted uppercase">Disk free</div>
+            <div className="text-2xs font-bold tracking-wide text-muted uppercase">Drive free</div>
             <div
               className="flex items-center gap-1 text-sm text-fg tabular-nums"
               data-testid="recording-free"

@@ -187,7 +187,7 @@ async function backUpInto(ui: BackupUi, into: string): Promise<void> {
       type: 'warning',
       message: 'There is not enough room there',
       detail: `The backup needs ${formatBytes(needed)}, and ${formatBytes(usable)} can be used there${
-        reserve > GiB ? ' (Drashti keeps 2 GB free on its own disk)' : ''
+        reserve > GiB ? ' (Drashti keeps 2 GB free on its own drive)' : ''
       }. Choose another drive${withMedia ? ', or leave out the media' : ''}.`,
       buttons: ['OK'],
     });

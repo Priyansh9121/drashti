@@ -139,7 +139,7 @@ function BackupsForm({ view }: { view: ScheduledBackupsView }) {
           {view.schedule.enabled ? <Badge tone="success">On</Badge> : <Badge>Off</Badge>}
         </div>
         <Field
-          label="Into this folder (a USB drive or another disk is best)"
+          label="Into this folder (a USB stick or another drive is best)"
           hint={`Drashti makes a folder “${SCHEDULED_FOLDER}” there, and only ever removes backups it made in it.`}
         >
           <div className="flex gap-2">

@@ -218,7 +218,9 @@ export class DisplayCopies {
       if (this.cancelled(signal)) return failure('Picture preparation was cancelled.');
       const free = this.deps.freeBytes?.() ?? diskFreeBytes(this.deps.mediaDir);
       if (free < RESERVE_BYTES + Math.min(MAX_COPY_BYTES, size.width * size.height * 4 + 1024 * 1024))
-        return failure('Not enough disk space to prepare the picture while keeping 2 GiB free for the show.');
+        return failure(
+          'Not enough space on the drive to prepare the picture while keeping 2 GiB free for the show.',
+        );
       let job = this.pending.get(key);
       if (!job) {
         let resolve!: (result: DisplayResult) => void;
@@ -469,7 +471,7 @@ export class DisplayCopies {
       if (free < RESERVE_BYTES + blob.bytes) {
         this.complete(
           job,
-          failure('Not enough disk space to keep the display copy and 2 GiB free for the show.'),
+          failure('Not enough space on the drive to keep the display copy and 2 GiB free for the show.'),
         );
         return true;
       }

@@ -7551,7 +7551,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     if (!fromOperator(e) || !operatorWindow) return notBackupsOperator;
     const picked = await dialog.showOpenDialog(operatorWindow, {
       title: 'Back Up Into',
-      message: 'Choose where scheduled backups go: a USB drive or another disk is best.',
+      message: 'Choose where scheduled backups go: a USB stick or another drive is best.',
       buttonLabel: 'Choose',
       properties: ['openDirectory', 'createDirectory', 'promptToCreate'],
     });

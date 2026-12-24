@@ -372,7 +372,7 @@ export const IPC = {
   backups: {
     view: 'backups:view',
     save: 'backups:save',
-    /** Choose the folder (a USB drive or another disk); not kept until saved. */
+    /** Choose the folder (a USB stick or another drive); not kept until saved. */
     pickFolder: 'backups:pick-folder',
     runNow: 'backups:run-now',
     /** The status bar's warning about a skipped or stopped backup has been read. */

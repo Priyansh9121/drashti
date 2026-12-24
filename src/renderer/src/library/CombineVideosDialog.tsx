@@ -119,7 +119,9 @@ export function Combine({
         setJobs((old) => [...old.filter((item) => item.id !== job.id), job]);
       }
     } catch {
-      setMessage('The videos could not be queued. Check them and free disk space, then Combine again.');
+      setMessage(
+        'The videos could not be queued. Check them and the drive’s free space, then Combine again.',
+      );
     } finally {
       setBusy(false);
     }
