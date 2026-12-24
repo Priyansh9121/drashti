@@ -24,7 +24,6 @@ import {
 } from '../ui/icons';
 import { isMenuKey, Menu, MenuButton, menuBelow, menuPlace, type MenuPlace } from '../ui/Menu';
 import { plural } from '../ui/text';
-import { TreeLines } from '../ui/TreeLines';
 import { openForDrag } from './left-fold';
 import { railLetters } from './rail-letters';
 
@@ -108,9 +107,7 @@ export function LeftRail({ foot }: { foot: ReactNode }) {
             setMenu({ at, node });
           };
           return (
-            <li key={node.id}>
-              {/* However deep, on one line here: it is 60 px wide. */}
-              {depth > 0 && <TreeLines lines={[(rows[i + 1]?.depth ?? 0) > 0]} left={7} row={36} />}
+            <li key={node.id} data-folder-line={folderLine(depth, rows[i + 1]?.depth ?? 0)}>
               <button
                 type="button"
                 className="left-rail-tile"
@@ -174,6 +171,15 @@ export function LeftRail({ foot }: { foot: ReactNode }) {
       )}
     </section>
   );
+}
+
+/**
+ * The hairline beside an open folder's key and the keys of all that is in it, however deep: where it begins, goes on and
+ * ends. None beside a key that stands by itself.
+ */
+function folderLine(depth: number, next: number): 'begins' | 'on' | 'ends' | undefined {
+  if (depth === 0) return next > 0 ? 'begins' : undefined;
+  return next > 0 ? 'on' : 'ends';
 }
 
 function RailKey({

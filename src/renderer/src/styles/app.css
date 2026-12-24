@@ -1522,6 +1522,23 @@ body.web [data-notice] {
   }
 }
 
+/* Room past the open playlist's last row, always there: the tallest chat popup (chat/ChatPop.tsx, 102 px) and 16 px, so
+   the row can be scrolled clear of it and nothing moves as one comes or goes. None where every row fits (the last row's
+   end within the list's own 8 px): a short list gets no scroll bar for it. */
+[data-testid='playlist-items'] > :last-child:not([aria-hidden]) {
+  anchor-name: --playlist-end;
+}
+[data-testid='playlist-items']::after {
+  position: absolute;
+  top: anchor(--playlist-end bottom);
+  bottom: calc(
+    anchor(--playlist-end bottom) - clamp(0px, (0.5rem - anchor(--playlist-end bottom)) * 999, 7.375rem)
+  );
+  width: 1px;
+  pointer-events: none;
+  content: '';
+}
+
 /* Alternate playlist layouts reuse the same rows, still pictures and event handlers. */
 [data-playlist-layout='grid']
   :is([data-testid='playlist-items'], [data-testid='slide-rows'], [data-testid='slide-list']) {

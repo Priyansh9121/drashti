@@ -11,6 +11,11 @@
   width: 24px;
   height: 24px;
 }
+/* The column's divider begins under that key and what is hit round it, so each has every press on its own length. */
+.arrangement-divider[data-below-left-edge] {
+  box-sizing: border-box;
+  padding-top: calc(var(--room-gap, 8px) + 33px);
+}
 
 .arrangement-slot[data-left-folded] {
   position: relative;
@@ -26,21 +31,9 @@
     visibility: hidden;
     pointer-events: none;
   }
-  /* The list on its way out under the rail (left-fold-motion.ts): solid over the slides, and unseen behind the letters. */
-  &[data-left-going] {
-    & > .arrangement-list-column {
-      background: var(--console-s1) !important;
-    }
-    &::before {
-      position: absolute;
-      z-index: 1;
-      inset: 0;
-      background: var(--console-s1);
-      content: '';
-    }
-    & > .left-rail {
-      z-index: 2;
-    }
+  /* The list on its way out (left-fold-motion.ts): it lies over the slides, so its pane is not see-through meanwhile. */
+  &[data-left-going] > .arrangement-list-column {
+    background: color-mix(in srgb, var(--console-s1) var(--console-pa, 100%), var(--console-bg)) !important;
   }
 }
 
@@ -72,6 +65,24 @@
     display: flex;
     justify-content: center;
     width: 100%;
+
+    /* A folder and what is in it, as one: a hairline beside all their keys (over the 4 px between two of them). */
+    &[data-folder-line]::before {
+      position: absolute;
+      top: -4px;
+      bottom: 0;
+      left: 5px;
+      width: 1px;
+      background: color-mix(in srgb, var(--color-muted) 60%, transparent);
+      content: '';
+      pointer-events: none;
+    }
+    &[data-folder-line='begins']::before {
+      top: 6px;
+    }
+    &[data-folder-line='ends']::before {
+      bottom: 6px;
+    }
   }
 }
 

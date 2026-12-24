@@ -282,7 +282,7 @@ const SILVER = said(CALM, '--k3-on:');
 /** Of glass: the room, every key and the quiet ones; and keys of another tone than the window's. */
 const GLASS_ROOM = said(GLASS, '--glass-pane:');
 const GLASS_KEY = said(GLASS, '--glass-foot: var(--k3-foot)');
-const GLASS_QUIET = said(GLASS, '--k3-face-a: var(--console-k1)', /\[aria-checked='true'\]\)\)$/u);
+const GLASS_QUIET = said(GLASS, '--k3-face-a: var(--console-k1)', /\[aria-checked='true'\]\s*\)\s*\)$/u);
 const GLASS_DOWN = said(GLASS, '--k3-face-a: var(--console-s3)');
 const TONE_ROOM = said(GLASS, '--k3-on: color-mix(', /\[data-key-tone='own'\] \*\)$/u);
 const TONE_KEY = said(GLASS, '--color-faint: var(--console-kt)');

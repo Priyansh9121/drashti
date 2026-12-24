@@ -218,7 +218,7 @@ export function ArrangementGrid({
       {leftEdge && (
         // On the column's line, in the room its divider's target keeps clear, and before the list, as the keyboard goes.
         <section
-          aria-label="The playlists’ column"
+          aria-label="Left column"
           className="arrangement-left-edge"
           data-left-edge=""
           style={{ gridColumnStart: grid.listIndex + 2, gridRowStart: 2 }}
@@ -336,6 +336,7 @@ export function ArrangementGrid({
               data-zone={divider.zone}
               data-arrangement-past-line={pastLine(divider) ? '' : undefined}
               data-arrangement-line-back={lineBack(divider) ? '' : undefined}
+              data-below-left-edge={leftEdge && divider.column === 'list' ? '' : undefined}
               style={{
                 // Ek's legacy zone-card rule is relative; this overlay must stay outside the grid's tracks.
                 position: 'absolute',

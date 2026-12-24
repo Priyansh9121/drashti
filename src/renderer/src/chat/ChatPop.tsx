@@ -65,8 +65,10 @@ export function ChatPopView({ pop, leaving, still, onOpen, onDismiss, onHold }: 
           ref={ref}
           data-testid="chat-pop"
           data-leaving={leaving || undefined}
-          // Held by a pointer that moves onto it, never by one it came up under.
-          onPointerMove={() => onHold?.(true)}
+          // By a pointer that moves, never by one it came up under: that one is told of it too, and has not moved.
+          onPointerMove={(e) => {
+            if (e.movementX !== 0 || e.movementY !== 0) onHold?.(true);
+          }}
           onPointerLeave={() => onHold?.(false)}
           className={`pointer-events-auto flex w-full items-start gap-2 rounded-lg border border-line bg-panel p-3 text-fg shadow-overlay ${still ? '' : 'motionui-chat-pop transition-opacity [transition-duration:var(--dur-surface-exit)] motion-reduce:transition-none'}`}
           style={{ opacity: leaving ? 0 : 1 }}

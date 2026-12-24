@@ -8,9 +8,11 @@ import { declarationsOf } from './testing/window-style-rules';
 /* What is pointed at in a list of choices, a pane of glass (ui/follow-light.css; alpha.31). How it goes: ui/follow-light.test.ts. */
 const SHEET = 'ui/follow-light.css';
 const room = said31(SHEET, '--follow31:');
-const own = saying31('--follow31-wash:').find((rule) =>
-  rule.selectors.some((s) => s.includes('data-key-tone')),
-);
+/** The same where the keys are of the other kind than the window: dark in a light one, pale in a dark one. */
+const own = (base: 'light' | 'dark') =>
+  saying31('--follow31-wash:').find((rule) =>
+    rule.selectors.some((s) => s.includes(`[data-base='${base}'][data-key-tone='own']`)),
+  )?.body;
 /** How much of a mix is its second colour, or its first where that one says so. */
 const share = (mix: string | undefined) =>
   Number(/ ([\d.]+)%(?:, transparent)?\)$/u.exec(mix ?? '')?.[1]) / 100;
@@ -22,14 +24,15 @@ it('has its words at 7:1 and its quiet ones at 4.5:1 in every colour, on a panel
   expect(lights).toHaveLength(2);
   for (const light of lights)
     expect(light).toMatch(/^color-mix\(in srgb, var\(--follow31-wash\) \d+%, transparent\)$/u);
-  // Dark keys in a light window: the colour's own glow, not the keys' wash.
-  expect(own?.selectors.join()).toContain("[data-base='light'][data-key-tone='own']");
-  expect(own?.body).toContain('color-mix(in oklab, var(--console-acb), var(--console-ac) 30%)');
+  // Dark keys in a light window: the colour's own glow, not the keys' wash. Pale ones in a dark window: its own ground's.
+  expect(own('light')).toContain('color-mix(in oklab, var(--console-acb), var(--console-ac) 30%)');
+  expect(own('dark')).toContain('color-mix(in oklab, var(--console-s3), var(--console-tx) 50%)');
   for (const entry of APPROVED_COLOURS_30) {
     const { id, t, dark } = entry;
     const { paint } = glass31(entry);
-    const ownKeys = !dark && t.kt !== undefined && t.kt !== t.tx;
-    const wash = ownKeys ? oklabMix(t.acb, 0.7, t.ac) : oklabMix(t.h2, 1 - share(mix), t.tx);
+    const ownKeys = t.kt !== undefined && t.kt !== t.tx;
+    const wash =
+      ownKeys && !dark ? oklabMix(t.acb, 0.7, t.ac) : oklabMix(ownKeys ? t.s3 : t.h2, 1 - share(mix), t.tx);
     for (const light of lights)
       for (const ground of ['bg', 's1', 's2'] as const) {
         const pane = over(wash, share(light), t[ground]);
@@ -38,7 +41,7 @@ it('has its words at 7:1 and its quiet ones at 4.5:1 in every colour, on a panel
         expect(contrastRatio(paint(`var(--console-quiet-${ground})`).hex, pane), at).toBeGreaterThanOrEqual(
           4.5,
         );
-        // It is seen, on the blackest ground as well (Eclipse Night's own wash is all but black).
+        // It is seen, on the blackest ground as well (s83's own wash is all but black).
         if (light === lights[0]) expect(contrastRatio(t[ground], pane), at).toBeGreaterThan(1.25);
       }
   }
