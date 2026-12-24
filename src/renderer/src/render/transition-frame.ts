@@ -3,7 +3,8 @@ import type { Movement } from '../../../shared/looks';
 import type { Transition, TransitionKind } from '../../../shared/model';
 import { SLOW_ZOOM_MS, SLOW_ZOOM_SCALE } from '../../../shared/model';
 import { isAddedTransition } from '../../../shared/transition-registry';
-import { EASE, lerp } from './easing';
+import { EASE } from './easing';
+import { lerp } from '../../../shared/lerp';
 import type { PartFrame } from './transition-parts';
 
 export type { PartFrame } from './transition-parts';

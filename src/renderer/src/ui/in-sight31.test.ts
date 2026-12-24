@@ -1,11 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { inSight31, nearing31 } from './in-sight31';
-
-it('goes by the last word of a busy page, which says in one go all that has been', () => {
-  expect(inSight31([{ isIntersecting: false }, { isIntersecting: true }])).toBe(true);
-  expect(inSight31([{ isIntersecting: true }, { isIntersecting: false }])).toBe(false);
-  expect(inSight31([])).toBe(false);
-});
+import { nearing31, watching31 } from './in-sight31';
 
 describe('the tiles of a grid', () => {
   type Say = (said: { target: object; isIntersecting: boolean }[]) => void;
@@ -47,6 +41,34 @@ describe('the tiles of a grid', () => {
     watchers[0]?.say([says(0, true), says(2, true)]);
     expect(told).toEqual([0, 3, 2]);
     expect(watchers[0]?.watched.size).toBe(2997);
+  });
+
+  it('go by the last word of a busy page, which says in one go all that has been', () => {
+    const watching = watching31(null);
+    const [one, other] = tiles(2) as [Element, Element];
+    const told: [string, boolean][] = [];
+    const leave = watching(one, (inSight) => told.push(['one', inSight]));
+    watching(other, (inSight) => told.push(['other', inSight]));
+    expect(watchers).toHaveLength(1);
+    expect(watchers[0]?.how).toEqual({ root: null, rootMargin: '0px 0px' });
+    watchers[0]?.say([
+      { target: one, isIntersecting: false },
+      { target: other, isIntersecting: true },
+      { target: one, isIntersecting: true },
+      { target: other, isIntersecting: false },
+    ]);
+    expect(told).toEqual([
+      ['one', true],
+      ['other', false],
+    ]);
+    watchers[0]?.say([]);
+    expect(told).toHaveLength(2);
+    // Told again at every change, until it is left.
+    watchers[0]?.say([{ target: one, isIntersecting: false }]);
+    expect(told.at(-1)).toEqual(['one', false]);
+    leave();
+    watchers[0]?.say([{ target: one, isIntersecting: true }]);
+    expect(told).toHaveLength(3);
   });
 
   it('are left alone once they are gone, and the watcher goes with the last', () => {

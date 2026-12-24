@@ -29,6 +29,7 @@ import {
   tone,
   unit,
 } from './kit';
+import { inParts } from './store';
 
 /*
  * Fuse and fireworks: Diwali night. A twisted golden rope lies in one long curl around the numbers, and a spark burns
@@ -320,21 +321,19 @@ function wayFor(f: ShowFrame): Way {
     };
     const size = Math.ceil(r * 4.6);
     const row = Math.floor(2048 / size);
-    const [strands, ctx] = sheet(row * size, Math.ceil((3 * n) / row) * size);
     const ramp = rampOf(own);
-    if (ctx)
-      for (let i = 0; i < 3 * n; i++) {
-        const s = i % n;
-        ctx.save();
-        ctx.translate(
-          ((i % row) + 0.5) * size - (x[s] ?? 0),
-          (Math.floor(i / row) + 0.5) * size - (y[s] ?? 0),
-        );
-        if (i < n) strand(ctx, way, s, r, gap, ramp, 1);
-        else if (i < 2 * n) strand(ctx, way, s, r, gap, ASH, mix(0.5, 0.72, chance(s, 3)));
-        else strand(ctx, way, s, r, gap, LIT, 1);
-        ctx.restore();
-      }
+    const start = () => sheet(row * size, Math.ceil((3 * n) / row) * size);
+    const [strands] = inParts(`rope ${key}`, start, 3 * n, ([, ctx], i) => {
+      if (!ctx) return null;
+      const s = i % n;
+      ctx.save();
+      ctx.translate(((i % row) + 0.5) * size - (x[s] ?? 0), (Math.floor(i / row) + 0.5) * size - (y[s] ?? 0));
+      if (i < n) strand(ctx, way, s, r, gap, ramp, 1);
+      else if (i < 2 * n) strand(ctx, way, s, r, gap, ASH, mix(0.5, 0.72, chance(s, 3)));
+      else strand(ctx, way, s, r, gap, LIT, 1);
+      ctx.restore();
+      return i % 8 === 0 ? ctx : null;
+    });
     // The lights of the bursts too: each would be made as its burst opens.
     for (const b of BURSTS) light(b.hex);
     const over = x.map((_, i) => {

@@ -21,7 +21,6 @@ import type {
 import { ltSample29, registerLtMotion29 } from './contract';
 import {
   clamp01,
-  lerp,
   lncFromBox,
   lncFromPlace,
   lncFromPose,
@@ -37,6 +36,7 @@ import {
 } from './lifecycle-lnc-kit';
 import { reviewedLowerThird } from '../lower-third-29';
 import { ltOutFromLoop29 } from './out-from-loop';
+import { lerp } from '../lerp';
 
 export const SWAP_ROLL_SHA256 = '20ffed19dca357109cfbdce1754394b2fa23939dbb0996919c55151e6d1b5d6e';
 export const SWAP_ROLL_OUT_MS = 420;

@@ -48,11 +48,6 @@ export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
   // Writing and saving slides from words are Pro Mode's.
   IPC.library.saveWords,
   IPC.library.newFromWords,
-  // Book OCR (alpha.21): New presentation's Read Words from a Page… is part of it (Simple Mode starts no reading, so
-  // it has none to stop: its Stop Reading answers that nothing was stopped).
-  IPC.library.readWordsChoose,
-  IPC.library.readWords,
-  IPC.library.stopReadingWords,
   // New › QR code… (Session 55, Part 8): Pro Mode's; so are its window's logo and Download… (Q60-28).
   IPC.library.newQrSlide,
   IPC.library.pickQrLogo,
@@ -66,10 +61,6 @@ export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
   IPC.library.saveWordsPdf,
   // Make a slide… (alpha.21): a new presentation from a PDF page, as New › QR code… makes one.
   IPC.slideEditor.makeSlide,
-  // Prepare translations (alpha.22): drafting is Pro Mode's, as Translation…'s changes are.
-  IPC.slideEditor.translationStatus,
-  IPC.slideEditor.translationDraft,
-  IPC.slideEditor.translationCancel,
   IPC.library.extractPdfPages,
   IPC.library.showExtractedPdf,
   IPC.library.showExtractedPdfCopy,
@@ -273,34 +264,6 @@ export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
   IPC.drop.pickFolder,
   IPC.drop.setOn,
   IPC.drop.importAnyway,
-  // Live captions (Session 55, Part 10): set in Pro Mode only; Simple Mode's screens show them as they are.
-  IPC.captions.prototypeView,
-  IPC.captions.setPrototypeOn,
-  IPC.captions.advancePrototype,
-  IPC.captions.restartPrototype,
-  IPC.captions.correctPrototype,
-  IPC.captions.dismissPrototype,
-  IPC.captions.view,
-  IPC.captions.setOn,
-  IPC.captions.setModel,
-  IPC.captions.setSettings,
-  IPC.captions.retry,
-  // A model per language and the live timing (alpha.22): Pro Mode's too.
-  IPC.captions.setLanguageModel,
-  IPC.captions.checkLanguageModel,
-  IPC.captions.setTiming,
-  // Caption and translation models (alpha.22, cap-pack): Help › Caption and Translation Models… is Pro Mode's.
-  IPC.modelPacks.view,
-  IPC.modelPacks.import,
-  IPC.modelPacks.cancel,
-  IPC.modelPacks.remove,
-  IPC.modelPacks.licence,
-  // Caption words (alpha.22): kept in Pro Mode only, like the rest of live captions.
-  IPC.captionWords.view,
-  IPC.captionWords.set,
-  IPC.captionWords.import,
-  IPC.captionWords.export,
-  IPC.captionWords.setHints,
   // Words left out of captions (alpha.24): the admin's own words, Pro Mode only (the leaving out works in both modes).
   IPC.captionClean.view,
   IPC.captionClean.set,
@@ -674,7 +637,6 @@ export function simpleModeRefusals(
   // These answer in shapes of their own: no files picked, and the sound output as it is.
   answers.set(IPC.media.rowTrim, () => null);
   answers.set(IPC.library.pickImportPaths, () => []);
-  answers.set(IPC.library.stopReadingWords, () => false);
   answers.set(IPC.library.pdfWorkAllowed, () => false);
   answers.set(IPC.library.showExtractedPdf, () => false);
   answers.set(IPC.library.showExtractedPdfCopy, () => false);
@@ -692,13 +654,6 @@ export function simpleModeRefusals(
   answers.set(IPC.media.stopClipExport, () => false);
   answers.set(IPC.media.stopCombine, () => false);
   answers.set(IPC.media.stopProxy, () => false);
-  answers.set(IPC.modelPacks.cancel, () => false);
-  answers.set(IPC.slideEditor.translationStatus, () => ({
-    installed: false,
-    available: false,
-    message: words(),
-  }));
-  answers.set(IPC.slideEditor.translationCancel, () => false);
   answers.set(IPC.drop.view, () => ({ ...DROP_REFUSED_VIEW }));
   answers.set(IPC.drop.pickFolder, () => null);
   answers.set(IPC.flow.remove, () => null);
