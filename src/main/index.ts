@@ -2586,6 +2586,9 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     },
     {
       clockStep: () => clockSteps.take(),
+      onFault: (step, error) => {
+        log.error(`The show: ${step} could not be worked out, and it goes on as it stands`, error);
+      },
       defaultTransition: () => defaultTransition(settings),
       looks: { start: () => lookService?.start() ?? NO_LOOK },
       // Simple Mode refuses Pro Mode's commands, from the window, a phone or the API alike.

@@ -358,6 +358,8 @@ export interface EngineOptions {
   defaultTransition?: () => Transition;
   /** Run `run` after `delayMs`; returns a way to cancel it (setTimeout when left out; tests run it by hand). */
   schedule?: (delayMs: number, run: () => void) => () => void;
+  /** For the log: what could not be worked out of what time did by itself; the press went on (thrown when left out). */
+  onFault?: (step: string, error: unknown) => void;
   /** Each screen group's settings (none when left out: every group has the defaults). */
   looks?: LookSource;
   /**
@@ -630,6 +632,8 @@ export class ShowEngine {
   private cancelScheduled: (() => void) | null = null;
   /** An audio playlist's track waiting to end (its key), and how to cancel the wait. */
   private musicWait: { key: string; cancel: () => void } | null = null;
+  /** What went wrong by itself, and the log has already (meanwhile). */
+  private readonly faults = new Set<string>();
   /** The slide up going on when a countdown on it reaches zero (Session 50), and how to cancel the wait. */
   private zeroWait: (SlideZero & { cancel: () => void }) | null = null;
   /** How far the computer's clock has been set in all since this run began (alpha.31): said with every message. */
@@ -714,7 +718,10 @@ export class ShowEngine {
    */
   lookAtClock(): void {
     const by = this.options.clockStep?.() ?? 0;
-    if (by === 0) return;
+    if (by !== 0) this.meanwhile('the computer’s clock set', () => this.clockSetBy(by), undefined);
+  }
+
+  private clockSetBy(by: number): void {
     this.clockSet += by;
     const moved = momentsMovedBy(by);
     const reached = by > 0 && this.timeOfDayPassed(this.clock() - by, this.clock());
@@ -4479,7 +4486,11 @@ export class ShowEngine {
     if (item && item.itemId !== prev.live.playlist?.itemId && cause !== null && !BACKWARDS.has(cause))
       next = this.timerCueActions(item, next).reduce(reduce, next);
     // An audio playlist's track that has ended by now (put back, recovered, or just ended) moves on.
-    const audio = this.caughtUp(next.layers.audio);
+    const audio = this.meanwhile(
+      'the music’s next track',
+      () => this.caughtUp(next.layers.audio),
+      next.layers.audio,
+    );
     if (audio !== next.layers.audio)
       next = reduce(next, audio ? { type: 'audio/set', audio } : { type: 'layer/clear', layer: 'audio' });
     // What the time bar shows of the slide's and the box's videos (Session 54).
@@ -4618,9 +4629,27 @@ export class ShowEngine {
       this.musicEnded(key);
       // A timer can come a moment early (its clock and this one differ by a millisecond or so): then
       // nothing has ended yet and nothing changed, so wait again for what is left.
-      this.scheduleMusic();
+      if (this.now() < ends) this.scheduleMusic();
     });
     this.musicWait = { key, cancel };
+  }
+
+  /**
+   * What time has done by itself since the last change, worked out before a press is (alpha.31): a fault in it never
+   * takes the press away. The log has it, once for each `step`, and the show goes on `asItStands`. With nobody to tell
+   * (the tests) it is thrown, as any fault is.
+   */
+  private meanwhile<T>(step: string, work: () => T, asItStands: T): T {
+    try {
+      return work();
+    } catch (error) {
+      if (!this.options.onFault) throw error;
+      if (!this.faults.has(step)) {
+        this.faults.add(step);
+        this.options.onFault(step, error);
+      }
+      return asItStands;
+    }
   }
 
   /**
@@ -4638,6 +4667,8 @@ export class ShowEngine {
       if (ends === null || ends > now) break;
       const step = this.musicStep(a, 1, ends);
       if (step.type !== 'audio/set') return null;
+      // The playlist's end under a slide's or a deck's own sound: that is up alone now, and has no next track.
+      if (!step.audio.music) return step.audio;
       a = step.audio as MusicLayer;
     }
     return a;
