@@ -234,6 +234,85 @@ test('it opens with every sign it covers in sight all the way, and nothing besid
   await expect(win.getByTestId('all-tools-osc')).toBeVisible();
 });
 
+test('with the panel open in a sabha the show keeps its keys, and nothing that is typed there reaches it', async () => {
+  const panel = win.locator(PANEL);
+  const field = panel.getByRole('searchbox');
+  const now = () =>
+    win.evaluate(async () => {
+      const { state } = await (globalThis as PageGlobals).drashti.engine.snapshot();
+      return { slide: state.live.slideIndex, up: state.layers.slide !== null, black: state.blackout };
+    });
+  const stands = (slide: number) => ({ slide, up: true, black: false });
+  /** Long enough for a key to have reached the show, and it did nothing there. */
+  const stillOn = async (slide: number, what: string) => {
+    await letTimePass(win, 300, 'a key’s way to the screens and back');
+    expect(await now(), what).toEqual(stands(slide));
+    await expect(win.getByTestId('jump-box'), what).toHaveCount(0);
+    await expect(win.locator('[aria-modal="true"]'), what).toHaveCount(0);
+  };
+  await dispatch(win, { type: 'goLive', presentationId: show.kirtanId, slideIndex: 0 });
+  await expect.poll(now).toEqual(stands(0));
+
+  // Opened and used by mouse: every key is the show's, the arrows and Space too.
+  await win.getByTestId('all-tools-key').click();
+  await panel.getByTestId('all-tools-timers-key').click();
+  for (const [key, slide] of [
+    ['PageDown', 1],
+    ['ArrowDown', 2],
+    ['Space', 3],
+    ['PageUp', 2],
+    ['ArrowUp', 1],
+  ] as const) {
+    await win.keyboard.press(key);
+    await expect.poll(now, key).toEqual(stands(slide));
+    await expect(panel, key).toBeVisible();
+  }
+  await win.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await stillOn(1, 'Escape');
+
+  // Opened by key, the field has the keyboard: a clicker is the show's all the same, and what is typed is the field's.
+  await win.keyboard.press('ControlOrMeta+Shift+T');
+  await expect(field).toBeFocused();
+  await win.keyboard.press('PageDown');
+  await expect.poll(now).toEqual(stands(2));
+  await win.keyboard.press('PageUp');
+  await expect.poll(now).toEqual(stands(1));
+  await win.keyboard.type('b.? 1');
+  await expect(field).toHaveValue('b.? 1');
+  await stillOn(1, 'typed in the field');
+  await field.fill('');
+
+  // On a row the arrows reached, too: a clicker is the show's, and a letter or a figure goes on in the field.
+  for (const typed of ['b', '.', '?', '2']) {
+    await win.keyboard.press('ArrowDown');
+    await expect(panel.getByTestId('all-tools-audio')).toBeFocused();
+    await win.keyboard.press(typed);
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue(typed);
+    await stillOn(1, `${typed} on a row`);
+    await field.fill('');
+  }
+  await win.keyboard.press('ArrowDown');
+  await win.keyboard.press('PageDown');
+  await expect.poll(now).toEqual(stands(2));
+  await win.keyboard.press('PageUp');
+  await expect.poll(now).toEqual(stands(1));
+  await win.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(win.getByTestId('all-tools-key')).toBeFocused();
+  await stillOn(1, 'Escape in the panel');
+
+  // Space on a row opens its tool, and is no Next.
+  await win.keyboard.press('ControlOrMeta+Shift+T');
+  await expect(field).toBeFocused();
+  await win.keyboard.press('ArrowDown');
+  await win.keyboard.press('Space');
+  await expect(win.getByTestId('tool-rail-audio')).toHaveAttribute('aria-expanded', 'true');
+  await expect(panel).toHaveCount(0);
+  await stillOn(1, 'Space on a row');
+});
+
 test('a tool is found, opened and used from the whole panel, by mouse and by key', async () => {
   const panel = win.locator(PANEL);
   await win.getByTestId('all-tools-key').click();

@@ -226,8 +226,19 @@ export function ToolPanel({
     }
     foldToolPanel();
   };
+  /** On a row Space is the row's own, and what is typed goes on in the field: there, B would be Black-out in the hall. */
+  const typedOn = (event: KeyboardEvent<HTMLElement>) => {
+    const field = panel.current?.querySelector('input');
+    if (event.key.length !== 1 || event.metaKey || event.ctrlKey || event.altKey || event.target === field)
+      return;
+    event.stopPropagation();
+    if (event.key !== ' ') field?.focus({ preventScroll: true });
+  };
   const keys = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
+      typedOn(event);
+      return;
+    }
     const stops = [...(panel.current?.querySelectorAll<HTMLElement>('input, .tool-panel-open') ?? [])];
     const row = event.target instanceof Element ? event.target.closest('.tool-panel-row') : null;
     const at = stops.findIndex((stop) => stop === event.target || row?.contains(stop));
@@ -245,6 +256,10 @@ export function ToolPanel({
       data-testid="all-tools"
       className="tool-panel"
       onKeyDown={keys}
+      // A press by mouse leaves the keyboard where it is, with the show or in the field.
+      onMouseDown={(event) => {
+        if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
+      }}
     >
       <i className="tool-panel-pane" />
       <div className="tool-panel-find">
