@@ -31,21 +31,9 @@
     visibility: hidden;
     pointer-events: none;
   }
-  /* The list on its way out under the rail (left-fold-motion.ts): solid over the slides, and unseen behind the letters. */
-  &[data-left-going] {
-    & > .arrangement-list-column {
-      background: var(--console-s1) !important;
-    }
-    &::before {
-      position: absolute;
-      z-index: 1;
-      inset: 0;
-      background: var(--console-s1);
-      content: '';
-    }
-    & > .left-rail {
-      z-index: 2;
-    }
+  /* The list on its way out (left-fold-motion.ts): it lies over the slides, so its pane is not see-through meanwhile. */
+  &[data-left-going] > .arrangement-list-column {
+    background: color-mix(in srgb, var(--console-s1) var(--console-pa, 100%), var(--console-bg)) !important;
   }
 }
 

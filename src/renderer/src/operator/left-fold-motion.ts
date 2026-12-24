@@ -49,18 +49,18 @@ function slidePane(
   const rail = folded ? pane.nextElementSibling : null;
   const words = pane.querySelector('[data-left-column]');
   const key = slot.parentElement?.querySelector('[data-left-edge]');
-  // On its way out it lies over the slides, so it has a ground of its own, and none of it shows through the rail
-  // (left-rail.css). On its way in the column's ground is there at once, and its words slide onto it.
+  // On its way out it lies over the slides, so it has a ground of its own (left-rail.css), and what has gone under the rail
+  // is cut off, so that none of it shows through. On its way in the column's ground is there at once, and its words slide
+  // onto it.
   slot.toggleAttribute('data-left-going', folded);
+  const stands = (x: number): Keyframe => ({
+    transform: across(x),
+    visibility: 'visible',
+    ...(folded && { clipPath: `inset(0 0 0 ${String(RAIL_WIDTH - x)}px)` }),
+  });
   const moves = [
-    play31(
-      pane,
-      [
-        { transform: across(from), visibility: 'visible' },
-        { transform: folded ? across(-by) : 'none', visibility: 'visible' },
-      ],
-      timing,
-      () => slot.removeAttribute('data-left-going'),
+    play31(pane, [stands(from), stands(folded ? -by : 0)], timing, () =>
+      slot.removeAttribute('data-left-going'),
     ),
   ];
   if (key)
