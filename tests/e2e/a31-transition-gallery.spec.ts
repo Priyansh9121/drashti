@@ -120,7 +120,7 @@ test('the slide changes open as a gallery: Big moments first, and only the one p
       await letTimePass(ed, 500, 'the dialog has arrived');
       expect(await moving(ed)).toEqual([]);
       const note = ed.getByTestId('transition-gallery-note');
-      for (const kind of ['gold-dust', 'letter-portal', 'whirlwind', 'slide']) {
+      for (const kind of ['gold-dust', 'letter-portal', 'whirlwind', 'universes', 'slide']) {
         await tile(ed, kind).hover();
         await letTimePass(ed, 420, 'the slide before stands a moment, then the change is on its way');
         expect(await moving(ed)).toEqual([kind]);

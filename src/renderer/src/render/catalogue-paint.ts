@@ -1,4 +1,4 @@
-import { isBigMoment30, WHIRLWIND_WAITS31 } from '../../../shared/big-moments30';
+import { bigMomentWait, isBigMoment30 } from '../../../shared/big-moments30';
 import type { TransitionKind } from '../../../shared/model';
 import type { Size } from '../../../shared/scaling';
 import { CATALOGUE_TRANSITIONS } from '../../../shared/transition-registry';
@@ -242,22 +242,22 @@ export function paintCatalogueLayers(
   const effects = layers.effects;
   if (!effects) return;
   if (frame.gpu) {
-    const result = paintBoundTransitionShader(effects, progress, frame.gpuProgress ?? progress, size);
+    const result = paintBoundTransitionShader(
+      effects,
+      progress,
+      frame.gpuProgress ?? progress,
+      size,
+      durationMs,
+    );
     if (isBigMoment30(kind) && layers.wordsIn)
-      layers.wordsIn.style.zIndex =
-        kind === 'gold-dust' || kind === 'letter-portal' || kind === 'photo-tunnel' || kind === 'whirlwind'
-          ? ''
-          : '4';
-    if (
-      (kind === 'photo-tunnel' || kind === 'letter-portal' || kind === 'gold-dust' || kind === 'whirlwind') &&
-      result === 'painted'
-    ) {
+      layers.wordsIn.style.zIndex = kind === 'line-drawing' ? '4' : '';
+    if (isBigMoment30(kind) && kind !== 'line-drawing' && result === 'painted') {
       paint(layers.in, { opacity: 0, transform: '', clip: '' });
       paint(layers.out, { opacity: 0, transform: '', clip: '' });
     }
     if (result !== 'painted' && result !== 'settled') {
-      // Until Whirlwind's pictures are ready the old slide stands whole, or the next would ghost in and go back.
-      const waits = kind === 'whirlwind' && result === 'pending' ? 2 * WHIRLWIND_WAITS31 : 0;
+      // Until its pictures are ready the old slide stands whole, or the next would ghost in and go back.
+      const waits = result === 'pending' ? 2 * bigMomentWait(kind) : 0;
       const at = Math.max(0, (progress - waits) / (1 - waits));
       const fallback = catalogueFrame('dissolve', at, size);
       if (isBigMoment30(kind)) {

@@ -76,6 +76,8 @@ const BIG_MOMENTS = [
   'renderer/src/render/big-moment-backends.ts',
   'renderer/src/render/gold-dust30.ts',
   'renderer/src/render/whirlwind31.ts',
+  'renderer/src/render/through-universes.ts',
+  'renderer/src/render/timer-shows/universes-gl.ts',
 ];
 const WARM_UP = ['renderer/src/render/WarmUp.tsx'];
 const TEMPLATES_LIST = ['shared/lower-third-template-catalogue-source-29.ts'];

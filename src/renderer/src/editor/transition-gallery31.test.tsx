@@ -67,6 +67,9 @@ describe('the gallery of slide changes (alpha.31)', () => {
     const whirlwind =
       'The boldest change: the slide breaks into pieces. Not for a slide with a murti or a saint’s photo. Reduced motion and screens that cannot draw them smoothly use Fade.';
     expect(transitionNote31('whirlwind')).toBe(whirlwind);
+    expect(transitionNote31('universes')).toBe(
+      'The longest change: the slide flies off into space, and the next comes from afar past other worlds. Not for a slide with a murti or a saint’s photo. Reduced motion and screens that cannot draw them smoothly use Fade.',
+    );
     expect(transitionNote31('gold-dust')).toMatch(/^Big moments are calm changes\./u);
     expect(transitionNote31('wipe')).toBe(
       'It moves the words; pictures always fade. With reduced motion, or on a slow computer, it is a Fade.',

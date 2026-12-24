@@ -30,6 +30,12 @@ describe('reviewed defaults through the existing transition controls', () => {
     expect(
       fitted({ ...settings, transition: { kind: 'soft-cut', durationMs: 160 } }).transition.durationMs,
     ).toBe(300);
+    // One that needs longer has it, and never more than half the seconds each.
+    const through = (secondsEach: number, durationMs: number) =>
+      fitted({ secondsEach, transition: { kind: 'universes', durationMs } }).transition.durationMs;
+    expect([through(3, 300), through(3, 2800), through(10, 300), through(10, 2800)]).toEqual([
+      1200, 1500, 1200, 2800,
+    ]);
   });
   it('uses the current reviewed defaults on a new selection in every place that has one', () => {
     for (const source of [repeatSource, deckSource, slideSource])

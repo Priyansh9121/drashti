@@ -1,4 +1,4 @@
-import { BIG_MOMENTS_30, phase2Maximum30, type BigMoment30 } from './big-moments30';
+import { BIG_MOMENTS_30, leastTime, phase2Maximum30, type BigMoment30 } from './big-moments30';
 import { TRANSITION_REWORKS as REWORKS } from './transition-reworks-29';
 /** Forty stable slots; the eighteen reviewed structures replace their variants in place. New ones go at the end. */
 export const PHASE2_TRANSITIONS = [
@@ -107,7 +107,7 @@ export function phase2TransitionPace(kind: Phase2TransitionKind, speed: keyof ty
   const item = PHASE2_TRANSITIONS.find((candidate) => candidate.kind === kind);
   return Math.min(
     phase2Maximum30(kind),
-    Math.max(300, Math.round((item?.durationMs ?? 600) * PHASE2_SPEEDS[speed])),
+    Math.max(leastTime(kind, 300), Math.round((item?.durationMs ?? 600) * PHASE2_SPEEDS[speed])),
   );
 }
 
