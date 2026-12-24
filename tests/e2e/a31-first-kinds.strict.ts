@@ -164,6 +164,7 @@ test('none of it is drawn while something is live, nor while somebody is at work
     g.drawn = 0;
     globalThis.createImageBitmap = (from: ImageBitmapSource) => {
       g.drawn = (g.drawn ?? 0) + 1;
+      // eslint-disable-next-line no-restricted-syntax -- not the test's wait: each drawing itself takes this long here
       return new Promise((resolve) => setTimeout(resolve, 150)).then(() => make(from));
     };
   });
