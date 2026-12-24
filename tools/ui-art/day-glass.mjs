@@ -266,18 +266,18 @@ function knob({ face, round, rim, through: [through, much] }, wide) {
 
 /** What the sign has with a soft edge, each about its own middle in the sign's own measure. */
 const SIGN = {
-  halo: () =>
-    `<circle r="29" fill="${fade(
+  /** The evening's light: brightest at the pill's foot, gone before its ends. */
+  evening: () =>
+    `<g transform="translate(0 15.5) scale(1 0.32)"><circle r="96" fill="${fade(
       [
-        [0.46, '#ffdf9c', 0],
-        [0.51, '#ffe2a4', 0.6],
-        [0.6, '#ffcf87', 0.22],
-        [0.8, '#ffcf87', 0.06],
-        [1, '#ffcf87', 0],
+        [0, '#ffe2a4', 0.8],
+        [0.3, '#ffcf87', 0.45],
+        [0.65, '#ffb25a', 0.13],
+        [1, '#ffb25a', 0],
       ],
       {},
       true,
-    )}"/>`,
+    )}"/></g>`,
   ring: () =>
     `<circle r="14.6" fill="none" stroke-width="1.2" stroke="${fade(
       [
@@ -297,24 +297,13 @@ const SIGN = {
       { cx: 0.7, cy: 0.32, r: 0.8 },
       true,
     )}"/>`,
-  spark: () =>
-    `<circle r="8" fill="${fade(
-      [
-        [0, '#fffdf4'],
-        [0.18, '#fff3cf', 0.95],
-        [0.45, '#ffe2a0', 0.4],
-        [1, '#ffd88a', 0],
-      ],
-      {},
-      true,
-    )}"/>`,
 };
 
 const parts = (large) =>
   Object.entries(CELLS)
     // The round key is only in the top bar.
     .filter(([part]) => !(large && part.startsWith('round')))
-    .map(([part, [x, y, wide, high, measure]]) => {
+    .map(([part, [x, y, wide, high, measure = wide]]) => {
       const glass = GLASS[Number(/\d$/u.exec(part)?.[0])];
       if (part.startsWith('glass')) return `<g transform="translate(${x} ${y})">${pill(glass, wide)}</g>`;
       if (part.startsWith('face')) return `<g transform="translate(${x} ${y})">${knob(glass, wide)}</g>`;
