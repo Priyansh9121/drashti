@@ -259,8 +259,8 @@ export async function undoDelete(): Promise<void> {
     useStudio.setState({ problem: back.message });
     return;
   }
-  const first = deleted.ids[0];
-  const lt = first === undefined ? undefined : useStudio.getState().list?.find((l) => l.id === first);
+  // Asked for: the list this window hears of can come after the answer.
+  const lt = (await window.drashti.lowerThirds.list()).find((l) => l.id === deleted.ids[0]);
   if (lt && !isDirty(useStudio.getState())) load(lt);
 }
 

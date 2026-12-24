@@ -31,6 +31,10 @@ beforeEach(() => {
           there.push(...ids);
           return Promise.resolve({ ok: true, ids });
         },
+        list: () =>
+          Promise.resolve(
+            there.map((id) => ({ ...NEW_LOWER_THIRD, id, lines: [`Placeholder ${id}`, '', ''] })),
+          ),
       },
     },
   };
@@ -53,9 +57,6 @@ it('a double click on Delete deletes one, and Undo brings that one back', async 
 });
 
 it('Undo brings the deleted one back beside words being written, and opens it only when nothing would be lost', async () => {
-  const lines: [string, string, string] = ['Placeholder One', '', ''];
-  const one = { ...NEW_LOWER_THIRD, id: 'one', lines };
-  useStudio.setState({ list: [one as never] });
   await remove();
   change({ lines: ['Placeholder being written', '', ''] });
   await undoDelete();
@@ -63,8 +64,11 @@ it('Undo brings the deleted one back beside words being written, and opens it on
   expect(useStudio.getState().draft.lines[0], 'and the new words stay').toBe('Placeholder being written');
   expect(useStudio.getState().id).toBeNull();
 
-  useStudio.setState({ id: 'one', saved: one, draft: one, deleted: null });
+  // The window's own list hears of it only later (Main's answer came first).
+  const one = { ...NEW_LOWER_THIRD, lines: useStudio.getState().draft.lines };
+  useStudio.setState({ id: 'one', saved: one, draft: one, list: [], deleted: null });
   await remove();
   await undoDelete();
-  expect(useStudio.getState().id, 'with nothing written it opens, as before').toBe('one');
+  expect(useStudio.getState().id, 'with nothing written it opens').toBe('one');
+  expect(useStudio.getState().draft.lines[0]).toBe('Placeholder one');
 });
