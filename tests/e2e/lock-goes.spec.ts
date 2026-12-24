@@ -127,6 +127,8 @@ test('a token taken: the card says so, its boxes are a tick, and nothing is aske
     await expect(lock.locator('[data-code-row]')).toHaveAttribute('data-state', 'taken');
     await expect(lock.getByTestId('access-redeem')).toHaveCount(0);
     await expect(lock.getByTestId('access-gmail')).not.toBeEditable();
+    // With no button left on it, the page still follows how it may move: the card opens out into the light.
+    await expect(lock.locator('html')).toHaveAttribute('data-console-motion30', /^(?:on|off)$/u);
   } finally {
     await app.close();
   }
