@@ -34,8 +34,11 @@ const digitsStand = (since: number): boolean =>
 const NOTHING = { drawing: 0, making: 0 };
 /** Once its pictures are here, its next ones are made in one frame of so many. */
 const TURNS_EVERY = 4;
-/** Its pictures, whether its time was seen alone, and when it came in over that (null: not yet). */
-const NONE = { its: NONE_MADE, alone: false, from: null as number | null };
+/**
+ * Its pictures and what all of them are made from, whether its time was seen alone, and when it came in over that (null:
+ * not yet).
+ */
+const NONE = { its: NONE_MADE, of: '', alone: false, from: null as number | null };
 
 /** How many of the screen's own pixels wide a canvas is seen, whatever it is scaled by. */
 const seenOf = (canvas: HTMLCanvasElement): number =>
@@ -103,6 +106,12 @@ export function TimerShowStage({
       was.font = font;
       const rests = still || pace.current.every === 0;
       const key = `${font}|${drawnFor(frame, rests)}`;
+      // In another colour, font or size, chosen while it is up, it has none yet: as when it goes up.
+      const { w, h, color, numbers } = frame;
+      const of = [w, h, font, color, numbers.w, numbers.h].join('|');
+      if (asked && of !== made.current.of)
+        made.current = { ...NONE, alone: made.current.from === null && made.current.alone };
+      made.current.of = of;
       const waits = made.current.from === null && !clockHeld();
       if (rests && !whole && key === was.last && !waits) return NOTHING;
       was.last = key;

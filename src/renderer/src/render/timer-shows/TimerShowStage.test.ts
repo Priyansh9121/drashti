@@ -544,6 +544,23 @@ describe('an animated timer put up before its pictures are made', () => {
     expect([...asked]).toEqual([0]);
   });
 
+  it('in another colour while it is up has its time at once in that one, and its show again over it; set to another time it stays', async () => {
+    slowly('volcano');
+    await up('volcano');
+    await frames(1500);
+    longest = 0;
+    await up('volcano', {}, { ...TIMER, durationMs: 420_000 });
+    expect(kinds(await frames(300))).toEqual(['volcano in Noto Sans']);
+    made.clear();
+    await up('volcano', { color: '#ff0000' }, { ...TIMER, durationMs: 420_000 });
+    const all = await screens(1500);
+    expect(all.filter(({ text }) => text === '')).toEqual([]);
+    const from = all.findIndex(({ by }) => by === 'volcano');
+    expect(kinds(all.slice(0, from))).toEqual(['the time in Noto Sans']);
+    expect(kinds(all.slice(from))).toEqual(['volcano in Noto Sans']);
+    expect(longest).toBeLessThanOrEqual(20);
+  });
+
   it('moves as fast as the page can after that: what making them took is not held against it', async () => {
     slowly('volcano');
     await up('volcano');
