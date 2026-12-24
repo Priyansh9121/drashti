@@ -16,15 +16,11 @@ export type WorldMood = 'waiting' | 'asking' | 'right' | 'wrong' | 'still';
 /** The light of the hour, for the card's edge (--world-glow): the towns' at night, the sun's low and high. */
 const GLOW = { night: '#f2a15e', low: '#ffb866', day: '#fff4df' } as const;
 
-/**
- * `onArrived` is called once after each 'right', always: as the light stands highest (1.15 s), at once by any key or
- * press, and at once where nothing moves. The sky then falls to the ground of the look Drashti opens in
- * (`--world-opens-in`) and stays so; where nothing moves the still stays.
- */
-export function AccessWorld({ mood, onArrived }: { mood: WorldMood; onArrived?: () => void }) {
+/** At 'right' the sun's light fills the window (1 s) and stays until it goes; where nothing moves the still stays. */
+export function AccessWorld({ mood }: { mood: WorldMood }) {
   const box = useRef<HTMLDivElement>(null);
   const world = useRef<World | null>(null);
-  const now = useRef({ mood, onArrived, arrived: false });
+  const now = useRef(mood);
   const [lives, setLives] = useState(false);
 
   useEffect(() => {
@@ -34,12 +30,8 @@ export function AccessWorld({ mood, onArrived }: { mood: WorldMood; onArrived?: 
     const page = at.parentElement?.style;
     void import('./world/world-play')
       .then(({ beginWorld }) =>
-        beginWorld(at, now.current.mood, {
+        beginWorld(at, now.current, {
           gone: () => gone,
-          arrived: () => {
-            at.toggleAttribute('data-arrived', true);
-            arrive(now.current);
-          },
           light: (day, angle) => {
             page?.setProperty(
               '--world-glow',
@@ -52,7 +44,7 @@ export function AccessWorld({ mood, onArrived }: { mood: WorldMood; onArrived?: 
         if (gone) begun?.end();
         else if (begun) {
           world.current = begun;
-          begun.mood(now.current.mood);
+          begun.mood(now.current);
           setLives(true);
         }
       })
@@ -65,15 +57,9 @@ export function AccessWorld({ mood, onArrived }: { mood: WorldMood; onArrived?: 
     };
   }, []);
   useEffect(() => {
-    now.current.mood = mood;
-    now.current.onArrived = onArrived;
-    if (mood !== 'right') {
-      now.current.arrived = false;
-      box.current?.removeAttribute('data-arrived');
-    }
-    if (world.current) world.current.mood(mood);
-    else if (mood === 'right') arrive(now.current);
-  }, [mood, onArrived]);
+    now.current = mood;
+    world.current?.mood(mood);
+  }, [mood]);
 
   return (
     <div
@@ -94,9 +80,3 @@ const standsStill = (): boolean =>
   document.documentElement.dataset['interfaceMotion'] === 'off' ||
   window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
   window.matchMedia('(forced-colors: active)').matches;
-
-function arrive(now: { onArrived: (() => void) | undefined; arrived: boolean }): void {
-  if (now.arrived) return;
-  now.arrived = true;
-  now.onArrived?.();
-}

@@ -9,22 +9,34 @@ import { launchApp, lockPage } from './helpers';
 /*
  * The Earth behind the access page's card (alpha.31, access/AccessWorld.tsx), in the real lock window: it lives out of
  * the app's own files under the page's own policy, rests while nobody can see it, never takes the keys from a field,
- * stands still with less movement and with Motion off, and at the yes its light falls to the colour Drashti opens in.
+ * stands still with less movement and with Motion off, and at the yes its light fills the window and stays.
  * A computer without a graphics chip, or with one too slow, keeps the still: GitHub's may; ours must show it living.
  */
 const CHIP = { DRASHTI_TEST_GPU_COMPOSITING: 'enabled', DRASHTI_TEST_MOTION_AT_START: 'lively' };
 const MUST_LIVE = process.env['GITHUB_ACTIONS'] === undefined;
 
-type Counted = typeof globalThis & { earth?: { drawn: number; refused: string[] } };
-/** From the page's next start: how often the graphics chip is asked to draw, and what the page's policy refuses. */
+type Counted = typeof globalThis & {
+  earth?: { drawn: number; light: number; full: number; refused: string[] };
+};
+/**
+ * From the page's next start: how often the graphics chip is asked to draw, how light the sky's upper left is in the last
+ * drawing (0 to 1; the light of the yes stands at 0.61 there, any hour is below 0.25) and in how many it stood at that
+ * height, and what the page's policy refuses.
+ */
 async function countFromStart(lock: Page): Promise<void> {
   await lock.addInitScript(() => {
-    const earth = { drawn: 0, refused: [] as string[] };
+    const earth = { drawn: 0, light: 0, full: 0, refused: [] as string[] };
     (globalThis as Counted).earth = earth;
     const draw = WebGL2RenderingContext.prototype.drawArrays;
     WebGL2RenderingContext.prototype.drawArrays = function (...args) {
       earth.drawn += 1;
       draw.apply(this, args);
+      if (this.getParameter(this.FRAMEBUFFER_BINDING) !== null) return;
+      const dot = new Uint8Array(4);
+      const { drawingBufferWidth: w, drawingBufferHeight: h } = this;
+      this.readPixels(Math.round(w * 0.2), Math.round(h * 0.8), 1, 1, this.RGBA, this.UNSIGNED_BYTE, dot);
+      earth.light = ((dot[0] ?? 0) + (dot[1] ?? 0) + (dot[2] ?? 0)) / 765;
+      if (earth.light > 0.6) earth.full += 1;
     };
     document.addEventListener('securitypolicyviolation', (e) => {
       earth.refused.push(`${e.violatedDirective} ${e.blockedURI}`);
@@ -32,6 +44,7 @@ async function countFromStart(lock: Page): Promise<void> {
   });
   await lock.reload();
 }
+const light = (lock: Page) => lock.evaluate(() => (globalThis as Counted).earth?.light ?? -1);
 const drawn = (lock: Page) => lock.evaluate(() => (globalThis as Counted).earth?.drawn ?? -1);
 /** How often it draws while the window draws itself twenty times. */
 const drawnInTwenty = (lock: Page) =>
@@ -108,38 +121,28 @@ async function letIn(lock: Page, token: string): Promise<void> {
 }
 const HELD = { DRASHTI_TEST_SHOW_OPERATOR: 'test' };
 
-test('at the yes its light rises, then falls to the very colour Drashti opens in, and stays there', async () => {
-  // A light look: the page itself is dark, so its own ground could not pass for it.
-  const { app, access: list } = await launchApp(
-    { ...CHIP, ...HELD, DRASHTI_TEST_APPEARANCE: 's82' },
-    undefined,
-    { as: 'locked' },
-  );
+test('at the yes its light fills the window, and stays, alive, until the window goes', async () => {
+  const { app, access: list } = await launchApp({ ...CHIP, ...HELD }, undefined, { as: 'locked' });
   try {
     const lock = await lockPage(app);
+    await countFromStart(lock);
     const lives = await livesHere(lock);
+    if (lives) await expect.poll(() => light(lock)).toBeLessThan(0.25);
     await letIn(lock, approvedToken(list, PLACEHOLDER_PERSON));
     await expect(world(lock)).toHaveAttribute('data-mood', 'right');
     if (!lives) return;
-    await expect(world(lock)).toHaveAttribute('data-arrived', '');
-    const sky = () =>
-      world(lock).evaluate((node) => {
-        const probe = document.createElement('i');
-        probe.style.color = getComputedStyle(document.documentElement).getPropertyValue('--world-opens-in');
-        document.body.append(probe);
-        const opensIn = getComputedStyle(probe).color;
-        probe.remove();
-        const { backgroundColor, opacity } = getComputedStyle(node, '::after');
-        return { opacity, itsOwn: backgroundColor === opensIn, dark: backgroundColor === 'rgb(5, 7, 13)' };
-      });
-    // Within 2 s: the lock window goes 4 s after the yes, and a wrong colour must be named before that.
-    await expect.poll(sky, { timeout: 2_000 }).toEqual({ opacity: '1', itsOwn: true, dark: false });
+    // More pictures at its height than its last steps there make: it does not stop dead. The window goes 4 s after the yes.
+    await expect
+      .poll(() => lock.evaluate(() => (globalThis as Counted).earth?.full ?? 0), { timeout: 2_800 })
+      .toBeGreaterThan(12);
+    expect(await light(lock)).toBeGreaterThan(0.6);
+    await expect(lock.locator('[data-lock-card]')).toBeVisible();
   } finally {
     await app.close();
   }
 });
 
-test('with Motion off the still stands to the end, under the card’s words', async () => {
+test('with Motion off the still stands to the end, under the card', async () => {
   const userData = mkdtempSync(join(tmpdir(), 'drashti-e2e-'));
   writeFileSync(
     join(userData, 'drashti-appearance.json'),
@@ -156,8 +159,7 @@ test('with Motion off the still stands to the end, under the card’s words', as
     await stillStands(lock);
     await letIn(lock, approvedToken(list, PLACEHOLDER_PERSON));
     await expect(world(lock)).toHaveAttribute('data-mood', 'right');
-    await expect(lock.getByRole('heading', { level: 1 })).toHaveText('This computer is let in');
-    await expect(world(lock)).not.toHaveAttribute('data-arrived', '');
+    await expect(lock.locator('[data-lock-card]')).toBeVisible();
     await expect(world(lock).locator('canvas')).toHaveCount(0);
   } finally {
     await app.close();
