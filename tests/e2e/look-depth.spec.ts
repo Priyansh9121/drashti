@@ -16,7 +16,7 @@ import {
   type PageGlobals,
 } from './helpers';
 import { unmeasuredWays } from './measured-ways';
-import { panelsDrawn, panelsOf } from './panel-paints';
+import { barGround, panelsDrawn, panelsOf } from './panel-paints';
 
 /*
  * Palette-preserving Depth: every appearance uses square-clipped inner rooms and a static under-content corner ring.
@@ -208,10 +208,11 @@ const depthOf = (
     clip,
   ];
   const [glass = ''] = own.panel;
+  const [list = ''] = own.zones.left;
   return {
     look: 'depth',
     ground: rgb(paint.bg),
-    header: [rgb(paint.hd), CLEAR],
+    header: [barGround(a.id), CLEAR],
     // Simple Mode's bar is itself the zone, so its top edge is the colour's own trim (barTrim below); Pro Mode's is its
     // slot's.
     bar: [glass, mode === 'pro' ? lit : CLEAR],
@@ -219,9 +220,13 @@ const depthOf = (
     footer: null,
     // The room round the middle's own content, 8 px on every side, and round all three columns' in Simple Mode (the
     // owner's "more room" of 20 Dec 2026: --depth-gap, console-look30.css).
-    left: panel(glass, mode === 'pro' ? 'hidden hidden' : 'clip clip', mode === 'pro' ? '0px' : '8px'),
+    left: panel(list, mode === 'pro' ? 'hidden hidden' : 'clip clip', mode === 'pro' ? '0px' : '8px'),
     middle: panel(own.zones.middle[0] ?? '', 'clip clip', '8px'),
-    right: panel(mode === 'pro' && own.light ? CLEAR : glass, 'clip clip', mode === 'pro' ? '0px' : '8px'),
+    right: panel(
+      mode === 'pro' && (own.light || own.glass) ? CLEAR : glass,
+      'clip clip',
+      mode === 'pro' ? '0px' : '8px',
+    ),
     // The divider at rest: "one faint line. Never a bright outline" (the owner's approved DESIGN.md, 19 Dec 2026), the
     // colour's own; pointed at or held it is 3:1 (approved-look30.test.ts).
     splitter: cssPaint30(paint.ln),
