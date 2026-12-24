@@ -40,7 +40,7 @@ describe('the silk of the colours of glass', () => {
 
   it('has a quiet shade of its own, for the plate under words that stand on it, and every word reads 7:1 there', () => {
     for (const { id, t } of GLASS) {
-      const plate = 'ribq' in t ? t.ribq : '';
+      const { ribq: plate = '' } = 'ribq' in t ? t : {};
       expect(plate, id).toMatch(/^#[0-9a-f]{6}$/u);
       for (const ink of [t.tx, t.mu]) expect(contrastRatio(ink, plate), id).toBeGreaterThanOrEqual(7);
     }
