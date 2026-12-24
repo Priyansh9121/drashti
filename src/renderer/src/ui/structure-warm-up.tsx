@@ -8,7 +8,7 @@ import { BookOpen, FileText, ListMusic, ListPlus, Search, Video, X } from './ico
 import { cx } from './cx';
 import { EMPTY_TILE } from './empty-tile';
 // LOOK31 BEGIN answers
-import { FaintRow, SmallAnswers } from './small-answers-warm-up';
+import { Curve, FaintRow, SmallAnswers } from './small-answers-warm-up';
 // LOOK31 END answers
 
 const nativePictures = new WeakMap<HTMLCanvasElement, (frame: number) => void>();
@@ -843,9 +843,7 @@ function StructuralDrawing({
             className={rowClass({ selected: true }) + ' absolute top-0 left-0 h-14'}
             style={{ width: 128 }}
           />
-          <svg width={160} height={54} viewBox="0 0 160 54" className="absolute left-0" style={{ top: 58 }}>
-            <path d="M0 0C220 0 0 54 160 54" fill="none" stroke="#3c4a5a" strokeWidth={2} />
-          </svg>
+          <Curve />
           <span data-variant="secondary" className="absolute top-16 left-1 h-8 w-18 rounded-md border" />
           <span data-row-backing="" className="absolute top-16 left-20 h-8 w-8" />
           <span className="absolute top-16 left-29 h-8 w-10 rounded-lg border border-l-3 border-line/60" />

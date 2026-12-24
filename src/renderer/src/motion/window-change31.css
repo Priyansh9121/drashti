@@ -39,7 +39,8 @@
   /* Polished metal with a light of its own, darker towards its edges as a face that curves away from the lamp. */
   & [data-part='side-goes'] {
     transform: translateZ(50vw);
-    background:
+    background-color: var(--wc31-ground);
+    background-image:
       radial-gradient(120% 90% at 50% 40%, transparent 45%, rgb(0 0 0 / 34%) 100%),
       linear-gradient(180deg, rgb(255 255 255 / 30%), transparent 16% 84%, rgb(0 0 0 / 26%)),
       linear-gradient(
@@ -49,7 +50,7 @@
         rgb(255 255 255 / 30%) 74%,
         transparent 86%
       ),
-      var(--wc31-metal), var(--wc31-ground);
+      var(--wc31-metal);
     background-size: 100% 100%;
     box-shadow:
       inset 0 0 0 2px rgb(255 255 255 / 70%),
@@ -118,7 +119,52 @@
   mask: radial-gradient(closest-side, transparent 42%, #000 66% 98%, transparent);
 }
 
-/* 3. The light that runs along the top bar as the window builds itself (window-build31.ts), which gives it the bar's height. */
+/* 3. The sun switch's light (ui/switches/day-crossing.ts): the window as it was, cut round where the light has been, and the
+   light's own thin edge. */
+[data-showpiece31='day'] {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  contain: strict;
+  pointer-events: none;
+
+  & > * {
+    position: absolute;
+    inset: 0;
+  }
+  & > [data-part='edge'] {
+    inset: 0 auto auto 0;
+    width: 512px;
+    height: 512px;
+    margin: -256px 0 0 -256px;
+    will-change: transform, opacity;
+    background: radial-gradient(
+      closest-side,
+      transparent 52%,
+      rgb(255 214 150 / 7%) 74%,
+      rgb(255 206 134 / 24%) 88%,
+      rgb(255 236 198 / 50%) 90%,
+      rgb(255 200 122 / 26%) 91.5%,
+      rgb(255 190 104 / 8%) 95%,
+      transparent
+    );
+  }
+}
+
+/* The window as it was lies still from its first frame. In a layer: there !important is stronger than one outside
+   (the words Pro and Simple come in with one). */
+@layer base {
+  [data-day-first] *,
+  [data-day-first] ::before,
+  [data-day-first] ::after {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    transition: none !important;
+  }
+}
+
+/* 4. The light that runs along the top bar as the window builds itself (window-build31.ts), which gives it the bar's height. */
 [data-showpiece31='build'] {
   position: fixed;
   inset: 0 0 auto;
