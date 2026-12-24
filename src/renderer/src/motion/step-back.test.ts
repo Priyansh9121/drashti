@@ -3,7 +3,7 @@ import { noteShowChange } from '../engine/show-changed';
 
 const may = vi.hoisted(() => ({ play: true }));
 vi.mock('./showpiece31', () => ({ showpiece31: () => may.play }));
-import { layerOver, originIn, STEP_BACK, stepBack } from './step-back';
+import { layerOver, originIn, standAllForward, STEP_BACK, stepBack } from './step-back';
 
 /** A part of the window that is drawn at once as large as it was asked to be, and whose movements end when told. */
 class Part {
@@ -88,5 +88,12 @@ describe('what lies behind a dialog steps back, and comes forward as the last on
     expect(covered.style).toEqual({ scale: '', transformOrigin: '' });
     close();
     expect(covered.moves).toHaveLength(1);
+
+    // So it does for a line that comes with a key in it (the Undo line, as a question closes).
+    const line = new Part();
+    stepBack(line as never)();
+    expect(line.moves).toHaveLength(2);
+    standAllForward();
+    expect(line.style).toEqual({ scale: '', transformOrigin: '' });
   });
 });

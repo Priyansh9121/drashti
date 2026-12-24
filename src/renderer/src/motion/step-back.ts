@@ -65,11 +65,19 @@ function standForward(node: HTMLElement): void {
   if (move) end31(move);
 }
 
+/**
+ * All of it stands where it belongs, at once: something went up on the screens, or a line with a key in it came into a part
+ * that is on its way (library/UndoBar.tsx), which may be pressed from its first frame.
+ */
+export function standAllForward(): void {
+  for (const node of [...back.keys()]) standForward(node);
+}
+
 /** What the Library or Sabha flow lies over steps back under it; what it returns brings it forward. */
 export function stepBack(node: HTMLElement): () => void {
   if (!showpiece31()) return () => undefined;
   sendBack(node, '50% 50%');
-  const unhear = onShowChanged(() => standForward(node));
+  const unhear = onShowChanged(standAllForward);
   return () => {
     unhear();
     bringForward(node);
@@ -89,7 +97,7 @@ export function layerOver(): () => void {
     );
     const origins = parts.map((part) => originIn(window, part.getBoundingClientRect()));
     parts.forEach((part, i) => sendBack(part, origins[i] ?? ''));
-    unhearShow = onShowChanged(() => parts.forEach(standForward));
+    unhearShow = onShowChanged(standAllForward);
   }
   let over = false;
   return () => {
