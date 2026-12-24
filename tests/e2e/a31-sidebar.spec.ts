@@ -4,7 +4,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { settled } from './a11y';
 import { cardsShow, catchAt, letGo } from './a31-cards';
-import { closeLibrary, letTimePass, openLibrary, operatorReady, type PageGlobals } from './helpers';
+import {
+  chooseMenuItem,
+  closeLibrary,
+  letTimePass,
+  openLibrary,
+  operatorReady,
+  type PageGlobals,
+} from './helpers';
 import { makeTestImage } from './test-media';
 import { launchMotionApp } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
@@ -83,6 +90,13 @@ test('the light goes with the mouse from row to row, and lies over nothing once 
   }
 });
 
+const goLive = (win: Page) =>
+  win.evaluate(async () => {
+    const d = (globalThis as PageGlobals).drashti;
+    const show = (await d.library.listPresentations())[0];
+    if (show) await d.engine.dispatch({ type: 'goLive', presentationId: show.id, slideIndex: 0 });
+  });
+
 test('the light stays where it is for a list that moves under a still mouse, and while anything is live', async () => {
   test.setTimeout(120_000);
   const { app, win } = await start();
@@ -98,11 +112,7 @@ test('the light stays where it is for a list that moves under a still mouse, and
       }),
     );
     expect(moved, 'a new row above it').toBe(false);
-    await win.evaluate(async () => {
-      const d = (globalThis as PageGlobals).drashti;
-      const show = (await d.library.listPresentations())[0];
-      if (show) await d.engine.dispatch({ type: 'goLive', presentationId: show.id, slideIndex: 0 });
-    });
+    await goLive(win);
     await letTimePass(win, 1000, 'the show is quiet, and live');
     await pointAt(win, 1);
     expect(await paneDuring(win, () => pointAt(win, 2)), 'live').toBe(false);
@@ -253,11 +263,7 @@ test('while something is live the column folds at once, and nothing of the show 
   test.setTimeout(120_000);
   const { app, win } = await start();
   try {
-    await win.evaluate(async () => {
-      const d = (globalThis as PageGlobals).drashti;
-      const show = (await d.library.listPresentations())[0];
-      if (show) await d.engine.dispatch({ type: 'goLive', presentationId: show.id, slideIndex: 0 });
-    });
+    await goLive(win);
     await letTimePass(win, 1000, 'the show is quiet, and live');
     const kept = await keptPlaces(win);
     const live = await box(win, 'live-preview');
@@ -381,5 +387,40 @@ test('a folder opens as a page of its own in the panel and goes back the other w
   } finally {
     await app.close();
     rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test('what lies behind a dialog steps back and comes forward again; LIVE and the show controls never do, and in a live sabha nothing does', async () => {
+  test.setTimeout(150_000);
+  const { app, win } = await start();
+  const behind = () =>
+    win
+      .locator('[data-arrangement-slot="left"], [data-arrangement-slot="middle"]')
+      .evaluateAll((parts) => parts.map((part) => getComputedStyle(part).scale));
+  const live = win.locator('[data-arrangement-slot="live"]');
+  const openAndShut = async (says: string, back: string) => {
+    const kept = [await keptPlaces(win), await live.boundingBox()];
+    // By the mouse: opened by a key, a dialog is there at once and nothing moves for it.
+    await rows(win).nth(1).click();
+    await chooseMenuItem(app, 'keyboard-shortcuts');
+    const dialog = win.getByTestId('keys-sheet');
+    await expect(dialog).toBeVisible();
+    await settled(win);
+    expect(await behind(), says).toEqual([back, back]);
+    expect([await keptPlaces(win), await live.boundingBox()], says).toEqual(kept);
+    await dialog
+      .getByRole('button', { name: /^Close/u })
+      .first()
+      .click();
+    await expect(dialog).toHaveCount(0);
+    await settled(win);
+    expect(await behind(), `${says}, shut again`).toEqual(['none', 'none']);
+  };
+  try {
+    await openAndShut('nothing on the screens', '0.985');
+    await goLive(win);
+    await openAndShut('a slide on the screens', 'none');
+  } finally {
+    await app.close();
   }
 });
