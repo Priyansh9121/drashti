@@ -54,9 +54,8 @@ const openRow = (row: Box31): Keyframe => ({
   clipPath: inset31(row, [0, 0, 0, 0], '9px'),
 });
 
-const TAKEN =
-  'button, input, select, textarea, a, [role="slider"], [data-a11y-picture], [data-live-preview], [data-show-control]';
-/** Beside its key the row may lie over the ground and words, never over a control, a picture or another panel. */
+const TAKEN = '[data-a11y-picture], [data-live-preview], [data-show-control]';
+/** Beside its key the row lies over what is there, as any menu does: never over a picture, a show control or another panel. */
 function free(select: HTMLSelectElement, key: DOMRect, left: number, wide: number): boolean {
   if (left < 4 || left + wide > window.innerWidth - 4) return false;
   const panel = select.closest('[role="dialog"], section') ?? document.body;

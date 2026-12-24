@@ -242,6 +242,21 @@ describe('words that change twice', () => {
   });
 });
 
+describe('words that change in a button held as wide as it was', () => {
+  it('leave its face alone: it has not grown or shrunk', () => {
+    const button = new Part(['[data-console-button30]'], () => ({ borderTopWidth: '1px' }));
+    const label = new Part();
+    button.append(label);
+    button.style['background'] = 'gold';
+    button.clientWidth = 90;
+    label.offsetWidth = 85;
+    swapWords31(node(label), 'Send');
+    expect(button.children.some((part) => 'answerOld31' in part.dataset)).toBe(true);
+    expect(button.children.some((part) => 'answerFace31' in part.dataset)).toBe(false);
+    expect(button.style['background']).toBe('gold');
+  });
+});
+
 describe('a main button that is drawn aside by the pointer and has new words', () => {
   /** The button, and the page's own pointer over it (console-pointer-bindings30.ts). */
   const pointedAt = () => {

@@ -68,8 +68,10 @@ for (const id of colours)
           await letGo(win);
           await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearAll' }));
           await quiet(win);
+          const rows = win.getByTestId('message-row');
+          await rows.filter({ hasText: 'Car to move' }).scrollIntoViewIfNeeded();
           const rises = catchAt(win, 80, '[data-pin-moves]');
-          await row.getByTestId('message-pin').click();
+          await rows.filter({ hasText: 'Lost item' }).getByTestId('message-pin').click();
           await rises;
           await shoot('pin-2-half');
           await letGo(win);

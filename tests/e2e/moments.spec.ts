@@ -75,7 +75,8 @@ test('a chat message flies off from Send to its place in the chat, and only then
     const sent = chat.getByTestId('chat-message').filter({ hasText: 'Placeholder first message' });
     await expect(sent).toHaveCount(1);
     await expect(send).toHaveText('Sent');
-    // It keeps its size, so nothing beside it moves.
+    // It keeps its size, so nothing beside it moves, and no face of the Send lies under its new words.
+    await expect(send.locator('[data-answer-face31]')).toHaveCount(0);
     expect((await send.boundingBox())?.width).toBe(wide);
     const [from, plane, to] = [
       await middleOf(send),
@@ -271,7 +272,7 @@ test('a dropdown of a few choices opens in its own key and is a key again; a lon
     const open = await row.boundingBox();
     expect(open?.height).toBe(key?.height);
     expect(open?.y).toBe(key?.y);
-    await expect(row.getByRole('radio')).toHaveText(['A ring', 'A bar', 'None']);
+    await expect(row.getByRole('radio')).toHaveText(['A ring', 'A bar', 'Neither']);
     await expectNoSeriousA11yIssues(win, 'choices in their key', '[data-testid="timer-look"]');
     await row.getByRole('radio', { name: 'A bar' }).click();
     // Chosen at once; the row goes in its own time.
