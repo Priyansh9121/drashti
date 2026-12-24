@@ -122,7 +122,7 @@ export function Columns({
       />
       {/* The window's ink, in the middle's own colour (Session 44: its zone; Black and White their own ink). */}
       <div
-        className="flex min-h-0 min-w-0 flex-1 flex-col bg-ink pr-6"
+        className="flex min-h-0 min-w-0 flex-1 flex-col bg-ink pr-6 [anchor-name:--middle]"
         data-testid="column-middle"
         data-zone="middle"
       >

@@ -68,7 +68,7 @@ const up = () => {
   };
 };
 
-const start = (autoAdvance?: (number | null)[], names = 'ABCD') => {
+const start = (autoAdvance?: (number | null)[], names = 'ABCD', onFault?: (step: string) => void) => {
   source.set('p', slides(names, 'old'), [], autoAdvance ? { autoAdvance } : {});
   engine = new ShowEngine(source, new RecordingTransport(), () => (clock += 10), playlists, {
     schedule: (_ms, go) => {
@@ -77,6 +77,7 @@ const start = (autoAdvance?: (number | null)[], names = 'ABCD') => {
         waiting = null;
       };
     },
+    ...(onFault ? { onFault } : {}),
   });
 };
 
@@ -138,6 +139,17 @@ describe('a presentation imported again while it is up', () => {
     expect([hall(), upNext()]).toEqual(['old D', 'm-pic']);
     press('back');
     expect(hall()).toBe('new D');
+  });
+
+  it('under a sound’s row with the library failing: the slide’s place alone is not known, and nothing else is lost', () => {
+    const said: string[] = [];
+    start(undefined, 'ABCD', (step) => said.push(step));
+    press(goLive(3), 'next');
+    source.order = () => {
+      throw new Error('the library does not answer');
+    };
+    expect(engine.slideAt()).toEqual({});
+    expect(said).toEqual(['reading the place of the slide up']);
   });
 
   it('nothing else puts the new words up by itself: other changes, black, a window or a node that comes in', () => {

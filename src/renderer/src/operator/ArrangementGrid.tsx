@@ -240,7 +240,7 @@ export function ArrangementGrid({
         {slots.left}
       </div>
       <div
-        className="arrangement-slot"
+        className="arrangement-slot [anchor-name:--middle]"
         data-arrangement-slot="middle"
         data-zone="middle"
         data-testid="column-middle"
