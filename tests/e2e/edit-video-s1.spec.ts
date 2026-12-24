@@ -173,7 +173,7 @@ test('Save pins the current showing and a later attempt waits for its edited cop
       async () => (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.layers.background,
     );
     const dialog = await open(win, 'Placeholder private');
-    await dialog.getByRole('button', { name: 'Playback', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Speed and fades', exact: true }).click();
     await dialog.getByLabel('Speed').selectOption('2');
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(dialog.getByTestId('edit-video-status')).toHaveText('Preparing');

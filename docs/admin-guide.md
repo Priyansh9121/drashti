@@ -762,7 +762,7 @@ Drashti's bundled FFmpeg prepares Media's silent frame strip, the chosen sound t
 
 ### Lighter playing copies and clip exports
 
-On computers with at most two logical processor cores, or software video decoding or drawing, Drashti checks videos while idle. A picture larger than 1920 × 1080 (1080 × 1920 for portrait) gets a lighter copy that keeps its proportions, sound and transparency; a smaller one is never enlarged. **Media information…** shows its status. Edit Video's **Preparation and export** holds **Stop lighter copy** and **Retry lighter copy**. A current showing keeps its file; the next uses the ready copy.
+On computers with at most two logical processor cores, or software video decoding or drawing, Drashti checks videos while idle. A picture larger than 1920 × 1080 (1080 × 1920 for portrait) gets a lighter copy that keeps its proportions, sound and transparency; a smaller one is never enlarged. **Media information…** shows its status. Edit Video's **Export** holds **Stop lighter copy** and **Retry lighter copy**. A current showing keeps its file; the next uses the ready copy.
 
 Leave at least 2 GB free after copies and exports. Saved-edits exports use the full-quality original with the saved choices, once ready; Original exports use its original picture and sound. Neither uses a lighter playing copy. **Vertical 9:16** keeps the middle in a 1080 × 1920 frame; choose WebM to keep transparency. The system's **Save as…** chooses a new file, keeping the original even if its name is chosen. **Also add the clip to Media** adds only a checked, finished file.
 
