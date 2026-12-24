@@ -22,6 +22,9 @@ export function drawAppearance(root: AppearanceRoot, now: AppearanceNow): void {
   root.dataset['base'] = now.base;
   // What the colour is made of (approved-colours30.json, `mat`): glass over still silk, or, not said, metal as before.
   root.dataset['material'] = now.vars['--console-mat'] === 'glass' ? 'glass' : 'metal';
+  // Whether its keys are of the window's own tone, or dark ones in a light window (`kt`, their words, tells).
+  const words = now.vars['--console-kt'] ?? 'initial';
+  root.dataset['keyTone'] = words === 'initial' || words === now.vars['--console-tx'] ? 'window' : 'own';
   root.dataset['interfaceMotion'] = now.motion;
   root.dataset['moving'] = now.moving ? 'on' : 'off';
   root.dataset['lookMotion'] = now.look.join(' ');
