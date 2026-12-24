@@ -547,3 +547,75 @@ it('lets a copy go beside the music alone, and holds every other while it plays'
     rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 }, 15_000);
+
+it('never lets a file somebody asked for wait behind the songs’ shapes, the one being read included', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-songs-give-way-'));
+  const db = openDatabase(join(dir, 'library.sqlite'));
+  const source = join(dir, 'Placeholder source.m4a');
+  writeFileSync(source, 'Placeholder source bytes');
+  let slideUp = false;
+  const children = fakeEncoders();
+  const service = new ConvertService({
+    db,
+    mediaDir: dir,
+    ffmpegPath: () => 'placeholder-ffmpeg',
+    busy: () => null,
+    showBusy: () => slideUp,
+    freeBytes: () => 100 * 1024 ** 3,
+    changed: () => undefined,
+    libraryChanged: () => undefined,
+    log: () => undefined,
+  });
+  const info = { durationMs: 1000, video: null, audio: null };
+  const began: string[] = [];
+  const save = (name: string, song: boolean, waitForShow = song) =>
+    service.saveCopy(source, join(dir, `Placeholder ${name}.m4a`), info, {
+      args: (tmp: string) => {
+        began.push(name);
+        return [tmp];
+      },
+      lengthMs: 1000,
+      waitForShow,
+      besideMusic: song,
+      background: song,
+    });
+  const begun = async (count: number) => {
+    await vi.waitFor(() => expect(children).toHaveLength(count), { timeout: 2500 });
+    return children[count - 1];
+  };
+  try {
+    const first = save('song one', true);
+    const second = save('song two', true);
+    await begun(1);
+    // One that has to wait itself stops nothing.
+    slideUp = true;
+    service.activityChanged();
+    children[0]?.child.emit('close', 0);
+    const held = save('held', false, true);
+    const trim = save('trim', false);
+    (await begun(2))?.child.emit('close', 0);
+    await expect(trim.done).resolves.toMatchObject({ ok: true });
+    slideUp = false;
+    service.activityChanged();
+    (await begun(3))?.child.emit('close', 0);
+    await expect(held.done).resolves.toMatchObject({ ok: true });
+    // A song is being read as Save is pressed: it stops at once, and begins again after it.
+    const reading = await begun(4);
+    const combine = save('combine', false);
+    expect(reading?.kill).toHaveBeenCalledOnce();
+    reading?.child.emit('close', 0);
+    (await begun(5))?.child.emit('close', 0);
+    await expect(combine.done).resolves.toMatchObject({ ok: true });
+    // Nor does one song stop another.
+    (await begun(6))?.child.emit('close', 0);
+    (await begun(7))?.child.emit('close', 0);
+    for (const song of [first, second]) await expect(song.done).resolves.toMatchObject({ ok: true });
+    expect(began.filter((name) => !name.startsWith('song'))).toEqual(['trim', 'held', 'combine']);
+    expect(began.at(-1)).toMatch(/^song/u);
+    expect(children[5]?.kill).not.toHaveBeenCalled();
+  } finally {
+    service.close();
+    db.close();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+}, 15_000);

@@ -824,8 +824,22 @@ export class ConvertService {
       file.showUp?.();
   }
 
+  /**
+   * A song's shape (CopyOptions.besideMusic) is read slowly, minutes for a long recording: it gives way at once to a file
+   * somebody asked for that may go now, and begins again after it.
+   */
+  private givesWay({ copy }: FileJob): boolean {
+    return (
+      copy?.besideMusic === true &&
+      this.files.some((file) => !file.copy?.background && this.waitFor(file.waitForShow) === null)
+    );
+  }
+
   private pauseForActivity(running: Running | RunningFile, waitForShow: WaitsFor): Stop | null {
-    if (!running.stop && this.waitFor(waitForShow) !== null) {
+    if (
+      !running.stop &&
+      (this.waitFor(waitForShow) !== null || ('children' in running && this.givesWay(running.job)))
+    ) {
       running.stop = 'wait';
       if ('preparing' in running) running.preparing?.abort();
       if ('preparation' in running) running.preparation?.abort();

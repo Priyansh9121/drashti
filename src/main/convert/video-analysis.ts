@@ -89,10 +89,17 @@ const READ = {
   audio: { hertz: 8_000, parts: SONG_BUCKETS },
 } as const;
 
-/** How many of each are kept: many songs never push the videos' out. */
+/**
+ * How many times faster than it plays a song is read, at most: the disk may be playing that very file, and an old turning
+ * one must never leave a gap in the music. Five minutes take 12 seconds, three hours about 7 minutes, far inside the
+ * conversions' time limit (workMsFor: four times its length and 5 minutes).
+ */
+const SONG_READ_RATE = 25;
+
+/** How many of each are kept: many songs never push the videos' out. `small`: never too large together, only too many. */
 const KEPT = [
-  { names: /^[a-f0-9]{64}-(?:silent|visual|\d+)-v\d+\.json$/u, most: 200 },
-  { names: /^[a-f0-9]{64}-song-v\d+\.json$/u, most: 1000 },
+  { names: /^[a-f0-9]{64}-(?:silent|visual|\d+)-v\d+\.json$/u, most: 200, small: false },
+  { names: /^[a-f0-9]{64}-song-v\d+\.json$/u, most: 1000, small: true },
 ] as const;
 
 /** Operator-only derived data. All FFmpeg work is owned by conversion's single idle worker. */
@@ -107,6 +114,14 @@ export class VideoAnalysisService {
     this.dir = join(deps.mediaDir, 'video-analysis');
     this.parts = join(this.dir, 'parts');
     mkdirSync(this.parts, { recursive: true });
+  }
+  private forget(key: string): void {
+    this.requested.delete(key);
+    try {
+      this.keep();
+    } catch {
+      /* It is asked for once more at the next start. */
+    }
   }
   /** Called after startup recovery; conversions still enforce show/stream/recording gates. */
   resume(): void {
@@ -257,6 +272,7 @@ export class VideoAnalysisService {
       '1',
       '-filter_threads',
       '1',
+      ...(entry.sound ? ['-readrate', String(SONG_READ_RATE)] : []),
       ...analysisInput(entry.source, entry.sound ? 'audio' : 'video'),
     ];
     const read = READ[entry.sound ? 'audio' : 'video'];
@@ -275,6 +291,8 @@ export class VideoAnalysisService {
           waitForShow: true,
           // The song that plays has its own time line while nothing else is up.
           besideMusic: entry.sound,
+          // Whatever the operator asked for goes first.
+          background: entry.sound,
           strictPriority: true,
           estimatedBytes: MAX_ARTIFACT_BYTES,
           kind: 'analysis',
@@ -366,6 +384,8 @@ export class VideoAnalysisService {
         error instanceof AnalysisFailure
           ? error.words
           : 'The video could not be prepared. Check its file, then try again.';
+      // A song that cannot be read is not tried at every start: the player asks when it plays.
+      if (entry.sound && !this.closed) this.forget(key);
     }
   }
   private readThenRemove(file: string): string {
@@ -451,9 +471,10 @@ export class VideoAnalysisService {
   private prune(keep: string): void {
     try {
       const all = readdirSync(this.dir);
-      for (const { names, most } of KEPT) {
-        const files = all
-          .filter((name) => names.test(name))
+      for (const { names, most, small } of KEPT) {
+        const named = all.filter((name) => names.test(name));
+        if (small && named.length <= most) continue;
+        const files = named
           .map((name) => {
             const stat = statSync(join(this.dir, name));
             return { name, size: stat.size, mtimeMs: stat.mtimeMs };

@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -107,8 +107,10 @@ it('uses bundled scene/tile/PCM filters through one idle queue and reuses a dura
   expect(result.storyboard).toMatch(/^data:image\/jpeg;base64,/u);
   // Two readings: the pictures (cuts and storyboard together), then the sound.
   expect(queued).toHaveBeenCalledTimes(2);
-  for (const call of queued.mock.calls)
+  for (const call of queued.mock.calls) {
     expect(call[3]).toMatchObject({ waitForShow: true, strictPriority: true });
+    expect(call[3].background).toBe(false);
+  }
   expect((await sha256File(source)).sha256).toBe(digest);
   analysis.close();
   analysis = new VideoAnalysisService({ mediaDir: dir, conversions, row });
@@ -200,6 +202,10 @@ it.each([
     expect(loudest(20, 220)).toBeLessThan(0.02);
     expect(loudest(300, 480)).toBeGreaterThan(0.05);
     expect(queued).toHaveBeenCalledTimes(1);
+    // After every file somebody asked for, and read no faster than a disk that plays it can bear.
+    const options = queued.mock.calls[0]?.[3];
+    expect([options?.background, options?.besideMusic, options?.strictPriority]).toEqual([true, true, true]);
+    expect(options?.args('').join(' ')).toMatch(/ -readrate 25 .*-i /u);
     // Kept with the media: the next start reads it, and FFmpeg is not asked again.
     analysis.close();
     analysis = new VideoAnalysisService({ mediaDir: dir, conversions, row });
@@ -209,3 +215,25 @@ it.each([
   },
   15_000,
 );
+
+it('does not try a song that cannot be read again at every start', async () => {
+  const { row } = await start(true);
+  writeFileSync(join(dir, 'broken.wav'), 'Placeholder: no sound at all');
+  db.prepare(
+    "INSERT INTO media (id, kind, name, path, sha256, playable) VALUES ('s', 'audio', 'Placeholder song', 'broken.wav', ?, 1)",
+  ).run('b'.repeat(64));
+  const state = () => {
+    const result = analysis.get('s');
+    return result.ok ? result.analysis.state : result.message;
+  };
+  const asked = () => readFileSync(join(dir, 'video-analysis', 'requests.json'), 'utf8');
+  state();
+  expect(asked()).toContain('"s"');
+  await vi.waitFor(() => expect(state()).toBe('failed'), { timeout: 10_000 });
+  expect(asked()).toBe('[]');
+  analysis.close();
+  const queued = vi.spyOn(conversions, 'saveCopy');
+  analysis = new VideoAnalysisService({ mediaDir: dir, conversions, row });
+  analysis.resume();
+  expect(queued).not.toHaveBeenCalled();
+}, 15_000);
