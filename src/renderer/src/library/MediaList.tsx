@@ -480,6 +480,7 @@ function MediaFiles({ platform }: { platform: string }) {
           aria-label="Media"
           className="relative min-h-0 flex-1 overflow-y-auto focus:outline-none"
           data-testid="media-list"
+          data-follow31=""
           data-count={media.length}
           onPointerDown={box.onPointerDown}
           onKeyDown={(e) => {

@@ -87,7 +87,7 @@ export function PlaylistFolders() {
           Folders in {here}
         </h2>
       </div>
-      <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pb-2">
+      <ul data-follow31="" className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pb-2">
         {up && (
           <li>
             <button

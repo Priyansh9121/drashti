@@ -209,7 +209,7 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
           aria-label="Chapters"
           className="w-[min(14rem,35%)] shrink-0 overflow-y-auto border-r border-line px-3 pt-1 pb-3"
         >
-          <ul className="space-y-0.5 text-sm">
+          <ul className="space-y-0.5 text-sm" data-follow31="">
             {MANUAL_CHAPTERS.map((c) => (
               <li key={c.id}>
                 <button

@@ -297,6 +297,7 @@ export function Menu({
       ref={ref}
       data-motion={consoleMenu ? undefined : arriving}
       data-console-choice-menu={consoleMenu ? '' : undefined}
+      data-follow31={consoleMenu ? '' : undefined}
       role="menu"
       aria-label={label}
       tabIndex={-1}

@@ -424,6 +424,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
           ref={listRef}
           aria-label="Playlists and folders"
           data-testid={tree.length > 0 ? 'playlist-tree' : undefined}
+          data-follow31=""
           hidden={tree.length === 0}
           tabIndex={-1}
           // Outside a playlist's name (which takes them itself), the library's rows dropped with no playlist open: a
@@ -984,7 +985,7 @@ function TemplateList() {
             Open a playlist and choose Save as template in its menu.
           </EmptyState>
         ) : (
-          <ul className="space-y-1" aria-label="Templates" data-testid="template-list">
+          <ul className="space-y-1" aria-label="Templates" data-testid="template-list" data-follow31="">
             {templates.map((t) => (
               <li key={t.id} className="flex items-center gap-1">
                 <button

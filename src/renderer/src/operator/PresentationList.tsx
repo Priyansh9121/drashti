@@ -473,6 +473,7 @@ export function PresentationList({ platform }: { platform: string }) {
             aria-label="Presentations"
             className="relative min-h-0 flex-1 overflow-y-auto focus:outline-none"
             data-testid="presentation-list"
+            data-follow31=""
             data-count={presentations.length}
             onPointerDown={box.onPointerDown}
             onKeyDown={onKeyDown}
