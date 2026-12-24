@@ -707,6 +707,12 @@ async function roomsOf(app: ElectronApplication, win: Page): Promise<Room[]> {
       () => closeLibrary(win),
     ),
     room(
+      'wallpapers',
+      '#wallpaper-picker',
+      () => win.getByRole('button', { name: 'Choose the wallpaper', exact: true }).click(),
+      () => win.keyboard.press('Escape'),
+    ),
+    room(
       'Sabha flow',
       '[data-testid="sabha-flow"]',
       () => press('sabha-flow-button'),

@@ -28,6 +28,7 @@ const NOT_WALKED: Record<string, string> = {
   'node-use-as-main-confirm': 'this computer as a node: a31-hard-everyone-asks',
   'remove-items-confirm': 'several rows, the live one among them: a31-hard-everyone-asks',
   'Delete the audio playlist': 'its key has no word that says it asks: a31-hard-everyone-asks',
+  'video-input-remove': 'its key comes with the keyboard on its row: a31-hard-everyone-asks',
   'RemoveAsk.tsx': 'its name comes with it: met as “Remove …?” in the Screens dashboard',
   'chat-remove-all-confirm': 'people with phones in the chat: chat-operator.spec.ts',
   'go-live-confirm': 'a stream: stream-live.spec.ts',

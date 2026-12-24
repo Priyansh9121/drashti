@@ -395,6 +395,11 @@ test('the colours, many at once', async () => {
  * One room, for a kind is drawn from the colour alone: Pro Mode, or with A31_ROOM=parts the list of the interface's parts,
  * which has every button in each size, and switched off.
  */
+/**
+ * By design: Audience and Stage stand still under a press, for they change the hall (SWITCH_STILL). Simple Mode takes two
+ * presses: the knob beside it leans, one press alone is answered in words, and it is never switched off.
+ */
+const STAND_STILL = /^(switch-audience|switch-stage|simple-mode-switch) /u;
 test('a button pressed, lit and switched off, in every colour', async () => {
   const ids = colours();
   test.setTimeout(900_000);
@@ -413,6 +418,7 @@ test('a button pressed, lit and switched off, in every colour', async () => {
         if (!seen) faults.push(`${id}: ${kind.name} is no longer there, or in no sight`);
         for (const [state, share] of Object.entries(seen ?? {}) as [string, number][]) {
           read.push(`${id} ${state} ${(share * 100).toFixed(1)}  ${kind.name}`);
+          if (STAND_STILL.test(kind.name) && state !== 'lit') continue;
           if (share < 0.03)
             faults.push(`${id}: ${kind.name} looks the same ${state} or not (${(share * 100).toFixed(1)} %)`);
         }

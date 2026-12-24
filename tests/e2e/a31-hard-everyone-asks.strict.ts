@@ -7,6 +7,7 @@ import type { VideoEditResult } from '../../src/shared/video-edit';
 import { nodeScreenReady, waitsFor } from './ci-virtual-mac';
 import {
   chooseMenuItem,
+  closeLibrary,
   importAndGetIds,
   launchApp,
   openLibrary,
@@ -419,7 +420,7 @@ test('a node: asked before it is unpaired, removed or made the Main; Cancel and 
   }
 });
 
-test('several rows with the live one among them, and an audio playlist: asked first; Escape keeps all and gives the keyboard back, yes takes them, Undo brings them back', async () => {
+test('several rows with the live one among them, an audio playlist, a camera: asked first; Escape keeps all and gives the keyboard back, yes takes them, Undo brings the rows back', async () => {
   const { app, win } = await showUp({ width: 1280, height: 800 });
   try {
     const inside = (dialog: ReturnType<Page['getByTestId']>) =>
@@ -428,10 +429,11 @@ test('several rows with the live one among them, and an audio playlist: asked fi
         'the keyboard is in it',
       );
     const rows = win.getByTestId('playlist-items').getByTestId('playlist-item');
-    const names = () => rows.evaluateAll((all) => all.map((el) => el.dataset['selectId']));
+    const names = () => rows.allInnerTexts();
     const live = rows.filter({ hasText: KIRTAN }).last();
     const film = rows.filter({ hasText: 'clip.webm' });
     const all = await names();
+    expect(new Set(all).size, 'each row has words of its own').toBe(6);
     for (const row of [film, live])
       if ((await row.getAttribute('aria-pressed')) !== 'true') await row.click({ modifiers: [MOD] });
     await live.focus();
@@ -446,7 +448,8 @@ test('several rows with the live one among them, and an audio playlist: asked fi
     await win.keyboard.press('Delete');
     await button(ask, 'Take out').press('Enter');
     await expect.poll(names, 'the two are out').toHaveLength(all.length - 2);
-    await win.keyboard.press(`${MOD}+z`);
+    // Undo is a key of the menu, which a test's own keys do not come to on a Mac.
+    await chooseMenuItem(app, 'undo');
     await expect.poll(names, 'one Undo brings both back').toEqual(all);
 
     await openSection(win, 'audio');
@@ -462,6 +465,26 @@ test('several rows with the live one among them, and an audio playlist: asked fi
     await win.keyboard.press('Escape');
     await expect(deleting).toHaveCount(0);
     expect(await lists.allTextContents(), 'Escape keeps it').toEqual(before);
+
+    await openLibrary(win);
+    await win.getByTestId('library-tab-media').press('Enter');
+    const camera = win.getByTestId('video-input-show').filter({ hasText: 'Placeholder camera' });
+    await camera.focus();
+    const trash = win.getByRole('button', { name: 'Delete “Placeholder camera”', exact: true });
+    await trash.press('Enter');
+    const removing = win.getByTestId('video-input-remove');
+    await expect(removing).toHaveAccessibleName('Delete the video input “Placeholder camera”?');
+    await inside(removing).toBe(true);
+    await win.keyboard.press('Escape');
+    await expect(removing).toHaveCount(0);
+    await expect(camera, 'Escape keeps it').toHaveCount(1);
+    await expect(trash, 'the keyboard is back on its key').toBeFocused();
+    await win.keyboard.press('Enter');
+    await button(removing, 'Delete').press('Enter');
+    await expect(camera).toHaveCount(0);
+    await expect(win.locator('body'), 'the keyboard is somewhere').not.toBeFocused();
+    await closeLibrary(win);
+    expect(await names(), 'the rows are as they were all the while').toEqual(all);
   } finally {
     await app.close();
   }
