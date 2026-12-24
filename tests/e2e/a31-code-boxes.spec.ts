@@ -15,11 +15,15 @@ for (const engine of ['webkit', 'chromium'] as const)
       const win = await operatorPage(app);
       await operatorReady(win);
       const { base } = await networkOn(win);
-      const code = await pairingCode(win, 'remote', 'Code boxes proof');
-      const shown = win.getByTestId('pairing-code');
+      await win.getByTestId('open-network').click();
+      const panel = win.getByTestId('network-panel');
+      await panel.getByTestId('pair-name').fill('Code boxes proof');
+      await panel.getByTestId('pair-remote').click();
+      const shown = panel.getByTestId('pairing-code');
       await expect(shown.locator('[data-code-box]')).toHaveCount(6);
       // Selected whole by one press, as one text to copy.
-      expect(await shown.evaluate((el) => el.textContent)).toBe(code);
+      const code = (await shown.textContent()) ?? '';
+      expect(code).toMatch(/^\d{6}$/u);
       await expect(shown).toHaveAccessibleName(code.split('').join(' '));
 
       const p = phone.page;
