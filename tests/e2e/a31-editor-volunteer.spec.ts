@@ -451,7 +451,10 @@ test('Save leaves the window as it stood: the caret, the slide and Undo; and it 
     await expect(state).toHaveText('Not saved yet');
     await save();
   });
-  await ed.keyboard.press(`${mod}+Enter`);
+  // The window may be gone before the key is let go.
+  await ed.keyboard.press(`${mod}+Enter`).catch((error: unknown) => {
+    if (!ed.isClosed()) throw error;
+  });
   await slideEditorClosed(app);
   const pages = await win.evaluate(async (id) => {
     const kept = await (globalThis as PageGlobals).drashti.library.slidesForEdit(id);
