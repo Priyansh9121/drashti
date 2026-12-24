@@ -73,7 +73,8 @@ function ringOn(picture: Decoded, page: Box) {
 }
 /**
  * In how many points two pictures are not the same, and by how much at most (of 255); null for the same. A page drawn
- * again beside a new mark is rounded otherwise in a few points, by 1 (19 of 392368 seen, 24 Dec 2026): no other picture.
+ * again beside a new mark is rounded otherwise in a few points (19 of 392368 seen, 24 Dec 2026), by 1: nobody can see it.
+ * So 1 of 255, in at most one point of 10,000, is let pass, and nothing more.
  */
 function apart(a: Decoded, b: Decoded): string | null {
   if (a.width !== b.width || a.height !== b.height) return 'another size';
@@ -83,7 +84,7 @@ function apart(a: Decoded, b: Decoded): string | null {
     if (by > 0) points += 1;
     most = Math.max(most, by);
   }
-  if (most <= 1) return null;
+  if (most <= 1 && points * 10_000 <= a.rgba.length / 4) return null;
   return `${String(points)} of ${String(a.rgba.length / 4)} points, by ${String(most)} at most`;
 }
 /** How many points differ between two pictures, outside a place. */
