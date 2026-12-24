@@ -17,6 +17,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
   writeSync,
 } from 'node:fs';
@@ -76,8 +77,8 @@ export const LIBRARY_FILE = 'drashti.sqlite';
 const JOURNALS = ['-wal', '-shm', '-journal'];
 export const MEDIA = 'Media';
 const REQUEST = 'restore-request.json';
-/** The words of a request already done, while something holds it so that it cannot be taken away (alpha.31). */
-const REQUEST_DONE = 'restore-request-done.json';
+/** The time a request already done is given (s; in 2001), while something holds it so that it cannot be taken away. */
+const REQUEST_DONE = 1e9;
 export const NOTE = 'backup.json';
 /** A scheduled backup's list of the media files it needs from the shared pool (Session 14). */
 export const MANIFEST = 'media.json';
@@ -554,20 +555,19 @@ export function requestRestore(userData: string, from: string, anyway = false): 
 
 /**
  * The request to restore, taken away for good: its words ('' when they cannot be read), or null with none and with one
- * done already. One held so that it cannot be taken away (a virus checker reads a file seconds old) is noted as done, and
- * every later start passes it over (alpha.31).
+ * done already. One held so that it cannot be taken away (a virus checker reads a file seconds old) is marked as done by
+ * its own time, which a file held takes and a full drive has room for, and every later start passes it over (alpha.31).
  */
 function takeRequest(userData: string): string | null {
   const request = join(userData, REQUEST);
-  const doneFile = join(userData, REQUEST_DONE);
   if (!existsSync(request)) return null;
-  let words = '';
-  let done = false;
+  let words: string | null = '';
   try {
-    throughLock(() => {
-      words = readFileSync(request, 'utf8');
-    });
-    done = existsSync(doneFile) && readFileSync(doneFile, 'utf8') === words;
+    if (statSync(request).mtimeMs === REQUEST_DONE * 1000) words = null;
+    else
+      throughLock(() => {
+        words = readFileSync(request, 'utf8');
+      });
   } catch {
     // Not to be read: taken away all the same.
   }
@@ -575,11 +575,10 @@ function takeRequest(userData: string): string | null {
     throughLock(() => {
       rmSync(request, { force: true });
     });
-    if (existsSync(doneFile)) removeNote(userData, REQUEST_DONE);
   } catch {
-    if (!done) writeFileSync(doneFile, words);
+    utimesSync(request, REQUEST_DONE, REQUEST_DONE);
   }
-  return done ? null : words;
+  return words;
 }
 
 /** The restart for it was refused (alpha.31): never at some later start, over what was changed since. */
@@ -1278,7 +1277,7 @@ export function restoreInTurn(
     process.exit(1);
   };
   try {
-    rmSync(left, { force: true });
+    rmSync(left, { force: true, maxRetries: 5, retryDelay: 100 });
     askedStill();
     return applyPendingRestore(userData, { ...options, askedStill });
   } finally {
