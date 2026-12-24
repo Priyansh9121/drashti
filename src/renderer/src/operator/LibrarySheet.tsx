@@ -1,18 +1,18 @@
 import { useConsolePage30 } from '../ui/use-console-page30';
 import { ConsoleChoicePill } from '../ui/ConsoleChoicePill';
-import { useEffect, useRef, useState } from 'react';
-import type { DragEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { KirtanBundleButton, KirtanBundleStatus } from '../library/KirtanBundleExport';
 import { importPaths } from '../library/import-store';
 import { closeLibrary, openLibrary, useLibraryTab } from '../library/library-store';
 import { Button, IconButton } from '../ui/Button';
-import { BookOpen, Upload, X } from '../ui/icons';
+import { BookOpen, X } from '../ui/icons';
 import { Notice } from '../ui/Notice';
-import { useDragging } from '../playlists/drag';
+import { droppedPaths, hasFiles, useDragging } from '../playlists/drag';
 import { SabhaFlowButton } from '../sabha-flow/SabhaFlowPanel';
 import { useFlowPanel } from '../sabha-flow/flow-store';
 import { cx } from '../ui/cx';
-import { DROP_AREA, DROP_COVER } from '../ui/drop-area';
+import { DropCover } from '../ui/DropCover';
+import { useFilesOver } from '../ui/files-over';
 import { useSheetMotion } from '../ui/structure-motion';
 import { SPACE_PILL } from './space-pill';
 import { TodayCalendar } from './StatusBar';
@@ -118,9 +118,7 @@ function OpenLibrarySheet({ platform }: { platform: string }) {
   const aside = useDragging((s) => s.aside);
   const [ref, arrival] = useSheetMotion(aside);
   useConsolePage30(ref, 'library-flow', 0, () => useFlowPanel.getState().open);
-  const [dropping, setDropping] = useState(false);
   const [dropProblem, setDropProblem] = useState<string | null>(null);
-  const depth = useRef(0);
   // Opening puts the keyboard in the search box (or the first thing that takes it); shutting gives it back
   // to the Library button, if it was in the sheet.
   useEffect(() => {
@@ -138,36 +136,13 @@ function OpenLibrarySheet({ platform }: { platform: string }) {
     };
   }, [ref]);
 
-  const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes('Files');
-  const onDragEnter = (e: DragEvent) => {
-    if (!hasFiles(e)) return;
-    e.preventDefault();
-    depth.current++;
-    setDropping(true);
-  };
-  const onDragOver = (e: DragEvent) => {
-    if (!hasFiles(e)) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'copy';
-  };
-  const onDragLeave = (e: DragEvent) => {
-    if (!hasFiles(e)) return;
-    depth.current = Math.max(0, depth.current - 1);
-    if (depth.current === 0) setDropping(false);
-  };
-  const onDrop = (e: DragEvent) => {
-    e.preventDefault();
-    // The window imports files dropped anywhere else (Pro Mode): this sheet has them.
-    e.stopPropagation();
-    depth.current = 0;
-    setDropping(false);
-    const paths = Array.from(e.dataTransfer.files)
-      .map((f) => window.drashti.files.pathFor(f))
-      .filter((p) => p !== '');
+  const { over, area } = useFilesOver(hasFiles, (e) => {
+    const paths = droppedPaths(e);
     setDropProblem(paths.length === 0 ? 'Drop files or folders from the desktop or a USB drive.' : null);
     // Use the same captured playlist or folder destination as files dropped on the rest of the window.
     void importPaths(paths);
-  };
+    return true;
+  });
   return (
     <section
       ref={ref}
@@ -183,10 +158,7 @@ function OpenLibrarySheet({ platform }: { platform: string }) {
         'absolute inset-0 z-30 flex min-h-0 flex-col bg-panel',
         aside && 'pointer-events-none invisible',
       )}
-      onDragEnter={onDragEnter}
-      onDragOver={onDragOver}
-      onDragLeave={onDragLeave}
-      onDrop={onDrop}
+      {...area}
       onKeyDown={(e) => {
         // A box or menu that takes Esc itself (the search box with words in it) keeps it.
         if (e.key !== 'Escape' || e.defaultPrevented) return;
@@ -224,13 +196,9 @@ function OpenLibrarySheet({ platform }: { platform: string }) {
           {dropProblem}
         </Notice>
       )}
-      {dropping && (
-        // The column's one drop language (alpha.28 UI P2, left audit B4), on the rows' edges (8 px in).
-        <div data-testid="drop-overlay" className={cx('absolute inset-2', DROP_COVER, DROP_AREA)}>
-          <Upload size={28} aria-hidden="true" className="text-muted" />
-          Drop lyrics, presentations or media to import them
-        </div>
-      )}
+      <DropCover over={over} data-testid="drop-overlay" className="inset-2">
+        Let go to add {over?.count === 1 ? 'it' : `all ${String(over?.count)}`} to the library
+      </DropCover>
     </section>
   );
 }

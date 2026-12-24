@@ -8,11 +8,11 @@ import { Badge } from '../ui/Badge';
 import { Button, IconButton } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { DROP_AREA } from '../ui/drop-area';
+import { FolderIcon } from '../ui/FolderIcon';
 import { GOLD_TICK } from '../ui/signature';
 import {
   BookTemplate,
   CopyPlus,
-  Folder,
   FolderPlus,
   FolderSync,
   ListMusic,
@@ -178,6 +178,8 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
   const many = markedNodes.length > 1;
   const [menu, setMenu] = useState<{ at: MenuPlace; node: PlaylistNode } | null>(null);
   const [dropOn, setDropOn] = useState<string | null>(null);
+  /** The folder that took what was let go of last, whose front closes over it. */
+  const [took, setTook] = useState<string | null>(null);
   // The library's rows over the list itself (not a playlist in it), which takes them as a new playlist or folder: shown
   // as the column's drop area (alpha.28 UI P2, left audit B4: it took them with no visible target).
   const [listOver, setListOver] = useState(false);
@@ -458,7 +460,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
             const icon = (
               <span aria-hidden="true" data-row-icon31="" className="shrink-0 text-muted">
                 {node.isFolder ? (
-                  <Folder size={16} />
+                  <FolderIcon over={dropOn === node.id} took={took === node.id} />
                 ) : node.kind === 'smart' ? (
                   <FolderSync size={16} />
                 ) : node.kind === 'repeat' ? (
@@ -633,6 +635,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                         if (!hasFiles(e) && !fromLibrary(e)) return;
                         e.preventDefault();
                         e.stopPropagation();
+                        setTook(node.id);
                         if (hasFiles(e)) void importIntoLibraryFolder(node.id, droppedPaths(e));
                         else void addToLibraryFolder(node.id, droppedItems(e)).catch(() => undefined);
                         return;
