@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ShowFrame } from './frame';
-import { LOTUSES, lotusShare, MANY, planOf, ropeOf, shareOf } from './garland-string';
+import { clearOf, lies, LOTUSES, lotusShare, MANY, planOf, ropeOf, shareOf } from './garland-string';
+import { cells } from './kit';
 
 const frame = (total: number | null, left = 0, w = 1920, h = 1080): ShowFrame => ({
   w,
@@ -80,5 +81,34 @@ describe('the garland', () => {
     }
     // The last lotus, 2.7 flowers wide, hangs a whole one under it.
     expect(middle.y + 2 * size).toBeLessThan(h);
+  });
+
+  // Its shape: 4:3, 16:10, 16:9, 21:9, on end, and the small box.
+  it.each([
+    [1024, 768],
+    [1280, 800],
+    [1920, 1080],
+    [2560, 1080],
+    [1080, 1920],
+    [499, 281],
+  ])('leaves a stem of the numbers free beside them at %d by %d, however long the time', (w, h) => {
+    for (const text of ['2:31', '0:00', '24:58', '1:08:28'])
+      for (const middle of [0.325, 0.445]) {
+        const f = { ...frame(300_000, 0, w, h), t: 0, text };
+        const tall = 0.46 * h;
+        const row = cells(f, clearOf(f, { x: 0.08 * w, w: 0.84 * w, y: middle * h - tall / 2, h: tall }));
+        const [first, last] = [row[0], row.at(-1)];
+        if (!first || !last) throw new Error('No time');
+        // Digits are eight tenths of their place, a stem nearly two.
+        const [x0, x1, y1] = [first.x, last.x + last.w, first.y + 0.9 * first.h];
+        const rope = ropeOf(f, planOf({ ...f, left: null }), 0);
+        const free = Array.from({ length: MANY }, (_, i) => {
+          const { x, y, size } = lies(i, rope);
+          return Math.hypot(Math.max(0, x0 - x, x - x1), Math.max(0, y - y1)) - 0.45 * size;
+        });
+        // Their ink begins a little within their place.
+        expect(Math.min(...free) / first.h, text).toBeGreaterThan(0.16);
+        expect(first.h).toBeGreaterThan(0.15 * Math.min(w, h));
+      }
   });
 });

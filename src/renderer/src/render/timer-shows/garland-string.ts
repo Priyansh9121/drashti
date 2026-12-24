@@ -1,6 +1,6 @@
-import type { ShowFrame } from './frame';
+import type { Box, ShowFrame } from './frame';
 import { type Flower, type Sheet, sheetOf } from './garland-cloth';
-import { chance, mix } from './kit';
+import { acrossOf, chance, mix } from './kit';
 
 /*
  * The string of the garland (alpha.31): the curve it hangs in, where each flower is on it and when it is there, and how
@@ -151,6 +151,40 @@ export function lies(i: number, { now, size }: Rope) {
     side: Math.floor(3 * chance(i, 504)) / 7,
     flip: chance(i, 505) < 0.5,
   };
+}
+
+/**
+ * So much silk stays free between the time and the flowers, a stem's width; how tall digits are in their place, and what
+ * is empty in it beside them; and how far a flower's petals reach in its picture. All but the last are of their height.
+ */
+const STEM = 0.2;
+const INK = 0.8;
+const BESIDE = 0.03;
+const REACHES = 0.45;
+/**
+ * The time's place, from the one it would have alone: as large as leaves it free of the whole garland, whatever the shape
+ * of the picture and however long the time. It grows smaller from its foot, for there is more room above.
+ */
+export function clearOf(f: ShowFrame, box: Box): Box {
+  const across = acrossOf(f.text);
+  const most = Math.min(box.h, box.w / across);
+  if (!Number.isFinite(most)) return box;
+  const rope = ropeOf({ ...f, t: 0 }, { landed: () => -1, closed: () => -1, flies: 1 }, 0);
+  const flowers = Array.from({ length: MANY }, (_, i) => lies(i, rope));
+  const top = box.y + box.h / 2 - (INK / 2) * most;
+  const free = (h: number): boolean =>
+    flowers.every(({ x, y, size }) => {
+      const beside = Math.abs(x - f.w / 2) - (across / 2 - BESIDE) * h;
+      return Math.hypot(Math.max(0, beside), Math.max(0, y - top - INK * h)) > REACHES * size + STEM * h;
+    });
+  let [h, over] = [0, 2 * most];
+  // The first try is the whole of it.
+  for (let i = 0; i < 11 && h < most; i++) {
+    const half = (h + over) / 2;
+    if (free(half)) h = half;
+    else over = half;
+  }
+  return { ...box, y: top + (INK / 2 - 0.5) * h, h };
 }
 
 /** Every flower's pictures, for a garland of this size. */

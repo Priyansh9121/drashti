@@ -2,6 +2,7 @@ import { type Casting, castTime } from './cast';
 import type { Box, DrawShow, ShowFrame } from './frame';
 import { cloth, type Flower, lay, pool, shade, type Sheet } from './garland-cloth';
 import {
+  clearOf,
   COMES_MS,
   EACH,
   lies,
@@ -54,7 +55,7 @@ interface Hall {
 /** Where the time stands: over the curve. */
 export function garlandTime(f: ShowFrame): Box {
   const h = Math.min(f.numbers.h, f.h * (labelled(f) ? 0.42 : 0.58));
-  return { ...f.numbers, y: f.h * (labelled(f) ? 0.45 : 0.355) - h / 2, h };
+  return clearOf(f, { ...f.numbers, y: f.h * (labelled(f) ? 0.445 : 0.325) - h / 2, h });
 }
 
 export const garland: DrawShow = (ctx, f) => {
