@@ -6,6 +6,7 @@ import { HALL_MOVES, type HallMove } from '../../src/shared/hall-moves';
 import type { TransitionKind } from '../../src/shared/model';
 import { PROGRAM, streamWatched } from './hall-looks';
 import {
+  type PageGlobals,
   importAndGetIds,
   launchApp,
   operatorPage,
@@ -29,8 +30,9 @@ import { decodePng } from './png-decode';
 /*
  * "Water, glass and light" (25 Dec) in the built app, on a held clock: a real audience screen and the stream's page draw
  * each of the six on the graphics chip, with the slides' pictures; LIVE in the operator window shows its plain Fade and
- * makes no graphics canvas; at 600 ms the part a hall reads is the next slide's; and it ends exactly on that slide. Next
- * pressed again while one still runs, and reduced motion, are the Fade. Drawn pictures and placeholder words only.
+ * makes no graphics canvas; at 600 ms the part a hall reads is the next slide's; and it ends exactly on that slide.
+ * Slides with no ground of their own never darken what lies behind them. Next pressed again while one still runs, and
+ * reduced motion, are the Fade. Drawn pictures and placeholder words only.
  *
  * HALL_MOVE=<kind> plays that one alone.
  */
@@ -90,17 +92,23 @@ async function up(): Promise<Up> {
   await expect(stream.locator(PROGRAM)).toHaveAttribute('data-warm-up', /^(done|skipped|not-needed)$/u);
   for (const page of [win, hall, stream]) await page.emulateMedia({ reducedMotion: 'no-preference' });
   const dir = mkdtempSync(join(tmpdir(), 'drashti-hall-moves-'));
-  const [dusk, noon] = await importAndGetIds(win, [
+  /** A white block on nothing: what lies behind the slide is seen all round it. */
+  const block = (x: number) => [{ x, y: 0.2, width: 0.3, height: 0.6, rgb: '255,255,255' }];
+  const [dusk, noon, left, right] = await importAndGetIds(win, [
     await drawPicture(win, join(dir, 'Placeholder dusk.png'), halves('38,46,84', '120,64,72')),
     await drawPicture(win, join(dir, 'Placeholder noon.png'), halves('70,128,190', '96,140,62')),
+    await drawPicture(win, join(dir, 'Placeholder left.png'), block(0.1)),
+    await drawPicture(win, join(dir, 'Placeholder right.png'), block(0.6)),
   ]);
-  if (!dusk || !noon) throw new Error('The drawn pictures were not imported');
+  if (!dusk || !noon || !left || !right) throw new Error('The drawn pictures were not imported');
   const id = await makeSlides(
     win,
     'Placeholder calm changes',
     [
       { picture: dusk, words: 'Placeholder first slide\nપહેલી સ્લાઇડ', wordsColor: '#ffffff' },
       { picture: noon, words: 'Placeholder second slide\nબીજી સ્લાઇડ', wordsColor: '#ffffff' },
+      { picture: left, words: 'Placeholder first slide', wordsColor: '#ffffff' },
+      { picture: right, words: 'Placeholder second slide', wordsColor: '#ffffff' },
     ],
     { kind: 'cut', durationMs: 0 },
   );
@@ -113,7 +121,7 @@ async function still({ app, win, screens, id }: Up, index: number): Promise<void
   await setTransition(win, id, { kind: 'cut', durationMs: 0 });
   expect(await goLive(win, id, index)).toMatchObject({ ok: true });
   for (const [, page] of screens) {
-    await expect(slideOf(page)).toContainText(index ? 'second' : 'first');
+    await expect(slideOf(page)).toContainText(index % 2 ? 'second' : 'first');
     await expect(page.locator('[data-fading="true"]')).toHaveCount(0);
   }
 }
@@ -197,6 +205,46 @@ for (const move of moves)
       await app.close();
     }
   });
+
+/** The darkest pixel of a screen, by its brightest colour (0 to 255). */
+function darkest(shot: Buffer): number {
+  const { rgba } = decodePng(shot);
+  let least = 255;
+  for (let at = 0; at < rgba.length; at += 4)
+    least = Math.min(least, Math.max(rgba[at] ?? 0, rgba[at + 1] ?? 0, rgba[at + 2] ?? 0));
+  return least;
+}
+
+test('slides with no ground of their own: nothing is drawn darker than what lies behind, a camera say', async () => {
+  const all = await up();
+  const { app, win, screens } = all;
+  try {
+    expect(
+      await win.evaluate(() =>
+        (globalThis as PageGlobals).drashti.engine.dispatch({
+          type: 'setBackground',
+          background: { kind: 'color', color: '#505050' },
+        }),
+      ),
+    ).toMatchObject({ ok: true });
+    for (const move of moves) {
+      await still(all, 2);
+      const at = await press(all, 3, move.kind, move.durationMs);
+      for (const ms of [240, 330, 420, 510]) {
+        await holdClock(app, at + ms);
+        for (const [name, page] of screens) {
+          await expect(drawing(page, move.kind), `${move.kind} on the ${name}`).toBeVisible();
+          expect(
+            darkest(await page.screenshot({ animations: 'disabled' })),
+            `${move.kind} on the ${name} at ${String(ms)} ms`,
+          ).toBeGreaterThanOrEqual(0x50 - 3);
+        }
+      }
+    }
+  } finally {
+    await app.close();
+  }
+});
 
 test('pressed again while one still runs, and with reduced motion, it is the plain Fade', async () => {
   const all = await up();

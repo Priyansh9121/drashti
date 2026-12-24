@@ -94,7 +94,7 @@ async function openEditor(app: ElectronApplication, win: Page): Promise<{ ed: Pa
   return shown;
 }
 
-test('the slide changes open as a gallery: Big moments first, and only the one pointed at moves', async () => {
+test('the slide changes open as a gallery: Water, glass and light first, then the Big moments, and only the one pointed at moves', async () => {
   test.setTimeout(150_000);
   const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
   try {
@@ -110,7 +110,9 @@ test('the slide changes open as a gallery: Big moments first, and only the one p
       await list.click();
       await expect(gallery(ed)).toBeVisible();
       await expect(ed.getByRole('listbox', { name: 'Comes on with' })).toBeVisible();
-      await expect(gallery(ed).locator('[role="group"] > h3').first()).toHaveText('Big moments');
+      const groups = gallery(ed).locator('[role="group"] > h3');
+      await expect(groups.first()).toHaveText('Water, glass and light');
+      await expect(groups.nth(1)).toHaveText('Big moments');
       await expect(gallery(ed).getByRole('option', { selected: true })).toHaveAttribute(
         'data-kind',
         'dissolve',
@@ -120,11 +122,13 @@ test('the slide changes open as a gallery: Big moments first, and only the one p
       await letTimePass(ed, 500, 'the dialog has arrived');
       expect(await moving(ed)).toEqual([]);
       const note = ed.getByTestId('transition-gallery-note');
-      for (const kind of ['gold-dust', 'letter-portal', 'whirlwind', 'slide']) {
+      for (const kind of ['liquid', 'dawn', 'gold-dust', 'letter-portal', 'whirlwind', 'slide']) {
         await tile(ed, kind).hover();
         await letTimePass(ed, 420, 'the slide before stands a moment, then the change is on its way');
         expect(await moving(ed)).toEqual([kind]);
       }
+      await tile(ed, 'lens').hover();
+      await expect(note).toContainText('A calm change of the whole slide, its picture too.');
       // Curved reveal, one of the rest further down.
       const curved = tile(ed, 'curved-reveal');
       await curved.scrollIntoViewIfNeeded();

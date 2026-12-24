@@ -113,8 +113,10 @@ void main() {
   float deep = dot(dye.rgb, SEEN);
   dye.rgb *= mix(.68, .92, deep);
   vec4 a = old(vAt - drift * .6, 0.);
-  a = mix(a, vec4(min(a.rgb, dye.rgb + .12 * (a.rgb)), max(a.a, dye.a * ink)), ink);
-  a.rgb = mix(a.rgb, dye.rgb, ink * ink * .7);
+  // Where a slide has no ground, its words thin away there instead of standing black in the ink (a key and a fill).
+  vec4 dyed = vec4(min(a.rgb * dye.a, dye.rgb * a.a + .12 * a.rgb * dye.a), a.a * dye.a)
+    + a * (1. - dye.a) * .12 + dye * (1. - a.a);
+  a = mix(mix(a, dyed, ink), dye, ink * ink * .7);
   color = mix(a, b, clear);
 }`,
 

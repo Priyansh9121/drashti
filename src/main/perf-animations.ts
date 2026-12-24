@@ -48,6 +48,7 @@ import {
 } from './perf-pointed';
 import { PROGRAM_FPS } from './stream/program-window';
 import { sw } from './switches';
+import { isHallMove } from '../shared/hall-moves';
 import { PHASE2_TRANSITIONS, isPhase2Transition } from '../shared/phase2-transition-registry';
 import { CATALOGUE_TRANSITIONS, isAddedTransition } from '../shared/transition-registry';
 
@@ -1938,6 +1939,7 @@ async function setVideoOut(op: BrowserWindow | null, on: boolean): Promise<true 
  * while the transition runs (its own frame callbacks while its slide layer fades) against what it draws a second: a
  * transition keeps 9 in 10 of them over its whole length on every screen, or it is not smooth. Refrain hold is pressed
  * on a placeholder kirtan's slides that share their refrain line, so it draws as itself (REFRAIN_29_DECK).
+ * transitions-more: the same for "Water, glass and light", so neither run grows past its five minutes.
  */
 
 /** One alpha.29 transition as transitions-29 plays it. */
@@ -2002,10 +2004,10 @@ export function refrainSlides29(picture: string, ms: number): NewSlide[] {
   }));
 }
 
-/** Every alpha.29 transition that moves only in Pro or Max, in the catalogue's order (the Fade is the animations'). */
-export function transitionRows29(): Transition29Row[] {
+/** Every added transition that moves only in Pro or Max, in the catalogue's order (the Fade is the animations'). */
+export function transitionRows29(more = false): Transition29Row[] {
   return CATALOGUE_TRANSITIONS.flatMap((t): Transition29Row[] => {
-    if (!isAddedTransition(t.kind)) return [];
+    if (!isAddedTransition(t.kind) || isHallMove(t.kind) !== more) return [];
     const tier = PHASE2_TRANSITIONS.find((p) => p.kind === t.kind)?.tier ?? 'pro';
     if (tier === 'standard') return [];
     return [
@@ -2091,8 +2093,11 @@ export const TRANSITIONS_29_COUNTER = `(() => {
 const TRANSITIONS_29_READ = `(() => window.drashtiTransitions29 ?? null)()`;
 const TRANSITIONS_29_SCREEN = `(() => ({ visibility: document.visibilityState }))()`;
 
-export function transitions29Scenario(deps: ScenarioDeps): ScenarioRun {
-  const rows = transitionRows29();
+export function transitions29Scenario(
+  deps: ScenarioDeps,
+  name: 'transitions-29' | 'transitions-more',
+): ScenarioRun {
+  const rows = transitionRows29(name === 'transitions-more');
   const [backgroundPicture = '', slidePicture = ''] = [30, 150].map((hue, i) =>
     makePicture(deps, `transitions-29-picture-${String(i + 1)}`, hue, null),
   );
@@ -2230,7 +2235,7 @@ export function transitions29Scenario(deps: ScenarioDeps): ScenarioRun {
       return {
         checks: [
           {
-            name: 'every alpha.29 Pro and Max slide transition kept 9 in 10 of its frames over its whole length on every screen (moving Bold)',
+            name: 'every Pro and Max slide transition of the run kept 9 in 10 of its frames over its whole length on every screen (moving Bold)',
             ok: seen.length > 0 && results.length > 0 && rough.length === 0,
             detail:
               rough.length === 0
@@ -2238,7 +2243,7 @@ export function transitions29Scenario(deps: ScenarioDeps): ScenarioRun {
                 : `not smooth: ${rough.map((r) => `${r.row} ${percent(r.worst)}${r.where ? ` (${r.where})` : ''}`).join(', ')}`,
           },
         ],
-        summary: `scenario transitions-29: ${plural(seen.length, 'screen')} (the stream’s page last when on; ${screensSaid}), moving Bold, ${plural(results.length, 'transition')} (${String(count('pro'))} Pro, ${String(count('max'))} Max) each pressed ${String(TRANSITION_29_RUNS)} times in ${(took / 60_000).toFixed(1)} min, each one’s frames kept on its worst screen (named where one was not smooth), its longest wait for a frame: ${results.map((r) => `${r.row} ${percent(r.worst)}${!r.smooth && r.where ? ` (${r.where})` : ''} ${String(Math.round(r.longest))} ms${r.drew.length > 0 ? ` [drawn as ${r.drew.join(' / ')}]` : ''}`).join(', ')}`,
+        summary: `scenario ${name}: ${plural(seen.length, 'screen')} (the stream’s page last when on; ${screensSaid}), moving Bold, ${plural(results.length, 'transition')} (${String(count('pro'))} Pro, ${String(count('max'))} Max) each pressed ${String(TRANSITION_29_RUNS)} times in ${(took / 60_000).toFixed(1)} min, each one’s frames kept on its worst screen (named where one was not smooth), its longest wait for a frame: ${results.map((r) => `${r.row} ${percent(r.worst)}${!r.smooth && r.where ? ` (${r.where})` : ''} ${String(Math.round(r.longest))} ms${r.drew.length > 0 ? ` [drawn as ${r.drew.join(' / ')}]` : ''}`).join(', ')}`,
       };
     },
   };
