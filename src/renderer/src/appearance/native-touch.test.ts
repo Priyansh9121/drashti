@@ -1,11 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { animateTouch } from './LookMotion';
+import touches from './LookMotion.tsx?raw';
 
 describe('native touch timelines', () => {
   it('uses browser Web Animations without an animation-library import', () => {
-    const touches = readFileSync(join(__dirname, 'LookMotion.tsx'), 'utf8');
     expect(touches).not.toMatch(/animejs|gsap|three\b/u);
     expect(touches).toContain('.animate(');
     expect(touches).toContain('.cancel()');

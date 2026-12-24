@@ -7,6 +7,7 @@ import { resolveLowerThirdTier } from '../../../../shared/lower-third-tier-29';
 import { lowerThirdName, shownLines, WHERE_NAMES } from '../../../../shared/lower-thirds';
 import { connectEngine, useEngine } from '../../engine/engine-store';
 import { Button } from '../../ui/Button';
+import { answerUndo } from '../../ui/edit-undo';
 import { choiceCard } from '../../ui/choice';
 import { chunk31 } from '../../ui/chunk31';
 import { cx } from '../../ui/cx';
@@ -219,6 +220,7 @@ export function StudioApp() {
   useEffect(() => {
     connectStudio();
     connectEngine();
+    return answerUndo({ undo: () => void undoDelete() });
   }, []);
   useCloseGuard();
   const draft = useStudio((s) => s.draft);

@@ -40,6 +40,7 @@ async function answers(ed: Page, act: () => Promise<void>): Promise<number> {
   });
   await act();
   return ed.evaluate(async () => {
+    // eslint-disable-next-line no-restricted-syntax -- no sleep: the turn after a frame, when the browser has told of it
     const at = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
     for (let i = 0; i < 3; i++) await at();
     const { kept, watch } = (

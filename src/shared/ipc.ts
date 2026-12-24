@@ -281,6 +281,8 @@ export const IPC = {
     undo: 'app:undo',
     /** main -> operator: Edit > Redo was chosen (the slide editor redoes, unless typing). */
     redo: 'app:redo',
+    /** What was typed in the page that asks, taken back or typed again by Chromium (ui/edit-undo.ts). */
+    undoTyping: 'app:undo-typing',
     /** main -> operator: something to tell the operator (for example where diagnostics were saved). */
     notice: 'app:notice',
     /** What was put back on the screens after an unexpected stop, or null. */
@@ -1659,6 +1661,7 @@ export interface InvokeContract {
   [IPC.app.windowStarted]: { args: [marks: StartMarks]; result: null };
   [IPC.app.recovery]: { args: []; result: RecoveryNotice | null };
   [IPC.app.dismissRecovery]: { args: []; result: null };
+  [IPC.app.undoTyping]: { args: [how: 'undo' | 'redo']; result: null };
   [IPC.app.startNotice]: { args: []; result: string | null };
   [IPC.app.simpleFirstRun]: { args: []; result: boolean };
   [IPC.app.simpleFirstRunSeen]: { args: []; result: null };

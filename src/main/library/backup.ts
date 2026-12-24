@@ -17,6 +17,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
   writeSync,
 } from 'node:fs';
@@ -76,8 +77,8 @@ export const LIBRARY_FILE = 'drashti.sqlite';
 const JOURNALS = ['-wal', '-shm', '-journal'];
 export const MEDIA = 'Media';
 const REQUEST = 'restore-request.json';
-/** The words of a request already done, while something holds it so that it cannot be taken away (alpha.31). */
-const REQUEST_DONE = 'restore-request-done.json';
+/** The time a request already done is given (s; in 2001), while something holds it so that it cannot be taken away. */
+const REQUEST_DONE = 1e9;
 export const NOTE = 'backup.json';
 /** A scheduled backup's list of the media files it needs from the shared pool (Session 14). */
 export const MANIFEST = 'media.json';
@@ -554,20 +555,19 @@ export function requestRestore(userData: string, from: string, anyway = false): 
 
 /**
  * The request to restore, taken away for good: its words ('' when they cannot be read), or null with none and with one
- * done already. One held so that it cannot be taken away (a virus checker reads a file seconds old) is noted as done, and
- * every later start passes it over (alpha.31).
+ * done already. One held so that it cannot be taken away (a virus checker reads a file seconds old) is marked as done by
+ * its own time, which a file held takes and a full drive has room for, and every later start passes it over (alpha.31).
  */
 function takeRequest(userData: string): string | null {
   const request = join(userData, REQUEST);
-  const doneFile = join(userData, REQUEST_DONE);
   if (!existsSync(request)) return null;
-  let words = '';
-  let done = false;
+  let words: string | null = '';
   try {
-    throughLock(() => {
-      words = readFileSync(request, 'utf8');
-    });
-    done = existsSync(doneFile) && readFileSync(doneFile, 'utf8') === words;
+    if (statSync(request).mtimeMs === REQUEST_DONE * 1000) words = null;
+    else
+      throughLock(() => {
+        words = readFileSync(request, 'utf8');
+      });
   } catch {
     // Not to be read: taken away all the same.
   }
@@ -575,11 +575,10 @@ function takeRequest(userData: string): string | null {
     throughLock(() => {
       rmSync(request, { force: true });
     });
-    if (existsSync(doneFile)) removeNote(userData, REQUEST_DONE);
   } catch {
-    if (!done) writeFileSync(doneFile, words);
+    utimesSync(request, REQUEST_DONE, REQUEST_DONE);
   }
-  return done ? null : words;
+  return words;
 }
 
 /** The restart for it was refused (alpha.31): never at some later start, over what was changed since. */
@@ -593,7 +592,7 @@ export type RestoreOutcome =
   | { restored: false; code: null; message: null }
   | {
       restored: false;
-      code: 'bad-request' | 'copy-failed' | 'swap-failed' | 'put-back' | CheckFailure;
+      code: 'bad-request' | 'copy-failed' | 'swap-failed' | 'put-back' | 'still-copying' | CheckFailure;
       message: string;
     }
   | {
@@ -1194,10 +1193,97 @@ function copyLibraryIn(from: string, incoming: string, anyway: boolean): Pages {
   return pages;
 }
 
+/**
+ * Locked by the process that restores, and let go of by the system however that process ends. Where Drashti alone dies in
+ * the middle, its restore can go on (it hears of nothing until its end, and Windows may leave it running), and two at once
+ * would move the same library.
+ */
+const RESTORE_TURN = 'restore-going-on.lock';
+/** Left by a start that waited in vain: the restore it leaves to itself moves nothing any more. */
+const RESTORE_LEFT = 'restore-left-to-itself';
+/** The turn to restore, waited for up to `ms`: how to let go of it, or null while another process has it. */
+export function holdRestore(userData: string, ms: number): (() => void) | null {
+  let turn: Database.Database | undefined;
+  try {
+    turn = new Database(join(userData, RESTORE_TURN), { timeout: ms });
+    // Nothing is ever written: no journal beside it.
+    turn.pragma('journal_mode = MEMORY');
+    turn.exec('BEGIN EXCLUSIVE');
+  } catch (error) {
+    turn?.close();
+    if (errorCode(error)?.startsWith('SQLITE_BUSY')) return null;
+  }
+  // A lock that cannot be made keeps no restore from being done.
+  return () => turn?.close();
+}
+
 /** Whether a start has a restore, or a way back from one, to do or to finish: before that, nothing opens the library. */
-export const restoreWaits = (userData: string): boolean =>
-  [REQUEST, RESTORE_JOURNAL, RESTORE_COPYING].some((name) => existsSync(join(userData, name))) ||
-  readFromBefore(userData) !== null;
+export const restoreWaits = (userData: string): boolean => {
+  if ([REQUEST, RESTORE_JOURNAL, RESTORE_COPYING].some((name) => existsSync(join(userData, name))))
+    return true;
+  if (readFromBefore(userData) !== null) return true;
+  if (!existsSync(join(userData, RESTORE_TURN))) return false;
+  const letGo = holdRestore(userData, 0);
+  letGo?.();
+  return letGo === null;
+};
+
+/**
+ * applyPendingRestore in a process of its own (backup/worker.ts), once an earlier start's has ended. One whose Drashti has
+ * gone stops before it moves anything: so one that still copies after `waitMs` (its drive hangs) is left to itself, and
+ * Drashti opens. One that moves the library already reads no other drive, and is waited for to its end.
+ */
+export function restoreInTurn(
+  userData: string,
+  options: Parameters<typeof applyPendingRestore>[1],
+  waitMs = 30_000,
+): RestoreOutcome {
+  // Read once: a dead one's number may be another program's later (Windows), so it is not the only thing looked at.
+  const asked = process.ppid;
+  const left = join(userData, RESTORE_LEFT);
+  let letGo = holdRestore(userData, waitMs);
+  if (!letGo) {
+    // Said first, then looked: that one looks for this once its journal is written, so one of the two sees the other.
+    let said = true;
+    try {
+      writeFileSync(left, '');
+    } catch {
+      said = false;
+    }
+    if (!said || existsSync(join(userData, RESTORE_JOURNAL)) || readFromBefore(userData)?.back)
+      letGo = holdRestore(userData, 0x7fffffff);
+  }
+  if (!letGo) {
+    takeRequest(userData);
+    return {
+      restored: false,
+      code: 'still-copying',
+      message:
+        'The library was not restored: an earlier Drashti that stopped is still copying a backup in. The library is as it was. Restart the computer, then choose File › Restore Library… again.',
+    };
+  }
+  // Once the Drashti that asked has gone, or a later start has left this one to itself, it ends as if killed: the next
+  // start finishes what it left, or says why not.
+  const askedStill = (undo?: () => void) => {
+    try {
+      if (!existsSync(left)) {
+        process.kill(asked, 0);
+        return;
+      }
+    } catch {
+      // Gone.
+    }
+    undo?.();
+    process.exit(1);
+  };
+  try {
+    rmSync(left, { force: true, maxRetries: 5, retryDelay: 100 });
+    askedStill();
+    return applyPendingRestore(userData, { ...options, askedStill });
+  } finally {
+    letGo();
+  }
+}
 
 /**
  * At start, before the library opens: carry out a restore that was asked
@@ -1207,20 +1293,18 @@ export const restoreWaits = (userData: string): boolean =>
  */
 export function applyPendingRestore(
   userData: string,
-  options: { schema: number; app: string; now: Date },
+  options: { schema: number; app: string; now: Date; askedStill?: (undo?: () => void) => void },
 ): RestoreOutcome {
-  const back = stoppedRollBack(userData, options.now);
-  if (back) return back;
-  // A restore stopped while it put the backup in place goes first (gatekeeper27 L7). A request cannot be there with it
-  // (it is removed before anything is copied); if one ever is, it waits for the start after.
-  const stopped = stoppedRestore(userData);
+  // A way back, or a restore stopped while it put the backup in place, goes first (gatekeeper27 L7).
+  const stopped = stoppedRollBack(userData, options.now) ?? stoppedRestore(userData);
   const copying = stoppedCopying(userData);
-  const before = stopped ?? copying;
-  if (before) return before;
-  // Asked once: a problem below must not repeat at every start, nor a restore come back that was said not to be done.
+  // Asked once, for this start only, also beside one that goes first: a problem below must not repeat at every start, nor
+  // a restore come at some later one, over what was made since.
   const words = takeRequest(userData);
+  if (stopped) return stopped;
+  // One stopped while it copied is said, unless a restore was asked for since (restoreInTurn left that one to itself).
   // null as words: how one that could not be taken away was marked before.
-  if (words === null || words === 'null') return { restored: false, code: null, message: null };
+  if (words === null || words === 'null') return copying ?? { restored: false, code: null, message: null };
   let request: unknown;
   try {
     request = JSON.parse(words);
@@ -1263,6 +1347,7 @@ export function applyPendingRestore(
     if (check.pool && check.media) {
       // A scheduled backup: the files it lists, from the pool shared by the backups beside it.
       for (const file of check.pool.files) {
+        options.askedStill?.();
         // Only a plain file really in the pool: never a link to a file of the computer's (security PATH-2).
         const source = join(check.pool.dir, file);
         if (!realPlace(check.pool.dir, source)?.inside || !lstatSync(source).isFile())
@@ -1278,7 +1363,10 @@ export function applyPendingRestore(
       // file it needs, so a listed one reached through a link refuses the whole restore instead (poolRefusal).
       cpSync(join(from, MEDIA), incomingMedia, {
         recursive: true,
-        filter: (source) => !lstatSync(source).isSymbolicLink(),
+        filter: (source) => {
+          options.askedStill?.();
+          return !lstatSync(source).isSymbolicLink();
+        },
       });
     if (check.originals) mergeOriginalSetSync(check.originals.root, incomingMedia, check.originals.set);
     try {
@@ -1353,6 +1441,10 @@ export function applyPendingRestore(
       attempts: 0,
     };
     writeJournal(p.journal, journal);
+    // After it, before anything moves: a start that found no journal has left this one to itself by now.
+    options.askedStill?.(() => {
+      removeJournal(p);
+    });
   } catch (error) {
     cleanUp(p);
     try {

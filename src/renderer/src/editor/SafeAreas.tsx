@@ -4,6 +4,7 @@ import { ACTION_SAFE, MESSAGE_BAND, TITLE_SAFE } from '../../../shared/safe-area
 import { cropLines, type Size } from '../../../shared/scaling';
 import type { ScreenGroupConfig } from '../../../shared/screens';
 import { useScreens } from '../screens/screens-store';
+import { guideLine } from '../boxes/guide-line';
 import { useSafeAreas } from './safe-areas-store';
 
 /*
@@ -82,7 +83,11 @@ export function SafeAreas({ slide, scale }: { slide: Size; scale: number }) {
     >
       <div
         data-testid="safe-action"
-        style={{ ...inset(ACTION_SAFE), border: `${String(px)}px dashed var(--color-guide)` }}
+        style={{
+          ...inset(ACTION_SAFE),
+          border: `${String(px)}px dashed var(--color-guide)`,
+          boxShadow: guideLine(px).boxShadow,
+        }}
       />
       <div
         data-testid="safe-title"
