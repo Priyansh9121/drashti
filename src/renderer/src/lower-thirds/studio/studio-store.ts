@@ -34,8 +34,8 @@ interface StudioState {
    * practice show or Simple Mode) why.
    */
   asking: { then: () => void; why?: StudioCloseReason } | null;
-  /** Just deleted, with Undo. */
-  deleted: { ids: string[]; name: string } | null;
+  /** Just deleted, with Undo; `why` its last Undo brought nothing back. */
+  deleted: { ids: string[]; name: string; why?: string } | null;
   /** Changed to play the preview again. */
   play: number;
   /**
@@ -256,7 +256,8 @@ export async function undoDelete(): Promise<void> {
   useStudio.setState({ deleted: null });
   const back = await window.drashti.lowerThirds.restore(deleted.ids);
   if (!back.ok) {
-    useStudio.setState({ problem: back.message });
+    // Still offered, unless another has been deleted since.
+    useStudio.setState((s) => ({ deleted: s.deleted ?? { ...deleted, why: back.message } }));
     return;
   }
   // Asked for: the list this window hears of can come after the answer.

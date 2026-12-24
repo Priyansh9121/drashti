@@ -407,7 +407,7 @@ export function StudioApp() {
                 </Notice>
               ) : deleted ? (
                 <Notice
-                  tone="info"
+                  tone={deleted.why ? 'danger' : 'info'}
                   compact
                   data-testid="studio-deleted"
                   actions={
@@ -421,7 +421,9 @@ export function StudioApp() {
                     </Button>
                   }
                 >
-                  <span className="block truncate">Deleted “{deleted.name}”</span>
+                  <span className={cx('block', !deleted.why && 'truncate')}>
+                    {deleted.why ?? `Deleted “${deleted.name}”`}
+                  </span>
                 </Notice>
               ) : null}
               {/* Beside the keys it speaks for, in the room that is always there, so nothing moves as it comes and

@@ -12,11 +12,13 @@ const g = globalThis as { window?: unknown };
 let before: unknown;
 let there: string[];
 let brought: string[][];
+let refused: string | null;
 
 beforeEach(() => {
   before = g.window;
   there = ['one', 'two'];
   brought = [];
+  refused = null;
   g.window = {
     drashti: {
       lowerThirds: {
@@ -27,6 +29,7 @@ beforeEach(() => {
           return Promise.resolve({ ok: true, ids: gone });
         },
         restore: (ids: string[]) => {
+          if (refused !== null) return Promise.resolve({ ok: false, message: refused });
           brought.push(ids);
           there.push(...ids);
           return Promise.resolve({ ok: true, ids });
@@ -81,4 +84,18 @@ it('a look chosen for a new one, before any word, is work too: Undo leaves it op
   expect(there).toEqual(['two', 'one']);
   expect(useStudio.getState().id).toBeNull();
   expect(useStudio.getState().draft.look.size).toBe(size + 1);
+});
+
+it('a restore refused is said, and Undo stays: pressed again, it brings the lower third back', async () => {
+  await remove();
+  refused = 'Placeholder: not now.';
+  await undoDelete();
+  expect(useStudio.getState().deleted, 'in the line that has the Undo').toMatchObject({
+    ids: ['one'],
+    why: refused,
+  });
+  refused = null;
+  await undoDelete();
+  expect(there).toEqual(['two', 'one']);
+  expect(useStudio.getState()).toMatchObject({ id: 'one', deleted: null });
 });
