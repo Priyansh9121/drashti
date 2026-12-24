@@ -611,19 +611,21 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                   <Button aria-pressed={original} {...whileHeld(setOriginal)}>
                     Hold to see the original
                   </Button>
-                  <Field label="Go to time" hint="such as 1:23.500" layout="inline" className="ml-auto">
-                    <TextInput
-                      value={jump}
-                      className="w-24"
-                      onChange={(e) => setJump(e.currentTarget.value)}
-                      onKeyDown={(e) => {
-                        if (e.key !== 'Enter') return;
-                        e.preventDefault();
-                        goTo();
-                      }}
-                    />
-                  </Field>
-                  <Button onClick={goTo}>Jump</Button>
+                  <div className="flex items-center gap-2">
+                    <Field label="Go to time" hint="such as 1:23.500" layout="inline">
+                      <TextInput
+                        value={jump}
+                        className="w-24"
+                        onChange={(e) => setJump(e.currentTarget.value)}
+                        onKeyDown={(e) => {
+                          if (e.key !== 'Enter') return;
+                          e.preventDefault();
+                          goTo();
+                        }}
+                      />
+                    </Field>
+                    <Button onClick={goTo}>Jump</Button>
+                  </div>
                 </div>
                 <Waveform
                   analysis={analysis}
