@@ -3,7 +3,16 @@ import { slidesOf } from '../../../shared/slide-edit';
 import { plural } from '../ui/text';
 import { chooseSlides, setChosenSlides, slidesToActOn } from './chosen-slides';
 import { commit, currentLook, sayDone, showSlide, tell, useEditor } from './editor-store';
-import { addSlideAfter, copySlides, findSlide, mapSlide, moveSlidesBy, newSlide, takeOutSlides } from './ops';
+import {
+  addSlideAfter,
+  copySlides,
+  findSlide,
+  joinSlides,
+  mapSlide,
+  moveSlidesBy,
+  newSlide,
+  takeOutSlides,
+} from './ops';
 import { finishTextEditing } from './TextBoxEditor';
 
 /*
@@ -68,6 +77,19 @@ export function copyChosenSlides(): void {
         : `${named(doc, ids)} copied, after the last of them.`;
     return { doc: next, show: made[0], chosen: made.length > 1 ? made : [], said };
   });
+}
+
+/** Slides made one: the chosen ones, or the one shown and the one after it. */
+export function joinTheseSlides(these: readonly string[]): void {
+  actOnSlides((doc, ids) => {
+    const next = joinSlides(doc, ids);
+    return {
+      doc: next,
+      show: ids[0],
+      said: `${named(doc, ids)} are now one: ${named(next, ids.slice(0, 1))}.`,
+    };
+  }, these);
+  chooseSlides(false);
 }
 
 export function moveChosenSlides(step: -1 | 1): void {

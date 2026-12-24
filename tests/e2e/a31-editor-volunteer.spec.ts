@@ -1,4 +1,7 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
+import { spawnSync } from 'node:child_process';
+import { existsSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { TYPO, volunteerDeck } from './editor-decks31';
 import { expectNoSeriousA11yIssues } from './a11y';
 import {
@@ -13,6 +16,7 @@ import {
   type PageGlobals,
 } from './helpers';
 import { engineState, goLive } from './placeholder-slides';
+import { testFfmpeg } from './stream-helpers';
 
 /*
  * The slide editor as somebody opens it who has only ever typed a letter (alpha.31; the owner: "even a laymen should
@@ -25,14 +29,21 @@ const slideOf = (editor: Locator) => editor.getByTestId('editor-slide');
 const thumbs = (editor: Locator) => editor.getByTestId('editor-slide-thumb');
 const said = (editor: Locator) => editor.getByTestId('editor-said');
 
-async function open(count = 10) {
+/** A PowerPoint file's slides open in the editor; or, given `song`, slides of these words. */
+async function open(count = 10, song?: string) {
   const { app } = await launchApp({ DRASHTI_TEST_NO_CONVERTER: '1' });
   const win = await operatorPage(app);
   await operatorReady(win);
   const { file, picture } = await volunteerDeck(win, NAME, count);
-  const [id = ''] = await importAndGetIds(win, [file]);
+  const words = join(dirname(file), 'Placeholder bhajan.txt');
+  if (song) writeFileSync(words, song);
+  const [id = ''] = await importAndGetIds(win, [song ? words : file]);
   await openLibrary(win);
-  await win.getByTestId('presentation-list').getByRole('button', { name: NAME }).first().click();
+  await win
+    .getByTestId('presentation-list')
+    .getByRole('button', { name: song ? 'Placeholder bhajan' : NAME })
+    .first()
+    .click();
   await win.getByTestId('edit-slides').click();
   const { ed, editor } = await slideEditorWindow(app, { simple: true });
   await sizeSlideEditor(app, ed, { width: 1280, height: 800 });
@@ -123,7 +134,7 @@ test('a volunteer mends, colours, fills, orders and saves a PowerPoint’s slide
     // The words are still chosen: what can be added is one press away all the same, first in the row.
     await expect(editor.getByTestId('quick-tools').getByRole('button').first()).toHaveAccessibleName('Add');
     await press(editor.getByTestId('quick-add'));
-    await press(ed.getByRole('menuitem', { name: 'Picture from this computer…' }));
+    await press(ed.getByRole('menuitem', { name: 'Picture or video from this computer…' }));
     const added = slideOf(editor).locator('img[data-element]');
     await expect(added).toHaveCount(1);
     await expect(editor.getByTestId('quick-tools')).toHaveAttribute('data-for', 'image');
@@ -225,6 +236,104 @@ test('a volunteer mends, colours, fills, orders and saves a PowerPoint’s slide
   console.log(`presses: ${JSON.stringify(took)}`);
   for (const [what, presses] of Object.entries(took))
     expect(presses, what).toBeLessThanOrEqual(what === 'three steps back' ? 3 : 2);
+  await app.close();
+});
+
+test('a bhajan’s slides, by somebody who opens no help: one word gold, two slides one, a picture behind, a video, a PDF', async () => {
+  test.setTimeout(150_000);
+  const { app, ed, editor, picture, press, counted } = await open(
+    2,
+    'Placeholder first golden line\n\nPlaceholder second verse\n\nPlaceholder third verse\n',
+  );
+  const dir = dirname(picture);
+  const undo = editor.getByRole('button', { name: 'Undo', exact: true });
+
+  await test.step('a double-click on a word chooses it, chosen before or not, and gold is for it alone', async () => {
+    const chosen = () => ed.evaluate(() => String(getSelection()));
+    const at = await after(ed, 'golden', 3);
+    await ed.mouse.dblclick(at.x, at.y);
+    await expect.poll(chosen).toBe('golden');
+    await ed.keyboard.press('Escape');
+    await ed.mouse.click(at.x, at.y);
+    // Slower than a double-click with it: the words are only chosen by now.
+    await ed.waitForTimeout(700);
+    await ed.mouse.dblclick(at.x, at.y);
+    await expect.poll(chosen).toBe('golden');
+    await press(editor.getByTestId('quick-colour'));
+    await press(ed.getByRole('menuitem', { name: 'Gold', exact: true }));
+    expect(counted()).toBe(2);
+    await ed.keyboard.press('Escape');
+    const runs = slideOf(editor).locator('[data-run]');
+    const gold = await runs.filter({ hasText: /^golden$/u }).evaluate((el) => getComputedStyle(el).color);
+    expect(gold).not.toBe('rgb(255, 255, 255)');
+    expect(
+      await runs.filter({ hasText: 'Placeholder first' }).evaluate((el) => getComputedStyle(el).color),
+    ).toBe('rgb(255, 255, 255)');
+  });
+
+  await test.step('two slides made one, from a slide’s menu and with Choose; Undo parts them again', async () => {
+    await thumbs(editor).first().click({ button: 'right' });
+    await ed.getByRole('menuitem', { name: 'Join with the slide after it' }).click();
+    await expect(thumbs(editor)).toHaveCount(2);
+    await expect(said(editor)).toContainText('2 slides are now one: slide 1.');
+    await expect(slideOf(editor)).toContainText('golden');
+    await expect(slideOf(editor)).toContainText('Placeholder second verse');
+    await expect(slideOf(editor).locator('[data-element]')).toHaveCount(1);
+    await undo.click();
+    await expect(thumbs(editor)).toHaveCount(3);
+    await press(editor.getByTestId('slides-choose'));
+    await expect(editor.getByTestId('slide-join')).toHaveCount(0);
+    await press(thumbs(editor).nth(1));
+    await press(thumbs(editor).nth(2));
+    await press(editor.getByTestId('slide-join'));
+    await expect(thumbs(editor)).toHaveCount(2);
+    await expect(slideOf(editor)).toContainText('Placeholder third verse');
+    await expect(editor.getByTestId('slide-join')).toHaveCount(0);
+  });
+
+  await test.step('a picture from this computer behind the words', async () => {
+    counted();
+    await chooses(app, picture);
+    await press(editor.getByTestId('quick-background'));
+    await press(ed.getByRole('menuitem', { name: 'Picture from this computer…' }));
+    await expect(slideOf(editor).locator('img')).toHaveCount(1, { timeout: 15_000 });
+    expect(counted()).toBe(2);
+    await expect(slideOf(editor)).toContainText('Placeholder second verse');
+  });
+
+  await test.step('all the slides in a PDF, to print or to send', async () => {
+    const pdf = join(dir, 'Placeholder bhajan.pdf');
+    await app.evaluate(({ dialog }, filePath) => {
+      dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath });
+    }, pdf);
+    await press(editor.getByTestId('quick-pdf'));
+    await expect(editor.getByTestId('editor-note')).toContainText('Open that file to print it', {
+      timeout: 30_000,
+    });
+    expect(existsSync(pdf)).toBe(true);
+  });
+  await test.step('a video from this computer, on a slide of its own', async () => {
+    counted();
+    const film = join(dir, 'Placeholder film.mp4');
+    const made = ['-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=25:d=2'];
+    spawnSync(testFfmpeg() ?? '', [...made, '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', film]);
+    await chooses(app, film);
+    await press(editor.getByTestId('slide-new'));
+    await press(editor.getByTestId('quick-picture'));
+    await press(ed.getByRole('menuitem', { name: 'From this computer…' }));
+    await expect(slideOf(editor).locator('[data-element]')).toHaveCount(1, { timeout: 30_000 });
+    await expect(editor.getByTestId('quick-tools')).toHaveAttribute('data-for', 'image');
+    // Its own picture, not a dark box: this window made it.
+    await expect(slideOf(editor).locator('img[data-still]')).toBeVisible();
+    await expect(thumbs(editor).nth(2).locator('img[data-still]')).toBeAttached();
+    // Turned and stretched like a picture, but nothing is cut off a video here.
+    await expect(editor.getByTestId('quick-crop')).toHaveCount(0);
+    expect(counted()).toBe(3);
+    // Paper shows no video: it says which slide has one, and what to do.
+    await ed.keyboard.press('Escape');
+    await editor.getByTestId('quick-pdf').click();
+    await expect(editor.getByTestId('editor-note')).toContainText('Slide 3 has a video');
+  });
   await app.close();
 });
 

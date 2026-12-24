@@ -52,6 +52,8 @@ export { Link2 } from 'lucide-react';
 export { FilePlus, Repeat2 } from 'lucide-react';
 // A PDF's page tools (alpha.31): colouring words, a page put in another's place, words on every page.
 export { Highlighter, Replace, Rows2 } from 'lucide-react';
+// Two slides made one, in the slide editor (alpha.31).
+export { Combine } from 'lucide-react';
 // Session 26c: a smart playlist, following a folder.
 export { FolderSync } from 'lucide-react';
 // Session 44: back up to a folder playlist's parent folder.

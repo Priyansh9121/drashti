@@ -239,7 +239,7 @@ export class PdfEditor {
       };
       if (over.elements.some((element) => element.kind === 'video' || element.kind === 'timer'))
         throw new PdfEditorError(
-          'A page has a video or a running clock on it. Take it off, then save as PDF.',
+          `${ref ? 'Page' : 'Slide'} ${String(slides.indexOf(slide) + 1)} has a video or a running clock on it, and paper cannot show one. Take it off, then save as PDF; Undo puts it back.`,
         );
       const printed = { kind: 'native' as const, slide: still, ...(ref?.crop ? { crop: ref.crop } : {}) };
       if (ref?.ext === 'pdf' && (untouched || turns !== null)) {

@@ -494,6 +494,10 @@ test('Edit slides in Simple Mode opens Pro’s slide editor from a row: its save
   const duplicate = await elements.last().getAttribute('data-element');
   if (!duplicate) throw new Error('The duplicate placeholder box did not render');
   expect(duplicate).not.toBe(originalBox);
+  // Chosen still, a click on it would type in it (alpha.31): beside the words first.
+  const free = await onEditorSlide(ed, 60, 60);
+  await ed.mouse.click(free.x, free.y);
+  await expect(picked).toHaveCount(0);
   await ed.mouse.click(p.x, p.y);
   await expect(picked).toHaveAttribute('data-selected', duplicate);
   await ed.mouse.click(p.x, p.y);
