@@ -24,6 +24,7 @@ import {
   manyShapesPdf,
   rowInOneOrderPdf,
   tableInRowOrdersPdf,
+  thickenedWordsPdf,
   maskedWordsPdf,
   nonIsolatedGroupPdf,
   paintedClipEffectPdf,
@@ -314,11 +315,25 @@ describe('whole paint on PDF effect pages', () => {
     });
   });
 
-  it('leaves a page of more than 500 separate things as its picture', async () => {
-    await withPage(manyShapesPdf(501), async (doc, page) => {
-      await expect(editablePdfPage(doc, page, pdfjs.OPS)).rejects.toThrow('too many separately painted');
+  it('has hundreds of small drawings as one picture between two lines, and the lines to change', async () => {
+    await withPage(manyShapesPdf(600), async (doc, page) => {
+      const { elements } = await editablePdfPage(doc, page, pdfjs.OPS);
+      expect(elements).toMatchObject([{ kind: 'image' }, { text: 'Placeholder' }, { kind: 'image' }]);
     });
-    // Few orders, and more lines than are taken from a page.
+  });
+
+  it('has letters made bold by their own outline as bold ones, and others with an outline as printed', async () => {
+    await withPage(thickenedWordsPdf('0 0 0'), async (doc, page) => {
+      const { elements } = await editablePdfPage(doc, page, pdfjs.OPS);
+      expect(elements).toMatchObject([{ text: 'Placeholder', style: { fontWeight: 700 } }]);
+    });
+    await withPage(thickenedWordsPdf('1 0 0'), async (doc, page) => {
+      const { elements } = await editablePdfPage(doc, page, pdfjs.OPS);
+      expect(elements).toMatchObject([{ kind: 'image', name: WORDS_AS_PRINTED }]);
+    });
+  });
+
+  it('leaves a page of more than 500 lines as its picture', async () => {
     await withPage(tableInRowOrdersPdf(80), async (doc, page) => {
       await expect(editablePdfPage(doc, page, pdfjs.OPS)).rejects.toThrow('too many separately painted');
     });

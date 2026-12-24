@@ -621,15 +621,15 @@ export async function editablePdfPage(
       ? await saidOn(doc, page)
       : [],
   });
-  /** The first paint order of each line, for the others: a line is one object, and lines painted by one order are too. */
-  const lineOwners = new Map<number, number>();
+  /** The first paint order of each object, for its others: a line is one, and lines painted by one order are too. */
+  const owners = new Map<number, number>();
   const linesOf = new Map<number, PdfLine[]>();
   /** As far as the ink of these lines can reach. */
   const lineBounds = new Map<number, ClipBounds>();
   for (const line of lines) {
     const { shows, start, end, baseline, size } = line;
-    const owner = lineOwners.get(shows[0] ?? -1) ?? shows[0] ?? -1;
-    for (const index of shows) lineOwners.set(index, owner);
+    const owner = owners.get(shows[0] ?? -1) ?? shows[0] ?? -1;
+    for (const index of shows) owners.set(index, owner);
     linesOf.set(owner, [...(linesOf.get(owner) ?? []), line]);
     const ink = [start - size, baseline - size * 1.5, end + size, baseline + size * 0.8].map(
       (at) => at * scale,
@@ -637,8 +637,17 @@ export async function editablePdfPage(
     const before = lineBounds.get(owner);
     lineBounds.set(owner, before ? unionBounds(before, ink) : ink);
   }
+  // Hundreds of small drawings, a chart's or a border's, are one thing where nothing else is painted between them.
+  if (pathBounds.size + linesOf.size > 400) {
+    let owner: number | undefined;
+    for (const [index, fn] of list.fnArray.entries()) {
+      if (pathBounds.has(index) && !groupOwners.has(index)) owners.set(index, (owner ??= index));
+      else if (show.has(fn) || imagePaint.has(fn) || groupOwners.has(index)) owner = undefined;
+    }
+  }
   const pathCalls = new Map<number, PaintCall[]>();
-  const outlinedText = new Set<number>();
+  /** Letters with an outline: of their own colour it only makes them bold. */
+  const outlinedText = new Map<number, 'bold' | 'other'>();
 
   const calls = new Map<number, PaintCall[]>();
   const painted = new Set<number>();
@@ -733,7 +742,12 @@ export async function editablePdfPage(
           }
           const isText = show.has(list.fnArray[current]);
           if (isText) wordOwners.add(paintOwner);
-          if (isText && (method === 'strokeText' || method === 'stroke')) outlinedText.add(current);
+          if (
+            isText &&
+            (method === 'strokeText' || method === 'stroke') &&
+            outlinedText.get(current) !== 'other'
+          )
+            outlinedText.set(current, ctx.strokeStyle === ctx.fillStyle ? 'bold' : 'other');
           if (!hasEffects && pathSnapshots.has(current) && method === 'fill') {
             const m = ctx.getTransform();
             const values = pathCalls.get(current) ?? [];
@@ -782,8 +796,7 @@ export async function editablePdfPage(
           if (!allowed) softMask = softMaskChanges.get(index) ?? softMask;
           const group = groupOwners.get(index);
           inGroup = group !== undefined;
-          paintOwner =
-            group === undefined ? (lineOwners.get(index) ?? index) : (groupEnds.get(group) ?? group);
+          paintOwner = group === undefined ? (owners.get(index) ?? index) : (groupEnds.get(group) ?? group);
           if (!allowed && hasEffects && !inGroup && strokedPaths.has(index))
             pathTransform = ctx.getTransform();
           return true;
@@ -835,7 +848,7 @@ export async function editablePdfPage(
   const native = new Map<number, SlideElement>();
   for (const [index, path] of pathSnapshots) {
     const values = pathCalls.get(index);
-    if (values?.length !== 1) continue;
+    if (values?.length !== 1 || owners.has(index)) continue;
     await control.checkpoint?.();
     const call = values[0];
     if (!call) continue;
@@ -859,7 +872,7 @@ export async function editablePdfPage(
       const color = call && colorOf(call.fill);
       if (
         !color ||
-        outlinedText.has(index) ||
+        outlinedText.get(index) === 'other' ||
         values.some(
           ({ composite, fill, clip }) =>
             composite !== 'source-over' || fill !== call.fill || (clip !== undefined && cut(clip)),
@@ -870,7 +883,10 @@ export async function editablePdfPage(
       return {
         color,
         alpha: call.alpha,
-        weight: font?.bold || font?.black || /bold|black|heavy/iu.test(font?.name ?? '') ? 700 : 400,
+        weight:
+          outlinedText.has(index) || font?.bold || font?.black || /bold|black|heavy/iu.test(font?.name ?? '')
+            ? 700
+            : 400,
         italic: font?.italic === true || /italic|oblique/iu.test(font?.name ?? ''),
       };
     };

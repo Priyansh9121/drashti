@@ -195,8 +195,15 @@ export function tableInRowOrdersPdf(rows: number): Buffer {
   return placeholderPdf(`BT /F1 1 Tf 5 5 Td ${row.repeat(rows)}ET`);
 }
 
+/** So many drawings under a line of words, and as many over it. */
 export function manyShapesPdf(count: number): Buffer {
-  return placeholderPdf('9 9 9 9 re f\n'.repeat(count));
+  const dots = '9 9 9 9 re f\n'.repeat(count);
+  return placeholderPdf(`${dots}BT /F1 12 Tf 60 100 Td (Placeholder) Tj ET\n${dots}`);
+}
+
+/** Letters made bold by their own outline, as macOS makes them in a font that has no bold; or outlined in another colour. */
+export function thickenedWordsPdf(outline: string): Buffer {
+  return placeholderPdf(`0 0 0 rg ${outline} RG 0.4 w BT 2 Tr /F1 12 Tf 20 100 Td (Placeholder) Tj ET`);
 }
 
 export function longTextEffectPdf(count: number): Buffer {
