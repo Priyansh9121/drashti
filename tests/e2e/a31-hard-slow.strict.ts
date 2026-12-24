@@ -1559,19 +1559,19 @@ test('crowd: two halls, the stage and the stream at once, a video, a lower third
   await letTimePass(win, 5000, 'all of it stands');
   const slide = async () => (await engineState(win)).layers.slide?.slideIndex;
   const timer = `[data-timer="${timerId}"][data-place="top-right"] canvas[data-timer-show="neon"]`;
-  /** The screens that show all three. */
-  const all = async () => {
+  /** The screens that show the lower third and the timer, over the video or without it. */
+  const showing = async (video: boolean) => {
     const has = await Promise.all(
       halls.map(
         async (h) =>
-          (await playing(h)) &&
+          (await playing(h)) === video &&
           (await third(h, 'OB-01').count()) === 1 &&
           (await h.locator(timer).count()) === 1,
       ),
     );
     return halls.filter((_, i) => has[i]);
   };
-  const both = await all();
+  const both = await showing(true);
   expect(both.length, 'both halls show the video, the lower third and the timer').toBe(2);
   expect(await slide()).toBe(12);
   await watch(stream);
@@ -1582,12 +1582,20 @@ test('crowd: two halls, the stage and the stream at once, a video, a lower third
     await measured('crowd, all of it up: Back', () => press('show-back', 2, 900)),
   );
   expect.soft(await slide(), 'no Back lost').toBe(14);
+  expect.soft((await showing(true)).length, 'all of it is still up').toBe(2);
   for (const on of [true, false]) {
-    const name = `crowd, all of it up: Black-out ${on ? 'on' : 'off'}`;
+    const name = on ? 'crowd, all of it up: Black-out' : 'crowd, Black-out off again';
     judge(name, await measured(name, () => press('blackout-button', 1, 900)));
     expect.soft((await engineState(win)).blackout, name).toBe(on);
     for (const h of both) await expect.soft(h.getByTestId('blackout'), name).toHaveCount(on ? 1 : 0);
   }
   await streamSaid('crowd, all of it up: the stream’s page');
-  await expect.poll(async () => (await all()).length, 'all of it is still up').toBe(2);
+  // Black-out takes a video off, as clearing the background does (one thing at a time); the rest comes back.
+  await expect
+    .poll(
+      async () => (await showing(false)).length,
+      'the lower third and the timer are back, the video is not',
+    )
+    .toBe(2);
+  expect((await engineState(win)).layers.background, 'the video is off').toBeNull();
 });
