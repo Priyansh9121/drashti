@@ -172,7 +172,8 @@ test('the slide changes open as a gallery: Water, glass and light first, then th
       for (const [key, kind] of [
         ['ArrowLeft', 'line-drawing'],
         ['ArrowDown', 'light-first'],
-        ['ArrowUp', 'letter-portal'],
+        // Six in every row: up again is where down came from.
+        ['ArrowUp', 'line-drawing'],
         ['End', 'gl-pixel'],
         ['Home', 'none'],
         ['g', 'gold-dust'],

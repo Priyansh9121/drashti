@@ -26,7 +26,7 @@
   gap: 10px;
 }
 .tg31-big .tg31-tiles {
-  /* One full row each, six or five in it. */
+  /* One full row each, six in it. */
   grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
 }
 .tg31-tile {
