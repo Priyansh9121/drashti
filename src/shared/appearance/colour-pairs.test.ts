@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { APPROVED_COLOURS_30, partnerOf31, SWITCH_STOPS } from './approved-look30';
+import { APPROVED_COLOURS_30, partnerOf31 } from './approved-look30';
+import { SWITCH_STOPS } from './switch-stops';
 
 /* A light colour and the dark one that belongs to it (the owner, 25 Dec 2026: "the toggle from black to white"). */
 const named = (id: string) => {

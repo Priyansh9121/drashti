@@ -7,6 +7,7 @@ import './header-arrangement.css';
 // The bars in each Layout, and how their own controls answer (alpha.28 UI pass, P1).
 import './layout-topbar.css';
 import { shortcutText } from '../../../shared/keymap';
+import { HeaderDaySwitch } from '../ui/switches/DaySwitch';
 import { LookMotion } from '../appearance/LookMotion';
 import { HeaderStates } from '../ui/Decoration';
 import { Button } from '../ui/Button';
@@ -313,6 +314,8 @@ export function Header({
         </div>
         {arranged && <TopCards keys={keys} platform={platform} />}
         <Divider />
+        {/* The time of day (alpha.31): four colours in one pill of glass; a round key where the bar has no room for it. */}
+        {arranged && <HeaderDaySwitch wideFrom={toolPlacement === 'topbar' ? 1920 : 1440} />}
         {/* Its tooltip names it, as it may show its icon alone (top-bar.ts). */}
         <ConsoleModeGroup mode="pro" toggle={toSimple}>
           <Tooltip
