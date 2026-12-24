@@ -69,7 +69,7 @@ import { testFfmpeg } from './stream-helpers';
  *   A31_WIN_DATA=/dir                   the library, made there once from A31_WIN_FROM (a31-worklag's of 3,000)
  *   A31_WIN_OUT=/file.jsonl             a line for each opening
  *   A31_WIN_SHOTS=/dir                  a picture of each when it is whole
- *   A31_WIN_TRACE=/dir                  Chromium's own trace of each opening, and a CPU profile (slower)
+ *   A31_WIN_TRACE=/dir                  Chromium's own trace of each visit, and a CPU profile (slower)
  *   A31_WIN_MINUTES=2                   no window is begun later than that after a build's own start
  *   A31_WIN_TURN=9                      the whole turn's minutes: no build is started, no window begun, past its end
  *   A31_PC=cdp4,nochip,auto             on an old computer (old-computer.ts), slowed once the opening is over
@@ -708,6 +708,8 @@ function placesOf(app: ElectronApplication, win: Page): Place[] {
       open: press('playlist-view-tab-templates'),
       root: id('playlists'),
       close: press('playlist-view-tab-playlists'),
+      // The open playlist went as the templates came.
+      after: () => win.getByTestId('playlist-node').filter({ hasText: SHORT }).click(),
     },
     {
       name: 'save as template',
@@ -1134,6 +1136,8 @@ async function measure(
             'disabled-by-default-devtools.timeline',
             'disabled-by-default-v8.cpu_profiler',
             'blink.user_timing',
+            'gpu',
+            'disabled-by-default-skia.shaders',
           ],
           excluded_categories: ['*'],
         });
@@ -1149,13 +1153,6 @@ async function measure(
     await page.locator(place.root).first().waitFor({ timeout: 20_000 });
     if (place.ready) await page.locator(place.root).locator(place.ready).first().waitFor({ timeout: 20_000 });
     await settled(page);
-    if (traces !== undefined && turn !== 'again') {
-      mkdirSync(traces, { recursive: true });
-      await app.evaluate(
-        ({ contentTracing }, file) => contentTracing.stopRecording(file),
-        join(traces, `${build}-${place.name.replace(/[^a-z0-9]+/giu, '-')}-${turn}.trace.json`),
-      );
-    }
     const here = await end(page);
     const after = await counted(page);
     const from = own === undefined ? here.pressed : (pressed ?? (await end(win)).pressed);
@@ -1234,6 +1231,13 @@ async function measure(
       const seen = await end(at);
       line['close'] = ms(seen.pressed, stays ? seen.answer : seen.full);
       line['closeTask'] = Math.round(seen.task);
+    }
+    if (traces !== undefined && turn !== 'again') {
+      mkdirSync(traces, { recursive: true });
+      await app.evaluate(
+        ({ contentTracing }, file) => contentTracing.stopRecording(file),
+        join(traces, `${build}-${place.name.replace(/[^a-z0-9]+/giu, '-')}-${turn}.trace.json`),
+      );
     }
     await place.after?.();
     await settled(win);
