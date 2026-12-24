@@ -85,8 +85,8 @@ test('a transition’s pace sets its seconds, saves with the presentation and co
     await expect(editor.getByTestId('slide-transition')).toHaveValue('clock-wipe');
     await expect(editor.getByTestId('slide-transition-pace')).toHaveValue('slow');
     await expect(editor.getByTestId('presentation-transition-pace')).toHaveValue('quick');
-    // Nothing changed: Done closes it.
-    await expect(editor.getByTestId('save-slides')).toContainText('Done');
+    // Nothing changed: Close closes it.
+    await expect(editor.getByTestId('save-slides')).toContainText('Close');
     await editor.getByTestId('save-slides').click();
     await slideEditorClosed(app);
 

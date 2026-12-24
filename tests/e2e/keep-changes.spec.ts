@@ -14,6 +14,7 @@ import {
   sizeSlideEditor,
   slideEditorClosed,
   slideEditorWindow,
+  leaveSlideEditor,
 } from './helpers';
 import { makeTestVideo } from './test-media';
 
@@ -203,10 +204,10 @@ test('the slide editor asks before words still being typed in a text box are los
   await expect(editor.locator('[contenteditable="true"]')).toBeVisible();
   await ed.keyboard.press('End');
   await ed.keyboard.type(' placeholder typed');
-  await editor.getByRole('button', { name: 'Cancel' }).click();
+  await leaveSlideEditor(editor);
   await escKeepsEditing(ed, editor);
   // Still there, and Cancel asks again.
-  await editor.getByRole('button', { name: 'Cancel' }).click();
+  await leaveSlideEditor(editor);
   await expect(ed.getByTestId('keep-changes')).toBeVisible();
   await answer(ed, 'Throw them away');
   await slideEditorClosed(app);

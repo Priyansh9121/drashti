@@ -141,8 +141,8 @@ describe('a title that shows a typed name, in Rekha', () => {
       'className="min-w-24 flex-[1_1_6rem] font-display text-base font-bold xl:flex-[1_1_auto] rekha:font-sans"',
     ],
     [
-      'editor/SlideEditor.tsx',
-      'className="min-w-20 flex-[1_1_5rem] font-display text-sm font-bold rekha:font-sans"',
+      'editor/EditorTop.tsx',
+      'className="font-display text-sm font-bold rekha:font-sans"',
     ],
   ])('%s keeps the title face and its tracking, in Rekha the words’ face', (path, classes) => {
     expect(read(path)).toContain(classes);

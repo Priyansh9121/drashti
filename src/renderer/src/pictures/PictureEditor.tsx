@@ -522,13 +522,11 @@ export function EditorForm({
               }}
             />
             <p className="text-xs text-muted">
-              Where the picture does not fill the screen, a blurred, darker copy of it shows behind it instead
-              of black.
+              Instead of black at the sides, a blurred copy of the picture.
             </p>
           </div>
           <p className="text-xs text-muted">
-            Auto sets the brightness and contrast from the picture itself. What you save is kept with the
-            picture: it shows the same on every screen, a node, the stream and the thumbnails. The file is
+            Auto sets the brightness and contrast for you. The picture shows like this everywhere; its file is
             never changed.
           </p>
           {problem && (

@@ -8,9 +8,10 @@ import {
   copySelectedObjects,
   deleteSelectedObjects,
   duplicateSelectedObjects,
+  orderSelected,
   pasteSelectedObjects,
 } from './object-actions';
-import { arrange, canMoveInOrder } from './ops';
+import { canMoveInOrder } from './ops';
 
 export function ObjectMenu({
   at,
@@ -29,16 +30,16 @@ export function ObjectMenu({
   const inGroup = slide.elements.some((el) => el.groupId && selection.includes(el.id));
   const text = slide.elements.find((el) => el.id === target);
   const canEdit = text?.kind === 'text' && !text.hidden && legacyFontOf(text) === null;
-  const change = (action: (doc: EditDoc, ids: string[]) => EditDoc, expand = false) => {
+  const change = (action: (doc: EditDoc, ids: string[]) => EditDoc) => {
     const now = useEditor.getState();
     if (!now.doc || now.slideId !== slide.id) return;
-    const ids = expand ? groupedSelection(slide.elements, now.selection) : now.selection;
+    const ids = groupedSelection(slide.elements, now.selection);
     commit(action(now.doc, ids), { select: ids });
   };
   return (
     <Menu
       at={at}
-      label="Slide objects"
+      label="What is chosen"
       onClose={onClose}
       entries={[
         { label: 'Cut', disabled: empty, onSelect: () => copySelectedObjects(true) },
@@ -55,25 +56,25 @@ export function ObjectMenu({
           label: 'Bring forward',
           disabled: !canMoveInOrder(slide.elements, selection, 1),
           separatorBefore: true,
-          onSelect: () => change((doc, ids) => arrange(doc, slide.id, ids, 'forward')),
+          onSelect: () => orderSelected('forward'),
         },
         {
           label: 'Send backward',
           disabled: !canMoveInOrder(slide.elements, selection, -1),
-          onSelect: () => change((doc, ids) => arrange(doc, slide.id, ids, 'backward')),
+          onSelect: () => orderSelected('backward'),
         },
         {
-          label: 'Group',
+          label: 'Keep together',
           disabled: grouped.length < 2,
-          onSelect: () => change((doc, ids) => groupElements(doc, slide.id, ids), true),
+          onSelect: () => change((doc, ids) => groupElements(doc, slide.id, ids)),
         },
         {
-          label: 'Ungroup',
+          label: 'Take apart',
           disabled: !inGroup,
-          onSelect: () => change((doc, ids) => ungroupElements(doc, slide.id, ids), true),
+          onSelect: () => change((doc, ids) => ungroupElements(doc, slide.id, ids)),
         },
         {
-          label: 'Edit text',
+          label: 'Change the words',
           disabled: !canEdit,
           separatorBefore: true,
           onSelect: () => {
