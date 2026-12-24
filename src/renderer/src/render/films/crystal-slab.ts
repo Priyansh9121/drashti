@@ -96,18 +96,42 @@ vec4 glass(vec3 at, vec3 d, vec3 by, vec2 p) {
   float along = at.x / uHalf.x;
   float facing = clamp(-dot(d, by), 0.0, 1.0);
   float mirror = 0.04 + 0.96 * pow(1.0 - facing, 5.0);
-  vec3 light = room(toRoom(reflect(d, by)), along) * mirror;
-  vec3 in_ = refract(d, by, 0.658);
-  float a, way;
-  vec3 b, off;
-  meets(at, in_, a, way, b, off);
-  vec3 leaves = at + in_ * way;
-  vec3 beyond = refract(in_, -off, 1.52);
-  bool straight = by.z > 0.9 && off.z < -0.9;
+  vec3 tint = mix(uGround * 5.0 + 0.10, vec3(1.0), 0.35);
+  // Through the glass to where it leaves: turned back inside at a cut edge, it goes on once more.
+  vec3 from = at, in_ = refract(d, by, 0.658), off, beyond;
+  float way = 0.0;
+  bool straight = false, back = false;
+  for (int i = 0; i < 2; i++) {
+    float come, go;
+    vec3 b;
+    meets(from, in_, come, go, b, off);
+    way += go;
+    beyond = refract(in_, -off, 1.52);
+    back = dot(beyond, beyond) < 0.5;
+    straight = i == 0 && by.z > 0.9 && off.z < -0.9;
+    if (straight || !back || i == 1) break;
+    from += in_ * go - off * 0.01;
+    in_ = reflect(in_, off);
+    tint *= 0.85;
+  }
+  // Where the room is seen from here: mirrored in the face, and, through a cut edge, by red, green and blue, which part
+  // a little.
+  vec3 seen = vec3(0.0), light = vec3(0.0), to[4];
+  to[0] = reflect(d, by);
+  to[1] = to[2] = to[3] = back ? reflect(in_, off) : beyond;
+  if (!straight && !back) {
+    vec3 red = refract(in_, -off, 1.46), blue = refract(in_, -off, 1.58);
+    if (dot(red, red) > 0.5) to[1] = red;
+    if (dot(blue, blue) > 0.5) to[3] = blue;
+  }
+  for (int i = 0; i < (straight ? 1 : 4); i++) {
+    vec3 there = room(toRoom(to[i]), along);
+    if (i == 0) light = there * mirror;
+    else seen[i - 1] = there[i - 1];
+  }
   float s = (at.x + at.y * 0.35) / uHalf.x - uGlass.y;
   float beam = exp(-s * s * 26.0);
   float trail = exp(-max(-s, 0.0) * 3.0) * step(s, 0.0) * smoothstep(1.6, 1.0, uGlass.y);
-  vec3 tint = mix(uGround * 5.0 + 0.10, vec3(1.0), 0.35);
   if (straight) {
     // Through the clear face, and out at the back: the picture behind, and dark enough that the words read over it.
     float high = smoothstep(-uHalf.y, uHalf.y, at.y);
@@ -125,22 +149,6 @@ vec4 glass(vec3 at, vec3 d, vec3 by, vec2 p) {
     body *= 1.0 - 0.6 * words(p + vec2(-2.8, 3.6), 1.8) * uGlass.w;
     float solid = 0.80 * uOpacity;
     return vec4(body * solid + light * uOpacity, solid);
-  }
-  // By a cut edge: turned back inside or bent far aside, it shows the room, not the picture; red and blue part a little.
-  vec3 seen;
-  if (dot(beyond, beyond) < 0.5) {
-    vec3 back = reflect(in_, off), last;
-    float c0, w2;
-    vec3 b2;
-    meets(leaves - off * 0.01, back, c0, w2, b2, last);
-    vec3 out_ = refract(back, -last, 1.52);
-    if (dot(out_, out_) < 0.5) out_ = reflect(back, last);
-    seen = room(toRoom(out_), along) * 0.85;
-    way += w2;
-  } else {
-    vec3 red = refract(in_, -off, 1.46), blue = refract(in_, -off, 1.58);
-    vec3 mid = room(toRoom(beyond), along);
-    seen = vec3(dot(red, red) < 0.5 ? mid.r : room(toRoom(red), along).r, mid.g, dot(blue, blue) < 0.5 ? mid.b : room(toRoom(blue), along).b);
   }
   // The lamp stands above and to the left: that end of every edge is the brighter one.
   seen *= tint * exp(-way / 260.0) * mix(1.55, 0.80, smoothstep(-1.0, 0.7, along));
@@ -190,10 +198,8 @@ vec4 film(vec2 p) {
   }
   if (hits < 0.5) return c;
   vec4 slab = vec4(0.0);
-  if (alike) slab = glass(at[0], to[0], by[0], p);
-  else {
-    for (int i = 0; i < 4; i++) if (hit[i] > 0.5) slab += glass(at[i], to[i], by[i], p) * 0.25;
-  }
+  int many = alike ? 1 : 4;
+  for (int i = 0; i < many; i++) if (hit[i] > 0.5) slab += glass(at[i], to[i], by[i], p) / float(many);
   // The one spark, where the lamp meets the corner.
   vec2 spark = abs(p - vec2(uTurn.z - h.x + 8.0, h.y - 7.0));
   float sparks = exp(-dot(spark, spark) / 14.0) + 0.55 * exp(-spark.x / 13.0 - spark.y * 1.1) + 0.55 * exp(-spark.y / 9.0 - spark.x * 1.1);

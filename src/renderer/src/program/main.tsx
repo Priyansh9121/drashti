@@ -16,6 +16,7 @@ import { preloadStudioFontsOnceDrawn } from '../render/studio-fonts';
 import { preloadTemplateDesignsOnceDrawn29 } from '../render/template-designs-29';
 import { onceDrawnAndIdle } from '../render/once-drawn-idle';
 import { loadThreeBackends } from '../render/three-effects';
+import { readyFilms } from '../render/films-load';
 import { PlacedInParent } from '../render/Placed';
 import { SceneBoundary } from '../render/SceneBoundary';
 import { WarmUp } from '../render/LazyWarmUp';
@@ -184,6 +185,11 @@ function Program() {
     return onceDrawnAndIdle(() => {
       if (effectsChip()) void loadThreeBackends().catch(() => undefined);
     });
+  }, [ready, drawsPicture, chipless]);
+  // And the lower thirds with a story of their own, as a hall screen's page does.
+  useEffect(() => {
+    if (!ready || !drawsPicture || chipless) return;
+    return onceDrawnAndIdle(readyFilms);
   }, [ready, drawsPicture, chipless]);
   // Tests only: the clock held at one moment, as the outputs' are, so the stream's picture can be compared
   // with the hall's part-way through a transition (Session 27).

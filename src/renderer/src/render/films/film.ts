@@ -92,6 +92,11 @@ export interface FilmPlace {
 }
 
 export interface FilmDrawing {
+  /**
+   * For one with several programs: whether all are ready. Asked before `paint` until it says so, each time it makes one
+   * more ready with a drawing of nothing, for the chip makes the last of a program at its first drawing.
+   */
+  ready?(frame: FilmFrame, place: FilmPlace): boolean;
   /** Draws this moment into the viewport it is given. Every state it needs, it sets; nothing is left on after it. */
   paint(frame: FilmFrame, place: FilmPlace): void;
 }
