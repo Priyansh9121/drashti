@@ -5,7 +5,7 @@ import land from './pictures/land.webp';
 import lights from './pictures/lights.webp';
 import { between, momentAt, sunAngle } from './world-day';
 import { WorldScene } from './world-scene';
-import { ARRIVAL_S, ARRIVAL_SUN, shotOf, type Playing } from './world-shot';
+import { ARRIVAL_SUN, shotOf, type Playing } from './world-shot';
 
 /*
  * When the access page's Earth is drawn, how large and how often (alpha.31). It is quick where the computer is, and
@@ -24,6 +24,8 @@ const MOST_MS = { one: 22, smallest: 38 } as const;
 /** How slowly the picture leans after the pointer. */
 const LEAN_S = 0.9;
 const WRONG_S = 1.4;
+/** The light of the arrival moves on so long at the most: this window is gone well before (main/access/lock-goes.ts). */
+const LIGHT_S = 6;
 
 const picture = async (file: string, width?: number): Promise<ImageBitmap> =>
   createImageBitmap(await (await fetch(file)).blob(), {
@@ -46,7 +48,7 @@ export interface World {
 export async function beginWorld(
   box: HTMLElement,
   first: WorldMood,
-  o: { arrived: () => void; light: (day: number, angle: number) => void; gone: () => boolean },
+  o: { light: (day: number, angle: number) => void; gone: () => boolean },
 ): Promise<World | null> {
   const profile = performanceMode() === null ? readThisComputer().profile : capabilityNow().profile;
   if (profile === 'minimal') return null;
@@ -96,7 +98,6 @@ export async function beginWorld(
   let late = 0;
   let toldAt = 0;
   let over = false;
-  let there = false;
   let charging = true;
   void (navigator as { getBattery?: () => Promise<{ charging: boolean; onchargingchange: unknown }> })
     .getBattery?.()
@@ -144,14 +145,8 @@ export async function beginWorld(
         : charging
           ? RATE.full
           : RATE.battery;
-  /** Whether anything moves: not once access has ended, nor when the light stands full in the window. */
-  const moves = () => !over && !there && !play.ended && !document.hidden;
-
-  const arrive = () => {
-    if (there) return;
-    there = true;
-    o.arrived();
-  };
+  /** Whether anything moves: not once access has ended. */
+  const moves = () => !over && !play.ended && !document.hidden && (play.arriving?.s ?? 0) < LIGHT_S;
   /** Too slow for a second and a half: one size smaller, and after the smallest the still alone. */
   const keepsUp = (past: number, every: number): boolean => {
     late = past > every * 1.55 ? late + Math.min(past, 200) : Math.max(0, late - past / 2);
@@ -172,7 +167,7 @@ export async function beginWorld(
     play.wrong = wrongFor < 0 ? 0 : between(0, 0.18, wrongFor) * between(WRONG_S, 0.3, wrongFor);
     play.lean = [ease(play.lean[0], aim[0], LEAN_S), ease(play.lean[1], aim[1], LEAN_S)];
     if (play.arriving) play.arriving.s += dt;
-    else play.seconds += dt * speed;
+    play.seconds += dt * speed;
   };
   const go = (now: number) => {
     asked = 0;
@@ -182,12 +177,9 @@ export async function beginWorld(
     if (past >= every - 3) {
       last = now;
       if (!keepsUp(past, every)) return;
-      next(Math.min(past / 1000, 0.1));
+      // As Drashti's own window comes to life the pictures can stop for a moment: the light keeps its time all the same.
+      next(play.arriving ? past / 1000 : Math.min(past / 1000, 0.1));
       draw();
-      if (play.arriving && play.arriving.s >= ARRIVAL_S) {
-        arrive();
-        return;
-      }
       if (now - toldAt > 250) {
         toldAt = now;
         const angle = sunAngle(play.seconds);
@@ -204,14 +196,8 @@ export async function beginWorld(
   };
   const setMood = (to: WorldMood) => {
     if (to === 'wrong' && mood !== 'wrong') wrongFor = 0;
-    if (to === 'right') {
-      play.arriving ??= { s: 0, from: sunAngle(play.seconds) };
-      // Nothing moves any more, or nobody can see it: he is let in without it.
-      if (over || document.hidden) arrive();
-    } else {
-      play.arriving = null;
-      there = false;
-    }
+    if (to === 'right') play.arriving ??= { s: 0, from: sunAngle(play.seconds) };
+    else play.arriving = null;
     mood = to;
     if (over) return;
     if (play.ended !== (to === 'still')) {
@@ -232,19 +218,7 @@ export async function beginWorld(
   const sized = new ResizeObserver(() => {
     if (asked === 0 && !over) draw();
   });
-  const press = () => {
-    if (play.arriving) arrive();
-  };
-  document.addEventListener(
-    'visibilitychange',
-    () => {
-      if (document.hidden) press();
-      else wake();
-    },
-    { signal },
-  );
-  window.addEventListener('pointerdown', press, { capture: true, signal });
-  window.addEventListener('keydown', press, { capture: true, signal });
+  document.addEventListener('visibilitychange', wake, { signal });
   window.addEventListener(
     'pointermove',
     (e) => {
@@ -262,10 +236,7 @@ export async function beginWorld(
     seen.abort();
     scene.release();
   };
-  canvas.addEventListener('webglcontextlost', () => {
-    press();
-    end();
-  });
+  canvas.addEventListener('webglcontextlost', end);
   draw();
   box.append(canvas);
   sized.observe(box);

@@ -98,7 +98,7 @@ describe('the arrival', () => {
   });
   it('never shows two suns: the one at the edge goes on from where it stands, or a new one comes alone', () => {
     for (const seconds of from)
-      for (const s of [0.1, 0.4, 0.8, ARRIVAL_S]) {
+      for (const s of [0.1, 0.4, 0.8, ARRIVAL_S, 2.5, 4]) {
         const now = arriving(seconds, s);
         const at = onPicture(now.sun, cameraOf(now.orbit));
         if (now.ownSun) {
@@ -109,9 +109,12 @@ describe('the arrival', () => {
     expect(arriving(3, 0.4).ownSun).toBe(true);
     expect(arriving(27, 0.4).ownSun).toBe(false);
   });
-  it('is seen at once, fills the window without turning back, and ends with the sun over the edge from any hour', () => {
+  it('is a hint while the tick is drawn, then fills the window without turning back, from any hour', () => {
+    // Drashti's own window waits for it, 1.2 s after the yes at most, which the page hears 0.1 s late.
+    expect(ARRIVAL_S).toBeLessThanOrEqual(1);
     for (const seconds of from) {
-      expect(arriving(seconds, 0.2).arrival[2]).toBeGreaterThan(0.04);
+      expect(arriving(seconds, 0.3).arrival[2]).toBeGreaterThan(0);
+      expect(arriving(seconds, 0.3).arrival[2]).toBeLessThan(0.12);
       let last = 0;
       for (let s = 0; s <= ARRIVAL_S; s += 0.02) {
         const now = arriving(seconds, s).arrival[2];
@@ -126,6 +129,19 @@ describe('the arrival', () => {
       });
       expect(end.orbit.height).toBeGreaterThan(shot().orbit.height);
     }
+  });
+  it('then stays at its height until the window goes, and never looks stopped: the sun goes on up, ever so slowly', () => {
+    const [, begins] = arriving(3, ARRIVAL_S).arrival;
+    let last = begins;
+    for (let s = ARRIVAL_S; s <= ARRIVAL_S + 3; s += 1 / 30) {
+      const [, up, light] = arriving(3, s).arrival;
+      expect(light).toBe(1);
+      expect(up).toBeGreaterThanOrEqual(last);
+      // Less than half a point of the window from one picture to the next.
+      expect(((up - last) * 612) / 2).toBeLessThan(0.5);
+      last = up;
+    }
+    expect(((last - begins) * 612) / 2).toBeGreaterThan(8);
   });
 });
 

@@ -14,8 +14,11 @@ import type { Shot } from './world-scene';
 
 /** What the moods of the access page do to the picture of a moment; all from numbers, so any moment can be drawn again. */
 
-/** The arrival, in seconds, and the sun's angle at its end: clear over the edge. */
-export const ARRIVAL_S = 1.15;
+/**
+ * The arrival: the seconds its light takes to its height, and the sun's angle there, clear over the edge. Drashti's own
+ * window waits for it, 1.2 s after the yes at most (main/access/lock-goes.ts), and the page hears the yes 0.1 s late.
+ */
+export const ARRIVAL_S = 1;
 export const ARRIVAL_SUN = 113;
 /** Where its light first shows, on the edge. */
 const FIRST_LIGHT = 122;
@@ -87,7 +90,7 @@ export function meteorAt(seconds: number, dark: number): Shot['meteor'] {
 }
 
 export interface Playing {
-  /** Of the day and the Earth's turn; stands still through the arrival. */
+  /** Of the day and the Earth's turn. */
   seconds: number;
   /** The ring along the edge, and the dimmed edge after a refusal: 0 to 1. */
   asking: number;
@@ -125,7 +128,15 @@ export function shotOf(play: Playing, width: number, height: number): Shot {
     const stood = ((from % 360) + 360) % 360;
     ownSun = stood > 100 && stood < FIRST_LIGHT;
     rising = mix(ownSun ? stood : FIRST_LIGHT, ARRIVAL_SUN, smooth(s / (ARRIVAL_S * 0.8)));
-    arrival = smooth(s / ARRIVAL_S);
+    // While the card draws its tick (0.3 s) the light is no more than a hint.
+    arrival = smooth((s - 0.12) / (ARRIVAL_S - 0.12));
+    // It stays at its height until this window goes, and nothing in it stops: ever so slowly we rise on, and the sun
+    // with us.
+    const on = Math.max(0, s - ARRIVAL_S);
+    const slowly = (on * on) / (on + 0.8);
+    angle -= slowly;
+    rising -= slowly;
+    orbit = { ...orbit, height: orbit.height + 0.012 * slowly, yaw: orbit.yaw + 0.5 * slowly };
   }
   const point = (2 * orbit.lens) / height;
   const [x, y] = play.lean;
