@@ -32,6 +32,8 @@ float box(vec2 p, vec2 to, float r) {
 }
 // 1 inside, 0 outside, one pixel soft.
 float inside(float d) { return clamp(0.5 - d * uPixels, 0.0, 1.0); }
+// Below 1 in a small picture (a gallery's tile), where a thin line is drawn wider: it would break up into dots.
+float fine(float much) { return min(1.0, uPixels * much); }
 vec4 noise(vec2 p) { return texture(uNoise, p); }
 // The words' ink at p, softened by so many halvings.
 float words(vec2 p, float soft) {

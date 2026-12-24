@@ -140,7 +140,10 @@ vec2 frame_(vec2 p, vec2 h) {
   return vec2(mod(uPlate.y + ${JOIN.toFixed(1)} + h.x - clamp(s, 0.0, 2.0 * (w + t)), 2.0 * (w + t)), d);
 }
 // A stroke of light at a distance: a fine core and the air round it.
-float glow(float d, float hot) { return exp(-d * d / 1.1) * 1.25 + (0.55 / (1.0 + d * d * 0.16) + 0.16 * exp(-d / 17.0)) * hot; }
+float glow(float d, float hot) {
+  float core = d * fine(2.4);
+  return exp(-core * core / 1.1) * 1.25 + (0.55 / (1.0 + d * d * 0.16) + 0.16 * exp(-d / 17.0)) * hot;
+}
 
 vec4 film(vec2 p) {
   vec2 h = uHalf;

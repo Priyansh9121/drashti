@@ -81,7 +81,7 @@ vec4 film(vec2 p) {
     // Within the ring the glass is deeper.
     glass = mix(glass, uGround * (0.42 + 0.30 * smoothstep(-uRing.y, uRing.y, q.y - q.x)), smoothstep(1.0, -3.0, off) * 0.86);
     // Edges: a hair of light above, less below.
-    float edge = smoothstep(2.0, 0.4, abs(d + 1.1));
+    float edge = smoothstep(2.0, 0.4, abs(d + 1.1) * fine(1.7));
     float high = smoothstep(-0.2, 1.0, p.y / half_.y);
     glass += uLight * edge * (0.24 + 0.50 * high * mix(1.0, 0.45, smoothstep(0.0, 1.0, across)));
     // Deeper than it is thick: a second, dim edge within.
@@ -116,7 +116,7 @@ vec4 film(vec2 p) {
     float big = uRing.y / 42.0;
     float there = smoothstep(0.0, 0.012, uDrawn.y - uDrawn.x);
     float fresh = 1.0 + 0.9 * uDrawn.z * exp(-max(uDrawn.y - along, 0.0) * 4.0);
-    float line = exp(-away * away / 1.5) * 1.5;
+    float core = away * fine(1.7), line = exp(-core * core / 1.5) * 1.5;
     // Over a bright picture it has a little shadow of its own to be seen by.
     c = over(c, vec4(0.0, 0.0, 0.0, 0.34 * exp(-away / 9.0) * there * (1.0 - cover)));
     // It shines alike to both sides, a little less within.
