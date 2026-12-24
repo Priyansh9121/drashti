@@ -25,6 +25,7 @@
   html[data-material='glass'][data-arrangement='console'][data-window-look='depth'][data-appearance]
     body:is(.operator, .editor, [data-console-private30]):not(#k3) {
     --glass-pane: color-mix(in srgb, var(--console-s1) var(--console-pa), transparent);
+    --glass-words: color-mix(in srgb, var(--console-bg) var(--console-hp, 0%), transparent);
     --glass-tile: light-dark(color-mix(in srgb, var(--console-bg), #ffffff 26%), var(--console-bg));
     /* A hairline round a key and a pane, and the light along its top. Solid, so two laid over each other are one. */
     --glass-line: light-dark(
@@ -32,6 +33,17 @@
       color-mix(in srgb, var(--console-set-ring) 52%, var(--console-s1))
     );
     --glass-lit: light-dark(#ffffff, color-mix(in srgb, var(--console-set-top) 78%, var(--console-s1)));
+
+    /* What is pointed at: the same light as what is chosen, half as strong. */
+    &,
+    & [data-zone] {
+      --d-hover: color-mix(in oklab, var(--console-selected) 50%, light-dark(#ffffff, var(--console-s1)));
+      --d-hover-strong: color-mix(
+        in oklab,
+        var(--console-selected) 72%,
+        light-dark(#ffffff, var(--console-s1))
+      );
+    }
 
     /* 1. The keys. */
     --k3-gloss: transparent;
@@ -47,7 +59,7 @@
     --k3-gap: light-dark(color-mix(in srgb, var(--console-set-side) 40%, transparent), rgb(0 0 0 / 70%));
     --k3-on: light-dark(
       var(--console-selected),
-      color-mix(in oklab, var(--console-ch) 30%, var(--console-k2))
+      color-mix(in oklab, var(--console-ch) 24%, var(--console-selected))
     );
     --glass-cast: light-dark(color-mix(in srgb, var(--console-set-side) 58%, transparent), rgb(0 0 0 / 70%));
     & :where([data-variant], [data-console-button30], .today-tile, [data-key31], [data-console-choice-pill]) {
@@ -77,6 +89,13 @@
     & [data-variant='danger'] {
       --k3-ring: var(--console-ch);
       --k3-ring-top: var(--console-ch);
+    }
+    /* One that rests is no key now, but where it is can still be seen. */
+    &
+      :is([data-variant], [data-key31], [data-console-button30]):is(:disabled, [aria-disabled='true']):not(
+        [data-header] *
+      ) {
+      --console-ln: color-mix(in srgb, var(--console-mu) light-dark(84%, 66%), transparent);
     }
     /* Down: the top lies over its foot, and its own well shows above it. */
     &
@@ -145,6 +164,11 @@
     }
     /* Keys of another tone than the window's: their words and icons are their own, on them alone. */
     &:is([data-key-tone='own'] *) {
+      /* What is chosen: its ring lies inside the key, in the colour of the key's words; the keyboard's lies outside. */
+      --k3-on: color-mix(in oklab, var(--console-ch) 46%, var(--console-k2));
+      & :is([data-variant], [data-key31], [data-console-choice-pill]):not(:focus-visible) {
+        --console-rail-ring: var(--console-kt);
+      }
       &
         :is(
           [data-variant='secondary'],
@@ -167,7 +191,6 @@
         --color-muted: var(--console-kt);
         --color-faint: var(--console-kt);
         --k3-words: var(--console-kt);
-        --k3-on: color-mix(in oklab, var(--console-ch) 46%, var(--console-k2));
         --k3-top: color-mix(in srgb, var(--console-kt) 26%, transparent);
         --k3-ring: color-mix(in srgb, var(--console-k3), #000000 30%);
         --k3-ring-top: color-mix(in srgb, var(--console-set-ring) 70%, var(--console-k1));
@@ -227,6 +250,10 @@
       }
     }
 
+    & [data-testid='screens-summary'] > [aria-hidden] {
+      background-color: color-mix(in srgb, var(--console-hdt) 16%, transparent);
+    }
+
     /* 3. The ground: one sheet of silk; the bar and the panels are panes over it. */
     & [data-light-ground31] {
       background: var(--console-bg) var(--console-rib) 50% 0 / 100% 100% no-repeat;
@@ -255,7 +282,21 @@
     /* Words stand on panes: each thing in an open playlist with its slides, and the slides of one from the Library. The silk
        between them is a third quieter than in an empty place, so that no light in the window is stronger than Next. */
     & [data-light-ground31] [data-zone='middle']:has(> main > [data-today-under]:not(.hidden)) {
-      background-color: color-mix(in srgb, var(--console-bg) 34%, transparent);
+      background-color: color-mix(
+        in srgb,
+        var(--console-bg) max(0%, 34% - var(--console-hp, 0%)),
+        transparent
+      );
+    }
+    /* A ground too light for words as it is (`hp`) has a pane under those that stand on it: the open playlist's name, and
+       all of Today. */
+    & [data-testid='open-playlist'] > :is([data-strip], [data-strip] + div),
+    & [data-light-ground31] [data-today] {
+      background-color: var(--glass-words);
+    }
+    & [data-light-ground31] [data-today] {
+      border-radius: 14px;
+      box-shadow: 0 0 0 20px var(--glass-words);
     }
     & [data-testid='playlist-items'] > [data-item-index],
     & [data-light-ground31] [data-testid='slide-grid'] {
