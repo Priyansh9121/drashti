@@ -12,6 +12,7 @@ import {
   operatorReady,
   type PageGlobals,
 } from './helpers';
+import { withoutFirstKinds } from './first-kinds-held';
 import {
   prepareStructuralFrameMarker,
   structuralFrameMatches,
@@ -134,11 +135,12 @@ for (const scene of [
     });
     let tracing = false;
     try {
+      const firstKindsHeld = await withoutFirstKinds(app);
       const warm = join(test.info().outputDir, 'structure-warm.json');
       await startTrace(app);
       tracing = true;
       const win = await operatorPage(app);
-      if (scene.size) await sizeOperatorWindow(app, win, scene.size);
+      if (scene.size) await sizeOperatorWindow(app, win, scene.size, true);
       await operatorReady(win);
       await expect(win.locator('html')).toHaveAttribute('data-chip', /^(yes|no)$/u);
       if ((await win.locator('html').getAttribute('data-chip')) === 'yes') {
@@ -309,6 +311,7 @@ for (const scene of [
       await structuralPaint(app, win);
       await stopTrace(app, first);
       tracing = false;
+      await firstKindsHeld(win);
       await test.info().attach('warm-native-trace', { path: warm, contentType: 'application/json' });
       await test.info().attach('first-use-native-trace', { path: first, contentType: 'application/json' });
       await test.info().attach('warm-pipelines', {
@@ -382,6 +385,7 @@ test('the native empty-playlist border and column corners reuse warmed drawings'
   const { app } = await launchApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
   let tracing = false;
   try {
+    const firstKindsHeld = await withoutFirstKinds(app);
     const warm = join(test.info().outputDir, 'native-warm.json');
     await startTrace(app);
     tracing = true;
@@ -460,6 +464,7 @@ test('the native empty-playlist border and column corners reuse warmed drawings'
     const file = join(test.info().outputDir, 'column-corner-first-use.json');
     await stopTrace(app, file);
     tracing = false;
+    await firstKindsHeld(win);
     expect(pipelines(file), 'the native dashed border and inverse corner fill were warmed').toEqual([]);
   } finally {
     if (tracing) await stopTrace(app, join(test.info().outputDir, 'column-corner-interrupted.json'));
@@ -478,6 +483,7 @@ for (const cold of [false, true]) {
     );
     let tracing = false;
     try {
+      const firstKindsHeld = cold ? null : await withoutFirstKinds(app);
       const warm = join(test.info().outputDir, 'native-border-warm.json');
       await startTrace(app);
       tracing = true;
@@ -601,6 +607,7 @@ for (const cold of [false, true]) {
         tracing = false;
         paints.push({ operation, pipelines: pipelines(file) });
       }
+      await firstKindsHeld?.(win);
       await border.evaluate((element) => element.remove());
       await border.dispose();
       await empty.evaluate((element) => element.remove());

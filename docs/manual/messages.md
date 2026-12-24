@@ -15,7 +15,7 @@
 3. Change the words and press **Update** to put them up.
 4. Press **Take off** to remove it. In the main Drashti window, **F6** removes every message.
 
-![Earlier Messages window; its list is now on the side](../screenshots/messages-window.png)
+![The Messages panel: a message up on the screens, with its field, Update and Take off](../screenshots/messages-panel.png)
 
 ## A message's look
 
@@ -45,7 +45,7 @@
 3. The default stage view shows running timers. A custom stage layout shows the timers assigned to its boxes.
 4. **Calendar** opens the calendar in the main Drashti window.
 
-![Earlier Timers window; its list is now on the side](../screenshots/timers-window.png)
+![The Timers panel: a timer going, with Pause, Reset, Show and Style…](../screenshots/timers-panel.png)
 
 ## A timer for the audience
 
@@ -61,7 +61,7 @@
 
 With **Dots**, a full-screen countdown's last 10 seconds stand alone and large. A timer lies over the slides as long as it is up. Press **Hide** when you want the hall to see a slide again.
 
-![How it looks for the audience: where, the label, the ring and the warning](../screenshots/manual-timers.png)
+![How it looks for the audience: the time as it will show, its label, where it sits, and how its numbers move](../screenshots/manual-timers.png)
 
 ## An animated timer
 
@@ -75,6 +75,8 @@ With **Dots**, a full-screen countdown's last 10 seconds stand alone and large. 
 2. Point at a picture to see its last seconds and its end. Press one to choose it.
 3. For a countdown, **See how it ends** plays your own timer's last ten seconds, larger. Then press **Save**.
 4. Press **Start**, then **Show**. **Hide** takes it off.
+
+![Style…: the pictures for a timer, with those for children under their own heading](../screenshots/timer-style.png)
 
 For everyone:
 
@@ -113,7 +115,7 @@ Good to know:
 - On a slow Wi-Fi, a page shows the time in plain letters until the picture has come.
 - Another computer with an older Drashti shows the same timer in letters.
 
-![How it looks for the audience: where, the label, the ring and the warning](../screenshots/manual-timers.png)
+![An animated timer on the hall’s screens](../screenshots/timer-on-screens.png)
 
 ## A countdown to the start
 
@@ -128,7 +130,7 @@ Good to know:
 3. Press **Show the countdown**.
 4. **Hide the countdown** takes it off sooner.
 
-![How it looks for the audience: where, the label, the ring and the warning](../screenshots/manual-timers.png)
+![Countdown to the start…: type the sabha’s time, then show it](../screenshots/countdown-to-start.png)
 
 ## A timer on a slide
 
@@ -143,4 +145,4 @@ Good to know:
 3. Press **Add the slide**. **Undo** takes it back.
 4. Put the slide up: only the digits that change move, once a second.
 
-![The slide editor's Insert group, with Timer among its tools](../screenshots/editor-insert-1280x720.png)
+![The slide editor's Insert group, with Timer among its tools](../screenshots/editor-insert-1024x645.png)

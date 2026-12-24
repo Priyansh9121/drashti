@@ -14,7 +14,7 @@ The tools a sabha needs now and then each have a tool button, with the others at
 2. Press its button or its heading again to close it.
 3. Or choose the tool from **Tools** in the menu bar.
 
-![The tool buttons as they looked before alpha.29, with the Video inputs tool open beside them](../screenshots/manual-more-tools.png)
+![The tool buttons, with the Video inputs tool open](../screenshots/manual-more-tools.png)
 
 ## Lower Thirds
 
@@ -136,7 +136,7 @@ The 48, as the studio lists them:
 | Ornament (Max)     | Twisted strip                                                                       |
 | Ornament (Max)     | Depth current                                                                       |
 
-![The Lower Thirds studio, as it was before alpha.29: its Animation tab now lists the 48 designs after Goes out](../screenshots/lower-thirds-studio.png)
+![The studio’s Animation tab: how a lower third comes in and goes out, found by a word](../screenshots/lower-thirds-studio.png)
 
 ## Video inputs
 
@@ -191,7 +191,7 @@ The camera address, certificate and phone trust must be supplied before setup; D
 
 **No camera yet.** Add a video input in Drashti's main window, or import pictures and videos in the Library, then choose it here. A video in the box plays without sound. If it cannot play, the box closes and a notice names it.
 
-![Earlier Picture in Picture panel, before the task moved to its own top-bar window in alpha.28](../screenshots/manual-pip.png)
+![Picture in Picture’s window: what to show small, the layout and the preview](../screenshots/manual-pip.png)
 
 ## QR code
 

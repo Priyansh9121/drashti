@@ -204,7 +204,9 @@ test('Countdown to the start: the sabha’s time, counted down over the wallpape
   if (earlier.getDate() === new Date().getDate()) {
     await start.getByLabel('The sabha’s time').fill(hhmm(earlier));
     await start.getByRole('button', { name: 'Show the countdown' }).click();
-    await expect(start.getByRole('alert')).toContainText('already come today');
+    await expect(start.getByRole('alert')).toContainText(
+      'That time has already come: write one still to come.',
+    );
   }
   await start.getByLabel('The sabha’s time').fill(time);
   await start.getByRole('button', { name: 'Show the countdown' }).click();

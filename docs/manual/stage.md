@@ -31,7 +31,7 @@ The stage screen is what the speaker and the singers see, never the hall. The **
 4. Press **Show** (or Enter). **Hide** takes it off.
 5. The last few are under **Shown before:**, one press each to show again.
 
-![The Stage screen panel with a placeholder message](../screenshots/stage-panel-timers.png)
+![The Stage screen panel: a message typed, ready for Show](../screenshots/stage-panel-timers.png)
 
 ## Stage layouts
 

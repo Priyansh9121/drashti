@@ -54,38 +54,38 @@ extraResources:
       - screenshots/access-revoke.png
       - screenshots/access-stopped.png
       - screenshots/add-video-dialog.png
+      - screenshots/appearance-motion.png
       - screenshots/appearance-window.png
       - screenshots/audio-save-m4a.png
       - screenshots/audio-trim-dialog.png
-      - screenshots/bottom-strip.png
+      - screenshots/back-next-oops.png
       - screenshots/calendar-dialog.png
       - screenshots/chat-delete.png
       - screenshots/chat-section.png
+      - screenshots/combine-videos.png
       - screenshots/convert-media-list-done.png
       - screenshots/convert-media-list.png
+      - screenshots/countdown-to-start.png
       - screenshots/deck-live-click.png
       - screenshots/deck-transitions.png
       - screenshots/dropbox-playlist.png
+      - screenshots/editor-all-tools.png
       - screenshots/editor-arrange-1024x645.png
-      - screenshots/editor-arrange-1280x720.png
       - screenshots/editor-design-1024x645.png
-      - screenshots/editor-design-1280x720.png
+      - screenshots/editor-first-tools.png
       - screenshots/editor-insert-1024x645.png
-      - screenshots/editor-insert-1280x720.png
       - screenshots/editor-motion-1024x645.png
-      - screenshots/editor-motion-1280x720.png
+      - screenshots/editor-safe-areas.png
       - screenshots/editor-slides-1024x645.png
-      - screenshots/editor-slides-1280x720.png
       - screenshots/editor-words-1024x645.png
-      - screenshots/editor-words-1280x720.png
       - screenshots/first-start-welcome.png
       - screenshots/import-link-dropbox.png
       - screenshots/import-link-report.png
       - screenshots/import-link-youtube-explicit-mp3-best.png
-      - screenshots/import-link-youtube-saved.png
       - screenshots/import-link-youtube.png
       - screenshots/keep-changes.png
       - screenshots/keys-sheet.png
+      - screenshots/live-column.png
       - screenshots/live-zoom.png
       - screenshots/lock-request.png
       - screenshots/lock-token.png
@@ -116,26 +116,33 @@ extraResources:
       - screenshots/manual-youtube.png
       - screenshots/marker-jumps.png
       - screenshots/markers-dialog.png
-      - screenshots/messages-window.png
+      - screenshots/media-frames.png
+      - screenshots/messages-panel.png
       - screenshots/midi-dialog.png
+      - screenshots/mode-switch.png
       - screenshots/music-bar.png
       - screenshots/music-panel.png
       - screenshots/new-from-words.png
       - screenshots/node-diagnostics-saved.png
       - screenshots/node-update-offer.png
       - screenshots/node-window.png
+      - screenshots/notices-stack.png
       - screenshots/operator-1280x720.png
       - screenshots/operator-1920x1080.png
       - screenshots/output-play-bar.png
       - screenshots/output-stage-layout.png
       - screenshots/output-stage-timer.png
+      - screenshots/own-appearance.png
+      - screenshots/pdf-all-pages.png
       - screenshots/pdf-animated-approval.png
       - screenshots/pdf-edit-source.png
       - screenshots/pdf-insert.png
       - screenshots/pdf-legacy-link.png
+      - screenshots/pdf-line-changed.png
       - screenshots/pdf-marks-pages.png
       - screenshots/pdf-mixed-paper.png
       - screenshots/pdf-save-copy.png
+      - screenshots/pdf-write-anew.png
       - screenshots/phone-pair.png
       - screenshots/phone-remote-notes.png
       - screenshots/phone-simple-controls-375x812.png
@@ -149,12 +156,12 @@ extraResources:
       - screenshots/practice-show.png
       - screenshots/quick-bar.png
       - screenshots/ready.png
-      - screenshots/repeat-slides-1280x720.png
+      - screenshots/repeat-slides.png
+      - screenshots/row-undo.png
       - screenshots/sabha-flow-item.png
       - screenshots/sabha-flow-menu.png
       - screenshots/scheduled-backups.png
       - screenshots/screen-stopped-notice.png
-      - screenshots/screens-cards-1280x720.png
       - screenshots/screens-cards.png
       - screenshots/screens-dashboard-1280x720.png
       - screenshots/screens-pair-node.png
@@ -163,11 +170,14 @@ extraResources:
       - screenshots/setup-wizard.png
       - screenshots/shastra-tab.png
       - screenshots/shastra-texts.png
+      - screenshots/show-controls.png
       - screenshots/simple-mode-1280x720.png
       - screenshots/simple-mode-music.png
       - screenshots/simple-mode-put-it-back.png
       - screenshots/simple-mode-time-bar.png
-      - screenshots/slide-editor-1280x720.png
+      - screenshots/simple-mode-tools.png
+      - screenshots/slide-changes.png
+      - screenshots/slide-editor.png
       - screenshots/smart-playlist.png
       - screenshots/stage-layout-editor.png
       - screenshots/stage-panel-timers.png
@@ -179,7 +189,10 @@ extraResources:
       - screenshots/tablet-stage-display.png
       - screenshots/templates.png
       - screenshots/time-bar.png
-      - screenshots/timers-window.png
+      - screenshots/timer-on-screens.png
+      - screenshots/timer-style.png
+      - screenshots/timers-panel.png
+      - screenshots/top-bar.png
       - screenshots/updates-offer.png
       - screenshots/video-timeline.png
       - screenshots/wallpapers.png

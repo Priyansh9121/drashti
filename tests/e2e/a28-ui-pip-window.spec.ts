@@ -326,7 +326,8 @@ test('the window’s bridge is its own: the box’s commands only, nothing of Me
       health: ['report'],
       library: ['listMedia', 'onChanged'],
       pip: ['chooseLayout', 'layouts', 'onLayoutsChanged', 'openLayoutEditor', 'place'],
-      tools: ['command'],
+      // Heard, never asked: that the keyboard brought the window forward (alpha.31).
+      tools: ['command', 'onByKeyboard'],
       videoInputs: ['list', 'onChanged'],
     });
     // Anything but the box's four commands is refused, and nothing changes.

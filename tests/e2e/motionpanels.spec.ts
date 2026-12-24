@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { withoutFirstKinds } from './first-kinds-held';
 import {
   closeLibrary,
   importAndGetIds,
@@ -835,6 +836,7 @@ test('the first structural transitions reuse the pipelines made at warm-up', asy
   const { app } = await launchApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
   let tracing = false;
   try {
+    const firstKindsHeld = await withoutFirstKinds(app);
     const warm = join(test.info().outputDir, 'structure-warm.json');
     await startTrace(app);
     tracing = true;
@@ -955,6 +957,7 @@ test('the first structural transitions reuse the pipelines made at warm-up', asy
     await structuralPaint(app, win);
     await stopTrace(app, first);
     tracing = false;
+    await firstKindsHeld(win);
     expect(pipelines(first), 'first structural transitions made no new GPU pipeline').toEqual([]);
   } finally {
     if (tracing) await stopTrace(app, join(test.info().outputDir, 'structure-interrupted.json'));

@@ -50,8 +50,12 @@ const runsOn = (page: Page, root: string): Promise<{ runs: Run[]; width: number 
         continue;
       const range = document.createRange();
       range.selectNodeContents(n);
-      const r = [...range.getClientRects()].find((b) => b.width > 3 && b.height > 6);
-      if (!r || r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) continue;
+      // The longest of its lines in the window: the first can be a full stop alone, left over from the bold words before.
+      const [r] = [...range.getClientRects()]
+        .filter((b) => b.width > 3 && b.height > 6 && b.left >= 0 && b.top >= 0)
+        .filter((b) => b.right <= innerWidth && b.bottom <= innerHeight)
+        .sort((a, b) => b.width - a.width);
+      if (!r) continue;
       // All of it in sight: not scrolled half under an edge, nor with something over it.
       const seen = [0.05, 0.5, 0.95].every((at) => {
         const hit = document.elementFromPoint(r.left + r.width * at, r.top + r.height / 2);
@@ -65,6 +69,8 @@ const runsOn = (page: Page, root: string): Promise<{ runs: Run[]; width: number 
         if (s.overflowY !== 'visible' && (r.top < b.top - 1 || r.bottom > b.bottom + 1)) cut = true;
         // Its words fade at such a scroller's ends alone.
         if (s.maskImage.includes('gradient') && (r.top < b.top + 40 || r.bottom > b.bottom - 40)) cut = true;
+        // A panel that stands on the window itself is cut by none of what it is written in.
+        if (s.position === 'fixed') break;
       }
       if (cut) continue;
       const s = getComputedStyle(el);

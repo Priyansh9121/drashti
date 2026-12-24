@@ -15,7 +15,7 @@ The top bar has the date, what is live, **Stream**, **Phones**, **Picture in Pic
 1. Point at the gap between two columns.
 2. Drag it to the side, and let go. Drashti keeps the width.
 
-![The Appearance window as it looked before alpha.29; its colours and choices are different now](../screenshots/appearance-window.png)
+![The window’s three columns: point at the gap between two to make one wider](../screenshots/operator-1280x720.png)
 
 ## Appearance
 
@@ -43,7 +43,7 @@ If the colour you had is no longer in the list, Drashti has opened in the new on
 4. It stays chosen when Drashti starts again.
 5. Choose it in Pro Mode. Simple Mode shows the same colour, with no way to change it.
 
-![The Appearance window as it looked before alpha.29; its colours and choices are different now](../screenshots/appearance-window.png)
+![The Appearance window: the colours in their families](../screenshots/appearance-window.png)
 
 ## Your own appearance
 
@@ -58,7 +58,7 @@ If the colour you had is no longer in the list, Drashti has opened in the new on
 3. Give it a name, choose **Dark** or **Light** and the colour.
 4. Press **Save and use it**. It shows under **Your own**.
 
-![The Appearance window as it looked before alpha.29; its colours and choices are different now](../screenshots/appearance-window.png)
+![A colour of your own: its name, dark or light, and the colour of the next thing to do](../screenshots/own-appearance.png)
 
 ## Moving appearances
 
@@ -74,7 +74,7 @@ If the colour you had is no longer in the list, Drashti has opened in the new on
 4. **Motion** set to **Reduced** holds it still too.
 5. Drashti holds it still by itself on a computer without a graphics chip, while streaming or recording on a computer with four cores or fewer, and when the computer is set to reduce motion. It moves again by itself afterwards.
 
-![The Appearance window as it looked before alpha.29; its colours and choices are different now](../screenshots/appearance-window.png)
+![The Appearance window: Moving and Motion](../screenshots/appearance-motion.png)
 
 ## Motion
 
@@ -107,7 +107,7 @@ A new install starts in **Bold**. A computer that had Drashti before keeps what 
 2. Under **Motion**, choose **Bold**, **Calm** or **Reduced**.
 3. The computer's own setting to reduce motion means **Reduced**, whatever is chosen. The window says so under **Motion**.
 
-![The Appearance window as it looked before alpha.29; its colours and choices are different now](../screenshots/appearance-window.png)
+![The Appearance window: Moving and Motion](../screenshots/appearance-motion.png)
 
 ## The opening
 
@@ -214,6 +214,6 @@ If the secret was not kept, **New secret** makes another. Copy it into the recei
 1. Choose **View**, then tick **Show Safe Areas**.
 2. Open **Edit slides…** and keep the words inside the guides.
 
-![The slide editor with a placeholder slide](../screenshots/slide-editor-1280x720.png)
+![Safe areas in the slide editor](../screenshots/editor-safe-areas.png)
 
 **Quitting normally.** Quit Drashti normally from its menu (Cmd+Q on a Mac), or close its window on Windows. With nothing on the screens, slides or a lower third changed and not saved are asked about first: save them or throw them away, and Drashti quits by itself. **Keep editing** calls the quit off, and on a Mac a shutdown too. A normal quit leaves no false problem notice at the next start. If a real problem notice appears, read it and use Help to save diagnostics.

@@ -1,5 +1,18 @@
 import { DEFAULT_DARK } from './approved-appearance-axis';
-import { editorClosed, openEditor, openToolPanel, sizeToolWindow } from './tool-window';
+import {
+  dressed,
+  folder,
+  only,
+  part,
+  placeholderShow,
+  says,
+  shot,
+  takesPictures,
+  VERSION,
+  VERSION_BEFORE,
+} from './pictures';
+import { makeScene, type Scene } from './scenery';
+import { editorClosed, openEditor, openToolPanel } from './tool-window';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
@@ -20,7 +33,6 @@ import type { PageGlobals } from './helpers';
 import { helpOn } from './help';
 import { expectLiveWords } from './live-words';
 import { logLines } from './log-lines';
-import { pointAtNotices } from './notices31';
 import { apiCall, device, networkOn, NETWORK_ENV, pairByQr, pairingCode, pairToken, TABLET } from './devices';
 import { CHAT_API } from '../../src/shared/chat';
 import {
@@ -62,20 +74,19 @@ import {
   stopAnswering,
 } from './access';
 import { callBody, COMPUTERS, PEOPLE, placeholderComputer } from '../access-core';
-import {
-  KIRTAN,
-  NOTE_ONE,
-  NOTE_TWO,
-  PICTURE,
-  PLAYLIST,
-  setUpPlaceholderShow,
-  WELCOME,
-} from './placeholder-show';
+import { KIRTAN, NOTE_ONE, NOTE_TWO, PICTURE, PLAYLIST, WELCOME } from './placeholder-show';
+import { googleStandIn, STANDIN_CLIENT_ID, STANDIN_CLIENT_SECRET } from '../youtube-standin';
 import { freePort, rtmpListener, TEST_KEY, testFfmpeg } from './stream-helpers';
-import { makeTestImage, makeTestTone, makeTestVideo } from './test-media';
+import { makeTestTone } from './test-media';
 import { launchMain, launchNode, nodeCode, nodeView, pairNode, typePairing } from './nodes';
 import { releaseServer } from './release-server';
-import { makeDeckMedia, makeTestDeck, TRIAL_SLIDES } from '../../src/main/import/testing/make-deck';
+import {
+  DECK_HEIGHT,
+  DECK_WIDTH,
+  makeTestDeck,
+  placeholderDeckMedia,
+  type TestDeckSlide,
+} from '../../src/main/import/testing/make-deck';
 import { makeTestPdf } from '../../src/main/import/testing/make-pdf';
 import { makeTestPptx } from '../../src/main/import/testing/make-pptx';
 import { addTestPptxShadow } from '../../src/main/import/testing/pptx-shadow';
@@ -84,7 +95,6 @@ import { dropboxStandIn, folderLink } from './dropbox-stand-in';
 import { expectPhoneRefuses } from './phone-refuses';
 import { PDF_ENV, phoneAsks, placeholderPdf, playlistOf } from './pro-phone';
 import { linkFinished, linkView, pasteLink } from './paste-link';
-import { importItem } from './import-details';
 import { closePipWindow, openPipWindow } from './pip-window';
 import { cutOff, liveColumnToTop, sizeOperatorWindow } from './window-size';
 import { choosePreviewSize, chooseView } from './playlist-view';
@@ -99,119 +109,22 @@ import { chooseInPanel, ENGLISH, openPanel, rowAction, writeFlows } from './sabh
  *
  *   gh workflow run CI --ref <branch> -f os=macos -f screenshots=true
  *
- * or on any Mac, hidden and muted, the ones the guides show (after pnpm build),
+ * or on any Mac, hidden and muted, after pnpm build,
  *
- *   node scripts/guide-pictures.mjs
+ *   CI=1 DRASHTI_E2E_QUIET=1 DRASHTI_SCREENSHOTS=1 node_modules/.bin/playwright test tests/e2e/screenshots
  *
- * They are kept at CSS pixel size.
+ * (screenshots-pdf.spec.ts with it: an imported PDF's; pictures.ts has the switches). They are kept at CSS pixel size.
  */
 
-test.skip(!process.env['DRASHTI_SCREENSHOTS'], 'set DRASHTI_SCREENSHOTS=1 to take the screenshots');
-
-// Hidden and muted windows draw as real ones do, so nothing here needs whoever is at the computer (alpha.31).
-// Two more switches, both the guides' command's (scripts/guide-pictures.mjs): another folder for a try, and only the
-// pictures it names, so the ones no guide shows take no time.
-const folder = process.env['DRASHTI_SCREENSHOTS_TO'] ?? join(__dirname, '..', '..', 'docs', 'screenshots');
-const only = process.env['DRASHTI_SCREENSHOTS_ONLY']?.split(',');
-const notAsked = (name: string) => only !== undefined && !only.includes(name);
-
-// The guides' pictures are in Black (Sessions 39–40), whatever the computer taking them is set to: every Drashti
-// this file starts begins in it (a test switch, ignored when packaged). Its outputs are windows of their own
-// (Session 45): no picture is taken while an output covers a display, as a full-screen one would on the computer
-// taking them (the operator window's display, or a real second one). Set only while this file's tests run:
-// loading the file to list its tests, as every run does, must change nothing, and the worker goes on to the
-// other files (where it would hide the appearance a test chose).
-//
-// Two more, for what the pictures show (Session 55): a new library has the sample kirtan without the tests' Language
-// test slides, which Part 1 took out of Drashti (DRASHTI_TEST_NO_TEST_SLIDES); and the Phones panel shows this computer
-// at a placeholder address and name, http://192.168.1.20:<port> and http://placeholder-mac.local:<port>, never the
-// real ones of the computer taking them (DRASHTI_TEST_NETWORK_SHOWN).
-const PICTURES_ENV: Record<string, string> = {
-  DRASHTI_TEST_APPEARANCE: DEFAULT_DARK.id,
-  DRASHTI_WINDOWED_OUTPUTS: '1',
-  DRASHTI_TEST_NO_TEST_SLIDES: '1',
-  DRASHTI_TEST_NETWORK_SHOWN: '192.168.1.20 placeholder-mac',
-};
-const envBefore = Object.fromEntries(Object.keys(PICTURES_ENV).map((k) => [k, process.env[k]]));
-test.beforeAll(() => {
-  Object.assign(process.env, PICTURES_ENV);
-});
-test.afterAll(() => {
-  for (const [k, v] of Object.entries(envBefore)) {
-    if (v === undefined) Reflect.deleteProperty(process.env, k);
-    else process.env[k] = v;
-  }
-});
-
-/**
- * A picture of the page; `hide` covers parts that must not be kept (a pairing
- * code and its QR code); `whole` takes all of a page that scrolls; `held` takes
- * what moves where it is now, held there by the screens' clock (a ticker's words:
- * with its animation stopped for the picture, they go back to before they came
- * in, and the band is empty, Session 55).
- */
-async function shot(page: Page, name: string, hide: Locator[] = [], whole = false, held = false) {
-  if (notAsked(name)) return;
-  mkdirSync(folder, { recursive: true });
-  await letTimePass(page, 700, 'the docs’ picture: thumbnails and still frames settle');
-  await page.screenshot({
-    path: join(folder, `${name}.png`),
-    scale: 'css',
-    mask: hide,
-    maskColor: '#2a2f3a',
-    fullPage: whole,
-    // Settled (Session 26g): anything still arriving is shown in its place.
-    animations: held ? 'allow' : 'disabled',
-  });
-}
-
-/** A picture of part of the page: the box around these parts (Session 25's close-ups for the guides). */
-async function part(page: Page, name: string, parts: Locator[], hide: Locator[] = []) {
-  if (notAsked(name)) return;
-  mkdirSync(folder, { recursive: true });
-  await letTimePass(page, 700, 'the docs’ picture: thumbnails and still frames settle');
-  const boxes = (await Promise.all(parts.map((p) => p.boundingBox()))).filter((b) => b !== null);
-  const x = Math.min(...boxes.map((b) => b.x));
-  const y = Math.min(...boxes.map((b) => b.y));
-  const clip = {
-    x,
-    y,
-    width: Math.max(...boxes.map((b) => b.x + b.width)) - x,
-    height: Math.max(...boxes.map((b) => b.y + b.height)) - y,
-  };
-  await page.screenshot({
-    path: join(folder, `${name}.png`),
-    scale: 'css',
-    clip,
-    mask: hide,
-    maskColor: '#2a2f3a',
-    animations: 'disabled',
-  });
-}
-
-/**
- * The bottom of a 1280 x 720 window: the layer bar whole and the status bar under it (Session 51: since the
- * bar's keys sit under its words, a fixed 64 px cut its words in half).
- */
-async function barAndStatus(page: Page, name: string) {
-  if (notAsked(name)) return;
-  const bar = await page.getByTestId('layer-bar').boundingBox();
-  const top = Math.floor(bar?.y ?? 720 - 64);
-  await page.screenshot({
-    path: join(folder, `${name}.png`),
-    scale: 'css',
-    clip: { x: 0, y: top, width: 1280, height: 720 - top },
-    animations: 'disabled',
-  });
-}
+takesPictures();
 
 /** Simple Mode's button in the header (as the time bar's specs find it since Session 54). */
 const simpleModeButton = (win: Page) =>
   win.getByTestId('app-header').getByRole('button', { name: 'Simple Mode', exact: true });
 
 /** The placeholder sabha running: the kirtan's verse live, a message on the screens and a timer going. */
-async function running(win: Page) {
-  const show = await setUpPlaceholderShow(win);
+async function running(win: Page, plain = false) {
+  const show = await placeholderShow(win, { plain });
   await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
   // Its slides are rows under its name (Session 55).
   await slidesOf(win, KIRTAN).nth(1).click();
@@ -223,6 +136,8 @@ async function running(win: Page) {
   await win.getByTestId('messages').getByRole('textbox', { name: 'plate' }).fill('12');
   await win.getByTestId('messages').getByRole('button', { name: 'Show' }).click();
   await expect(win.getByTestId('live-text')).toContainText('slide 2 of 5');
+  // The pointer off every button: in the top bar, where nothing is.
+  await win.mouse.move(700, 2);
   return show;
 }
 
@@ -298,8 +213,26 @@ test('every appearance in Pro Mode in a show, and the Appearance window (Session
   }
   await chooseMenuItem(app, `appearance-${DEFAULT_DARK.id}`);
   await chooseMenuItem(app, 'appearance-window');
-  await expect(win.getByTestId('appearance-dialog')).toBeVisible();
+  const dialog = win.getByTestId('appearance-dialog');
+  await expect(dialog).toBeVisible();
+  // It opens at the colour in use, far down: from its top, where the families start.
+  const toTop = () =>
+    dialog.evaluate((root) => {
+      for (const el of [root, ...root.querySelectorAll('*')]) el.scrollTop = 0;
+    });
+  await toTop();
+  await shot(win, 'appearance-motion');
+  await dialog.getByText('Colours', { exact: true }).evaluate((el) => {
+    el.scrollIntoView({ block: 'start' });
+  });
   await shot(win, 'appearance-window');
+  // A colour of one's own: its form, filled in, before Save and use it.
+  await dialog.getByTestId('appearance-copy').click();
+  await dialog.getByTestId('appearance-make-name').fill('Placeholder hall');
+  await dialog.getByTestId('appearance-make-accent').fill('#3fa7ff');
+  await expect(dialog.getByTestId('appearance-make-ok')).toBeVisible();
+  await dialog.getByTestId('appearance-make-save').scrollIntoViewIfNeeded();
+  await shot(win, 'own-appearance');
   await app.close();
 });
 
@@ -307,17 +240,25 @@ test('the operator window and its panels', async () => {
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1920, height: 1080 });
-  await helpOn(win);
   await running(win);
   // The live column from its top (starting the timer and showing the message scrolled it): the previews.
   const live = win.getByRole('complementary', { name: 'Live' });
   const toTop = () => liveColumnToTop(live);
   await toTop();
   await shot(win, 'operator-1920x1080');
+  await part(win, 'top-bar', [win.getByTestId('open-stream'), simpleModeButton(win)], [], 9);
 
   await win.setViewportSize({ width: 1280, height: 720 });
   await toTop();
   await shot(win, 'operator-1280x720');
+  await part(win, 'live-column', [live]);
+  await part(
+    win,
+    'back-next-oops',
+    ['show-back', 'show-next', 'show-oops'].map((id) => win.getByTestId(id)),
+    [],
+    12,
+  );
 
   await win.setViewportSize({ width: 1600, height: 900 });
   // The words editor: New… from words (Session 55: the open presentation's Edit words went). Closing with words
@@ -333,13 +274,9 @@ test('the operator window and its panels', async () => {
   await win.getByTestId('keep-changes').getByRole('button', { name: 'Throw them away' }).click();
   await closeLibrary(win);
 
-  await win.getByRole('button', { name: 'Screens', exact: true }).click();
-  await expect(win.getByTestId('sound-output')).toBeVisible();
-  await shot(win, 'screens');
-  await win.getByRole('button', { name: 'Close screens' }).click();
-
-  // The keys sheet (Help > Keyboard Shortcuts…, or ?; Session 25).
+  // The keys sheet (Help > Keyboard Shortcuts…, or ?; Session 25). Help on, for its keys and the next picture's ?.
   await win.setViewportSize({ width: 1280, height: 720 });
+  await helpOn(win);
   await chooseMenuItem(app, 'keyboard-shortcuts');
   await expect(win.getByTestId('keys-sheet')).toBeVisible();
   await shot(win, 'keys-sheet');
@@ -352,15 +289,19 @@ test('the operator window and its panels', async () => {
   await toTop();
   // Its heading is in the Messages tool's body, one body open at a time under the rail (running() left it chosen).
   await openToolPanel(win, 'messages');
-  await helpOn(win);
   await win.getByTestId('what-is-this-messages').click();
   const card = win.getByTestId('what-is-this');
   await expect(card).toBeVisible();
   await card.scrollIntoViewIfNeeded();
   for (const whole of [win.getByTestId('what-is-this-messages'), card])
     await expect(whole, 'the heading and its words whole in the picture').toBeInViewport({ ratio: 1 });
-  await part(win, 'what-is-this', [win.getByTestId('what-is-this-messages'), card]);
+  await part(win, 'what-is-this', [
+    win.getByTestId('message-row').first(),
+    win.getByTestId('what-is-this-messages'),
+    card,
+  ]);
   await win.getByRole('button', { name: 'Got it' }).click();
+  await win.getByTestId('help-toggle').dispatchEvent('click');
   await win.setViewportSize({ width: 1280, height: 720 });
 
   // The playlist without dragging: the chosen item's Up and Down, and Add to playlist on the
@@ -374,6 +315,14 @@ test('the operator window and its panels', async () => {
   await expect(win.getByTestId('playlist-item-moves')).toBeVisible();
   // The library on the left and the open playlist in the middle (Session 26b).
   await part(win, 'playlist-up-down', [win.getByTestId('column-left'), win.getByTestId('centre-playlist')]);
+  // A row taken out by mistake: the line at the foot of the left column, with Undo.
+  await closeLibrary(win);
+  await win.getByTestId('playlist-item').filter({ hasText: PICTURE }).click({ button: 'right' });
+  await win.getByRole('menuitem', { name: /^Remove from (?:the )?playlist/u }).click();
+  await expect(win.getByTestId('undo-removal')).toBeVisible();
+  // The pointer off the bar of clears, whose tip would show.
+  await win.mouse.move(640, 60);
+  await part(win, 'row-undo', [win.getByTestId('column-left'), win.getByTestId('centre-playlist')]);
   await app.close();
 });
 
@@ -395,13 +344,8 @@ test('the open playlist in the middle, its items as cards of every kind (Session
       { color: '1E3A8A', text: 'Placeholder katha, part three', notes: '' },
     ]),
   );
-  const picture = await makeTestImage(win, join(dir, 'Placeholder darshan.png'), { color: '#1d4e89' });
-  const clip = await makeTestVideo(win, join(dir, 'Placeholder opening video.webm'), {
-    seconds: 2,
-    width: 320,
-    height: 180,
-    hue: 200,
-  });
+  const picture = makeScene(join(dir, 'Placeholder darshan.png'), 'lamps');
+  const clip = makeScene(join(dir, 'Placeholder opening video.webm'), 'sunrise', { seconds: 8 });
   const tone = makeTestTone(join(dir, 'Placeholder arti tune.wav'), { seconds: 3, hz: 440 });
   const [wordsId, deckId, pictureId, clipId, toneId] = await importAndGetIds(win, [
     words,
@@ -434,6 +378,7 @@ test('the open playlist in the middle, its items as cards of every kind (Session
       toneId: toneId ?? '',
     },
   );
+  await dressed(win);
   await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder Ravi Sabha' }).click();
   // Its slides are rows under its name (Session 55): the playlist has the whole middle.
   await expect(slidesOf(win, 'Placeholder Katha')).toHaveCount(3);
@@ -453,35 +398,33 @@ async function clickSlide(win: Page, x: number, y: number) {
   if (box) await win.mouse.click(box.x + x * scale, box.y + y * scale);
 }
 
-test('the slide editor', async () => {
+test('the slide editor as it opens, with words chosen; with All tools; the slide changes; the safe areas (alpha.31)', async () => {
+  test.setTimeout(120_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
-  await win.setViewportSize({ width: 1600, height: 900 });
+  await win.setViewportSize({ width: 1280, height: 720 });
   await running(win);
-  const { ed, editor } = await editLiveSlide(app, win);
-  await sizeSlideEditor(app, ed, { width: 1600, height: 900 });
-  // A band behind the words, to show a shape.
-  await editorGroup(ed, 'Insert');
-  await editor.getByTestId('add-shape').click();
-  await ed.getByRole('menuitem', { name: 'Rounded rectangle' }).click();
-  await editor.getByTestId('field-y').fill('380');
-  await editor.getByTestId('field-height').fill('320');
-  await editor.getByTestId('field-width').fill('1400');
-  await editor.getByTestId('field-x').fill('260');
-  await editor.getByTestId('field-opacity').fill('60');
-  await editorGroup(ed, 'Arrange');
-  await editor.getByRole('button', { name: 'Send to the back' }).click();
-  // The words selected: their handles, the Words group along the top and the side panel's words section.
-  await editorGroup(ed, 'Words');
-  await clickSlide(ed, 960, 420);
-  await expect(editor.getByTestId('inspector-text')).toBeVisible();
+  await slidesOf(win, KIRTAN).nth(1).dblclick();
+  const { ed, editor } = await slideEditorWindow(app, { simple: true });
+  await sizeSlideEditor(app, ed, { width: 1280, height: 800 });
   await shot(ed, 'slide-editor');
+  await clickSlide(ed, 960, 480);
+  await editor.getByTestId('quick-bigger').click();
+  await expect(editor.getByTestId('editor-saved')).toHaveText('Not saved yet');
+  await shot(ed, 'editor-first-tools');
+  await editor.getByRole('button', { name: 'All tools', exact: true }).click();
+  await expect(editor.getByRole('tablist', { name: 'The editor’s groups' })).toBeVisible();
+  await shot(ed, 'editor-all-tools');
+  await chooseMenuItem(app, 'show-safe-areas');
   await ed.keyboard.press('Escape');
-  await expect(editor.getByTestId('slide-panel')).toBeVisible();
-  await shot(ed, 'slide-editor-slide');
-  await sizeSlideEditor(app, ed, { width: 1280, height: 720 });
-  await clickSlide(ed, 960, 420);
-  await shot(ed, 'slide-editor-1280x720');
+  await expect(editor.getByTestId('safe-areas')).toBeVisible();
+  await shot(ed, 'editor-safe-areas');
+  await chooseMenuItem(app, 'show-safe-areas');
+  await editorGroup(ed, 'Motion');
+  await editor.getByTestId('motion-transition').click();
+  await expect(ed.getByTestId('transition-tile').first()).toBeVisible();
+  await shot(ed, 'slide-changes');
+  await ed.keyboard.press('Escape');
   await leaveSlideEditor(editor);
   await ed.getByTestId('keep-changes').getByRole('button', { name: 'Throw them away' }).click();
   await slideEditorClosed(app);
@@ -492,6 +435,7 @@ test('the kirtan library, screens’ languages, templates and the setup wizard',
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '1' });
   const win = await operatorPage(app);
   await operatorReady(win);
+  await dressed(win);
   await showExtras(win);
   await win.setViewportSize({ width: 1600, height: 900 });
   await openLibrary(win);
@@ -537,7 +481,13 @@ test('the kirtan library, screens’ languages, templates and the setup wizard',
   // sheet (Session 44), shut first.
   await closeLibrary(win);
   await win.getByTestId('playlist-view-tab-templates').click();
-  await shot(win, 'templates');
+  await part(
+    win,
+    'templates',
+    [win.getByTestId('playlist-view-tab-templates'), win.getByTestId('template-list')],
+    [],
+    6,
+  );
   await win.getByRole('button', { name: 'New playlist from Example: Ravi Sabha' }).click();
   await win.getByRole('textbox', { name: 'Playlist name' }).press('Enter');
   await win.getByTestId('playlist-item').nth(1).click();
@@ -556,10 +506,20 @@ test('Simple Mode', async () => {
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
-  await setUpPlaceholderShow(win);
+  await placeholderShow(win);
   // The playlist open in Pro Mode is Simple Mode's one playlist (Session 55, Part 18).
   await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
   await expect(win.getByTestId('playlist-title')).toHaveText(PLAYLIST);
+  // One of Pro Mode's tools for Simple Mode (Edit › Simple Mode Features…), for the last picture here.
+  await win.evaluate(async () => {
+    const set = await (globalThis as PageGlobals).drashti.app.setSimpleFeature('timers', true);
+    if (!set.ok) throw new Error(set.message);
+  });
+  // One press of the switch says what it wants.
+  await simpleModeButton(win).click();
+  const said = win.getByTestId('operator-notice');
+  await expect(said).toContainText('Double-click Simple Mode');
+  await part(win, 'mode-switch', [simpleModeButton(win), said], [], 8);
   await simpleModeButton(win).dblclick();
   await win.keyboard.press('ArrowRight');
   await win.keyboard.press('PageDown');
@@ -569,6 +529,14 @@ test('Simple Mode', async () => {
   await win.keyboard.press('F1');
   await expect(win.getByTestId('simple-put-back')).toBeVisible();
   await shot(win, 'simple-mode-put-it-back');
+  await win.getByTestId('simple-put-back').click();
+  await win
+    .getByTestId('simple-mode')
+    .getByRole('button', { name: /^Timers/u })
+    .click();
+  // Tall enough for a timer whole under its button.
+  await win.setViewportSize({ width: 1280, height: 860 });
+  await part(win, 'simple-mode-tools', [win.getByTestId('column-right')]);
   await app.close();
 });
 
@@ -586,17 +554,18 @@ test('the component gallery', async () => {
 
 test('the stream: the panel on air and recording, its settings, and the Program in both layouts', async () => {
   test.setTimeout(120_000);
-  const ffmpeg = testFfmpeg();
-  test.skip(!ffmpeg, 'FFmpeg is not fetched here');
+  const ffmpeg = testFfmpeg() ?? '';
   // Chromium's fake camera only, and FFmpeg on this computer in YouTube's place (a made-up key).
   const port = await freePort();
   const dir = mkdtempSync(join(tmpdir(), 'drashti-shots-stream-'));
-  const listener = rtmpListener(ffmpeg ?? '', port, join(dir, 'received.flv'));
+  const listener = rtmpListener(ffmpeg, port, join(dir, 'received.flv'));
   try {
-    const { app } = await launchApp({ DRASHTI_TEST_FAKE_DEVICES: '1' });
+    const { app } = await launchApp({ DRASHTI_TEST_FAKE_DEVICES: '1' }, undefined, {}, stageCamera(dir));
     const win = await operatorPage(app);
+    await namedDevices(app);
     await win.setViewportSize({ width: 1600, height: 900 });
-    await running(win);
+    // Slides of words alone: the camera shows behind them.
+    await running(win, true);
     await app.evaluate(({ dialog }, into) => {
       dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [into] });
     }, dir);
@@ -647,7 +616,26 @@ test('the stream: the panel on air and recording, its settings, and the Program 
       .toBe('live');
     await expect(win.getByTestId('stream-preview')).toBeVisible();
     await letTimePass(win, 3000, 'the docs’ picture: the preview shows the camera');
-    await shot(win, 'stream-panel', [win.getByTestId('stream-recording').locator('p[title]')]);
+    await says(win.getByTestId('stream-recording').locator('p[title]'), 'Movies/Drashti');
+    // The tests' microphone is one loud beep a second ("Too loud"): the meter as a mixer's good level has it.
+    await win.getByTestId('stream-level').evaluate((meter) => {
+      const row = meter.parentElement;
+      if (!row) return;
+      const good = row.cloneNode(true) as HTMLElement;
+      const bar = good.querySelector<HTMLElement>('[role=meter] > div');
+      if (bar) {
+        bar.className = 'h-full bg-success';
+        bar.style.width = '70%';
+      }
+      const words = good.querySelector('span');
+      if (words) {
+        words.className = 'w-16 text-right text-xs tabular-nums text-muted';
+        words.textContent = '-18 dB';
+      }
+      row.after(good);
+      row.style.display = 'none';
+    });
+    await shot(win, 'stream-panel');
     await mkdirAndShot(program, 'stream-program-camera');
     // Not black (T15): the camera fills the Program between its words, so at least half of the picture is lit, as the
     // Zoom test asks of zoom-window.png (alpha.26's CI Mac picture: 87.5 %). Kept with the results, so a red has it.
@@ -665,7 +653,7 @@ test('the stream: the panel on air and recording, its settings, and the Program 
     await win.getByTestId('stream-layout-camera').click();
     await win.getByTestId('open-stream-settings').click();
     await expect(win.getByTestId('stream-key-saved')).toBeVisible();
-    await shot(win, 'stream-settings', [win.getByTestId('stream-recording').locator('p[title]')]);
+    await part(win, 'stream-settings', [win.getByRole('dialog', { name: 'Stream settings' })]);
     await win.getByRole('button', { name: 'Close stream settings' }).click();
     await win.getByRole('button', { name: 'Close stream' }).click();
     await win.setViewportSize({ width: 1280, height: 720 });
@@ -683,6 +671,27 @@ test('the stream: the panel on air and recording, its settings, and the Program 
     listener.kill('SIGKILL');
   }
 });
+
+/** Chromium's fake camera looking at a drawn stage, in place of its green test pattern. */
+const stageCamera = (dir: string) => [
+  `--use-file-for-fake-video-capture=${makeScene(join(dir, 'Placeholder camera.mjpeg'), 'stage', { seconds: 4 })}`,
+];
+
+/** That camera, by its file's path, and the fake microphones, by names as a hall's would have. */
+const namedDevices = (app: ElectronApplication) =>
+  app.context().addInitScript(() => {
+    const devices = navigator.mediaDevices;
+    const list = devices.enumerateDevices.bind(devices);
+    devices.enumerateDevices = async () =>
+      (await list()).map((d) =>
+        Object.assign(d.toJSON() as MediaDeviceInfo, {
+          label:
+            d.kind === 'videoinput'
+              ? 'Placeholder camera'
+              : d.label.replace('Fake Audio Input', 'Placeholder mixer'),
+        }),
+      );
+  });
 
 /** The Program's own picture (its offscreen page), at the stream's size. */
 async function mkdirAndShot(page: Page, name: string) {
@@ -779,50 +788,34 @@ async function zoomState(
 
 test('converting media: the Media tab during conversion and after it finishes', async () => {
   test.setTimeout(180_000);
-  const ffmpeg = testFfmpeg();
-  test.skip(!ffmpeg, 'FFmpeg is not fetched here: run node scripts/fetch-ffmpeg.mjs');
+  const ffmpeg = testFfmpeg() ?? '';
   const dir = mkdtempSync(join(tmpdir(), 'drashti-convert-shots-'));
   const make = (args: string[]) => {
-    const r = spawnSync(ffmpeg ?? '', ['-hide_banner', '-loglevel', 'error', '-y', ...args]);
+    const r = spawnSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', ...args]);
     if (r.status !== 0) throw new Error(r.stderr.toString());
   };
   // Generated files only: a long old-style AVI (so it is still converting for the picture), a ProRes clip,
   // an AIFF and the tiny HEIC from the fixtures.
-  const files = [
-    'Placeholder welcome loop.avi',
-    'Placeholder intro.mov',
-    'Placeholder bell.aiff',
-    'Placeholder photo.heic',
-  ].map((n) => join(dir, n));
-  make([
-    '-f',
-    'lavfi',
-    '-i',
-    'testsrc2=s=1280x720:r=30',
-    '-t',
-    '90',
-    '-c:v',
-    'mpeg4',
-    '-q:v',
-    '6',
-    files[0] ?? '',
-  ]);
-  make(['-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=25', '-t', '2', '-c:v', 'prores_ks', files[1] ?? '']);
+  const files = ['Welcome loop.avi', 'Intro.mov', 'Bell.aiff', 'Photo.heic'].map((n) => join(dir, n));
+  const loop = makeScene(join(dir, 'loop.mp4'), 'sunrise', { seconds: 10 });
+  make(['-stream_loop', '8', '-i', loop, '-c:v', 'mpeg4', '-q:v', '6', files[0] ?? '']);
+  const intro = makeScene(join(dir, 'intro.mp4'), 'garden', { seconds: 2, size: '320x180' });
+  make(['-i', intro, '-c:v', 'prores_ks', files[1] ?? '']);
   make(['-f', 'lavfi', '-i', 'sine=r=44100', '-t', '2', files[2] ?? '']);
   copyFileSync(join(process.cwd(), 'tests', 'fixtures', 'media', 'placeholder.heic'), files[3] ?? '');
 
   const { app } = await launchApp();
   const win = await operatorPage(app);
-  await win.setViewportSize({ width: 1600, height: 900 });
+  await win.setViewportSize({ width: 1600, height: 720 });
   await operatorReady(win);
   await openLibrary(win);
   await dropFiles(win, win.getByTestId('library-drop'), files);
   await expect(win.getByTestId('import-report')).toHaveCount(0);
   await win.getByRole('tab', { name: 'Media' }).click();
   await expect(win.getByTestId('convert-progress')).toBeVisible({ timeout: 60_000 });
-  await shot(win, 'convert-media-list');
+  await part(win, 'convert-media-list', [win.getByTestId('column-left')]);
   await expect(win.getByTestId('convert-bar')).toBeHidden({ timeout: 150_000 });
-  await shot(win, 'convert-media-list-done');
+  await part(win, 'convert-media-list-done', [win.getByTestId('column-left')]);
   await app.close();
 });
 
@@ -843,7 +836,7 @@ test('the local network: the Phones panel and the pages on a phone and a tablet'
   const { base } = await networkOn(win);
   const phone = await device('webkit');
   const tablet = await device('webkit', TABLET);
-  const stage = await device('webkit', TABLET);
+  const stage = await device('webkit', 'iPad (gen 7) landscape');
   const fresh = await device('webkit');
   const limited: string[] = [];
   for (const { page } of [phone, tablet, stage, fresh])
@@ -958,13 +951,13 @@ test('the presenter’s remote: a PDF put up from its playlist with its notes on
   const { app } = await launchApp({ ...NETWORK_ENV, ...PDF_ENV, DRASHTI_WINDOWED_OUTPUTS: '1' });
   const win = await operatorPage(app);
   await operatorReady(win);
-  await setUpPlaceholderShow(win);
+  await placeholderShow(win);
   // The presenter's PDF (its pages' comments its notes), in a playlist: a Pro phone puts up a PowerPoint or a PDF only
   // (alpha.23, QA23-PHONE-1; before, a talk of words from the whole library).
   const pdfId = await placeholderPdf(win, 'Placeholder presenter PDF', [
-    { width: 960, height: 540, color: [30, 58, 138], text: 'Placeholder PDF opening', note: NOTE_ONE },
-    { width: 960, height: 540, color: [127, 29, 29], text: 'Placeholder PDF point two', note: NOTE_TWO },
-    { width: 960, height: 540, color: [20, 83, 45], text: 'Placeholder PDF closing' },
+    { width: 520, height: 292, color: [30, 58, 138], text: 'Placeholder PDF opening', note: NOTE_ONE },
+    { width: 520, height: 292, color: [127, 29, 29], text: 'Placeholder PDF point two', note: NOTE_TWO },
+    { width: 520, height: 292, color: [20, 83, 45], text: 'Placeholder PDF closing' },
   ]);
   const list = await playlistOf(win, 'Placeholder presenter list', [
     { kind: 'presentation', presentationId: pdfId },
@@ -1142,15 +1135,22 @@ test('stage layouts, key and fill, MIDI and the slide editor (Session 11; Looks 
   // The outputs: the stage's layout, the key and fill pair (the hall with its own mask and as a lower third, until
   // Session 55).
   const outputs = async (role: string, feed?: string) => {
-    for (const p of app
-      .windows()
-      .filter((w) => w.url().includes('output.html') && !w.url().includes('identify=')))
-      if (
-        (await p.getByTestId('output-root').getAttribute('data-role')) === role &&
-        (feed === undefined || (await p.getByTestId('output-root').getAttribute('data-feed')) === feed)
-      )
-        return p;
-    throw new Error(`no ${role} output`);
+    let found: Page | undefined;
+    await expect
+      .poll(async () => {
+        for (const p of app
+          .windows()
+          .filter((w) => w.url().includes('output.html') && !w.url().includes('identify='))) {
+          const root = p.locator(
+            `[data-testid="output-root"][data-role="${role}"]${feed ? `[data-feed="${feed}"]` : ''}`,
+          );
+          if ((await root.count()) > 0) found = p;
+        }
+        return found !== undefined;
+      })
+      .toBe(true);
+    if (!found) throw new Error(`no ${role} output`);
+    return found;
   };
   await shot(await outputs('stage'), 'output-stage-layout');
   await shot(await outputs('keyfill', 'fill'), 'output-fill');
@@ -1363,9 +1363,13 @@ test('Books, timers in the running order, Samvat and tithi (Session 12; the idle
   await expect(passage).toHaveAttribute('data-presentation-id', 'shastra:pg#14-15');
   await passage.getByTestId('slide-thumb').first().click();
   await expectLiveWords(win, /^Placeholder Granth 14–15 · slide 1 of \d+$/u);
+  await win.getByTestId('tool-rail-messages').click();
+  await expect(win.getByTestId('tool-rail-messages')).toHaveAttribute('aria-expanded', 'false');
   await panel.getByTestId('shastra-search').fill('placeholder meaning 14');
   await expect(panel.getByTestId('shastra-hit').first()).toContainText('Placeholder Granth 14');
+  await win.setViewportSize({ width: 1280, height: 720 });
   await shot(win, 'shastra-tab');
+  await win.setViewportSize({ width: 1600, height: 900 });
   await panel.getByTestId('shastra-search').fill('');
   await panel.getByTestId('open-shastra-texts').click();
   await expect(win.getByTestId('shastra-texts-dialog')).toBeVisible();
@@ -1414,11 +1418,7 @@ test('output nodes: the node’s window, Screens with a node, pairing, the dashb
     const dir = mkdtempSync(join(tmpdir(), 'drashti-shots-nodes-'));
     const words = join(dir, 'Placeholder Node Kirtan.txt');
     writeFileSync(words, '[Verse]\nPlaceholder line one on every screen\nPlaceholder line two\n');
-    const backdrop = await makeTestImage(main.win, join(dir, 'Placeholder hall backdrop.png'), {
-      width: 640,
-      height: 360,
-      color: '#203858',
-    });
+    const backdrop = makeScene(join(dir, 'Placeholder hall backdrop.png'), 'evening');
     const [id = ''] = await main.win.evaluate(
       async (files) => {
         const d = (globalThis as PageGlobals).drashti;
@@ -1500,13 +1500,16 @@ test('music, markers, scheduled backups, and Simple Mode with music (Session 14)
   test.setTimeout(240_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
-  await win.setViewportSize({ width: 1920, height: 1080 });
+  await win.setViewportSize({ width: 1280, height: 800 });
   await operatorReady(win);
   await running(win);
   const dir = mkdtempSync(join(tmpdir(), 'drashti-shots-14-'));
   const toneOne = makeTestTone(join(dir, 'Placeholder tone one.wav'), { seconds: 40, hz: 440 });
   const toneTwo = makeTestTone(join(dir, 'Placeholder tone two.wav'), { seconds: 50, hz: 330 });
-  const clip = await makeTestVideo(win, join(dir, 'Placeholder marked clip.webm'), { seconds: 6, hue: 200 });
+  const clip = makeScene(join(dir, 'Placeholder marked clip.mp4'), 'sunrise', {
+    seconds: 6,
+    size: '640x360',
+  });
   await win.evaluate(
     async (files) => {
       const d = (globalThis as PageGlobals).drashti;
@@ -1527,7 +1530,13 @@ test('music, markers, scheduled backups, and Simple Mode with music (Session 14)
   await music.scrollIntoViewIfNeeded();
   await music.getByTestId('music-play').click();
   await expect(music.getByTestId('music-now')).toContainText('Placeholder tone');
-  await shot(win, 'music-panel');
+  // The window tall enough for all of it, to the switch at its end.
+  const audio = win.getByTestId('audio-group');
+  await win.setViewportSize({ width: 1280, height: 1300 });
+  await audio.scrollIntoViewIfNeeded();
+  await expect(audio).toBeInViewport({ ratio: 1 });
+  await part(win, 'music-panel', [audio], [], 8);
+  await win.setViewportSize({ width: 1280, height: 800 });
 
   // Setting markers on a video, then its jumps under the live picture.
   await openLibrary(win);
@@ -1549,6 +1558,11 @@ test('music, markers, scheduled backups, and Simple Mode with music (Session 14)
     await markers.getByTestId('marker-name').fill(name);
     await markers.getByTestId('marker-add').click();
   }
+  // Played for a moment: after a jump alone the player goes on showing that it is loading.
+  await preview.evaluate(async (v: HTMLVideoElement) => {
+    await v.play();
+    v.pause();
+  });
   await shot(win, 'markers-dialog');
   await markers.getByTestId('markers-save').click();
   await win.evaluate(async () => {
@@ -1560,7 +1574,9 @@ test('music, markers, scheduled backups, and Simple Mode with music (Session 14)
     });
   });
   await expect(win.getByTestId('marker-jumps')).toContainText('Placeholder chorus');
-  await shot(win, 'marker-jumps');
+  await win.setViewportSize({ width: 1280, height: 1000 });
+  await part(win, 'marker-jumps', [win.getByTestId('column-right')]);
+  await win.setViewportSize({ width: 1280, height: 800 });
 
   // Scheduled backups: a folder, weekdays at 03:00.
   const drive = mkdtempSync(join(tmpdir(), 'Placeholder backup drive-'));
@@ -1572,7 +1588,8 @@ test('music, markers, scheduled backups, and Simple Mode with music (Session 14)
   await chooseMenuItem(app, 'scheduled-backups');
   const backups = win.getByTestId('backups-dialog');
   await expect(backups.getByTestId('backups-next')).toContainText('03:00');
-  await shot(win, 'scheduled-backups', [backups.getByTestId('backups-folder')]);
+  await says(backups.getByTestId('backups-folder'), 'Placeholder USB stick');
+  await shot(win, 'scheduled-backups');
   await backups.getByRole('button', { name: 'Close', exact: true }).click();
 
   // Simple Mode with music playing (roles and their PINs, pictured here until Session 54, are gone: E5): its time bar
@@ -1585,7 +1602,8 @@ test('music, markers, scheduled backups, and Simple Mode with music (Session 14)
   });
   await simpleModeButton(win).dblclick();
   await expect(win.getByTestId('simple-mode').getByTestId('time-bars')).toBeVisible();
-  await shot(win, 'simple-mode-music');
+  await win.setViewportSize({ width: 1280, height: 1000 });
+  await part(win, 'simple-mode-music', [win.getByTestId('column-right')]);
   await app.close();
 });
 
@@ -1627,16 +1645,13 @@ test('updates: the Updates dialog, the status bar, and a node offering to match 
   }
   // Main on this Drashti's own version, the node on the one before (Session 55: the picture showed test versions), as
   // when Main was updated first.
-  const own = (
-    JSON.parse(readFileSync(join(__dirname, '..', '..', 'package.json'), 'utf8')) as { version: string }
-  ).version;
-  const mains = await releaseServer({ [own]: randomBytes(256 * 1024) }, own);
+  const mains = await releaseServer({ [VERSION]: randomBytes(256 * 1024) }, VERSION);
   const main = await launchMain({
-    DRASHTI_TEST_VERSION: own,
+    DRASHTI_TEST_VERSION: VERSION,
     DRASHTI_TEST_COMPUTER_NAME: 'Placeholder Mandir Mac',
   });
   const node = await launchNode({
-    DRASHTI_TEST_VERSION: '1.0.0-alpha.13',
+    DRASHTI_TEST_VERSION: VERSION_BEFORE,
     DRASHTI_TEST_COMPUTER_NAME: 'Placeholder Lobby PC',
     DRASHTI_UPDATE_URL: mains.base,
     DRASHTI_TEST_UPDATE_INSTALL: installLog,
@@ -1645,7 +1660,7 @@ test('updates: the Updates dialog, the status bar, and a node offering to match 
     await node.page.setViewportSize({ width: 1280, height: 720 });
     await typePairing(node.page, main.port, await nodeCode(main.win));
     const offer = node.page.getByTestId('node-update');
-    await expect(offer).toContainText(`Main runs Drashti ${own}; this node runs 1.0.0-alpha.13`);
+    await expect(offer).toContainText(`Main runs Drashti ${VERSION}; this node runs ${VERSION_BEFORE}`);
     await offer.getByTestId('node-update-check').click();
     await expect(offer.getByTestId('node-update-download')).toBeVisible();
     await shot(node.page, 'node-update-offer', [node.page.getByTestId('node-pair-form').getByLabel('Code')]);
@@ -1670,14 +1685,14 @@ test('imported PDF slides and a notice explaining a damaged deck', async () => {
     pdf,
     makeTestPdf([
       {
-        width: 960,
-        height: 540,
+        width: 520,
+        height: 292,
         color: [30, 58, 138],
         text: 'Placeholder page one',
         note: 'Placeholder note, page one',
       },
-      { width: 720, height: 540, color: [127, 29, 29], text: 'Placeholder page two' },
-      { width: 960, height: 540, color: [20, 83, 45], text: 'Placeholder page three' },
+      { width: 390, height: 292, color: [127, 29, 29], text: 'Placeholder page two' },
+      { width: 520, height: 292, color: [20, 83, 45], text: 'Placeholder page three' },
     ]),
   );
   const deck = join(dir, 'Placeholder deck.pptx');
@@ -1696,8 +1711,6 @@ test('imported PDF slides and a notice explaining a damaged deck', async () => {
     .click();
   // An import with a problem says so in the status bar, in the warning colour (Session 16).
   await expect(win.getByTestId('import-result').getByLabel('Problems')).toBeVisible();
-  await letTimePass(win, 500, 'the docs’ picture: the status bar settles');
-  await barAndStatus(win, 'import-problem-status');
   await win.getByTestId('slide-thumb').nth(1).click();
   await expect(win.getByTestId('live-text')).toContainText('slide 2 of 3');
   await shot(win, 'pictures-slides');
@@ -1707,30 +1720,8 @@ test('imported PDF slides and a notice explaining a damaged deck', async () => {
 
 test('Import from a Link: the Dropbox paste field, status and failure notices', async () => {
   test.setTimeout(300_000);
-  const ffmpeg = testFfmpeg();
-  test.skip(!ffmpeg, 'FFmpeg is not fetched here');
   const work = mkdtempSync(join(tmpdir(), 'drashti-shots-link-'));
-  const video = join(work, 'big.mp4');
-  const made = spawnSync(ffmpeg ?? '', [
-    '-hide_banner',
-    '-loglevel',
-    'error',
-    '-y',
-    '-f',
-    'lavfi',
-    '-i',
-    'testsrc2=s=3840x2160:r=25',
-    '-t',
-    '1',
-    '-c:v',
-    'libx264',
-    '-preset',
-    'ultrafast',
-    '-pix_fmt',
-    'yuv420p',
-    video,
-  ]);
-  expect(made.status, made.stderr.toString()).toBe(0);
+  const video = makeScene(join(work, 'big.mp4'), 'sunrise', { seconds: 1, size: '3840x2160' });
   // A slide Drashti cannot draw itself (a shadow), so the deck still needs PowerPoint or Keynote and its notice shows:
   // since IM-6 (Session 57) a still deck Drashti can draw comes in with no converter.
   const deck = join(work, 'Placeholder deck.pptx');
@@ -1768,7 +1759,9 @@ test('Import from a Link: the Dropbox paste field, status and failure notices', 
       field.getByText('Paste a share link from YouTube or Dropbox.', { exact: true }),
     ).toBeVisible();
     await shot(win, 'import-link-refused');
-    await win.getByTestId('link-text').fill('https://www.dropbox.com/…');
+    await pasteLink(win, folderLink('shotAAAAAAAAAAA'), false);
+    await expect(win.getByTestId('link-download')).toBeEnabled();
+    await savedIn(win);
     await shot(win, 'import-link-dropbox');
     const onAir = (on: boolean) =>
       app.evaluate((_electron, value) => {
@@ -1776,9 +1769,9 @@ test('Import from a Link: the Dropbox paste field, status and failure notices', 
       }, on);
     await onAir(true);
     await pasteLink(win, folderLink('shotAAAAAAAAAAA'));
-    await expect(win.getByTestId('link-status')).toHaveAttribute('data-phase', 'looking');
+    // Its check or its download, whichever the stream found going.
+    await expect(win.getByTestId('link-status')).toContainText('waits while the stream is in use');
     await shot(win, 'import-link-waiting');
-    await barAndStatus(win, 'import-link-status');
     await onAir(false);
     await linkFinished(win, 180_000);
     await expect
@@ -1794,8 +1787,14 @@ test('Import from a Link: the Dropbox paste field, status and failure notices', 
       .toMatchObject({ maxHeight: 1080, state: 'done' });
     await expect(notices.filter({ hasText: 'Read me.txt' })).toBeVisible();
     await expect(notices.filter({ hasText: 'Placeholder deck' })).toBeVisible();
-    await shot(win, 'import-link-report');
-    await pointAtNotices(win);
+    // As they come, a stack of cards (alpha.31); then fanned out under the pointer, each to be read.
+    const place = win.getByTestId('column-right').getByTestId('notice-place');
+    await win.setViewportSize({ width: 1280, height: 800 });
+    await part(win, 'notices-stack', [place], [], 48);
+    // By the keyboard: a picture brings a move of the computer's own mouse, and the stack folds again.
+    await notices.first().getByRole('button').last().focus();
+    await expect(win.locator('[data-stack31]')).toHaveCSS('--open31', '1');
+    await part(win, 'import-link-report', [place], [], 48);
     for (const button of await notices
       .getByRole('button', { name: 'Dismiss import notice' })
       .all()
@@ -1808,6 +1807,13 @@ test('Import from a Link: the Dropbox paste field, status and failure notices', 
     await standIn.close();
   }
 });
+
+/** The two folders a link's window names: on the computer taking the pictures, a temporary one's long path. */
+async function savedIn(win: Page) {
+  await says(win.getByTestId('link-folder'), 'Movies/Drashti');
+  const captions = win.getByTestId('link-captions-folder');
+  if (await captions.isVisible()) await says(captions, 'Documents/Placeholder captions');
+}
 
 test('Import from a Link, YouTube: the paste field, video and Audio progress, and a refusal', async () => {
   test.setTimeout(300_000);
@@ -1830,9 +1836,18 @@ test('Import from a Link, YouTube: the paste field, video and Audio progress, an
     await operatorReady(win);
     return { app, win };
   };
-  const first = await launch({ steps: 400, stepMs: 200 });
+  const captions = (lang: string) => [
+    { ext: 'vtt', url: `https://captions.invalid/placeholder?lang=${lang}` },
+  ];
+  const first = await launch({
+    steps: 400,
+    stepMs: 200,
+    subtitles: { gu: captions('gu'), en: captions('en') },
+  });
   await chooseMenuItem(first.app, 'import-from-link');
   await first.win.getByTestId('link-text').fill('https://youtu.be/AAAAAAAAAAA');
+  await expect(first.win.getByText('Captions: 2 languages')).toBeVisible({ timeout: 20_000 });
+  await savedIn(first.win);
   await shot(first.win, 'import-link-youtube');
   await pasteLink(first.win, link);
   await expect(first.win.getByTestId('link-status')).toContainText('Downloading from YouTube', {
@@ -1846,6 +1861,7 @@ test('Import from a Link, YouTube: the paste field, video and Audio progress, an
   await openSection(first.win, 'audio');
   await first.win.getByTestId('music-empty').getByRole('button', { name: 'From a Link…' }).click();
   await first.win.getByTestId('link-text').fill('https://youtu.be/AAAAAAAAAAA');
+  await savedIn(first.win);
   await shot(first.win, 'import-link-youtube-mp3');
   await first.app.close();
 
@@ -1872,33 +1888,8 @@ test('Import from a Link, YouTube: the paste field, video and Audio progress, an
 test('this session’s playlists: a Dropbox folder as one playlist a folder at a time, a smart playlist, and Repeat Slides going round (Session 26c–d)', async () => {
   test.setTimeout(300_000);
   const work = mkdtempSync(join(tmpdir(), 'drashti-shots-26-'));
-  const media = join(work, 'made');
-  mkdirSync(media);
-  const ffmpeg = testFfmpeg();
-  const video = (name: string, size: string): Buffer => {
-    const path = join(media, name);
-    const r = spawnSync(ffmpeg ?? '', [
-      '-hide_banner',
-      '-loglevel',
-      'error',
-      '-y',
-      '-f',
-      'lavfi',
-      '-i',
-      `testsrc2=s=${size}:r=25`,
-      '-t',
-      '1',
-      '-c:v',
-      'libx264',
-      '-preset',
-      'ultrafast',
-      '-pix_fmt',
-      'yuv420p',
-      path,
-    ]);
-    if (r.status !== 0) throw new Error(r.stderr.toString());
-    return readFileSync(path);
-  };
+  const video = (name: string, scene: Scene): Buffer =>
+    readFileSync(makeScene(join(work, name), scene, { seconds: 1, size: '640x360' }));
   const deck = (text: string, color: string) => makeTestPptx([{ color, text, notes: '' }]);
   const folders: Record<string, { name: string; body: Buffer; type: string }> = {};
   const standIn = await dropboxStandIn({}, folders);
@@ -1918,11 +1909,11 @@ test('this session’s playlists: a Dropbox folder as one playlist a folder at a
       name: 'Placeholder Sabha folder.zip',
       type: 'application/zip',
       body: makeDropboxLikeZip([
-        { path: 'Opening video.mp4', data: video('a.mp4', '320x180') },
+        { path: 'Opening video.mp4', data: video('a.mp4', 'sunrise') },
         { path: 'Welcome.pptx', data: deck('Placeholder welcome', '1E3A8A') },
         { path: 'Week 1/Katha 2.pptx', data: deck('Placeholder katha two', '7C2D12') },
         { path: 'Week 1/Katha 10.pptx', data: deck('Placeholder katha ten', '14532D') },
-        { path: 'Week 1/Videos/Clip A.mp4', data: video('b.mp4', '352x198') },
+        { path: 'Week 1/Videos/Clip A.mp4', data: video('b.mp4', 'garden') },
       ]),
     };
     await chooseMenuItem(app, 'import-from-link');
@@ -1949,8 +1940,8 @@ test('this session’s playlists: a Dropbox folder as one playlist a folder at a
     // A smart playlist following a folder of placeholder pictures.
     const smart = join(work, 'Placeholder Lobby folder');
     mkdirSync(join(smart, 'Morning'), { recursive: true });
-    await makeTestImage(win, join(smart, 'Placeholder welcome.png'), { color: '#1d4e89' });
-    await makeTestImage(win, join(smart, 'Morning', 'Placeholder darshan.png'), { color: '#7c2d12' });
+    makeScene(join(smart, 'Placeholder welcome.png'), 'evening');
+    makeScene(join(smart, 'Morning', 'Placeholder darshan.png'), 'lamps');
     await app.evaluate(({ dialog }, folder) => {
       dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [folder] });
     }, smart);
@@ -1966,12 +1957,8 @@ test('this session’s playlists: a Dropbox folder as one playlist a folder at a
     // One click on it puts it up too (Session 54): its card LIVE, as an operator's click leaves it.
     await items.first().click();
     await expect(items.first()).toHaveAttribute('data-live', 'true');
-    await part(
-      win,
-      'smart-playlist',
-      [win.getByTestId('column-left'), win.getByTestId('centre-playlist')],
-      [win.getByTestId('smart-folder')],
-    );
+    await says(win.getByTestId('smart-folder'), 'Pictures/Placeholder Lobby folder');
+    await part(win, 'smart-playlist', [win.getByTestId('column-left'), win.getByTestId('centre-playlist')]);
 
     // Repeat Slides going round: LIVE says so, with Stop (Esc).
     await win.getByRole('button', { name: 'New playlist or folder' }).click();
@@ -1996,7 +1983,7 @@ test('this session’s playlists: a Dropbox folder as one playlist a folder at a
     await win.getByTestId('repeat-start').click();
     await expect(win.getByTestId('live-repeating')).toBeVisible();
     // Its rows in the middle, the step up marked (Session 55: the slides area went).
-    await shot(win, 'repeat-slides-1280x720');
+    await part(win, 'repeat-slides', [win.getByTestId('centre-playlist'), win.getByTestId('column-right')]);
     await win.getByTestId('live-repeat-stop').click();
     await app.close();
   } finally {
@@ -2006,51 +1993,16 @@ test('this session’s playlists: a Dropbox folder as one playlist a folder at a
 
 test('this session’s videos and pictures: the timeline with Save as MP4, the Picture editor, and the live zoom (Session 26e)', async () => {
   test.setTimeout(240_000);
-  const ffmpeg = testFfmpeg();
   const dir = mkdtempSync(join(tmpdir(), 'drashti-shots-26e-'));
-  const clip = join(dir, 'Placeholder Katha video.mp4');
-  const made = spawnSync(ffmpeg ?? '', [
-    '-hide_banner',
-    '-loglevel',
-    'error',
-    '-y',
-    '-f',
-    'lavfi',
-    '-i',
-    'testsrc2=s=640x360:r=25',
-    '-t',
-    '30',
-    '-c:v',
-    'libx264',
-    '-preset',
-    'ultrafast',
-    '-g',
-    '50',
-    '-pix_fmt',
-    'yuv420p',
-    clip,
-  ]);
-  if (made.status !== 0) throw new Error(made.stderr.toString());
+  const clip = makeScene(join(dir, 'Placeholder Katha video.mp4'), 'sunrise', {
+    seconds: 30,
+    size: '640x360',
+  });
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
   await win.setViewportSize({ width: 1280, height: 720 });
-  // A generated picture with something in it to zoom into: FFmpeg's test pattern, one frame.
-  const picture = join(dir, 'Placeholder darshan.png');
-  const still = spawnSync(ffmpeg ?? '', [
-    '-hide_banner',
-    '-loglevel',
-    'error',
-    '-y',
-    '-f',
-    'lavfi',
-    '-i',
-    'testsrc2=s=1280x720',
-    '-frames:v',
-    '1',
-    picture,
-  ]);
-  if (still.status !== 0) throw new Error(still.stderr.toString());
+  const picture = makeScene(join(dir, 'Placeholder hall.png'), 'stage');
   const [, pictureId = ''] = await importAndGetIds(win, [clip, picture]);
   await openLibrary(win);
   await win.getByRole('tab', { name: 'Media' }).click();
@@ -2078,7 +2030,7 @@ test('this session’s videos and pictures: the timeline with Save as MP4, the P
   await expect(markers).toHaveCount(0);
   await win
     .getByTestId('media-row')
-    .filter({ hasText: 'Placeholder darshan' })
+    .filter({ hasText: 'Placeholder hall' })
     .getByTestId('media-picture')
     .click();
   const editor = win.getByTestId('picture-editor');
@@ -2115,6 +2067,7 @@ test('Screens with its three cards: the projector, the stage screen and YouTube 
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '2' });
   const win = await operatorPage(app);
   await operatorReady(win);
+  await dressed(win);
   await setUpScreen(win, 'Placeholder hall', 0);
   await setUpScreen(win, 'Placeholder stage', 1);
   await win.evaluate(async () => {
@@ -2131,7 +2084,11 @@ test('Screens with its three cards: the projector, the stage screen and YouTube 
   await expect(cards.getByTestId('youtube-preview')).toHaveAttribute('data-kind', 'still');
   await part(win, 'screens-cards', [cards]);
   await win.setViewportSize({ width: 1280, height: 720 });
-  await shot(win, 'screens-cards-1280x720');
+  // Under the cards: where the sound goes, and each display with its job.
+  await win.getByTestId('sound-output').evaluate((el) => {
+    el.scrollIntoView({ block: 'start' });
+  });
+  await shot(win, 'screens');
   await app.close();
 });
 
@@ -2143,6 +2100,7 @@ test('a stopped screen’s notice at the top of the window (Session 26h)', async
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
   await operatorReady(win);
+  await dressed(win);
   const screenId = await setUpScreen(win, 'Placeholder hall', 0);
   const out = await outputPage(app);
   await outputReady(out);
@@ -2158,8 +2116,7 @@ test('a stopped screen’s notice at the top of the window (Session 26h)', async
   await app.evaluate((_electron, id) => {
     (globalThis as unknown as { drashtiTestGiveUp?: (screenId: string) => void }).drashtiTestGiveUp?.(id);
   }, screenId);
-  await expect(win.getByTestId('screen-stopped-notice')).toBeVisible();
-  await shot(win, 'screen-stopped-notice');
+  await part(win, 'screen-stopped-notice', [win.getByTestId('screen-stopped-notice')], [], 64);
   await app.close();
 });
 
@@ -2173,9 +2130,9 @@ test('Lower Thirds: the panel with one up, and the studio finding an animation (
   test.setTimeout(120_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
-  await win.setViewportSize({ width: 1920, height: 1080 });
+  await win.setViewportSize({ width: 1280, height: 800 });
   await operatorReady(win);
-  await setUpPlaceholderShow(win);
+  await placeholderShow(win);
   await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
   // Its slides are rows under its name (Session 55).
   await slidesOf(win, KIRTAN).nth(1).click();
@@ -2200,16 +2157,11 @@ test('Lower Thirds: the panel with one up, and the studio finding an animation (
     'data-lt-phase',
     'still',
   );
-  await letTimePass(win, 700, 'the docs’ picture: the panel and the live picture settle');
-  await win.screenshot({ path: join(folder, 'lower-thirds.png'), scale: 'css', animations: 'disabled' });
+  await part(win, 'lower-thirds', [win.getByTestId('column-right')]);
   // The studio opens on Behind the preview's Wallpaper (alpha.22): a calm placeholder wallpaper chosen for it.
   const wallDir = mkdtempSync(join(tmpdir(), 'drashti-studio-wall-'));
   const [wallId = ''] = await importAndGetIds(win, [
-    await makeTestImage(win, join(wallDir, 'Placeholder evening.png'), {
-      width: 1280,
-      height: 720,
-      color: '#1e3a5f',
-    }),
+    makeScene(join(wallDir, 'Placeholder wallpaper.png'), 'evening'),
   ]);
   await win.evaluate(async (id) => {
     const d = (globalThis as PageGlobals).drashti;
@@ -2242,11 +2194,7 @@ test('Lower Thirds: the panel with one up, and the studio finding an animation (
   const preview = studio.getByTestId('lower-third-preview').getByTestId('lower-third-layer');
   await studio.getByRole('button', { name: 'Play again' }).click();
   await expect(preview).toHaveAttribute('data-lt-phase', 'still');
-  await studio.screenshot({
-    path: join(folder, 'lower-thirds-studio.png'),
-    scale: 'css',
-    animations: 'disabled',
-  });
+  await shot(studio, 'lower-thirds-studio');
   await expect(preview, 'still held when the picture was taken').toHaveAttribute('data-lt-phase', 'still', {
     timeout: 1,
   });
@@ -2256,11 +2204,17 @@ test('Lower Thirds: the panel with one up, and the studio finding an animation (
 test('Zoom: the window for Zoom with the stream’s picture (Session 48; Show a Window…’s picture went with it after alpha.25)', async () => {
   test.setTimeout(120_000);
   // Chromium's fake camera.
-  const { app, userData } = await launchApp({ DRASHTI_TEST_FAKE_DEVICES: '1' });
+  const { app, userData } = await launchApp(
+    { DRASHTI_TEST_FAKE_DEVICES: '1' },
+    undefined,
+    {},
+    stageCamera(mkdtempSync(join(tmpdir(), 'drashti-shots-zoom-'))),
+  );
   const win = await operatorPage(app);
+  await namedDevices(app);
   await win.setViewportSize({ width: 1600, height: 900 });
   await operatorReady(win);
-  await running(win);
+  await running(win, true);
 
   // The window for Zoom: the stream's picture (the camera with the verse's words as a lower third), nothing else.
   await chooseMenuItem(app, 'zoom-window');
@@ -2347,8 +2301,7 @@ test('Zoom: the window for Zoom with the stream’s picture (Session 48; Show a 
 });
 
 /*
- * Session 54's windows, for the guides (taken on the dev Mac once the version is 1.0.0-alpha.13, which every
- * picture of the operator window shows): stage timer layouts, the time bar, a deck with its animations, phones and
+ * Session 54's windows, for the guides: stage timer layouts, the time bar, a deck with its animations, phones and
  * tablets as a mirror of the operator window, and access by Gmail (the lock screen, the countdown, the stop and the
  * owner's Access List). Placeholder words and generated media only; placeholder Gmails, on the tests' stand-in
  * access list (tests/e2e/access.ts); a deck's movie made by the tests' stand-in in PowerPoint's place; codes and
@@ -2369,27 +2322,92 @@ async function outputShowing(app: ElectronApplication, screenId: string): Promis
   return found;
 }
 
-/** FFmpeg's test pattern: one frame as a picture (`seconds` null), or a moving one as an H.264 video. */
-function testPattern(ffmpeg: string, file: string, size: string, seconds: number | null): string {
-  const out =
-    seconds === null
-      ? ['-frames:v', '1']
-      : ['-t', String(seconds), '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '50', '-pix_fmt', 'yuv420p'];
-  const made = spawnSync(ffmpeg, [
-    '-hide_banner',
-    '-loglevel',
-    'error',
-    '-y',
-    '-f',
-    'lavfi',
-    '-i',
-    `testsrc2=s=${size}:r=25`,
-    ...out,
-    file,
-  ]);
-  if (made.status !== 0) throw new Error(made.stderr.toString());
-  return file;
-}
+test('the animated timers: Style… with those for children, one on the hall’s screens, and the countdown to the start (alpha.31)', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await win.setViewportSize({ width: 1280, height: 800 });
+  await operatorReady(win);
+  await running(win);
+  await setUpScreen(win, 'Placeholder hall', 0);
+  const hall = await outputPage(app);
+  await outputReady(hall);
+  await hall.emulateMedia({ reducedMotion: 'no-preference' });
+  // The message off: the timer alone on the screen.
+  await win.getByTestId('messages').getByRole('button', { name: 'Take off' }).click();
+  const timers = await openToolPanel(win, 'timers');
+  await timers.getByRole('button', { name: 'Countdown to the start…' }).click();
+  const start = timers.getByRole('button', { name: 'Countdown to the start…' });
+  await timers.getByTestId('start-countdown').getByLabel('The sabha’s time').fill('18:30');
+  await part(win, 'countdown-to-start', [start, timers.getByTestId('start-countdown')], [], 3);
+  await start.click();
+  const row = timers.getByTestId('timer-row').first();
+  await row.getByRole('button', { name: 'How it looks for the audience…' }).click();
+  const look = win.getByTestId('timer-look');
+  await look.getByTestId('timer-digits-elephant').click();
+  await look.getByTestId('timer-digits-elephant').scrollIntoViewIfNeeded();
+  await expect(look.getByText('For children', { exact: true })).toBeInViewport();
+  await expect(look.getByTestId('timer-look-end')).toBeVisible();
+  await win.mouse.move(700, 2);
+  await letTimePass(win, 2000, 'the docs’ picture: the preview’s animation has come in');
+  await shot(win, 'timer-style', [], false, true);
+  await look.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(look).toBeHidden();
+  await row.getByRole('button', { name: 'Show for the audience' }).click();
+  await expect(hall.locator('[data-layer="timer"] canvas[data-timer-show]')).toBeVisible({ timeout: 20_000 });
+  await letTimePass(hall, 4000, 'the docs’ picture: the animation is well under way');
+  await shot(hall, 'timer-on-screens', [], false, true);
+  await app.close();
+});
+
+test('Combine videos…: three in the order they will play; and a video’s frames, browsed in Media (alpha.31)', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await win.setViewportSize({ width: 1280, height: 800 });
+  await operatorReady(win);
+  await placeholderShow(win);
+  await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-shots-combine-'));
+  const names = ['Film 1', 'Film 2', 'Film 3'];
+  await importAndGetIds(
+    win,
+    names.map((name, i) =>
+      makeScene(join(dir, `${name}.mp4`), (['sunrise', 'garden', 'evening'] as const)[i] ?? 'lamps', {
+        seconds: 8 + i * 5,
+        size: '640x360',
+      }),
+    ),
+  );
+  await openLibrary(win);
+  await win.getByTestId('library-tab-media').click();
+  const media = (name: string) => win.getByTestId('media-item').filter({ hasText: name }).first();
+  // Their frames are prepared while the show is idle; the first one's are browsed.
+  for (const name of [...names].reverse()) {
+    const frames = win.getByRole('slider', { name: `Browse frames of ${name}` });
+    await expect(frames).toBeVisible({ timeout: 40_000 });
+    await frames.focus();
+    await expect(frames).toHaveAttribute('aria-valuetext', /^Approximate frame at/u, { timeout: 40_000 });
+  }
+  for (let i = 0; i < 6; i++) await win.keyboard.press('ArrowRight');
+  await part(
+    win,
+    'media-frames',
+    [win.getByTestId('media-row').first(), win.getByTestId('media-row').nth(2)],
+    [],
+    2,
+  );
+  for (const [i, name] of names.entries())
+    await media(name).click(
+      i === 0 ? {} : { modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] },
+    );
+  await media(names[2] ?? '').click({ button: 'right' });
+  await win.getByRole('menuitem', { name: 'Combine videos…', exact: true }).click();
+  await expect(win.getByTestId('combine-videos-row')).toHaveCount(3);
+  await letTimePass(win, 1500, 'the docs’ picture: the three videos’ own pictures');
+  await shot(win, 'combine-videos');
+  await app.close();
+});
 
 test('stage timer layouts: New from a Template…, a timer box’s settings, the Stage screen panel’s timer, and the stage screen over the audience (Session 54)', async () => {
   test.setTimeout(240_000);
@@ -2449,6 +2467,7 @@ test('stage timer layouts: New from a Template…, a timer box’s settings, the
   await win.setViewportSize({ width: 1600, height: 1400 });
   await panel.scrollIntoViewIfNeeded();
   await expect(panel, 'the Stage screen panel whole in its picture').toBeInViewport({ ratio: 1 });
+  await panel.getByPlaceholder('Seen on stage screens only').fill('Placeholder: two minutes left');
   await part(win, 'stage-panel-timers', [panel]);
 
   // The stage screen: the hall's picture, live, with the countdown at the top left and the clock at the top right.
@@ -2460,16 +2479,18 @@ test('stage timer layouts: New from a Template…, a timer box’s settings, the
 
 test('the time bar: under LIVE in Pro Mode and in Simple Mode, Music’s own, and a slide video’s play bar on a screen (Session 54)', async () => {
   test.setTimeout(240_000);
-  const ffmpeg = testFfmpeg();
-  test.skip(!ffmpeg, 'FFmpeg is not fetched here');
   const dir = mkdtempSync(join(tmpdir(), 'drashti-shots-54-time-bar-'));
-  // Two minutes of FFmpeg's moving test pattern, and a placeholder tone.
-  const clip = testPattern(ffmpeg ?? '', join(dir, 'Placeholder opening video.mp4'), '640x360', 120);
+  // Two minutes of a sun coming up, and a placeholder tone.
+  const clip = makeScene(join(dir, 'Placeholder opening video.mp4'), 'sunrise', {
+    seconds: 120,
+    size: '640x360',
+  });
   const tone = makeTestTone(join(dir, 'Placeholder tone one.wav'), { seconds: 90, hz: 440 });
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' });
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
   await operatorReady(win);
+  await dressed(win);
   const [clipId = '', toneId = ''] = await importAndGetIds(win, [clip, tone]);
   await win.evaluate(
     async ({ clipId, toneId }) => {
@@ -2521,7 +2542,7 @@ test('the time bar: under LIVE in Pro Mode and in Simple Mode, Music’s own, an
   await sizeOperatorWindow(app, win, { width: 1280, height });
   await music.scrollIntoViewIfNeeded();
   await expect(music, 'the Music panel whole in its picture').toBeInViewport({ ratio: 1 });
-  await part(win, 'music-bar', [music]);
+  await part(win, 'music-bar', [music], [], 4);
   await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
 
   // A slide whose video shows its play bar on the screens (ticked for it in the slide editor), up on the hall's
@@ -2572,43 +2593,74 @@ test('the time bar: under LIVE in Pro Mode and in Simple Mode, Music’s own, an
   await simpleModeButton(win).dblclick();
   await expect(win.getByTestId('simple-mode')).toBeVisible();
   await expect(win.locator(`[data-testid="time-bar-row"][data-playing="slide:${clipId}"]`)).toBeVisible();
-  await shot(win, 'simple-mode-time-bar');
+  await win.setViewportSize({ width: 1280, height: 1000 });
+  await part(win, 'simple-mode-time-bar', [win.getByTestId('column-right')]);
   await app.close();
 });
 
 test('an imported animated deck, a click up in LIVE and its transitions in the slide editor', async () => {
-  test.setTimeout(300_000);
-  const ffmpeg = testFfmpeg();
-  test.skip(!ffmpeg, 'FFmpeg is not fetched here');
-  // The placeholder trial deck (made-up words, FFmpeg's videos and a tone), its movie made by the tests' stand-in as
-  // PowerPoint makes it from a timed copy (DRASHTI_TEST_DECK_BAKER), and cut by Drashti for real.
+  test.setTimeout(120_000);
+  // A placeholder deck Drashti plays itself: a picture behind, and three lines that come in one click at a time.
   const dir = mkdtempSync(join(tmpdir(), 'drashti-shots-54-deck-'));
-  const deck = join(dir, 'Placeholder trial deck.pptx');
-  writeFileSync(deck, makeTestDeck(TRIAL_SLIDES, makeDeckMedia(ffmpeg ?? '', join(dir, 'made'))));
-  const { app } = await launchApp({ DRASHTI_TEST_DECK_BAKER: '1', DRASHTI_TEST_DECK_CONVERTER: '1' });
+  const picture = (scene: Scene) => readFileSync(makeScene(join(dir, `${scene}.png`), scene));
+  const inch = 914_400;
+  const slide = (media: 'pic1' | 'pic2', heading: string, lines: string[]): TestDeckSlide => ({
+    key: heading,
+    bg: '1B2A4A',
+    transition: { kind: 'fade', dur: 700 },
+    notes: 'Placeholder notes.',
+    shapes: [
+      { id: 2, type: 'pic', name: 'Placeholder picture', media, x: 0, y: 0, w: DECK_WIDTH, h: DECK_HEIGHT },
+      {
+        ...{ id: 3, type: 'text', name: 'Placeholder title', x: 0.8 * inch, y: 0.6 * inch, w: 11.7 * inch },
+        ...{ h: 1.3 * inch, paras: [{ text: heading, size: 60, bold: true, color: 'FFFFFF' }] },
+      },
+      {
+        ...{ id: 4, type: 'text', name: 'Placeholder lines', x: 0.8 * inch, y: 2.4 * inch, w: 11.7 * inch },
+        ...{ h: 4 * inch, paras: lines.map((text) => ({ text, size: 48, bullet: true, color: 'FFFFFF' })) },
+      },
+    ],
+    effects: lines.map((_, para) => ({ kind: 'fade', target: 4, para, dur: 500, start: 'click' })),
+  });
+  const deck = join(dir, 'Placeholder deck.pptx');
+  writeFileSync(
+    deck,
+    makeTestDeck(
+      [
+        slide('pic1', 'Placeholder welcome', [
+          'Placeholder first point',
+          'Placeholder second point',
+          'Placeholder third point',
+        ]),
+        slide('pic2', 'Placeholder programme', ['Placeholder gathering', 'Placeholder dinner']),
+      ],
+      { ...placeholderDeckMedia(), pic1: picture('sunrise'), pic2: picture('evening') },
+    ),
+  );
+  const { app } = await launchApp({ DRASHTI_TEST_NO_CONVERTER: '1' });
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
   await operatorReady(win);
   await openLibrary(win);
   await dropFiles(win, win.getByTestId('library-drop'), [deck]);
-  await expect
-    .poll(async () => (await importItem(win, deck))?.issues.map((issue) => issue.message).join(' '), {
-      timeout: 180_000,
-    })
-    .toContain('made this deck’s movie with its animations');
-  await expect(win.getByTestId('import-report')).toHaveCount(0);
-  const row = win.getByTestId('presentation-list').getByRole('button', { name: /^Placeholder trial deck/u });
-  await row.click();
-  await expect(win.getByTestId('slide-thumb')).toHaveCount(5);
-  await shot(win, 'deck-report');
+  const row = win.getByTestId('presentation-list').getByRole('button', { name: /^Placeholder deck/u });
+  await row.click({ timeout: 60_000 });
+  await expect(win.getByTestId('slide-thumb')).toHaveCount(2);
 
-  // Its first slide up, then its first click with Next: LIVE says which click is up.
+  // Its first slide up, then its first two clicks with Next: LIVE says which click is up.
   await win.getByTestId('slide-thumb').first().click();
-  await expect(win.getByTestId('live-text')).toContainText('slide 1 of 5');
+  await expect(win.getByTestId('live-text')).toContainText('slide 1 of 2');
   await win.getByTestId('show-next').click();
-  await expect(win.getByTestId('live-text')).toContainText('slide 1 of 5 · click 1 of 4');
-  await expect(win.getByTestId('live-preview').locator('[data-deck-step="1"]')).toBeVisible();
-  await letTimePass(win, 3000, 'the docs’ picture: the click has played to its last frame');
+  await win.getByTestId('show-next').click();
+  await expect(win.getByTestId('live-text')).toContainText('slide 1 of 2 · click 2 of 3');
+  // What the import said is put away.
+  const dismiss = win.getByRole('button', { name: /^Dismiss/u });
+  await expect(dismiss).toHaveCount(2);
+  for (const left of [1, 0]) {
+    await dismiss.first().click();
+    await expect(dismiss).toHaveCount(left);
+  }
+  await letTimePass(win, 1500, 'the docs’ picture: the click has played to its last frame');
   await shot(win, 'deck-live-click');
 
   // The slide editor on the deck's first slide: its own transition and each click's, with Drashti's own beside.
@@ -2625,16 +2677,14 @@ test('an imported animated deck, a click up in LIVE and its transitions in the s
 
 test('phones and tablets: a playlist’s menu, Look closer zoomed on the device alone, and what a phone no longer has: Show this zoom on the screens, the clears, Shared from Drashti, a file on its way and More (Session 54; alpha.23)', async () => {
   test.setTimeout(300_000);
-  const ffmpeg = testFfmpeg();
-  test.skip(!ffmpeg, 'FFmpeg is not fetched here');
   const dir = mkdtempSync(join(tmpdir(), 'drashti-shots-54-phones-'));
   // A generated picture with something in it to zoom into.
-  const picture = testPattern(ffmpeg ?? '', join(dir, 'Placeholder darshan.png'), '1920x1080', null);
+  const picture = makeScene(join(dir, 'Placeholder darshan.png'), 'lamps', { size: '1920x1080' });
   const { app } = await launchApp({ ...NETWORK_ENV, DRASHTI_WINDOWED_OUTPUTS: '1' });
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
   await operatorReady(win);
-  const show = await setUpPlaceholderShow(win, { video: true });
+  const show = await placeholderShow(win, { video: true });
   const [pictureId = ''] = await importAndGetIds(win, [picture]);
   const { base } = await networkOn(win);
   const phone = await device('webkit');
@@ -2650,7 +2700,13 @@ test('phones and tablets: a playlist’s menu, Look closer zoomed on the device 
     // A playlist's right-click menu (Files from phones in the Phones panel, and sharing in this menu, went in alpha.31).
     await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click({ button: 'right' });
     await expect(win.getByRole('menuitem', { name: 'Practise this playlist' })).toBeVisible();
-    await shot(win, 'playlist-menu');
+    await part(
+      win,
+      'playlist-menu',
+      [win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }), win.getByRole('menu')],
+      [],
+      52,
+    );
     await win.keyboard.press('Escape');
 
     // Look closer: the picture on the screens alone, zoomed on the device only (the owner's Q8: a view; no Show this
@@ -2787,7 +2843,7 @@ test('access by Gmail, live: the bar saying when access ends, the bar with no in
     // ends, at once, under the header; Unlimited again takes it away.
     expect(ownerCall(list, 'length', { target: PLACEHOLDER_PERSON, length: 1 })).toMatchObject({ ok: true });
     await expect(win.getByTestId('access-ends-notice')).toBeVisible({ timeout: 30_000 });
-    await shot(win, 'access-ends');
+    await part(win, 'access-ends', [win.getByTestId('access-ends-notice')], [], 56);
     expect(ownerCall(list, 'length', { target: PLACEHOLDER_PERSON, length: 'unlimited' })).toMatchObject({
       ok: true,
     });
@@ -2796,7 +2852,14 @@ test('access by Gmail, live: the bar saying when access ends, the bar with no in
     // while the show goes on.
     stopAnswering(list);
     await expect(win.getByTestId('access-offline-notice')).toBeVisible({ timeout: 45_000 });
-    await shot(win, 'access-offline');
+    await win.mouse.move(640, 640);
+    await part(
+      win,
+      'access-offline',
+      [win.getByTestId('access-offline-notice'), simpleModeButton(win)],
+      [],
+      12,
+    );
     // An answer again takes it away; then this Gmail revoked: everything stops at the next check.
     answerAgain(list);
     await expect(win.getByTestId('access-offline-notice')).toHaveCount(0, { timeout: 30_000 });
@@ -2829,10 +2892,14 @@ test('access by Gmail, the owner’s Access List: placeholder Gmails with their 
     s.list.sheet.type(COMPUTERS, 'Gmail', s.approver, 'Computer', 'Placeholder office Mac');
     // Placeholder people: one on a Mac with 2 h 5 min of use (counts only), one on a Windows PC, one revoked in the
     // Sheet, and one asking.
-    const hall = placeholderComputer('shots-access-hall', 'Placeholder Hall Mac');
+    const computer = (id: string, name: string, version = VERSION) => ({
+      ...placeholderComputer(id, name),
+      version,
+    });
+    const hall = computer('shots-access-hall', 'Placeholder Hall Mac');
     const person = s.grant(PLACEHOLDER_PERSON, hall);
     s.grant('side.placeholder@example.com', {
-      ...placeholderComputer('shots-access-side', 'Placeholder Side PC'),
+      ...computer('shots-access-side', 'Placeholder Side PC', VERSION_BEFORE),
       platform: 'win32',
     });
     // An operator's own computer given 30 days (Session 54, a length of access): the Access ends column says when.
@@ -2841,7 +2908,7 @@ test('access by Gmail, the owner’s Access List: placeholder Gmails with their 
     });
     s.grant(
       'former.placeholder@example.com',
-      placeholderComputer('shots-access-former', 'Placeholder Lobby Mac'),
+      computer('shots-access-former', 'Placeholder Lobby Mac', VERSION_BEFORE),
     );
     s.list.sheet.type(PEOPLE, 'Gmail', 'former.placeholder@example.com', 'Status', 'revoked');
     // The list writes a computer's totals a minute after its token was used at the soonest: its clock moved on.
@@ -2850,7 +2917,7 @@ test('access by Gmail, the owner’s Access List: placeholder Gmails with their 
     s.list.handle(JSON.stringify(callBody('check', hall, { at: s.list.t, activity }, person).body));
     s.list.handle(
       JSON.stringify(
-        callBody('request', placeholderComputer('shots-access-asker', 'Placeholder Kitchen Mac'), {
+        callBody('request', computer('shots-access-asker', 'Placeholder Kitchen Mac'), {
           gmail: 'asker.placeholder@example.com',
           name: 'Placeholder Asker',
         }).body,
@@ -2873,6 +2940,11 @@ test('access by Gmail, the owner’s Access List: placeholder Gmails with their 
     await expect(row(PLACEHOLDER_PERSON)).toContainText('2 h 5 min');
     await expect(row('former.placeholder@example.com')).toHaveAttribute('data-status', 'revoked');
     await expect(row('side.placeholder@example.com').getByTestId('access-ends')).toContainText('In 29 days');
+    // The stand-in's own computer says a version of its own: the others' here.
+    await says(
+      row(s.approver).getByText(/^Placeholder owner computer/u),
+      `Placeholder owner computer · ${VERSION} · Mac`,
+    );
     await shot(list, 'access-list');
 
     // Revoke… on a chosen Gmail asks first, in the owner's words, Cancel ready.
@@ -2901,10 +2973,10 @@ test('Ready?: the dialog open before the sabha, its lines green and amber (Sessi
   await operatorReady(win);
   await win.setViewportSize({ width: 1280, height: 720 });
   // The placeholder sabha with a clip at its end, its playlist open, and the hall's screen showing.
-  const show = await setUpPlaceholderShow(win);
+  const show = await placeholderShow(win);
   const dir = mkdtempSync(join(tmpdir(), 'drashti-ready-'));
   const [clipId = ''] = await importAndGetIds(win, [
-    await makeTestVideo(win, join(dir, 'Placeholder closing clip.webm'), { seconds: 1 }),
+    makeScene(join(dir, 'Placeholder closing clip.webm'), 'evening', { seconds: 1, size: '640x360' }),
   ]);
   await win.evaluate(
     async ({ playlistId, mediaId }) => {
@@ -2986,7 +3058,15 @@ test('the quick bar: four pins just above the bar of clears in a sabha, a press 
   await expect(pins).toContainText([`${WELCOME}_1`, `${KIRTAN}_2`, PICTURE, 'Car parking']);
   // The live column from its top (starting the timer and showing the message scrolled it).
   await liveColumnToTop(win.getByRole('complementary', { name: 'Live' }));
-  await shot(win, 'quick-bar');
+  // In the smallest window: a bar as wide as the page reads larger in it.
+  await win.setViewportSize({ width: 1024, height: 645 });
+  const bar = win.getByTestId('layer-bar');
+  await part(win, 'quick-bar', [win.getByTestId('quick-bar'), bar]);
+  // Each with its key: Help shows them. (Alt held does too, until the picture's own move of the pointer without it.)
+  await win.getByTestId('help-toggle').click();
+  await expect(win.locator('html')).not.toHaveAttribute('data-keys-hidden');
+  await win.mouse.move(640, 300);
+  await part(win, 'show-controls', [bar]);
   await app.close();
 });
 
@@ -2996,15 +3076,16 @@ test('the wallpapers: three in the Playlists panel, one chosen to show whenever 
   const win = await operatorPage(app);
   await operatorReady(win);
   await win.setViewportSize({ width: 1280, height: 720 });
-  await setUpPlaceholderShow(win);
+  await placeholderShow(win);
   // Three generated pictures, each a wallpaper named as its file is; the second chosen.
   const dir = mkdtempSync(join(tmpdir(), 'drashti-wallpapers-'));
-  const size = { width: 1280, height: 720 };
-  const pictures = [
-    await makeTestImage(win, join(dir, 'Placeholder sunrise.png'), { ...size, color: '#b45309' }),
-    await makeTestImage(win, join(dir, 'Placeholder evening.png'), { ...size, color: '#1e3a8a' }),
-    await makeTestImage(win, join(dir, 'Placeholder festival.png'), { ...size, color: '#7f1d1d' }),
-  ];
+  const pictures = (
+    [
+      ['Placeholder morning', 'garden'],
+      ['Placeholder night', 'evening'],
+      ['Placeholder festival', 'lamps'],
+    ] as const
+  ).map(([name, scene]) => makeScene(join(dir, `${name}.png`), scene));
   const mediaIds = await importAndGetIds(win, pictures);
   await win.evaluate(async (ids) => {
     const d = (globalThis as PageGlobals).drashti;
@@ -3017,190 +3098,208 @@ test('the wallpapers: three in the Playlists panel, one chosen to show whenever 
   await win.locator('[data-arrangement-slot="wallpaper"]').getByTestId('wallpaper-choose').click();
   const tiles = win.getByTestId('wallpaper-picker').getByTestId('wallpapers').getByTestId('wallpaper-tile');
   await expect(tiles).toHaveCount(3);
-  await expect(tiles).toHaveText([/Placeholder sunrise/u, /Placeholder evening/u, /Placeholder festival/u]);
-  await expect(tiles.filter({ hasText: 'Placeholder evening' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(tiles).toHaveText([/Placeholder morning/u, /Placeholder night/u, /Placeholder festival/u]);
+  await expect(tiles.filter({ hasText: 'Placeholder night' })).toHaveAttribute('aria-pressed', 'true');
   await shot(win, 'wallpapers');
   await app.close();
 });
 
-// Append to tests/e2e/screenshots.spec.ts. The existing 36 cases and their gates stay unchanged.
-for (const guideSize of [
-  { width: 1024, height: 645 },
-  { width: 1280, height: 720 },
-]) {
-  test(
-    'alpha.14 editor groups at ' + String(guideSize.width) + ' by ' + String(guideSize.height),
-    async () => {
-      const { app } = await launchApp();
-      try {
-        const win = await operatorPage(app);
-        await operatorReady(win);
-        const file = join(
-          mkdtempSync(join(tmpdir(), 'drashti-shots-14-editor-')),
-          'Placeholder editor guide.txt',
-        );
-        writeFileSync(
-          file,
-          '[Placeholder group]\nPlaceholder welcome\nPrepared for the next programme\n\nPlaceholder second slide\n\nPlaceholder closing slide\n',
-        );
-        const imported = await importAndGetIds(win, [file]);
-        expect(imported).toHaveLength(1);
-        await openLibrary(win);
-        await win
-          .getByTestId('presentation-list')
-          .getByRole('button', { name: /^Placeholder editor guide/ })
-          .click();
-        await win.getByTestId('edit-slides').click();
-        const { ed, editor } = await slideEditorWindow(app);
-        await sizeSlideEditor(app, ed, guideSize);
-        await expect(editor.getByTestId('editor-slide-thumb')).toHaveCount(3);
-        await expect(editor.getByTestId('editor-slide').locator(':scope > [data-element]')).toHaveCount(1);
-        await expect(editor.getByTestId('editor-slide')).toContainText(
-          'Placeholder welcome\nPrepared for the next programme',
-        );
-        await expect(editor.getByRole('tab')).toHaveText([
-          'Words',
-          'Insert',
-          'Arrange',
-          'Design',
-          'Motion',
-          'Slides',
-        ]);
-        const suffix = '-' + String(guideSize.width) + 'x' + String(guideSize.height);
-        const ribbon = editor.getByTestId('editor-ribbon');
-        const selectSlideContents = async () => {
-          await editor.getByTestId('editor-canvas').focus();
-          await ed.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
-        };
+test('the slide editor’s six groups in its smallest window (alpha.14)', async () => {
+  const guideSize = { width: 1024, height: 645 };
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const file = join(
+      mkdtempSync(join(tmpdir(), 'drashti-shots-14-editor-')),
+      'Placeholder editor guide.txt',
+    );
+    writeFileSync(
+      file,
+      '[Placeholder group]\nPlaceholder welcome\nPrepared for the next programme\n\nPlaceholder second slide\n\nPlaceholder closing slide\n',
+    );
+    const imported = await importAndGetIds(win, [file]);
+    expect(imported).toHaveLength(1);
+    await dressed(win);
+    await openLibrary(win);
+    await win
+      .getByTestId('presentation-list')
+      .getByRole('button', { name: /^Placeholder editor guide/ })
+      .click();
+    await win.getByTestId('edit-slides').click();
+    const { ed, editor } = await slideEditorWindow(app);
+    await sizeSlideEditor(app, ed, guideSize);
+    await expect(editor.getByTestId('editor-slide-thumb')).toHaveCount(3);
+    await expect(editor.getByTestId('editor-slide').locator(':scope > [data-element]')).toHaveCount(1);
+    await expect(editor.getByTestId('editor-slide')).toContainText(
+      'Placeholder welcome\nPrepared for the next programme',
+    );
+    await expect(editor.getByRole('tab')).toHaveText([
+      'Words',
+      'Insert',
+      'Arrange',
+      'Design',
+      'Motion',
+      'Slides',
+    ]);
+    const ribbon = editor.getByTestId('editor-ribbon');
+    const selectSlideContents = async () => {
+      await editor.getByTestId('editor-canvas').focus();
+      await ed.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
+    };
 
-        // This is an ordinary generated words presentation, not an imported PDF/deck source edit.
-        await editorGroup(ed, 'Design');
-        await editor.getByTestId('design-background-kind').selectOption('gradient');
-        await editor.getByTestId('design-gradient-from').fill('#14324e');
-        await editor.getByTestId('design-gradient-to').fill('#36576e');
-        await editor.getByTestId('design-master').click();
-        await expect(editor.getByTestId('editor-master-banner')).toBeVisible();
-        await editorGroup(ed, 'Insert');
-        await editor.getByTestId('add-text').click();
-        await editor.locator('[data-editing="true"] .ProseMirror').fill('Placeholder programme');
-        await ed.keyboard.press('Escape');
-        await editorGroup(ed, 'Words');
-        await ribbon.getByTestId('field-font').selectOption('Mukta');
-        await ribbon.getByTestId('field-size').fill('40');
-        await editor.getByTestId('field-x').fill('80');
-        await editor.getByTestId('field-y').fill('920');
-        await editor.getByTestId('field-width').fill('1760');
-        await editor.getByTestId('field-height').fill('80');
-        await editor.getByTestId('master-done').click();
-        await expect(editor.getByTestId('editor-master-banner')).toHaveCount(0);
-        await expect(editor.getByTestId('editor-slide')).toContainText('Placeholder programme');
+    // This is an ordinary generated words presentation, not an imported PDF/deck source edit.
+    await editorGroup(ed, 'Design');
+    await editor.getByTestId('design-background-kind').selectOption('gradient');
+    await editor.getByTestId('design-gradient-from').fill('#14324e');
+    await editor.getByTestId('design-gradient-to').fill('#36576e');
+    await editor.getByTestId('design-master').click();
+    await expect(editor.getByTestId('editor-master-banner')).toBeVisible();
+    await editorGroup(ed, 'Insert');
+    await editor.getByTestId('add-text').click();
+    await editor.locator('[data-editing="true"] .ProseMirror').fill('Placeholder programme');
+    await ed.keyboard.press('Escape');
+    await editorGroup(ed, 'Words');
+    await ribbon.getByTestId('field-font').selectOption('Mukta');
+    await ribbon.getByTestId('field-size').fill('40');
+    await editor.getByTestId('field-x').fill('80');
+    await editor.getByTestId('field-y').fill('920');
+    await editor.getByTestId('field-width').fill('1760');
+    await editor.getByTestId('field-height').fill('80');
+    await editor.getByTestId('master-done').click();
+    await expect(editor.getByTestId('editor-master-banner')).toHaveCount(0);
+    await expect(editor.getByTestId('editor-slide')).toContainText('Placeholder programme');
 
-        await selectSlideContents();
-        await editorGroup(ed, 'Words');
-        await expect(editor.getByTestId('inspector-text')).toBeVisible();
-        await ribbon.getByTestId('field-font').selectOption('Mukta');
-        await ribbon.getByTestId('field-size').fill('84');
-        await ribbon.getByTestId('field-color').fill('#fff4d9');
-        await ribbon.getByTestId('words-align-left').click();
-        await editor.getByTestId('field-x').fill('80');
-        await editor.getByTestId('field-y').fill('80');
-        await editor.getByTestId('field-width').fill('1760');
-        await editor.getByTestId('field-height').fill('240');
-        await expect(ribbon.getByTestId('field-font')).toHaveValue('Mukta');
-        await expect(ribbon.getByTestId('field-size')).toHaveValue('84');
-        await shot(ed, 'editor-words' + suffix);
+    await selectSlideContents();
+    await editorGroup(ed, 'Words');
+    await expect(editor.getByTestId('inspector-text')).toBeVisible();
+    await ribbon.getByTestId('field-font').selectOption('Mukta');
+    await ribbon.getByTestId('field-size').fill('84');
+    await ribbon.getByTestId('field-color').fill('#fff4d9');
+    await ribbon.getByTestId('words-align-left').click();
+    await editor.getByTestId('field-x').fill('80');
+    await editor.getByTestId('field-y').fill('80');
+    await editor.getByTestId('field-width').fill('1760');
+    await editor.getByTestId('field-height').fill('240');
+    await expect(ribbon.getByTestId('field-font')).toHaveValue('Mukta');
+    await expect(ribbon.getByTestId('field-size')).toHaveValue('84');
+    await shot(ed, 'editor-words-1024x645');
 
-        await ed.keyboard.press('Escape');
-        await editorGroup(ed, 'Design');
-        await expect(editor.getByTestId('design-background-kind')).toHaveValue('gradient');
-        await expect(editor.getByTestId('design-master')).toBeEnabled();
-        await shot(ed, 'editor-design' + suffix);
+    await ed.keyboard.press('Escape');
+    await editorGroup(ed, 'Design');
+    await expect(editor.getByTestId('design-background-kind')).toHaveValue('gradient');
+    await expect(editor.getByTestId('design-master')).toBeEnabled();
+    await shot(ed, 'editor-design-1024x645');
 
-        await editorGroup(ed, 'Insert');
-        await editor.getByTestId('add-table').click();
-        await ed.getByTestId('table-rows').fill('2');
-        await ed.getByTestId('table-columns').fill('3');
-        await ed.getByRole('button', { name: 'Add table', exact: true }).click();
-        await expect(editor.getByTestId('editor-slide').locator(':scope > [data-element]')).toHaveCount(13);
-        // Place the generated table below the title, leaving room for the master footer.
-        const slideFrame = await editor.getByTestId('editor-slide').boundingBox();
-        const handle = await editor.getByTestId('group-handle-s').boundingBox();
-        if (!slideFrame || !handle) throw new Error('the table resize handle has a visible frame');
-        const x = handle.x + handle.width / 2;
-        const y = handle.y + handle.height / 2;
-        await ed.mouse.move(x, y);
-        await ed.mouse.down();
-        await ed.mouse.move(x, y - (108 * slideFrame.width) / 1920, { steps: 6 });
-        await ed.mouse.up();
-        await editor.getByTestId('editor-canvas').focus();
-        for (let step = 0; step < 13; step++) await ed.keyboard.press('Shift+ArrowDown');
-        await expect(editor.getByTestId('add-table')).toBeVisible();
-        await expect(editor.getByTestId('add-sound')).toBeVisible();
-        const wordsFrame = await editor
-          .getByTestId('editor-slide')
-          .locator(':scope > [data-element]')
-          .first()
-          .boundingBox();
-        const tableFrame = await editor.getByTestId('group-box').boundingBox();
-        if (!wordsFrame || !tableFrame) throw new Error('the generated title and table have visible frames');
-        expect(tableFrame.y, 'the guide table leaves the generated title readable').toBeGreaterThanOrEqual(
-          wordsFrame.y + wordsFrame.height + 4,
-        );
-        await shot(ed, 'editor-insert' + suffix);
+    await editorGroup(ed, 'Insert');
+    await editor.getByTestId('add-table').click();
+    await ed.getByTestId('table-rows').fill('2');
+    await ed.getByTestId('table-columns').fill('3');
+    await ed.getByRole('button', { name: 'Add table', exact: true }).click();
+    await expect(editor.getByTestId('editor-slide').locator(':scope > [data-element]')).toHaveCount(13);
+    // Place the generated table below the title, leaving room for the master footer.
+    const slideFrame = await editor.getByTestId('editor-slide').boundingBox();
+    const handle = await editor.getByTestId('group-handle-s').boundingBox();
+    if (!slideFrame || !handle) throw new Error('the table resize handle has a visible frame');
+    const x = handle.x + handle.width / 2;
+    const y = handle.y + handle.height / 2;
+    await ed.mouse.move(x, y);
+    await ed.mouse.down();
+    await ed.mouse.move(x, y - (108 * slideFrame.width) / 1920, { steps: 6 });
+    await ed.mouse.up();
+    await editor.getByTestId('editor-canvas').focus();
+    for (let step = 0; step < 13; step++) await ed.keyboard.press('Shift+ArrowDown');
+    await expect(editor.getByTestId('add-table')).toBeVisible();
+    await expect(editor.getByTestId('add-sound')).toBeVisible();
+    const wordsFrame = await editor
+      .getByTestId('editor-slide')
+      .locator(':scope > [data-element]')
+      .first()
+      .boundingBox();
+    const tableFrame = await editor.getByTestId('group-box').boundingBox();
+    if (!wordsFrame || !tableFrame) throw new Error('the generated title and table have visible frames');
+    expect(tableFrame.y, 'the guide table leaves the generated title readable').toBeGreaterThanOrEqual(
+      wordsFrame.y + wordsFrame.height + 4,
+    );
+    // Something in every cell.
+    await ed.keyboard.press('Escape');
+    const cells = ['Time', 'Programme', 'Place', '5:30 pm', 'Placeholder', 'Main hall'];
+    for (const [i, words] of cells.entries()) {
+      await ed.mouse.dblclick(
+        tableFrame.x + (tableFrame.width * ((i % 3) + 0.5)) / 3,
+        tableFrame.y + (tableFrame.height * (Math.floor(i / 3) + 0.5)) / 2,
+      );
+      await editor.locator('[data-editing="true"] .ProseMirror').fill(words);
+      await ed.keyboard.press('Escape');
+    }
+    await expect(editor.getByTestId('editor-slide')).toContainText('Main hall');
+    await ed.keyboard.press('Escape');
+    await shot(ed, 'editor-insert-1024x645');
 
-        await selectSlideContents();
-        await editorGroup(ed, 'Arrange');
-        await expect(editor.getByTestId('arrange-group-elements')).toBeEnabled();
-        await editor.getByTestId('arrange-group-elements').click();
-        await expect(editor.getByTestId('arrange-ungroup')).toBeEnabled();
-        await editor.getByTestId('arrange-rulers').check();
-        await editor.getByTestId('arrange-grid').check();
-        await editor.getByTestId('arrange-snap').check();
-        await editor.getByTestId('arrange-guides').check();
-        await expect(editor.getByTestId('editor-rulers')).toBeVisible();
-        await expect(editor.getByTestId('editor-grid')).toBeVisible();
-        await expect(editor.getByTestId('editor-guides')).toBeVisible();
-        await shot(ed, 'editor-arrange' + suffix);
+    await selectSlideContents();
+    await editorGroup(ed, 'Arrange');
+    await expect(editor.getByTestId('arrange-group-elements')).toBeEnabled();
+    await editor.getByTestId('arrange-group-elements').click();
+    await expect(editor.getByTestId('arrange-ungroup')).toBeEnabled();
+    await editor.getByTestId('arrange-rulers').check();
+    await editor.getByTestId('arrange-grid').check();
+    await editor.getByTestId('arrange-snap').check();
+    await editor.getByTestId('arrange-guides').check();
+    await expect(editor.getByTestId('editor-rulers')).toBeVisible();
+    await expect(editor.getByTestId('editor-grid')).toBeVisible();
+    await expect(editor.getByTestId('editor-guides')).toBeVisible();
+    await shot(ed, 'editor-arrange-1024x645');
+    // The helps for placing are put away again; of the slide's things, the title alone.
+    for (const help of ['rulers', 'grid', 'guides']) await editor.getByTestId(`arrange-${help}`).uncheck();
+    await editor.getByTestId('arrange-ungroup').click();
+    await ed.keyboard.press('Escape');
+    await editor
+      .getByTestId('editor-slide')
+      .locator('[data-element]')
+      .filter({ hasText: 'Placeholder welcome' })
+      .first()
+      .click();
 
-        await editorGroup(ed, 'Motion');
-        await editor.getByTestId('motion-element-in').selectOption('fade');
-        await editor.getByTestId('motion-in-duration').fill('1');
-        await editor.getByTestId('motion-element-emphasis').selectOption('pulse');
-        await editor.getByTestId('motion-emphasis-delay').fill('1.5');
-        await editor.getByTestId('motion-element-out').selectOption('fade');
-        await editor.getByTestId('motion-out-delay').fill('4');
-        await editor.getByTestId('motion-transition').selectOption('dissolve');
-        await editor.getByTestId('motion-transition-seconds').fill('0.4');
-        await editor.getByTestId('motion-auto').check();
-        await editor.getByTestId('motion-auto-seconds').fill('6');
-        await expect(editor.getByTestId('motion-auto')).toBeChecked();
-        await expect(editor.getByTestId('motion-element-in')).toHaveValue('fade');
-        // No preview is played: the authored motion stays still in a guide picture.
-        await shot(ed, 'editor-motion' + suffix);
+    await editorGroup(ed, 'Motion');
+    await editor.getByTestId('motion-element-in').selectOption('fade');
+    await editor.getByTestId('motion-in-duration').fill('1');
+    await editor.getByTestId('motion-element-emphasis').selectOption('pulse');
+    await editor.getByTestId('motion-emphasis-delay').fill('1.5');
+    await editor.getByTestId('motion-element-out').selectOption('fade');
+    await editor.getByTestId('motion-out-delay').fill('4');
+    await editor.getByTestId('motion-transition').selectOption('dissolve');
+    await editor.getByTestId('motion-transition-seconds').fill('0.4');
+    await editor.getByTestId('motion-auto').check();
+    await editor.getByTestId('motion-auto-seconds').fill('6');
+    await expect(editor.getByTestId('motion-auto')).toBeChecked();
+    await expect(editor.getByTestId('motion-element-in')).toHaveValue('fade');
+    // No preview is played: the authored motion stays still in a guide picture.
+    await shot(ed, 'editor-motion-1024x645');
 
-        await editorGroup(ed, 'Slides');
-        await editor.getByTestId('slides-strip').check();
-        await expect(editor.getByTestId('editor-slides')).toHaveAttribute('data-direction', 'across');
-        await expect(editor.getByTestId('editor-slide-thumb')).toHaveCount(3);
-        await editor.getByTestId('slides-notes').click();
-        await ed.getByTestId('slides-notes-text').fill('Placeholder cue for the presenter.');
-        await ed.getByRole('button', { name: 'Keep notes', exact: true }).click();
-        await expect(ed.getByTestId('slides-notes-dialog')).toHaveCount(0);
-        await expect(editor.getByTestId('slides-notes')).toBeEnabled();
-        await shot(ed, 'editor-slides' + suffix);
-      } finally {
-        await app.close();
-      }
-    },
-  );
-}
+    await editorGroup(ed, 'Slides');
+    await editor.getByTestId('slides-strip').check();
+    await expect(editor.getByTestId('editor-slides')).toHaveAttribute('data-direction', 'across');
+    await expect(editor.getByTestId('editor-slide-thumb')).toHaveCount(3);
+    await editor.getByTestId('slides-notes').click();
+    await ed.getByTestId('slides-notes-text').fill('Placeholder cue for the presenter.');
+    await ed.getByRole('button', { name: 'Keep notes', exact: true }).click();
+    await expect(ed.getByTestId('slides-notes-dialog')).toHaveCount(0);
+    await expect(editor.getByTestId('slides-notes')).toBeEnabled();
+    await editor.getByTestId('editor-canvas').focus();
+    await ed.keyboard.press('Escape');
+    await ed.mouse.move(guideSize.width / 2, 4);
+    await shot(ed, 'editor-slides-1024x645');
+  } finally {
+    await app.close();
+  }
+});
 
 test('alpha.14’s phone playlist rows at 375 by 812 as alpha.23 has them: a PDF’s pages to put up and no row menu; Simple Mode’s phone a view (rows, menus and the time bar refused)', async () => {
   const { app } = await launchApp({ ...NETWORK_ENV, ...PDF_ENV });
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
-    const show = await setUpPlaceholderShow(win, { video: true });
+    const show = await placeholderShow(win, { video: true });
     // A PDF in the playlist: a Pro phone's Playlist tab lists its PowerPoints and PDFs only (QA23-PHONE-1).
     const pdfId = await placeholderPdf(win, 'Placeholder rows PDF');
     await win.evaluate(
@@ -3374,6 +3473,16 @@ test('alpha.14’s phone playlist rows at 375 by 812 as alpha.23 has them: a PDF
   }
 });
 
+/** The system's open dialog, asked next, answers with this drawn file or this folder: none of the computer's own. */
+const answerOpen = (app: ElectronApplication, path: string) =>
+  app.evaluate(({ dialog }, file) => {
+    const original = dialog.showOpenDialog.bind(dialog);
+    dialog.showOpenDialog = () => {
+      dialog.showOpenDialog = original;
+      return Promise.resolve({ canceled: false, filePaths: [file] });
+    };
+  }, path);
+
 test('the Drashti Manual’s pictures: the manual, the guides, the levels, a timer’s and a message’s look, the tools’ sections and their tools, the File menu’s settings and a kirtan bundle (x37)', async () => {
   test.setTimeout(240_000);
   // A placeholder computer name: Report a Problem's review names the computer (alpha.21's picture run showed this
@@ -3386,10 +3495,10 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
   const toTop = () => liveColumnToTop(live);
   await toTop();
   /** A dialog by its test id, open, its picture taken, then closed with Esc. */
-  const dialogShot = async (testId: string, name: string) => {
+  const dialogShot = async (testId: string, name: string, hide: Locator[] = []) => {
     const dialog = win.getByTestId(testId);
     await expect(dialog).toBeVisible();
-    await shot(win, name);
+    await shot(win, name, hide);
     await win.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
   };
@@ -3424,6 +3533,7 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
   await timerRow.getByRole('button', { name: 'How it looks for the audience…' }).click();
   const timerLook = win.getByTestId('timer-look');
   await expect(timerLook).toBeVisible();
+  await win.mouse.move(700, 2);
   await shot(win, 'manual-timers');
   await win.keyboard.press('Escape');
   await expect(timerLook).toBeHidden();
@@ -3437,11 +3547,12 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
   await form.getByRole('textbox', { name: 'Message name' }).fill('Placeholder notice');
   await form.getByRole('textbox', { name: 'Message words' }).fill('Placeholder notice words');
   await expect(form.getByTestId('message-look')).toBeVisible();
-  // The whole form, its look too: in a window tall enough for all of it, seen whole first.
-  await editor.setViewportSize({ width: 600, height: 1800 });
-  await form.scrollIntoViewIfNeeded();
-  await expect(form, 'the message form whole in its picture').toBeInViewport({ ratio: 1 });
-  await part(editor, 'manual-messages', [form]);
+  // Its look, from its first choices, in a window as large as a volunteer has it.
+  await editor.setViewportSize({ width: 600, height: 900 });
+  await form.getByTestId('message-look').evaluate((el) => {
+    el.scrollIntoView({ block: 'start' });
+  });
+  await shot(editor, 'manual-messages');
   await form.getByRole('button', { name: 'Cancel' }).click();
   await editorClosed(app, 'messages');
 
@@ -3464,6 +3575,8 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
   await expect(dock.locator('[data-tool-slot]:not([hidden])')).toHaveCount(1);
   await expect(dock.getByTestId('add-video-input')).toBeVisible();
   // The tool buttons and the open tool: the dock is round Pro Mode's whole window since alpha.29 (d10581c36).
+  // The pointer off the buttons, whose tip would cover Oops.
+  await win.mouse.move(640, 500);
   await part(win, 'manual-more-tools', [rail, dock.locator('[data-arrangement-slot="tool"]')]);
   await win.setViewportSize({ width: 1280, height: 720 });
 
@@ -3473,6 +3586,7 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
   const pip = await openPipWindow(app, win);
   await pip.getByTestId('pip-window-kind-media').click();
   await expect(pip.getByTestId('pip-window-go-live')).toBeEnabled();
+  await pip.mouse.move(2, 2);
   await part(pip, 'manual-pip', [pip.getByRole('main', { name: 'Picture in Picture window', exact: true })]);
   await closePipWindow(app);
   await openSection(win, 'qr-code');
@@ -3480,19 +3594,8 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
   const qr = win.getByTestId('qr-dialog');
   await qr.getByRole('textbox', { name: 'Link or words' }).fill('https://example.org/placeholder');
   await expect(qr.getByTestId('qr-code')).toBeVisible();
-  const logo = await makeTestImage(win, join(userData, 'Placeholder logo.png'), {
-    width: 96,
-    height: 96,
-    color: '#2a64d8',
-  });
-  // Answer only this open-file question with the generated swatch; no private logo is read.
-  await app.evaluate(({ dialog }, file) => {
-    const original = dialog.showOpenDialog.bind(dialog);
-    dialog.showOpenDialog = () => {
-      dialog.showOpenDialog = original;
-      return Promise.resolve({ canceled: false, filePaths: [file] });
-    };
-  }, logo);
+  const logo = makeScene(join(userData, 'Placeholder logo.png'), 'lamp', { size: '320x180' });
+  await answerOpen(app, logo);
   await qr.getByRole('button', { name: 'Choose a Picture…' }).click();
   await expect(qr.getByTestId('qr-logo')).toContainText('Placeholder logo.png');
   await expect(qr.getByTestId('qr-code')).toHaveAttribute('data-logo', 'true');
@@ -3504,11 +3607,37 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
 
   // The File menu's settings, each as it opens.
   await chooseMenuItem(app, 'opening');
+  await win.getByTestId('opening-choose-photo').click();
+  await win
+    .getByTestId('media-picker')
+    .getByRole('button', { name: /Placeholder lamps/u })
+    .click();
+  await expect(win.getByTestId('opening-remove-photo')).toBeVisible();
   await dialogShot('opening-dialog', 'manual-opening');
+  // Not in Drashti's own folder, which it refuses.
+  const drop = mkdtempSync(join(tmpdir(), 'Placeholder drop folder-'));
+  writeFileSync(join(drop, 'Placeholder letter.odt'), 'placeholder');
+  await answerOpen(app, drop);
   await chooseMenuItem(app, 'drop-folder');
+  await win.getByTestId('drop-choose').click();
+  await expect(win.getByTestId('drop-state')).toHaveAttribute('data-state', 'watching');
+  makeScene(join(drop, 'Placeholder welcome picture.png'), 'garden', { size: '1600x900' });
+  await expect(win.getByTestId('drop-not-taken')).toContainText('Placeholder letter.odt', {
+    timeout: 40_000,
+  });
+  await expect(win.getByTestId('drop-state')).toContainText('1 file taken', { timeout: 40_000 });
+  await says(win.getByTestId('drop-folder-path'), 'Desktop/Placeholder drop folder');
   await dialogShot('drop-dialog', 'manual-drop-folder');
   await chooseMenuItem(app, 'events-out');
-  await dialogShot('events-dialog', 'manual-events-out');
+  const events = win.getByTestId('events-dialog');
+  // The tests send to this computer alone; the picture names a lights computer's address in the hall.
+  await events.getByTestId('events-url').fill('http://127.0.0.1:9/placeholder-lights');
+  await events.getByTestId('events-add').click();
+  await says(events.getByTestId('events-host-0'), '192.168.1.30:8080');
+  for (const kind of ['slide.changed', 'blackout.changed'])
+    await events.getByTestId(`events-kind-${kind}-0`).click();
+  await events.getByTestId('events-address-0').scrollIntoViewIfNeeded();
+  await dialogShot('events-dialog', 'manual-events-out', [events.getByTestId('events-secret-value')]);
 
   // The library's Export kirtan bundle….
   await openLibrary(win);
@@ -3542,12 +3671,17 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
 /*
  * More of the manual's pictures (x37): a hall screen's Adjust the picture… with a corner moved and the grid on the
  * screen; a placeholder video's CC menu beside its time bar, with its two caption languages (SRT files beside it); and
- * Stream settings' YouTube and Send to other software, nothing signed in and nothing sent.
+ * Stream settings' YouTube and Send to other software, each with the tests' stand-in on this computer.
  */
 test('the Drashti Manual’s pictures: Adjust the picture…, a video’s captions, and Stream settings’ YouTube and Send to other software (x37)', async () => {
   test.setTimeout(240_000);
   const dir = mkdtempSync(join(tmpdir(), 'drashti-shots-manual-'));
-  const { app } = await launchApp({ DRASHTI_TEST_FAKE_DEVICES: '1' });
+  const google = await googleStandIn({ ingestion: 'rtmp://127.0.0.1:1935/live2' });
+  const { app } = await launchApp({
+    DRASHTI_TEST_FAKE_DEVICES: '1',
+    DRASHTI_TEST_GOOGLE_STANDIN: google.base,
+    DRASHTI_TEST_VIDEO_OUT_STAND_IN: join(dir, 'seen.json'),
+  });
   try {
     const win = await operatorPage(app);
     await win.setViewportSize({ width: 1280, height: 720 });
@@ -3577,10 +3711,9 @@ test('the Drashti Manual’s pictures: Adjust the picture…, a video’s captio
     // A video with two caption languages beside it, as the background, and its CC menu open.
     const srt =
       '1\n00:00:00,000 --> 00:00:09,000\nFirst placeholder\n\n2\n00:00:09,000 --> 00:00:15,000\nSecond placeholder\n';
-    const file = await makeTestVideo(win, join(dir, 'Placeholder captions.webm'), {
+    const file = makeScene(join(dir, 'Placeholder captions.webm'), 'sunrise', {
       seconds: 15,
-      width: 320,
-      height: 180,
+      size: '640x360',
     });
     writeFileSync(join(dir, 'Placeholder captions.en.srt'), srt);
     writeFileSync(join(dir, 'Placeholder captions.gu.auto.srt'), srt);
@@ -3599,31 +3732,69 @@ test('the Drashti Manual’s pictures: Adjust the picture…, a video’s captio
     await win.getByTestId('video-cc').click();
     const menu = win.getByRole('menu', { name: 'Video captions', exact: true });
     await expect(menu.getByRole('menuitemradio')).toHaveCount(3);
-    await part(win, 'manual-captions', [bars, menu]);
+    await part(win, 'manual-captions', [win.getByRole('complementary', { name: 'Live' }), menu]);
     await win.keyboard.press('Escape');
     await expect(menu).toBeHidden();
 
-    // Stream settings: YouTube, nothing signed in, then Send to other software, off.
+    // Stream settings: YouTube, signed in on the tests' stand-in for Google with a broadcast coming up (as
+    // youtube-schedule.spec.ts does), then Send to other software, sending to the stand-in receiver.
     await win.getByTestId('open-stream').click();
     await win.getByTestId('open-stream-settings').click();
     const youtube = win.getByTestId('youtube-settings');
+    await app.evaluate(({ shell }) => {
+      shell.openExternal = (url: string) => {
+        (globalThis as { openedAddress?: string }).openedAddress = url;
+        return Promise.resolve();
+      };
+    });
+    await youtube.getByTestId('youtube-set-up').click();
+    await youtube.getByTestId('youtube-client-id').fill(STANDIN_CLIENT_ID);
+    await youtube.getByTestId('youtube-client-secret').fill(STANDIN_CLIENT_SECRET);
+    await youtube.getByTestId('youtube-client-save').click();
+    await youtube.getByTestId('youtube-sign-in').click();
+    const address = () => app.evaluate(() => (globalThis as { openedAddress?: string }).openedAddress ?? '');
+    await expect.poll(address).not.toBe('');
+    await google.browse(await address());
+    await expect(youtube.getByTestId('youtube-signed-in')).toBeVisible();
+    await youtube.getByTestId('youtube-schedule-open').click();
+    const schedule = win.getByTestId('youtube-schedule');
+    await schedule.getByTestId('youtube-title').fill('Placeholder sabha');
+    await schedule.getByTestId('youtube-description').fill('Placeholder words.');
+    const next = new Date(Date.now() + 24 * 3_600_000);
+    const two = (n: number) => String(n).padStart(2, '0');
+    await schedule
+      .getByTestId('youtube-date')
+      .fill(`${String(next.getFullYear())}-${two(next.getMonth() + 1)}-${two(next.getDate())}`);
+    await schedule.getByTestId('youtube-time').fill('18:30');
+    await schedule.getByTestId('youtube-schedule-save').click();
+    await expect(youtube.getByTestId('youtube-broadcast')).toHaveCount(1);
     await youtube.scrollIntoViewIfNeeded();
-    await expect(youtube).toBeVisible();
-    await part(win, 'manual-youtube', [youtube]);
+    await part(win, 'manual-youtube', [youtube], [], 12);
     const videoOut = win.getByTestId('video-out');
+    await videoOut.getByTestId('video-out-switch').click();
+    await expect(videoOut.getByTestId('video-out-state')).toHaveAttribute('data-state', 'sending', {
+      timeout: 30_000,
+    });
     await videoOut.scrollIntoViewIfNeeded();
-    await expect(videoOut).toBeVisible();
-    await part(win, 'manual-video-out', [videoOut]);
+    // The words of a Mac's own way, in place of the tests' stand-in's.
+    const about = videoOut.getByText('stand-in receiver');
+    const words = await about.innerText();
+    await says(
+      about,
+      words.replace('to the tests’ stand-in receiver', 'by Syphon, to other apps on this Mac'),
+    );
+    await part(win, 'manual-video-out', [videoOut], [], 12);
     await win.getByRole('button', { name: 'Close stream settings' }).click();
     await win.getByRole('button', { name: 'Close stream' }).click();
   } finally {
     await app.close();
+    await google.close();
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
 /*
- * The Manual's new video pictures (x66): generated red/blue scenes and a synthetic tone only. Nothing is put on
+ * The Manual's new video pictures (x66): two drawn scenes and a synthetic tone only. Nothing is put on
  * the screens, streamed or exported. Preparation can finish while idle, and source playback stays private and muted.
  * The lead takes these locally with the rest of this file; x66 does not run the picture spec.
  */
@@ -3636,48 +3807,8 @@ test('the Drashti Manual’s pictures: Edit Video, its Picture and export choice
     await win.setViewportSize({ width: 1280, height: 1000 });
     await operatorReady(win);
     const file = join(dir, 'Placeholder video editing.mp4');
-    // The same small red/blue cut used by video-analysis.spec.ts, encoded by the already bundled FFmpeg.
-    const made = spawnSync(testFfmpeg() ?? '', [
-      '-hide_banner',
-      '-loglevel',
-      'error',
-      '-nostdin',
-      '-y',
-      '-threads',
-      '1',
-      '-filter_complex_threads',
-      '1',
-      '-f',
-      'lavfi',
-      '-i',
-      'color=red:s=320x180:r=25:d=4',
-      '-f',
-      'lavfi',
-      '-i',
-      'color=blue:s=320x180:r=25:d=4',
-      '-f',
-      'lavfi',
-      '-i',
-      'sine=f=120:r=8000:d=8',
-      '-filter_complex',
-      '[0:v][1:v]concat=n=2:v=1:a=0[v]',
-      '-map',
-      '[v]',
-      '-map',
-      '2:a',
-      '-c:v',
-      'libx264',
-      '-preset',
-      'ultrafast',
-      '-pix_fmt',
-      'yuv420p',
-      '-c:a',
-      'aac',
-      '-threads',
-      '1',
-      file,
-    ]);
-    expect(made.status, 'the bundled FFmpeg made the placeholder video').toBe(0);
+    // A morning, then an evening: a cut for the scenes to find; a tone under both.
+    makeScene(file, 'garden', { seconds: 8, size: '640x360', tone: 120, then: 'evening' });
     const [mediaId = ''] = await importAndGetIds(win, [file]);
     expect(mediaId).not.toBe('');
     await openLibrary(win);
@@ -3688,10 +3819,10 @@ test('the Drashti Manual’s pictures: Edit Video, its Picture and export choice
       await win.getByRole('menuitem', { name, exact: true }).click();
     };
     /** One open dialog, pictured with its title and buttons, then closed as x37's captures do. */
-    const dialogShot = async (testId: string, name: string) => {
+    const dialogShot = async (testId: string, name: string, hide: Locator[] = []) => {
       const dialog = win.getByTestId(testId);
       await expect(dialog).toBeVisible();
-      await part(win, name, [dialog]);
+      await part(win, name, [dialog], hide);
       await win.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
     };
@@ -3706,6 +3837,7 @@ test('the Drashti Manual’s pictures: Edit Video, its Picture and export choice
       .poll(() => editor.getByTestId('edit-video-preview').evaluate((v: HTMLVideoElement) => v.currentTime))
       .toBeCloseTo(2, 1);
     await editor.getByRole('button', { name: 'Trim', exact: true }).click();
+    await win.mouse.move(2, 2);
     await part(win, 'manual-edit-video', [editor]);
 
     // Default Original shape, crop/colour and blurred fill. No draft edits or saved recipe are invented.
@@ -3721,7 +3853,7 @@ test('the Drashti Manual’s pictures: Edit Video, its Picture and export choice
     await clip.getByRole('checkbox', { name: 'Also add the clip to Media' }).check();
     await clip.scrollIntoViewIfNeeded();
     await expect(clip.getByRole('button', { name: 'Export clip…', exact: true })).toBeEnabled();
-    await part(win, 'manual-edit-video-export', [clip]);
+    await part(win, 'manual-edit-video-export', [clip], [], 12);
     // Export choices are private UI state; never press Export or open a system Save as dialog here.
     await win.keyboard.press('Escape');
     await expect(editor).toBeHidden();
@@ -3731,7 +3863,7 @@ test('the Drashti Manual’s pictures: Edit Video, its Picture and export choice
     await expect(info.getByRole('button', { name: 'Copy', exact: true })).toBeEnabled();
     await info.getByTestId('video-proxy-info').scrollIntoViewIfNeeded();
     await expect(info.getByTestId('video-proxy-info')).toContainText('Next showing uses the original video');
-    await dialogShot('media-info', 'manual-media-information');
+    await dialogShot('media-info', 'manual-media-information', [info.getByText(/drashti-shots-video-/u)]);
 
     await openFileTool('Sound and picture…');
     const sound = win.getByTestId('sound-picture');
@@ -3857,7 +3989,7 @@ test('From a Link: explicit MP3 format and quality in an ordinary playlist (alph
     const win = await operatorPage(app);
     await win.setViewportSize({ width: 1600, height: 1000 });
     await operatorReady(win);
-    await setUpPlaceholderShow(win);
+    await placeholderShow(win);
     const ordinary = win.getByTestId('playlist-node').filter({ hasText: PLAYLIST });
     await ordinary.click();
     await expect(win.getByTestId('playlist-title')).toHaveText(PLAYLIST);
@@ -3895,9 +4027,8 @@ test('From a Link: explicit MP3 format and quality in an ordinary playlist (alph
       await expect(field.getByTestId('link-download')).toBeEnabled();
       await expect(win.getByTestId('playlist-title')).toHaveText(PLAYLIST);
       await expect(ordinary).toBeVisible();
-      // The actual generated Save in path can contain a host's temporary-directory identifier.
-      // Use the existing screenshot mask; the real filename, Format, Quality and context stay visible.
-      await shot(win, name, [field.getByTestId('link-folder')]);
+      await savedIn(win);
+      await shot(win, name);
     }
     expect(await linkView(win)).toMatchObject({ phase: 'looked', progress: null, saved: null });
     expect(readFileSync(log, 'utf8')).toMatch(/^start look /mu);
@@ -3914,17 +4045,14 @@ test('From a Link: explicit MP3 format and quality in an ordinary playlist (alph
  * alpha.27's new layout for the manual (shots10, 9 Dec 2026; the release gate's "fresh screenshots"). The existing cases
  * retake the operator window whole, so its new top bar and bottom strip come with them; these show close up what the
  * manual names but no picture shows yet. In the placeholder sabha running (`running`), at 1280 x 720:
- *   - bottom-strip: the clears, then Lower Thirds (Pro Mode's; Picture in Picture beside it until alpha.28, P7), the
- *     status bar under them;
  *   - playlist-view-menu: View, the small icon beside the open playlist's name, its menu open on a thumbnail grid (the
  *     views, then the preview sizes, which only the grid and cards have);
  *   - playlist-view-grid: the open playlist as a thumbnail grid at Medium;
  *   - add-video-dialog: Add a video…, from the end of the playlist, a Library video ticked;
- *   - messages-window and timers-window: each its own window since 6 Dec, a message up and a timer going, at the sizes
- *     they open at (operator-tool-windows.ts).
+ *   - messages-panel and timers-panel: a message up and a timer going.
  * Nothing is added, saved or taken off for a picture: View goes back to List, and Add a video… is cancelled.
  */
-test('alpha.27’s layout: the bottom strip, the playlist’s View menu and grid, Add a video…, and the Messages and Timers windows (shots10)', async () => {
+test('alpha.27’s layout: the playlist’s View menu and grid, Add a video…, and the Messages and Timers panels (shots10)', async () => {
   test.setTimeout(240_000);
   const dir = mkdtempSync(join(tmpdir(), 'drashti-shots-a27-layout-'));
   const { app } = await launchApp();
@@ -3933,22 +4061,11 @@ test('alpha.27’s layout: the bottom strip, the playlist’s View menu and grid
     await operatorReady(win);
     await win.setViewportSize({ width: 1280, height: 720 });
     // A video in the Library only, for Add a video… to offer (the Library's own import: no playlist takes it).
-    const clip = await makeTestVideo(win, join(dir, 'Placeholder opening video.mp4'), {
-      seconds: 2,
-      hue: 200,
-      h264: true,
-    });
+    const clip = makeScene(join(dir, 'Placeholder opening video.mp4'), 'sunrise', { seconds: 8 });
     const [clipId = ''] = await importAndGetIds(win, [clip]);
     expect(clipId).not.toBe('');
     await running(win);
     await liveColumnToTop(win.getByRole('complementary', { name: 'Live' }));
-
-    // The bottom strip, Pro Mode's: the clears, then Lower Thirds beside them (Picture in Picture too until alpha.28,
-    // P7: the top bar's alone since).
-    await expect(win.getByTestId('layer-bar')).toBeVisible();
-    await expect(win.getByTestId('bar-pip')).toHaveCount(0);
-    await expect(win.getByTestId('bar-lower-thirds')).toBeVisible();
-    await barAndStatus(win, 'bottom-strip');
 
     // View beside the open playlist's name: a thumbnail grid at Medium, its menu open (views and sizes), then the grid.
     const open = win.getByTestId('open-playlist');
@@ -3967,10 +4084,12 @@ test('alpha.27’s layout: the bottom strip, the playlist’s View menu and grid
     await expect(
       menu.getByRole('menuitemradio', { name: 'Preview size: Medium', exact: true }),
     ).toHaveAttribute('aria-checked', 'true');
-    await part(win, 'playlist-view-menu', [win.getByTestId('playlist-title'), view, menu]);
+    await part(win, 'playlist-view-menu', [win.getByTestId('centre-playlist')]);
     await win.keyboard.press('Escape');
     await expect(menu).toHaveCount(0);
+    await win.setViewportSize({ width: 1280, height: 1000 });
     await part(win, 'playlist-view-grid', [win.getByTestId('centre-playlist')]);
+    await win.setViewportSize({ width: 1280, height: 720 });
     await chooseView(open, 'list');
     await expect(open).toHaveAttribute('data-playlist-layout', 'list');
 
@@ -3991,30 +4110,13 @@ test('alpha.27’s layout: the bottom strip, the playlist’s View menu and grid
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(dialog).toHaveCount(0);
 
-    // The small windows Edit opens (alpha.28, P11): the message from `running`, and its timer.
-    const messagesPanel = await openToolPanel(win, 'messages');
-    const messages = await openEditor(
-      app,
-      messagesPanel
-        .getByTestId('message-row')
-        .filter({ hasText: 'Car parking' })
-        .getByRole('button', { name: 'Edit' }),
-      'messages',
-    );
-    await sizeToolWindow(app, 'messages', { width: 600, height: 700 });
-    await shot(messages, 'messages-window');
-    await messages.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await editorClosed(app, 'messages');
-    const timersPanel = await openToolPanel(win, 'timers');
-    const timers = await openEditor(
-      app,
-      timersPanel.getByTestId('timer-row').first().getByRole('button', { name: 'Edit' }),
-      'timers',
-    );
-    await sizeToolWindow(app, 'timers', { width: 440, height: 400 });
-    await shot(timers, 'timers-window');
-    await timers.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await editorClosed(app, 'timers');
+    // The two panels on the right, the window tall enough for all of each: the message from `running`, and its timer.
+    await win.setViewportSize({ width: 1280, height: 1000 });
+    for (const [kind, name] of [
+      ['messages', 'messages-panel'],
+      ['timers', 'timers-panel'],
+    ] as const)
+      await part(win, name, [await openToolPanel(win, kind)], [], 8);
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });
@@ -4091,7 +4193,9 @@ test('Chat: the section with Chat logs beside Clear chat, and a message’s Dele
  */
 test('Sabha flow: a row’s right-click menu, and its item dialog (alpha.27, flowedit10)', async () => {
   test.setTimeout(180_000);
-  const { english } = await writeFlows({ english: ENGLISH });
+  // The tests' own running order, its marked words said as placeholders.
+  const order = JSON.parse(JSON.stringify(ENGLISH).replaceAll('Flowcheck', 'Placeholder')) as typeof ENGLISH;
+  const { english } = await writeFlows({ english: order });
   const { app } = await launchApp();
   try {
     const win = await operatorPage(app);
@@ -4099,11 +4203,11 @@ test('Sabha flow: a row’s right-click menu, and its item dialog (alpha.27, flo
     // Room for the space's five rows, its title and total, under Library.
     await win.setViewportSize({ width: 1280, height: 900 });
     const panel = await openPanel(win);
-    await chooseInPanel(app, panel, english, ENGLISH.fileName);
+    await chooseInPanel(app, panel, english, order.fileName);
     const rows = panel.getByTestId('flow-row');
     await expect(rows).toHaveCount(5, { timeout: 30_000 });
     await rows.nth(1).click();
-    await expect(panel.getByTestId('flow-now')).toContainText('Flowcheck clip');
+    await expect(panel.getByTestId('flow-now')).toContainText('Placeholder clip');
     // B's rows (a14291ad0, 3a587b5a3, 7dbee2226) are taller than at the early run (16e6dc5d3, where 900 was room), so at
     // 900 the read list scrolled its total out of sight (run 48252893067). The window grows by what the space's scrolls
     // still hide, so the picture shows every row, Add item and the total with nothing scrolled.
@@ -4132,7 +4236,7 @@ test('Sabha flow: a row’s right-click menu, and its item dialog (alpha.27, flo
     await expect(dialog).toContainText('Only Drashti’s list changes: the PDF stays as it is.');
     await expect(dialog.getByTestId('flow-item-no')).toHaveValue('3');
     await expect(dialog.getByTestId('flow-item-cell')).toHaveCount(4);
-    await expect(dialog.getByTestId('flow-item-cell').nth(1)).toHaveValue('Flowcheck words three');
+    await expect(dialog.getByTestId('flow-item-cell').nth(1)).toHaveValue('Placeholder words three');
     await part(win, 'sabha-flow-item', [dialog]);
     await dialog.getByTestId('flow-item-cancel').click();
     await expect(dialog).toHaveCount(0);
