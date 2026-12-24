@@ -270,7 +270,9 @@ for (const way of ways.filter((way) => !eyes.includes(way)))
       writeFileSync(kept(`${way.name} ${key}.png`), await windowPicture(page));
       for (const line of await wordsOnWords(page)) walk.bad(key, line);
       for (const line of await hardlyNamed(page, root)) walk.bad(key, `hardly any of its name: ${line}`);
-      for (const line of await outOfReach(page, root)) walk.bad(key, `cannot be come to: ${line}`);
+      // Zoom's window is one picture, with nothing to press.
+      if (!key.startsWith('window zoom'))
+        for (const line of await outOfReach(page, root)) walk.bad(key, `cannot be come to: ${line}`);
       // A window of its own has a least size, and at 200 % this one would be half of it: "small" looks at those.
       if (root === '#root' || (!way.small && page !== win)) return;
       for (const line of await problemsNow(page.locator(root).last(), ['access-table']))
