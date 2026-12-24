@@ -1,4 +1,7 @@
 import { type ElectronApplication, expect, type Locator, type Page, test } from '@playwright/test';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { TYPO, volunteerDeck } from './editor-decks31';
 import {
   importAndGetIds,
@@ -10,6 +13,7 @@ import {
   slideEditorClosed,
   slideEditorWindow,
 } from './helpers';
+import { paperPdf } from './pdf-tools-fixtures';
 
 /*
  * The volunteer's day in the slide editor (a31-editor-volunteer.spec.ts) with the keyboard alone (alpha.31, the hard
@@ -256,4 +260,58 @@ test('from the Library into the slide editor and back to the same button', async
   await lastPress('Escape');
   await slideEditorClosed(app);
   await expect(edit, 'back where it came from').toBeFocused();
+});
+
+test('a PDF: two pages found and taken out, back again, a page turned, and saved as a PDF', async () => {
+  took = {};
+  ({ app } = await launchApp({ DRASHTI_TEST_NO_CONVERTER: '1' }));
+  win = await operatorPage(app);
+  await operatorReady(win);
+  const folder = mkdtempSync(join(tmpdir(), 'drashti-hands-pdf-'));
+  const file = join(folder, 'Placeholder programme.pdf');
+  writeFileSync(file, paperPdf(Array.from({ length: 12 }, (_, i) => [`Programme page ${String(i + 1)}`])));
+  const [id = ''] = await importAndGetIds(win, [file]);
+  await win.evaluate((id) => (globalThis as PageGlobals).drashti.slideEditor.open(id, null), id);
+  ({ ed, editor } = await slideEditorWindow(app, { simple: true }));
+  await sizeSlideEditor(app, ed, { width: 1280, height: 800 });
+  const button = (name: string | RegExp) => ed.getByRole('button', { name, exact: typeof name === 'string' });
+  const all = ed.getByTestId('pdf-all');
+  await expect(editor.getByTestId('editor-slide')).toContainText('Programme page 1');
+
+  await tabTo('All pages…', button('All pages…'));
+  await press('Enter');
+  await expect(all).toBeVisible();
+  await kept('All pages…');
+  await tabTo('the pages', all.getByTestId('pdf-page').first());
+  // The second and the third ticked with Space, the arrows between them.
+  await press('ArrowRight', 'Space', 'ArrowRight', 'Space');
+  await tabTo('Delete 2 pages', button('Delete 2 pages'));
+  await press('Enter');
+  await expect(all.getByRole('status')).toContainText('2 pages deleted');
+  await expect(thumbs()).toHaveCount(10);
+  await kept('Delete 2 pages');
+  await press('Escape');
+  await expect(all).toHaveCount(0);
+  await expect(button('All pages…'), 'back where it came from').toBeFocused();
+  await press(`${MOD}+z`);
+  await expect(thumbs()).toHaveCount(12);
+
+  const page = async () =>
+    (await editor.getByTestId('editor-slide').boundingBox()) ?? { width: 0, height: 0 };
+  const upright = await page();
+  expect(upright.height).toBeGreaterThan(upright.width);
+  await tabTo('Turn page', button('Turn page'));
+  await press('Enter');
+  await expect.poll(async () => (await page()).width > (await page()).height).toBe(true);
+  await kept('Turn page');
+
+  const out = join(folder, 'Placeholder new.pdf');
+  await app.evaluate(({ dialog }, path) => {
+    dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath: path });
+  }, out);
+  await tabTo('Save as PDF…', button('Save as PDF…'));
+  await press('Enter');
+  await expect.poll(() => existsSync(out), { timeout: 60_000 }).toBe(true);
+  await expect(editor.getByTestId('editor-note')).toContainText('Saved as “Placeholder new.pdf”');
+  await kept('Save as PDF…');
 });
