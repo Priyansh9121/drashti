@@ -62,6 +62,17 @@ describe('what is typed in a place for a code', () => {
     expect(readTyped(keptOf('Your code: 482 917, until 10:30', 6, 1, asFigure, 0), asFigure)).toBe('482917');
   });
 
+  it('clears a paste too long for it at the next key, and never cuts it to a token nobody meant', () => {
+    const kept = (typed: string, had: number) => keptOf(typed, 7, 4, asTokenLetter, had);
+    const long = 'Token: ABCD 1234 EFGH 5678 JKMN 90PQ RSTV';
+    expect(kept(long, 0)).toBe(long);
+    // Backspace, a letter more, or a few taken out of it: still too long.
+    for (const next of [long.slice(0, -1), `${long}7`, long.slice(3)]) expect(kept(next, 33), next).toBe('');
+    // A token pasted over it, and the word before it taken out by hand, are what the person meant.
+    expect(kept('ABCD-1234-EFGH-5678-JKMN-90PQ-RSTV', 33)).toBe('ABCD-1234-EFGH-5678-JKMN-90PQ-RSTV');
+    expect(kept(long.slice(7), 33)).toBe(long.slice(7));
+  });
+
   it('reads no more than the first thousand letters of a paste', () => {
     let read = 0;
     const counted = (letter: string) => {

@@ -33,7 +33,7 @@ export function placeOf(typed: string, at: number, reads: Reads): number {
  * What a place for `boxes` groups of `size` letters keeps of what was put into it, where `had` letters stood before.
  * A code in groups that stands whole among other words is taken out of them, if there is but one ("Token: ABCD-EFGH-…",
  * or its whole email). Else the letters end with the last box; only a longer paste into a place for groups stays as it is:
- * its first letters would be some other code, and whole it is refused for what it is.
+ * its first letters would be some other code, and whole it is refused for what it is. The next key clears it.
  */
 export function keptOf(typed: string, boxes: number, size: number, reads: Reads, had: number): string {
   const near = typed.slice(0, MOST_TYPED);
@@ -43,7 +43,9 @@ export function keptOf(typed: string, boxes: number, size: number, reads: Reads,
     const code = `(?<![0-9A-Za-z]${dash})${group}(?:${dash}${group}){${String(boxes - 1)}}(?!${dash}[0-9A-Za-z])`;
     const [only, other] = [...new Set(near.match(new RegExp(code, 'gu')))];
     if (only !== undefined && other === undefined) return only;
-    if (readTyped(near, reads).length > Math.max(boxes * size, had + 1)) return near;
+    const letters = readTyped(near, reads).length;
+    if (letters > Math.max(boxes * size, had + 1)) return near;
+    if (Math.min(letters, had) > boxes * size) return '';
   }
   return near.slice(0, placeOf(near, boxes * size, reads));
 }
