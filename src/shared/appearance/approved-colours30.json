@@ -34,7 +34,7 @@
         "hd": "#e0d9d5",
         "hdt": "#14100e",
         "hdd": "#14100e",
-        "hdi": "linear-gradient(105deg,#d9cecb 0%,#e9e7e6 30%,#e6d3c4 52%,#d8cfca 70%,#e3d9d0 100%)",
+        "hdi": "linear-gradient(105deg,rgba(224,217,213,0.62) 0%,rgba(229,223,220,0.62) 34%,rgba(224,217,213,0.62) 100%)",
         "tl": "#1b1715",
         "tli": "none",
         "tlt": "#eeccb1",
@@ -52,8 +52,8 @@
         "p3": "transparent",
         "p4": "transparent",
         "p5": "transparent",
-        "pa": "100%",
-        "w1": "#ebe6e3",
+        "pa": "88%",
+        "w1": "#dfdad7",
         "wbg": "#d9d1cd",
         "run": "transparent,transparent",
         "wms": "var(--console-hdt),var(--console-hdt)",
@@ -69,8 +69,9 @@
         "tgf": "#54341b",
         "ch": "#8c6445",
         "mat": "glass",
-        "rib": "none",
-        "kt": "#14100e"
+        "rib": "var(--silk-pearl)",
+        "kt": "#14100e",
+        "kl": "transparent"
       }
     },
     {
@@ -105,7 +106,7 @@
         "hd": "#17100c",
         "hdt": "#fdf3e4",
         "hdd": "#fdf3e4",
-        "hdi": "linear-gradient(105deg,#120c09 0%,#241811 30%,#3a2618 52%,#1d130e 72%,#120c09 100%)",
+        "hdi": "var(--silk-amber-bar,linear-gradient(105deg,#120c09 0%,#241811 30%,#3a2618 52%,#1d130e 72%,#120c09 100%))",
         "tl": "#f2a33c",
         "tli": "none",
         "tlt": "#1a0f04",
@@ -123,8 +124,8 @@
         "p3": "transparent",
         "p4": "transparent",
         "p5": "transparent",
-        "pa": "100%",
-        "w1": "#faf7f2",
+        "pa": "88%",
+        "w1": "#f3eee7",
         "wbg": "#efe9e0",
         "run": "transparent,transparent",
         "wms": "var(--console-hdt),var(--console-hdt)",
@@ -140,8 +141,9 @@
         "tgf": "#4f2805",
         "ch": "#8f4b10",
         "mat": "glass",
-        "rib": "none",
-        "kt": "#fdf3e4"
+        "rib": "var(--silk-onyx)",
+        "kt": "#fdf3e4",
+        "kl": "rgba(242,163,60,0.42)"
       }
     },
     {
@@ -177,7 +179,7 @@
         "hd": "#0c0a09",
         "hdt": "#f7f2ed",
         "hdd": "#f7f2ed",
-        "hdi": "linear-gradient(105deg,#0a0908 0%,#1e1a18 30%,#4c4038 52%,#1e1a18 70%,#0a0908 100%)",
+        "hdi": "linear-gradient(105deg,rgba(12,10,9,0.62) 0%,rgba(22,19,18,0.62) 34%,rgba(12,10,9,0.62) 100%)",
         "tl": "#eeccb1",
         "tli": "none",
         "tlt": "#17100b",
@@ -195,8 +197,8 @@
         "p3": "transparent",
         "p4": "transparent",
         "p5": "transparent",
-        "pa": "100%",
-        "w1": "#141110",
+        "pa": "88%",
+        "w1": "#302b29",
         "wbg": "#060505",
         "run": "transparent,transparent",
         "wms": "var(--console-hdt),var(--console-hdt)",
@@ -212,8 +214,9 @@
         "tgf": "#7d5f48",
         "ch": "#d1b39b",
         "mat": "glass",
-        "rib": "none",
-        "kt": "#f7f2ed"
+        "rib": "var(--silk-eclipse)",
+        "kt": "#f7f2ed",
+        "kl": "transparent"
       }
     },
     {
@@ -267,8 +270,8 @@
         "p3": "transparent",
         "p4": "transparent",
         "p5": "transparent",
-        "pa": "100%",
-        "w1": "#e9dcc3",
+        "pa": "88%",
+        "w1": "#e1d2b7",
         "wbg": "#d9c5a3",
         "run": "transparent,transparent",
         "wms": "var(--console-hdt),var(--console-hdt)",
@@ -284,8 +287,9 @@
         "tgf": "#2d2f1b",
         "ch": "#5b5e3c",
         "mat": "glass",
-        "rib": "none",
-        "kt": "#0f0f06"
+        "rib": "var(--silk-desert)",
+        "kt": "#0f0f06",
+        "kl": "transparent"
       }
     },
     {
@@ -321,7 +325,7 @@
         "hd": "#2a2d32",
         "hdt": "#ffffff",
         "hdd": "#ffffff",
-        "hdi": "linear-gradient(105deg,#25282d 0%,#3a3e45 30%,#4a4f57 50%,#33363c 70%,#25282d 100%)",
+        "hdi": "linear-gradient(105deg,rgba(42,45,50,0.62) 0%,rgba(71,76,83,0.62) 34%,rgba(42,45,50,0.62) 100%)",
         "tl": "#ff6208",
         "tli": "none",
         "tlt": "#160800",
@@ -339,8 +343,8 @@
         "p3": "transparent",
         "p4": "transparent",
         "p5": "transparent",
-        "pa": "100%",
-        "w1": "#1c1d20",
+        "pa": "88%",
+        "w1": "#373331",
         "wbg": "#3a3e44",
         "run": "transparent,transparent",
         "wms": "var(--console-hdt),var(--console-hdt)",
@@ -356,8 +360,9 @@
         "tgf": "#7d2f00",
         "ch": "#b4bcc8",
         "mat": "glass",
-        "rib": "none",
-        "kt": "#ffffff"
+        "rib": "var(--silk-storm)",
+        "kt": "#ffffff",
+        "kl": "transparent"
       }
     },
     {
@@ -411,8 +416,8 @@
         "p3": "transparent",
         "p4": "transparent",
         "p5": "transparent",
-        "pa": "100%",
-        "w1": "#fcfdfe",
+        "pa": "88%",
+        "w1": "#f3f6f8",
         "wbg": "#f1f3f4",
         "run": "transparent,transparent",
         "wms": "var(--console-hdt),var(--console-hdt)",
@@ -428,8 +433,9 @@
         "tgf": "#0b3552",
         "ch": "#2f749f",
         "mat": "glass",
-        "rib": "none",
-        "kt": "#0a151e"
+        "rib": "var(--silk-polar)",
+        "kt": "#0a151e",
+        "kl": "transparent"
       }
     },
     {
@@ -465,7 +471,7 @@
         "hd": "#0c1a26",
         "hdt": "#f1f7fb",
         "hdd": "#f1f7fb",
-        "hdi": "linear-gradient(105deg,#0b1823 0%,#16303f 30%,#28495f 52%,#16303f 72%,#0b1823 100%)",
+        "hdi": "linear-gradient(105deg,rgba(12,26,38,0.62) 0%,rgba(19,37,51,0.62) 34%,rgba(12,26,38,0.62) 100%)",
         "tl": "#9cc6e0",
         "tli": "none",
         "tlt": "#06151f",
@@ -483,8 +489,8 @@
         "p3": "transparent",
         "p4": "transparent",
         "p5": "transparent",
-        "pa": "100%",
-        "w1": "#0f1d29",
+        "pa": "88%",
+        "w1": "#293743",
         "wbg": "#07111a",
         "run": "transparent,transparent",
         "wms": "var(--console-hdt),var(--console-hdt)",
@@ -500,8 +506,9 @@
         "tgf": "#2f5b76",
         "ch": "#9cc6e0",
         "mat": "glass",
-        "rib": "none",
-        "kt": "#f1f7fb"
+        "rib": "var(--silk-glacier)",
+        "kt": "#f1f7fb",
+        "kl": "transparent"
       }
     },
     {
@@ -537,7 +544,7 @@
         "hd": "#e6ddca",
         "hdt": "#0f1322",
         "hdd": "#0f1322",
-        "hdi": "linear-gradient(105deg,#e0d6c0 0%,#faf6ec 32%,#ece3d0 52%,#fdfaf2 74%,#e0d6c0 100%)",
+        "hdi": "linear-gradient(105deg,rgba(230,221,202,0.62) 0%,rgba(237,230,215,0.62) 34%,rgba(230,221,202,0.62) 100%)",
         "tl": "#1f3a7d",
         "tli": "none",
         "tlt": "#fbf7ec",
@@ -555,8 +562,8 @@
         "p3": "transparent",
         "p4": "transparent",
         "p5": "transparent",
-        "pa": "100%",
-        "w1": "#f9f5ea",
+        "pa": "88%",
+        "w1": "#f2ede0",
         "wbg": "#ece5d6",
         "run": "transparent,transparent",
         "wms": "var(--console-hdt),var(--console-hdt)",
@@ -572,8 +579,9 @@
         "tgf": "#142a60",
         "ch": "#2c4a92",
         "mat": "glass",
-        "rib": "none",
-        "kt": "#0f1322"
+        "rib": "var(--silk-ivory)",
+        "kt": "#0f1322",
+        "kl": "transparent"
       }
     },
     {
@@ -609,7 +617,7 @@
         "hd": "#0d1226",
         "hdt": "#f8f4e9",
         "hdd": "#f8f4e9",
-        "hdi": "linear-gradient(105deg,#0b1022 0%,#1a2342 32%,#333d5f 52%,#1a2342 72%,#0b1022 100%)",
+        "hdi": "linear-gradient(105deg,rgba(13,18,38,0.62) 0%,rgba(20,27,52,0.62) 34%,rgba(13,18,38,0.62) 100%)",
         "tl": "#f3e8cf",
         "tli": "none",
         "tlt": "#0d1226",
@@ -627,8 +635,8 @@
         "p3": "transparent",
         "p4": "transparent",
         "p5": "transparent",
-        "pa": "100%",
-        "w1": "#10162b",
+        "pa": "88%",
+        "w1": "#2d3141",
         "wbg": "#080c1c",
         "run": "transparent,transparent",
         "wms": "var(--console-hdt),var(--console-hdt)",
@@ -644,8 +652,9 @@
         "tgf": "#7a6d4d",
         "ch": "#d9cba6",
         "mat": "glass",
-        "rib": "none",
-        "kt": "#f8f4e9"
+        "rib": "var(--silk-ink)",
+        "kt": "#f8f4e9",
+        "kl": "transparent"
       }
     },
     {
@@ -681,7 +690,7 @@
         "hd": "#cdc7bc",
         "hdt": "#15120e",
         "hdd": "#15120e",
-        "hdi": "linear-gradient(105deg,#c4bdb1 0%,#e6e1d8 32%,#d3cdc2 52%,#ece8e0 74%,#c4bdb1 100%)",
+        "hdi": "linear-gradient(105deg,rgba(205,199,188,0.62) 0%,rgba(217,212,203,0.62) 34%,rgba(205,199,188,0.62) 100%)",
         "tl": "#6b3611",
         "tli": "none",
         "tlt": "#fff0dc",
@@ -699,8 +708,8 @@
         "p3": "transparent",
         "p4": "transparent",
         "p5": "transparent",
-        "pa": "100%",
-        "w1": "#f0ede7",
+        "pa": "88%",
+        "w1": "#e7e4dc",
         "wbg": "#dcd8d0",
         "run": "transparent,transparent",
         "wms": "var(--console-hdt),var(--console-hdt)",
@@ -716,8 +725,9 @@
         "tgf": "#4a2509",
         "ch": "#a05a26",
         "mat": "glass",
-        "rib": "none",
-        "kt": "#15120e"
+        "rib": "var(--silk-limestone)",
+        "kt": "#15120e",
+        "kl": "transparent"
       }
     },
     {
@@ -753,7 +763,7 @@
         "hd": "#2b1d14",
         "hdt": "#fbf4ea",
         "hdd": "#fbf4ea",
-        "hdi": "linear-gradient(105deg,#22160f 0%,#3a281c 32%,#503b2b 52%,#3a281c 72%,#22160f 100%)",
+        "hdi": "linear-gradient(105deg,rgba(43,29,20,0.62) 0%,rgba(48,33,23,0.62) 34%,rgba(43,29,20,0.62) 100%)",
         "tl": "#dcb167",
         "tli": "none",
         "tlt": "#1c1005",
@@ -771,8 +781,8 @@
         "p3": "transparent",
         "p4": "transparent",
         "p5": "transparent",
-        "pa": "100%",
-        "w1": "#211711",
+        "pa": "88%",
+        "w1": "#3c3024",
         "wbg": "#140d09",
         "run": "transparent,transparent",
         "wms": "var(--console-hdt),var(--console-hdt)",
@@ -788,8 +798,9 @@
         "tgf": "#6b4a19",
         "ch": "#e0bd7e",
         "mat": "glass",
-        "rib": "none",
-        "kt": "#fbf4ea"
+        "rib": "var(--silk-espresso)",
+        "kt": "#fbf4ea",
+        "kl": "transparent"
       }
     },
     {
