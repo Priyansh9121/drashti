@@ -52,7 +52,8 @@ export function HoldButton({
         onKeyDown={(e) => {
           if (!PRESSED.has(e.key)) return;
           e.preventDefault();
-          press.hold(false, e.timeStamp);
+          // A key still down from before is not taken hold of again.
+          if (!e.repeat) press.hold(false, e.timeStamp);
         }}
         onKeyUp={(e) => {
           if (!PRESSED.has(e.key)) return;

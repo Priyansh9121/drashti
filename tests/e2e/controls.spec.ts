@@ -1,0 +1,198 @@
+import { expect, test, type Page } from '@playwright/test';
+import { launchApp, openLibrary, openSection, operatorPage, operatorReady, setUpScreen } from './helpers';
+import { openEditor, openToolPanel } from './tool-window';
+
+/*
+ * The small controls (alpha.31; the owner's recordings of 25 Dec 2026, "add all this"): a time of day typed straight in,
+ * turned by a quarter of an hour, by its arrow keys and by hand; what goes for good, held for; files over the Library,
+ * which says what they are and what letting go does; a slider that says its value while it is held. Placeholder names only.
+ */
+const LIVELY = { DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_MOTION_AT_START: 'lively' };
+
+const middle = async (page: Page, on: string) => {
+  const box = await page.locator(on).boundingBox();
+  if (!box) throw new Error(`${on} is not there`);
+  return { ...box, midX: box.x + box.width / 2, midY: box.y + box.height / 2 };
+};
+
+test('a time of day: typed as it is said, a quarter of an hour on, by the arrow keys and by hand', async () => {
+  const { app } = await launchApp(LIVELY);
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await openSection(win, 'timers');
+    await win.getByTestId('timers').getByRole('button', { name: 'Countdown to the start…' }).click();
+    const time = win.getByTestId('sabha-time');
+    const hours = time.getByRole('spinbutton', { name: 'Hours', exact: true });
+    const minutes = time.getByRole('spinbutton', { name: 'Minutes', exact: true });
+    const stands = (h: number, m: number) =>
+      expect
+        .poll(async () => [
+          await hours.getAttribute('aria-valuenow'),
+          await minutes.getAttribute('aria-valuenow'),
+        ])
+        .toEqual([String(h), String(m)]);
+
+    // Said as "half past seven in the evening", with the keyboard on the hours and nothing chosen first.
+    await hours.focus();
+    await win.keyboard.type('730p');
+    await stands(19, 30);
+    // The small clock goes with it: 19:30 is 225 degrees round for the hour hand, 180 for the minutes'.
+    await expect(time.locator('[data-hand="hour"]')).toHaveCSS('rotate', '225deg');
+    await expect(time.locator('[data-hand="minute"]')).toHaveCSS('rotate', '180deg');
+    await hours.focus();
+    await win.keyboard.type('645a');
+    await stands(6, 45);
+    // A quarter on takes the hour with it.
+    await time.getByRole('button', { name: /quarter of an hour later/iu }).click();
+    await stands(7, 0);
+    await minutes.focus();
+    await win.keyboard.press('ArrowUp');
+    await stands(7, 5);
+    // By hand: a row up is the next one.
+    const drum = await middle(win, '[data-testid="sabha-time"] [data-time-drum="hour"]');
+    await win.mouse.move(drum.midX, drum.midY);
+    await win.mouse.down();
+    await win.mouse.move(drum.midX, drum.midY - 36, { steps: 6 });
+    await win.mouse.up();
+    await stands(9, 5);
+  } finally {
+    await app.close();
+  }
+});
+
+test('what goes for good is held for: let go early it stays, held it goes; by key, twice', async () => {
+  const { app } = await launchApp(LIVELY);
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await setUpScreen(win, 'Placeholder Hall', 0);
+    await win.getByRole('button', { name: 'Screens', exact: true }).click();
+    const rows = win.getByTestId('screen-row');
+    const remove = rows.first().getByRole('button', { name: /^Remove/u });
+    const ask = win.getByTestId('screen-remove-confirm');
+    const key = ask.locator('[data-hold]');
+
+    // At rest nothing of the filling is there; its own key clips it as it comes.
+    await remove.click();
+    await expect(key).toHaveAccessibleName('Hold to remove');
+    await expect(key.locator('[data-hold-fill]')).toBeHidden();
+    const was = await key.boundingBox();
+    // Let go early: it asks for longer, keeps its size, and the screen stays.
+    await key.click({ delay: 200 });
+    await expect(key).toHaveAccessibleName('Keep holding');
+    expect(await key.boundingBox()).toEqual(was);
+    await expect(rows).toHaveCount(1);
+    await expect(key).toHaveAccessibleName('Hold to remove');
+
+    // One press of a key asks for the second; Tab away and back, and it is asked for afresh.
+    await key.focus();
+    await win.keyboard.press('Enter');
+    await expect(key).toHaveAccessibleName('Press again');
+    await expect(ask.getByRole('status')).toHaveText('Press it again to remove.');
+    await win.keyboard.press('Shift+Tab');
+    await expect(key).toHaveAccessibleName('Hold to remove');
+    await key.focus();
+    await win.keyboard.press('Space');
+    await expect(rows).toHaveCount(1);
+    await win.keyboard.press('Space');
+    await expect(ask).toHaveCount(0);
+    await expect(rows).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});
+
+test('held by the mouse until it is full, it is done', async () => {
+  const { app } = await launchApp(LIVELY);
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await setUpScreen(win, 'Placeholder Hall', 0);
+    await win.getByRole('button', { name: 'Screens', exact: true }).click();
+    const rows = win.getByTestId('screen-row');
+    await rows
+      .first()
+      .getByRole('button', { name: /^Remove/u })
+      .click();
+    const key = win.getByTestId('screen-remove-confirm').locator('[data-hold]');
+    const at = await middle(win, '[data-testid="screen-remove-confirm"] [data-hold]');
+    await win.mouse.move(at.midX, at.midY);
+    await win.mouse.down();
+    // It fills inside the key alone, and is gone when it is full, the button still down.
+    await expect(key).toHaveAttribute('data-hold', 'held');
+    const fill = await key.locator('[data-hold-fill]').boundingBox();
+    expect(fill && fill.x >= at.x && fill.x + fill.width <= at.x + at.width).toBe(true);
+    await expect(rows).toHaveCount(0);
+    await win.mouse.up();
+  } finally {
+    await app.close();
+  }
+});
+
+test('files over the Library: their kinds, the side they come from, and what letting go does; nothing left as they go', async () => {
+  const { app } = await launchApp(LIVELY);
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const sheet = await openLibrary(win);
+    const at = await sheet.boundingBox();
+    if (!at) throw new Error('the Library is not there');
+    const files = await win.evaluateHandle(() => {
+      const dt = new DataTransfer();
+      dt.items.add(new File(['x'], 'placeholder.pdf', { type: 'application/pdf' }));
+      dt.items.add(new File(['x'], 'placeholder.jpg', { type: 'image/jpeg' }));
+      dt.items.add(new File(['x'], 'placeholder.mp4', { type: 'video/mp4' }));
+      return dt;
+    });
+    const over = { dataTransfer: files, clientX: at.x + 4, clientY: at.y + at.height / 2 };
+    await sheet.dispatchEvent('dragenter', over);
+    await sheet.dispatchEvent('dragover', over);
+    const cover = win.getByTestId('drop-overlay');
+    await expect(cover).toBeVisible();
+    await expect(cover).toContainText('Let go to add all 3 to the library');
+    await expect(cover.locator('[data-drop-light]')).toHaveAttribute('data-drop-light', 'left');
+    const kinds = () =>
+      cover
+        .locator('[data-sheet]')
+        .evaluateAll((sheets) => sheets.map((s) => s.getAttribute('data-sheet')).sort());
+    expect(await kinds()).toEqual(['PDF', 'Picture', 'Video']);
+    // Nothing under it has moved.
+    expect(await sheet.boundingBox()).toEqual(at);
+    await sheet.dispatchEvent('dragleave', { dataTransfer: files });
+    await expect(cover).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a slider held says its value over its knob, and a place with a name draws the hand', async () => {
+  const { app } = await launchApp(LIVELY);
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const panel = await openToolPanel(win, 'messages');
+    const made = await openEditor(app, panel.getByRole('button', { name: 'New message' }), 'messages');
+    const slider = made.getByLabel('See-through');
+    await slider.scrollIntoViewIfNeeded();
+    const rail = await slider.boundingBox();
+    if (!rail) throw new Error('the slider is not there');
+    // The knob's middle goes from 7 px in to 7 px before the end (ui/level.css).
+    const x = (percent: number) => rail.x + 7 + ((rail.width - 14) * percent) / 100;
+    const y = rail.y + rail.height / 2;
+    await made.mouse.move(x(30), y);
+    await made.mouse.down();
+    await made.mouse.move(x(50.9), y, { steps: 4 });
+    const says = made.locator('[data-slider-says] b');
+    await expect(says).toHaveAttribute('data-value', '50%');
+    await expect(says).toHaveAttribute('data-stop', 'Half');
+    await expect(slider).toHaveValue('50');
+    await made.mouse.up();
+    await expect(says).toHaveCount(0);
+    // The arrow keys go to every value.
+    await slider.press('ArrowRight');
+    await expect(slider).toHaveValue('51');
+  } finally {
+    await app.close();
+  }
+});

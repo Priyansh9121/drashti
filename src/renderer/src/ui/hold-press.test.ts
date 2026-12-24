@@ -25,9 +25,18 @@ it('held until it is full, it is done, once', () => {
   key.letGo(false, Date.now());
   key.hold(true, Date.now());
   key.press();
-  vi.advanceTimersByTime(10_000);
+  vi.advanceTimersByTime(1799);
   expect(did).toBe(1);
   expect(said).toEqual(['held', 'done']);
+});
+
+it('what it was for did not go, and the key is still there: it is as it was, to be held again', () => {
+  key.hold(true, Date.now());
+  vi.advanceTimersByTime(900 + 1800);
+  expect([did, said.at(-1)]).toEqual([1, 'rest']);
+  key.hold(true, Date.now());
+  vi.advanceTimersByTime(900);
+  expect(did).toBe(2);
 });
 
 it('let go early, nothing is done; it says so, and is as it was', () => {

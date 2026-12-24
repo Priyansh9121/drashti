@@ -6,7 +6,10 @@ import { CONSOLE_MOTION30 } from '../motion/console-motion30';
  */
 export type HoldState = 'rest' | 'held' | 'keep' | 'more' | 'again' | 'done';
 
-/** How long the word for a press that was too short stands, and how long the second press is waited for. */
+/**
+ * How long the word for a press that was too short stands, and a key that has done its work, should it still be there (what
+ * it was for did not go); and how long the second press is waited for.
+ */
 const MORE_MS = 1800;
 const AGAIN_MS = 5000;
 
@@ -33,7 +36,7 @@ export class HoldPress {
   }
   private readonly rest = () => this.to('rest');
   private readonly finish = () => {
-    this.to('done');
+    this.to('done', MORE_MS, this.rest);
     this.did();
   };
   private get down(): boolean {
