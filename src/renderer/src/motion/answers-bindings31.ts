@@ -84,7 +84,8 @@ export function installAnswers31(doc: Document): () => void {
       if (wrong) {
         // In sight first, or its red edge is drawn where the field stood (ui/refusal31.ts).
         if (wrong.closest('[data-dialog-body]')) wrong.scrollIntoView({ block: 'nearest' });
-        shake31(wrong);
+        // A code's field is unseen over its boxes: they are what shakes (ui/CodeBoxes31.tsx).
+        shake31(wrong.closest<HTMLElement>('[data-code31]') ?? wrong);
       } else if (!dialog || !shake31(dialog)) shake31(said ?? place);
     };
     const watched = new MutationObserver((records) => {
