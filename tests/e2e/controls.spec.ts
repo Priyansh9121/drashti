@@ -102,6 +102,8 @@ test('what goes for good is held for: let go early it stays, held it goes; by ke
     await remove.click();
     await expect(key).toHaveAccessibleName('Hold to remove');
     await expect(key.locator('[data-hold-fill]')).toBeHidden();
+    // Its size once the dialog stands: until then it grows out of the button pressed.
+    await settled(win);
     const was = await key.boundingBox();
     // Once the window answers the hand (not for 0.8 s after the show changed), its bin keeps shut all the same.
     await watchKey(key);

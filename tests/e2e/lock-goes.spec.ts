@@ -142,8 +142,8 @@ test('a token taken: the card says so, its boxes are a tick, and nothing is aske
 // ---- the operator window's first show, as a token is taken (lock-goes.ts, onceTheLightIsUp) ----
 
 /** As lock-goes.ts has it: from the yes until the light is up. */
-const LIGHT_COMES_MS = 1200;
-/** And from a press there: a second one, right after it, never lands in the operator window. */
+const LIGHT_COMES_MS = 750;
+/** And from a press there, so that a second one right after it still lands there; the light's own time ends it sooner. */
 const SECOND_PRESS_MS = 400;
 
 interface Shows {
@@ -189,16 +189,25 @@ async function shown(app: ElectronApplication, lock: Page, userData: string) {
   return { yes: Date.parse(yes?.split(' ')[0] ?? ''), ready, atOnce, came };
 }
 
-/** Let in with a token typed now. */
-async function byToken(o: Parameters<typeof watchShow>[1]) {
-  const { app, access: list, userData } = await launchApp({}, undefined, { as: 'locked' });
+/** Let in with a token typed now; `hangs`: the lock's page answers nothing more once it says so. */
+async function byToken(
+  o: Parameters<typeof watchShow>[1] & { env?: Record<string, string>; hangs?: boolean },
+) {
+  const { app, access: list, userData } = await launchApp(o.env ?? {}, undefined, { as: 'locked' });
   try {
     const lock = await lockPage(app);
     await lock.getByTestId('access-have-token').click();
     await lock.getByTestId('access-gmail').fill(PLACEHOLDER_PERSON);
     await lock.getByTestId('access-token').fill(approvedToken(list, PLACEHOLDER_PERSON));
     await watchShow(app, o);
-    await lock.getByTestId('access-redeem').click();
+    if (o.hangs)
+      await lock.getByTestId('access-world').evaluate((earth) => {
+        new MutationObserver(() => {
+          const until = performance.now() + 10_000;
+          while (earth.dataset['mood'] === 'right' && performance.now() < until);
+        }).observe(earth, { attributeFilter: ['data-mood'] });
+      });
+    await lock.getByTestId('access-redeem').click({ noWaitAfter: true });
     return await shown(app, lock, userData);
   } finally {
     await app.close();
@@ -223,6 +232,17 @@ for (const press of ['key', 'mouse'] as const)
 
 test('a token taken where nothing is to move: the operator window comes the moment it is ready', async () => {
   expect((await byToken({ reduced: true })).atOnce).toBe(true);
+});
+
+for (const slow of ['light', 'minimal'])
+  test(`a token taken on a slow computer (${slow}): no light is waited for, the operator window comes the moment it is ready`, async () => {
+    const { atOnce } = await byToken({ reduced: false, env: { DRASHTI_TEST_PERFORMANCE: slow } });
+    expect(atOnce).toBe(true);
+  });
+
+test('a token taken, and the lock’s page hangs at the yes: the operator window comes in its time all the same', async () => {
+  const { yes, ready, came } = await byToken({ reduced: false, hangs: true });
+  expect(came - Math.max(ready, yes + LIGHT_COMES_MS)).toBeLessThan(500);
 });
 
 test('an ordinary start is not kept waiting, though the lock window stood while its list did not answer', async () => {

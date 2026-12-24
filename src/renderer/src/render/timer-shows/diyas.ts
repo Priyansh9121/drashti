@@ -422,9 +422,8 @@ export const diyas: DrawShow = (ctx, f) => {
   const shift = p.top - placeOf(f).top;
 
   // The ground in the light of the steps that are lit, and in that of the next as its lamps come.
-  let level = 0;
-  if (all) level = LIGHTS.length;
-  else {
+  let level: number = LIGHTS.length;
+  if (!all) {
     const on = Array<number>(LIGHTS.length).fill(0);
     const there = Array<number>(LIGHTS.length).fill(0);
     lamps.forEach(({ step }, i) => {

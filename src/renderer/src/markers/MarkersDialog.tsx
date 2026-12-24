@@ -1,15 +1,13 @@
 import { useWorkProps30 } from '../operator/operator-work30';
 import { useEffect, useRef, useState } from 'react';
-import { create } from 'zustand';
 import { formatDuration } from '../../../shared/format';
 import type { MediaMarkers, PlaybackMarker } from '../../../shared/markers';
 import { markerTime, parseMarkerTime } from '../../../shared/markers';
 import { mediaUrl } from '../../../shared/media';
-import type { MediaSummary, PlaylistItemInfo } from '../../../shared/playlists';
-import { type RowTrimView, type TrimMediaKind, trimmedTitle } from '../../../shared/trim';
+import type { MediaSummary } from '../../../shared/playlists';
+import { type RowTrimView, trimmedTitle } from '../../../shared/trim';
 import { useEngine } from '../engine/engine-store';
 import { pulsePressed31 } from '../motion/pulse31';
-import { useNotice } from '../operator/actions';
 import { useTrimPreparing } from '../playlists/PreparingMark';
 import { exportMedia } from '../library/export-file';
 import { rememberAudioTrim } from './audio-trim-undo';
@@ -22,8 +20,7 @@ import { Bookmark, Download, Play, X } from '../ui/icons';
 import { plural } from '../ui/text';
 import { Checkbox } from '../ui/Toggle';
 import { showSave, stopSave, useSaves } from './save-store';
-import { SkipButtons } from './SkipButtons';
-import { type SkipsShown, skipsOf } from './skips';
+import { closeMarkers } from './markers-dialog';
 import { Timeline } from './Timeline';
 import { MoreAbout } from '../ui/MoreAbout';
 import { WaitWords } from '../ui/Waiting';
@@ -45,62 +42,19 @@ import { WaitWords } from '../ui/Waiting';
  * and Pro Mode's Save as MP4 export.
  */
 
-export const useMarkersDialog = create<{ media: MediaSummary | null; trim: RowTrimView | null }>(() => ({
-  media: null,
-  trim: null,
-}));
-
-export function openMarkers(media: MediaSummary): void {
-  useMarkersDialog.setState({ media, trim: null });
-}
-
-export async function openPlaylistTrim(itemId: string, kind?: TrimMediaKind): Promise<void> {
-  const trim = await window.drashti.media.rowTrim(itemId);
-  if (!trim) {
-    useNotice.setState({
-      text:
-        kind === 'audio'
-          ? 'The original audio is unavailable. Add it to the playlist again.'
-          : 'The original video is unavailable. Add the original video to the playlist again.',
-    });
-    return;
-  }
-  useMarkersDialog.setState({
-    trim,
-    media: {
-      id: trim.sourceId,
-      name: trim.sourceName,
-      kind: trim.kind,
-      missing: false,
-      unplayable: null,
-      format: null,
-      convertedTo: null,
-    },
-  });
-}
-
-/** A playlist's media item as this dialog takes it (Session 26e: it opens from a card and the slide grid too). */
-export const markersMedia = (item: Extract<PlaylistItemInfo, { kind: 'media' }>): MediaSummary => ({
-  id: item.mediaId,
-  name: item.label,
-  kind: item.media,
-  missing: item.missing,
-  unplayable: item.unplayable,
-  format: null,
-  convertedTo: null,
-});
-
-const close = () => {
-  useMarkersDialog.setState({ media: null, trim: null });
-};
-
 /** `copies`: whether it offers Save as MP4… (a copy of the part): Pro Mode's, never Simple Mode's (Session 56). */
-export function MarkersDialog({ copies = true }: { copies?: boolean } = {}) {
-  const media = useMarkersDialog((s) => s.media);
-  const trim = useMarkersDialog((s) => s.trim);
+export function MarkersDialog({
+  media,
+  trim,
+  copies,
+}: {
+  media: MediaSummary;
+  trim: RowTrimView | null;
+  copies: boolean;
+}) {
   const [loaded, setLoaded] = useState<{ id: string; markers: MediaMarkers } | null>(null);
   useEffect(() => {
-    if (!media || trim) return;
+    if (trim) return;
     let live = true;
     void window.drashti.media.markers(media.id).then((markers) => {
       if (live) setLoaded({ id: media.id, markers });
@@ -109,7 +63,6 @@ export function MarkersDialog({ copies = true }: { copies?: boolean } = {}) {
       live = false;
     };
   }, [media, trim]);
-  if (!media) return null;
   if (trim)
     return <MarkersForm key={trim.itemId} media={media} start={trim.markers} copies={false} trim={trim} />;
   if (loaded?.id !== media.id) return null;
@@ -247,7 +200,7 @@ function MarkersForm({
   const requestClose = () => {
     if (submitting) return;
     if (lostParts.length > 0) setAsking(true);
-    else close();
+    else closeMarkers();
   };
   // Its Save cuts the row's video (alpha.22, the owner's "give proper option of save trimmed video"): a start or end
   // moved from the row's own, and not the whole video (that is Reset, or the markers alone).
@@ -280,7 +233,7 @@ function MarkersForm({
         if (trim?.kind === 'audio' && 'undoId' in result && typeof result.undoId === 'string') {
           rememberAudioTrim(media.name, trim.itemId, result.undoId);
         }
-        close();
+        closeMarkers();
       } else setProblem(result.message);
     } finally {
       setSubmitting(false);
@@ -291,7 +244,7 @@ function MarkersForm({
     setSubmitting(true);
     try {
       const result = await window.drashti.media.resetRowTrim(trim.itemId, trim.mediaId);
-      if (result.ok) close();
+      if (result.ok) closeMarkers();
       else setProblem(result.message);
     } finally {
       setSubmitting(false);
@@ -655,71 +608,10 @@ function MarkersForm({
           }}
           onThrowAway={() => {
             setAsking(false);
-            close();
+            closeMarkers();
           }}
         />
       )}
     </Dialog>
-  );
-}
-
-/**
- * Under the live picture: the background video's and a single sound's Back 15 s and Forward 15 s
- * (Session 50; an audio playlist's track has them beside its Play and Pause, in the Music panel), and jumps
- * to the markers of the background video or the sound playing. One row each, as long as it plays.
- */
-export function MarkerJumps() {
-  const bg = useEngine((s) => {
-    const b = s.state?.layers.background;
-    return b?.kind === 'media' ? (b.marks ?? null) : null;
-  });
-  const audio = useEngine((s) => s.state?.layers.audio?.marks ?? null);
-  const bgSkips = useEngine((s) => skipsOf(s.state, 'background'));
-  const soundSkips = useEngine((s) => skipsOf(s.state, 'sound'));
-  const bgRow = bg !== null || bgSkips !== null;
-  const soundRow = audio !== null || soundSkips !== null;
-  if (!bgRow && !soundRow) return null;
-  const jump = (layer: 'background' | 'audio', markerId: string) => {
-    void window.drashti.engine.dispatch({ type: 'jumpToMarker', layer, markerId }).then((r) => {
-      if (!r.ok) useNotice.setState({ text: r.message });
-    });
-  };
-  const row = (layer: 'background' | 'audio', skips: SkipsShown, marks: PlaybackMarker[] | null) => (
-    <div
-      className="flex flex-wrap items-center gap-1.5"
-      role="group"
-      aria-label={layer === 'audio' ? 'The sound playing' : 'The background video'}
-      data-testid={layer === 'audio' ? 'playing-sound' : 'playing-background'}
-    >
-      <span className="text-xs text-muted">{layer === 'audio' ? 'Sound' : 'Background'}:</span>
-      {skips && <SkipButtons layer={layer} shown={skips} />}
-      {marks && (
-        <div
-          className="flex flex-wrap items-center gap-1.5"
-          role="group"
-          aria-label={`Jump the ${layer === 'audio' ? 'sound' : 'background'} to a marker`}
-        >
-          {marks.map((m) => (
-            <Button
-              key={m.id}
-              size="sm"
-              icon={Bookmark}
-              // A show control (alpha.24, QA24-UIMOTION-SKIP): the hall's video or sound jumps at once.
-              instant
-              data-testid="marker-jump"
-              onClick={() => jump(layer, m.id)}
-            >
-              {m.name}
-            </Button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-  return (
-    <div className="space-y-1.5 px-3 pt-2" data-testid="marker-jumps">
-      {bgRow && row('background', bgSkips, bg)}
-      {soundRow && row('audio', soundSkips, audio)}
-    </div>
   );
 }

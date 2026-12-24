@@ -4,6 +4,7 @@ import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expectNoSeriousA11yIssues } from './a11y';
+import { answersLate } from './a31-cards';
 import type { PageGlobals } from './helpers';
 import { chooseMenuItem, importAndGetIds, launchApp, operatorPage, operatorReady } from './helpers';
 import { makeTestImage, makeTestVideo } from './test-media';
@@ -144,4 +145,25 @@ test('Ready? checks before the sabha: green or amber lines with what to do, a fi
   await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
   await expectFits(win, 'Ready? at 1280 × 720');
   await app.close();
+});
+
+test('Check again keeps the keyboard while it checks, and a second press then does nothing', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await checkReady(app, win);
+    const again = win.getByTestId('ready-dialog').getByTestId('ready-again');
+    await answersLate(app, 'ready:check', 600);
+    await again.focus();
+    await win.keyboard.press('Enter');
+    await expect(again).toHaveText('Checking…');
+    await expect(again).toBeDisabled();
+    await expect(again, 'while it checks').toBeFocused();
+    await win.keyboard.press('Enter');
+    await expect(again).toHaveText('Check again');
+    await expect(again, 'and once it has').toBeFocused();
+  } finally {
+    await app.close();
+  }
 });

@@ -5,22 +5,23 @@ Each version, newest first. A version's section is what Help › Check for Updat
 ## Unreleased
 
 - Untried on show hardware (an older Intel Mac, a Windows PC, a projector): test before going live.
-- Update the computers of one hall together, before a sabha, never during one. Phones and web pages left open load themselves again, but not a tab in a private window.
-- A new look with 74 colours: 11 Day and night (glass over still silk), 8 Made for a purpose (each says what it is for: daylight, a dark hall, a festival, children, a long day, a pale screen, eyes that see red and green alike, or its beauty), 6 Ultra Pro Max (five with plain black or white behind every word), 13 Extreme master, 17 Master, 17 Shiny and 2 Simple. A colour from alpha.30 opens as the nearest new one. Colours of your own are kept.
-- In all but the Simple ones, buttons, switches and levels have colours of their own, and a light passes over the top bar. It rests during a show and for five minutes after. To stop it, turn Moving off in View › Appearance….
-- 3D buttons and tabs that go down when pressed, and levels and switches like drops of glass, in your own colours too. Pro and Simple is one switch.
-- Slide changes open as a gallery: point at one to see it move. The hall plays them too, but for reduced motion or a slow computer: there they are a Fade. New: Liquid, Fluted glass, Ink in water, Lens, Silk curtain, Dawn, Curved reveal, and two not for a murti or a saint's photo: Whirlwind, which breaks the slide in pieces, and Through the universes, which flies it into space.
-- Twenty-nine animated timers for the audience, six for children: Mandir rises builds Swaminarayan Akshardham, Robbinsville, New Jersey, stone by stone; others fly to the sunrise, grow a rangoli, light a thousand diyas or go through universes. In Timers, How it looks for the audience…, point at one to see it play. Dots is new too.
-- Today has a larger greeting, and Continue a picture from edge to edge. In lists, a slide of words shows its first line.
-- Several notices lie as a stack: press the count to answer each.
-- Bigger movements, only while nothing is live: what you delete goes as gold dust and Undo gathers it back, what you add flies to its playlist, Pro and Simple turn like a cube, and an import ends in confetti. They need Motion on Bold in View › Appearance…. Next, Back, Oops, Black-out and Clear all stay in their place.
-- Quicker to open and work in, most of all with a long playlist on a slow computer.
-- Simple Mode: the right column no longer shakes, and Picture in Picture is in the top bar, on from the start.
+- Update the computers of one hall together, before a sabha, never during one. Phones and web pages left open load themselves again, but not a tab in a private window. A phone paired as Remote or Stage on the secure address may need to scan a new code once.
+- A new look with 74 colours: 11 Day and night, of glass over still silk; 8 Made for a purpose, each saying what it is for; 6 Ultra Pro Max; 13 Extreme master; 17 Master; 17 Shiny; 2 Simple. One switch at the top goes through four of them, from sunrise to night. A colour from alpha.30 opens as the nearest new one. Colours of your own are kept.
+- 3D buttons and tabs that go down when pressed, levels and switches like drops of glass, and a light over the top bar that rests during a show. To stop it, turn Moving off in View › Appearance….
+- The page for the access code has a moving Earth behind it.
+- Slide changes open as a gallery: point at one to see it move. The hall plays them too, but for reduced motion or a slow computer: there they are a Fade. New: Liquid, Fluted glass, Ink in water, Lens, Silk curtain, Dawn, Curved reveal, and two not for a murti or a saint’s photo: Whirlwind and Through the universes.
+- Twenty-nine animated timers, full screen or in a corner, among them Mandir rises (Swaminarayan Akshardham, Robbinsville, stone by stone), Flight to sunrise, Journey through universes, Rangoli, Thousand diyas, Mercury and Crystal, and six for children. Dots is new too. The last ten seconds are one large number, and each has an end of its own. In Timers, How it looks for the audience…, point at a picture to see it play. On a slow computer they move less or stand still.
+- New lower thirds of metal, glass, light, silk, paper and water. Make a background… paints 22 kinds of picture for a slide or a wallpaper.
+- Bigger movements, only while nothing is live: what you delete goes as gold dust, and Undo gathers it back. They need Motion on Bold in View › Appearance…. Next, Back, Oops, Black-out and Clear all stay in their place.
+- Quicker to open and work in, most of all with a long playlist on a slow computer; joining videos is far quicker.
+- Simple Mode: the right column no longer shakes, and Picture in Picture is in the top bar.
 - Pro Mode: with no tool open, what is on the screens is listed under LIVE, and Up next says which slide comes.
-- Safer in a sabha: on a Mac, Command+H no longer hides the hall's picture. Next goes on rightly when another helper takes away the live slide or row. A recording, a video and every countdown stay right when the computer's clock is set. A bad Wi-Fi no longer costs a phone or a screen computer its pairing, and a phone's camera comes back by itself. A damaged library is never backed up over good copies, and a damaged backup is never restored without a warning. If a restored library will not open, the one from before comes back.
-- The list no longer moves under your hand, and a slide's menu and a drag take the right slide. Oops brings back a short video too. A lower third deleted with a double click comes back with Undo.
+- Save in the slide and PDF editors keeps the window open; Save and close closes it. Quitting asks first about slides and lower thirds you have not saved.
+- Oops takes back music started by mistake, and a short video too. A lower third deleted with a double click comes back with Undo.
+- Several notices lie as a stack: press the count to answer each.
+- Safer in a sabha: on a Mac, Command+H no longer hides the hall’s picture. Next goes on rightly when another helper takes away the live slide, and after a crash. Recordings, videos and countdowns stay right when the computer’s clock is set. A bad Wi-Fi no longer costs a phone or a screen computer its pairing. A damaged library is never backed up over good copies.
 - During a big import, the window answers and your edits are kept. When something cannot be saved, or a file cannot come in, Drashti says why.
-- Mended: a first press while the window opens is no longer lost; the keyboard's ring can be seen on Next; a photo made larger, brighter or paler in Drashti no longer loses that as the next slide fades in; a Fade between photos stays smooth without a graphics chip.
+- Mended: a first press while the window opens is no longer lost; a photo made larger, brighter or paler keeps that as the next slide fades in; a long text without an empty line comes in whole.
 - Still open: rare quit crashes seen on test computers, an occasional slow Next, and sound and picture timing. Some older graphics lower thirds can pause briefly the first time: open all hall screens and take each once before a show.
 
 ## 1.0.0-alpha.30 (21 Dec 2026)

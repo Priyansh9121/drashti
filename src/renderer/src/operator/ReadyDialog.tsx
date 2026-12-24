@@ -111,9 +111,12 @@ export function ReadyDialog() {
           <Button
             // The thing to do once what is named has been put right.
             variant={amber > 0 ? 'primary' : 'secondary'}
-            onClick={() => void checkReady()}
+            // Only said to be off while it checks: disabled, it lost the keyboard.
+            aria-disabled={busy || undefined}
+            onClick={() => {
+              if (!busy) void checkReady();
+            }}
             waits={busy}
-            disabled={busy}
             data-testid="ready-again"
           >
             {busy ? 'Checking…' : 'Check again'}

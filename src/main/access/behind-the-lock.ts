@@ -71,7 +71,7 @@ export async function prepareTheLock(o: {
   fromOperator: (event: IpcMainInvokeEvent) => boolean;
   /** The operator window, once Drashti has opened: it shows the stop and the countdown. */
   operatorWindow: () => BrowserWindow | null;
-  /** Nothing is to move: by Drashti's own choice, or this computer's. */
+  /** No light is to come: nothing is to move, by Drashti's own choice or this computer's, or it is slow. */
   still: () => boolean;
   /** Drashti opens (index.ts's start). */
   open: () => void;

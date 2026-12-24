@@ -19,8 +19,6 @@ import { Toggle } from '../ui/Toggle';
 import { useKeymapNow, useSingleKeys } from './single-keys-store';
 import { useKeysSheet } from './keys-sheet-store';
 
-export { showKeysSheet, useKeysSheet } from './keys-sheet-store';
-
 /*
  * The keys sheet (Session 25): Help > Keyboard Shortcuts…, or ? when no field has the focus. Built from KEYMAP and
  * grouped by what the operator is doing (KEY_GROUPS), each key as this computer writes it, so it never drifts from the
@@ -44,7 +42,7 @@ const close = () => {
   useKeysSheet.setState({ open: false });
 };
 
-export function KeysSheet({ platform, simple = false }: { platform: string; simple?: boolean }) {
+export function KeysSheet({ platform, simple }: { platform: string; simple: boolean }) {
   const open = useKeysSheet((s) => s.open);
   const singleOn = useSingleKeys((s) => s.on !== false);
   const keymap = useKeymapNow(simple ? SIMPLE_KEYMAP : KEYMAP);
