@@ -18,7 +18,7 @@ const GOES = named(
 );
 const ROUND = named('rotate-cw', 'rotate-ccw', 'refresh-cw');
 /** A fold's and a menu's stand as what they open does; the Sabha flow's Back and Next are pressed over and over. */
-const STILL = '[data-show-control], [data-arrow-still31], [aria-haspopup]';
+const STILL = '[data-show-control], [data-arrow-still31], [aria-haspopup], :disabled';
 
 const arrowOf = (button: Element, kinds: string): SVGElement | null => {
   const arrow = button.closest(STILL) ? null : button.querySelector<SVGElement>(kinds);

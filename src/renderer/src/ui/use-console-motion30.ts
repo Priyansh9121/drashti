@@ -65,7 +65,7 @@ function handOn(target: EventTarget | null): void {
   }
   if (hand && !['yes', 'down'].includes(hand.getAttribute('data-hand31') ?? '') && mayStart(hand)) {
     hand.setAttribute('data-hand31', 'yes');
-    arrowLeads(hand);
+    if (active) arrowLeads(hand);
   }
 }
 /**
