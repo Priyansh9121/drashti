@@ -829,7 +829,7 @@ export const circle: DrawShow = (ctx, f) => {
   ctx.fillRect(0, 0, w, h);
   // The sky is as wide as its light: it has no edge, and the disc stands free in it.
   softEdges(ctx, w, h, [Math.min(0.26, (0.46 * h) / w), Math.min(0.2, (0.3 * w) / h), 1 - foot / h]);
-  if (light > 0 && past !== null) away(ctx, s, past, foot, light);
+  if (f.message && past !== null) away(ctx, s, past, foot, light);
   ctx.globalCompositeOperation = 'screen';
   // They go with the night, and the last of them as the sun comes up.
   stars(ctx, s, 1 - (1 - 0.6 * gone) * (1 - unit(3 * up)));
