@@ -65,6 +65,8 @@ const runsOn = (page: Page, root: string): Promise<{ runs: Run[]; width: number 
         if (s.overflowY !== 'visible' && (r.top < b.top - 1 || r.bottom > b.bottom + 1)) cut = true;
         // Its words fade at such a scroller's ends alone.
         if (s.maskImage.includes('gradient') && (r.top < b.top + 40 || r.bottom > b.bottom - 40)) cut = true;
+        // A panel that stands on the window itself is cut by none of what it is written in.
+        if (s.position === 'fixed') break;
       }
       if (cut) continue;
       const s = getComputedStyle(el);
