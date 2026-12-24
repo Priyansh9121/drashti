@@ -88,6 +88,17 @@ function stroke(h: number, logo: boolean) {
   return { points, length };
 }
 
+/** The lotus as a picture for the plain card, in the light's own colour. */
+function lotus(light: string): string {
+  const { points } = stroke(60, false);
+  const at = points.slice(0, (points.length / 4 - STEM) * 4);
+  const path = at
+    .map((v, i) => (i % 4 === 0 ? (v + 70).toFixed(1) : i % 4 === 1 ? (62 - v).toFixed(1) : ''))
+    .join(' ');
+  const drawn = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 124"><path d="M${path}" fill="none" stroke="${light}" stroke-width="2.4" stroke-linejoin="round"/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(drawn)}")`;
+}
+
 function moment(f: FilmFrame) {
   const { ms, phase } = f;
   if (phase === 'rest') return { from: 0, to: 1.02, head: 0, clear: 1, warm: 0.14 };
@@ -183,6 +194,9 @@ vec4 film(vec2 p) {
   // Dimmer the longer ago it was written.
   float age = mix(0.55, 1.0, exp(-max(written - s, 0.0) / 420.0));
   light = max(light, glow(off / 0.86, 0.25 + 0.75 * hot) * mix(0.62, age, hot));
+  // Written on a bright picture, it is held by a breath of shade.
+  float held = min(best, off);
+  c = over(c, vec4(uGround * 0.3, 1.0) * 0.42 * exp(-held * held / 130.0) * (1.0 - 0.8 * there));
   vec3 lit = uLight * light * mix(0.72, 1.35, hot) + vec3(1.0) * light * light * 0.22 * hot;
   c = over(c, vec4(lit, clamp(max(lit.r, lit.g), 0.0, 1.0)));
 
@@ -233,9 +247,9 @@ export const lightDrawing: Film = {
     const t = easeIn(part(ms, 40 + line * 30, 430 + line * 30), 1.6);
     return { opacity: 1 - smooth(part(t, 0.6, 1)), from: t };
   },
-  card: ({ ground, light }) => ({
+  card: ({ ground, light }, logo) => ({
     borderRadius: 'calc(var(--film) * 14)',
-    background: `radial-gradient(circle at calc(var(--film) * 72) 50%, color-mix(in srgb, ${light} 12%, ${ground}), ${ground} calc(var(--film) * 220))`,
+    background: `${logo ? '' : `${lotus(light)} calc(var(--film) * ${String(LEAD / 2 - 68)}) 50% / calc(var(--film) * 140) no-repeat, `}radial-gradient(circle at calc(var(--film) * 72) 50%, color-mix(in srgb, ${light} 12%, ${ground}), ${ground} calc(var(--film) * 220))`,
     boxShadow: `inset 0 0 0 max(1px, calc(var(--film) * 1.4)) ${light}, 0 calc(var(--film) * 12) calc(var(--film) * 28) rgba(0, 0, 0, 0.42)`,
   }),
   make: shaderFilm(

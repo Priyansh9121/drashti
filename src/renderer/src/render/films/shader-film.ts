@@ -18,7 +18,7 @@ void main() {
 /** What every drawing made of one shader starts with. Light is linear until the last line. */
 const HEAD = `#version 300 es
 precision highp float;
-uniform vec2 uHalf, uAt, uPage;
+uniform vec2 uHalf, uAt, uPage, uRoom;
 uniform float uPixels, uOpacity, uSaid;
 uniform vec3 uGround, uInk, uLight;
 uniform vec2 uRead;
@@ -45,13 +45,16 @@ float engraved() { return step(dot(uInk, vec3(0.2126, 0.7152, 0.0722)), 0.18); }
 vec4 over(vec4 a, vec4 b) { return b + a * (1.0 - b.a); }
 vec4 film(vec2 p);
 void main() {
-  vec4 c = film(gl_FragCoord.xy / uPixels - uAt);
+  vec2 at = gl_FragCoord.xy / uPixels;
+  // Whatever flies or shines past the room it is drawn in fades out there: never a cut edge.
+  vec2 rim = min(at, uRoom - at);
+  vec4 c = film(at - uAt) * smoothstep(0.0, 30.0, min(rim.x, rim.y));
   // Light brings cover with it: a mixer that keys it never sees more colour than opacity.
   float a = clamp(max(c.a, max(c.r, max(c.g, c.b))), 0.0, 1.0);
   vec3 light = clamp(c.rgb / max(a, 0.0005), 0.0, 1.0);
   vec3 seen = mix(light * 12.92, 1.055 * pow(light, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, light));
   // Round the words the plate keeps to the side of this brightness that leaves them 7 to 1, over any picture behind it.
-  float near = a > 0.0 ? smoothstep(34.0, 2.0, box(gl_FragCoord.xy / uPixels - uAt - uBlock.xy, uBlock.zw, 12.0)) * uRead.y : 0.0;
+  float near = a > 0.0 ? smoothstep(34.0, 2.0, box(at - uAt - uBlock.xy, uBlock.zw, 12.0)) * uRead.y : 0.0;
   if (near > 0.0) {
     float solid = min(a / max(uOpacity, 0.001), 1.0);
     float now = pow(dot(pow(clamp(seen, 0.0, 1.0), vec3(2.2)), vec3(0.2126, 0.7152, 0.0722)), 1.0 / 2.2);
@@ -112,21 +115,23 @@ export function shaderFilm(
       else if (value.length === 3) gl.uniform3fv(at, value);
       else gl.uniform4fv(at, value);
     };
-    gl.useProgram(program);
-    gl.uniform1i(gl.getUniformLocation(program, 'uNoise'), 0);
-    gl.uniform1i(gl.getUniformLocation(program, 'uWords'), 1);
     return {
       paint(frame, place) {
         const { box, colours, phase, ms, inMs } = frame;
         const there =
           phase === 'rest' ? 1 : phase === 'in' ? smooth(part(ms / inMs, 0.6, 1)) : 1 - part(ms, 0, 200);
         gl.useProgram(program);
+        if (places.size === 0) {
+          gl.uniform1i(gl.getUniformLocation(program, 'uNoise'), 0);
+          gl.uniform1i(gl.getUniformLocation(program, 'uWords'), 1);
+        }
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D, kit.words(frame, place.pixels));
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, kit.noise);
         set('uHalf', [box.w / 2, box.h / 2]);
         set('uAt', [box.x + box.w / 2, place.h - box.y - box.h / 2]);
+        set('uRoom', [place.w, place.h]);
         set('uPage', [frame.words.w, frame.words.h]);
         set('uSaid', frame.said);
         set('uPixels', place.pixels);

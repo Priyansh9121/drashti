@@ -132,11 +132,12 @@ vec4 glass(vec3 at, vec3 d, vec3 by, vec2 p) {
     seen = room(toRoom(out_), along) * 0.85;
     way += w2;
   } else {
-    vec3 red = refract(in_, -off, 1.49), blue = refract(in_, -off, 1.55);
+    vec3 red = refract(in_, -off, 1.46), blue = refract(in_, -off, 1.58);
     vec3 mid = room(toRoom(beyond), along);
     seen = vec3(dot(red, red) < 0.5 ? mid.r : room(toRoom(red), along).r, mid.g, dot(blue, blue) < 0.5 ? mid.b : room(toRoom(blue), along).b);
   }
-  seen *= tint * exp(-way / 260.0);
+  // The lamp stands above and to the left: that end of every edge is the brighter one.
+  seen *= tint * exp(-way / 260.0) * mix(1.55, 0.80, smoothstep(-1.0, 0.7, along));
   seen += uGround * 0.55;
   light += uLight * (beam * 0.95 + trail * 0.10);
   return vec4(seen * 0.94 * uOpacity + light * uOpacity, 0.94 * uOpacity);
@@ -183,6 +184,10 @@ vec4 film(vec2 p) {
   else {
     for (int i = 0; i < 4; i++) if (hit[i] > 0.5) slab += glass(at[i], to[i], by[i], p) * 0.25;
   }
+  // The one spark, where the lamp meets the corner.
+  vec2 spark = abs(p - vec2(uTurn.z - h.x + 8.0, h.y - 7.0));
+  float sparks = exp(-dot(spark, spark) / 14.0) + 0.55 * exp(-spark.x / 13.0 - spark.y * 1.1) + 0.55 * exp(-spark.y / 9.0 - spark.x * 1.1);
+  slab.rgb += mix(uLight, vec3(1.0), 0.5) * sparks * uGlass.w * uOpacity * abs(uTurn.x);
   slab.a = max(slab.a, clamp(max(slab.r, max(slab.g, slab.b)), 0.0, 1.0));
   return over(c, slab * uGlass.z);
 }

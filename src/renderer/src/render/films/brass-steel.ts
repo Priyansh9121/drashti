@@ -193,7 +193,7 @@ export const brassSteel: Film = {
   },
   card: ({ ground, light }) => ({
     borderRadius: 'calc(var(--film) * 9)',
-    background: `linear-gradient(90deg, transparent calc(var(--film) * 48), ${light} 0, color-mix(in srgb, ${light} 60%, #ffffff) calc(var(--film) * 60), ${light} calc(var(--film) * 88), transparent 0), linear-gradient(100deg, ${ground} 0%, color-mix(in srgb, ${ground} 84%, #ffffff) 30%, ${ground} 62%, color-mix(in srgb, ${ground} 90%, #ffffff) 100%)`,
+    background: `linear-gradient(#1b1508, #1b1508) calc(var(--film) * ${String(LEAD / 2 - 3)}) 50% / calc(var(--film) * 6) calc(var(--film) * 34) no-repeat, radial-gradient(circle at calc(var(--film) * ${String(LEAD / 2)}) 50%, color-mix(in srgb, ${light} 70%, #ffffff), ${light} calc(var(--film) * 31), color-mix(in srgb, ${ground} 70%, #000000) calc(var(--film) * 32), color-mix(in srgb, ${ground} 80%, #ffffff) calc(var(--film) * 42), transparent calc(var(--film) * 43)), linear-gradient(90deg, transparent calc(var(--film) * 48), ${light} 0, color-mix(in srgb, ${light} 60%, #ffffff) calc(var(--film) * 60), ${light} calc(var(--film) * 88), transparent 0), linear-gradient(100deg, ${ground} 0%, color-mix(in srgb, ${ground} 84%, #ffffff) 30%, ${ground} 62%, color-mix(in srgb, ${ground} 90%, #ffffff) 100%)`,
     boxShadow:
       'inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 calc(var(--film) * 12) calc(var(--film) * 26) rgba(0, 0, 0, 0.42)',
   }),

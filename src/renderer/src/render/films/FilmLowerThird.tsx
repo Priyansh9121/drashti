@@ -108,6 +108,8 @@ export function FilmLowerThird({
   const size = { w: wide + ahead + after, h: high + above + below };
   /** Screen pixels to a unit, measured once a drawing. */
   const pixels = useRef(1);
+  /** The next frame's asking, while its drawing is made ready. */
+  const again = useRef(0);
 
   const paint = (elapsed: number): boolean => {
     const at = root.current;
@@ -140,13 +142,19 @@ export function FilmLowerThird({
       said: next ? (oldWords ? 1 - part(t, ...OLD_GO) : part(t, ...NEW_COME)) : 1,
     };
     const drawn =
-      canvas.current !== null &&
-      (stage.current?.draw(film, frame, size, pixels.current, canvas.current) ?? false);
-    at.dataset['film'] = drawn ? 'graphics' : 'card';
-    if (canvas.current) canvas.current.style.visibility = drawn ? '' : 'hidden';
+      (canvas.current && stage.current?.draw(film, frame, size, pixels.current, canvas.current)) ?? 'card';
+    // Not ready yet (its first showing on this computer): nothing of it, plate or words, and the next frame asks again.
+    if (drawn === 'waiting') {
+      cancelAnimationFrame(again.current);
+      again.current = requestAnimationFrame(() => {
+        paint(elapsed);
+      });
+    }
+    at.dataset['film'] = drawn === 'drawn' ? 'graphics' : drawn;
+    if (canvas.current) canvas.current.style.visibility = drawn === 'drawn' ? '' : 'hidden';
     if (card.current) {
       const { style } = card.current;
-      style.visibility = drawn ? 'hidden' : '';
+      style.visibility = drawn === 'card' ? '' : 'hidden';
       // Without a chip: the plate opens from its start and closes to it, the same time under way.
       const open =
         frame.phase === 'in'
@@ -175,7 +183,8 @@ export function FilmLowerThird({
               y: 10 * (1 - easeOut(part(t, NEW_COME[0] + line * 50, NEW_COME[1]))),
             };
       const { from = 0, to = 1, x = 0, y = 0 } = pose;
-      el.style.opacity = pose.opacity >= 1 ? '' : String(Math.max(0, pose.opacity));
+      const seen = drawn === 'waiting' ? 0 : pose.opacity;
+      el.style.opacity = seen >= 1 ? '' : String(Math.max(0, seen));
       el.style.transform = x || y ? `translate(${u(x)}, ${u(y)})` : '';
       // Uncovered with a soft edge an eighth of the line wide.
       const edge = (share: number) => (share * 112.5 - 12.5).toFixed(2);
@@ -187,10 +196,11 @@ export function FilmLowerThird({
     const picture = at.querySelector<HTMLElement>('[data-lt30-user-logo]');
     if (picture) {
       const { opacity: clear, y = 0 } = next ? { opacity: 1 } : film.words(frame, 0);
-      picture.style.opacity = clear >= 1 ? '' : String(Math.max(0, clear));
+      const seen = drawn === 'waiting' ? 0 : clear;
+      picture.style.opacity = seen >= 1 ? '' : String(Math.max(0, seen));
       picture.style.transform = y ? `translateY(${u(y)})` : '';
     }
-    return clock.phase !== 'rest';
+    return clock.phase !== 'rest' || drawn === 'waiting';
   };
 
   useLayoutEffect(() => {
@@ -208,6 +218,7 @@ export function FilmLowerThird({
     onPainter?.(paint, film !== undefined);
     paint(elapsedMs);
     return () => {
+      cancelAnimationFrame(again.current);
       onPainter?.(null);
     };
   });
@@ -298,7 +309,7 @@ export function FilmLowerThird({
               height: u(size.h),
             }}
           />
-          <div ref={card} style={{ position: 'absolute', bottom: 0, ...film.card(colours) }} />
+          <div ref={card} style={{ position: 'absolute', bottom: 0, ...film.card(colours, logo) }} />
           {(
             [
               [laid.old, true],
