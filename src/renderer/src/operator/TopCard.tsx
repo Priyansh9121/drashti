@@ -167,7 +167,11 @@ function PipCard() {
     <Card name="Picture in Picture" state={box ? 'On the screens' : 'Off'} on={box !== null}>
       {box && (
         <div className="w-70 space-y-1.5">
-          <PipPreview place={box.place} source={{ ...box.source, name }} words={false} />
+          <PipPreview
+            place={box.place}
+            source={box.source.kind === 'slides' ? box.source : { ...box.source, name }}
+            words={false}
+          />
           <p className="truncate text-xs text-muted">{name}</p>
         </div>
       )}
