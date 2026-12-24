@@ -43,6 +43,8 @@ interface FakeCanvas extends Noted {
   wrong: Set<string>;
   /** How often a filter or a shadow was set on it, or its pixels read or written: too dear for each frame. */
   dear: number;
+  /** How often it was drawn on in all, whatever was cleared away since. */
+  calls: number;
   /** Every character on it, written or laid there as a picture. */
   says: Set<string>;
   context: CanvasRenderingContext2D;
@@ -183,7 +185,15 @@ function fakeCanvas(width = 300, height = 150): FakeCanvas {
   };
   const set: Record<string, unknown> = { globalAlpha: 1, globalCompositeOperation: 'source-over', font: '' };
   const size = { width, height };
-  const canvas = { names: [], marks: [], whole: 0, wrong, dear: 0, says: new Set() } as unknown as FakeCanvas;
+  const canvas = {
+    names: [],
+    marks: [],
+    whole: 0,
+    wrong,
+    dear: 0,
+    calls: 0,
+    says: new Set(),
+  } as unknown as FakeCanvas;
   const emptied = () => {
     canvas.says = new Set();
     canvas.names = [];
@@ -235,6 +245,7 @@ function fakeCanvas(width = 300, height = 150): FakeCanvas {
       };
     if (name.startsWith('create')) return (...args: unknown[]) => noted(name, args, tell);
     return (...args: unknown[]) => {
+      canvas.calls++;
       // Cleared whole, it is a new picture: one a show draws into again each frame.
       if (name === 'clearRect' && args[0] === 0 && args[1] === 0)
         if (Number(args[2]) >= size.width && Number(args[3]) >= size.height) emptied();
@@ -507,6 +518,24 @@ describe.each(TIMER_SHOWS)('%s', { timeout: 90_000 }, (name) => {
   });
 
   // As the number of each of the last ten seconds comes, all look: what is made anew in each frame of that is a jerk.
+  // Given another colour while it is up, it is drawn in the old one until all is made in the new one: both by turns.
+  it('keeps nothing for one colour alone: drawn in two by turns, neither has to be made again', async () => {
+    const show = (await justOpened())[name];
+    const [old, next] = [{}, { color: '#ff5a4f' }].map((look) =>
+      frameOf({ name: '', left: 242_400, look }, 1920, 1080),
+    );
+    const work = (...frames: (ShowFrame | undefined)[]): number => {
+      const all = () => page.made.reduce((sum, c) => sum + c.calls, 0);
+      const before = all();
+      for (const frame of frames) if (frame) draw(show, frame);
+      return all() - before;
+    };
+    work(old, next);
+    const alone = [work(old, old), work(next, next)];
+    work(old);
+    expect(work(next, old, next, old)).toBe((alone[0] ?? 0) + (alone[1] ?? 0));
+  });
+
   it('has its time where the time alone stands while its pictures are made', async () => {
     const show = (await justOpened())[name];
     const { TIMES } = await import('./shows');
