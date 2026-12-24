@@ -192,7 +192,7 @@ for (const id of ['s58', 's76', 's75', 's37']) {
                   return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
                 };
                 // alpha.31 (the owner's recording of 25 Dec 2026): each level is a round knob in a ring of lamps.
-                const knob = node.parentElement?.querySelector('.level-knob');
+                const knob = node.closest('[data-round-level]')?.querySelector('.level-knob');
                 const cap = knob?.querySelector('i')?.getBoundingClientRect();
                 const lamps = [...(knob?.querySelectorAll('circle') ?? [])].map((lamp) => {
                   const { x, y, width, height } = lamp.getBoundingClientRect();

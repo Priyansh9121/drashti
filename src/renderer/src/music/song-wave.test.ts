@@ -16,9 +16,9 @@ describe('the song’s own shape on its time line', () => {
   });
 
   it('shows a quiet recording as large as a loud one, and a silence as a low line', () => {
-    expect(waveBars(song((at) => 0.01 * (1 + (at % 2))))).toEqual(
-      waveBars(song((at) => 0.4 * (1 + (at % 2)))),
-    );
+    const at = (loudness: number) =>
+      waveBars(song((part) => loudness * (1 + (part % 2)))).map((bar) => bar.toFixed(6));
+    expect(at(0.01)).toEqual(at(0.4));
     const silent = waveBars(song(() => 0));
     expect(new Set(silent)).toEqual(new Set([Math.min(...silent)]));
     expect(silent[0]).toBeGreaterThan(0);

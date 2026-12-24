@@ -29,12 +29,18 @@ test('a level is turned by the hand, the wheel, a key and a number, and its lamp
   if (!box) throw new Error('no knob');
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
 
+  // At rest on it, the window's own words say how it is turned; pressed, they go, and are not under the hand's way.
+  const how = win.getByRole('tooltip').filter({ hasText: 'Drag up for louder' });
+  await win.mouse.move(x, y);
+  await expect(how).toBeVisible();
+
   // Pressed, it stays; dragged down 60 px, it is half as loud, at once under the hand and then in the show.
   await win.mouse.move(x, y);
   await win.mouse.down();
   await expect(slider).toHaveValue('100');
   for (let by = 6; by <= 60; by += 6) await win.mouse.move(x, y + by);
   await expect(slider).toHaveValue('50');
+  await expect(how).toHaveCount(0);
   await win.mouse.up();
   await expect.poll(() => audio(win)).toBe(50);
   await expect(lit).toHaveCount(11);
@@ -126,9 +132,11 @@ test('the Mute keys stand where they stood beside the lines, and a contrast them
   const slider = win.getByTestId('sound-level-audio-slider');
   const line = await slider.boundingBox();
   if (!line) throw new Error('no line');
+  expect(line.width, 'the line has the room it had').toBeGreaterThanOrEqual(24);
   // There a press on the line is the line's own.
   await win.mouse.click(line.x + line.width / 2, line.y + line.height / 2);
   await expect.poll(() => audio(win)).toBeLessThan(70);
+  await expect(win.getByRole('tooltip'), 'the knob’s words are not the line’s').toHaveCount(0);
   await win.emulateMedia({ forcedColors: 'none' });
   await expect(knob).toBeVisible();
   expect(await places()).toEqual(round);

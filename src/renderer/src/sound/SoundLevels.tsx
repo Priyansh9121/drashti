@@ -30,7 +30,7 @@ import '../operator/layout-live.css';
 
 const NAMES: Readonly<Record<SoundKind, string>> = { audio: 'Audio', video: 'Video' };
 
-/** How a round level is turned, for a mouse at rest on it and for a screen reader. */
+/** How a round level is turned, said beside it as the window says all such things. */
 const KNOB_WORDS = 'Drag up for louder. Double-click for 100%. Or click it, type a number and press Enter.';
 
 /** How long a level just moved shows where the hand left it, before the engine's word on it (ms). */
@@ -146,6 +146,32 @@ function LevelLine({
     }, SETTLE_MS);
   };
   const knob = useKnob(shown, turn);
+  const slider = (
+    <input
+      {...(round ? knob.slider : {})}
+      id={`${id}-level`}
+      type="range"
+      min={0}
+      max={100}
+      step={1}
+      value={shown}
+      aria-labelledby={`${id}-name`}
+      aria-valuetext={`${String(shown)}%`}
+      data-testid={`sound-level-${kind}-slider`}
+      onChange={(e) => {
+        turn(Number(e.target.value));
+      }}
+      // 24 px tall, a target (WCAG 2.5.8; targets, alpha.24: 6 px until then) in the 28 px row its Mute switch gives
+      // the line; the track is drawn as before, in the middle (targets-24.spec.ts). Below 700 px tall it can
+      // shrink to a 24 px target when 200% zoom leaves the LIVE column at its 300 px minimum: both named levels
+      // and their mute switches then remain reachable beside Record or the video input. It grows with the row.
+      className={cx(
+        'live-level h-6 min-w-8 flex-1 cursor-pointer appearance-none bg-transparent [@media(max-height:699px)]:min-w-6',
+        level.muted ? '[--live-level-fill:var(--color-muted)]' : '[--live-level-fill:var(--color-accent)]',
+      )}
+      style={{ '--live-level': shown / 100 } as CSSProperties}
+    />
+  );
   return (
     <div
       className="flex min-w-0 items-center gap-2 [@media(max-height:699px)]:gap-1"
@@ -159,34 +185,17 @@ function LevelLine({
       {/* Drawn as quietly as the time bars (the LIVE column audit's L6): its own track a 4 px rail with the level filled
           in the accent up to the thumb's centre, and the look's own 14 px thumb (ui/level.css, from --live-level); the
           native bar went, which at 100 % was a heavy bar louder than Next. Muted, the fill takes the muted colour, so the
-          row reads muted beside its red switch (O7). The input is the row's own child and keeps its 24 px target
-          (targets-24.spec.ts). */}
-      {round && <LevelKnob level={shown} muted={level.muted} give={knob.give} picture={knob.picture} />}
-      <input
-        {...(round ? knob.slider : {})}
-        id={`${id}-level`}
-        type="range"
-        min={0}
-        max={100}
-        step={1}
-        value={shown}
-        aria-labelledby={`${id}-name`}
-        aria-valuetext={`${String(shown)}%`}
-        title={round ? KNOB_WORDS : undefined}
-        data-testid={`sound-level-${kind}-slider`}
-        onChange={(e) => {
-          turn(Number(e.target.value));
-        }}
-        // 24 px tall, a target (WCAG 2.5.8; targets, alpha.24: 6 px until then) in the 28 px row its Mute switch gives
-        // the line; the track is drawn as before, in the middle (targets-24.spec.ts). Below 700 px tall it can
-        // shrink to a 24 px target when 200% zoom leaves the LIVE column at its 300 px minimum: both named levels
-        // and their mute switches then remain reachable beside Record or the video input. It grows with the row.
-        className={cx(
-          'live-level h-6 min-w-8 flex-1 cursor-pointer appearance-none bg-transparent [@media(max-height:699px)]:min-w-6',
-          level.muted ? '[--live-level-fill:var(--color-muted)]' : '[--live-level-fill:var(--color-accent)]',
-        )}
-        style={{ '--live-level': shown / 100 } as CSSProperties}
-      />
+          row reads muted beside its red switch (O7). The input keeps its 24 px target (targets-24.spec.ts). */}
+      {round ? (
+        <>
+          <LevelKnob level={shown} muted={level.muted} give={knob.give} picture={knob.picture} />
+          <Tooltip content={KNOB_WORDS} onlyWhen={knob.drawn} className="level-turn">
+            {slider}
+          </Tooltip>
+        </>
+      ) : (
+        slider
+      )}
       <output
         htmlFor={`${id}-level`}
         data-typed={knob.typed === null ? undefined : ''}

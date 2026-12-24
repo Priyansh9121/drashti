@@ -54,7 +54,7 @@ function drawn(
       ...initial,
       layers: {
         ...initial.layers,
-        slide: slide ? ({} as never) : null,
+        slide: slide ? ({ slide: { elements: [] } } as never) : null,
         audio:
           how === 'nothing'
             ? null
@@ -113,7 +113,8 @@ describe('the music’s player', () => {
     const html = drawn('plays', { shown: null });
     for (const id of ['music-now', 'music-time-bar', 'music-fade-out'])
       expect(html).toContain(`data-testid="${id}"`);
-    expect(html).not.toContain('data-testid="music-play');
+    for (const id of ['music-play', 'music-pause', 'music-next'])
+      expect(html).not.toContain(`data-testid="${id}"`);
   });
 });
 

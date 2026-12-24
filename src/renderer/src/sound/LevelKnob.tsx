@@ -133,6 +133,7 @@ export function useKnob(level: number, turn: (level: number) => void) {
   };
   return {
     picture,
+    drawn,
     give,
     typed,
     slider: {
@@ -150,7 +151,7 @@ export function useKnob(level: number, turn: (level: number) => void) {
       onMouseDown: (e: React.MouseEvent<HTMLInputElement>) => {
         if (e.button !== 0 || !drawn()) return;
         e.preventDefault();
-        e.currentTarget.focus({ preventScroll: true });
+        e.currentTarget.focus({ preventScroll: true, focusVisible: false });
       },
       onPointerMove: (e: React.PointerEvent<HTMLInputElement>) => {
         if (!hand.current) return;

@@ -125,6 +125,11 @@
 .level-knob {
   display: none;
 }
+.level-turn {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   /* Named from the page: a knob is its own target, larger than a line's (ui/hit-areas30.css). */
   body.operator .sound-desk [data-round-level] {
@@ -142,7 +147,7 @@
       grid-column: mute;
     }
     & > .level-knob,
-    & > .live-level {
+    & > .level-turn {
       grid-column: turn;
       place-self: start center;
       width: 42px;
@@ -156,6 +161,8 @@
     }
     /* The slider itself, clear over the picture: its keys, its focus and its press are the knob's. */
     & .live-level {
+      height: 42px;
+      margin: 0;
       border-radius: 50%;
       cursor: grab;
       touch-action: none;
