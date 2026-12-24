@@ -7,8 +7,10 @@ export interface MatchCandidate {
 
 const sameSize = (k: DisplayKey, d: DisplayInfo) =>
   k.pixelWidth === d.pixelWidth && k.pixelHeight === d.pixelHeight;
-const samePlace = (k: DisplayKey, d: DisplayInfo) => k.x === d.key.x && k.y === d.key.y;
 const sameLabel = (k: DisplayKey, d: DisplayInfo) => k.label !== '' && k.label === d.label;
+/** Never one with another name: the projector pulled out, the computer moves the display beside it up to its place. */
+const samePlace = (k: DisplayKey, d: DisplayInfo) =>
+  k.x === d.key.x && k.y === d.key.y && (k.label === '' || d.label === '' || k.label === d.label);
 /**
  * The same display id and the same name, an empty one too, at any size (x53; the owner's Q60-31 bug hunt, x52's D2): a
  * display that gives no name and no serial number (some cheap projectors, HDMI converters, extenders) changing its
@@ -37,7 +39,7 @@ const otherHardware = (k: DisplayKey, d: DisplayInfo) =>
  *      plugged in and whatever its id is now;
  *   1. same display id and pixel size;
  *   2. same label and pixel size (id changed, e.g. after a reboot on Windows);
- *   3. same position and pixel size (unlabelled displays);
+ *   3. same position and pixel size (a display with no name, or two of one name);
  *   4. same display id and label, at any size (x53: a display with no name, or two of one model with one name, whose
  *      resolution changed);
  *   5. same label (the monitor is back but its resolution changed).

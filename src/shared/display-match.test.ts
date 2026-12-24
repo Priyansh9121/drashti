@@ -53,6 +53,15 @@ describe('matchDisplays', () => {
     expect(m.get('l')).toBe(10);
   });
 
+  it('never by the place alone when both have a name and it is not the same: another display moved there', () => {
+    // The hall's projector is pulled out, and the computer moves the display beside it up to where it was.
+    const beside = display(3, 'Stage TV', 1920, 1080, 1440, 0);
+    expect(matchDisplays([saved('a', hall)], [laptop, beside]).get('a')).toBeNull();
+    // Two of one name: by the place still.
+    const twins = [display(10, 'TV', 1920, 1080, 0, 0), display(11, 'TV', 1920, 1080, 1920, 0)] as const;
+    expect(matchDisplays([saved('r', twins[1], { id: 99 })], twins).get('r')).toBe(11);
+  });
+
   it('finds a monitor whose resolution changed by its label', () => {
     const m = matchDisplays(
       [saved('a', hall, { id: 5 })],
