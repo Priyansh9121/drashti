@@ -8,7 +8,7 @@ Drashti answers on the mandir's local network, once the operator turns the netwo
 
 Everything here is **local only**: requests are refused from addresses outside the private ranges, from a Host header that is not this computer's own address or name, and (from a browser) from pages that are not Drashti's own. See README, "The local network", for the security model.
 
-**Not here: the node link.** Output nodes (Session 13: other computers running Drashti as a Node) talk to Main on a port of their own (8741) over TLS with Main's own certificate, which each node pins when it pairs. That link is for Drashti alone and is not part of this API: a script or Companion cannot use it, and it refuses browsers. See README, "Output nodes". A paired computer explicitly given **Shared show view** follows LIVE and NEXT over that same node link; Main can also allow show controls and media playback for that paired computer. Those use Main's ordinary action checks and add no HTTP endpoint.
+**Not here: the node link.** Output nodes (Session 13: other computers running Drashti as a Node) talk to Main on a port of their own (8741, or the one after it where phones have that) over TLS with Main's own certificate, which each node pins when it pairs. That link is for Drashti alone and is not part of this API: a script or Companion cannot use it, and it refuses browsers. See README, "Output nodes". A paired computer explicitly given **Shared show view** follows LIVE and NEXT over that same node link; Main can also allow show controls and media playback for that paired computer. Those use Main's ordinary action checks and add no HTTP endpoint.
 
 **Import from a Link on the computer.** The operator’s desktop bridge checks a YouTube or Dropbox link for the small window, then Download supplies the edited name and chosen save folder. It saves and imports the media into the open playlist; Audio takes a YouTube video’s MP3. The remembered caption tick saves creator captions and the original automatic language as SRT files beside the media, plus a learning copy and `captions.json` in the chosen captions folder. Checks, downloads and captions wait on air or while recording. These desktop actions are handled by `links.look`, `links.pickFolder` (downloads or captions), `links.start` (name and captions options) and `links.view`; their detailed file contract is in README, “Import from a Link”.
 
@@ -16,7 +16,7 @@ Everything here is **local only**: requests are refused from addresses outside t
 
 ## Basics
 
-- **Address:** `http://<computer>:8740` (the port is set in the Phones panel). Since alpha.28 the same API is also at `https://<computer>:8741` (the port after it), with a certificate from Drashti's own authority (`/secure` on the plain address has it, at `/secure/drashti-phones.crt`); its feed is `wss://`, and a browser page there sends `Origin: https://<computer>:8741`. Examples below use
+- **Address:** `http://<computer>:8740` (the port is set in the Phones panel). Since alpha.28 the same API is also at `https://<computer>:8741` (the port after it, or 8742 where this computer’s nodes have 8741: the Phones panel shows it), with a certificate from Drashti's own authority (`/secure` on the plain address has it, at `/secure/drashti-phones.crt`); its feed is `wss://`, and a browser page there sends `Origin: https://<computer>:8741`. Examples below use
 
   ```sh
   DRASHTI=http://192.168.1.20:8740

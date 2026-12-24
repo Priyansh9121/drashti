@@ -6,6 +6,7 @@ import type { Db } from '../db/database';
 import { LATEST_VERSION, openDatabase } from '../db/database';
 import { DeviceRepo } from '../db/devices';
 import { NodeRepo } from '../db/nodes';
+import { SettingsRepo } from '../db/settings';
 import { applyPendingRestore, backupLibrary, LIBRARY_FILE, requestRestore } from './backup';
 import { keepAccessAfterRestore } from './restore-access';
 
@@ -48,15 +49,24 @@ function screenOn(db: Db, nodeId: string): void {
   ).run(`screen-${nodeId}`, nodeId);
 }
 
+/** The ports a library keeps: Drashti's own, the phones' secure one and the nodes'. */
+const PORTS = ['network.port', 'network.securePort', 'nodes.port'] as const;
+type Ports = Partial<Record<(typeof PORTS)[number], number>>;
+const portsOf = (db: Db) =>
+  Object.fromEntries(PORTS.map((key) => [key, new SettingsRepo(db).get(key)] as const));
+const setPorts = (db: Db, ports: Ports) => {
+  for (const [key, port] of Object.entries(ports)) new SettingsRepo(db).set(key, port);
+};
+
 const tokens = (rows: { id: string; tokenHash: string }[]) =>
   Object.fromEntries(rows.map((r) => [r.id, r.tokenHash[0]]));
 
 /**
  * A backup with phones A and B and nodes X and Y (a screen on Y); then B and Y removed, C (a Stage tablet) and Z
  * paired, and, as an alpha.25 library kept aside before the swap could still have them, an Announcements phone and
- * the poster.
+ * the poster. Each library with the ports given; `onNew`: over a new computer's library, with nobody paired.
  */
-async function restoredOverToday() {
+async function restoredOverToday(backupPorts: Ports = {}, todayPorts: Ports = {}, onNew = false) {
   const before = mkdtempSync(join(tmpdir(), 'drashti-access-backup-'));
   const atBackup = openDatabase(join(before, LIBRARY_FILE));
   phone(atBackup, 'phone-a', 'a');
@@ -64,6 +74,7 @@ async function restoredOverToday() {
   node(atBackup, 'node-x', '1');
   node(atBackup, 'node-y', '2');
   screenOn(atBackup, 'node-y');
+  setPorts(atBackup, backupPorts);
   const saved = await backupLibrary(atBackup, mkdtempSync(join(tmpdir(), 'drashti-access-backups-')), {
     mediaDir: null,
     app: '1.0.0',
@@ -74,12 +85,15 @@ async function restoredOverToday() {
 
   const dir = mkdtempSync(join(tmpdir(), 'drashti-access-today-'));
   const today = openDatabase(join(dir, LIBRARY_FILE));
-  phone(today, 'phone-a', 'a');
-  phone(today, 'phone-c', 'c', 'stage');
-  phone(today, 'sender', 's', 'announcements');
-  phone(today, 'poster', 'p', 'poster');
-  node(today, 'node-x', '1');
-  node(today, 'node-z', '3');
+  setPorts(today, todayPorts);
+  if (!onNew) {
+    phone(today, 'phone-a', 'a');
+    phone(today, 'phone-c', 'c', 'stage');
+    phone(today, 'sender', 's', 'announcements');
+    phone(today, 'poster', 'p', 'poster');
+    node(today, 'node-x', '1');
+    node(today, 'node-z', '3');
+  }
   today.close();
 
   requestRestore(dir, saved.folder);
@@ -114,6 +128,39 @@ describe('a restore keeps who may connect (SEC-6)', () => {
       token_hash: null,
     });
     expect(db.prepare("SELECT count(*) AS n FROM screens WHERE node_id = 'node-y'").get()).toEqual({ n: 1 });
+    db.close();
+  });
+
+  it.each<{ name: string; backup: Ports; today: Ports }>([
+    {
+      name: 'a backup from before the first node was paired: today’s, or nodes and phones would have each other’s',
+      backup: { 'network.securePort': 8741 },
+      today: { 'network.securePort': 8741, 'nodes.port': 8742 },
+    },
+    {
+      name: 'a backup with ports today’s library does not keep: they are not brought back',
+      backup: { 'network.port': 9000, 'network.securePort': 9001, 'nodes.port': 8742 },
+      today: {},
+    },
+    {
+      name: 'today’s own backup: as they are',
+      backup: { 'network.port': 9000, 'network.securePort': 9001, 'nodes.port': 8742 },
+      today: { 'network.port': 9000, 'network.securePort': 9001, 'nodes.port': 8742 },
+    },
+  ])('the ports phones and nodes were paired at, after $name', async ({ backup, today }) => {
+    const { dir, kept } = await restoredOverToday(backup, today);
+    const db = openDatabase(join(dir, LIBRARY_FILE));
+    expect(keepAccessAfterRestore(db, kept)).toMatchObject({ ok: true, phones: 2, nodes: 2 });
+    expect(portsOf(db)).toEqual(today);
+    db.close();
+  });
+
+  it('a backup from another computer on a new one, with nobody paired there: the ports come with the library', async () => {
+    const ports = { 'network.port': 9000, 'network.securePort': 9001, 'nodes.port': 8742 };
+    const { dir, kept } = await restoredOverToday(ports, {}, true);
+    const db = openDatabase(join(dir, LIBRARY_FILE));
+    expect(keepAccessAfterRestore(db, kept)).toEqual({ ok: true, phones: 0, nodes: 0, refused: 4 });
+    expect(portsOf(db)).toEqual(ports);
     db.close();
   });
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { NodeInfo, NodePairingOffer } from '../../../shared/nodes';
+import { DEFAULT_NODE_PORT, type NodeInfo, type NodePairingOffer } from '../../../shared/nodes';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 import type { NodeDisplays, ScreenGroupConfig } from '../../../shared/screens';
 import { connectNodes, nodesAction, useNodes } from '../nodes/nodes-store';
@@ -39,6 +39,10 @@ function useSecondsLeft(until: number): number {
 
 export function PairingCard({ pairing }: { pairing: NodePairingOffer }) {
   const left = useSecondsLeft(pairing.expiresAt);
+  // The port only when it is not the one a node takes by itself.
+  const [first = 'this computer', ...others] = pairing.addresses.map((address) =>
+    pairing.port === DEFAULT_NODE_PORT ? address : `${address}:${pairing.port}`,
+  );
   return (
     <div className="space-y-2 rounded-lg border border-accent bg-panel px-4 py-3" data-testid="node-pairing">
       <p className="text-sm">On the node, in its window, type Main’s address and this code:</p>
@@ -46,12 +50,9 @@ export function PairingCard({ pairing }: { pairing: NodePairingOffer }) {
         <div>
           <div className="text-xs text-muted">Main’s address</div>
           <div className="font-mono text-lg" data-testid="node-pairing-address">
-            {pairing.addresses[0] ?? 'this computer'}
-            {pairing.port === 8741 ? '' : `:${pairing.port}`}
+            {first}
           </div>
-          {pairing.addresses.length > 1 && (
-            <div className="text-xs text-muted">or {pairing.addresses.slice(1).join(', ')}</div>
-          )}
+          {others.length > 0 && <div className="text-xs text-muted">or {others.join(', ')}</div>}
         </div>
         <div>
           <div className="text-xs text-muted">Code</div>

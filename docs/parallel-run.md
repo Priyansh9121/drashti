@@ -293,7 +293,7 @@ With Drashti, the mandir's second computer can follow the first instead of runni
 1. Install **the same version** of Drashti on both computers (the node says so if they differ, and refuses to follow until they match).
 2. On the second computer, start Drashti. On its very first start it asks how the computer will be used: choose **Node: show screens for another computer**. A node needs no Gmail of its own: it runs while its Main is let in (section 2). Its performance check (section 11) needs it let in all the same: for that, choose **Main** on it first, let it in as in section 2, then make it the node as below. (A computer that already runs Drashti as Main: **File**, then **Use This Computer as a Node…**; on Windows press **Alt** for the menu bar. Its library stays on the computer, untouched, for switching back.)
 3. The node's window opens: **Drashti Node**, with **Pair with Main**.
-4. On Main, open **Screens** (in the header), then press **Pair a node**. It shows Main's **address** (for example `192.168.1.20`) and a **code**, for two minutes.
+4. On Main, open **Screens** (in the header), then press **Pair a node**. It shows Main's **address** (for example `192.168.1.20`; type a number after a colon too, if it has one) and a **code**, for two minutes.
 5. On the node, type the address and the code, then press **Pair with Main**. The node's window now says **Online** and **Follows** Main's name.
 6. The first time, Main's computer may ask about the network:
    - **Mac:** "accept incoming network connections?" Press **Allow**.
