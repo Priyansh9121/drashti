@@ -40,7 +40,10 @@ export const flames = (): HTMLCanvasElement =>
     });
   });
 
-/** One of the flames, its foot at `x`, `y`; `broad`: so many times as wide as it is by itself. */
+/**
+ * One of the flames, its foot at `x`, `y`; `broad`: so many times as wide as it is by itself. `all`: their picture, where
+ * hundreds are drawn at once.
+ */
 export function flameOf(
   ctx: CanvasRenderingContext2D,
   which: number,
@@ -48,9 +51,10 @@ export function flameOf(
   y: number,
   tall: number,
   broad = 1,
+  all = flames(),
 ): void {
   const wide = tall * FLAME_WIDE * broad;
-  ctx.drawImage(flames(), (which % MANY) * WIDE, 0, WIDE, TALL, x - wide / 2, y - tall, wide, tall);
+  ctx.drawImage(all, (which % MANY) * WIDE, 0, WIDE, TALL, x - wide / 2, y - tall, wide, tall);
 }
 
 /** Which of them the lamp `n` shows at the time `t`: on and on, now a little faster, now slower. */
@@ -66,9 +70,10 @@ export function flame(
   tall: number,
   t: number,
   broad = 1,
+  all = flames(),
 ): void {
   const high = tall * (1 + 0.07 * Math.sin(t / 97 + n * 5) * Math.sin(t / 233 + n));
-  flameOf(ctx, flameAt(n, t), x, y, high, broad);
+  flameOf(ctx, flameAt(n, t), x, y, high, broad, all);
 }
 
 /** The light about a flame, `r` to its edge. */

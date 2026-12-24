@@ -5,7 +5,7 @@ const { lamps, whole } = diyasLit();
 
 describe('the thousand diyas', () => {
   it('are a thousand, in every row, each on its own step and in the picture', () => {
-    // The time is spread over as many (diyas.ts, LAMPS).
+    // The time is spread over as many (LAMPS).
     expect(lamps).toHaveLength(1000);
     expect(new Set(lamps.map(({ row }) => row)).size).toBe(ROWS);
     expect(new Set(lamps.map(({ step }) => step)).size).toBe(LIGHTS.length);

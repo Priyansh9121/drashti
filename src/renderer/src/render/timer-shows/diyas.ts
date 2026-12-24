@@ -1,6 +1,6 @@
 import { digitsSoon, drawTurning, layAsItGoes } from './carved';
-import { ART, type Diya, diyasLit, LIGHTS, ROWS, SCENE } from './diyas-steps';
-import { flame, flameLight, flameOf } from './flames';
+import { ART, type Diya, diyasLit, LAMPS, LIGHTS, ROWS, SCENE } from './diyas-steps';
+import { flame, flameLight, flameOf, flames } from './flames';
 import type { Box, DrawShow, ShowFrame } from './frame';
 import {
   chance,
@@ -37,8 +37,7 @@ import { soon } from './store';
 
 /** All of them burn by then: the last ten seconds are the swell's. */
 const LAST = 10_000;
-/** So many there are, and so many burn as the time begins. */
-const LAMPS = 1000;
+/** So many burn as the time begins. */
 const BEGUN = 24;
 /** Rows drawn flame by flame, near enough to be looked at; those behind them are drawn a row at a time. */
 const NEAR = 8;
@@ -144,6 +143,27 @@ const hills = (at: keyof typeof HILLS): HTMLCanvasElement =>
       out[3] = 255 * Math.max(near, 0.8 * far);
     });
   });
+const soFar = remembered<{ made: HTMLCanvasElement; on: CanvasRenderingContext2D | null; many: number }>(2);
+/** The light of so many steps in one picture: each goes in as its lamps burn, so that no step lays all of them anew. */
+function litBy(many: number, wide: number, tall: number): HTMLCanvasElement {
+  const so = soFar([wide, tall].join(), () => {
+    const [made, on] = sheet(wide, tall);
+    return { made, on, many: 0 };
+  });
+  const { made, on } = so;
+  if (!on) return made;
+  if (many < so.many) {
+    on.globalCompositeOperation = 'source-over';
+    on.clearRect(0, 0, made.width, made.height);
+    so.many = 0;
+  }
+  on.globalCompositeOperation = 'lighter';
+  on.imageSmoothingQuality = 'high';
+  on.globalAlpha = 0.8;
+  for (const light of LIGHTS.slice(so.many, many)) on.drawImage(ART[light], 0, 0, wide, tall);
+  so.many = many;
+  return made;
+}
 const grounds = remembered<HTMLCanvasElement>(2);
 /**
  * All that stands, once so many of its steps are lit: the sky over it and the stone, the water and the clay in the light
@@ -204,9 +224,7 @@ const ground = (f: ShowFrame, lit: number): HTMLCanvasElement => {
       on.fillStyle = `rgba(5, 11, 32, ${String(mix(0.03, 0.74, night))})`;
       on.fillRect(0, 0, wide, tall);
       on.globalCompositeOperation = 'lighter';
-      on.globalAlpha = 0.8;
-      for (const light of LIGHTS.slice(0, lit)) on.drawImage(ART[light], 0, 0, wide, tall);
-      on.globalAlpha = 1;
+      on.drawImage(litBy(lit, wide, tall), 0, 0);
       on.globalCompositeOperation = 'destination-in';
       // To nothing at its ends where the picture is wider, and at its foot where it is taller.
       for (const [far, across] of [
@@ -267,7 +285,7 @@ const [RISEN, BROAD] = [1.4, 1.35];
 const HALO = WAYS + 1;
 /** A whole row of flames with their light about them, and where it begins. */
 function rowOf(p: Place, w: number, row: number, way: number): { made: HTMLCanvasElement; y: number } {
-  const own = diyasLit().lamps.filter((d) => d.row === row);
+  const own = diyasLit().rows[row] ?? [];
   const ys = own.map((d) => d.y);
   const [high, low] = [Math.min(...ys), Math.max(...ys)];
   const metre = own[0]?.metre ?? 1;
@@ -506,6 +524,7 @@ export const diyas: DrawShow = (ctx, f) => {
     ctx.drawImage(made, 0, Math.round(p.y + y));
     ctx.globalAlpha = 1;
   }
+  const fires = flames();
   for (const [i, d] of lamps.entries()) {
     if (i > many + FLIGHT / each) break;
     const age = i < BEGUN || all ? Infinity : (many - i) * each;
@@ -526,7 +545,7 @@ export const diyas: DrawShow = (ctx, f) => {
       ctx.drawImage(flameLight(), x - m * 0.12, y - m * 0.15, m * 0.24, m * 0.24);
       ctx.globalAlpha = 1;
     }
-    flame(ctx, i, x, y, tall, f.t, mix(1, BROAD, high));
+    flame(ctx, i, x, y, tall, f.t, mix(1, BROAD, high), fires);
   }
   // Sparks on their way from a flame to the next lamp.
   for (const [d, way] of near) {
@@ -553,6 +572,7 @@ export const diyas: DrawShow = (ctx, f) => {
 
   // In the last seconds light goes up from the lamps to the number, more with each.
   const alone = skyFor(ctx, f, LIFT * 0.6, 1.36);
+  const bit = spark('#ffcf7a');
   if (last)
     for (let i = 0; i < 40 + 130 * ten; i++) {
       const life = 1500 + 900 * chance(i, 31);
@@ -566,7 +586,7 @@ export const diyas: DrawShow = (ctx, f) => {
       ctx.globalAlpha = 0.85 * Math.sin(Math.PI * age) * unit(ten * 4 + 0.3);
       const at = age ** 1.5;
       ctx.drawImage(
-        spark('#ffcf7a'),
+        bit,
         mix(x0, x1, at) + Math.sin(age * 5 + i) * 9 * p.k - size,
         mix(y0, y1, at) - size,
         2 * size,
@@ -598,7 +618,7 @@ export const diyas: DrawShow = (ctx, f) => {
       const size = (2.2 + 4.2 * chance(i, 44) ** 2) * p.k * 1.5;
       ctx.globalAlpha =
         (words ? 0.16 : 1) * unit(go * 6) * (0.62 + 0.2 * Math.sin(f.t / (500 + 500 * chance(i, 45)) + i));
-      ctx.drawImage(spark('#ffcf7a'), x - size, y - size, 2 * size, 2 * size);
+      ctx.drawImage(bit, x - size, y - size, 2 * size, 2 * size);
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';

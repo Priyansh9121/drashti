@@ -15,6 +15,7 @@ import light7 from './pictures/diyas/light7.webp';
 import light8 from './pictures/diyas/light8.webp';
 import light9 from './pictures/diyas/light9.webp';
 import steps from './pictures/diyas/steps.webp';
+import { inParts } from './store';
 
 /*
  * The steps of the thousand diyas (alpha.31), rendered in Blender: at dusk with no lamp lit, and the light that the lamps
@@ -75,11 +76,14 @@ export interface Diya {
   /** Whose flame it is lit from, by its place in the list; its own where it is the first. */
   from: number;
 }
+/** So many lamps there are. */
+export const LAMPS = 1000;
 /** How many rows there are: one on the edge of each step, and one behind it on the lowest, where that is seen. */
 export const ROWS = LIGHTS.length + 5;
 
-function stand(): Diya[] {
-  const all: (Diya & { when: number })[] = [];
+/** They stand there, in the order they are lit. */
+function stand(): Omit<Diya, 'from'>[] {
+  const all: (Omit<Diya, 'from'> & { when: number })[] = [];
   let row = 0;
   const put = (step: number, behind: number): void => {
     const far = RING + step * TREAD + behind;
@@ -97,7 +101,6 @@ function stand(): Diya[] {
         x: SCENE.wide / 2 + metre * (x + Math.sin(turn) * LIP),
         y: LEVEL + metre * (HIGH - (step + 1) * RISE - WICK),
         metre,
-        from: 0,
         // From the front to the back, the middle of a row before its ends, and never in a line.
         when: row + 2.6 * chance(n, 4) + 3.2 * Math.abs(about),
       });
@@ -109,26 +112,41 @@ function stand(): Diya[] {
     if (step < ROWS - LIGHTS.length) put(step, 0.25);
   }
   all.sort((a, b) => a.when - b.when);
-  // One flame lights the next: the nearest that burns already.
-  return all.map(({ when: _, ...diya }, i) => {
-    let [from, near] = [i, Infinity];
-    for (let j = Math.max(0, i - 160); j < i; j++) {
-      const other = all[j];
-      const away = other ? Math.hypot(other.x - diya.x, 2 * (other.y - diya.y)) : Infinity;
-      if (away < near) [from, near] = [j, away];
-    }
-    return { ...diya, from };
-  });
+  return all;
 }
-/** The thousand lamps, in the order they are lit, and by which of them the whole of each row burns. */
+/** One flame lights the next: the nearest to the lamp `i` that burns already. */
+function litFrom(all: readonly Omit<Diya, 'from'>[], i: number): number {
+  const { x: x1 = 0, y: y1 = 0 } = all[i] ?? {};
+  let [from, near] = [i, Infinity];
+  for (let j = Math.max(0, i - 160); j < i; j++) {
+    const { x: x0 = 0, y: y0 = 0 } = all[j] ?? {};
+    const away = (x0 - x1) ** 2 + 4 * (y0 - y1) ** 2;
+    if (away < near) [from, near] = [j, away];
+  }
+  return from;
+}
+/** The thousand lamps, in the order they are lit, each row's own, and by which of them the whole of it burns. */
 interface Diyas {
   lamps: readonly Diya[];
+  rows: readonly (readonly Diya[])[];
   whole: readonly number[];
 }
 let standing: Diyas | null = null;
+/** So many are placed at a time: a timer that is up already goes on meanwhile. */
+const LOT = 50;
 export function diyasLit(): Diyas {
   if (standing) return standing;
-  const lamps = stand();
+  const { lamps } = inParts(
+    'diyas lamps',
+    () => ({ all: stand(), lamps: [] as Diya[] }),
+    LAMPS / LOT,
+    ({ all, lamps }, part) => {
+      for (const [i, lamp] of all.slice(part * LOT, (part + 1) * LOT).entries())
+        lamps.push({ ...lamp, from: litFrom(all, part * LOT + i) });
+      return undefined;
+    },
+  );
+  const rows = Array.from({ length: ROWS }, (_, row) => lamps.filter((d) => d.row === row));
   const whole = Array.from({ length: ROWS }, (_, row) => lamps.findLastIndex((d) => d.row === row));
-  return (standing = { lamps, whole });
+  return (standing = { lamps, rows, whole });
 }
