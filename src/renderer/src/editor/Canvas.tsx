@@ -68,6 +68,7 @@ import { finishTextEditing, TextBoxEditor } from './TextBoxEditor';
 import { writes } from './typed-key';
 import { SafeAreas } from './SafeAreas';
 import { connectSafeAreas } from './safe-areas-store';
+import { slideWord } from './slide-actions';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { dragsOver } from '../ui/drags-over';
@@ -953,8 +954,8 @@ export function Canvas({
         <div
           ref={stage}
           role="application"
-          aria-roledescription="slide"
-          aria-label="The slide. Tab chooses the next element, the arrow keys move it (Shift for ten pixels), Enter types in a text box, Delete removes. Shift plus F10 opens the object menu. Copy, Cut and Paste work on elements; Shift with Paste puts them exactly where they were."
+          aria-roledescription={slideWord(doc)}
+          aria-label={`The ${slideWord(doc)}. Tab chooses the next element, the arrow keys move it (Shift for ten pixels), Enter types in a text box, Delete removes. Shift plus F10 opens the object menu. Copy, Cut and Paste work on elements; Shift with Paste puts them exactly where they were.`}
           aria-describedby="editor-canvas-status"
           tabIndex={0}
           data-testid="editor-canvas"

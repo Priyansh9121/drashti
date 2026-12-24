@@ -241,7 +241,7 @@ export function usePdfWork(media: { open: boolean; waiting: () => boolean }) {
     const base = insertBase.current;
     const now = useEditor.getState();
     if (base?.doc !== now.doc || now.stamp !== base.stamp) {
-      tell('The slides changed while the pages were read. Choose Add pages again.');
+      tell('Something was changed while the pages were read. Press Add pages again.');
       return;
     }
     const first = pages[0];

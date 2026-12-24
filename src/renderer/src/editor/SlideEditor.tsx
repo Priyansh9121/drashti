@@ -40,6 +40,7 @@ import type { Point } from './geometry';
 import { addElement, changeSlide, findSlide, newMedia, setSoundCue } from './ops';
 import { ArrangeGroup, DesignGroup, InsertGroup, MotionGroup, SlidesGroup } from './Ribbon';
 import { type Saving, saveSlides } from './save-slides';
+import { slideWord } from './slide-actions';
 import { finishTextEditing, pauseTyping, redoAny, undoAny } from './TextBoxEditor';
 import { EditorTop } from './EditorTop';
 import { QuickTools } from './QuickTools';
@@ -776,7 +777,11 @@ function Editor({ platform, name }: { platform: string; name: string }) {
       )}
       {picking && (
         <MediaPicker
-          title={picking === 'sound' ? 'Give this slide a sound' : 'Put a picture or video on the slide'}
+          title={
+            picking === 'sound'
+              ? 'Give this slide a sound'
+              : `Put a picture or video on the ${slideWord(doc)}`
+          }
           sounds={picking === 'sound'}
           busy={pickingBusy}
           onClose={cancelPicking}
@@ -812,7 +817,11 @@ function Editor({ platform, name }: { platform: string; name: string }) {
       )}
       {askDiscard && (
         <KeepChangesDialog
-          name={<>the slides of “{name}”</>}
+          name={
+            <>
+              the {slideWord(doc)}s of “{name}”
+            </>
+          }
           lost={`You made ${plural(Math.max(1, steps), 'change')}.`}
           live={live ? savesLive(name) : undefined}
           note={live ? undefined : SAVES_LIBRARY}

@@ -106,7 +106,7 @@ export function EditorLine({
           variant="ghost"
           aria-pressed={zoom === 'fit'}
           aria-label={`Fit to the window (now ${zoomLabel(zoom, fit)})`}
-          title="Fit the slide to the window"
+          title={`Fit the ${word} to the window`}
           data-testid="zoom-fit"
           className="w-14 tabular-nums"
           onClick={() => {
