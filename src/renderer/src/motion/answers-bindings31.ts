@@ -81,8 +81,11 @@ export function installAnswers31(doc: Document): () => void {
       const dialog = said?.closest<HTMLElement>("[role='dialog'], [role='alertdialog']");
       // A field is told by itself; what no field is to blame for, by the whole dialog, or by its words alone where the
       // dialog holds what may never move.
-      if (wrong) shake31(wrong);
-      else if (!dialog || !shake31(dialog)) shake31(said ?? place);
+      if (wrong) {
+        // In sight first, or its red edge is drawn where the field stood (ui/refusal31.ts).
+        if (wrong.closest('[data-dialog-body]')) wrong.scrollIntoView({ block: 'nearest' });
+        shake31(wrong);
+      } else if (!dialog || !shake31(dialog)) shake31(said ?? place);
     };
     const watched = new MutationObserver((records) => {
       if (!place.isConnected) end();
