@@ -7,10 +7,11 @@ import type {
   EditSlide,
   SaveSlidesResult,
 } from '../../../shared/slide-edit';
-import { commit, isDirty, openSlideEditor, startEditing, undo, useEditor } from './editor-store';
+import { commit, isDirty, openSlideEditor, startEditing, stopEditing, undo, useEditor } from './editor-store';
 import { PAGE_WRITTEN_ANEW } from '../../../shared/page-picture';
 import { WORDS_AS_PRINTED, WORDS_STAY } from '../../../shared/pdf-word-font';
 import type { SlideElement, TextElement } from '../../../shared/model';
+import { writeAnew } from './AddTools';
 import { addSlideAfter, changeSlide, copySlide, newSlide, removeSlides } from './ops';
 import { saveSlides } from './save-slides';
 
@@ -275,6 +276,36 @@ describe('a page still being read from its PDF (Session 57, C2 part 1)', () => {
     deliver({ pages: [{ ...page, elements: [picture] } as EditSlide], settled: [imported.id] });
     startEditing('printed');
     expect(useEditor.getState()).toMatchObject({ editing: null, note: WORDS_STAY });
+  });
+
+  it('has a line for new words in the place of letters that cannot be read, in one step for Undo', async () => {
+    const picture: SlideElement = {
+      ...mark,
+      id: 'printed',
+      kind: 'image',
+      mediaId: 'm',
+      fit: 'stretch',
+      name: WORDS_AS_PRINTED,
+      frame: { x: 40, y: 60, width: 200, height: 20 },
+      ofPage: 'object',
+    };
+    const deliver = await openPreparing(importedDoc);
+    deliver({ pages: [{ ...page, elements: [picture, own] } as EditSlide], settled: [imported.id] });
+    writeAnew(picture);
+    const [kept, line] = shown()[0]?.elements ?? [];
+    expect(kept?.id).toBe(own.id);
+    expect(line).toMatchObject({
+      kind: 'text',
+      text: '',
+      frame: { x: 40, width: 200 },
+      style: { fontSize: 20 },
+    });
+    expect(useEditor.getState()).toMatchObject({ editing: line?.id, selection: [line?.id] });
+    // The printed letters are covered, and one Undo has them back.
+    expect(shown()[0]?.ground?.map((element) => element.ofPage)).toEqual(['picture', 'patch']);
+    stopEditing();
+    undo();
+    expect(shown()[0]?.elements.map((element) => element.id)).toEqual(['printed', own.id]);
   });
 
   it('is saved, with nothing left to save, when its words arrive while another page is saved', async () => {

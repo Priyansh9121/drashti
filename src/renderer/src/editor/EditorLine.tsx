@@ -4,6 +4,7 @@ import { cx } from '../ui/cx';
 import { ZoomIn, ZoomOut } from '../ui/icons';
 import type { SlideElement } from '../../../shared/model';
 import { WORDS_AS_PRINTED, WORDS_STAY } from '../../../shared/pdf-word-font';
+import { writeAnew } from './AddTools';
 import { useEditor } from './editor-store';
 import { BESIDE_WHEN_NARROW } from './editor-fold';
 import { findSlide } from './ops';
@@ -54,6 +55,7 @@ export function EditorLine({
   const typing = useEditor((s) => s.editing !== null);
   const pdfTool = useEditor((s) => s.pdfTool);
   const word = useEditor((s) => slideWord(s.doc));
+  const printed = !pdfTool && chosen.length === 1 && chosen.find((one) => one.name === WORDS_AS_PRINTED);
   const zoom = useEditor((s) => s.zoom);
   const onScreens = useEngine((e) => e.state?.layers.slide?.slide.id.split('/')[0]);
   const live = useEditor((s) => {
@@ -87,6 +89,11 @@ export function EditorLine({
         <p className={cx('line-clamp-2 min-w-0 text-muted', live && 'hidden @[52rem]/editor-line:block')}>
           {hintFor(chosen, typing, empty, cut, word)}
         </p>
+      )}
+      {printed && (
+        <Button size="sm" data-testid="write-anew" onClick={() => writeAnew(printed)}>
+          Write it anew
+        </Button>
       )}
       {live && (
         <p className="ml-auto line-clamp-2 min-w-0 font-medium text-warning-fg" data-testid="editor-live">

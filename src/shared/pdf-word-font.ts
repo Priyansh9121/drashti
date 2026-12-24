@@ -16,4 +16,5 @@ export const pdfWordBaseline = (family: string | null): number => (family === 'N
 
 /** The name of words that are only a picture of the page: they are in none of the letters Drashti has. */
 export const WORDS_AS_PRINTED = 'Words as printed';
-export const WORDS_STAY = 'These letters cannot be typed over safely. You can cover, move or delete them.';
+export const WORDS_STAY =
+  'Drashti cannot read these printed letters for sure. Write the line anew in their place, or leave them as they are.';
