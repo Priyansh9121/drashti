@@ -6,7 +6,10 @@ import type {
   EditSourceUpdate,
   EditSlide,
 } from '../../../shared/slide-edit';
-import { commit, isDirty, openSlideEditor, undo, useEditor } from './editor-store';
+import { commit, isDirty, openSlideEditor, startEditing, undo, useEditor } from './editor-store';
+import { PAGE_WRITTEN_ANEW } from '../../../shared/page-picture';
+import { WORDS_AS_PRINTED, WORDS_STAY } from '../../../shared/pdf-word-font';
+import type { SlideElement, TextElement } from '../../../shared/model';
 import { addSlideAfter, changeSlide, copySlide, newSlide } from './ops';
 
 const doc: EditDoc = {
@@ -39,6 +42,24 @@ const result = (sourceIssues?: string[]): EditSlidesResult => ({
   },
   unreadable: 0,
   ...(sourceIssues ? { sourceIssues } : {}),
+});
+
+const addedText = (id: string, text: string): TextElement => ({
+  id,
+  kind: 'text',
+  text,
+  lang: 'en',
+  frame: { x: 20, y: 20, width: 200, height: 30 },
+  style: {
+    fontFamily: null,
+    fontSize: 20,
+    fontWeight: 400,
+    color: '#000000',
+    align: 'left',
+    verticalAlign: 'top',
+    lineHeight: 1,
+    shadow: false,
+  },
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -121,10 +142,8 @@ describe('a page still being read from its PDF (Session 57, C2 part 1)', () => {
     documentPage: { sha256: 'a'.repeat(64), ext: 'pdf', page: 3 },
     sourceOccurrenceId: 'imported-page',
   };
-  const importedDoc: EditDoc = {
-    ...doc,
-    groups: [{ id: 'group', name: '', color: null, slides: [imported] }],
-  };
+  const group = { id: 'group', name: '', color: null };
+  const importedDoc: EditDoc = { ...doc, groups: [{ ...group, slides: [imported] }] };
 
   async function openPreparing(opening: EditDoc) {
     let request: EditSourceRequest | undefined;
@@ -178,6 +197,98 @@ describe('a page still being read from its PDF (Session 57, C2 part 1)', () => {
     expect(shown()[0]?.background).toBe('#000000');
     commit(addSlideAfter(useEditor.getState().doc ?? ready, imported.id, copySlide(imported)));
     expect(shown()).toHaveLength(2);
+  });
+
+  /* A page is its own picture (alpha.31): what is put on it lies over that, until its own words are changed. */
+  const own = { ...addedText('own', 'Placeholder words of the page'), ofPage: 'object' as const };
+  const mark: SlideElement = {
+    id: 'mark',
+    kind: 'shape',
+    frame: { x: 10, y: 10, width: 40, height: 20 },
+    fill: '#f4c542',
+    cornerRadius: 0,
+    opacity: 0.32,
+  };
+  const page: EditSlide = {
+    ...imported,
+    background: '#ffffff',
+    pagePicture: {
+      id: 'picture',
+      kind: 'image',
+      mediaId: 'placeholder-picture',
+      fit: 'stretch',
+      frame: { x: 0, y: 0, width: 480, height: 320 },
+      ofPage: 'picture',
+    },
+    elements: [own],
+  };
+  const now = () => {
+    const at = useEditor.getState().doc;
+    if (!at) throw new Error('The editor closed.');
+    return at;
+  };
+  const change = (part: Partial<EditSlide>, coalesce?: string) => {
+    commit(changeSlide(now(), imported.id, part), { coalesce });
+  };
+
+  it('stays its own picture under a mark, and is written anew when its own words are changed, which is said until it is undone', async () => {
+    const deliver = await openPreparing(importedDoc);
+    deliver({ pages: [page], settled: [imported.id] });
+    change({ elements: [own, mark] });
+    expect(shown()[0]).toMatchObject({ pagePicture: { id: 'picture' }, documentPage: { edited: true } });
+    expect(useEditor.getState().said).toBeNull();
+    // The same words put on it once more are one's own, and leave the page as it is.
+    change({ elements: [own, mark, { ...own, id: 'again' }] });
+    expect(shown()[0]?.pagePicture).toBeDefined();
+    expect(shown()[0]?.elements.map((element) => element.ofPage)).toEqual(['object', undefined, undefined]);
+
+    change({ elements: [{ ...own, text: 'Placeholder w' }, mark] }, 'typing');
+    expect(shown()[0]?.pagePicture).toBeUndefined();
+    expect(shown()[0]?.elements.some((element) => element.ofPage)).toBe(false);
+    change({ elements: [{ ...own, ofPage: undefined, text: 'Placeholder wo' }, mark] }, 'typing');
+    expect(useEditor.getState().said).toEqual({ words: PAGE_WRITTEN_ANEW, doc: now() });
+    undo();
+    expect(shown()[0]?.pagePicture).toBeDefined();
+  });
+
+  it('says of letters that cannot be typed over what can be done with them, and types nothing', async () => {
+    const picture = {
+      ...mark,
+      id: 'printed',
+      kind: 'image',
+      mediaId: 'm',
+      fit: 'stretch',
+      name: WORDS_AS_PRINTED,
+    };
+    const deliver = await openPreparing(importedDoc);
+    deliver({ pages: [{ ...page, elements: [picture] } as EditSlide], settled: [imported.id] });
+    startEditing('printed');
+    expect(useEditor.getState()).toMatchObject({ editing: null, note: WORDS_STAY });
+  });
+
+  it('takes marks while its own words are still read, and puts those in under them', async () => {
+    const marked = { ...page, documentPage: { ...imported.documentPage, edited: true }, elements: [mark] };
+    const deliver = await openPreparing({
+      ...importedDoc,
+      groups: [{ ...group, slides: [marked] }],
+    } as EditDoc);
+    change({ elements: [mark, { ...mark, id: 'second' }] });
+    expect(useEditor.getState().note).toBeNull();
+    // Nothing takes the picture of a page away whose words are not there.
+    change({ background: '#000000' });
+    expect(shown()[0]?.pagePicture).toBeDefined();
+    undo();
+    deliver({ pages: [{ ...marked, elements: [own, mark] } as EditSlide], settled: [imported.id] });
+    expect(shown()[0]?.elements.map((element) => element.id)).toEqual(['own', 'mark', 'second']);
+    undo();
+    expect(shown()[0]?.elements.map((element) => element.id)).toEqual(['own', 'mark']);
+    expect(isDirty(useEditor.getState())).toBe(false);
+  });
+
+  it('is copied with a picture of its own', () => {
+    const copy = copySlide(page);
+    expect(copy.pagePicture).toMatchObject({ mediaId: 'placeholder-picture', ofPage: 'picture' });
+    expect(copy.pagePicture?.id).not.toBe('picture');
   });
 
   it('takes a prepared page’s deck with it, keeping the editor’s own transitions', async () => {

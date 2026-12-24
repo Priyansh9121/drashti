@@ -91,6 +91,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
   const steps = useEditor((s) => s.past.length);
   const strip = useEditor((s) => s.strip);
   const nothingChosen = useEditor((s) => s.selection.length === 0);
+  const pdfTool = useEditor((s) => s.pdfTool !== null);
   const finding = useEditor((s) => s.finding);
   // A small window (a22-ribbonfold): the ribbon folds when it is short, a group's tab dropping it over the slide; the
   // Inspector folds when it is narrow, its button opening it over the slide. Either kept open by choice, for this
@@ -463,7 +464,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
           role="status"
           data-testid="pdf-pages-pending"
         >
-          <Words31>Writing the PDF copy…</Words31>
+          <Words31>Saving the PDF…</Words31>
         </p>
       )}
       {pickingBusy && picking === null && (
@@ -476,8 +477,8 @@ function Editor({ platform, name }: { platform: string; name: string }) {
           data-testid="editor-quick"
           className="@container/editor-tools flex min-h-15 shrink-0 items-center overflow-x-auto border-b border-line bg-panel-2 px-3 py-1"
         >
-          {pdf.page && nothingChosen ? (
-            <PdfRow work={pdf} blocked={blocked} />
+          {pdf.page && (nothingChosen || pdfTool) ? (
+            <PdfRow work={pdf} blocked={blocked} all={false} />
           ) : (
             <QuickTools pictures={pictures} />
           )}

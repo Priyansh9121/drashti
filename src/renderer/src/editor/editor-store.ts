@@ -12,10 +12,13 @@ import { findSlide, lookOn } from './ops';
 import type { Measured } from '../render/measure';
 import type { Zoom } from './zoom';
 import type { PdfCanvasTool } from './pdf-marks';
+import { isPdfPage } from './pdf-context';
 import type { Point } from './geometry';
 import { groupedSelection } from '../../../shared/element-groups';
 import { sizeLook } from '../../../shared/slide-size';
 import { slideCanvas } from '../../../shared/document-page';
+import { PAGE_WRITTEN_ANEW, writeChangedPages } from '../../../shared/page-picture';
+import { WORDS_AS_PRINTED, WORDS_STAY } from '../../../shared/pdf-word-font';
 import { convertSourceContent, SourceConversionGate, sourceContentChanges } from './source-conversion';
 
 /*
@@ -259,7 +262,8 @@ function touchesPreparing(
 ): boolean {
   const preparing = s.preparingSource;
   if (preparing.size === 0) return false;
-  if (changed.some((id) => preparing.has(id))) return true;
+  // On a page already of marks more marks can go: its own words come in under them.
+  if (changed.some((id) => preparing.has(id) && !findSlide(before, id)?.pagePicture)) return true;
   const had = new Set(slidesOf(before).map((slide) => slide.id));
   return slidesOf(next).some(
     (slide) =>
@@ -311,30 +315,42 @@ function applySourceUpdate(update: EditSourceUpdate): void {
       .map((slide) => [slide.id, slide]),
   );
   const rebased = new Map<EditDoc, EditDoc>();
+  // One slide of two documents stays one: a save knows by it what was not changed.
+  const taken = new Map<EditSlide, EditSlide>();
   const withPages = (doc: EditDoc): EditDoc => {
     const done = rebased.get(doc);
     if (done) return done;
     const groups = doc.groups.map((group) => {
       const slides = group.slides.map((slide) => {
+        const ready = taken.get(slide);
+        if (ready) return ready;
         const previous = before.get(slide.id);
         const page = pages.get(slide.id);
         // Keep an operator's picture edits and preserve notes, order and other slide settings on every history step.
         if (
           !previous ||
           !page ||
-          slide.elements !== previous.elements ||
+          // A page of marks takes its own words in under them; any other keeps the operator's picture edits.
+          (slide.pagePicture
+            ? !page.pagePicture || slide.pagePicture !== previous.pagePicture
+            : slide.elements !== previous.elements) ||
           slide.background !== previous.background ||
           slide.pageSize !== previous.pageSize
         )
           return slide;
-        return {
+        const next = {
           ...slide,
-          elements: page.elements,
+          elements: slide.pagePicture
+            ? [...page.elements.filter((element) => element.ofPage), ...slide.elements]
+            : page.elements,
+          pagePicture: page.pagePicture,
           background: page.background,
           documentPage: page.documentPage,
           pageSize: page.pageSize,
           ...preparedDeck(page, slide),
         };
+        taken.set(slide, next);
+        return next;
       });
       return slides.some((slide, index) => slide !== group.slides[index]) ? { ...group, slides } : group;
     });
@@ -407,6 +423,8 @@ export async function openSlideEditor(presentationId: string, name: string, slid
       sourceIssues: result.sourceIssues ?? [],
       preparingSource: new Set(result.preparingSource),
       slideId: start?.id ?? null,
+      // A PDF opens on what is done with its pages.
+      group: isPdfPage(result.doc, start?.id ?? null) ? 'pdf' : group,
     });
   });
 }
@@ -477,6 +495,12 @@ function validSelection(doc: EditDoc, slideId: string | null, ids: readonly stri
   return slide ? ids.filter((id) => slide.elements.some((e) => e.id === id)) : [];
 }
 
+/** The page's own words were changed: its line says so, and goes on saying it while they are typed. */
+const sayWrittenAnew = (s: EditorView, doc: EditDoc, anew: boolean): Partial<EditorView> =>
+  anew || (s.said?.words === PAGE_WRITTEN_ANEW && s.said.doc === s.doc)
+    ? { said: { words: PAGE_WRITTEN_ANEW, doc } }
+    : {};
+
 /**
  * A step for Undo: the new document, the old one remembered. `coalesce` joins steps with the same key, `withLast` this
  * one with the step before it.
@@ -493,7 +517,8 @@ export function commit(
     return;
   }
   if (!requestSourceConversion(changedSources, () => commit(next, options), next)) return;
-  next = convertSourceContent(next, changedSources);
+  const written = writeChangedPages(s.doc, convertSourceContent(next, changedSources));
+  next = written.doc;
   sourceGate.consume(changedSources);
   const now = Date.now();
   const joins =
@@ -509,6 +534,7 @@ export function commit(
     future: [],
     coalesce: options.coalesce !== undefined ? { key: options.coalesce, at: now } : null,
     selection: validSelection(next, s.slideId, options.select ?? s.selection),
+    ...sayWrittenAnew(s, next, written.anew),
   });
 }
 
@@ -541,7 +567,8 @@ export function updateGesture(next: EditDoc): void {
     useEditor.setState({ gesture: null });
     return;
   }
-  useEditor.setState({ doc: convertSourceContent(next, changedSources) });
+  const { doc, anew } = writeChangedPages(s.gesture, convertSourceContent(next, changedSources));
+  useEditor.setState({ doc, ...sayWrittenAnew(s, doc, anew) });
   sourceGate.consume(changedSources);
 }
 
@@ -617,6 +644,7 @@ export function undo(): void {
   const slideId = shownIn(prev, s.doc, s.slideId);
   useEditor.setState({
     doc: prev,
+    problem: null,
     previewAt: null,
     past: s.past.slice(0, -1),
     future: [s.doc, ...s.future],
@@ -691,6 +719,7 @@ export function startEditing(elementId: string, at: Point | null = null): void {
   const s = useEditor.getState();
   const element = s.doc ? findSlide(s.doc, s.slideId)?.elements.find((el) => el.id === elementId) : undefined;
   if (element?.kind !== 'text') {
+    if (element?.name === WORDS_AS_PRINTED) tell(WORDS_STAY);
     // Insert Text calls commit then starts typing. Its proposed element is not
     // published until the pending content change is accepted.
     const proposed = sourceGate.pending?.next;

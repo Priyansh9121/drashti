@@ -33,12 +33,15 @@ export function SmallSlide({
   nearing,
   atOnce,
   onOver,
+  shape,
 }: {
   picture: RenderSlide;
   nearing: Nearing31;
   atOnce: boolean;
   /** Told as words begin or cease to run past a box on it. */
   onOver?: (over: boolean) => void;
+  /** Its room, width by height, where that is not a wide screen's: a PDF's upright pages. */
+  shape?: number;
 }) {
   const box = useRef<HTMLSpanElement>(null);
   const [near, setNear] = useState(atOnce);
@@ -52,6 +55,7 @@ export function SmallSlide({
     <span
       ref={box}
       className="pointer-events-none relative block aspect-video w-full bg-black"
+      style={shape === undefined ? undefined : { aspectRatio: shape }}
       data-a11y-picture
     >
       {near && (

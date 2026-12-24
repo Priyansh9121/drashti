@@ -7016,7 +7016,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   stops.add('slide editor', () => {
     editorWindow.close();
   });
-  // Simple Mode may edit presentations that its playlists hold. An unscoped read lists PDFs for Insert pages.
+  // Simple Mode may edit presentations that its playlists hold. An unscoped read lists PDFs for Add pages.
   const mayEditSlides = (presentationId?: string) =>
     !stops.done &&
     !quitStarted &&
@@ -7111,7 +7111,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     // After the requested PDF pages have opened, the reading behind ends its job whenever the show needs the computer
     // (anything up, or the stream on air or recording), and waits here, outside every queue, until the show is idle.
     showBusy: () => !pdfReadIdle(),
-    // Extract pages… to a new presentation and its Undo/Redo wait off air (x85); everything else here goes on.
+    // Copy pages out… to a new presentation and its Undo/Redo wait off air (x85); everything else here goes on.
     onAir: () => streaming.inUse() || testOnAir,
     waitForPdfIdle: (signal) => {
       if (signal.aborted || pdfReadIdle()) return Promise.resolve(!signal.aborted);
@@ -7171,8 +7171,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     chooseOutput: async (e, name) => {
       const parent = BrowserWindow.fromWebContents(e.sender);
       const options = {
-        title: 'Save a PDF copy',
-        buttonLabel: 'Save copy',
+        title: 'Save as PDF',
+        buttonLabel: 'Save',
         defaultPath: name.replace(/[\\/:*?"<>|]/gu, ' ').trim() + ' copy.pdf',
         filters: [{ name: 'PDF', extensions: ['pdf'] }],
       };
@@ -7186,7 +7186,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     keepSlide: ({ png, name, place }, current) => keepPageSlide(png, name, place, current),
   });
   // Make a slide… (alpha.21, the owner's "add a slide button to create a slide in drashti"): the editor's window (or the
-  // operator window) asks; Pro Mode only, as Save a PDF copy is.
+  // operator window) asks; Pro Mode only, as Save as PDF is.
   handle(IPC.slideEditor.makeSlide, (e, request) => pdfEditor.makeSlide(e, request));
   handle(IPC.slideEditor.slidePlace, (e): SlidePlace => {
     if (!(fromOperator(e) || editorWindow.isPage(e.sender)) || mode !== 'pro') return { playlist: null };

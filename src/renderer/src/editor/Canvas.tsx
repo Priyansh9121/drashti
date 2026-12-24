@@ -5,7 +5,9 @@ import type { Rect, ShapeElement, SlideElement, TextElement, TextRun } from '../
 import { groupedSelection } from '../../../shared/element-groups';
 import type { EditDoc, EditSlide } from '../../../shared/slide-edit';
 import { legacyFontOf } from '../../../shared/slide-edit';
-import { editingCanvas } from '../../../shared/document-page';
+import { editingCanvas, sourcePaperForCrop } from '../../../shared/document-page';
+import { cropRenderedPage } from '../../../shared/pdf-page-crop';
+import { WORDS_AS_PRINTED } from '../../../shared/pdf-word-font';
 import { useMedia } from '../library/library-store';
 import { shortcutKey } from '../operator/useKeymap';
 import { MediaStill } from '../render/MediaStill';
@@ -20,8 +22,11 @@ import {
   allowSourceContent,
   beginGesture,
   commit,
+  currentLook,
   endGesture,
+  noteMade,
   revokeSourceContent,
+  sayDone,
   select,
   startEditing,
   tell,
@@ -69,8 +74,9 @@ import { isMenuKey, menuBelow, menuPlace, type MenuPlace } from '../ui/Menu';
 import { addTextBox } from './AddTools';
 import { EditorLine } from './EditorLine';
 import { scaleFor, zoomBy, zoomScroll } from './zoom';
-import { pdfMark } from './pdf-marks';
-import type { PdfCanvasTool } from './pdf-marks';
+import { pdfMark, pdfWords } from './pdf-marks';
+import { markMade } from './PdfTools';
+import type { PdfMarkTool } from './pdf-marks';
 import { elementDescription } from './objects';
 import { ObjectMenu } from './ObjectMenu';
 import {
@@ -110,13 +116,13 @@ interface PdfPointerGesture {
   pointerId: number;
   slideId: string;
   before: EditDoc;
-  tool: PdfCanvasTool;
+  tool: PdfMarkTool;
   points: Point[];
 }
 interface PdfPointerPreview {
   slideId: string;
   before: EditDoc;
-  tool: PdfCanvasTool;
+  tool: PdfMarkTool;
   element: ShapeElement;
 }
 
@@ -305,7 +311,15 @@ export function Canvas({
   const top = Math.max(pad, (size.height - height) / 2);
   const elements = slide.elements;
   const visible = elements.filter((el) => !el.hidden);
+  // A PDF's page is its own picture; its words, there to be chosen and read out, are seen only while one is typed in.
+  const pagePicture = elements.some((el) => el.id === editing && el.ofPage) ? undefined : slide.pagePicture;
+  const drawn = pagePicture ? visible.filter((el) => !el.ofPage) : visible;
   const rendered = renderEditedSlide(doc, slide, true);
+  const kept = cropRenderedPage(
+    rendered,
+    slide.documentPage?.crop,
+    sourcePaperForCrop(slide.documentPage, slide.pageSize),
+  );
   const fixedIds = new Set(rendered.masterElementIds);
   const fixed = rendered.elements.filter((el) => fixedIds.has(el.id) && !el.hidden);
   // The words the whole-picture darkening goes under: the first box with any, or a Timer (Session 50).
@@ -380,6 +394,16 @@ export function Canvas({
       const now = useEditor.getState();
       if (!now.doc || now.slideId !== slide.id || !now.pdfTool) return;
       stage.current?.focus();
+      if (now.pdfTool === 'write') {
+        const look = currentLook();
+        if (!look) return;
+        const box = pdfWords(slide, pageSize, pagePoint(e), look);
+        useEditor.setState({ pdfTool: null });
+        noteMade(box.id);
+        commit(addElement(now.doc, slide.id, box), { select: [box.id] });
+        startEditing(box.id);
+        return;
+      }
       pdfPointer.current = {
         id: newId(),
         pointerId: e.pointerId,
@@ -674,10 +698,10 @@ export function Canvas({
       }
       const made = pdfMark(mark.tool, mark.points, mark.id);
       const extent = made ? Math.max(made.frame.width, made.frame.height) * scale : 0;
-      if (made && extent >= DRAG_PX)
+      if (made && extent >= DRAG_PX) {
         commit(addElement(mark.before, mark.slideId, made), { select: [made.id] });
-      else revokeSourceContent(mark.slideId);
-      useEditor.setState({ pdfTool: null });
+        sayDone(markMade(mark.tool));
+      } else revokeSourceContent(mark.slideId);
       return;
     }
     const d = drag.current;
@@ -744,7 +768,8 @@ export function Canvas({
     const target = textBoxes.some((box) => box.id === pressed)
       ? pressed
       : hitTest(textBoxes, pointOf(e), CLICK_DISTANCE_PX / scale);
-    if (target) startEditing(target, { x: e.clientX, y: e.clientY });
+    // Words that are only a picture say why nothing is typed.
+    startEditing(target ?? pressed ?? '', { x: e.clientX, y: e.clientY });
   };
 
   const openObjectMenu = (at: MenuPlace, point?: Point) => {
@@ -808,18 +833,19 @@ export function Canvas({
       }
       return;
     }
-    if (e.key === 'Enter' && single?.kind === 'text') {
+    const words = single?.kind === 'text' || single?.name === WORDS_AS_PRINTED ? single : undefined;
+    if (e.key === 'Enter' && words) {
       e.preventDefault();
-      startEditing(single.id);
+      startEditing(words.id);
       return;
     }
     // Typing with words chosen changes them, where they were clicked (at their end when chosen another way): the key
     // itself goes to the box, which has the keyboard by then. Backspace after a click takes out a letter, never the box.
     const clicked = typeAt.current?.id === single?.id ? typeAt.current : null;
-    if (single?.kind === 'text' && (writes(e, platform === 'darwin') || (e.key === 'Backspace' && clicked))) {
+    if (words && (writes(e, platform === 'darwin') || (e.key === 'Backspace' && clicked))) {
       typeAt.current = null;
       flushSync(() => {
-        startEditing(single.id, clicked?.at ?? null);
+        startEditing(words.id, clicked?.at ?? null);
       });
       return;
     }
@@ -994,6 +1020,7 @@ export function Canvas({
             >
               {background?.mediaId && <CueStill mediaId={background.mediaId} props={background.props} />}
               <SlideBackdropView slide={rendered} />
+              {pagePicture && <ElementView el={pagePicture} media="still" />}
               {fixed.length > 0 && (
                 <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} data-master-content="">
                   {fixed.map((el) => [
@@ -1014,7 +1041,16 @@ export function Canvas({
                 slide's transliteration is of, for its words' lang (Sessions 31–36, I18N-4). */}
               <TranslitSourceContext.Provider value={translitSource(visible)}>
                 <MeasureContext.Provider value={keepMeasure}>
-                  {visible.map((el) => [
+                  {pagePicture && (
+                    <div data-page-words="" style={{ opacity: 0 }}>
+                      {visible.map(
+                        (el) =>
+                          el.ofPage &&
+                          el.kind === 'text' && <ElementView key={el.id} el={el} media="still" />,
+                      )}
+                    </div>
+                  )}
+                  {drawn.map((el) => [
                     // Darkening behind the words (Sessions 31–36, SLD-3), as the screens draw it.
                     el.id === wholeUnder ? wholeDarkening : null,
                     el.id === editing && el.kind === 'text' ? (
@@ -1035,6 +1071,22 @@ export function Canvas({
                   ])}
                 </MeasureContext.Provider>
               </TranslitSourceContext.Provider>
+              {/* Over what is cut off this page: the screens and a saved PDF leave it out. */}
+              {kept.pageCrop && (
+                <div
+                  data-testid="page-cut"
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    left: kept.pageCrop.x,
+                    top: kept.pageCrop.y,
+                    width: kept.width,
+                    height: kept.height,
+                    boxShadow: `0 0 0 ${String(pageSize.width + pageSize.height)}px rgb(0 0 0 / 60%)`,
+                    pointerEvents: 'none',
+                  }}
+                />
+              )}
             </div>
             {visiblePdfDraft && (
               <div
@@ -1045,7 +1097,10 @@ export function Canvas({
                 <ElementView el={visiblePdfDraft} media="still" />
               </div>
             )}
-            <Selection elements={selected} scale={scale} handles={!editing && single !== undefined} />
+            {/* While a mark's tool is on a drag draws; the last mark's handles come as the tool goes. */}
+            {!pdfTool && (
+              <Selection elements={selected} scale={scale} handles={!editing && single !== undefined} />
+            )}
             {aids.grid && (
               <svg
                 data-testid="editor-grid"
@@ -1158,7 +1213,7 @@ export function Canvas({
           {status}
         </p>
       </div>
-      <EditorLine chosen={selected} empty={empty} fit={fit} />
+      <EditorLine chosen={selected} empty={empty} cut={kept.pageCrop !== undefined} fit={fit} />
       {objectMenu?.slideId === slide.id && (
         <ObjectMenu
           at={objectMenu.at}

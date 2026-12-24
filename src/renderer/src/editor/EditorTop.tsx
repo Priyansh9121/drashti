@@ -21,6 +21,7 @@ import { Truncate } from '../ui/Truncate';
 import { CLOSE_WHEN_SHORT } from './editor-fold';
 import type { EditorGroup } from './editor-store';
 import { requestClose, revokeSourceContent, useEditor } from './editor-store';
+import { slideWord } from './slide-actions';
 import { pdfEditorTabs } from './pdf-context';
 import type { Saving } from './save-slides';
 import { finishTextEditing, redoAny, undoAny } from './TextBoxEditor';
@@ -75,6 +76,7 @@ export function EditorTop({
 }) {
   const ready = useEditor((s) => s.doc !== null);
   const saving = useEditor((s) => s.saving);
+  const whose = useEditor((s) => (slideWord(s.doc) === 'page' ? 'Pages' : 'Slides'));
   const dirty = useEditor(editorHasChanges);
   // Undo and Redo, typing too (Session 55, Part 17a): while typing, its own steps first, then the editor's.
   const canUndo = useEditor(
@@ -103,7 +105,7 @@ export function EditorTop({
         <div className="mr-1 min-w-20 flex-[0_1_20rem]">
           {/* In Rekha a name the operator typed is set in its words' face (the art director, ART-DIRECTION.md §7). */}
           <h1 id={titleId} className="font-display text-sm font-bold rekha:font-sans">
-            <Truncate text={`Slides of “${name}”`} />
+            <Truncate text={`${whose} of “${name}”`} />
           </h1>
           {ready && (
             <p role="status" data-testid="editor-saved" className="truncate text-xs text-muted">
