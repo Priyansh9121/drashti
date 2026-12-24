@@ -16,6 +16,7 @@ import {
   type PageGlobals,
 } from './helpers';
 import {
+  changeOver,
   drawPicture,
   engineState,
   goLive,
@@ -172,6 +173,8 @@ for (const moment of moments)
       await expect(win.getByTestId('slide-thumb')).toHaveCount(4);
       await win.getByTestId('slide-thumb').first().click();
       const start = async (index: number, held = true) => {
+        // The one that is a Fade when it is pressed in the middle of another.
+        if (moment.kind === 'universes') await changeOver(win);
         // Freeze before Go: a slow test-driver RPC must not retire the real transition before setup seeks it.
         await holdClock(app, held ? await app.evaluate(() => Date.now()) : null);
         expect(await goLive(win, id, index)).toMatchObject({ ok: true });
@@ -471,6 +474,7 @@ if (!asked || asked === 'universes')
         return light.reduce((sum, v) => sum + v, 0) / light.length;
       };
       const start = async (index: number) => {
+        await changeOver(win);
         await holdClock(app, await app.evaluate(() => Date.now()));
         expect(await goLive(win, id, index)).toMatchObject({ ok: true });
         const shownAt = (await engineState(win)).layers.slide?.shownAt;

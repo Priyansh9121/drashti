@@ -18,7 +18,7 @@ import {
   setUpScreen,
 } from './helpers';
 import { gridOf, PLAIN_COLOURS } from './pixels';
-import { engineState, goLive, holdClock, makeSlides, setTransition } from './placeholder-slides';
+import { changeOver, engineState, goLive, holdClock, makeSlides, setTransition } from './placeholder-slides';
 
 /*
  * Slide changes judged as WCAG 2.3.1 judges them, on the hall's real frames (alpha.31): not only over the frame and
@@ -176,10 +176,7 @@ async function framesOf(
     await expect(layer).toHaveAttribute('data-fade', '0.000');
     await holdClock(app, at + 4000);
     await expect(hall.locator('[data-layer="slide"][data-fading="true"]')).toHaveCount(0);
-    // The held clock is the hall's alone. By the engine's, which goes on, the slide before must be over too, or the
-    // change measured is one pressed in the middle of another (asPressed).
-    const comes = (await engineState(win)).layers.slide?.transition?.durationMs ?? 0;
-    await expect.poll(() => Date.now() > at + comes, { intervals: [50] }).toBe(true);
+    await changeOver(win);
   };
   await settled(await go(pair.from));
   let shownAt = await go(pair.to);
