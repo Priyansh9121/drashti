@@ -144,7 +144,6 @@ function flanks(ctx: CanvasRenderingContext2D, s: Scene): void {
   if (tall) ctx.rotate(Math.PI / 2);
   const [wide, high] = [FLANK.w * u, FLANK.h * u];
   const plate = picture(`watch flank ${String(Math.round(wide))}`, wide, high, (on, a, b) => {
-    on.imageSmoothingQuality = 'high';
     on.drawImage(ART.flank, 0, 0, a, b);
   });
   // On whole pixels: laid down as it is.
