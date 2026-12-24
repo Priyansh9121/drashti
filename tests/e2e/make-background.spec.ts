@@ -33,11 +33,19 @@ async function painted(page: Page) {
 
 /** The library's pictures by name, with their size. */
 const pictures = (win: Page) =>
-  win.evaluate(async () =>
-    (await (globalThis as PageGlobals).drashti.library.listMedia())
-      .filter((m) => m.kind === 'image')
-      .map((m) => ({ name: m.name, width: m.width, height: m.height })),
-  );
+  win.evaluate(async () => {
+    const media = await (globalThis as PageGlobals).drashti.library.listMedia();
+    return Promise.all(
+      media
+        .filter((m) => m.kind === 'image')
+        .map(async ({ id, name }) => {
+          const picture = new Image();
+          picture.src = `drashti-media://media/${id}`;
+          await picture.decode();
+          return { name, width: picture.naturalWidth, height: picture.naturalHeight };
+        }),
+    );
+  });
 
 const wallpapers = (win: Page) =>
   win.evaluate(async () => {
@@ -114,7 +122,7 @@ test('a slide’s background made in the slide editor, in the slide’s shape, a
     await openLibrary(win);
     await win.getByTestId('presentation-list').getByRole('button', { name: 'Placeholder song' }).click();
     await win.getByTestId('edit-slides').click();
-    const { ed, editor } = await slideEditorWindow(app);
+    const { ed, editor } = await slideEditorWindow(app, { simple: true });
     await editor.getByTestId('quick-background').click();
     await ed.getByRole('menuitem', { name: 'Make a background…' }).click();
     const made = await painted(ed);
