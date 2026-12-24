@@ -1,5 +1,5 @@
 import { useWorkProps30 } from '../operator/operator-work30';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   WALLPAPER_FADE_MAX_MS,
   WALLPAPER_SECONDS_MAX,
@@ -10,6 +10,7 @@ import { Button, IconButton } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field, NumberInput } from '../ui/Field';
 import { ArrowDown, ArrowUp, ImagePlus, X } from '../ui/icons';
+import { useListMotion } from '../ui/structure-motion';
 import { Truncate } from '../ui/Truncate';
 import { importWallpapers, saveWallpaper, useWallpapers } from './wallpaper-store';
 
@@ -49,6 +50,12 @@ export function WallpaperEditor() {
       ? `From 0 to ${String(WALLPAPER_FADE_MAX_MS / 1000)} seconds.`
       : null;
   const pictures = wallpaper.pictures.map((p) => p.mediaId);
+  // A picture may be in it twice: each row is known by which of its own it is, so that it moves and keeps the keyboard.
+  const rowIds = pictures.map(
+    (id, at) => `${id}:${String(pictures.slice(0, at).filter((other) => other === id).length)}`,
+  );
+  const rows = useRef<HTMLOListElement>(null);
+  useListMotion(rows, rowIds, wallpaper.id);
   const timing = { secondsEach: wallpaper.secondsEach, fadeMs: wallpaper.fadeMs };
   /** The pictures in a new order, kept at once. */
   const keep = (order: string[]) => void saveWallpaper(wallpaper.id, order, timing);
@@ -86,12 +93,14 @@ export function WallpaperEditor() {
     >
       <div className="flex flex-col gap-3">
         <ol
+          ref={rows}
           aria-label="Its pictures, in order"
           className="ring-room31 flex max-h-64 flex-col gap-1 overflow-y-auto"
         >
           {wallpaper.pictures.map((p, i) => (
             <li
-              key={`${String(i)}:${p.mediaId}`}
+              key={rowIds[i]}
+              data-structure-row={rowIds[i]}
               data-testid="wallpaper-editor-picture"
               className="flex min-w-0 items-center gap-2 rounded-md border border-line px-2 py-1"
             >

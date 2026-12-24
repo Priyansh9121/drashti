@@ -1,9 +1,10 @@
-import { useId } from 'react';
+import { useId, useRef } from 'react';
 import type { Lang } from '../../../shared/model';
 import { LANG_NAMES } from '../../../shared/themes';
 import { USUAL_ORDER } from '../../../shared/tracks';
 import { IconButton } from '../ui/Button';
 import { ArrowDown, ArrowUp } from '../ui/icons';
+import { useListMotion } from '../ui/structure-motion';
 import { Checkbox } from '../ui/Toggle';
 
 /**
@@ -24,7 +25,9 @@ export function LanguagePicker({
 }) {
   const name = useId();
   const chosen = value ?? [];
-  const rest = USUAL_ORDER.filter((l) => !chosen.includes(l));
+  const all = [...chosen, ...USUAL_ORDER.filter((l) => !chosen.includes(l))];
+  const rows = useRef<HTMLOListElement>(null);
+  useListMotion(rows, all, 'languages');
   const move = (lang: Lang, by: -1 | 1) => {
     const at = chosen.indexOf(lang);
     const to = at + by;
@@ -66,8 +69,8 @@ export function LanguagePicker({
         </label>
       </div>
       {value !== null && (
-        <ol className="space-y-1" aria-label="Languages shown, in order">
-          {[...chosen, ...rest].map((lang) => {
+        <ol ref={rows} className="space-y-1" aria-label="Languages shown, in order">
+          {all.map((lang) => {
             const on = chosen.includes(lang);
             const at = chosen.indexOf(lang);
             return (
@@ -76,6 +79,7 @@ export function LanguagePicker({
                 className="flex items-center gap-1.5"
                 data-testid="language-row"
                 data-lang={lang}
+                data-structure-row={lang}
               >
                 <Checkbox
                   label={LANG_NAMES[lang]}

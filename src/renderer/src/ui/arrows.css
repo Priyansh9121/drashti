@@ -1,0 +1,307 @@
+/*
+ * How arrows move (the owner, 25 Dec 2026: "the arrow movements in app can be more premium"). Each kind has one
+ * movement that says what its press does, all on the window's one curve, 120, 200 or 320 ms long:
+ *
+ *   leads on, up, down   it goes ahead and the next comes in from behind, both drawn out by a hair on the way
+ *   goes back            it draws back by a hair first
+ *   opens a window ↗     it lifts off its corner: a shadow stays, and a trace of light goes out behind it
+ *   turns round ↻ ↩      once along its own arc, the old one its faint track
+ *   folds ⌄              two arms on a hinge, which swing through straight into the other way
+ *   opens a menu ▾       it comes a hair nearer to it
+ *
+ * motion/arrows.ts sets one going (--arrow-run, 0 to 1): as the mouse comes to a button that leads somewhere, not while
+ * anything is live, and as the mouse has pressed it. Never by key, never on a show control. It is paint in the icon's
+ * own place: no target, focus or layout moves, and at rest nothing of it is left.
+ */
+@property --arrow-run {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+/* How far a fold's arms have swung, or ↗ has lifted off. */
+@property --arrow-turn {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+/* Which way each points. */
+svg:is(.lucide-chevron-right, .lucide-arrow-right) {
+  --arrow-x: 1;
+}
+svg:is(.lucide-chevron-left, .lucide-arrow-left) {
+  --arrow-x: -1;
+}
+svg:is(
+  .lucide-chevron-up,
+  .lucide-arrow-up,
+  .lucide-corner-left-up,
+  .lucide-a-arrow-up,
+  .lucide-arrow-up-to-line
+) {
+  --arrow-y: -1;
+}
+svg:is(.lucide-chevron-down, .lucide-arrow-down, .lucide-a-arrow-down, .lucide-arrow-down-to-line) {
+  --arrow-y: 1;
+}
+
+/* On its way: its own lines go, and [data-next], a copy of them, comes. */
+svg[data-arrow] {
+  overflow: visible;
+  /* It sets off gently; one that draws back first is behind its place at first. */
+  --way: calc(var(--arrow-run) * max(var(--arrow-run), -1 * var(--arrow-run)));
+  --drawn: calc(0.8 * max(var(--way), 0) * (1 - var(--way)) + min(var(--way), 0));
+  & > * {
+    --at: var(--way);
+    transform-origin: calc(12px + var(--arrow-x, 0) * 5px) calc(12px + var(--arrow-y, 0) * 5px);
+    translate: calc(var(--arrow-x, 0) * var(--at) * 11px) calc(var(--arrow-y, 0) * var(--at) * 11px);
+    scale: calc(1 + var(--arrow-x, 0) * var(--arrow-x, 0) * var(--drawn))
+      calc(1 + var(--arrow-y, 0) * var(--arrow-y, 0) * var(--drawn));
+    opacity: clamp(0, 2.2 - 2.6 * var(--way), 1);
+  }
+  & > [data-next] {
+    --at: calc(var(--way) - 1);
+    opacity: clamp(0, 3 * var(--way) - 0.45, 1);
+  }
+  /* One that comes to a line never goes past it. */
+  &:is(.lucide-arrow-down-to-line, .lucide-arrow-up-to-line) > path {
+    --at: 0;
+  }
+  /* The letter beside a small arrow, and the line an arrow comes to, stand still. */
+  &:is(.lucide-a-arrow-up, .lucide-a-arrow-down, .lucide-arrow-down-to-line) > path:nth-child(n + 3),
+  &.lucide-arrow-up-to-line > path:first-child {
+    translate: none;
+    scale: none;
+    opacity: 1;
+  }
+  &:is(.lucide-a-arrow-up, .lucide-a-arrow-down, .lucide-arrow-down-to-line)
+    > [data-next]
+    > :nth-child(n + 3),
+  &.lucide-arrow-up-to-line > [data-next] > :first-child {
+    display: none;
+  }
+
+  /* Out to the corners (⤢), or in from them. */
+  &:is(.lucide-maximize-2, .lucide-minimize-2) > * {
+    transform-origin: 12px 12px;
+    scale: calc(1 + var(--at) * var(--out));
+  }
+  &.lucide-maximize-2 {
+    --out: 0.45;
+  }
+  &.lucide-minimize-2 {
+    --out: -0.45;
+  }
+
+  /* Round, where its arc is a circle. */
+  &:is(.lucide-rotate-cw, .lucide-rotate-ccw, .lucide-refresh-cw) > * {
+    transform-origin: 12px 12px;
+    rotate: calc(var(--way) * var(--round));
+    opacity: 1;
+  }
+  &.lucide-rotate-cw {
+    --round: 1turn;
+  }
+  &.lucide-rotate-ccw {
+    --round: -1turn;
+  }
+  &.lucide-refresh-cw {
+    --round: 0.5turn;
+  }
+
+  /* Along an arc that is none: its lines are drawn from their tails, and its tips open where they run straight. */
+  &:is(.lucide-undo-2, .lucide-redo-2, .lucide-repeat, .lucide-shuffle) {
+    & > * {
+      opacity: clamp(0.3, 1 - 3 * var(--way), 1);
+    }
+    & > [data-next] {
+      opacity: min(1, var(--way) * 8);
+      & > path {
+        --left: calc((1 - var(--way)) * var(--long));
+        stroke-dasharray: var(--long) var(--long);
+        stroke-dashoffset: calc(var(--left) * var(--drawn-from, 1));
+      }
+    }
+    &:is(.lucide-undo-2, .lucide-redo-2) > [data-next] > :first-child,
+    &.lucide-repeat > [data-next] > :nth-child(odd),
+    &.lucide-shuffle > [data-next] > :nth-child(-n + 2) {
+      stroke-dasharray: none;
+      translate: calc(var(--left) * var(--behind, -1));
+      opacity: clamp(0, (var(--way) - var(--opens)) * 8, 1);
+    }
+  }
+  /* How long its line is, where its tip opens, which end the line is drawn from (-1: its tip's), and where behind is. */
+  &:is(.lucide-undo-2, .lucide-redo-2) {
+    --long: 31.4px;
+    --opens: 0.66;
+    --drawn-from: -1;
+  }
+  &.lucide-undo-2 {
+    --behind: 1;
+  }
+  &.lucide-repeat {
+    --long: 21.4px;
+    --opens: 0.35;
+    & > [data-next] > :nth-child(3) {
+      --behind: 1;
+    }
+  }
+  &.lucide-shuffle {
+    --long: 26px;
+    --opens: 0.75;
+    & > [data-next] > :last-child {
+      --drawn-from: -1;
+    }
+  }
+}
+
+/* ↗ (ui/icons.ts): its shadow, its light, and its own two lines. */
+svg.lucide-arrow-up-right {
+  & > path {
+    translate: calc(var(--arrow-turn) * 2.6px) calc(var(--arrow-turn) * -2.6px);
+    opacity: 1;
+  }
+  & > .arrow-shadow {
+    stroke: black;
+    opacity: calc(var(--arrow-turn) * 0.18);
+    translate: calc(var(--arrow-turn) * -0.6px) calc(var(--arrow-turn) * 1.4px);
+  }
+  & > .arrow-light {
+    stroke: var(--console-set-ring, currentColor);
+    stroke-width: 1.75;
+    stroke-dasharray: 9px 40px;
+    stroke-dashoffset: calc(9px - var(--arrow-run) * 16px);
+    opacity: clamp(0, 4 * var(--arrow-run) * (1 - var(--arrow-run)), 1);
+    translate: none;
+  }
+}
+
+/*
+ * What folds (ui/TurningChevron.tsx), two arms on a hinge: it moves over, and one arm swings round it, or both. The arrow
+ * of a sorted column is one too: its shaft stands, and its head goes over to the other end.
+ */
+svg[data-fold-chevron] {
+  --turned: calc(var(--arrow-turn) * var(--arrow-turn));
+  & > path:nth-child(-n + 2) {
+    translate: calc(var(--turned) * var(--hinge-x, 0px)) calc(var(--turned) * var(--hinge-y));
+    rotate: calc(var(--turned) * var(--arm));
+  }
+  &.lucide-chevron-right {
+    --hinge-x: -3px;
+    --hinge-y: 3px;
+    --arm: 0deg;
+    & > path {
+      transform-origin: 15px 12px;
+    }
+    & > path:last-child {
+      --arm: -180deg;
+    }
+  }
+  &.lucide-chevron-down {
+    --hinge-y: -6px;
+    --arm: -90deg;
+    & > path {
+      transform-origin: 12px 15px;
+    }
+    & > path:last-child {
+      --arm: 90deg;
+    }
+  }
+  &.lucide-arrow-up {
+    --hinge-y: 14px;
+    --arm: 90deg;
+    & > path {
+      transform-origin: 12px 5px;
+    }
+    & > path:nth-child(2) {
+      --arm: -90deg;
+    }
+  }
+  &:is([data-open], [aria-expanded='true'] > *) {
+    --arrow-turn: 1;
+  }
+}
+
+/*
+ * What stands or falls with something else takes its time to: a fold, the lean of an arrow pointed at, a menu's arrow.
+ * As the rest, only for a real pointer, with motion on, and never in a contrast theme.
+ */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  html[data-console-motion30='on'] body:not([data-by-key]),
+  body.web {
+    & svg[data-fold-chevron][data-turning] {
+      transition: --arrow-turn 120ms var(--ease-out);
+      &:is([data-open], [aria-expanded='true'] > *) {
+        transition-duration: 200ms;
+      }
+    }
+    & svg[data-arrow-leans] {
+      transition: translate 120ms var(--ease-out);
+      &.lucide-arrow-up-right {
+        transition-property: --arrow-turn;
+      }
+    }
+    & svg:is([aria-haspopup='menu'] *, select + *) {
+      transition: transform 120ms var(--ease-out);
+    }
+  }
+  html[data-console-motion30='on'],
+  body.web {
+    & svg.lucide-chevron-down:is([aria-haspopup='menu'][aria-expanded='true'] *, select:open + *) {
+      transform: translateY(2px);
+    }
+  }
+  html[data-console-motion30='on'] body [data-hand31]:hover svg[data-arrow-leans] {
+    transition-duration: 200ms;
+    translate: calc(var(--arrow-x, 0) * 2px) calc(var(--arrow-y, 0) * 2px);
+    &.lucide-arrow-up-right {
+      --arrow-turn: 1;
+    }
+  }
+}
+
+/*
+ * The words of a button that leads on: pointed at, a line is drawn under them from the left (ui/LinkWords31.tsx).
+ */
+body:is(.operator, .editor) [data-help-link-words30] {
+  position: relative;
+  display: inline-block;
+}
+body:is(.operator, .editor) [data-help-link-words30]::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  html[data-console-motion30='on'] body:is(.operator, .editor) {
+    /* Only of the link the mouse is on, or has just left (use-console-motion30.ts): the others are never asked, and the
+       window opens with none of them ready to move. */
+    :is(button, a[href], summary)[data-help-text-link30][data-hand31] [data-help-link-words30]::after {
+      transition: transform 200ms var(--a30-out);
+    }
+    :is(button, a, summary)[data-help-text-link30]:not([data-show-control]):hover
+      [data-help-link-words30]::after {
+      transform: scaleX(1);
+    }
+  }
+}
+/* A key takes the line away, a partly drawn one too: it is the pointer's. */
+:is(html:not([data-console-motion30='on']) body, body[data-by-key]):is(.operator, .editor) {
+  [data-help-link-words30]::after {
+    transition: none !important;
+    transform: scaleX(0) !important;
+  }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active), (hover: none), (pointer: coarse) {
+  body:is(.operator, .editor) [data-help-link-words30]::after {
+    transition: none !important;
+    transform: scaleX(0) !important;
+  }
+}

@@ -1,9 +1,11 @@
 import { showQuiet } from '../engine/show-quiet';
 import { installAnswers31 } from '../motion/answers-bindings31';
+import { arrowLeads, arrowRests } from '../motion/arrows';
 import { installConsolePointer30 } from '../motion/console-pointer-bindings30';
 import { stopConsoleAnimations30 } from '../motion/console-transition30';
 import { installSearchLight31 } from '../motion/search-light31';
 import { useSyncExternalStore } from 'react';
+import './arrows.css';
 import './smooth31.css';
 import {
   CONSOLE_MOTION30,
@@ -36,7 +38,7 @@ const GIVE_MS = 80;
 let keyboardEpoch = 0;
 /**
  * The one button the mouse is on, and those it has only just left, for their way back: they alone may swell, shine or
- * give (styles/buttons31.css), or have the line under their words drawn (ui/arrow-hover30.css). A key leaves them as they
+ * give (styles/buttons31.css), or have the line under their words drawn (ui/arrows.css). A key leaves them as they
  * are drawn, so nothing moves, and only takes their give away: Space presses a button too.
  */
 function handOn(target: EventTarget | null): void {
@@ -53,6 +55,7 @@ function handOn(target: EventTarget | null): void {
       was,
       window.setTimeout(() => {
         was.removeAttribute('data-hand31');
+        arrowRests(was);
         left.delete(was);
       }, WAY_BACK_MS),
     );
@@ -60,8 +63,10 @@ function handOn(target: EventTarget | null): void {
     window.clearTimeout(left.get(next));
     left.delete(next);
   }
-  if (hand && !['yes', 'down'].includes(hand.getAttribute('data-hand31') ?? '') && mayStart(hand))
+  if (hand && !['yes', 'down'].includes(hand.getAttribute('data-hand31') ?? '') && mayStart(hand)) {
     hand.setAttribute('data-hand31', 'yes');
+    arrowLeads(hand);
+  }
 }
 /**
  * Right after the show changed nothing starts to move (engine/show-quiet.ts): a button pointed at then swells at the

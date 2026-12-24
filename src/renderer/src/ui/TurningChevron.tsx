@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { showQuiet } from '../engine/show-quiet';
-import { ChevronDown, ChevronRight } from './icons';
+import { FoldDown, FoldRight, FoldUp } from './icons';
+
+const SHAPES = { right: FoldRight, down: FoldDown, up: FoldUp };
 
 /*
- * The one chevron of everything that folds (alpha.31, the owner: "smooth in everything, in arrows"): it turns with what
- * it opens, instead of being changed for another picture. Turned, it is drawn as the picture it replaced, so nothing
- * looks different at rest. `turning` false turns it at once (a fold nobody pressed: ui/Panel.tsx), and so does a press
- * right after the show changed (engine/show-quiet.ts); the keyboard, motion Off and reduced motion always do
- * (ui/smooth31.css).
+ * The one chevron of everything that folds (alpha.31, the owner: "smooth in everything, in arrows"): its two arms swing
+ * over with what it opens (ui/arrows.css), instead of it being changed for another picture. Swung, it is drawn as the
+ * picture it replaced, so nothing looks different at rest. `turning` false swings it at once (a fold nobody pressed:
+ * ui/Panel.tsx), and so does a press right after the show changed (engine/show-quiet.ts); the keyboard, motion Off and
+ * reduced motion always do.
  */
 export function TurningChevron({
   open,
@@ -17,8 +19,8 @@ export function TurningChevron({
   inShowRow = false,
 }: {
   open: boolean;
-  /** Where it points while shut: right (it turns down), or down (it turns up). */
-  from?: 'right' | 'down';
+  /** Where it points while shut: right (it opens down), down (it opens up), or up, a sorted column's (down: descending). */
+  from?: keyof typeof SHAPES;
   size?: number;
   turning?: boolean;
   /** In a playlist's row: a show control, which stands still (app.css), but a presentation's name there only folds. */
@@ -27,7 +29,7 @@ export function TurningChevron({
   // Decided as it turns, and kept until it turns again.
   const [last, setLast] = useState({ open, moves: true });
   if (last.open !== open) setLast({ open, moves: showQuiet() });
-  const Shape = from === 'right' ? ChevronRight : ChevronDown;
+  const Shape = SHAPES[from];
   return (
     <Shape
       size={size}
@@ -35,7 +37,8 @@ export function TurningChevron({
       data-fold-chevron=""
       data-turning={turning && last.moves ? '' : undefined}
       data-console-motion-paint30={inShowRow ? '' : undefined}
-      className={open ? (from === 'right' ? 'rotate-90' : 'rotate-180') : undefined}
+      data-open={open ? '' : undefined}
+      className="shrink-0"
     />
   );
 }

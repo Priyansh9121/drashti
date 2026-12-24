@@ -20,7 +20,8 @@ import { gmailKey, type AccessPerson } from '../../../shared/access-protocol';
 import { Badge } from '../ui/Badge';
 import { ConsoleIcon30 } from '../ui/ConsoleButtonPaint30';
 import { cx } from '../ui/cx';
-import { ArrowDown, ArrowUp, ArrowUpDown } from '../ui/icons';
+import { ArrowUpDown } from '../ui/icons';
+import { TurningChevron } from '../ui/TurningChevron';
 import { layoutRows, scrollToShow, visibleRows } from '../ui/virtual';
 
 /*
@@ -373,7 +374,6 @@ export function AccessTable({
           <tr aria-rowindex={1}>
             {ACCESS_COLUMNS.map((c, i) => {
               const sorted = sort.column === c.id;
-              const Arrow = sorted ? (sort.descending ? ArrowDown : ArrowUp) : ArrowUpDown;
               return (
                 <th
                   key={c.id}
@@ -402,11 +402,11 @@ export function AccessTable({
                     }}
                   >
                     <span className="truncate">{c.label}</span>
-                    <ConsoleIcon30
-                      icon={Arrow}
-                      size={12}
-                      className={cx('shrink-0', !sorted && 'text-faint')}
-                    />
+                    {sorted ? (
+                      <TurningChevron from="up" open={sort.descending} size={12} />
+                    ) : (
+                      <ConsoleIcon30 icon={ArrowUpDown} size={12} className="shrink-0 text-faint" />
+                    )}
                   </button>
                 </th>
               );

@@ -588,12 +588,12 @@ let chosenBefore: string[] = [];
 const CASES: KeepCase[] = [
   {
     name: 'M1-01, the Wallpaper row’s arrow gives under the pointer',
-    // The arrow turns with the picker it opens, in the sections' own 200 ms (ui/smooth31.css); the face around it gives.
+    // The arrow turns with the picker it opens, in 200 ms (ui/arrows.css); the face around it gives.
     parts: {
       face: `[data-testid="wallpaper-choose"] > ${FACE}`,
       turn: '[data-testid="wallpaper-choose"] [data-fold-chevron]',
     },
-    plays: [...pressOf('face'), { on: 'turn', properties: ['rotate'], ms: 200 }],
+    plays: [...pressOf('face'), { on: 'turn', properties: ['--arrow-turn'], ms: 200 }],
     arm: async (win) => {
       const choose = win.getByTestId('wallpaper-choose');
       await expect(win.getByTestId('wallpaper-picker')).toHaveCount(0);
