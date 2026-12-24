@@ -481,7 +481,8 @@ export function dragCrop(
   if (edge.includes('s')) bottom = clamp(bottom + dy, top + MIN_CROP, 1);
   const ratio = shapeRatio(shape);
   if (ratio === null || turned.width <= 0 || turned.height <= 0)
-    return { x: left, y: top, w: right - left, h: bottom - top };
+    // The subtraction may leave the smallest a hair under MIN_CROP, which Save refuses.
+    return { x: left, y: top, w: Math.max(MIN_CROP, right - left), h: Math.max(MIN_CROP, bottom - top) };
   // A shape: the height follows the width (a side edge or a corner), or the width the height (top or bottom),
   // anchored at the side not dragged, and both made smaller where it would leave the picture.
   const r = (ratio * turned.height) / turned.width;
