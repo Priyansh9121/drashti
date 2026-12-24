@@ -35,12 +35,14 @@ export function nearestApprovedColour30(id: string, background: string): Approve
   const exact = APPROVED_COLOURS_30.find((colour) => colour.id === now);
   if (exact) return exact;
   const old = rgb(background);
-  const first = APPROVED_COLOURS_30[0];
+  // The nearest is one of metal, as alpha.30's own were: what a computer saved never becomes glass by itself.
+  const metal = APPROVED_COLOURS_30.filter(({ t }) => !('mat' in t));
+  const first = metal[0];
   if (!first) throw new Error('The approved colour list is empty.');
   if (!old) return first;
   let closest = first;
   let distance = Infinity;
-  for (const colour of APPROVED_COLOURS_30) {
+  for (const colour of metal) {
     const candidate = rgb(colour.t.bg);
     if (!candidate) throw new Error('Invalid approved background.');
     const score = candidate.reduce((sum, channel, index) => sum + (channel - (old[index] ?? 0)) ** 2, 0);
@@ -317,7 +319,15 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
     '--console-empty-field': paints ? emptyFieldWords31(paints) : 'initial',
     '--console-quiet-selected': paints && chosen ? quietChosen(paints, chosen) : 'initial',
     // "Up next", in the main button's metal as far as that reads: on its own plate, and on Simple Mode's panel.
-    '--console-next-s2': paints ? inkOn(paints, paints.nxt, [paints.s2, plate(paints.s2)]) : 'initial',
+    // Of glass, that plate is painted as what is chosen.
+    '--console-next-s2':
+      paints && chosen
+        ? inkOn(
+            paints,
+            paints.nxt,
+            [paints.s2, 'mat' in paints ? chosen : paints.s2].flatMap((on) => [on, plate(on)]),
+          )
+        : 'initial',
     '--console-next-s1': paints ? inkOn(paints, paints.nxt, [paints.w1]) : 'initial',
     '--console-rail-ring': paints
       ? [paints.s1, paints.s2, paints.s3, keyTop30(paints)].every(
