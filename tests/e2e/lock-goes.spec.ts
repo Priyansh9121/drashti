@@ -140,6 +140,8 @@ test('a token taken: the card says so, its boxes are a tick, and nothing is aske
 
 /** As lock-goes.ts has it: from the yes until the light is up. */
 const LIGHT_COMES_MS = 1200;
+/** And from a press there: a second one, right after it, never lands in the operator window. */
+const SECOND_PRESS_MS = 400;
 
 interface Shows {
   /** When the operator window was ready, whether it stood in sight in that same turn, and when it came. */
@@ -209,9 +211,11 @@ test('a token taken: the operator window, ready meanwhile, comes once the light 
 });
 
 for (const press of ['key', 'mouse'] as const)
-  test(`a token taken: a press on the lock window (${press}) brings the operator window at once`, async () => {
-    const { ready, came } = await byToken({ reduced: false, pressAsReady: press });
-    expect(came - ready).toBeLessThan(250);
+  test(`a token taken: a press on the lock window (${press}) brings the operator window, once a second press is over`, async () => {
+    const { yes, ready, came } = await byToken({ reduced: false, pressAsReady: press });
+    const due = Math.max(ready, Math.min(ready + SECOND_PRESS_MS, yes + LIGHT_COMES_MS));
+    expect(came).toBeGreaterThanOrEqual(due - 5);
+    expect(came - due).toBeLessThan(250);
   });
 
 test('a token taken where nothing is to move: the operator window comes the moment it is ready', async () => {

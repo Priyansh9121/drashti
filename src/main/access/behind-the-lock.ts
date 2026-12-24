@@ -269,8 +269,8 @@ export async function prepareTheLock(o: {
     const lockAfter = setTimeout(showLock, LOCK_WINDOW_AFTER_MS);
     // Never at an ordinary start, however long the list takes to answer it: only a token typed now has a light to see.
     let byToken = false;
-    const stopHearing = service.onView(({ busy, message }) => {
-      byToken = busy === 'redeeming' || (byToken && message === null);
+    const stopHearing = service.onView(({ busy, message, reason }) => {
+      byToken = busy === 'redeeming' || (byToken && message === null && reason === null);
     });
     onAccessChange((state) => {
       if (opened) return;
@@ -279,7 +279,7 @@ export async function prepareTheLock(o: {
         clearTimeout(lockAfter);
         log.info('Access: let in: Drashti opens');
         stopHearing();
-        if (byToken && lockWindow && !o.still()) firstShow = onceTheLightIsUp(lockWindow);
+        if (byToken && lockWindow) firstShow = onceTheLightIsUp(lockWindow, o.still);
         open();
         // Once the operator window is there: closing the last window would quit.
         if (lockWindow)

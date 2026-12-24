@@ -12,13 +12,16 @@ export const LOCK_GOES_AFTER_MS = 4000;
 
 /** From the yes until the light behind the lock's card has come up: its page's own times (access/world/world-shot.ts). */
 export const LIGHT_COMES_MS = 1200;
+/** From a press until it shows: the second of a double click still lands on the lock's page, never on a slide. */
+export const SECOND_PRESS_MS = 400;
 
 /**
  * A token was taken: its tick and the light on the lock window are seen out before the operator window comes in front of
  * them. That window is made and loads as ever; what this returns is given its first `show`, and runs it LIGHT_COMES_MS
- * from now, or at any key or press on the lock window, or as that window goes; at once when it asks later than that.
+ * from now, or SECOND_PRESS_MS after a key or press on the lock window, or as that window goes; at once when it asks
+ * later than that, where nothing is to move (`still`), and should anything here go wrong.
  */
-export function onceTheLightIsUp(lock: BrowserWindow): (show: () => void) => void {
+export function onceTheLightIsUp(lock: BrowserWindow, still: () => boolean): (show: () => void) => void {
   let waits: (() => void) | null = null;
   let up = false;
   const now = () => {
@@ -28,12 +31,17 @@ export function onceTheLightIsUp(lock: BrowserWindow): (show: () => void) => voi
     waits?.();
   };
   const latest = setTimeout(now, LIGHT_COMES_MS);
-  lock.once('closed', now);
-  lock.webContents.on('input-event', (_event, { type, modifiers }) => {
-    // Not the key still held from the press that sent the token.
-    if (type === 'mouseDown' || type === 'touchStart') now();
-    else if ((type === 'rawKeyDown' || type === 'keyDown') && !modifiers?.includes('isautorepeat')) now();
-  });
+  try {
+    if (still()) now();
+    lock.once('closed', now);
+    lock.webContents.on('input-event', (_event, { type, modifiers }) => {
+      // Not the key still held from the press that sent the token.
+      const key = (type === 'rawKeyDown' || type === 'keyDown') && !modifiers?.includes('isautorepeat');
+      if (key || type === 'mouseDown' || type === 'touchStart') setTimeout(now, SECOND_PRESS_MS);
+    });
+  } catch {
+    now();
+  }
   return (show) => {
     if (up) show();
     else waits = show;

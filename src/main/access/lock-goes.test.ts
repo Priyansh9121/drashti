@@ -1,7 +1,13 @@
 import { EventEmitter } from 'node:events';
 import type { BrowserWindow } from 'electron';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { closeOnceShown, LIGHT_COMES_MS, LOCK_GOES_AFTER_MS, onceTheLightIsUp } from './lock-goes';
+import {
+  closeOnceShown,
+  LIGHT_COMES_MS,
+  LOCK_GOES_AFTER_MS,
+  onceTheLightIsUp,
+  SECOND_PRESS_MS,
+} from './lock-goes';
 
 /** A window as far as lock-goes.ts knows it: `close` ends it, as Electron's does, unless its page hangs. */
 class FakeWindow extends EventEmitter {
@@ -146,7 +152,7 @@ describe('the operator window’s first show, as a token is taken', () => {
   function taken(readyAfter: number) {
     const lock = new FakeWindow();
     const show = vi.fn();
-    const firstShow = onceTheLightIsUp(asWindow(lock));
+    const firstShow = onceTheLightIsUp(asWindow(lock), () => false);
     vi.advanceTimersByTime(readyAfter);
     firstShow(show);
     return { lock, show };
@@ -176,19 +182,43 @@ describe('the operator window’s first show, as a token is taken', () => {
     { type: 'keyDown' },
     { type: 'mouseDown', modifiers: ['leftbuttondown'] },
     { type: 'touchStart' },
-  ])('is at once by a key or a press on the lock window: %o', (input) => {
+  ])('is hurried by a key or a press on the lock window, and a second one still lands there: %o', (input) => {
     const { lock, show } = taken(400);
     lock.webContents.emit('input-event', {}, input);
+    vi.advanceTimersByTime(SECOND_PRESS_MS / 2);
+    lock.webContents.emit('input-event', {}, input);
+    vi.advanceTimersByTime(SECOND_PRESS_MS / 2 - 1);
+    expect(show).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
     expect(show).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(LIGHT_COMES_MS);
     expect(show).toHaveBeenCalledTimes(1);
-    // Pressed before that window was ready: it does not wait then either.
-    const early = new FakeWindow();
-    const firstShow = onceTheLightIsUp(asWindow(early));
-    early.webContents.emit('input-event', {}, input);
-    const later = vi.fn();
-    firstShow(later);
-    expect(later).toHaveBeenCalledTimes(1);
+  });
+
+  it('is never later for a press than without one', () => {
+    const { lock, show } = taken(LIGHT_COMES_MS - 100);
+    lock.webContents.emit('input-event', {}, { type: 'mouseDown' });
+    vi.advanceTimersByTime(99);
+    expect(show).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(show).toHaveBeenCalledTimes(1);
+  });
+
+  it('is at once where nothing is to move, and where that or the lock window cannot be asked: Drashti opens', () => {
+    const fails = () => {
+      throw new Error('cannot be asked');
+    };
+    const broken = new FakeWindow();
+    broken.once = fails;
+    for (const [lock, still] of [
+      [new FakeWindow(), () => true],
+      [new FakeWindow(), fails],
+      [broken, () => false],
+    ] as const) {
+      const show = vi.fn();
+      onceTheLightIsUp(asWindow(lock), still)(show);
+      expect(show).toHaveBeenCalledTimes(1);
+    }
   });
 
   it('is not hurried by the pointer passing, a key let go or the key still held that sent the token', () => {
