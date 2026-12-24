@@ -232,7 +232,7 @@ class StandInButton extends StandInElement {
   ) {
     super('BUTTON');
   }
-  closest(selector: string): StandInButton | null {
+  override closest(selector: string): StandInButton | null {
     return (selector === '[data-show-control]' && this.showControl) ||
       (selector === '[data-space-next]' && this.spaceNext) ||
       (selector === '[aria-modal="true"]' && this.inDialog)

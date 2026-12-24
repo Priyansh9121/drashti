@@ -328,15 +328,15 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
       setProblem('Type Start and End as seconds, such as 600, or as a time, such as 10:00, then Save again.');
       return false;
     }
-    const checked = videoEditRecipeSchema.safeParse(draft);
-    if (!checked.success) {
-      setProblem('Check the crop, time, speed and fade fields, then try Save again.');
-      return false;
-    }
     const start = draft.trim.startMs ?? 0;
     const end = draft.trim.endMs ?? duration;
     if (duration !== null && (start >= duration || (end !== null && (end > duration || end <= start)))) {
       setProblem('The start and end must be inside the video, with the end after the start.');
+      return false;
+    }
+    const checked = videoEditRecipeSchema.safeParse(draft);
+    if (!checked.success) {
+      setProblem('Check the crop, time, speed and fade fields, then try Save again.');
       return false;
     }
     if (end !== null && Object.values(draft.fades).some((ms) => ms > (end - start) / draft.speed)) {
