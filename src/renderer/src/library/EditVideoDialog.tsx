@@ -26,7 +26,7 @@ import {
 } from '../../../shared/clip-parts';
 import { insetCard } from '../ui/cards';
 import { Button } from '../ui/Button';
-import { Camera, FlipHorizontal2, FlipVertical2, Pause, Play, Plus, RotateCw, X } from '../ui/icons';
+import { Camera, FlipAcross, FlipDown, Pause, Play, Plus, RotateCw, X } from '../ui/icons';
 import { saveWaitEndsAt, saveWaitsFor } from '../../../shared/save-waits';
 import { useEngine } from '../engine/engine-store';
 import { useStream } from '../stream/stream-store';
@@ -460,10 +460,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
           </>
         }
       >
-        <fieldset
-          disabled={saving}
-          className="grid min-w-0 items-start gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,6fr)]"
-        >
+        <fieldset disabled={saving} className="grid min-w-0 items-start gap-x-6 gap-y-4 lg:grid-cols-2">
           <div className="min-w-0 space-y-3">
             {kept.state === 'preparing' && <PreparationWaits />}
             {kept.message && (
@@ -518,7 +515,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
               <p>
                 {showSaved
                   ? 'Preview of the last saved edits. Save draft changes to prepare another preview.'
-                  : `The original, without sound${duration === null ? '' : ` · ${videoEditTime(duration)} long`}`}
+                  : `The original, without sound · ${videoEditTime(position)}${duration === null ? '' : ` of ${videoEditTime(duration)}`}`}
               </p>
               <p role="status" data-testid="edit-video-status">
                 {kept.state === 'preparing'
@@ -604,6 +601,8 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                     disabled={duration === null}
                     className="w-full"
                     format={videoEditTime}
+                    // As wide as the sound over it, its handle under the line there: the time stands under the picture.
+                    readout={<></>}
                     onChange={(e) => seek(Number(e.currentTarget.value))}
                   />
                 </Field>
@@ -784,7 +783,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                       Rotate 90°
                     </Button>
                     <Button
-                      icon={FlipHorizontal2}
+                      icon={FlipAcross}
                       onClick={() =>
                         setDraft((r) => ({
                           ...r,
@@ -799,7 +798,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                       Flip across
                     </Button>
                     <Button
-                      icon={FlipVertical2}
+                      icon={FlipDown}
                       onClick={() =>
                         setDraft((r) => ({
                           ...r,
@@ -814,7 +813,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                       Flip up and down
                     </Button>
                   </div>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {(['x', 'y', 'w', 'h'] as const).map((key) =>
                       number(
                         `Crop ${key === 'x' ? 'left' : key === 'y' ? 'top' : key === 'w' ? 'width' : 'height'} (%)`,
