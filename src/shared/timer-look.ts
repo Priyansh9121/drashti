@@ -77,6 +77,8 @@ export const TIMER_SHOWS = [
   'film',
   'lotus',
   'mandir',
+  'flight',
+  'garland',
   'universes',
   ...CHILDREN_SHOWS,
 ] as const;
@@ -105,6 +107,8 @@ export const DIGITS_NAMES: Record<TimerDigits, string> = {
   film: 'Old film',
   lotus: 'Lotus',
   mandir: 'Mandir rises',
+  flight: 'Flight to sunrise',
+  garland: 'Garland',
   universes: 'Journey through universes',
   chicks: 'Ten little chicks',
   lion: 'Sleepy lion',

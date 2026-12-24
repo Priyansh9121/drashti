@@ -65,7 +65,7 @@ With **Dots**, a full-screen countdown's last 10 seconds stand alone and large. 
 
 ## An animated timer
 
-**What it is.** Twenty-one moving pictures for a timer on the hall's screens, six of them for children, with the time as part of the picture. Each plays full screen or in a corner.
+**What it is.** Twenty-three moving pictures for a timer on the hall's screens, six of them for children, with the time as part of the picture. Each plays full screen or in a corner.
 
 **When you would use it.** For a countdown the whole hall watches, such as the end of a break. The children's ones are for a children's sabha.
 
@@ -94,6 +94,8 @@ For everyone:
 - **Old film**: the countdown of an old cinema film. At zero the film runs out and a gold star shines.
 - **Lotus**: a lotus opens on dark water. At zero it glows and lamps light round it.
 - **Mandir rises**: Swaminarayan Akshardham in Robbinsville, New Jersey, is built stone by stone before dawn. In the last ten seconds its kalashes turn to gold and its flags go up. At zero all ten flags fly, petals fall and the sun shines on the stone.
+- **Flight to sunrise**: one flight as long as your timer, from the stars over a sea of cloud, down over a dark valley with lit villages, and along its river toward the morning. In the last ten seconds the edge of the land burns brighter each second. At zero the sun comes up and its light runs down the valley.
+- **Garland**: marigolds, jasmine and red roses are threaded one by one on a gold string, on blue silk with a woven border. Half of the time, half of the garland. In the last ten seconds ten great lotuses close it. At zero it swings, and petals fall.
 - **Journey through universes**: up through the clouds and away from the Earth, then on into other worlds: land rolled up all round you, a drop of water with a galaxy in it, great planets with rings. About once a minute the hall is flung from one into the next, against a skin of light that stretches and lets go. In the last ten seconds that happens every second. At zero it is still, and the sun comes up over the edge of the Earth. The time stands calm in dark glass all the while.
 
 **For children**, under a heading of their own:
