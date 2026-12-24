@@ -1,6 +1,7 @@
 import { MAX_EFFECT_POWER_PREFERENCE } from '../../../../shared/capability-profile';
 import { maxEffectsAllowed } from '../capability';
 import { leaveThenRelease } from '../gpu-release';
+import { onceDrawnAndIdle } from '../once-drawn-idle';
 import {
   mix,
   smooth,
@@ -77,6 +78,11 @@ function makeNoise(size: number): Uint8Array {
 }
 
 let noise: Uint8Array | null = null;
+// There before the first film is wanted, made at an idle moment: on a slow computer it is a tenth of a second's work.
+if (typeof requestAnimationFrame === 'function')
+  onceDrawnAndIdle(() => {
+    noise ??= makeNoise(256);
+  });
 function noiseTexture(gl: WebGL2RenderingContext): WebGLTexture {
   noise ??= makeNoise(256);
   const texture = gl.createTexture();
