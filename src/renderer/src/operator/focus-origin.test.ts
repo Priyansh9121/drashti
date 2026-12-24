@@ -50,6 +50,24 @@ describe('where the focus came from', () => {
     expect(o.byKeyboard(blackout)).toBe(false);
   });
 
+  it('is the keyboard’s after Tab though a slow computer has not come to the end of the click before it (alpha.31)', () => {
+    const { o, endTask } = origin();
+    const pip = el('Picture in Picture');
+    o.pointerDown(); // Close, clicked
+    o.keyDown('Tab'); // keys go before timers in Chromium: the click's own has not run yet
+    o.focusIn(pip, true);
+    expect(o.byKeyboard(pip)).toBe(true);
+    endTask();
+    expect(o.byKeyboard(pip)).toBe(true);
+    // And a click just after a Tab is still the pointer's.
+    const blackout = el('Black-out');
+    o.keyDown('Tab');
+    o.pointerDown();
+    o.focusIn(blackout, false);
+    endTask();
+    expect(o.byKeyboard(blackout)).toBe(false);
+  });
+
   it('stops being the keyboard’s when a pointer is pressed, wherever, though the focus stays', () => {
     const { o, endTask } = origin();
     const ask = el('What is this? LIVE');

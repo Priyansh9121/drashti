@@ -43,6 +43,12 @@ describe('the existing playlist/folder resizer keeps its purpose', () => {
     expect(html).not.toContain('data-testid="today-calendar"');
   });
 
+  // Its Sabha flow's room was measured by three watchers and handed down from here, to the 3,900 parts of a mandir's
+  // lists: each opening and closing styled them all again, for a height the space has anyway (alpha.31).
+  it('hands no measure down to all that is in the column', () => {
+    expect(draw()).toContain('<div class="arrangement-list-column">');
+  });
+
   it('does not invent a folders resizer or change its stored share for a normal open playlist', () => {
     fixture.openId = 'placeholder';
     fixture.folders = false;

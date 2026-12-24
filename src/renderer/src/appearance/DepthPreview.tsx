@@ -14,9 +14,7 @@ const nearing = nearing31('[data-dialog-body]', 800);
 
 /** A card's picture, drawn once the card is near: all 55 of them at once were 2,500 parts. */
 export const CardPreview = ({ appearance }: { appearance: Appearance }) => (
-  <span className="relative block aspect-video w-full">
-    <Near31 nearing={nearing}>
-      <DepthPreview appearance={appearance} />
-    </Near31>
-  </span>
+  <Near31 nearing={nearing} className="relative block aspect-video w-full">
+    <DepthPreview appearance={appearance} />
+  </Near31>
 );

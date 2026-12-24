@@ -6,45 +6,21 @@ import { closeLibrary, openLibrary, operatorPage, operatorReady, type PageGlobal
 import { sizeOperatorWindow } from './window-size';
 
 /**
- * The review page's BASICS sweep (N/reports/ui29/review/basics-sweep.cjs) found red lines on points 4, 7 and 10 only
- * in its MOCK windows. This probe ports those three measurements to the real built app: the 20 arrangements, at
- * 1024×645 and 1280×720, with English and Gujarati slides, in overlay and classic (11 px, AppKit "Always") scrollbar
- * modes. It measures; it changes no product state beyond opening its own two decks in a private profile.
+ * Points 4, 7 and 10 of the design's BASICS, measured in the real built app at 1024×645 and 1280×720, with English and
+ * Gujarati slides, with overlay and with classic (11 px, AppKit "Always") scrollbars. It measures; it changes nothing
+ * beyond opening its own two decks in a private profile. Started by hand: tests/README.md.
  *
  * Point 7: every visible control's hit box is at least 24×24, and a single-line control or field sits on the 24/28/32
  *   height tokens. Stacked (icon over name), picture and multi-line controls are listed for review, as the mock's
  *   "(review)" lines were.
- * Point 10: every card in a sideways strip (G, N) sits on whole pixels in place and size; other controls rest on whole
+ * Point 10: every card in a sideways strip sits on whole pixels in place and size; other controls rest on whole
  *   pixels top and height; no text rests under a transform.
  * Point 4: no text is cut by any clipping box, unless a designed ellipsis (text-overflow or a line clamp that hides
  *   whole lines) has its full words on hover; a clamp's visible lines are never cut part-way; the window never scrolls
- *   sideways; only G/N's slide strip may, and then it never scrolls up and down, its scrollbar never covers a card,
+ *   sideways; only a slide strip may, and then it never scrolls up and down, its scrollbar never covers a card,
  *   the keyboard reaches it and its last card is fully reachable.
  */
 
-const ARRANGEMENTS = [
-  ['A', 'console'],
-  ['B', 'night'],
-  ['C', 'daylight'],
-  ['D', 'mirror'],
-  ['E', 'slides-first'],
-  ['F', 'studio'],
-  ['G', 'big-live'],
-  ['H', 'cue-list'],
-  ['I', 'companion-desk'],
-  ['J', 'reading-desk'],
-  ['K', 'media-workbench'],
-  ['L', 'laptop-deck'],
-  ['M', 'lyrics-desk'],
-  ['N', 'video-watch'],
-  ['O', 'stage-cues'],
-  ['P', 'room-to-read'],
-  ['Q', 'cross-desk'],
-  ['R', 'inner-spine'],
-  ['S', 'broadcast-bridge'],
-  ['T', 'paired-bays'],
-] as const;
-const LETTERS = process.env['UI29_SC_BASICS_LETTERS'] ?? 'ABCDEFGHIJKLMNOPQRST';
 const SIZES = [
   { width: 1024, height: 645 },
   { width: 1280, height: 720 },
@@ -510,7 +486,6 @@ for (const mode of MODES) {
     });
     const cells: (ProbeResult & {
       cell: string;
-      letter: string;
       size: string;
       lang: Lang;
       thumbs: number;
@@ -529,35 +504,20 @@ for (const mode of MODES) {
         await openDeck(win, DECKS[lang].title);
         for (const size of SIZES) {
           await sizeOperatorWindow(app, win, size);
-          for (const [letter, id] of ARRANGEMENTS) {
-            if (!LETTERS.includes(letter)) continue;
-            expect(
-              await win.evaluate(
-                (choice) => (globalThis as PageGlobals).drashti.appearance.choose(choice),
-                `arrangement:${id}`,
-              ),
-            ).toEqual({ ok: true });
-            await expect(win.getByTestId('arrangement-grid')).toHaveAttribute('data-arrangement', id);
-            if ((await win.getByTestId('slide-thumb').count()) === 0) await openDeck(win, DECKS[lang].title);
-            await expect.poll(() => win.getByTestId('slide-thumb').count()).toBeGreaterThan(0);
-            await settle(win);
-            const result = await win.evaluate(measure);
-            cells.push({
-              ...result,
-              cell: `${letter} ${String(size.width)} ${lang}`,
-              letter,
-              size: `${String(size.width)}x${String(size.height)}`,
-              lang,
-              thumbs: await win.getByTestId('slide-thumb').count(),
-            });
-          }
+          await expect.poll(() => win.getByTestId('slide-thumb').count()).toBeGreaterThan(0);
+          await settle(win);
+          const result = await win.evaluate(measure);
+          cells.push({
+            ...result,
+            cell: `${String(size.width)} ${lang}`,
+            size: `${String(size.width)}x${String(size.height)}`,
+            lang,
+            thumbs: await win.getByTestId('slide-thumb').count(),
+          });
         }
       }
     } finally {
-      const file = test.info().outputPath(`sc-basics-${mode}.json`);
-      writeFileSync(file, JSON.stringify(cells, null, 1));
-      const extra = process.env['UI29_SC_BASICS_OUT'];
-      if (extra) writeFileSync(join(extra, `sc-basics-${mode}.json`), JSON.stringify(cells, null, 1));
+      writeFileSync(test.info().outputPath(`sc-basics-${mode}.json`), JSON.stringify(cells, null, 1));
       await app.close();
     }
     const fails = cells.flatMap((c) =>

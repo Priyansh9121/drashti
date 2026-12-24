@@ -396,13 +396,11 @@ function FinishStep() {
  * changes until Finish.
  */
 export function SetupWizard({ platform }: { platform: string }) {
-  const open = useSetup((s) => s.open);
   const step = useSetup((s) => s.step);
   const busy = useSetup((s) => s.busy);
   const problem = useSetup((s) => s.problem);
   const askCover = useSetup((s) => s.askCover);
   const finished = useSetup((s) => s.finished);
-  if (!open) return null;
   const name = STEPS[step] ?? 'Welcome';
   const last = step === STEPS.length - 1;
   const skippable = name === 'Screens' || name === 'Sound' || name === 'Stream';

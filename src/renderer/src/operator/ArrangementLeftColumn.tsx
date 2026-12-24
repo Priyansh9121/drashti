@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { PlaylistFolders, usePlaylistFolders } from '../playlists/PlaylistFolders';
 import { PlaylistPanel } from '../playlists/PlaylistPanel';
 import { PlaylistQueue } from '../playlists/PlaylistQueue';
@@ -9,7 +9,6 @@ import { useFlowPanel } from '../sabha-flow/flow-store';
 import { useLibraryTab } from '../library/library-store';
 import { LeftColumn } from './Layout';
 import { LibrarySheet, SpaceButtons } from './LibrarySheet';
-import { observeFlowMinimum } from './flow-area';
 import './arrangement-left.css';
 
 export interface ArrangementListColumnProps {
@@ -32,18 +31,8 @@ export function ArrangementListColumn({
   const libraryAside = useDragging((state) => state.aside);
   const flowOpen = useFlowPanel((state) => state.open);
   const openId = usePlaylists((state) => state.openId);
-  const root = useRef<HTMLDivElement>(null);
-  const [minimum, setMinimum] = useState(0);
-  useLayoutEffect(() => {
-    return root.current ? observeFlowMinimum(root.current, setMinimum) : undefined;
-  }, []);
   return (
-    <div
-      ref={root}
-      className="arrangement-list-column"
-      data-flow-min-room={minimum || undefined}
-      style={{ '--flow-min-room': `${minimum}px` } as CSSProperties}
-    >
+    <div className="arrangement-list-column">
       <LeftColumn
         head={<SpaceButtons library flow arrangement calendar={false} />}
         top={

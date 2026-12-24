@@ -7,16 +7,19 @@ import { addEditVideoToMenu, useEditVideo } from '../library/edit-video';
 import { addSoundPictureToMenu, useSoundPicture } from '../library/sound-picture';
 import { networkPanel } from '../network/LazyNetworkPanel';
 import { connectOpening, useOpening } from '../opening/opening-store';
+import { openPipLayouts, usePipLayouts } from '../pip-layouts/pip-layouts-store';
 import { templateDialogs } from '../playlists/LazyTemplateDialogs';
 import { loadLowerThirdDrawing } from '../render/lower-third-drawing-load';
 import { onceDrawnAndIdle } from '../render/once-drawn-idle';
 import { refreshStill } from '../render/stills';
+import { useSetup } from '../setup/setup-store';
 import { stageLayoutEditor } from '../stage/LazyStageLayoutEditor';
 import { useStream } from '../stream/stream-store';
 import { chunk31 } from '../ui/chunk31';
 import { useVideoInputs } from '../video-inputs/video-inputs-store';
 import { newTimerSlide } from './LazyNewTimerSlide';
 import { messagesPanel } from './MessagesSection';
+import { readAhead31 } from './read-ahead31';
 import { stageScreen } from './StageControls';
 
 /*
@@ -36,6 +39,10 @@ const combine = chunk31(() => import('../library/CombineVideosDialog'));
 const opening = chunk31(() => import('../opening/OpeningDialog'));
 const eventsOut = chunk31(() => import('../events/EventsOutDialog'));
 const soundPicture = chunk31(() => import('../library/SoundPictureDialog'));
+const screens = chunk31(() => import('../screens/ScreensPanel'));
+const dashboard = chunk31(() => import('../nodes/ScreensDashboard'));
+const setup = chunk31(() => import('../setup/SetupWizard'));
+const pipLayouts = chunk31(() => import('../pip-layouts/PipLayoutEditor'));
 
 const AppearanceSheet = appearance.part((m) => m.AppearanceSheet);
 const SettingsDialog = streamSettings.part((m) => m.SettingsDialog);
@@ -46,8 +53,12 @@ const Combine = combine.part((m) => m.Combine);
 const OpeningForm = opening.part((m) => m.OpeningForm);
 const EventsOutForm = eventsOut.part((m) => m.EventsOutForm);
 const SoundPictureWindow = soundPicture.part((m) => m.SoundPictureWindow);
+const Setup = setup.part((m) => m.SetupWizard);
+const PipLayouts = pipLayouts.part((m) => m.PipLayoutEditor);
 
+/** In the order they are read ahead: first the one opened when a screen in the hall is wrong. */
 const WARM = [
+  screens,
   appearance,
   streamSettings,
   editVideo,
@@ -58,6 +69,9 @@ const WARM = [
   opening,
   eventsOut,
   soundPicture,
+  dashboard,
+  setup,
+  pipLayouts,
   templateDialogs,
   newTimerSlide,
   reportDialog,
@@ -68,7 +82,8 @@ const WARM = [
 
 /**
  * Their chunks, asked for once the operator window has drawn and is idle, after the lower third's drawing (which the
- * first Take needs, render/lower-third-drawing-load.ts) has loaded: at the next idle moment then.
+ * first Take needs, render/lower-third-drawing-load.ts) has loaded: the first at the next idle moment then, the others
+ * one by one, giving way to somebody at work in the window (read-ahead31.ts).
  */
 export function useDialogsWarm(): void {
   useEffect(() => {
@@ -80,7 +95,7 @@ export function useDialogsWarm(): void {
         .then(() => {
           if (gone) return;
           cancel = onceDrawnAndIdle(() => {
-            for (const chunk of WARM) void chunk.load().catch(() => undefined);
+            void readAhead31(WARM, () => gone);
           });
         });
     });
@@ -162,4 +177,21 @@ export function SoundPictureDialog() {
   }, []);
   if (!file) return null;
   return <SoundPictureWindow key={file.id} id={file.id} name={file.name} video={file.kind === 'video'} />;
+}
+
+export const ScreensPanel = screens.part((m) => m.ScreensPanel);
+export const ScreensDashboard = dashboard.part((m) => m.ScreensDashboard);
+
+export function SetupWizard({ platform }: { platform: string }) {
+  const open = useSetup((s) => s.open);
+  if (!open) return null;
+  return <Setup platform={platform} />;
+}
+
+export function PipLayoutEditor({ platform }: { platform: string }) {
+  const open = usePipLayouts((s) => s.open);
+  // Edit layouts… in any window (the Picture in Picture window's, when it joins): Main asks this window to open it.
+  useEffect(() => window.drashti.pip.onEditLayouts(({ layoutId }) => openPipLayouts(layoutId)), []);
+  if (!open) return null;
+  return <PipLayouts platform={platform} />;
 }
