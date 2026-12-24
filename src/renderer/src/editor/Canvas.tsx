@@ -105,6 +105,8 @@ const SNAP_PX = 8;
 /** Moves under this (screen pixels) are a click, not a drag. */
 const DRAG_PX = 3;
 const CLICK_DISTANCE_PX = 6;
+/** A second press this soon after the first makes a double-click of them. */
+const DOUBLE_CLICK_MS = 500;
 /** Handles, screen pixels. */
 const HANDLE_PX = 14;
 /** As much of one as lies on the box: more hid the first line of a small one, and took the double-click on it. */
@@ -133,8 +135,9 @@ interface ObjectClick {
   picked: string;
   pressed: string;
   individual: boolean;
-  /** It was already the one thing chosen. */
+  /** It was already the one thing chosen; `fast`: by the first press of a double-click. */
   again: boolean;
+  fast: boolean;
 }
 
 type Drag =
@@ -191,9 +194,12 @@ const keepMeasure: MeasureReport = (id, measured) => {
 
 export function Canvas({
   platform,
+  doing,
   onPictureDrop,
 }: {
   platform: string;
+  /** What the editor is busy with, said in the line under the slide. */
+  doing: string | null;
   onPictureDrop: (file: File, at: Point) => void;
 }) {
   // View › Show Safe Areas: its switch, from the main process.
@@ -274,7 +280,9 @@ export function Canvas({
     slideId: string;
     target: string | null;
   } | null>(null);
-  const lastClick = useRef<(ObjectClick & { slide: EditSlide; selection: readonly string[] }) | null>(null);
+  const lastClick = useRef<
+    (ObjectClick & { slide: EditSlide; selection: readonly string[]; time: number }) | null
+  >(null);
   const firstClick = useRef<{ slide: EditSlide; pressed: string | null } | null>(null);
   /** Where words were clicked: the first letter typed goes in there. */
   const typeAt = useRef<{ id: string; at: Point } | null>(null);
@@ -533,6 +541,7 @@ export function Canvas({
               pressed,
               individual: insideSelectedGroup || picked !== pressed,
               again: now.selection.length === 1 && now.selection[0] === pressed,
+              fast: repeat && e.timeStamp - previous.time < DOUBLE_CLICK_MS,
             },
       };
       return;
@@ -729,14 +738,19 @@ export function Canvas({
         // Words clicked once more are typed in there, slowly or fast (other words under them: those are chosen, as
         // before); an empty box at once, as it says.
         if (d.click.again || (words.text.trim() === '' && !legacyFontOf(words))) {
-          startEditing(pressed, at);
+          startEditing(pressed, d.click.fast ? { ...at, word: true } : at);
           return;
         }
         typeAt.current = { id: pressed, at };
       }
       if (individual) select([picked], { expandGroups: false });
       else if (d.ids.length > 1) select([picked]);
-      lastClick.current = { ...d.click, slide, selection: useEditor.getState().selection };
+      lastClick.current = {
+        ...d.click,
+        slide,
+        selection: useEditor.getState().selection,
+        time: e.timeStamp,
+      };
       return;
     }
     endGesture();
@@ -770,7 +784,7 @@ export function Canvas({
       ? pressed
       : hitTest(textBoxes, pointOf(e), CLICK_DISTANCE_PX / scale);
     // Words that are only a picture say why nothing is typed.
-    startEditing(target ?? pressed ?? '', { x: e.clientX, y: e.clientY });
+    startEditing(target ?? pressed ?? '', { x: e.clientX, y: e.clientY, word: true });
   };
 
   const openObjectMenu = (at: MenuPlace, point?: Point) => {
@@ -1226,7 +1240,7 @@ export function Canvas({
           {status}
         </p>
       </div>
-      <EditorLine chosen={selected} empty={empty} cut={kept.pageCrop !== undefined} fit={fit} />
+      <EditorLine doing={doing} chosen={selected} empty={empty} cut={kept.pageCrop !== undefined} fit={fit} />
       {objectMenu?.slideId === slide.id && (
         <ObjectMenu
           at={objectMenu.at}

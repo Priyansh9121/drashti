@@ -2,7 +2,16 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { holdStill, importAndGetIds, launchApp, openSection, operatorPage, operatorReady } from './helpers';
+import {
+  closeLibrary,
+  holdStill,
+  importAndGetIds,
+  launchApp,
+  openLibrary,
+  openSection,
+  operatorPage,
+  operatorReady,
+} from './helpers';
 import { engineState, goLive, makeSlides } from './placeholder-slides';
 import { makeTestTone } from './test-media';
 import { clickAlong, dispatch, row } from './time-bar-helpers';
@@ -14,7 +23,6 @@ import { openEditor, openToolPanel } from './tool-window';
  * back, and after a tick or a list it did nothing. Reached with Tab, each keeps its keys. And the F-keys act from New
  * message's own window.
  */
-const slideNow = async (win: Page) => (await engineState(win)).layers.slide?.slideIndex ?? null;
 const seekTo = async (win: Page) => (await engineState(win)).layers.audio?.seek?.toMs ?? null;
 
 /** Off it and back on it with the keyboard. */
@@ -42,6 +50,18 @@ test('a level, the time bar, a tick and a list clicked: a clicker’s Next is th
     Array.from({ length: 12 }, (_, i) => ({ words: `Placeholder words ${String(i + 1)}` })),
     { kind: 'cut', durationMs: 0 },
   );
+  // Chosen in the library too, as an operator's would be: else Next starts the one that is (operator/actions.ts).
+  const presentation = (await openLibrary(win))
+    .getByTestId('presentation-row')
+    .filter({ hasText: 'Placeholder keys' });
+  await presentation.click();
+  await expect(presentation).toHaveAttribute('aria-current', 'true');
+  await closeLibrary(win);
+  /** Its slide on the screens; null with none, or with another presentation's. */
+  const slideNow = async (page: Page) => {
+    const { slide } = (await engineState(page)).layers;
+    return slide?.presentationId === slides ? slide.slideIndex : null;
+  };
   await goLive(win, slides, 0);
   await expect.poll(() => slideNow(win)).toBe(0);
   let at = 0;
@@ -50,6 +70,8 @@ test('a level, the time bar, a tick and a list clicked: a clicker’s Next is th
     await expect.poll(() => slideNow(win), { message: why }).toBe(++at);
   };
   const stays = (why: string) => holdStill(async () => (await slideNow(win)) === at, 500, why);
+
+  await next('PageDown', 'a clicker’s Next before the mouse is on anything');
 
   // A level.
   const level = win.getByTestId('sound-level-audio-slider');
@@ -71,7 +93,7 @@ test('a level, the time bar, a tick and a list clicked: a clicker’s Next is th
     type: 'playAudio',
     audio: { id: 'placeholder-sound', title: 'Placeholder tone', mediaId: tone, volume: 1, loop: true },
   });
-  const bar = row(win, 'sound').getByRole('slider', { name: 'Time of the sound playing', exact: true });
+  const bar = row(win, 'audio').getByRole('slider', { name: 'Time of the sound playing', exact: true });
   await expect(bar).toBeVisible({ timeout: 15_000 });
   await clickAlong(win, bar, 0.6);
   await expect.poll(() => seekTo(win)).toBeGreaterThan(60_000);

@@ -11,6 +11,7 @@ import {
   BringToFront,
   CopyPlus,
   Crop,
+  Download,
   Italic,
   Maximize2,
   RotateCw,
@@ -38,14 +39,14 @@ import {
 import { findSlide, mapElements, setShapeFill } from './ops';
 import { Divider, GROUP_ROW, NamedTool, NumberTool, Tool } from './RibbonParts';
 import { SlideTransition } from './SlideTransition';
-import { useWords } from './use-words';
+import { USUAL_FONT, useWords } from './use-words';
 
 /*
  * The one row of tools always in sight (alpha.31; the owner: "even a laymen should understand"). It follows what is
  * chosen: words, only what is done to words; a picture, only what is done to pictures; nothing, what can be put on the
  * slide (behind one Add, first in the row, while something is chosen). Each has its icon and its word. Everything else is behind All tools (SlideEditor.tsx).
  */
-export function QuickTools({ pictures }: { pictures: Pictures }) {
+export function QuickTools({ pictures, savePdf }: { pictures: Pictures; savePdf: (() => void) | null }) {
   const slide = useEditor((s) => (s.doc ? findSlide(s.doc, s.slideId) : undefined));
   const selection = useEditor((s) => s.selection);
   const chosen = slide?.elements.filter((e) => selection.includes(e.id)) ?? [];
@@ -63,7 +64,7 @@ export function QuickTools({ pictures }: { pictures: Pictures }) {
       data-for={chosen.length === 0 ? 'slide' : (kind ?? 'several')}
     >
       {chosen.length === 0 ? (
-        <AddTools pictures={pictures} />
+        <SlideTools pictures={pictures} savePdf={savePdf} />
       ) : (
         <>
           <AddTool what="all" big pictures={pictures} />
@@ -116,7 +117,7 @@ export function QuickTools({ pictures }: { pictures: Pictures }) {
   );
 }
 
-function AddTools({ pictures }: { pictures: Pictures }) {
+function SlideTools({ pictures, savePdf }: { pictures: Pictures; savePdf: (() => void) | null }) {
   const master = useEditor((s) => s.doc?.master?.id === s.slideId);
   return (
     <>
@@ -127,12 +128,23 @@ function AddTools({ pictures }: { pictures: Pictures }) {
       <AddTool what="shape" big />
       <AddTool what="timer" big />
       <Divider />
-      <BackgroundTool />
+      <BackgroundTool pictures={pictures} />
       {!master && (
         <NamedTool name="How it comes in">
           <SlideTransition className="w-46" />
         </NamedTool>
       )}
+      <Divider />
+      <Tool
+        big
+        icon={Download}
+        testId="quick-pdf"
+        title="All the slides in one file, to print or to send"
+        disabled={!savePdf}
+        onClick={() => savePdf?.()}
+      >
+        Save as PDF…
+      </Tool>
     </>
   );
 }
@@ -237,7 +249,7 @@ function WordTools() {
               apply({ font: e.target.value || null });
             }}
           >
-            <option value="">The language’s own</option>
+            <option value="">{USUAL_FONT}</option>
             {shown.font && !(LOWER_THIRD_FONTS as readonly string[]).includes(shown.font) && (
               <option value={shown.font}>{shown.font}</option>
             )}

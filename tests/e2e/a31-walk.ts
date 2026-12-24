@@ -537,6 +537,7 @@ export class Walk {
 async function macsOwnOpens(app: ElectronApplication, id: string): Promise<boolean> {
   type Own = typeof globalThis & { a31Own?: { asked: number; back: () => void } };
   await app.evaluate(({ dialog }) => {
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- put back as it was, never called apart from it
     const { showMessageBox } = dialog;
     const own = { asked: 0, back: () => void Object.assign(dialog, { showMessageBox }) };
     (globalThis as Own).a31Own = own;
