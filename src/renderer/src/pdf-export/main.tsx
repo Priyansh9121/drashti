@@ -12,6 +12,7 @@ import '../styles/app.css';
 import './print.css';
 import { rasterizeTextEffects } from './text-effects';
 import { cropPdfCopy } from '../../../shared/pdf-crop-copy';
+import { markPdfCopy } from '../../../shared/pdf-mark-copy';
 
 (globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = pdfWorker;
 
@@ -108,8 +109,10 @@ async function draw(): Promise<void> {
   try {
     await preloadFonts();
     for (const [index, page] of job.pages.entries()) {
-      if (page.kind !== 'native') continue;
-      const { width, height } = page.slide;
+      // What was put on a page of the original is printed on clear paper, and laid over that page.
+      const slide = page.kind === 'native' ? page.slide : page.over;
+      if (!slide) continue;
+      const { width, height } = slide;
       const picture = job.picture;
       if (picture) {
         sheet.textContent = 'html,body,#root{margin:0;padding:0;overflow:hidden;background:#000}';
@@ -117,7 +120,7 @@ async function draw(): Promise<void> {
       // Element geometry is in design pixels; one design unit is one PDF point.
       // Chromium uses 96 CSS pixels per inch and PDF uses 72 points per inch.
       if (!picture)
-        sheet.textContent = `@page{size:${width}pt ${height}pt;margin:0}html,body,#root{margin:0;padding:0;width:${width}pt;height:${height}pt;overflow:hidden;background:white}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}`;
+        sheet.textContent = `@page{size:${width}pt ${height}pt;margin:0}html,body,#root{margin:0;padding:0;width:${width}pt;height:${height}pt;overflow:hidden;background:${page.kind === 'native' ? 'white' : 'transparent'}}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}`;
       flushSync(() =>
         root.render(
           <div
@@ -131,10 +134,10 @@ async function draw(): Promise<void> {
           >
             {picture ? (
               <ScreenPictures.Provider value={{ pictures: picture.looks, liveZoom: null }}>
-                <SlideView slide={page.slide} media="still" />
+                <SlideView slide={slide} media="still" />
               </ScreenPictures.Provider>
             ) : (
-              <SlideView slide={page.slide} media="still" />
+              <SlideView slide={slide} media="still" />
             )}
           </div>,
         ),
@@ -164,8 +167,14 @@ async function draw(): Promise<void> {
         cleanupEffects();
       }
     }
-    const data = await cropPdfCopy(
+    const marked = await markPdfCopy(
       await assemble(job, printed),
+      job.pages.map((page, index) =>
+        page.kind === 'original' ? { turns: page.turns, over: printed.get(index) } : undefined,
+      ),
+    );
+    const data = await cropPdfCopy(
+      marked,
       job.pages.map((page) => page.crop),
     );
     const pages = await dimensions(data);

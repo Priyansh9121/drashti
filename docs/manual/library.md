@@ -138,17 +138,17 @@ A video also shows its **Lighter playing copy** status; see **Lighter playing co
 
 ## Edit Video
 
-**What it is.** A ready local video's own editing window, in Pro Mode, with a private preview and **Trim**, **Picture**, **Sound**, **Playback** and **Preparation and export** sections. Saved changes apply to its next showing. A video already on the screens keeps playing as it was.
+**What it is.** A ready local video's own editing window, in Pro Mode, with a private preview and **Trim**, **Picture**, **Sound**, **Speed and fades** and **Export** sections. Saved changes apply to its next showing. A video already on the screens keeps playing as it was.
 
 **When you would use it.** Before the sabha, to prepare a video's picture, sound or timing, or choose its library thumbnail.
 
 **How:**
 
 1. In **Media** or a playlist, right-click the video and choose **Edit Video…**
-2. Type a time in the original video, such as **0:03.500**, in **Go to time** and press **Jump**, or move the **Trim timeline**. The source preview is private and silent.
+2. Press **Play**, move the **Trim timeline**, or type a time, such as **0:03.500**, in **Go to time** and press **Jump**. The preview is private and silent. In **Trim**, **Start here** and **End here** take the time shown.
 3. In **Trim**, set **Start (seconds)** and **End (seconds)**, as seconds such as **600** or as a time such as **10:00**. **Use this frame as library thumbnail** keeps the chosen frame when you Save.
 4. In **Picture**, crop, turn, flip, zoom or move the picture, adjust **Brightness**, **Contrast** or **Colour**, and choose **Frame shape** and **Blurred fill behind the video**.
-5. In **Sound**, choose **Audio track** or **Reduce steady background noise in a talk**. In **Playback**, choose **Speed** and the picture and sound fades.
+5. In **Sound**, choose **Audio track** or **Reduce steady background noise in a talk**. In **Speed and fades**, choose **Speed** and the picture and sound fades.
 6. Press **Save**. **Preparing** waits only while a video or a sound plays, or the stream is on air or recording, and says which. A still slide, a picture, the Wallpaper or a video that has ended never holds it. Wait for **Ready for next showing**.
 7. Choose **Preview saved edits** to check the saved copy privately. **Source preview** returns to the original. If the saved copy cannot play, **Prepare again** rebuilds it.
 
@@ -156,7 +156,7 @@ A video also shows its **Lighter playing copy** status; see **Lighter playing co
 
 **Reset edits** changes only the draft until Save. **Cancel**, or closing the window, lets you discard unsaved changes or keep editing. A failed save keeps the draft; read its reason and try Save again. If another editor saved first, reopen the video before saving again. The original, its usual thumbnail, playlist row trims and existing markers stay; tone and delays stay in **Sound and picture…**
 
-For the waveform and scene suggestions, see **Waveforms and suggested scene markers** below. For lighter copies and clips, choose **Preparation and export** and follow the features below.
+For the waveform and scene suggestions, see **Waveforms and suggested scene markers** below. For lighter copies and clips, choose **Export** and follow the features below.
 
 ![Edit Video: the private source preview, waveform and Trim section](../screenshots/manual-edit-video.png)
 
@@ -203,7 +203,7 @@ For the waveform and scene suggestions, see **Waveforms and suggested scene mark
 1. Point at a video in **Media**. Its preview waits while the show, stream or recording is on.
 2. Move across the small preview to browse its frames.
 3. With the keyboard, Tab to **Browse frames of …**, then use the arrow keys, Home or End.
-4. If it says **Retry preview**, check the video is available and that the disk has space, then press it while idle.
+4. If it says **Retry preview**, check the video is available and that the drive has space, then press it while idle.
 
 ![The library opens above the playlists; choose its Media tab](../screenshots/playlist-up-down.png)
 
@@ -233,7 +233,7 @@ For the waveform and scene suggestions, see **Waveforms and suggested scene mark
 
 1. Open the video's **Media information…** to read its lighter copy's status.
 2. Finish the show and stop streaming and recording so waiting preparation can run.
-3. In **Edit Video…**, choose **Preparation and export**. **Stop lighter copy** stops preparation. If it failed or was stopped, check the original video and free space, then use **Retry lighter copy**.
+3. In **Edit Video…**, choose **Export**. **Stop lighter copy** stops preparation. If it failed or was stopped, check the original video and free space, then use **Retry lighter copy**.
 4. Wait for the status to say the next showing uses the lighter copy. It retains the picture's proportions and transparency.
 
 ![Media information with the lighter playing copy status](../screenshots/manual-media-information.png)
@@ -248,10 +248,10 @@ For the waveform and scene suggestions, see **Waveforms and suggested scene mark
 
 1. Open **Edit Video…** in Pro Mode and choose the start and end in **Trim**.
 2. For more parts, press **Add a part** and type its start and end, such as **20:00** and **30:00**; **×** removes it. The parts join in time order, with a cut at each join. An overlap or an empty part is refused.
-3. Choose **Preparation and export**. Under **Picture and sound**, choose **Saved edits** or **Original**; joined parts use **Original**. Under **Clip shape**, choose **As the video** or **Vertical 9:16**. Save edits and wait for them to be ready before exporting Saved edits.
+3. Choose **Export**. Under **Picture and sound**, choose **Saved edits** or **Original**; joined parts use **Original**. Under **Clip shape**, choose **As the video** or **Vertical 9:16**. Save edits and wait for them to be ready before exporting Saved edits.
 4. Choose MP4, or WebM to keep transparency. Tick **Also add the clip to Media** if wanted.
 5. Press **Export clip…** and choose a new file with Save as… The original is never replaced, even when you choose its name.
 6. The export waits only while a video or a sound plays, or the stream is on air or recording. You may close the editor; it keeps the accepted request across a restart too.
 7. Open the editor again for progress, **Stop export**, or **Show the file** when done. If it failed, check the source, chosen folder and free space, then export again.
 
-![Preparation and export: Original, Vertical 9:16 and a new clip file](../screenshots/manual-edit-video-export.png)
+![Export: Original, Vertical 9:16 and a new clip file](../screenshots/manual-edit-video-export.png)

@@ -21,6 +21,7 @@ function plan(source: string, info = audio) {
   queueTrimCopy(
     { saveCopy },
     { kind: 'audio', path: source, name: 'Placeholder tone.WAV', info, startMs: 311, endMs: 1447 },
+    '/work',
   );
   const call = saveCopy.mock.calls[0];
   if (!call) throw new Error('No audio copy was queued');

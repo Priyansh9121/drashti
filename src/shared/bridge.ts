@@ -142,6 +142,7 @@ import type {
   EditSourceRequest,
   EditSourceUpdate,
   SaveSlidesResult,
+  SentDoc,
   SlidesSaved,
 } from './slide-edit';
 import type { RecoveryNotice } from './recovery';
@@ -355,6 +356,7 @@ export interface DrashtiBridge {
    */
   report: {
     open(): Promise<ReportOpened>;
+    picture(): Promise<string | null>;
     close(): Promise<boolean>;
     prepare(draft: ReportDraft): Promise<ReportPrepared>;
     discard(id: string): Promise<boolean>;
@@ -617,11 +619,12 @@ export interface DrashtiBridge {
     pdfWorkAllowed(): Promise<boolean>;
     /**
      * Put edited slides back as one change (Undo brings back the copy kept
-     * before it). Refused when the presentation changed since `stamp`, unless forced.
+     * before it). Only the slides changed since then need be whole. Refused when the
+     * presentation changed since `stamp`, unless forced.
      */
     saveSlides(
       presentationId: string,
-      doc: EditDoc,
+      doc: SentDoc,
       stamp: string,
       force?: boolean,
     ): Promise<SaveSlidesResult>;
@@ -1422,12 +1425,13 @@ export interface DrashtiBridge {
      * `confirm: 'covers-operator'`, as assignDisplay does.
      */
     setJob(displayId: number, job: DisplayJob, options?: CoverOptions): Promise<ScreensResult>;
-    /** What the screens did by themselves (Session 55), last said, or null. */
-    lastSaid(): Promise<ScreensSaid | null>;
+    /** What the screens did by themselves (Session 55), said now (shared/screens-said.ts saidWith). */
+    lastSaid(): Promise<readonly ScreensSaid[]>;
     /** That was closed in the window (or its Change… followed): not said again as the window opens again. */
     saidClosed(id: number): Promise<null>;
     /** The Stage preview window (alpha.22): opened, or brought forward. */
     openStagePreview(): Promise<null>;
+    /** Said anew; null: the computer mirrors its screen no more. */
     onSaid(listener: (said: ScreensSaid | null) => void): () => void;
     removeScreen(screenId: string): Promise<ScreensResult>;
     /** Put one of a node's displays into a group (Session 13). */

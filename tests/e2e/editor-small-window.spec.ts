@@ -39,7 +39,13 @@ async function openEditor(
     const file = join(userData, `Placeholder small window.${format === 'PDF' ? 'pdf' : 'txt'}`);
     writeFileSync(
       file,
-      format === 'PDF' ? generatedPdf(PDF_PAGES) : '[Verse]\nPlaceholder small window words\n',
+      // Its last page can only stay a picture, which the editor has to say: a sound PDF has no notes.
+      format === 'PDF'
+        ? generatedPdf([
+            ...PDF_PAGES,
+            { width: 480, height: 320, marker: 'Placeholder page D', crowded: true },
+          ])
+        : '[Verse]\nPlaceholder small window words\n',
     );
     const [id] = await importAndGetIds(win, [file]);
     if (!id) throw new Error('Placeholder presentation did not import');
@@ -190,6 +196,16 @@ for (const mode of ['pro', 'simple'] as const)
         expect(box.x + box.width, what).toBeLessThanOrEqual(page.width);
         expect(box.y + box.height, what).toBeLessThanOrEqual(page.height);
         expect(page.scrollsDown, what).toBe(false);
+        // A slide of the list is seen, not a strip of it, and no button stands on the words under the slide.
+        const list = await editor.locator('[data-slides-in-view]').boundingBox();
+        expect(list?.height, `${format}, ${mode}: the slide list`).toBeGreaterThanOrEqual(60);
+        const settings = await editor
+          .getByRole('button', { name: 'Settings of what is chosen', exact: true })
+          .boundingBox();
+        const words = await editor.getByTestId('editor-line').locator('p:visible').first().boundingBox();
+        expect(words?.x, `${format}, ${mode}: the words under the slide`).toBeGreaterThanOrEqual(
+          (settings?.x ?? 0) + (settings?.width ?? 0),
+        );
 
         // The ribbon, folded: its group tabs say so, and a tab drops its group's ribbon over the slide.
         const tabs = editor.getByRole('tablist', { name: 'The editor’s groups' }).getByRole('tab');
@@ -463,19 +479,33 @@ test('at its least window with 200% text, a timer length typed in the Inspector 
   }
 });
 
-// At 1024 x 645 and 100% a PDF's source notes are exactly as today: in their place above the slides, no button.
-test('at 1024 x 645 and 100% a PDF’s source notes stay in their place above the slides, with no button', async () => {
+// At 1024 x 645 and 100% a PDF's notes are where they are at every size (alpha.31): behind their button at the slide's
+// top left, and over the slide, whole, once asked for. They stood above the slides and took a quarter of their height.
+test('at 1024 x 645 and 100% a PDF’s notes are behind one button at the slide’s top left, and whole over it', async () => {
   const { app, ed, editor } = await openEditor('pro', 'PDF');
   try {
     await sizeSlideEditor(app, ed, CI_WINDOW);
     await settled(ed);
     const notes = editor.getByTestId('editor-source-issues');
+    const about = editor.getByRole('button', { name: 'About this file', exact: true });
+    await expect(notes).toHaveCount(0);
+    await expect(about).toHaveAttribute('aria-expanded', 'false');
+    const button = await about.boundingBox();
+    const area = await editor.getByTestId('editor-canvas-area').boundingBox();
+    if (!button || !area) throw new Error('no button or slide');
+    expect(button.x - area.x, 'at the slide’s left').toBeLessThan(40);
+    expect(button.y - area.y, 'at its top').toBeLessThan(40);
+    await about.click();
     await expect(notes).toBeVisible();
-    await expect(editor.getByRole('button', { name: 'About this file', exact: true })).toHaveCount(0);
+    await expect(notes.getByRole('listitem').first()).toBeVisible();
     const box = await notes.boundingBox();
-    const slides = await editor.getByRole('main', { name: 'The slides' }).boundingBox();
-    if (!box || !slides) throw new Error('no notes or slides');
-    expect(box.y + box.height).toBeLessThanOrEqual(slides.y + 1);
+    if (!box) throw new Error('no notes');
+    expect(box.x).toBeGreaterThanOrEqual(area.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(area.x + area.width);
+    expect(box.y + box.height, 'whole over the slide').toBeLessThanOrEqual(area.y + area.height);
+    await editor.getByRole('button', { name: 'Close About this file' }).click();
+    await expect(notes).toHaveCount(0);
+    await expect(about).toBeFocused();
   } finally {
     await app.close();
   }

@@ -20,6 +20,9 @@ import {
 } from './runs-doc';
 import { activeText } from './TextBoxEditor';
 
+/** The first choice of letters: no font of the box's own, each language's ("The language's own" said it to nobody). */
+export const USUAL_FONT = 'Usual';
+
 /** The sizes Bigger and Smaller step through (slide pixels: a slide is 1080 lines tall). */
 const SIZES = [
   12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 54, 60, 66, 72, 80, 88, 96, 108, 120, 132, 144, 160, 180, 200, 240,

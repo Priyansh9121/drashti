@@ -552,9 +552,10 @@ function around(cards: Cell[]): Box | null {
  * and the one no longer needed turns to an empty card and goes under the edge of the case: "0:00" never stands there.
  * A card more comes the same way.
  */
+export const flapsTime = (f: ShowFrame): Cell[] => cells(f, f.numbers, GAP);
 function cardsOf(f: ShowFrame): { cards: Cell[]; about: Box; full: number } {
-  const now = cells(f, f.numbers, GAP);
-  const old = f.since < GLIDE ? cells({ ...f, text: f.was }, f.numbers, GAP) : [];
+  const now = flapsTime(f);
+  const old = f.since < GLIDE ? flapsTime({ ...f, text: f.was }) : [];
   const [is, was] = [around(now), around(old)];
   const full = is?.h ?? f.numbers.h;
   if (!is || !was || old.length === now.length) return { cards: now, about: is ?? f.numbers, full };

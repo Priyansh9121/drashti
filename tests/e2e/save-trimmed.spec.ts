@@ -341,8 +341,8 @@ test('Edit Video’s Save goes on with the Wallpaper up over a still slide, and 
     await win.getByRole('menuitem', { name: 'Edit Video…', exact: true }).click();
     const dialog = win.getByTestId('edit-video');
     await expect(dialog).toBeVisible();
-    await dialog.getByRole('button', { name: 'Playback', exact: true }).click();
-    await dialog.getByLabel('Speed').selectOption('2');
+    await dialog.getByRole('button', { name: 'Speed and fades', exact: true }).click();
+    await dialog.getByLabel('Speed', { exact: true }).selectOption('2');
     const savedAt = Date.now();
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();
     // Its saved copy is made under the Wallpaper over a still slide (until alpha.22 it stayed Preparing for good).
@@ -359,7 +359,7 @@ test('Edit Video’s Save goes on with the Wallpaper up over a still slide, and 
       background: { kind: 'media', mediaId: playing, media: 'video', fit: 'fit', loop: true },
     });
     expect(up.ok).toBe(true);
-    await dialog.getByLabel('Speed').selectOption('1.5');
+    await dialog.getByLabel('Speed', { exact: true }).selectOption('1.5');
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(dialog.getByTestId('edit-video-status')).toHaveText('Preparing');
     await expect(dialog.getByTestId('edit-video-waiting')).toHaveText('Waiting: a video is playing');
@@ -489,8 +489,8 @@ test('Edit Video’s Save goes on by itself once the video up has played to its 
     await win.getByRole('menuitem', { name: 'Edit Video…', exact: true }).click();
     const dialog = win.getByTestId('edit-video');
     await expect(dialog).toBeVisible();
-    await dialog.getByRole('button', { name: 'Playback', exact: true }).click();
-    await dialog.getByLabel('Speed').selectOption('2');
+    await dialog.getByRole('button', { name: 'Speed and fades', exact: true }).click();
+    await dialog.getByLabel('Speed', { exact: true }).selectOption('2');
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();
     // While it plays, the save waits, and says so.
     await expect(dialog.getByTestId('edit-video-status')).toHaveText('Preparing');

@@ -255,6 +255,15 @@ describe('the dialog’s two choices', () => {
     expect(html).not.toContain('data-testid="add-video-smart"');
   });
 
+  it('opens with the rows that are seen of a long list, not all 400 of the Library at once', () => {
+    const videos = Array.from({ length: 400 }, (_, n) => ({
+      id: `m-${String(n)}`,
+      name: `Placeholder ${String(n)}.mp4`,
+      note: null,
+    }));
+    expect(choices({ videos }).match(/type="checkbox"/g)).toHaveLength(30);
+  });
+
   it('says a smart playlist takes it as its own row, never copying it into the folder it follows', () => {
     expect(choices({ kind: 'smart' })).toContain('data-testid="add-video-smart"');
     expect(choices({ kind: 'smart' })).toContain('not copied into that folder');

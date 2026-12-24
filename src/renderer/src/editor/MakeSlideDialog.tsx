@@ -6,6 +6,7 @@ import { FULL_CROP } from '../../../shared/picture-look';
 import { renderEditedSlide } from '../../../shared/slide-design';
 import type { EditDoc } from '../../../shared/slide-edit';
 import { CropBox, cropForShape, CropShapes } from '../pictures/CropBox';
+import { plural } from '../ui/text';
 import { cropReadout } from '../pictures/crop-box';
 import { PlacedInParent } from '../render/Placed';
 import { SlideView } from '../render/SlideView';
@@ -104,8 +105,8 @@ export function MakeSlideDialog({
       }
       onMade(
         made.playlist !== null
-          ? `Made “${made.name}” in the playlist “${made.playlist}”. Undo in the operator window takes it away.`
-          : `Made “${made.name}” in the library. Undo in the operator window takes it away.`,
+          ? `Made “${made.name}” in the playlist “${made.playlist}”. Undo in the main window takes it away.`
+          : `Made “${made.name}” in the library. Undo in the main window takes it away.`,
       );
       onClose();
     } catch {
@@ -119,7 +120,7 @@ export function MakeSlideDialog({
   return (
     <Dialog
       title="Make a slide"
-      subtitle="This page, or parts collected across pages, as slides of their own"
+      subtitle="This page, or a part of it, as a slide of its own"
       size="md"
       testId="make-slide"
       onClose={busy ? null : onClose}
@@ -139,8 +140,7 @@ export function MakeSlideDialog({
       }
     >
       <p className="mb-2 text-sm text-muted">
-        Drag the frame, or its sides and corners, over the part to show. It is drawn from the page itself, as
-        sharp as the hall’s screens show.
+        Drag the corners round the part to show. For several slides, add each part, then make them together.
       </p>
       <div className="mb-2 flex flex-wrap items-end gap-2">
         <Field label="PDF page">
@@ -164,7 +164,7 @@ export function MakeSlideDialog({
           Add this part
         </Button>
         <p role="status" className="text-xs text-muted">
-          {parts.length ? `${String(parts.length)} parts collected` : 'Enter on the frame adds this part.'}
+          {parts.length > 0 && `${plural(parts.length, 'part')} added`}
         </p>
       </div>
       <div
@@ -235,9 +235,7 @@ export function MakeSlideDialog({
       </div>
       {parts.length > 0 && (
         <section aria-label="Collected parts" className="mt-3">
-          <p className="mb-1 text-xs text-muted">
-            Drag parts into reading order, or use Move earlier and Move later. Up to 400 parts.
-          </p>
+          <p className="mb-1 text-xs text-muted">Drag them into the order they are shown in.</p>
           <ol className="max-h-40 space-y-1 overflow-y-auto" aria-label="Parts in reading order">
             {parts.map((picked, index) => {
               const page = findSlide(base.doc, picked.slideId);
@@ -339,9 +337,7 @@ export function MakeSlideDialog({
           ))}
         </div>
         {place !== null && !playlist && (
-          <p className="mt-1 text-xs text-muted">
-            No playlist is open in the operator window: the slide goes into the library.
-          </p>
+          <p className="mt-1 text-xs text-muted">No playlist is open, so the slide goes into the library.</p>
         )}
       </div>
       {problem && (

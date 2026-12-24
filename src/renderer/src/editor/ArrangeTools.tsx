@@ -5,7 +5,7 @@ import { Button, IconButton } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field, NumberInput } from '../ui/Field';
 import { Checkbox } from '../ui/Toggle';
-import { FlipHorizontal2, FlipVertical2, Group, RotateCcw, RotateCw, Trash2, Ungroup } from '../ui/icons';
+import { FlipAcross, FlipDown, Group, RotateCcw, RotateCw, Trash2, Ungroup } from '../ui/icons';
 import { commit, useEditor } from './editor-store';
 import { changeSlide, findSlide } from './ops';
 import { arrangementUnits, flipElements, groupElements, ungroupElements } from './arrange-ops';
@@ -83,7 +83,7 @@ export function ArrangeTools() {
         />
         <IconButton
           size="sm"
-          icon={FlipHorizontal2}
+          icon={FlipAcross}
           label="Flip across"
           data-testid="arrange-flip-x"
           disabled={none}
@@ -91,7 +91,7 @@ export function ArrangeTools() {
         />
         <IconButton
           size="sm"
-          icon={FlipVertical2}
+          icon={FlipDown}
           label="Flip down"
           data-testid="arrange-flip-y"
           disabled={none}

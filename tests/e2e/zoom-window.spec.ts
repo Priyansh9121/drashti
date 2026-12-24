@@ -70,6 +70,8 @@ test('Window for Zoom… shows exactly the stream’s picture, off air; it never
 
   // The picture is the Program's own page, at the stream's size: a capture of a page, never a camera.
   const picture = zoom.getByTestId('zoom-picture');
+  // The window's one thing: a screen reader says what it is.
+  await expect(picture).toHaveAccessibleName('The live picture for Zoom');
   await expect(picture).toHaveAttribute('data-program', '1920x1080', { timeout: 30_000 });
   await expect.poll(async () => near(await videoMiddle(zoom), [46, 139, 87]), { timeout: 30_000 }).toBe(true);
   const track = await zoom.evaluate(() => {

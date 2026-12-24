@@ -20,6 +20,7 @@ import { deckFromJson, deckToJson } from '../../shared/deck-schema';
 import { cueInputName, masterFromJson } from '../../shared/slide-edit';
 import { cropRenderedPage } from '../../shared/pdf-page-crop';
 import { composeSlide } from '../../shared/slide-design';
+import { pageOnScreens } from '../../shared/page-picture';
 import { langsOf } from '../../shared/tracks';
 import type { PlayOrder, SlideSource } from '../engine/slide-source';
 import { itemPlayOrder, ownOrderItem, playOrder } from '../../shared/order';
@@ -477,7 +478,7 @@ export class PresentationRepo {
       const darken = darkenFromJson(s.darken);
       // A deck's slide (Session 54, C2): left out for every other slide, as darkening is.
       const deck = deckFromJson(s.deck);
-      const slide = cropRenderedPage(
+      const page = cropRenderedPage(
         composeSlide(
           {
             id: s.id,
@@ -497,6 +498,7 @@ export class PresentationRepo {
         documentPage?.crop,
         sourcePaperForCrop(documentPage, pageSize),
       );
+      const slide = pageOnScreens(page, { width: p.width, height: p.height });
       const info: SlideInfo = {
         id: s.id,
         index,

@@ -104,12 +104,16 @@ const steady = (packets: readonly Packet[], fps: number): boolean => {
   });
 };
 
+/** Whether one of these is long enough to be worth it: a short one is encoded as quickly. */
+const longEnough = (parts: readonly ClipPart[], endsMs = Infinity): boolean =>
+  parts.some(({ startMs, endMs }) => Math.min(endMs, endsMs) - startMs > PIECE_S * 1000);
 /**
  * One part or more of ONE video as a video of its own (Trim's cut, Export clip, an edit of its start and end alone;
- * `endMs` Infinity: to its end), when all of it is known to be good to copy: a steady H.264 picture in an MP4, with stereo sound and no chapters. Then only the moments from each
- * part's start to the next fresh start, and from the last one before its end, are encoded; the rest is copied, bit for
- * bit. Everything else, a short part, and whatever does not come out whole or does not pass its proof, is made whole
- * by `whole`, FFmpeg's one command for it, as before.
+ * `endMs` Infinity: to its end), when all of it is known to be good to copy: a steady H.264 picture in an MP4, with
+ * stereo sound and no chapters. Then only the moments from each part's start to the next fresh start, and from the last
+ * one before its end, are encoded; the rest is copied, bit for bit. Everything else, and whatever does not come out
+ * whole or does not pass its proof, is made whole by `whole`, FFmpeg's one command for it, as before; and short parts
+ * (null) are not even read for it.
  */
 export function keptParts(
   file: string,
@@ -117,9 +121,12 @@ export function keptParts(
   folder: string,
   whole: (dest: string) => string[],
   tags: readonly string[] = [],
-): Pick<CopyOptions, 'args' | 'stdout' | 'pieces' | 'readArgs' | 'alsoRead'> & {
-  inspect(info: MediaInfo, words: ReadWords): undefined;
-} {
+):
+  | (Pick<CopyOptions, 'args' | 'stdout' | 'pieces' | 'readArgs' | 'alsoRead'> & {
+      inspect(info: MediaInfo, words: ReadWords): void;
+    })
+  | null {
+  if (!longEnough(parts)) return null;
   const video = new PiecedVideo(folder);
   const instead = () => {
     video.plan = null;
@@ -170,9 +177,9 @@ export function keptParts(
     },
   };
 }
-/** Whether a part this long of this video is worth reading for keptParts: a short one is encoded as quickly. */
+/** Whether parts of this video are worth reading for keptParts. */
 export const worthKeeping = (info: MediaInfo, parts: readonly ClipPart[]): boolean =>
   info.container === 'mov,mp4,m4a,3gp,3g2,mj2' &&
   info.video?.codec === 'h264' &&
   info.audio !== null &&
-  parts.some(({ startMs, endMs }) => Math.min(endMs, info.durationMs ?? 0) - startMs > PIECE_S * 1000);
+  longEnough(parts, info.durationMs ?? 0);

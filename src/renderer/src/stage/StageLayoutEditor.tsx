@@ -1,5 +1,5 @@
 import { Loading } from '../ui/States';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CALENDAR_LANG_NAMES, CALENDAR_LANGS } from '../../../shared/calendar';
 import { shortcutText } from '../../../shared/keymap';
 import type { StageBackgroundMedia, StageBox, StageBoxKind } from '../../../shared/stage-layouts';
@@ -24,6 +24,7 @@ import { PlacedInParent } from '../render/Placed';
 import { useFirstGroupLook } from '../screens/screens-store';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
+import { chunk31 } from '../ui/chunk31';
 import { cx } from '../ui/cx';
 import { Dialog } from '../ui/Dialog';
 import { ownUndo } from '../ui/edit-undo';
@@ -41,6 +42,7 @@ import { StageTemplateDialog } from './StageTemplateDialog';
 import { TypedNumberField } from './TypedNumberField';
 import { MediaPicker } from '../editor/MediaPicker';
 import { useMedia } from '../library/library-store';
+import { ImportFilesButton } from '../library/MediaList';
 import {
   addBox,
   bindStageTimerToBox,
@@ -71,8 +73,9 @@ import {
  * (Session 54) makes a ready-made layout and its timer, and chooses it for every stage screen at once.
  */
 
-const TimerForm = lazy(() =>
-  import('../operator/TimerForm').then((module) => ({ default: module.TimerForm })),
+const TimerForm = chunk31(() => import('../operator/TimerForm')).part(
+  (m) => m.TimerForm,
+  () => <Loading immediate label="Loading the timer…" className="min-h-48" />,
 );
 
 /** The layout every stage screen shows now (Session 55, the engine's state): its id, or null for Standard. */
@@ -146,6 +149,7 @@ function BackgroundMediaSettings({ background }: { background: StageBackgroundMe
         <MediaPicker
           title="Stage background picture or video"
           playableOnly
+          importButton={<ImportFilesButton />}
           onChoose={(media) => {
             if (media.kind === 'audio' || media.missing || media.unplayable) return;
             const kind = media.kind;
@@ -299,18 +303,16 @@ function BoxSettings({ box }: { box: StageBox }) {
           </Field>
           {makingTimer ? (
             <div className="min-h-48">
-              <Suspense fallback={<Loading immediate label="Loading the timer…" className="min-h-48" />}>
-                <TimerForm
-                  initial={null}
-                  onCreated={(timerId) => {
-                    bindStageTimerToBox(makingTimer.layoutId, makingTimer.boxId, timerId);
-                  }}
-                  onDone={() => {
-                    returnTimerFocus.current = true;
-                    setMakingTimer(null);
-                  }}
-                />
-              </Suspense>
+              <TimerForm
+                initial={null}
+                onCreated={(timerId) => {
+                  bindStageTimerToBox(makingTimer.layoutId, makingTimer.boxId, timerId);
+                }}
+                onDone={() => {
+                  returnTimerFocus.current = true;
+                  setMakingTimer(null);
+                }}
+              />
             </div>
           ) : (
             <Button

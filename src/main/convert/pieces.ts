@@ -1,5 +1,5 @@
 import { renameSync, rmSync } from 'node:fs';
-import { availableParallelism, totalmem } from 'node:os';
+import { availableParallelism, freemem, totalmem } from 'node:os';
 import { join } from 'node:path';
 import { throughLockLater } from '../state-file';
 import { SOFTWARE } from './file-encoder';
@@ -22,6 +22,8 @@ export interface Piece {
   work: number;
   /** FFmpeg has use for one thread only (sound, a copy): as many of these go side by side as the processor has threads. */
   oneThread: boolean;
+  /** Larger than 4K, in what it reads or makes: over 2 GB of memory, so while there are any one encode goes at a time. */
+  large?: boolean;
   args(dest: string, encoder: string, threads: number): string[];
   /** Whether what FFmpeg wrote to `file` (each packet's moment, written.ts) is all of it; `said`: what it complained of. */
   whole(written: Written, said: string, file: string): boolean;
@@ -48,8 +50,11 @@ export interface PiecesDone {
 export interface PieceJob {
   folder: string;
   done: PiecesDone;
-  /** What this computer has room for now: by which encoder, how many threads in all, and how many encodes at once. */
-  room(): { encoder: string; threads: number; encodes: number };
+  /**
+   * What this computer has room for now: by which encoder, how many threads in all, how many encodes at once, and how
+   * many `more` there is free memory for (left out: as many).
+   */
+  room(): { encoder: string; threads: number; encodes: number; more?: number };
   /** Run FFmpeg, telling how many seconds are written; `stop` ends it (it then ends with a code). */
   run(
     args: string[],
@@ -71,20 +76,30 @@ export interface PiecesMade<P extends Piece> {
   failed: { piece: P; from: readonly number[] } | null;
 }
 
+/** How much memory one encode may need. */
+const ENCODE_BYTES = 2 ** 31;
 /**
  * What this computer has room for while nothing plays, is on air or records (those stop the pieces altogether): with a
  * slide or a picture up, one piece at a time on one thread, never the video chip, so a transition stays smooth; with
  * nothing up, all the processor's threads, and an encode for every three of them (at most 6, and one for each 2 GB of
- * memory).
+ * memory, of what is free too: a Mac counts what it can give back at once as used, so there it is not asked).
  */
 export function piecesRoom(
   encoder: string,
   up: boolean,
-  { threads, memory } = { threads: availableParallelism(), memory: totalmem() },
+  { threads, memory, free }: { threads: number; memory: number; free?: number } = {
+    ...{ threads: availableParallelism(), memory: totalmem() },
+    ...(process.platform === 'darwin' ? {} : { free: freemem() }),
+  },
 ): ReturnType<PieceJob['room']> {
   if (up) return { encoder: SOFTWARE, threads: 1, encodes: 1 };
-  const encodes = Math.max(1, Math.min(6, Math.floor(threads / 3), Math.floor(memory / 2 ** 31)));
-  return { encoder, threads, encodes };
+  const encodes = Math.max(1, Math.min(6, Math.floor(threads / 3), Math.floor(memory / ENCODE_BYTES)));
+  return {
+    encoder,
+    threads,
+    encodes,
+    ...(free === undefined ? {} : { more: Math.floor(free / ENCODE_BYTES) }),
+  };
 }
 /** The most threads one encode has use for. */
 const THREADS_MOST = 8;
@@ -222,19 +237,23 @@ export async function makePieces<P extends Piece>(
         each.spare = true;
         each.stop();
       }
+      const encodes = now.slots.filter(({ piece, done }) => !piece.oneThread && !done);
+      const atOnce = encodes.some(({ piece }) => piece.large) ? 1 : room.encodes;
       // The last encodes share out all the threads between them.
-      const encodes = now.slots.filter(({ piece, done }) => !piece.oneThread && !done).length;
       const most = Math.min(
         THREADS_MOST,
-        Math.floor(room.threads / Math.min(room.encodes, Math.max(1, encodes))),
+        Math.floor(room.threads / Math.min(atOnce, Math.max(1, encodes.length))),
       );
-      let encoding = now.slots.filter(({ piece, going: each }) => each && !piece.oneThread).length;
+      let encoding = encodes.filter((one) => one.going).length;
+      const may = Math.min(atOnce, Math.max(1, encoding + (room.more ?? Infinity)));
       let chipFree = room.encoder !== SOFTWARE && going.every(({ encoder }) => encoder === SOFTWARE);
-      // Those that need one thread first, so none waits behind an encode that took all there was.
-      for (const one of waiting.sort((a, b) => Number(b.piece.oneThread) - Number(a.piece.oneThread))) {
+      // Those that need one thread first, so none waits behind an encode that took all there was; then the large ones, so
+      // the others go one at a time no longer than they must.
+      const first = ({ piece }: Slot<P>) => (piece.oneThread ? 2 : Number(piece.large === true));
+      for (const one of waiting.sort((a, b) => first(b) - first(a))) {
         const threads = Math.min(one.piece.oneThread ? 1 : most, room.threads - used);
         if (threads < Math.min(2, most) && !(one.piece.oneThread && threads === 1)) continue;
-        if (!one.piece.oneThread && ++encoding > room.encodes) continue;
+        if (!one.piece.oneThread && ++encoding > may) continue;
         used += threads;
         const chip = chipFree && !one.piece.oneThread && !one.software;
         if (chip) chipFree = false;

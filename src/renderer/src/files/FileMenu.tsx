@@ -11,6 +11,7 @@ import { Dialog } from '../ui/Dialog';
 import { Field, TextInput } from '../ui/Field';
 import type { MenuPlace } from '../ui/Menu';
 import { isMenuKey, Menu, menuBelow, menuPlace } from '../ui/Menu';
+import { Captions } from '../ui/icons';
 import type { FileTarget } from './file-menu';
 import { fileMenuEntries } from './file-menu';
 import { VideoCaptionMenu } from '../video-captions/VideoCaptionControl';
@@ -217,7 +218,11 @@ export function FileMenu({ platform }: { platform: string }) {
       0,
       entries.findIndex((entry) => entry.onSelect === openTrim || entry.onSelect === target.trim) + 1,
     );
-    entries.splice(afterTrim, 0, { label: 'Captions…', onSelect: () => setCaptionMenu({ mediaId, at }) });
+    entries.splice(afterTrim, 0, {
+      label: 'Captions…',
+      icon: Captions,
+      onSelect: () => setCaptionMenu({ mediaId, at }),
+    });
   }
   if (trim?.canReset && trim.mediaId === target?.mediaId) {
     const afterTrim = entries.findIndex((entry) => entry.onSelect === openTrim) + 1;

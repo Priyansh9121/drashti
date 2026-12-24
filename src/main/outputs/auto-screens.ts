@@ -235,7 +235,7 @@ export interface AutoScreensDeps {
  */
 export class AutoScreens {
   private told = 0;
-  /** The mirroring said, as it was said: again only once it has stopped, or another line has taken its place. */
+  /** The mirroring said, as it was said (said again only once it has stopped and started again). */
   private mirroringSaid = '';
 
   constructor(private readonly deps: AutoScreensDeps) {}
@@ -243,6 +243,7 @@ export class AutoScreens {
   /** Give the displays that have no job theirs; say it. */
   check(): void {
     if (!this.deps.on) return;
+    this.mirroring();
     const displays = this.deps.displays();
     const jobs = jobsFor(
       displays,
@@ -250,9 +251,8 @@ export class AutoScreens {
       this.deps.controlsDisplayId(),
       this.deps.notUsed.among(displays),
     );
-    if (jobs.length > 0) this.give(jobs, displays);
-    // After: the window shows one line, and mirroring's is the one that stays while it is so.
-    this.mirroring();
+    if (jobs.length === 0) return;
+    this.give(jobs, displays);
   }
 
   /**
@@ -284,8 +284,6 @@ export class AutoScreens {
     const text = sayJobs(jobs, displays);
     this.deps.log(`Screens: set by themselves: ${text}`);
     this.deps.said({ id: ++this.told, kind: 'set', text, displayIds: jobs.map((j) => j.display.id) });
-    // In mirroring's place: said again by the next look, if it is so still.
-    this.mirroringSaid = '';
   }
 
   private mirroring(): void {

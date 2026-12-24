@@ -8,8 +8,8 @@ import type { PlaylistItemInfo } from '../../../shared/playlists';
 import { selectPresentation, useLibrary } from '../library/library-store';
 import { SlideView } from '../render/SlideView';
 import { readDocAgain, useDocs } from './docs-store';
-import { type MiddleRow, playlistRows, presentationRows, repeatRows } from './rows';
-import { SlideRow } from './SlideRow';
+import { type MiddleRow, playlistRows, presentationRows, repeatRows, sameSlidesAnywhere } from './rows';
+import { NumbersBefore, SlideRow } from './SlideRow';
 
 /*
  * A slide put in near the top of a long presentation, or taken out (alpha.27 F3, reports/n-a27-insertredraw.md;
@@ -601,4 +601,36 @@ it('what drawing the rows’ bodies again costs here: React’s render of them a
     `INSERT-REDRAW-BODY-COST ${JSON.stringify({ bodies: rows.length, minMs: times[0], medianMs: times[3] })}`,
   );
   expect(rows).toHaveLength(LONG_ROWS);
+});
+
+// alpha.31: a row moved gave each slide below it another number, and drew every one of them again for it: thousands in a
+// long playlist.
+it('a deck that moved keeps its slides’ rows, and their numbers alone go on from its new place', async () => {
+  served = () => longDoc('kirtan', 'none');
+  const slides = [...slideRows(await readRows('playlist')).values()];
+  const moved = slides.map((r) => ({ ...r, index: r.index + 7, number: r.number + 1200 }));
+  expect(sameSlidesAnywhere(slides, moved)).toBe(true);
+  const second = moved.map((r, i) => (i === 1 ? { ...r, line: 'Placeholder other words' } : r));
+  expect(sameSlidesAnywhere(slides, second)).toBe(false);
+  expect(sameSlidesAnywhere(slides, slides.slice(1))).toBe(false);
+
+  const [row] = slides;
+  if (!row) throw new Error('no row');
+  const { label, line, at, firstOfRun } = row;
+  const drawn = createElement(SlideRow, {
+    number: 4,
+    label,
+    line,
+    at,
+    firstOfRun,
+    live: false,
+    onClick: () => undefined,
+  });
+  const number = (before: number) =>
+    /data-testid="row-number"[^>]*><span[^>]*>([^<]*)<\/span><\/span>/u.exec(
+      renderToStaticMarkup(createElement(NumbersBefore, { value: before }, drawn)),
+    )?.[1];
+  expect([number(0), number(1200)]).toEqual(['4', '1,204']);
+  // No number that can roll, which none does in a show control: an effect and a listener for each slide.
+  expect(renderToStaticMarkup(drawn)).not.toContain('data-roll-number30');
 });

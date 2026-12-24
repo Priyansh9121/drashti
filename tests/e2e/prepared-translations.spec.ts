@@ -284,9 +284,16 @@ test('translation review fits the least editor size, keeps focus and readable sc
   await expectDialogFits(review, 'Translation dialog at 200% zoom');
   await ed.keyboard.press('Escape');
   await expect(review).toHaveCount(0);
-  // The wrapped editor top row fits too; Translate… stays reachable by keyboard and pointer.
+  // The wrapped editor top row fits too. Its button is folded away under Words by now, which has the keyboard:
+  // Translate… stays reachable by keyboard and pointer.
   await expectFits(ed.getByTestId('slide-editor').locator('header'), 'Editor top row at 200% zoom');
   const translate = ed.getByRole('button', { name: 'Translate…', exact: true });
+  await expect(ed.getByRole('tab', { name: 'Words', exact: true })).toBeFocused();
+  await ed.keyboard.press('Enter');
+  for (let presses = 0; presses < 40; presses++) {
+    if (await translate.evaluate((button) => button === document.activeElement)) break;
+    await ed.keyboard.press('Tab');
+  }
   await expect(translate).toBeFocused();
   await ed.keyboard.press('Enter');
   await expectFits(review, 'Translation dialog and whole editor page opened by keys at 200% zoom');

@@ -9,17 +9,25 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { build } from 'esbuild';
 import { type CDPSession, type ElectronApplication, expect, type Page, test } from '@playwright/test';
 import { openDatabase } from '../../src/main/db/database';
 import { fillHardLibrary, hardSizes, ROWS_EACH } from '../../src/main/db/testing/hard-library';
 import {
+  importAndGetIds,
   launchApp,
   openLibrary,
   openSection,
   operatorPage,
   operatorReady,
+  type OutputGlobals,
+  outputPage,
+  outputReady,
   type PageGlobals,
+  setUpScreen,
 } from './helpers';
+import { chooseView } from './playlist-view';
+import { makeTestVideo } from './test-media';
 
 /*
  * The operator window with a library larger than any mandir's (alpha.31, the hard size tests): 3,000 presentations of
@@ -108,8 +116,37 @@ async function cost(
   if (!least) throw new Error('nothing was measured');
   return least;
 }
+/** For a build that has not ui/far-rows.ts yet: the same put into its window, to be measured before it is built. */
+async function tryFarRows(): Promise<void> {
+  const made = await build({
+    stdin: {
+      contents: `import { followFarRows } from ${JSON.stringify(join(process.cwd(), 'src/renderer/src/ui/far-rows.ts'))};
+let was = ''; let list = null; let stop;
+const look = () => {
+  const now = document.querySelector('[data-testid="playlist-items"]');
+  const layout = now?.closest('[data-playlist-layout]')?.getAttribute('data-playlist-layout') ?? '';
+  if (now !== list || layout !== was) {
+    stop?.(); list = now; was = layout; stop = now ? followFarRows(now, 'data-item-row') : undefined;
+  }
+  requestAnimationFrame(look);
+};
+look();`,
+      resolveDir: process.cwd(),
+      loader: 'ts',
+    },
+    bundle: true,
+    write: false,
+    outdir: DATA,
+    platform: 'browser',
+    define: { 'process.env.NODE_ENV': '"production"' },
+    logLevel: 'silent',
+  });
+  const js = made.outputFiles[0]?.text ?? '';
+  if (!js) throw new Error('far-rows was not bundled');
+  await win.evaluate(js);
+}
 /** Drashti with a library of that size: how long until its playlists are there (ms). */
-async function start(share: number): Promise<number> {
+async function start(share: number, env: Record<string, string> = {}): Promise<number> {
   const file = join(DATA, `lib-${String(share)}.sqlite`);
   if (!existsSync(file)) {
     const db = openDatabase(file);
@@ -120,13 +157,14 @@ async function start(share: number): Promise<number> {
   const userData = mkdtempSync(join(tmpdir(), 'drashti-e2e-size-'));
   copyFileSync(file, join(userData, 'drashti.sqlite'));
   const from = performance.now();
-  ({ app } = await launchApp({}, userData));
+  ({ app } = await launchApp(env, userData));
   win = await operatorPage(app);
   await operatorReady(win);
   await expect(win.getByTestId('playlist-tree').getByTestId('playlist-node').first()).toBeVisible({
     timeout: 60_000,
   });
   const ready = performance.now() - from;
+  if (process.env['A31_FAR']) await tryFarRows();
   cdp = await win.context().newCDPSession(win);
   await cdp.send('Performance.enable', { timeDomain: 'threadTicks' });
   return ready;
@@ -147,6 +185,11 @@ const shows = (count: number, whole: boolean, name = '') =>
         return false;
       const rows = list.querySelectorAll('[data-item-row]');
       if (!whole) return rows.length > 0;
+      // Read through only once nothing more came since the look before: 300 rows of slides are work for the page too.
+      const kept = globalThis as unknown as { held31?: number };
+      const before = kept.held31;
+      kept.held31 = list.getElementsByTagName('*').length;
+      if (kept.held31 !== before) return false;
       return (
         rows.length === count &&
         [...rows].every((row) => {
@@ -445,6 +488,73 @@ async function profiled(name: string, action: () => Promise<void>): Promise<stri
   return `${name}\n their own:\n${top(self)}\n with all they call:\n${top(whole)}\n`;
 }
 
+interface TimelineEvent {
+  name: string;
+  ph: string;
+  ts: number;
+  dur?: number;
+  pid: number;
+  tid: number;
+  args?: { name?: string };
+}
+/** What the browser itself did on the page's main thread in `action`, by its own steps, each without those in it (ms). */
+async function timeline(name: string, action: () => Promise<void>): Promise<string> {
+  await painted();
+  await app.evaluate(({ contentTracing }) =>
+    contentTracing.startRecording({
+      included_categories: [
+        'devtools.timeline',
+        'disabled-by-default-devtools.timeline',
+        'blink',
+        'cc',
+        'v8',
+        'disabled-by-default-v8.gc',
+        'blink_gc',
+        'toplevel',
+        'accessibility',
+      ],
+      excluded_categories: ['*'],
+    }),
+  );
+  await action();
+  await painted();
+  const file = await app.evaluate(({ contentTracing }) => contentTracing.stopRecording());
+  const { traceEvents } = JSON.parse(readFileSync(file, 'utf8')) as { traceEvents: TimelineEvent[] };
+  rmSync(file, { force: true });
+  const page = await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows().map((w) => w.webContents.getOSProcessId()),
+  );
+  const mains = traceEvents.filter(
+    (e) => e.ph === 'M' && e.name === 'thread_name' && e.args?.name === 'CrRendererMain',
+  );
+  const lines = mains
+    .filter((m) => page.includes(m.pid))
+    .map((m) => {
+      const own = new Map<string, number>();
+      const open: { name: string; end: number }[] = [];
+      let all = 0;
+      for (const e of traceEvents
+        .filter((e) => e.ph === 'X' && e.pid === m.pid && e.tid === m.tid)
+        .sort((a, b) => a.ts - b.ts || (b.dur ?? 0) - (a.dur ?? 0))) {
+        const ms = (e.dur ?? 0) / 1000;
+        while (open.length > 0 && (open.at(-1)?.end ?? 0) <= e.ts) open.pop();
+        const above = open.at(-1);
+        if (above) own.set(above.name, (own.get(above.name) ?? 0) - ms);
+        else all += ms;
+        own.set(e.name, (own.get(e.name) ?? 0) + ms);
+        open.push({ name: e.name, end: e.ts + (e.dur ?? 0) });
+      }
+      return { all, own };
+    })
+    .sort((a, b) => b.all - a.all);
+  const [most] = lines;
+  const top = [...(most?.own ?? [])]
+    .sort(([, a], [, b]) => b - a)
+    .slice(0, 22)
+    .map(([key, ms]) => `  ${ms.toFixed(0)} ${key}`);
+  return `${name}, the browser's own steps, ${(most?.all ?? 0).toFixed(0)} ms in all\n${top.join('\n')}\n`;
+}
+
 /** The page's standstills of 50 ms and more in `action` (ms), the longest first: how long a press may wait for it. */
 async function standstills(action: () => Promise<void>): Promise<number[]> {
   await painted();
@@ -488,6 +598,34 @@ async function drawnAgain(action: () => Promise<void>): Promise<string> {
   );
 }
 
+/** The first playlists cut to these lengths: what each is, and its rows. */
+const cutTo = (lengths: number[]) =>
+  win.evaluate(async (lengths) => {
+    const { playlists } = (globalThis as PageGlobals).drashti;
+    const tree = (await playlists.tree()) as unknown as { id: string; name: string }[];
+    const made: { id: string; name: string; rows: string[] }[] = [];
+    for (const [i, length] of lengths.entries()) {
+      const { id, name } = tree[i] ?? { id: '', name: '' };
+      const all = (await playlists.items(id)).map((item) => item.id);
+      if (all.length > length) {
+        const done = await playlists.removeItems(all.slice(length));
+        if (!done.ok) throw new Error(done.message);
+      }
+      made.push({ id, name, rows: all.slice(0, length) });
+    }
+    return made;
+  }, lengths);
+/** Rows of a playlist brought to its start, taken out or put back, as the window asks Main for it. */
+const ask = (what: 'moveItems' | 'removeItems' | 'restoreItems', id: string, rows: string[]) =>
+  win.evaluate(
+    async ({ what, id, rows }) => {
+      const { playlists } = (globalThis as PageGlobals).drashti;
+      const done = await (what === 'moveItems' ? playlists.moveItems(id, rows, 0) : playlists[what](rows));
+      if (!done.ok) throw new Error(done.message);
+    },
+    { what, id, rows },
+  );
+
 /*
  * What a playlist costs by its own length: 30, 100 and 300 rows, most of them presentations of 20 slides, all shown.
  * A31_PROFILE=1 also writes what the page's time went into.
@@ -500,36 +638,11 @@ test('a playlist of 30, 100 and 300 rows: opened, a row moved, a third taken out
     const items = win.getByTestId('playlist-items');
     const told: string[] = [`yardstick ${(await yardstick()).toFixed(0)} ms`];
     const LENGTHS = [3, ...(process.env['A31_LENGTHS'] ?? '30,100,300').split(',').map(Number)];
-    const lists = await win.evaluate(async (lengths) => {
-      const { playlists } = (globalThis as PageGlobals).drashti;
-      const tree = (await playlists.tree()) as unknown as { id: string; name: string }[];
-      const made: { id: string; name: string; rows: string[] }[] = [];
-      for (const [i, length] of lengths.entries()) {
-        const { id, name } = tree[i] ?? { id: '', name: '' };
-        const all = (await playlists.items(id)).map((item) => item.id);
-        if (all.length > length) {
-          const done = await playlists.removeItems(all.slice(length));
-          if (!done.ok) throw new Error(done.message);
-        }
-        made.push({ id, name, rows: all.slice(0, length) });
-      }
-      return made;
-    }, LENGTHS);
+    const lists = await cutTo(LENGTHS);
     const open = async (i: number) => {
       await nodes.filter({ hasText: lists[i]?.name ?? '' }).click();
       await shows(LENGTHS[i] ?? 0, true, lists[i]?.name ?? '');
     };
-    const ask = (what: 'moveItems' | 'removeItems' | 'restoreItems', id: string, rows: string[]) =>
-      win.evaluate(
-        async ({ what, id, rows }) => {
-          const { playlists } = (globalThis as PageGlobals).drashti;
-          const done = await (what === 'moveItems'
-            ? playlists.moveItems(id, rows, 0)
-            : playlists[what](rows));
-          if (!done.ok) throw new Error(done.message);
-        },
-        { what, id, rows },
-      );
     const costs: Record<string, number[]> = {};
     for (const i of LENGTHS.keys()) {
       if (i === 0) continue;
@@ -552,7 +665,11 @@ test('a playlist of 30, 100 and 300 rows: opened, a row moved, a third taken out
       );
       const say = async (what: string, action: () => Promise<void>) =>
         told.push(`  ${what}, ${String(length)} rows: ${await drawnAgain(action)}`);
-      await say('opened', () => open(i));
+      const TIMES = Number(process.env['A31_TIMES'] ?? '1');
+      for (let n = 0; n < TIMES; n++) {
+        if (n > 0) await open(0);
+        await say('opened', () => open(i));
+      }
       if (process.env['A31_PROFILE'] && length > 30) {
         await open(0);
         told.push(await profiled(`opened ${String(length)}`, () => open(i)));
@@ -571,7 +688,7 @@ test('a playlist of 30, 100 and 300 rows: opened, a row moved, a third taken out
         await shows(length, true);
       };
       note('a row moved', await cost(2, move));
-      await say('a row moved', move);
+      for (let n = 0; n < TIMES; n++) await say('a row moved', move);
       if (process.env['A31_PROFILE'] && length > 30)
         told.push(await profiled(`moved ${String(length)}`, move));
       const third = rows.slice(5, 5 + Math.round(length / 3));
@@ -585,8 +702,19 @@ test('a playlist of 30, 100 and 300 rows: opened, a row moved, a third taken out
       };
       note('a third taken out', await cost(1, out));
       note('a third put back', await cost(1, back));
-      await say('a third taken out', out);
-      await say('a third put back', back);
+      if (process.env['A31_PROFILE'] && length > 30) {
+        told.push(await profiled(`taken out ${String(length)}`, out));
+        await back();
+        told.push(await timeline(`taken out ${String(length)}`, out));
+        told.push(await timeline(`put back ${String(length)}`, back));
+        told.push(await timeline(`moved ${String(length)}`, move));
+        await open(0);
+        told.push(await timeline(`opened ${String(length)}`, () => open(i)));
+      }
+      for (let n = 0; n < TIMES; n++) {
+        await say('a third taken out', out);
+        await say('a third put back', back);
+      }
       if (process.env['A31_PROFILE'] && length > 30) {
         await out();
         told.push(await profiled(`put back ${String(length)}`, back));
@@ -744,6 +872,756 @@ test('a row moved in a playlist of 30 styles the numbers under it, not the whole
     });
     expect(slides).toBeGreaterThan(400);
     expect(moved, `styled as a row moved over ${String(slides)} slides`).toBeLessThan(slides * 3);
+  } finally {
+    await app.close();
+  }
+});
+
+/** What is seen of a long list at each frame: where the row under watch is drawn, how far it is wound, what has the keys. */
+interface Seen {
+  readonly at: number;
+  readonly top: number | null;
+  readonly under: string;
+  readonly keys: string;
+  readonly picture: boolean;
+}
+
+/*
+ * While the hand is on a long list and many rows come back into it: the row that is live does not move under the mouse,
+ * the keyboard stays where it was, and Next is answered between two turns of drawing.
+ */
+test('rows put back above the live one: nothing moves under the hand, and Next is answered meanwhile', async () => {
+  test.setTimeout(900_000);
+  try {
+    await start(Math.min(...SHARES));
+    const COUNT = Number(process.env['A31_ROWS'] ?? '300');
+    const list = await win.evaluate(async (count) => {
+      const { playlists } = (globalThis as PageGlobals).drashti;
+      const [first] = (await playlists.tree()) as unknown as { id: string; name: string }[];
+      if (!first) throw new Error('no playlist');
+      const all = await playlists.items(first.id);
+      if (all.length > count) {
+        const done = await playlists.removeItems(all.slice(count).map((item) => item.id));
+        if (!done.ok) throw new Error(done.message);
+      }
+      const rows = all.slice(0, count).map(({ id, kind }) => ({ id, kind }));
+      return { id: first.id, name: first.name, rows };
+    }, COUNT);
+    const ask = (what: 'moveItems' | 'removeItems' | 'restoreItems', asked: string[]) =>
+      win.evaluate(
+        async ({ what, id, asked }) => {
+          const { playlists } = (globalThis as PageGlobals).drashti;
+          const done = await (what === 'moveItems'
+            ? playlists.moveItems(id, asked, 0)
+            : playlists[what](asked));
+          if (!done.ok) throw new Error(done.message);
+        },
+        { what, id: list.id, asked },
+      );
+    await win
+      .getByTestId('playlist-tree')
+      .getByTestId('playlist-node')
+      .filter({ hasText: list.name })
+      .click();
+    await shows(COUNT, true, list.name);
+    const told: string[] = [];
+    const tell = (line: string) => {
+      told.push(line);
+      writeFileSync(join(OUT, 'under-the-hand.txt'), `${told.join('\n')}\n`);
+    };
+
+    // A slide in the middle of the list goes live by a click, and the mouse stays on it.
+    const middle = list.rows.findIndex(({ kind }, i) => i > COUNT / 2 && kind === 'presentation');
+    const watched = list.rows[middle]?.id ?? '';
+    const slide = win.locator(`[data-item-row="${watched}"] [data-testid="slide-thumb"]`).nth(3);
+    await slide.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const box = await slide.boundingBox();
+    if (!box) throw new Error('the slide is not in sight');
+    await win.mouse.move(box.x + 60, box.y + box.height / 2);
+    await win.mouse.click(box.x + 60, box.y + box.height / 2);
+    await win.waitForFunction(
+      (id) =>
+        document
+          .querySelector(`[data-item-row="${id}"] [data-testid="slide-thumb"][aria-current]`)
+          ?.getAttribute('data-index') === '3',
+      watched,
+    );
+    /** Looks at the row at each frame until told to stop; what is under the mouse, too. */
+    const watch = (selector: string) =>
+      win.evaluate(
+        ({ selector, x, y }) => {
+          const kept = globalThis as unknown as { seen31?: Seen[]; stop31?: boolean };
+          const seen: Seen[] = (kept.seen31 = []);
+          kept.stop31 = false;
+          const look = () => {
+            const row = document.querySelector<HTMLElement>(selector);
+            const under = document.elementFromPoint(x, y);
+            const keys = document.activeElement;
+            seen.push({
+              at: performance.now(),
+              top: row ? row.getBoundingClientRect().top : null,
+              under: `${under?.closest('[data-item-row]')?.getAttribute('data-item-row') ?? ''} ${under?.closest('[data-index]')?.getAttribute('data-index') ?? ''}`,
+              keys: `${keys?.closest('[data-item-row]')?.getAttribute('data-item-row') ?? keys?.tagName ?? ''} ${keys?.getAttribute('data-testid') ?? ''}`,
+              picture: (row?.querySelector('[data-item-preview]')?.childElementCount ?? 0) > 0,
+            });
+            if (!kept.stop31) requestAnimationFrame(look);
+          };
+          requestAnimationFrame(look);
+        },
+        { selector, x: box.x + 60, y: box.y + box.height / 2 },
+      );
+    const seen = () =>
+      win.evaluate(() => {
+        const kept = globalThis as unknown as { seen31?: Seen[]; stop31?: boolean };
+        kept.stop31 = true;
+        return kept.seen31 ?? [];
+      });
+    const summary = (all: Seen[]) => {
+      const places = [...new Set(all.map((s) => (s.top === null ? 'gone' : s.top.toFixed(0))))];
+      const last = all.at(-1);
+      const gaps = all
+        .slice(1)
+        .map((s, i) => s.at - (all[i]?.at ?? 0))
+        .sort((a, b) => b - a);
+      return (
+        `${String(all.length)} frames, the longest wait for one ${(gaps[0] ?? 0).toFixed(0)} ms; ` +
+        `its top ${places.slice(0, 12).join(' ')}; under the mouse ${[...new Set(all.map((s) => s.under))].slice(0, 6).join(', ')}; ` +
+        `the keys at ${[...new Set(all.map((s) => s.keys))].slice(0, 6).join(', ')}; ends at ${String(last?.top?.toFixed(0))}`
+      );
+    };
+
+    const above = list.rows.slice(5, 5 + Math.round(COUNT / 3)).map(({ id }) => id);
+    const onLive = `[data-item-row="${watched}"] [data-testid="slide-thumb"][data-index="3"]`;
+    await watch(onLive);
+    await ask('removeItems', above);
+    await shows(COUNT - above.length, true);
+    tell(`${String(above.length)} rows above the live one taken out: ${summary(await seen())}`);
+    await watch(onLive);
+    await ask('restoreItems', above);
+    await shows(COUNT, true);
+    const still = await seen();
+    tell(`put back: ${summary(still)}`);
+
+    // Next, again and again, while they come back once more: how long each press waited for the page.
+    await ask('removeItems', above);
+    await shows(COUNT - above.length, true);
+    await win.evaluate(() => {
+      const kept = globalThis as unknown as { waited31?: number[] };
+      const waited = (kept.waited31 = [] as number[]);
+      document.addEventListener(
+        'keydown',
+        (e) => {
+          const from = e.timeStamp;
+          requestAnimationFrame(() => waited.push(performance.now() - from));
+        },
+        true,
+      );
+    });
+    let coming = true;
+    const all = (async () => {
+      await ask('restoreItems', above);
+      await shows(COUNT, true);
+      coming = false;
+    })();
+    // Written by the loop above: eslint cannot see it change.
+    const going = () => coming;
+    while (going()) await win.keyboard.press('ArrowRight');
+    await all;
+    const waited = await win.evaluate(
+      () => (globalThis as unknown as { waited31?: number[] }).waited31 ?? [],
+    );
+    waited.sort((a, b) => b - a);
+    tell(
+      `Next pressed ${String(waited.length)} times meanwhile: from the press to the next frame at most ${waited
+        .slice(0, 5)
+        .map((t) => t.toFixed(0))
+        .join(', ')} ms`,
+    );
+
+    // The keyboard, on a row the mouse is not on: up a place by Alt and the arrow, and brought from the end by Undo.
+    // Only once the last of those presses is on the page: the list follows the live slide with each.
+    let up = '';
+    await expect
+      .poll(async () => {
+        const was = up;
+        up = await win.evaluate(async () => {
+          const { live } = (await (globalThis as PageGlobals).drashti.engine.snapshot()).state;
+          const row = document.querySelector('[data-testid="slide-thumb"][aria-current]');
+          return `${JSON.stringify(live)} ${row?.getAttribute('data-slide-id') ?? ''} ${String(row?.getBoundingClientRect().top)}`;
+        });
+        return up === was;
+      })
+      .toBe(true);
+    await win.mouse.move(2, 2);
+    const near = list.rows[middle + 3]?.id ?? '';
+    const name = (id: string) => win.locator(`[data-item-row="${id}"] [data-testid="playlist-item"]`);
+    await name(near).evaluate((el) => {
+      el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      el.focus();
+    });
+    await watch(`[data-item-row="${near}"] [data-testid="playlist-item"]`);
+    await win.keyboard.press('Alt+ArrowUp');
+    await win.waitForFunction(
+      ({ near, was }) =>
+        document.querySelector(`[data-item-row="${near}"]`)?.getAttribute('data-item-index') ===
+        String(was - 1),
+      { near, was: middle + 3 },
+    );
+    await painted();
+    const lifted = await seen();
+    tell(`Alt+Up: ${summary(lifted)}`);
+    const keysAt = () =>
+      win.evaluate(
+        () => document.activeElement?.closest('[data-item-row]')?.getAttribute('data-item-row') ?? '',
+      );
+    expect(await keysAt(), 'the keyboard after Alt+Up').toBe(near);
+    const inPlace = lifted.map((s) => s.top ?? NaN);
+    expect(
+      Math.max(...inPlace) - Math.min(...inPlace),
+      'the row moved by Alt+Up went elsewhere in the window (px)',
+    ).toBeLessThan(2);
+
+    const last = list.rows.at(-1)?.id ?? '';
+    await name(last).evaluate((el) => {
+      el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      el.focus();
+    });
+    await watch(`[data-item-row="${last}"] [data-testid="playlist-item"]`);
+    await ask('moveItems', [last]);
+    await win.waitForFunction(
+      (last) => document.querySelector('[data-item-row]')?.getAttribute('data-item-row') === last,
+      last,
+    );
+    await painted();
+    tell(`the last row, with the keyboard on it, brought to the start: ${summary(await seen())}`);
+    expect(await keysAt(), 'the keyboard on a row brought to the start').toBe(last);
+
+    // From the end to the start by the mouse: the list is wound to its start with the row in the hand.
+    const dragged = list.rows.at(-2)?.id ?? '';
+    await name(dragged).evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const from = await name(dragged).boundingBox();
+    if (!from) throw new Error('the row to drag is not in sight');
+    const [x, y] = [from.x + from.width / 2, from.y + from.height / 2];
+    await win.mouse.move(x, y);
+    await win.mouse.down();
+    await win.mouse.move(x + 6, y + 6, { steps: 3 });
+    await win.mouse.move(x + 14, y + 14, { steps: 3 });
+    await win.getByTestId('playlist-items').evaluate((el) => el.scrollTo({ top: 0, behavior: 'instant' }));
+    const first = await name(last).boundingBox();
+    if (!first) throw new Error('the first row is not in sight');
+    await win.mouse.move(first.x + first.width / 2, first.y + 4, { steps: 8 });
+    await watch(`[data-item-row="${dragged}"]`);
+    await win.screenshot({ path: join(OUT, 'drag 0 in the hand.png') });
+    await win.mouse.up();
+    for (let i = 1; i <= 6; i++) await win.screenshot({ path: join(OUT, `drag ${String(i)}.png`) });
+    await win.waitForFunction(
+      (dragged) => document.querySelector('[data-item-row]')?.getAttribute('data-item-row') === dragged,
+      dragged,
+    );
+    await win.screenshot({ path: join(OUT, 'drag 7 there.png') });
+    const drag = await seen();
+    tell(`dragged from the end to the start: ${summary(drag)}`);
+    tell(`its picture was missing in ${String(drag.filter((s) => !s.picture).length)} frames`);
+
+    const tops = still.flatMap((s) => (s.top === null ? [] : [s.top]));
+    expect(Math.max(...tops) - Math.min(...tops), 'the live row moved under the mouse (px)').toBeLessThan(2);
+    expect(waited.length).toBeGreaterThan(3);
+    expect(drag.filter((s) => !s.picture)).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('rows out of sight keep their place in every view, and Find, the keyboard and a screen reader reach them', async () => {
+  test.setTimeout(600_000);
+  try {
+    await start(Math.min(...SHARES));
+    const COUNT = 60;
+    const { name, last } = await win.evaluate(async (count) => {
+      const { playlists } = (globalThis as PageGlobals).drashti;
+      const [first] = (await playlists.tree()) as unknown as { id: string; name: string }[];
+      if (!first) throw new Error('no playlist');
+      const all = await playlists.items(first.id);
+      const done = await playlists.removeItems(all.slice(count).map((item) => item.id));
+      if (!done.ok) throw new Error(done.message);
+      const last = all.slice(0, count).findLast(({ kind }) => kind === 'presentation');
+      return { name: first.name, last: last?.id ?? '' };
+    }, COUNT);
+    await win.getByTestId('playlist-tree').getByTestId('playlist-node').filter({ hasText: name }).click();
+    await shows(COUNT, true, name);
+    const open = win.getByTestId('open-playlist');
+    const list = win.getByTestId('playlist-items');
+    /** The rows left out, once they are the ones out of sight; and each row's place with them and with none left out. */
+    const places = async () => {
+      await win.waitForFunction(() => {
+        const list = document.querySelector('[data-testid="playlist-items"]');
+        const pane = list?.getBoundingClientRect();
+        if (!list || !pane) return false;
+        return [...list.querySelectorAll('[data-item-row]')].every((row) => {
+          const at = row.getBoundingClientRect();
+          const away = Math.max(pane.top - at.bottom, at.top - pane.bottom);
+          return away < pane.height + 1 || at.height <= 160 || row.hasAttribute('data-far31');
+        });
+      });
+      return list.evaluate((list) => {
+        const all = [...list.querySelectorAll<HTMLElement>('[data-item-row]')];
+        const tops = () => [...all.map((row) => row.offsetTop), list.scrollHeight];
+        const left = all.filter((row) => row.hasAttribute('data-far31'));
+        const before = tops();
+        for (const row of left) row.style.contain = 'none';
+        const whole = tops();
+        for (const row of left) row.style.contain = 'strict';
+        return { left: left.length, moved: before.filter((top, i) => Math.abs(top - (whole[i] ?? 0)) > 1) };
+      });
+    };
+    const inSight = (row: ReturnType<typeof win.locator>) =>
+      row.evaluate((el) => {
+        const pane = el.closest('[data-testid="playlist-items"]')?.getBoundingClientRect();
+        const at = el.getBoundingClientRect();
+        return pane !== undefined && at.top >= pane.top - 1 && at.bottom <= pane.bottom + 1;
+      });
+    /** What a screen reader has of the slides: their names, in order. */
+    const heard = async () => {
+      const { nodes } = await cdp.send('Accessibility.getFullAXTree');
+      return nodes
+        .filter((node) => !node.ignored && node.role?.value === 'button')
+        .map((node) => String(node.name?.value))
+        .filter((name) => name.includes('Placeholder line'));
+    };
+    /** None left out for a moment, and those again. */
+    const unfar = (none: boolean) =>
+      list.evaluate((list, none) => {
+        for (const row of list.querySelectorAll<HTMLElement>('[data-far31]'))
+          row.style.contain = none ? 'none' : 'strict';
+      }, none);
+    const deck = win.locator(`[data-item-row="${last}"]`);
+    const slide = deck.getByTestId('slide-thumb').nth(4);
+    /** The one slide, as the browser tells a screen reader of it when asked for it alone. */
+    const ofSlide = async () => {
+      const { result } = await cdp.send('Runtime.evaluate', {
+        expression: `document.querySelectorAll('[data-item-row="${last}"] [data-testid="slide-thumb"]')[4]`,
+      });
+      const { nodes } = await cdp.send('Accessibility.getPartialAXTree', {
+        ...(result.objectId === undefined ? {} : { objectId: result.objectId }),
+        fetchRelatives: false,
+      });
+      return nodes;
+    };
+    for (const view of ['list', 'grid', 'cards'] as const) {
+      if (view !== 'list') await chooseView(open, view);
+      await list.evaluate((el) => el.scrollTo({ top: 0, behavior: 'instant' }));
+      const { left, moved } = await places();
+      expect(left, `${view}: rows left out`).toBeGreaterThan(COUNT / 2);
+      expect(moved, `${view}: rows elsewhere than with none left out`).toEqual([]);
+
+      const spoken = await heard();
+      await unfar(true);
+      const spokenWhole = await heard();
+      await unfar(false);
+      writeFileSync(
+        join(OUT, `heard, ${view}.json`),
+        JSON.stringify({ spoken, spokenWhole, slide: await ofSlide() }, null, 1),
+      );
+      expect(spokenWhole.length, `${view}: a screen reader's slides`).toBeGreaterThan(COUNT * 5);
+      expect(spoken, `${view}: a screen reader's rows, with those out of sight left out`).toEqual(
+        spokenWhole,
+      );
+
+      await slide.focus();
+      await expect(slide, `${view}: the keyboard on it`).toBeFocused();
+      expect(await inSight(slide), `${view}: focused, it is in sight`).toBe(true);
+      await list.evaluate((el) => el.scrollTo({ top: 0, behavior: 'instant' }));
+      await places();
+
+      const words = (await slide.getByTestId('slide-line').textContent()) ?? '';
+      await open.getByRole('button', { name: 'Find in playlist', exact: true }).click();
+      const find = open.getByRole('textbox', { name: 'Find in playlist', exact: true });
+      await find.fill(words);
+      await expect(slide, `${view}: found`).toHaveAttribute('data-found', 'true');
+      await painted();
+      expect(await inSight(slide), `${view}: found, it is in sight`).toBe(true);
+      await win.screenshot({ path: join(OUT, `found, ${view}.png`) });
+      await find.press('Escape');
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+/** What an operator may press at any moment, in an order in which each changes the hall. */
+const PRESSES = [
+  ['Next', 'ArrowRight'],
+  ['Back', 'ArrowLeft'],
+  ['Black-out', 'b'],
+  ['Black-out off', 'b'],
+  ['Clear all', 'F1'],
+  ['Next after Clear all', 'ArrowRight'],
+] as const;
+/** From a press to the hall's frame with it, and the longest the window may stand still (ms). */
+const ANSWERED = 200;
+/** One hold as 100 of 300 rows go or one is dropped at the start of 300: longer than any sabha's playlist. */
+const ONE_HOLD = 700;
+/** The hall's film, of 30 frames a second: no two of them further apart (ms), whatever the operator's window does. */
+const FILM_GAP = 120;
+
+test('60, 100 and 300 rows: a press reaches the hall and the film there goes on while rows come and go', async () => {
+  test.setTimeout(1_800_000);
+  try {
+    await start(Math.min(...SHARES), { DRASHTI_WINDOWED_OUTPUTS: '1' });
+    await setUpScreen(win, 'Main Hall', 0);
+    const hall = await outputPage(app);
+    await outputReady(hall);
+    const file = join(mkdtempSync(join(tmpdir(), 'a31-hard-size-film-')), 'Placeholder film.mp4');
+    const film = { seconds: 60, width: 640, height: 360, fps: 30, h264: true };
+    const [mediaId = ''] = await importAndGetIds(win, [await makeTestVideo(hall, file, film)]);
+    const LENGTHS = (process.env['A31_LENGTHS'] ?? '60,100,300').split(',').map(Number);
+    const lists = await cutTo(LENGTHS);
+    const told: string[] = [];
+    const over: string[] = [];
+    const tell = (line: string) => {
+      told.push(line);
+      writeFileSync(join(OUT, 'at-any-moment.txt'), `${told.join('\n')}\n`);
+    };
+    const top = (all: number[]) =>
+      [...all]
+        .sort((a, b) => b - a)
+        .slice(0, 5)
+        .map((ms) => ms.toFixed(0))
+        .join(', ');
+
+    /** The longest between two of the film's frames in the hall while `action` runs, and how often the show changed. */
+    const filmed = async (action: () => Promise<unknown>) => {
+      await hall.evaluate(() => {
+        const kept = globalThis as unknown as { film31?: { gaps: number[]; stop: boolean; rev: number } };
+        const seen = { gaps: [] as number[], stop: false, rev: 0 };
+        seen.rev = (globalThis as OutputGlobals).drashtiPaintLog?.at(-1)?.rev ?? 0;
+        kept.film31 = seen;
+        const video = document.querySelector('video');
+        if (!video) throw new Error('no film in the hall');
+        let last = 0;
+        const look = (now: number) => {
+          if (last > 0) seen.gaps.push(now - last);
+          last = now;
+          if (!seen.stop) video.requestVideoFrameCallback(look);
+        };
+        video.requestVideoFrameCallback(look);
+      });
+      await action();
+      return hall.evaluate(() => {
+        const seen = (globalThis as unknown as { film31: { gaps: number[]; stop: boolean; rev: number } })
+          .film31;
+        seen.stop = true;
+        const now = (globalThis as OutputGlobals).drashtiPaintLog?.at(-1)?.rev ?? 0;
+        return { gaps: seen.gaps, revs: now - seen.rev };
+      });
+    };
+    /** From a key's press to the hall's first frame of a later state of the show (ms). */
+    const pressed = async (key: string): Promise<number> => {
+      const was = await hall.evaluate(() => (globalThis as OutputGlobals).drashtiPaintLog?.at(-1)?.rev ?? 0);
+      const from = Date.now();
+      await win.keyboard.press(key);
+      const seen = await hall.waitForFunction(
+        (was) => (globalThis as OutputGlobals).drashtiPaintLog?.find((p) => p.rev > was)?.wallAt,
+        was,
+        { timeout: 20_000 },
+      );
+      return Number(await seen.jsonValue()) - from;
+    };
+    const filmOn = async () => {
+      await win.evaluate(async (mediaId) => {
+        await (globalThis as PageGlobals).drashti.engine.dispatch({
+          type: 'setBackground',
+          background: { kind: 'media', mediaId, media: 'video', fit: 'fill', loop: true },
+        });
+      }, mediaId);
+      await hall.waitForFunction(() => {
+        const video = document.querySelector('video');
+        return video !== null && !video.paused && video.currentTime > 0.5;
+      });
+    };
+
+    for (const { id, name, rows } of lists) {
+      const count = rows.length;
+      const third = rows.slice(5, 5 + Math.round(count / 3));
+      await win.getByTestId('playlist-tree').getByTestId('playlist-node').filter({ hasText: name }).click();
+      await shows(count, true, name);
+      const slide = win
+        .locator(`[data-item-row="${rows[Math.floor(count / 2) + 2] ?? ''}"] [data-testid="slide-thumb"]`)
+        .nth(3);
+      await slide.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await slide.click();
+      await expect(slide).toHaveAttribute('aria-current', 'true');
+      // A deck stands first from now on, for the next to be dropped before.
+      let end = count - 1;
+      await ask('moveItems', id, [rows[end] ?? '']);
+      const names = (row: string) => win.locator(`[data-item-row="${row}"] [data-testid="playlist-item"]`);
+      const isFirst = (row: string) =>
+        win.waitForFunction(
+          (row) => document.querySelector('[data-item-row]')?.getAttribute('data-item-row') === row,
+          row,
+        );
+      await isFirst(rows[end] ?? '');
+      /** `begun`: from now on a key reaches the page, which none does while a row is in the hand. */
+      const ACTIONS: [name: string, hold: number, go: (begun?: () => void) => Promise<void>][] = [
+        [
+          `${String(third.length)} rows taken out`,
+          count > 100 ? ONE_HOLD : ANSWERED,
+          async (begun) => {
+            begun?.();
+            await ask('removeItems', id, third);
+            await shows(count - third.length, true, name);
+          },
+        ],
+        [
+          'they come back',
+          ANSWERED,
+          async (begun) => {
+            begun?.();
+            await ask('restoreItems', id, third);
+            await shows(count, true, name);
+          },
+        ],
+        [
+          'a row dropped at the start',
+          count > 100 ? ONE_HOLD : ANSWERED,
+          async (begun) => {
+            await win.mouse.up();
+            begun?.();
+            await isFirst(rows[end] ?? '');
+            await painted();
+          },
+        ],
+      ];
+      /** The row that `end` counts down to, taken from the end of the list to its start by the mouse, and held there. */
+      const lift = async () => {
+        end -= 1;
+        const row = names(rows[end] ?? '');
+        await row.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+        const from = await row.boundingBox();
+        if (!from) throw new Error('the row to drag is not in sight');
+        const [x, y] = [from.x + from.width / 2, from.y + from.height / 2];
+        await win.mouse.move(x, y);
+        await win.mouse.down();
+        await win.mouse.move(x + 6, y + 6, { steps: 3 });
+        await win.mouse.move(x + 14, y + 14, { steps: 3 });
+        await win
+          .getByTestId('playlist-items')
+          .evaluate((el) => el.scrollTo({ top: 0, behavior: 'instant' }));
+        const first = await win
+          .locator('[data-item-row] [data-testid="playlist-item"]')
+          .first()
+          .boundingBox();
+        if (!first) throw new Error('the first row is not in sight');
+        await win.mouse.move(first.x + first.width / 2, first.y + 4, { steps: 8 });
+      };
+      const said = (what: string, ms: number, most: number) => {
+        if (ms > most) over.push(`${String(count)} rows, ${what}: ${ms.toFixed(0)} ms, not ${String(most)}`);
+      };
+      for (let round = 1; round <= 3; round++) {
+        // Left alone: how long the window stands still, and whether the hall's film goes on.
+        await filmOn();
+        const from = await hall.evaluate(() => performance.now());
+        const rest = await filmed(() =>
+          hall.waitForFunction((from) => performance.now() - from > 2000, from),
+        );
+        if (round === 1)
+          tell(
+            `${String(count)} rows, at rest: between two of the film's frames ${top(rest.gaps)} ms; the show changed ${String(rest.revs)} times`,
+          );
+        for (const [what, hold, go] of ACTIONS) {
+          if (what.includes('dropped')) await lift();
+          let long: number[] = [];
+          const { gaps, revs } = await filmed(async () => {
+            long = await standstills(go);
+          });
+          tell(
+            `${String(count)} rows, ${what}: the window stood ${top(long)} ms; between two of the film's frames ${top(gaps)} ms (${String(gaps.length)} of them); the show changed ${String(revs)} times`,
+          );
+          said(`${what}: the window stood still`, long[0] ?? 0, hold);
+          said(`${what}: the hall's film stood`, Math.max(0, ...gaps), FILM_GAP);
+          expect(gaps.length, 'frames of the film').toBeGreaterThan(3);
+        }
+        // The same with an operator who presses all the time, one press after the other's answer.
+        for (const [what, hold, go] of ACTIONS) {
+          if (what.includes('dropped')) await lift();
+          let going = true;
+          let done = Promise.resolve();
+          await new Promise<void>((begun) => {
+            done = go(begun).finally(() => {
+              going = false;
+            });
+          });
+          const isGoing = () => going;
+          const waits: [name: string, ms: number][] = [];
+          for (let n = 0; isGoing() || n % PRESSES.length !== 0; n++) {
+            const [name, key] = PRESSES[n % PRESSES.length] ?? PRESSES[0];
+            waits.push([name, await pressed(key)]);
+          }
+          await done;
+          const slow = waits.filter(([, ms]) => ms > ANSWERED).sort(([, a], [, b]) => b - a);
+          tell(
+            `${String(count)} rows, ${what}, ${String(waits.length)} presses: to the hall ${top(waits.map(([, ms]) => ms))} ms${slow.map(([name, ms]) => `; ${name} ${ms.toFixed(0)}`).join('')}`,
+          );
+          // Of a hold that is allowed one press may wait for its end, no other.
+          for (const [n, [name, ms]] of slow.entries())
+            said(`${what}: ${name} pressed`, ms, n === 0 ? hold : ANSWERED);
+        }
+      }
+    }
+    expect(over, 'over the limits').toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+/** What one of the page's watchers of changes did: how often it was called, how often it searched, and through how much. */
+interface Watcher {
+  calls: number;
+  searches: number;
+  elements: number;
+  boxes: number;
+}
+type WatchersGlobals = typeof globalThis & { watchers31?: Record<string, Watcher> };
+
+/** Every MutationObserver of the page counts what it (and the frame it asks for) searches through. */
+function countWatchers(): void {
+  const all: Record<string, Watcher> = {};
+  (globalThis as WatchersGlobals).watchers31 = all;
+  let now: string | null = null;
+  const as = <A extends unknown[]>(key: string | null, work: (...given: A) => unknown) =>
+    function (this: unknown, ...given: A) {
+      const before = now;
+      now = key;
+      try {
+        return work.apply(this, given);
+      } finally {
+        now = before;
+      }
+    };
+  const of = (key: string) => (all[key] ??= { calls: 0, searches: 0, elements: 0, boxes: 0 });
+  const Native = globalThis.MutationObserver;
+  globalThis.MutationObserver = class extends Native {
+    constructor(heard: MutationCallback) {
+      const from = (new Error().stack ?? '').split('\n')[2]?.replace(/^.*\/(?=[^/]+$)/u, '') ?? '';
+      const key = `${from} ${heard.toString().replace(/\s+/gu, ' ').slice(0, 90)}`;
+      super(
+        as(key, function (this: unknown, records: MutationRecord[], observer: MutationObserver) {
+          of(key).calls++;
+          heard.call(observer, records, observer);
+        }),
+      );
+    }
+  };
+  const frame = globalThis.requestAnimationFrame.bind(globalThis);
+  globalThis.requestAnimationFrame = (draw) => frame(now === null ? draw : as(now, draw));
+  for (const kind of [Document.prototype, Element.prototype] as { querySelectorAll: unknown }[]) {
+    const search = kind.querySelectorAll as (this: ParentNode, asked: string) => NodeListOf<Element>;
+    kind.querySelectorAll = function (this: Document | Element, asked: string) {
+      if (now !== null) {
+        const one = of(now);
+        one.searches++;
+        one.elements += this.getElementsByTagName('*').length;
+      }
+      return search.call(this, asked);
+    };
+  }
+  // eslint-disable-next-line @typescript-eslint/unbound-method -- called with its own element below
+  const box = Element.prototype.getBoundingClientRect;
+  Element.prototype.getBoundingClientRect = function (this: Element) {
+    if (now !== null) of(now).boxes++;
+    return box.call(this);
+  };
+}
+
+/*
+ * What watches the window for changes is asked at every one of them, in every window: none may look through the whole
+ * window for it (ui/scroll-edges30.ts did, at every few rows a playlist drew).
+ */
+test('no watcher of the window searches the whole of it at each change', async () => {
+  test.setTimeout(600_000);
+  try {
+    await start(Math.min(...SHARES));
+    const lengths = [30, 100];
+    const names = await win.evaluate(async (lengths) => {
+      const { playlists } = (globalThis as PageGlobals).drashti;
+      const tree = (await playlists.tree()) as unknown as { id: string; name: string }[];
+      const names: string[] = [];
+      for (const [i, length] of lengths.entries()) {
+        const one = tree[i];
+        if (!one) throw new Error('no playlist');
+        const items = await playlists.items(one.id);
+        const done = await playlists.removeItems(items.slice(length).map((item) => item.id));
+        if (!done.ok) throw new Error(done.message);
+        names.push(one.name);
+      }
+      return names;
+    }, lengths);
+    await app.context().addInitScript(countWatchers);
+    await win.reload();
+    await operatorReady(win);
+    const told: string[] = [];
+    const worst: { what: string; watcher: string; elements: number; window: number }[] = [];
+    const say = async (what: string, action: () => Promise<void>) => {
+      await painted();
+      await win.evaluate(() => {
+        const all = (globalThis as WatchersGlobals).watchers31 ?? {};
+        for (const key of Object.keys(all)) Reflect.deleteProperty(all, key);
+      });
+      await action();
+      await painted();
+      const [all, held] = await win.evaluate(
+        () =>
+          [
+            (globalThis as WatchersGlobals).watchers31 ?? {},
+            document.getElementsByTagName('*').length,
+          ] as const,
+      );
+      told.push(`${what} (${String(held)} elements in the window)`);
+      for (const [watcher, { calls, searches, elements, boxes }] of Object.entries(all).sort(
+        ([, a], [, b]) => b.elements - a.elements || b.boxes - a.boxes || b.calls - a.calls,
+      )) {
+        if (searches + boxes > 0 || calls > 20)
+          told.push(
+            `  called ${String(calls)}, searched ${String(searches)} times through ${String(elements)}, boxes ${String(boxes)}: ${watcher}`,
+          );
+        worst.push({ what, watcher, elements, window: held });
+      }
+      writeFileSync(join(OUT, 'watchers.txt'), `${told.join('\n')}\n`);
+    };
+    for (const [i, length] of lengths.entries()) {
+      const rows = `${String(length)} rows`;
+      await say(`a playlist of ${rows} opened`, async () => {
+        await win
+          .getByTestId('playlist-tree')
+          .getByTestId('playlist-node')
+          .filter({ hasText: names[i] ?? '' })
+          .first()
+          .click();
+        await shows(length, true, names[i]);
+      });
+      const slides = win.locator('[data-item-row] [data-testid="slide-thumb"]');
+      await say(`a slide clicked, ${rows}`, async () => {
+        await slides.nth(0).click();
+        await win.waitForFunction(() => document.querySelector('[data-testid="slide-thumb"][aria-current]'));
+      });
+      for (const n of [1, 2])
+        await say(`Next, the ${n === 1 ? 'first' : 'second'} time, ${rows}`, async () => {
+          await win.keyboard.press('ArrowRight');
+          await win.waitForFunction(
+            (n) =>
+              document
+                .querySelector('[data-testid="slide-thumb"][aria-current]')
+                ?.getAttribute('data-index') === String(n),
+            n,
+          );
+        });
+      if (i === 0) await say(`the timers opened, ${rows}`, () => openSection(win, 'timers'));
+    }
+    // Only a list that opens is new as a whole; what a Next, a click or a tool changes is a few parts of the window.
+    const whole = worst.filter(
+      ({ what, elements, window }) => !what.startsWith('a playlist') && elements >= window / 2,
+    );
+    expect(whole, 'a watcher searched the whole window for a small change').toEqual([]);
   } finally {
     await app.close();
   }
