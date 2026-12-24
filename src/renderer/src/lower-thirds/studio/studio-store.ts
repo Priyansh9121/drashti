@@ -231,7 +231,7 @@ export async function showOrHide(up: boolean): Promise<void> {
   if (!shown.ok) useStudio.setState({ problem: shown.message });
 }
 
-/** Delete the one open; Undo brings it back, and opens it again unless new words are being written meanwhile. */
+/** Delete the one open; Undo brings it back, and opens it again unless a new one was begun meanwhile (a look is enough). */
 export async function remove(): Promise<void> {
   const { id, list, draft } = useStudio.getState();
   if (id === null) {
@@ -261,7 +261,8 @@ export async function undoDelete(): Promise<void> {
   }
   // Asked for: the list this window hears of can come after the answer.
   const lt = (await window.drashti.lowerThirds.list()).find((l) => l.id === deleted.ids[0]);
-  if (lt && !isDirty(useStudio.getState())) load(lt);
+  const { saved, draft } = useStudio.getState();
+  if (lt && JSON.stringify(draft) === JSON.stringify(saved ?? fresh())) load(lt);
 }
 
 /** What the window was opened on (its address), or told to open while it is open. */

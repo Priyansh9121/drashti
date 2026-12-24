@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { NEW_LOWER_THIRD } from '../../../../shared/lower-thirds';
-import { change, remove, undoDelete, useStudio } from './studio-store';
+import { change, changeLook, remove, undoDelete, useStudio } from './studio-store';
 
 /*
  * The child at the keyboard (alpha.31): a double click on the studio's Delete asked twice before the first was
@@ -71,4 +71,14 @@ it('Undo brings the deleted one back beside words being written, and opens it on
   await undoDelete();
   expect(useStudio.getState().id, 'with nothing written it opens').toBe('one');
   expect(useStudio.getState().draft.lines[0]).toBe('Placeholder one');
+});
+
+it('a look chosen for a new one, before any word, is work too: Undo leaves it open', async () => {
+  await remove();
+  const size = useStudio.getState().draft.look.size;
+  changeLook({ size: size + 1 });
+  await undoDelete();
+  expect(there).toEqual(['two', 'one']);
+  expect(useStudio.getState().id).toBeNull();
+  expect(useStudio.getState().draft.look.size).toBe(size + 1);
 });
