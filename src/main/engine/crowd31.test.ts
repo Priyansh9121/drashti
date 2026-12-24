@@ -1120,6 +1120,8 @@ function night(seed: number, count: number, music = false): void {
     if (!music) return;
     const heard = heardIn(engine.current.layers);
     if (model.restored) {
+      // Over the music, which plays on, a slide's own sound comes and goes with its slide.
+      if (heard.from === 'music' && model.up.from === 'music') expect(heard.over).toBe(model.up.over);
       expect([heard.sound, heard.over].filter((id) => !everHeard.has(id))).toEqual([]);
       model.up = { ...model.up, ...heard };
       model.restored = false;
