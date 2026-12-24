@@ -293,6 +293,17 @@ test('with the panel open in a sabha the show keeps its keys, and nothing that i
     await stillOn(1, `${typed} on a row`);
     await field.fill('');
   }
+  // A Gujarati keyboard's letter stands where B does, and is Black-out anywhere else: on a row it is typed too.
+  await win.keyboard.press('ArrowDown');
+  await expect(panel.getByTestId('all-tools-audio')).toBeFocused();
+  const keyboard = await win.context().newCDPSession(win);
+  const letter = { key: 'વ', code: 'KeyB', windowsVirtualKeyCode: 66 };
+  await keyboard.send('Input.dispatchKeyEvent', { type: 'keyDown', text: letter.key, ...letter });
+  await keyboard.send('Input.dispatchKeyEvent', { type: 'keyUp', ...letter });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue(letter.key);
+  await stillOn(1, 'a Gujarati letter on a row');
+  await field.fill('');
   await win.keyboard.press('ArrowDown');
   await win.keyboard.press('PageDown');
   await expect.poll(now).toEqual(stands(2));
@@ -311,6 +322,20 @@ test('with the panel open in a sabha the show keeps its keys, and nothing that i
   await expect(win.getByTestId('tool-rail-audio')).toHaveAttribute('aria-expanded', 'true');
   await expect(panel).toHaveCount(0);
   await stillOn(1, 'Space on a row');
+
+  // Practice has the keys and no tools' column: the panel's key opens nothing there, nor later, and the hall hears none.
+  await win.getByTestId('open-playlist').getByRole('button', { name: 'Playlist actions' }).click();
+  await win.getByRole('menuitem', { name: 'Practise this playlist' }).click();
+  await expect(win.getByTestId('practice-banner')).toBeVisible();
+  await win.keyboard.press('ControlOrMeta+Shift+T');
+  await win.keyboard.type('b.2');
+  await win.keyboard.press('PageDown');
+  await stillOn(1, 'typed in Practice');
+  await expect(panel).toHaveCount(0);
+  await win.getByTestId('practice-leave').click();
+  await expect(win.getByTestId('all-tools-key')).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  await stillOn(1, 'Practice left');
 });
 
 test('a tool is found, opened and used from the whole panel, by mouse and by key', async () => {
