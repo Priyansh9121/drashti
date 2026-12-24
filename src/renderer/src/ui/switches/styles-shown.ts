@@ -19,7 +19,7 @@ const DRAWINGS: Readonly<Record<DrawnSwitch, () => Promise<{ default: Drawing }>
   neon: () => import('./neon'),
   'power-core': () => import('./power-core'),
   'paper-crane': () => import('./paper-crane'),
-  eclipse: () => import('./eclipse'),
+  daybreak: () => import('./daybreak'),
   'sleepy-ball': () => import('./sleepy-ball'),
 };
 

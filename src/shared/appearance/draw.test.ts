@@ -47,8 +47,8 @@ describe('drawAppearance', () => {
     const root = aRoot();
     drawAppearance(root, now(false));
     expect(root.dataset['switches']).toBe('plain');
-    drawAppearance(root, { ...now(false), switches: 'eclipse' });
-    expect(root.dataset['switches']).toBe('eclipse');
+    drawAppearance(root, { ...now(false), switches: 'daybreak' });
+    expect(root.dataset['switches']).toBe('daybreak');
     drawAppearance(root, { ...now(false), switches: 'lava' as never });
     expect(root.dataset['switches']).toBe('plain');
   });

@@ -17,7 +17,7 @@ export const SWITCH_STYLES = [
   'tide',
   'neon',
   'power-core',
-  'eclipse',
+  'daybreak',
   'paper-crane',
   'sleepy-ball',
 ] as const;
@@ -37,7 +37,7 @@ export const SWITCH_NAMES: Readonly<Record<SwitchStyle, string>> = {
   tide: 'Tide',
   neon: 'Neon',
   'power-core': 'Power core',
-  eclipse: 'Eclipse',
+  daybreak: 'Daybreak',
   'paper-crane': 'Paper crane',
   'sleepy-ball': 'Sleepy ball',
 };
