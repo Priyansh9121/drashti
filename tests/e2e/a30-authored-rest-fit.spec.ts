@@ -44,7 +44,7 @@ let stream: Page;
 const runtimeErrors: string[] = [];
 test.beforeAll(async () => {
   test.setTimeout(240_000);
-  expect(LOWER_THIRD_DESIGNS_30).toHaveLength(94);
+  expect(LOWER_THIRD_DESIGNS_30.filter((design) => design.group !== 'film')).toHaveLength(94);
   if (pictures) mkdirSync(pictures, { recursive: true });
   // The windowed hall is 960 px wide, half a real hall. Two device pixels each draw it at 1920, as a hall's screen does:
   // at one (CI) a comma of a long name's second line is about a pixel of ink, too little to measure.

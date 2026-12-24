@@ -44,6 +44,9 @@ class Part {
   append(...parts: Part[]): void {
     this.children.push(...parts);
   }
+  prepend(...parts: Part[]): void {
+    this.children.unshift(...parts);
+  }
   attachShadow() {
     const children: Part[] = [];
     this.root = { adoptedStyleSheets: [], children };
@@ -58,7 +61,9 @@ class Part {
   scrollTo(left: number, top: number): void {
     this.scrolledTo = [left, top];
   }
-  animate(): Move {
+  moved: { transform: string }[][] = [];
+  animate(frames: { transform: string }[]): Move {
+    this.moved.push(frames);
     const move = new Move();
     moves.push(move);
     return move;
@@ -89,7 +94,13 @@ const pass = async (ms: number): Promise<void> => {
 };
 const sheet = {
   href: 'file:///styles/app.css',
-  cssRules: [{ cssText: ":root[data-base='dark'] .x { color: red; }" }, { cssText: '.y { top: 0; }' }],
+  cssRules: [
+    { cssText: ":root[data-base='dark'] .x { color: red; }" },
+    {
+      cssText: '.y { --silk: url(./pearl.webp); mask: url("data:image/svg+xml,%3Csvg/%3E"); fill: url(#a); }',
+    },
+    { cssText: '.z { background-image: url("../silk.webp"); }' },
+  ],
 };
 const lit = () => over.filter((part) => part.isConnected);
 /** A choice as the app makes it: the window is drawn in it, and then the answer is back. */
@@ -126,12 +137,12 @@ beforeEach(() => {
   vi.stubGlobal('innerHeight', 900);
   vi.stubGlobal('requestAnimationFrame', (next: (at: number) => void) => frames.push(next));
   vi.stubGlobal('cancelAnimationFrame', () => undefined);
+  vi.stubGlobal('setTimeout', (next: () => void) => void Promise.resolve().then(next));
   vi.stubGlobal('getComputedStyle', () => ({ borderTopLeftRadius: '0px' }));
   vi.stubGlobal(
     'CSSStyleSheet',
     class {
       words = '';
-      constructor(readonly init?: { baseURL: string }) {}
       replaceSync = (words: string): void => {
         this.words = words;
       };
@@ -184,11 +195,15 @@ describe('the way of the knob', () => {
 
 describe('the window as it was', () => {
   it('is drawn by the page’s own styles, made once, with its first element for the page’s', () => {
-    const made = windowStyles() as unknown as { words: string; init?: { baseURL: string } }[];
+    const made = windowStyles() as unknown as { words: string }[];
     expect(made).toHaveLength(1);
-    expect(made[0]?.words).toBe("[data-day-first][data-base='dark'] .x { color: red; }\n.y { top: 0; }");
-    // A picture a style names is where the style says, not beside the page.
-    expect(made[0]?.init?.baseURL).toBe('file:///styles/app.css');
+    const [root, y, z] = made[0]?.words.split('\n') ?? [];
+    expect(root).toBe("[data-day-first][data-base='dark'] .x { color: red; }");
+    // A picture is where its sheet says, not beside the page; what is whole already, or a part of the page, stays.
+    expect(y).toBe(
+      '.y { --silk: url(file:///styles/pearl.webp); mask: url("data:image/svg+xml,%3Csvg/%3E"); fill: url(#a); }',
+    );
+    expect(z).toBe('.z { background-image: url("file:///silk.webp"); }');
     expect(windowStyles()).toEqual(made);
     expect(windowStyles()[0]).toBe(made[0]);
   });
@@ -209,12 +224,33 @@ describe('the window as it was', () => {
 });
 
 describe('the crossing', () => {
+  it('answers in the first frame: the light goes out from the knob by itself, before the window is copied', async () => {
+    const copied = vi.spyOn(page, 'cloneNode');
+    void press(3);
+    await turn();
+    const [edge, ...rest] = over[0]?.children ?? [];
+    expect(edge?.dataset['part']).toBe('edge');
+    expect(rest).toEqual([]);
+    expect(edge?.moved).toHaveLength(1);
+    const sizes = (edge?.moved[0] ?? []).map(({ transform }) =>
+      Number(/scale\((.*)\)/u.exec(transform)?.[1]),
+    );
+    // From the knob's own rim outwards, never back, and at once: nothing the window does then can hold it up.
+    expect(sizes[0]).toBeCloseTo(16 / 230.4, 3);
+    for (let i = 1; i < sizes.length; i++) expect(sizes[i]).toBeGreaterThan(sizes[i - 1] ?? 9);
+    expect(copied).not.toHaveBeenCalled();
+    await pass(16);
+    expect(copied).toHaveBeenCalledOnce();
+    // The window's copy lies under its edge.
+    expect(over[0]?.children.map((part) => part.dataset['part'])).toEqual(['was', 'edge']);
+  });
+
   it('lays the window as it was there first, then chooses, once; the light cuts it away and is gone at its end', async () => {
     const crossed = vi.fn();
     void press(3).then(crossed);
-    await turn();
+    await pass(16);
     // Nobody sees the new look bare.
-    expect(lit()).toHaveLength(1);
+    expect(over[0]?.children).toHaveLength(2);
     expect(choose).not.toHaveBeenCalled();
     await pass(16);
     expect(choose).toHaveBeenCalledExactlyOnceWith('s83');
@@ -243,6 +279,14 @@ describe('the crossing', () => {
     expect(choose.mock.calls).toEqual([['s83'], ['s82']]);
     expect(lit()).toHaveLength(0);
     expect(standing(pill as unknown as Element)).toEqual(standAt(1));
+  });
+
+  it('leaves the choice to the last of two presses in one frame', async () => {
+    void press(3);
+    void press(0);
+    await pass(64);
+    expect(choose.mock.calls).toEqual([['s75']]);
+    expect(lit()).toHaveLength(1);
   });
 
   it('goes to a third stop from half-way: one light at a time', async () => {

@@ -15,7 +15,7 @@ delete base.projects;
 export default defineConfig({
   ...base,
   testDir: 'e2e',
-  testMatch: '**/a31-*.strict.ts',
+  testMatch: ['**/a31-*.strict.ts', '**/lower-thirds-*.strict.ts'],
   testIgnore: [],
   globalSetup: './global-setup.ts',
   workers: 1,

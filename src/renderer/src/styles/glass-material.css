@@ -29,6 +29,20 @@
   --silk-sandstone: url('../assets/silk/sandstone.webp');
   --silk-sapphire: url('../assets/silk/sapphire.webp');
 }
+/* A cover that is on, Black-out or the wallpaper alone: its edge is LIVE's own red, 3:1 on every ground here. The red of its
+   face is not, on sand, copper or a middle blue; with more contrast asked for as well. */
+@media not (forced-colors: active) {
+  html[data-material='glass'][data-arrangement='console'][data-window-look='depth'][data-appearance]
+    [data-zone]
+    :is(
+      [data-testid='blackout-button'],
+      [data-testid='simple-blackout'],
+      [data-testid='wallpaper-button'],
+      [data-testid='simple-wallpaper']
+    )[data-lit='true'] {
+    border-color: var(--console-live);
+  }
+}
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   html[data-material='glass'][data-arrangement='console'][data-window-look='depth'][data-appearance]
     body:is(.operator, .editor, [data-console-private30]):not(#k3) {

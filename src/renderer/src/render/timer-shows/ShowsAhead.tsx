@@ -7,52 +7,20 @@ import type { TimerState } from '../../../../shared/timers';
 import { engineNow } from '../clock';
 import { ClockStyleContext } from '../clock-style';
 import { drawsWithoutChip } from '../chipless';
-import { framesAhead, showChanged, showStands, sinceChange } from './ahead';
+import { type Left, whenStill } from '../when-still';
+import { framesAhead, showChanged } from './ahead';
 import type { ShowFrame } from './frame';
 import { keepAhead } from './let-go';
-import { canvasSize, hidden, madeAhead, showReady } from './paint';
+import { canvasSize, madeAhead, showReady } from './paint';
 
 /*
  * The pictures of the library's animated timers, made before one goes up (alpha.31, ahead.ts), at the very size this
- * page has them: a few of a frame's pictures at a time (store.ts drawnWithin), one show after another, while the page has
- * nothing to do, so that a press never waits long for them; and never while a video plays in it, something of the show
- * moves or has just changed, or a timer's animation is up.
+ * page has them: a few of a frame's pictures at a time (store.ts drawnWithin), one show after another, while the show
+ * stands still (when-still.ts), so that a press never waits long for them; and never while a timer's animation is up.
  */
 
 /** The newest ones of the library, at the most: the shows keep about as many pictures. */
 const MOST_TIMERS = 3;
-/** How long a page that is busy is left alone before it is looked at again, and the pause after each few pictures. */
-const BUSY_MS = 1000;
-const PAUSE_MS = 20;
-
-const busy = (): boolean => hidden() || !showStands(document, sinceChange(engineNow()));
-
-/** Each draws its next frame, and says whether it has more; `later`: its page has no width, and it waits for one. */
-type Left = 'more' | 'none' | 'later';
-const jobs = new Set<() => Left>();
-let asked = false;
-function ask(ms: number): void {
-  asked = true;
-  // eslint-disable-next-line no-restricted-syntax -- only when pictures nobody sees yet are made: it decides no frame
-  setTimeout(() => {
-    // eslint-disable-next-line no-restricted-syntax -- the same: a moment in which the page has nothing to do
-    requestIdleCallback(turn);
-  }, ms);
-}
-function turn(): void {
-  asked = false;
-  const [job] = jobs;
-  if (!job) return;
-  if (busy()) {
-    ask(BUSY_MS);
-    return;
-  }
-  const left = job();
-  if (left !== 'more') jobs.delete(job);
-  // The others go first meanwhile.
-  if (left === 'later') jobs.add(job);
-  ask(left === 'later' ? BUSY_MS : PAUSE_MS);
-}
 
 export function ShowsAhead({
   show,
@@ -99,26 +67,22 @@ export function ShowsAhead({
     return keepAhead(looks.flatMap((look) => showOf(look) ?? []));
   }, [wanted]);
   useEffect(() => {
-    // A browser without idle moments (Safari's, on a phone) makes them as the timer goes up.
-    if (up || typeof requestIdleCallback !== 'function') return;
+    if (up) return;
     const ids = (JSON.parse(wanted) as [string][]).map(([id]) => id);
     let sheet: CanvasRenderingContext2D | null = null;
     let ready = false;
     let frames: ShowFrame[] | null = null;
-    const over = () => {
-      jobs.delete(job);
+    const rest = () => {
       if (sheet) sheet.canvas.width = sheet.canvas.height = 0;
       sheet = null;
     };
-    const job = (): Left => {
+    const turn = (): Left => {
       const timer = now.current.timers.find((t) => t.id === ids[0]);
       const look = timer && lookOf(timer);
       const show = look ? showOf(look) : null;
-      if (!timer || !look || show === null) {
-        over();
-        return 'none';
-      }
+      if (!timer || !look || show === null) return 'none';
       const seen = (ref.current?.getBoundingClientRect().width ?? 0) * window.devicePixelRatio;
+      // Its page has no width yet.
       if (seen <= 0) return 'later';
       if (frames === null) {
         const { width, height } = showSize(look, { width: canvas.width, height: canvas.height });
@@ -148,13 +112,10 @@ export function ShowsAhead({
       if (frames.length > 0) return 'more';
       frames = null;
       ids.shift();
-      if (ids.length > 0) return 'more';
-      over();
-      return 'none';
+      return ids.length > 0 ? 'more' : 'none';
     };
-    if (ids.length > 0) jobs.add(job);
-    if (!asked) ask(PAUSE_MS);
-    return over;
+    if (ids.length === 0) return;
+    return whenStill({ turn, rest });
   }, [wanted, up, resized, canvas.width, canvas.height]);
   return (
     <div

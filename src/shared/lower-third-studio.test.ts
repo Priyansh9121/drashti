@@ -446,10 +446,10 @@ describe('the model: a lower third that hides itself, its out, its style', () =>
 
   it('offers twenty curated templates and covers the picker’s directions, feels and speeds', () => {
     expect(BEST_LOWER_THIRD_TEMPLATES).toHaveLength(20);
-    expect(RECOMMENDED_LOWER_THIRD_TEMPLATES.slice(0, 94).map((t) => t.id)).toEqual(
+    expect(RECOMMENDED_LOWER_THIRD_TEMPLATES.slice(0, -20).map((t) => t.id)).toEqual(
       LOWER_THIRD_DESIGNS_30.map((d) => `lt30-${d.id}`),
     );
-    expect(RECOMMENDED_LOWER_THIRD_TEMPLATES.slice(94)).toEqual(BEST_LOWER_THIRD_TEMPLATES);
+    expect(RECOMMENDED_LOWER_THIRD_TEMPLATES.slice(-20)).toEqual(BEST_LOWER_THIRD_TEMPLATES);
     expect(BEST_LOWER_THIRD_TEMPLATES.slice(-2).map((template) => template.id)).toEqual([
       'lavender-labels',
       'midnight-bulletin',

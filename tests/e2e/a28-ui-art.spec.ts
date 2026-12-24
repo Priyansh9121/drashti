@@ -77,11 +77,12 @@ test('Help › About Drashti: its Blender picture, name and version, in Pro Mode
 
 /*
  * The empty places have no lamp since 11 Dec 2026 (the owner, of the diya there and before "Drashti" in the top bar:
- * "Both of those"): an empty playlist list shows its own icon and its words, as the Wallpapers' beside it does, with no
- * Blender picture, no drawing and no room pulled up for one. Its picture stays only in About (above), the Welcome and
+ * "Both of those"): an empty playlist list shows what belongs there, a shelf of playlists in lines since alpha.31 (its
+ * icon before; the owner, 25 Dec 2026: "add all this"), and its words, as the Wallpapers' beside it does, with no Blender
+ * picture, no lamp and no room pulled up for one. Its picture stays only in About (above), the Welcome and
  * the opening.
  */
-test('an empty playlist list: no lamp, its own icon and words, as the Wallpapers’ (the owner, 11 Dec 2026: “Both of those”)', async () => {
+test('an empty playlist list: no lamp, its own line figure and words, as the Wallpapers’ (the owner, 11 Dec 2026: “Both of those”)', async () => {
   const { app } = await launchApp();
   try {
     const win = await operatorPage(app);
@@ -90,24 +91,31 @@ test('an empty playlist list: no lamp, its own icon and words, as the Wallpapers
     await expect(playlists).toBeVisible();
     const empty = win.locator('.lamp-empty').filter({ has: playlists });
     await expect(empty.locator('[data-art], img, picture, [data-testid="unlit-lamp"]')).toHaveCount(0);
-    // Its icon as an empty place draws one: 20 px, first, with no margin of its own. Re-pinned 12 Dec 2026 (alpha.28 UI
-    // P2, was the bare svg first and the only svg): first is the empty places' tile with the icon on it, and the one
-    // other svg is its way on's, New playlist's.
-    const icon = empty.locator('[data-empty-tile] svg');
-    await expect(icon).toHaveCount(1);
+    // Its figure as an empty place draws one: 132 × 112, first, with no margin of its own (its icon until 25 Dec 2026, 20
+    // px on its tile), and the one other svg is its way on's, New playlist's. Its size is asked of the sheet: in a short
+    // window it is not drawn at all (a31-line-figures.spec.ts).
+    const figure = empty.locator('[data-empty-tile][data-line-figure="shelf"]');
+    await expect(figure.locator('svg')).toHaveCount(1);
     await expect(empty.locator('svg')).toHaveCount(2);
-    const box = await icon.boundingBox();
-    expect([box?.width, box?.height]).toEqual([20, 20]);
-    expect(await icon.evaluate((el) => getComputedStyle(el).marginTop)).toBe('0px');
+    const drawnAt = (tile: typeof figure) =>
+      tile.evaluate((el) => {
+        const { width, height, marginTop } = getComputedStyle(el);
+        return [width, height, marginTop];
+      });
+    expect(await drawnAt(figure)).toEqual(['132px', '112px', '0px']);
     expect(await empty.evaluate((el) => el.firstElementChild?.hasAttribute('data-empty-tile'))).toBe(true);
     // alpha.29 (781956238 and 36ee821ea; ui29 design-zones/BUILD-SPEC.md §1b): the Wallpapers are chosen in a picker
-    // opened from the Wallpaper row's ▾, which keeps alpha.28's empty place ("No wallpapers yet") and its icon.
+    // opened from the Wallpaper row's ▾, which keeps alpha.28's empty place ("No wallpapers yet"), and has its own figure.
     await win.getByTestId('wallpaper-choose').click();
     const picker = win.getByTestId('wallpaper-picker');
     await expect(picker).toBeVisible();
     const wallpapers = picker.getByTestId('wallpapers-empty');
     await expect(wallpapers.locator('svg')).toHaveCount(1);
-    expect((await wallpapers.locator('svg').boundingBox())?.width).toBe(20);
+    expect(await drawnAt(wallpapers.locator('[data-line-figure="projector"]'))).toEqual([
+      '132px',
+      '112px',
+      '0px',
+    ]);
   } finally {
     await app.close();
   }

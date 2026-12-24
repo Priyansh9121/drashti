@@ -243,6 +243,29 @@ export function chosenEdge31(paints: ApprovedColour30['t']): string {
   return edge;
 }
 
+/**
+ * The one lit line of a drawing (ui/line-figure.css, ui/code-boxes.css): the colour's accent. Where that has no colour,
+ * black on white or white on black, the line would be one more of the words': there it is the colour's own gold, wherever
+ * it has one (the ring of its keys, its switches, its light), else the first of these that has a colour, as much darker
+ * or lighter as gives 3:1 on the grounds a drawing stands on. The two simple colours have none, and keep their accent.
+ */
+export function litLine(paints: ApprovedColour30['t']): string {
+  const tone = (paint: string) => (rgb(paint) ? hexToOklch(paint) : { l: 0, c: 0, h: 0 });
+  const coloured = (paint: string) => tone(paint).c >= 0.05;
+  if (coloured(paints.ac)) return paints.ac;
+  const own = [keyMetal30(paints)[1], paints.tg, paints.h3].filter(coloured);
+  const lit = own.find((paint) => tone(paint).h > 70 && tone(paint).h < 100) ?? own[0];
+  if (!lit) return paints.ac;
+  const { l, c, h } = tone(lit);
+  const towards = luminance(paints.bg) > luminance(paints.tx) ? -0.01 : 0.01;
+  for (let step = 0; step < 100; step++) {
+    const line = oklchToHex({ l: l + step * towards, c, h });
+    if ([paints.bg, paints.wbg, paints.s1, paints.w1].every((ground) => contrastRatio(line, ground) >= 3))
+      return line;
+  }
+  return paints.ac;
+}
+
 /** The light top of a key, where its face starts (styles/buttons31.css, --k3-face-a): the lightest a ring on it lies on. */
 export const keyTop30 = (paints: ApprovedColour30['t']): string =>
   luminance(paints.bg) < luminance(paints.tx)
@@ -292,6 +315,7 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
     '--console-chosen-edge': paints ? chosenEdge31(paints) : 'initial',
     '--console-ems-across': paints ? trimAcross31(paints) : 'initial',
     '--console-big': paints ? metalWords31(paints) : 'initial',
+    '--console-lit-line': paints ? litLine(paints) : 'initial',
     '--console-live-words': stateWords(paints, 'live'),
     '--console-onair-words': stateWords(paints, 'ac'),
     '--console-divider-active': paints

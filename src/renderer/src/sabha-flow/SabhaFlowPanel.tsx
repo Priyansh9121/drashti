@@ -12,6 +12,7 @@ import { cx } from '../ui/cx';
 import { DROP_AREA, DROP_COVER } from '../ui/drop-area';
 import { FileText, ListOrdered, RefreshCw, Trash2, X } from '../ui/icons';
 import { Notice } from '../ui/Notice';
+import { LineFigure } from '../ui/LineFigure';
 import { EmptyState, Loading } from '../ui/States';
 import { TabPanel, Tabs } from '../ui/Tabs';
 import { FlowNowNext } from './FlowNowNext';
@@ -317,7 +318,7 @@ function FlowBody() {
             panel's top, the Library's and the playlists' empty places centred in theirs). */}
         <div className="my-auto">
           <EmptyState
-            icon={ListOrdered}
+            figure={<LineFigure name="cards" />}
             title={NO_FLOW}
             first
             compact

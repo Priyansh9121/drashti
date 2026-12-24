@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { buttonClass } from '../ui/Button';
-import { Loader, Mic, Radio, ScreenShare, Settings, X } from '../ui/icons';
+import { Mic, Radio, ScreenShare, Settings, X } from '../ui/icons';
+import { Waiting } from '../ui/Waiting';
 import {
   STRIP_KIND_IDLE_MS,
   warmStripKinds,
@@ -164,7 +165,7 @@ function WithIcons() {
       </span>
       <ProgramBox>
         <span className="absolute inset-0 flex items-center justify-center">
-          <Loader size={16} aria-hidden="true" className="animate-spin" />
+          <Waiting kind="joining" />
         </span>
       </ProgramBox>
       <span className="text-2xs font-bold tracking-wider text-heading uppercase">Aa</span>

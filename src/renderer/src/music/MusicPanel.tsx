@@ -48,6 +48,7 @@ import {
   SkipForward,
 } from '../ui/icons';
 import { Checkbox } from '../ui/Toggle';
+import { LineFigure } from '../ui/LineFigure';
 import { EmptyState } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import {
@@ -76,6 +77,7 @@ import { createAudioPlaylist, dropSounds, importSounds, takesSounds } from './au
 import { TrackDelete } from './TrackDelete';
 import { trackRowClass } from './track-row';
 import { TrashButton } from '../ui/TrashButton';
+import { Waiting } from '../ui/Waiting';
 import { openLinkForAudio } from '../links/link-store';
 import './music-panel.css';
 
@@ -112,6 +114,7 @@ function CannotPlay({ mediaId }: { mediaId: string }) {
   }, []);
   return (
     <span data-testid={busy ? 'track-converting' : undefined}>
+      {job?.state === 'converting' && <Waiting kind="making" size={12} className="mr-1.5" />}
       <Words31 working={job?.state === 'converting'}>{busy ? 'Converting…' : 'Cannot play'}</Words31>
     </span>
   );
@@ -156,7 +159,7 @@ export function MusicPanel({ platform = 'darwin' }: MusicPanelProps = {}) {
           {/* The tools' one empty state (ui29 audit TL6): what this is for, and the ways in, Create playlist the one
               strong way, the other two quieter. */}
           <EmptyState
-            icon={ListMusic}
+            figure={<LineFigure name="stand" />}
             title="No audio playlists yet"
             first
             compact

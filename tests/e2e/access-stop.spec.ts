@@ -773,7 +773,7 @@ test('with no answer for 15 days (30 s here), it stops as a revoke stops it, say
     // The owner gives access again: the new token lets this computer in.
     expect(ownerCall(list, 'regrant', { target: PLACEHOLDER_PERSON }).ok).toBe(true);
     const token = list.list.tokenFor(PLACEHOLDER_PERSON) ?? '';
-    await lock.getByRole('tab', { name: 'I Have a Token' }).click();
+    await lock.getByRole('button', { name: 'I Have a Token' }).click();
     await lock.getByTestId('access-gmail').fill(PLACEHOLDER_PERSON);
     await lock.getByTestId('access-token').fill(token);
     await lock.getByTestId('access-redeem').click();
