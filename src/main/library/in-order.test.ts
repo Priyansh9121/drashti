@@ -261,7 +261,7 @@ it('an earlier one that moves the library already is waited for to its end', asy
   const x = world(false);
   writeFileSync(join(x.dir, 'restore-in-progress.json'), 'placeholder');
   await another(x.dir, 700);
-  expect(restoreInTurn(x.dir, options, 50).code).not.toBe('still-copying');
+  expect(restoreInTurn(x.dir, options, 50)).not.toMatchObject({ code: 'still-copying' });
 });
 /** A library, and a restore asked for from a whole backup of it. */
 function backedUp() {
