@@ -199,6 +199,11 @@ for (const moment of moments)
             ),
           )),
         );
+        // Its worlds are made while Next shows the slide, and the clock moves here in one leap: what the hall has some
+        // 170 ms for, and leaves to a fade when it comes too late, is waited for at the change's own first frame.
+        if (moment.kind === 'universes')
+          for (const page of [hall, stream])
+            await expect(page.locator('[data-transition-shader="universes"]')).toBeVisible();
         return revealAt;
       };
       const occupancy = [];
