@@ -375,7 +375,7 @@ export class OnAir extends Error {
 /** The disk fell under the 2 GB always kept free while the steps were cut: it stops there (C review). */
 export class DiskFull extends Error {
   constructor() {
-    super('The disk is nearly full');
+    super('The drive is nearly full');
     this.name = 'DiskFull';
   }
 }

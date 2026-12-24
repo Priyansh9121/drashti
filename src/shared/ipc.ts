@@ -375,7 +375,7 @@ export const IPC = {
   backups: {
     view: 'backups:view',
     save: 'backups:save',
-    /** Choose the folder (a USB drive or another disk); not kept until saved. */
+    /** Choose the folder (a USB stick or another drive); not kept until saved. */
     pickFolder: 'backups:pick-folder',
     runNow: 'backups:run-now',
     /** The status bar's warning about a skipped or stopped backup has been read. */
@@ -1107,7 +1107,7 @@ export const IPC = {
     adjusting: 'screens:adjusting',
     /** A display's job in one click (Session 55): the audience picture, the stage, or Not used. */
     setJob: 'screens:set-job',
-    /** What the screens did by themselves (Session 55), last said: for a window that opened after. */
+    /** What the screens did by themselves (Session 55), said now: for a window that opened after. */
     lastSaid: 'screens:last-said',
     /** The window closed what the screens said (or followed its Change…): not said again as it opens again. */
     saidClosed: 'screens:said-closed',
@@ -1568,6 +1568,8 @@ export const IPC = {
    */
   report: {
     open: 'report:open',
+    /** The small copy of the window's picture, asked for once the dialog is there. */
+    picture: 'report:picture',
     close: 'report:close',
     prepare: 'report:prepare',
     discard: 'report:discard',
@@ -1638,6 +1640,7 @@ export interface InvokeContract {
   [IPC.guides.read]: { args: [id: GuideId]; result: GuideRead };
   [IPC.manual.read]: { args: []; result: ManualRead };
   [IPC.report.open]: { args: []; result: ReportOpened };
+  [IPC.report.picture]: { args: []; result: string | null };
   [IPC.report.close]: { args: []; result: boolean };
   [IPC.report.prepare]: { args: [draft: ReportDraft]; result: ReportPrepared };
   [IPC.report.discard]: { args: [id: string]; result: boolean };
@@ -2144,7 +2147,7 @@ export interface InvokeContract {
     args: [displayId: number, job: DisplayJob, options?: CoverOptions];
     result: ScreensResult;
   };
-  [IPC.screens.lastSaid]: { args: []; result: ScreensSaid | null };
+  [IPC.screens.lastSaid]: { args: []; result: readonly ScreensSaid[] };
   [IPC.screens.saidClosed]: { args: [id: number]; result: null };
   [IPC.screens.openStagePreview]: { args: []; result: null };
   [IPC.screens.identify]: { args: []; result: null };

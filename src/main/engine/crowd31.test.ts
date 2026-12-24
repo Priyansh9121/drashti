@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { EngineCommand } from '../../shared/engine/commands';
 import { EngineMirror } from '../../shared/engine/mirror';
+import type { EngineState } from '../../shared/engine/state';
+import type { SlideCue } from '../../shared/library';
 import type { RenderSlide } from '../../shared/model';
 import {
   type Entry,
@@ -10,6 +12,7 @@ import {
   presOf,
   type Row,
   type Slide,
+  type Up,
 } from '../../../tests/e2e/crowd-model31';
 import { stepOf } from '../../shared/deck-show';
 import { ownOrderId } from '../../shared/order';
@@ -17,7 +20,7 @@ import { DEFAULT_REPEAT, repeatPresentationId } from '../../shared/repeat';
 import { RepeatSlides } from '../playlists/repeat-slides';
 import { savedFrom } from '../recovery/live-state';
 import { MemoryPlaylistSource, type PlayItem } from './playlist-source';
-import { ShowEngine } from './show-engine';
+import { type EngineOptions, ShowEngine } from './show-engine';
 import { MemorySlideSource } from './slide-source';
 import { RecordingTransport, textSlide } from './testing';
 
@@ -56,6 +59,16 @@ const picture = (id: string): PlayItem => ({
   mediaId: `m-${id}`,
   media: 'image',
   label: id,
+});
+const soundCue = (mediaId: string): SlideCue => ({
+  kind: 'audio',
+  label: mediaId,
+  name: `${mediaId}.mp3`,
+  missing: false,
+  unplayable: null,
+  mediaId,
+  volume: 1,
+  loop: false,
 });
 const sound = (id: string): PlayItem => ({
   id,
@@ -850,8 +863,36 @@ describe('a start after a crash', () => {
   });
 });
 
-/** One night's orders: `count` presses and changes by everyone, checked against the model after each. */
-function night(seed: number, count: number): void {
+/** An audio playlist's tracks and slides' own sounds, and how long each lasts (ms); a sound's row never ends here. */
+const TRACKS = ['t1', 't2', 't3'];
+const LASTS: Record<string, number> = { t1: 60_000, t2: 20_000, t3: 45_000, bell: 4000, gong: 90_000 };
+
+/** What is heard, and what of it: a sound's row, a track or a slide's own, and a slide's own over the operator's. */
+const heardIn = ({ audio }: EngineState['layers']): Pick<Up, 'sound' | 'from' | 'over'> => ({
+  sound: audio?.mediaId ?? undefined,
+  from: audio?.music ? 'music' : audio?.cue ? 'slide' : undefined,
+  over: audio?.over?.mediaId ?? undefined,
+});
+
+/** The same `now` ms later or so, by the lengths alone: one track after another, then the slide's own sound, or nothing. */
+function heardAt({ audio }: EngineState['layers'], now: number): Pick<Up, 'sound' | 'from' | 'over'> {
+  if (!audio?.music) return heardIn({ audio } as EngineState['layers']);
+  const over = audio.over?.mediaId ?? undefined;
+  // Brought back after it was taken off, it goes on from where it was.
+  let ends = audio.seek ? audio.seek.at - audio.seek.toMs : audio.startedAt;
+  for (let i = audio.music.index; ; i += 1) {
+    const track = TRACKS[audio.music.loop ? i % TRACKS.length : i];
+    if (track === undefined) return { sound: over, from: over ? 'slide' : undefined, over: undefined };
+    ends += LASTS[track] ?? 0;
+    if (ends > now) return { sound: track, from: 'music', over };
+  }
+}
+
+/**
+ * One night's orders: `count` presses and changes by everyone, checked against the model after each. `music`: audio
+ * playlists that run out, slides with their own sound, and time that goes by between the presses.
+ */
+function night(seed: number, count: number, music = false): void {
   const random = mulberry32(seed);
   const upTo = (n: number) => Math.floor(random() * n);
   const model = new Model();
@@ -860,7 +901,13 @@ function night(seed: number, count: number): void {
   const newSlideOf = (pres: string): Slide =>
     pres === 'q' ? { ...newSlide(), clicks: upTo(3) } : newSlide();
   let other = 0;
-  const newSlide = (): Slide => ({ id: `s${String((made += 1))}`, gone: false, words: `w${String(made)}` });
+  const ownSound = () => (music && random() < 0.3 ? { own: random() < 0.5 ? 'bell' : 'gong' } : {});
+  const newSlide = (): Slide => ({
+    id: `s${String((made += 1))}`,
+    gone: false,
+    words: `w${String(made)}`,
+    ...ownSound(),
+  });
   for (const pres of ['p', 'q', 'r'])
     model.pres.set(
       pres,
@@ -916,7 +963,7 @@ function night(seed: number, count: number): void {
               },
             }),
       })),
-      [],
+      living.map(({ own }) => (own === undefined ? [] : [soundCue(own)])),
       own.length > 0 ? { arrangements: { x: own } } : {},
     );
   };
@@ -932,7 +979,23 @@ function night(seed: number, count: number): void {
   readRows();
   let clock = 1000;
   let transport = new RecordingTransport();
-  let engine = new ShowEngine(source, transport, () => (clock += 1), playlists);
+  /** With music, no track ends in the middle of an order: time goes by between them (pass). */
+  const tick = () => (music ? clock : (clock += 1));
+  /** What is waited for: it comes as time goes by, and a crash forgets it. */
+  let waiting: { at: number; run: () => void }[] = [];
+  const options: EngineOptions = music
+    ? {
+        mediaLength: (id) => LASTS[id] ?? null,
+        schedule: (delay, run) => {
+          const wait = { at: clock + delay, run };
+          waiting.push(wait);
+          return () => {
+            waiting = waiting.filter((w) => w !== wait);
+          };
+        },
+      }
+    : {};
+  let engine = new ShowEngine(source, transport, tick, playlists, options);
   let mirror = new EngineMirror();
   mirror.apply(engine.snapshot());
   let heard = 0;
@@ -947,7 +1010,8 @@ function night(seed: number, count: number): void {
   let phone = { rev: engine.rev, show: '' };
   const shown = () =>
     JSON.stringify([
-      model.up,
+      // Music alone, started or at its next track, is no move of the show.
+      music ? [model.up.slide, model.up.picture] : model.up,
       model.at.slide?.id,
       model.at.step,
       model.at.row?.id,
@@ -1052,6 +1116,38 @@ function night(seed: number, count: number): void {
     put(all, slide, live.goneAt);
   };
 
+  const everHeard = new Set<string | undefined>([undefined]);
+  /** What is heard is the model's; brought back, it is where it would be by now, but never one nobody has heard. */
+  const hear = () => {
+    if (!music) return;
+    const heard = heardIn(engine.current.layers);
+    if (model.restored) {
+      // Over the music, which plays on, a slide's own sound comes and goes with its slide.
+      if (heard.from === 'music' && model.up.from === 'music') expect(heard.over).toBe(model.up.over);
+      expect([heard.sound, heard.over].filter((id) => !everHeard.has(id))).toEqual([]);
+      model.up = { ...model.up, ...heard };
+      model.restored = false;
+    }
+    for (const id of [heard.sound, heard.over, ...(heard.from === 'music' ? TRACKS : [])]) everHeard.add(id);
+    const { sound, from, over } = model.up;
+    expect(heard, 'what is heard').toEqual({ sound, from, over });
+  };
+
+  /** Time goes by, and what was waited for comes. */
+  const pass = (ms: number) => {
+    const till = clock + ms;
+    const { layers } = engine.current;
+    for (;;) {
+      const [due] = waiting.filter((w) => w.at <= till).sort((x, y) => x.at - y.at);
+      if (!due) break;
+      waiting = waiting.filter((w) => w !== due);
+      clock = Math.max(clock, due.at);
+      due.run();
+    }
+    clock = till;
+    model.up = { ...model.up, ...heardAt(layers, till) };
+  };
+
   const turns: [number, string, () => void][] = [
     [
       12,
@@ -1084,7 +1180,10 @@ function night(seed: number, count: number): void {
           click: slide ? stepOf(slide) : 0,
           place: engine.current.live.slideIndex,
           row: engine.current.live.playlist?.itemId ?? null,
-          sound: engine.current.layers.audio?.mediaId ?? null,
+          // What comes back after a while may have run out since.
+          ...(music
+            ? { heard: heardIn(engine.current.layers) }
+            : { sound: engine.current.layers.audio?.mediaId ?? null }),
           covered: engine.current.blackout || engine.current.wallpaper,
         });
         cameBack();
@@ -1113,8 +1212,9 @@ function night(seed: number, count: number): void {
       'Oops twice',
       () => {
         press('oops');
-        press('oops');
         model.takeBack();
+        hear();
+        press('oops');
         model.takeBack();
         cameBack();
       },
@@ -1439,7 +1539,8 @@ function night(seed: number, count: number): void {
         if (model.at.row?.gone && model.at.pres?.includes('@')) return;
         const saved = stopped(engine);
         transport = new RecordingTransport();
-        engine = new ShowEngine(source, transport, () => (clock += 1), playlists);
+        waiting = [];
+        engine = new ShowEngine(source, transport, tick, playlists, options);
         engine.restore(JSON.parse(JSON.stringify(saved)) as typeof saved);
         mirror = new EngineMirror();
         mirror.apply(engine.snapshot());
@@ -1464,6 +1565,27 @@ function night(seed: number, count: number): void {
         model.at = { ...model.at, among: model.living(pres) };
       },
     ],
+    [
+      music ? 5 : 0,
+      'the music starts',
+      () => {
+        const loop = random() < 0.2;
+        const tracks = TRACKS.map((mediaId) => ({ mediaId, title: mediaId }));
+        press({
+          type: 'playMusic',
+          music: { playlistId: 'm', name: 'Music', tracks, loop, shuffle: false },
+          index: 0,
+        });
+        model.startMusic('t1');
+      },
+    ],
+    [
+      music ? 9 : 0,
+      'time goes by',
+      () => {
+        pass(1000 + upTo(random() < 0.3 ? 200_000 : 40_000));
+      },
+    ],
   ];
   const total = turns.reduce((sum, [weight]) => sum + weight, 0);
   for (let i = 0; i < count; i += 1) {
@@ -1473,7 +1595,9 @@ function night(seed: number, count: number): void {
     log.push(turn[1]);
     const where = () => `seed ${String(seed)}, order ${String(i)}: ${log.slice(-8).join(' > ')}`;
     try {
+      if (music) pass(50);
       turn[2]();
+      hear();
       const { slide } = engine.current.layers;
       const live = engine.current.live;
       const next = engine.current.next;
@@ -1512,7 +1636,7 @@ function night(seed: number, count: number): void {
         click: model.up.slide ? (model.at.step ?? 0) : 0,
         liveRow: model.liveRow(),
         fromRow: model.at.row?.id ?? null,
-        oops: model.oops.length > 0,
+        oops: model.oopsLeft().length > 0,
         putBack: model.cleared !== null,
       });
       for (; heard < transport.messages.length; heard += 1) {
@@ -1635,6 +1759,9 @@ describe('everyone at once, by seed', () => {
   const first = Number(process.env['CROWD_SEED'] ?? 31_000);
   it(`${String(nights)} nights of 120 orders from seed ${String(first)}: the hall, Up next, LIVE, Back and Oops as the manual says`, () => {
     for (let seed = first; seed < first + nights; seed += 1) night(seed, 120);
+  });
+  it(`${String(nights)} nights with music from seed ${String(first)}: a playlist that runs out, slides' own sounds, and no press lost to either`, () => {
+    for (let seed = first; seed < first + nights; seed += 1) night(seed, 120, true);
   });
   it(`${String(nights)} evenings of Repeat Slides from seed ${String(first)}: it goes round whatever is taken out, to what Up next said`, () => {
     for (let seed = first; seed < first + nights; seed += 1) goingRound(seed, 120);

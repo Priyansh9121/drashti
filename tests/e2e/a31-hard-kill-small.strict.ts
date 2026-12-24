@@ -26,9 +26,10 @@ import { chance } from './seeded';
  * alpha.31, sudden death, many times: Drashti's own library, media folder, backups and live state worked by a small
  * program (a31-kill-hand.ts: no window, so a round takes a second), killed (kill -9) at a moment by chance and started
  * again on the same folder, round after round. Whatever it said was done must be there, whole, every time.
- *   A31_ROUNDS=300   A31_SEED=7
+ *   A31_ROUNDS=300   A31_SEED=7   A31_MINUTES=8 (the list's test alone: no new kill after so long)
  */
 const ROUNDS = Number(process.env['A31_ROUNDS'] ?? '100');
+const MINUTES = Number(process.env['A31_MINUTES'] ?? 'Infinity');
 const SEED = Number(process.env['A31_SEED'] ?? '1');
 /** The show may be this much older after a restart (and as much more as the program stood still): 250 ms, and the write. */
 const SHOW_MS = 1000;
@@ -249,7 +250,7 @@ test(`${String(ROUNDS)} kills of the library, media, backups and live state (see
  * The first start of a library alpha.30 left makes a list by reading every deck there is (the index slides_preparing).
  * Killed while it does, again and again on the same library, until the list is made; then with the next library.
  */
-test(`${String(ROUNDS)} kills while the list of cut short imports is made (seed ${String(SEED)}): the library is whole after each, and the start that is let be has all of it`, async () => {
+test(`up to ${String(ROUNDS)} kills while the list of cut short imports is made (seed ${String(SEED)}): the library is whole after each, and the start that is let be has all of it`, async () => {
   test.setTimeout(120_000 + ROUNDS * 15_000);
   const DECKS = 9900;
   const base = mkdtempSync(join(tmpdir(), 'drashti-list-'));
@@ -311,8 +312,10 @@ test(`${String(ROUNDS)} kills while the list of cut short imports is made (seed 
   again();
   const whole0 = await start(Infinity);
   let libraries = 1;
+  let kills = 0;
+  const begun = Date.now();
   again();
-  for (let kill = 1; kill <= ROUNDS; kill++) {
+  for (let kill = 1; kill <= ROUNDS && Date.now() - begun < MINUTES * 60_000; kill++) {
     // Up to a little past its end; one in four at the very end, where it is written.
     const after = random() < 0.25 ? whole0 * (0.85 + random() * 0.3) : whole0 * random() * 1.05;
     await start(after);
@@ -332,7 +335,8 @@ test(`${String(ROUNDS)} kills while the list of cut short imports is made (seed 
       say(`${JSON.stringify(left.all)} instead of ${JSON.stringify(before.all)}`);
     if (!left.made && !left.cutShort) say('the slide cut short was put right with no list made');
     cameTo[left.made ? 'after it' : 'while it was made']++;
-    if (!left.made && kill < ROUNDS) continue;
+    kills++;
+    if (!left.made && kill % 25 !== 0) continue;
     await start(Infinity);
     const now = new Database(library);
     const then = whatIsLeft(now);
@@ -344,11 +348,11 @@ test(`${String(ROUNDS)} kills while the list of cut short imports is made (seed 
   }
   db.close();
   console.log(
-    `seed ${String(SEED)}: the list takes ${whole0.toFixed(0)} ms; ${String(ROUNDS)} kills in ${String(libraries - 1)} libraries of ${String(DECKS)} decks, ${JSON.stringify(cameTo)}, ${String(wrong.length)} things wrong`,
+    `seed ${String(SEED)}: the list takes ${whole0.toFixed(0)} ms; ${String(kills)} kills, ${String(libraries - 1)} libraries let start whole after them, of ${String(DECKS)} decks, ${JSON.stringify(cameTo)}, ${String(wrong.length)} things wrong`,
   );
   rmSync(base, { recursive: true, force: true });
   expect(wrong, wrong.join('\n')).toEqual([]);
-  expect(cameTo['while it was made'], 'most kills came while the list was made').toBeGreaterThan(ROUNDS / 2);
+  expect(cameTo['while it was made'], 'most kills came while the list was made').toBeGreaterThan(kills / 2);
 });
 
 const folders = (at: string) =>

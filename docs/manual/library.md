@@ -203,7 +203,7 @@ For the waveform and scene suggestions, see **Waveforms and suggested scene mark
 1. Point at a video in **Media**. Its preview waits while the show, stream or recording is on.
 2. Move across the small preview to browse its frames.
 3. With the keyboard, Tab to **Browse frames of …**, then use the arrow keys, Home or End.
-4. If it says **Retry preview**, check the video is available and that the disk has space, then press it while idle.
+4. If it says **Retry preview**, check the video is available and that the drive has space, then press it while idle.
 
 ![The library opens above the playlists; choose its Media tab](../screenshots/playlist-up-down.png)
 

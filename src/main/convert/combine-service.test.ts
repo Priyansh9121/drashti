@@ -3,6 +3,7 @@ import { initialEngineState, nothingUp, type EngineState, type SlideLayer } from
 import { saveWaitsFor } from '../../shared/save-waits';
 import { existsSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { log } from '../log';
 import { sha256File } from '../import/media-store';
 import {
   combineRequestSchema,
@@ -428,7 +429,9 @@ it('the disk filling, or a video’s file moved away, while pieces are made: it 
   const full = await started(ask(['one', 'long']));
   await making(full.id);
   disk.free = 1024 ** 3;
-  expect((await ended(full.id, 'failed'))?.message).toMatch(/^Stopped: this disk has less than 2 GB free\./u);
+  expect((await ended(full.id, 'failed'))?.message).toMatch(
+    /^Stopped: this drive has less than 2 GB free\./u,
+  );
   expect([fixture.active(), readdirSync(work)]).toEqual([0, []]);
   disk.free = 100 * 1024 ** 3;
   const moved = await started(ask(['long', 'one']));
@@ -510,6 +513,14 @@ it('dissolves between them: the sum less the overlap; one too short for it is cu
     join(fixture.dir, fixture.media.about(cut.mediaId ?? '')?.path ?? ''),
   );
   expect(Math.abs((plain.durationMs ?? 0) - 3000)).toBeLessThanOrEqual(200);
+  // Two files of one name, both too short: said once.
+  await add('one', undefined, '320x180', 1);
+  fixture.db.prepare("UPDATE media SET name='Placeholder second.mp4' WHERE id='one'").run();
+  const both = await started(
+    ask(['source', 'second', 'one'], { transition: 'fade-black', transitionMs: 1500 }),
+  );
+  expect(both.short).toEqual(['Placeholder second.mp4']);
+  expect(combines.stop(both.id)).toBe(true);
 }, 40_000);
 
 it('also saves a copy to the file chosen first, with Export…’s own helper: one encode, the very bytes', async () => {
@@ -1081,3 +1092,20 @@ describe('Combine videos… from the open playlist (combine27, the owner’s O30
     expect(fixture.media.about(job.mediaId ?? '')).toMatchObject({ deleted: false });
   }, 30_000);
 });
+
+it('ends one that breaks on its way in plain words and in the log, and lets the next one go (alpha.31)', async () => {
+  await setUp();
+  const warn = vi.spyOn(log, 'warn').mockReturnValue(undefined);
+  cleanup.push(() => warn.mockRestore());
+  const broke = new Error('Placeholder: it broke');
+  vi.spyOn(fixture.conversions, 'saveCopy').mockImplementationOnce(() => {
+    throw broke;
+  });
+  const { id } = await started(ask(['source', 'second']));
+  expect(await ended(id, 'failed')).toMatchObject({
+    message: 'The videos could not be combined, and nothing was added to Media. Try Combine again.',
+    note: null,
+  });
+  expect(warn).toHaveBeenCalledWith('Combine videos: one could not be made', broke);
+  await settled((await started(ask(['source', 'second']))).id);
+}, 30_000);

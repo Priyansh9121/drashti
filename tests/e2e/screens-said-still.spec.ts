@@ -184,8 +184,8 @@ async function stageOnFromItsCard(win: Page): Promise<void> {
  * The line with the status cards (the status bar's until alpha.28.1): among them, inside their place at the LIVE
  * column's foot and in sight there, one line (the status bar's 24 px controls' height), never taller.
  */
-async function inTheCards(win: Page, line: Locator, what: string): Promise<void> {
-  await expect(cards(win).getByTestId('screens-said'), what).toHaveCount(1);
+async function inTheCards(win: Page, line: Locator, what: string, lines = 1): Promise<void> {
+  await expect(cards(win).getByTestId('screens-said'), what).toHaveCount(lines);
   const place = await win.getByTestId('notice-place').boundingBox();
   const box = await line.boundingBox();
   expect(place, what).not.toBeNull();
@@ -514,6 +514,8 @@ interface Step {
   audience: boolean;
   stage: boolean;
   line: 'none' | 'no-stage' | 'set' | 'mirroring';
+  /** How many of the screens' lines there are: 1, but for mirroring's beside another (alpha.31). */
+  lines?: number;
 }
 
 /**
@@ -544,7 +546,8 @@ const SET2_STEPS: Step[] = [
 
 /**
  * One display plugged in (the audience picture), or the computer mirroring, with Stage on at the start: the line stays as
- * Audience goes off and Stage off (Stage on again would say Stage's line in its place: no screen is set to Stage).
+ * Audience goes off and Stage off (Stage on again would say Stage's line in its place: no screen is set to Stage; with
+ * mirroring's, beside it: both can be read, alpha.31).
  */
 const ONE_LINE_STEPS = (line: 'set' | 'mirroring'): { version: Step[]; access: Step[] } => ({
   version: [
@@ -555,8 +558,14 @@ const ONE_LINE_STEPS = (line: 'set' | 'mirroring'): { version: Step[]; access: S
     { act: 'switches', audience: false, stage: true, line },
     { act: 'switches', audience: false, stage: false, line },
     { act: 'switches', audience: true, stage: false, line },
+    ...(line === 'mirroring' ? BOTH_STEPS : []),
   ],
 });
+const BOTH_STEPS: Step[] = [
+  { act: 'switches', audience: true, stage: true, line: 'no-stage', lines: 2 },
+  { act: 'switches', audience: true, stage: true, line: 'mirroring', lines: 2 },
+  { act: 'switches', audience: true, stage: false, line: 'mirroring' },
+];
 
 /** The pretend displays, set by themselves (screens-set-themselves.spec.ts). */
 const AUTO = {
@@ -582,7 +591,7 @@ async function sweep(win: Page, mode: 'pro' | 'simple', steps: Step[], access: s
     else {
       const line = win.locator(`[data-testid="screens-said"][data-kind="${step.line}"]`);
       await expect(line, where).toBeVisible();
-      await inTheCards(win, line, where);
+      await inTheCards(win, line, where, step.lines);
       // Its words in sight, whole. With Audience off in a window under 1280 px wide they give way (its icon and
       // buttons stay, the whole line in its tooltip and read out), so the bar's items all fit, on the lines that keep
       // an action button (Pro Mode's Stage line and set lines) and on Simple Mode's set lines (news only: the screens
