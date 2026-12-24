@@ -205,9 +205,7 @@ for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id]) {
           await holdClock(app, at + (kind === 'crash-zoom' ? 190 : 1));
           for (const page of screens) {
             await expect(layer(page).locator('[data-transition-flash]')).toHaveCount(1);
-            await expect
-              .poll(async () => (await sample(layer(page))).flash?.opacity)
-              .toBeCloseTo(kind === 'crash-zoom' ? 0.3 : 0.36, 8);
+            await expect.poll(async () => (await sample(layer(page))).flash?.opacity).toBeCloseTo(0.16, 8);
           }
         }
         await holdClock(app, at + durationMs);
@@ -286,15 +284,15 @@ for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id]) {
       await setMovement(app, 'calm');
       const calmAt = await begin(app, win, id, 'crane-up', 960, screens);
       await holdClock(app, calmAt + 350);
-      // Chosen, it plays on Calm too (alpha.31); the two that throw a white flash are the Fade there.
+      // Chosen, it plays on Calm too (alpha.31), and since 25 Dec so do the two whose white light was a flash.
       for (const page of screens) await expectParts(page, 'crane-up');
       for (const kind of ['crash-zoom', 'impact-cut'] as const) {
-        const heldAt = await begin(app, win, id, kind, 420, screens);
-        await holdClock(app, heldAt + 190);
+        const softAt = await begin(app, win, id, kind, 420, screens);
+        await holdClock(app, softAt + 420 * 0.35);
         for (const page of screens) {
-          await expect(layer(page)).toHaveAttribute('data-transition', 'dissolve');
-          await expect(page.locator('[data-transition-parts]')).toHaveCount(0);
+          await expectParts(page, kind);
           await expect(layer(page)).toHaveAttribute('data-transition-requested', kind);
+          expect((await sample(layer(page))).flash?.opacity ?? 1).toBeLessThanOrEqual(0.16);
         }
       }
 
