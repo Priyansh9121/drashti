@@ -5,7 +5,6 @@ import { defineConfig } from 'electron-vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { type Plugin, transformWithEsbuild } from 'vite';
-import { filedByName } from './src/main/css-filed';
 import { groupHasAsSubject } from './src/main/css-group-has';
 
 /**
@@ -105,8 +104,7 @@ function phoneRecover(): Plugin {
 
 /**
  * The built stylesheets with Tailwind's group-has selectors written with their class last: the same selectors, so the
- * page's :has() invalidation is never "the whole subtree" (src/main/css-group-has.ts; sc-panim, alpha.29), and each
- * rule for any of several filed under all their names (src/main/css-filed.ts, alpha.31).
+ * page's :has() invalidation is never "the whole subtree" (src/main/css-group-has.ts; sc-panim, alpha.29).
  */
 function groupHasSubject(): Plugin {
   return {
@@ -116,7 +114,7 @@ function groupHasSubject(): Plugin {
     generateBundle(_options, bundle) {
       for (const file of Object.values(bundle))
         if (file.type === 'asset' && file.fileName.endsWith('.css') && typeof file.source === 'string')
-          file.source = filedByName(groupHasAsSubject(file.source).css).css;
+          file.source = groupHasAsSubject(file.source).css;
     },
   };
 }

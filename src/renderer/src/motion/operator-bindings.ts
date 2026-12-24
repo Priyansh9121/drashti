@@ -491,7 +491,7 @@ export function installOperatorMotion(doc: Document): () => void {
       return 'M1-05';
     return null;
   };
-  const arrive = (node: HTMLElement, plays: Parameters<typeof prepare>[]) => {
+  const arrive = (node: HTMLElement) => {
     if (seen.has(node)) return;
     seen.add(node);
     const item = surfaceFor(node);
@@ -514,59 +514,47 @@ export function installOperatorMotion(doc: Document): () => void {
     if (node.matches('[data-tool-body]')) pourTool31(node);
     // What grows out of the button pressed has its movement: the old face drawn beside it, 2% narrower, was a second one.
     if (!pours31(node))
-      plays.push([
-        item,
-        node,
-        item === 'M1-07' || item === 'M1-08' ? 'open' : 'play',
-        'face',
-        {
-          surface: item === 'M1-05' || item === 'M1-06',
-          state: item === 'M1-09',
-          pointer:
-            item === 'M1-07' && node.matches('[role="tooltip"]') && node.dataset['openedBy'] === 'pointer',
-          target: item === 'M1-08' ? 'popup-face' : undefined,
-          origin,
-          frames:
-            item === 'M1-05' || item === 'M1-06'
-              ? (channel) =>
-                  channel.keyframes.map((key) =>
-                    typeof key.value === 'string' && edge === 1
-                      ? key.value.replace(/translateX\(-([\d.]+)px\)/gu, 'translateX($1px)')
-                      : key.value,
-                  )
-              : undefined,
-        },
-      ]);
+      play(item, node, item === 'M1-07' || item === 'M1-08' ? 'open' : 'play', 'face', {
+        surface: item === 'M1-05' || item === 'M1-06',
+        state: item === 'M1-09',
+        pointer:
+          item === 'M1-07' && node.matches('[role="tooltip"]') && node.dataset['openedBy'] === 'pointer',
+        target: item === 'M1-08' ? 'popup-face' : undefined,
+        origin,
+        frames:
+          item === 'M1-05' || item === 'M1-06'
+            ? (channel) =>
+                channel.keyframes.map((key) =>
+                  typeof key.value === 'string' && edge === 1
+                    ? key.value.replace(/translateX\(-([\d.]+)px\)/gu, 'translateX($1px)')
+                    : key.value,
+                )
+            : undefined,
+      });
     if (item === 'M1-08' && node.getAttribute('aria-modal') === 'true' && node.parentElement) {
       const dim = node.parentElement.querySelector<HTMLElement>(':scope > [data-dim31]');
-      plays.push([
-        'M1-08',
-        node.parentElement,
-        'open',
-        'face',
-        {
-          target: 'surface',
-          surface: true,
-          origin: '50% 50%',
-          // The dim itself comes, in the paint's place: over a dim that already stood there it went twice as dark, and
-          // back in one frame as the paint was taken away (alpha.31).
-          change: dim
-            ? (paint) => {
-                Object.assign(paint.style, {
-                  inset: '0',
-                  border: '0',
-                  borderRadius: '0',
-                  backgroundColor: win.getComputedStyle(dim).backgroundColor,
-                  clipPath: dim.style.clipPath,
-                });
-                dim.style.visibility = 'hidden';
-              }
-            : undefined,
-          undress: () => {
-            if (dim) dim.style.visibility = '';
-          },
+      play('M1-08', node.parentElement, 'open', 'face', {
+        target: 'surface',
+        surface: true,
+        origin: '50% 50%',
+        // The dim itself comes, in the paint's place: over a dim that already stood there it went twice as dark, and
+        // back in one frame as the paint was taken away (alpha.31).
+        change: dim
+          ? (paint) => {
+              Object.assign(paint.style, {
+                inset: '0',
+                border: '0',
+                borderRadius: '0',
+                backgroundColor: win.getComputedStyle(dim).backgroundColor,
+                clipPath: dim.style.clipPath,
+              });
+              dim.style.visibility = 'hidden';
+            }
+          : undefined,
+        undress: () => {
+          if (dim) dim.style.visibility = '';
         },
-      ]);
+      });
     }
   };
   // The HTML element a pointer event is on. A press on an icon lands on its svg (or a path in it), and the button it is
@@ -792,9 +780,6 @@ export function installOperatorMotion(doc: Document): () => void {
   };
   const observer = new win.MutationObserver((records) => {
     sync();
-    // What one commit brings is played together (playTogether): a tool's own movement read the whole window again after
-    // its button's line was made, some 15 ms on an old computer as each tool opened.
-    const plays: Parameters<typeof prepare>[] = [];
     const addedRows = new Set<HTMLElement>();
     // A commit's records mostly share a few targets (a list's rows under one parent): each target's ancestors are
     // looked up once per batch, not once per record (alpha.29 sc-panim: this callback ran 10-26 ms a commit at 4x CPU).
@@ -826,30 +811,24 @@ export function installOperatorMotion(doc: Document): () => void {
           const from = markerFrom;
           markerFrom = null;
           if (mode() !== 'lively' || from)
-            plays.push([
-              'M1-04',
-              target,
-              'play',
-              'line',
-              {
-                origin: '0% 50%',
-                frames: (channel) => {
-                  if (!from || mode() !== 'lively') return channel.keyframes.map((key) => key.value);
-                  const box = target.getBoundingClientRect();
-                  return [
-                    `translate(${String(from.left - box.left)}px, ${String(from.top - box.top)}px) scaleX(${String(from.width / box.width)})`,
-                    'translate(0px, 0px) scaleX(1)',
-                  ];
-                },
+            play('M1-04', target, 'play', 'line', {
+              origin: '0% 50%',
+              frames: (channel) => {
+                if (!from || mode() !== 'lively') return channel.keyframes.map((key) => key.value);
+                const box = target.getBoundingClientRect();
+                return [
+                  `translate(${String(from.left - box.left)}px, ${String(from.top - box.top)}px) scaleX(${String(from.width / box.width)})`,
+                  'translate(0px, 0px) scaleX(1)',
+                ];
               },
-            ]);
+            });
         }
       }
       for (const node of record.addedNodes) {
         if (!(node instanceof win.HTMLElement) || node.hasAttribute('data-operator-motion-paint')) continue;
         rememberToggles(node);
-        if (node.matches(selector)) arrive(node, plays);
-        for (const inner of node.querySelectorAll<HTMLElement>(selector)) arrive(inner, plays);
+        if (node.matches(selector)) arrive(node);
+        node.querySelectorAll<HTMLElement>(selector).forEach(arrive);
         for (const row of [
           node,
           ...node.querySelectorAll<HTMLElement>(
@@ -869,11 +848,8 @@ export function installOperatorMotion(doc: Document): () => void {
         if (operatorTargetSafe(row) && operatorTargetVisible(row) && !comingIn31(row) && !alreadyMoved(row))
           rows.push(row);
       }
-      rows.forEach((row, i) =>
-        plays.push(['M1-03', row, 'play', 'face', { target: `row-face-${String(i)}` }]),
-      );
+      rows.forEach((row, i) => play('M1-03', row, 'play', 'face', { target: `row-face-${String(i)}` }));
     }
-    if (plays.length > 0) playTogether(...plays);
     // Mutations made by our own paint are consumed here; no virtual-row/observer replay.
     observer.takeRecords();
   });
