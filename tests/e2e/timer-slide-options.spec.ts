@@ -12,6 +12,7 @@ import {
   sizeSlideEditor,
   slideEditorClosed,
   slideEditorWindow,
+  typeTime,
 } from './helpers';
 import { makeSlides } from './placeholder-slides';
 import { CI_WINDOW } from './window-size';
@@ -146,8 +147,8 @@ test('Edit slides changes a slide timer’s time, kind, format, warning and what
   await again.editor.getByTestId('editor-slide').locator('[data-timer-element]').click();
   const sectionAgain = again.editor.getByTestId('inspector-timer');
   await sectionAgain.getByTestId('field-timer-kind').selectOption('countdown_to_time');
-  await sectionAgain.getByTestId('field-timer-time').fill('19:30');
-  await sectionAgain.getByTestId('field-timer-time').press('Enter');
+  await typeTime(sectionAgain.getByTestId('field-timer-time'), '19:30');
+  await sectionAgain.getByRole('spinbutton', { name: 'Minutes', exact: true }).press('Enter');
   await expect
     .poll(async () => {
       const t = (await snapshot(win)).timers.find((x) => x.id === timerId);

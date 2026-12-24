@@ -36,6 +36,17 @@ export function radioKeys<T>(
   };
 }
 
+/**
+ * The keys of a group whose every choice is written on this computer and told to every window (Appearance's): held down,
+ * a key is one choice, not one at each of its repeats, also while the show is live.
+ */
+export const onePress =
+  (keys: (e: KeyboardEvent<HTMLElement>) => void) =>
+  (e: KeyboardEvent<HTMLElement>): void => {
+    if (e.repeat && /^(?:Arrow|Home$|End$)/u.test(e.key)) e.preventDefault();
+    else keys(e);
+  };
+
 /** Each choice's tabIndex: the chosen one is the group's Tab stop (the first when none is). */
 export const radioTabIndex = (checked: boolean, index: number, anyChecked: boolean): 0 | -1 =>
   checked || (!anyChecked && index === 0) ? 0 : -1;

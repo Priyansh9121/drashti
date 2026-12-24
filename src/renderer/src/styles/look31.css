@@ -103,22 +103,11 @@
       color: var(--console-hdt);
     }
 
-    /* 3. The ten tools, past one faint line: keys (buttons31.css); the open one's word is bold. */
-    & [data-arrangement-slot='rail'] {
-      box-shadow: inset 1px 0 0 var(--console-ln);
-    }
-    & .placed-tools :is(.placed-tool-trigger, .placed-tool-more) {
-      &[aria-expanded='true'],
-      &[aria-pressed='true'],
-      &[aria-selected='true'] {
-        background: var(--console-selected);
-        font-weight: 700;
-      }
-    }
+    /* 3. The open tool's own mark: in the rail a lit piece of glass (operator/tool-pill.css). */
     & [data-tool-open-bar] {
       display: none;
     }
-    & [data-variant]:has(> [data-tool-open-bar]):not(.placed-tools *) {
+    & [data-variant]:has(> [data-tool-open-bar]) {
       box-shadow: inset 0 0 0 2px var(--console-rail-ring);
     }
     & .placed-tools [aria-expanded='true'] [data-tool-icon] {

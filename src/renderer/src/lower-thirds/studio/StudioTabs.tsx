@@ -20,66 +20,29 @@ import type { LowerThirdAlign, LowerThirdFont, LowerThirdWeight } from '../../..
 import {
   LOWER_THIRD_ALIGNS,
   LOWER_THIRD_BOTTOM,
-  LOWER_THIRD_LINE_MAX,
   LOWER_THIRD_SECONDS,
   LOWER_THIRD_SIZE,
-  LOWER_THIRD_WHERE,
 } from '../../../../shared/lower-thirds';
-import { WHERE_NAMES } from '../../../../shared/lower-third-words';
 import { mediaUrl } from '../../../../shared/media';
 import { systemPrefersReducedMotion } from '../../motion/policy';
 import { useReviewedEnvironment } from '../../render/lower-third-29-environment';
 import { Button } from '../../ui/Button';
 import { cx } from '../../ui/cx';
-import { ColorInput, Field, NumberInput, Select, Slider, TextInput } from '../../ui/Field';
+import { ColorInput, Field, NumberInput, Select, Slider } from '../../ui/Field';
 import { Choices } from './Choices';
 import { FindBox } from './FindBox';
 import { change, changeLook, leaveOut, playAgain, useStudio } from './studio-store';
 
 /*
- * The studio's tabs (Session 55, Part 16): the words and where they show; the style they sit in, their colours, font,
- * size and place; how it comes in and goes out, each found by its plain words; the moving background behind them;
- * and whether it stays up until hidden or goes by itself after the seconds chosen (Part 8's R). Every change shows
- * at once in the preview; Save keeps it.
+ * The studio's tabs after Words (Session 55, Part 16): the style the words sit in, their colours, font, size and place;
+ * how it comes in and goes out, each found by its plain words; the moving background behind them; and whether it stays
+ * up until hidden or goes by itself after the seconds chosen (Part 8's R). Every change shows at once in the preview;
+ * Save keeps it. The window opens on Words (WordsTab.tsx): these are read once it is drawn (StudioApp.tsx).
  */
 
-const LINE_LABELS = ['First line (a name, say)', 'Second line (a title)', 'Third line (a place)'];
 const ALIGN_NAMES: Record<LowerThirdAlign, string> = { left: 'Left', centre: 'Centre', right: 'Right' };
 const WEIGHT_NAMES: Record<LowerThirdWeight, string> = { 400: 'Regular', 500: 'Medium', 700: 'Bold' };
 const SCRIPT_NAMES = { latin: 'English', gujarati: 'ગુજરાતી', devanagari: 'हिन्दी' } as const;
-
-export function WordsTab() {
-  const draft = useStudio((s) => s.draft);
-  return (
-    <div className="space-y-3">
-      {LINE_LABELS.map((label, i) => (
-        <Field key={label} label={label}>
-          <TextInput
-            value={draft.lines[i] ?? ''}
-            maxLength={LOWER_THIRD_LINE_MAX}
-            data-testid="lower-third-line"
-            placeholder={i === 0 ? 'For example the speaker’s name' : ''}
-            onChange={(e) => {
-              const lines = [...draft.lines];
-              lines[i] = e.target.value;
-              change({ lines });
-            }}
-          />
-        </Field>
-      ))}
-      <Choices
-        label="Where it shows"
-        choices={LOWER_THIRD_WHERE}
-        value={draft.where}
-        names={WHERE_NAMES}
-        testId="lower-third-where"
-        onChoose={(where) => {
-          change({ where });
-        }}
-      />
-    </div>
-  );
-}
 
 export function StyleTab() {
   const look = useStudio((s) => s.draft.look);

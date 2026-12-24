@@ -69,6 +69,28 @@ describe('keymap', () => {
     }
   });
 
+  it('folds the playlists in Pro Mode alone, with a key that no letter typed by itself has', () => {
+    for (const [platform, mods] of [
+      ['darwin', { metaKey: true, shiftKey: true }],
+      ['win32', { ctrlKey: true, shiftKey: true }],
+    ] as const) {
+      expect(actionFor(press('L', mods), platform, PAGE_KEYMAP)).toBe('foldPlaylists');
+      expect(actionFor(press('L', mods), platform, SIMPLE_KEYMAP)).toBeNull();
+      expect(actionFor(press('l'), platform)).toBeNull();
+    }
+  });
+
+  it('opens the tools’ whole panel in Pro Mode alone, with a key that no letter typed by itself has', () => {
+    for (const [platform, mods] of [
+      ['darwin', { metaKey: true, shiftKey: true }],
+      ['win32', { ctrlKey: true, shiftKey: true }],
+    ] as const) {
+      expect(actionFor(press('T', mods), platform, PAGE_KEYMAP)).toBe('allTools');
+      expect(actionFor(press('T', mods), platform, SIMPLE_KEYMAP)).toBeNull();
+      expect(actionFor(press('t'), platform)).toBeNull();
+    }
+  });
+
   it('jumps playlist items with Shift and an arrow key', () => {
     expect(actionFor(press('ArrowRight', { shiftKey: true }), 'darwin')).toBe('nextItem');
     expect(actionFor(press('ArrowDown', { shiftKey: true }), 'win32')).toBe('nextItem');

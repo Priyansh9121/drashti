@@ -43,6 +43,15 @@ describe('drawAppearance', () => {
     drawAppearance(root, now(false));
     expect(root.dataset['arrangement']).toBe('console');
   });
+  it('says how the switches are drawn (alpha.31): the one given, and Plain for none or one there is not', () => {
+    const root = aRoot();
+    drawAppearance(root, now(false));
+    expect(root.dataset['switches']).toBe('plain');
+    drawAppearance(root, { ...now(false), switches: 'daybreak' });
+    expect(root.dataset['switches']).toBe('daybreak');
+    drawAppearance(root, { ...now(false), switches: 'lava' as never });
+    expect(root.dataset['switches']).toBe('plain');
+  });
   it('passes native visibility to the motion hold independently of the page visibility API', () => {
     const root = aRoot();
     drawAppearance(root, { ...now(false), windowVisible: false });

@@ -7,7 +7,15 @@ import { flowScanPage, flowTablePage, makeFlowPdf } from '../../src/main/documen
 import { expectNoSeriousA11yIssues } from './a11y';
 import { expectFits } from './fit';
 import type { PageGlobals } from './helpers';
-import { launchApp, operatorPage, operatorReady, outputPage, relaunchApp, setUpScreen } from './helpers';
+import {
+  holdTo,
+  launchApp,
+  operatorPage,
+  operatorReady,
+  outputPage,
+  relaunchApp,
+  setUpScreen,
+} from './helpers';
 import { headingProblems } from './operator-layout';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
@@ -255,7 +263,7 @@ test('Sabha flow at the top of the left column: its toggle, Choose PDF…, the r
   await panel2.getByRole('button', { name: 'Remove the Sabha flow' }).click();
   const confirm = win2.getByTestId('flow-remove-confirm');
   await expect(confirm).toContainText('placeholder-scan.pdf');
-  await confirm.getByRole('button', { name: 'Remove', exact: true }).click();
+  await holdTo(confirm, 'remove');
   await expect(panel2.getByTestId('flow-empty')).toBeVisible();
   expect(await win2.evaluate(() => (globalThis as PageGlobals).drashti.flow.get())).toEqual({
     flow: null,

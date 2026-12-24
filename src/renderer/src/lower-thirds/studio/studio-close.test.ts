@@ -6,6 +6,7 @@ import {
   couldNotAsk,
   keepEditing,
   saveThenGo,
+  tabNotOpened,
   throwAway,
   useStudio,
 } from './studio-store';
@@ -119,6 +120,17 @@ describe('the studio asked to close by the operator window', () => {
       asking: null,
       draft: kept,
       problem: 'Your changes are not saved yet. Save them, then try again.',
+    });
+  });
+
+  it('a tab whose own code could not be loaded: back to Words, said, and the words typed are kept', () => {
+    const kept = useStudio.getState().draft;
+    useStudio.setState({ tab: 'animation' });
+    tabNotOpened();
+    expect(useStudio.getState()).toMatchObject({
+      tab: 'words',
+      draft: kept,
+      problem: 'This tab could not be opened. Try again.',
     });
   });
 

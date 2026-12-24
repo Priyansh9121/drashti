@@ -1,4 +1,5 @@
-/* A plus menu buds out of its button (ui/goo-menu31.ts), and the plus turns into a cross while the menu is open. */
+/* A plus menu buds out of its button (ui/goo-menu31.ts), and the plus turns into a cross while the menu is open; the
+   three dots of any other menu's button stand upright. */
 [data-goo31]:not(button) {
   position: absolute;
   inset: 0;
@@ -20,8 +21,13 @@
 button[data-goo31][aria-expanded='true'] svg.lucide-plus {
   rotate: 135deg !important;
 }
+button[aria-haspopup='menu'][aria-expanded='true'] svg.lucide-ellipsis {
+  rotate: 90deg;
+}
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  html[data-console-motion30='on'] body:not([data-by-key]) button[data-goo31] svg.lucide-plus {
+  html[data-console-motion30='on']
+    body:not([data-by-key])
+    :is(button[data-goo31] svg.lucide-plus, button[aria-haspopup='menu'] svg.lucide-ellipsis) {
     transition: rotate 260ms var(--a30-out);
   }
 }

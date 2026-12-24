@@ -55,12 +55,12 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 
 **How:**
 
-1. Under **Request Access**, type your Gmail and press **Request Access**.
-2. Wait for the email with your token, once access is approved.
-3. Under **I Have a Token**, type the same Gmail and the token.
+1. Type your Gmail and press **Request Access**.
+2. Wait for the email with your token, once access is approved. The page asks by itself every 30 seconds, then opens the token's boxes.
+3. Type the token, or paste it whole. With a token already, press **I Have a Token** first.
 4. Press **Let This Computer In**. A token works once, on one computer, for 3 days.
 
-![The lock screen: Request Access with a placeholder Gmail](../screenshots/lock-request.png)
+![The lock screen once access is asked for with a placeholder Gmail: waiting for approval](../screenshots/lock-request.png)
 
 ## Ready? before the sabha
 
@@ -72,7 +72,7 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 
 1. Choose **Tools › Ready? Check Before the Sabha…** in the menu bar (on Windows, tap **Alt** first to show it).
 2. Put right each amber box, as it says.
-3. Press **Check again** until no amber box is left.
+3. Press **Check again** until no amber box is left. Then the slip is stamped **Ready**.
 4. Read **What Ready? can’t check** and look at those yourself.
 
 ![Ready? before the sabha: what needs a look first, in amber boxes, then the rest with ticks](../screenshots/ready.png)

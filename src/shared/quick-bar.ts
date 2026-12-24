@@ -136,3 +136,13 @@ export function movedPin(pins: readonly QuickPin[], key: string, by: -1 | 1): Qu
   if (moved) out.splice(to, 0, moved);
   return out;
 }
+
+/** The messages pinned to the bar first, in the bar's order, and the rest as they stand (Messages' own list). */
+export function pinnedFirst<T extends { id: string }>(
+  messages: readonly T[],
+  pins: readonly QuickPin[],
+): T[] {
+  const place = (message: T) =>
+    pins.findIndex((pin) => pin.kind === 'message' && pin.templateId === message.id) + 1 || QUICK_BAR_MAX + 1;
+  return [...messages].sort((a, b) => place(a) - place(b));
+}

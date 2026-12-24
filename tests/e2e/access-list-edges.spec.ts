@@ -112,6 +112,95 @@ test('the Access List’s search says all it finds, its toolbar one row, and the
   }
 });
 
+interface Part {
+  backendNodeId: number;
+  attributes?: string[];
+  children?: Part[];
+  shadowRoots?: Part[];
+}
+const partsOf = (part: Part): Part[] => [
+  part,
+  ...[...(part.children ?? []), ...(part.shadowRoots ?? [])].flatMap(partsOf),
+];
+
+/** What the browser draws inside the search field: its hint's own width, the room that has, and the cross's width. */
+async function insideSearch(list: Page) {
+  const cdp = await list.context().newCDPSession(list);
+  const { root } = await cdp.send('DOM.getDocument', { depth: -1, pierce: true });
+  const inside = partsOf(root)
+    .filter((part) => part.attributes?.includes('access-search'))
+    .flatMap((search) => (search.shadowRoots ?? []).flatMap(partsOf));
+  const wide = async (id: string, what: 'clientWidth' | 'scrollWidth') => {
+    // The names and the values of its attributes, one after the other.
+    const part = inside.find(({ attributes = [] }) => attributes[attributes.indexOf('id') + 1] === id);
+    if (!part) throw new Error(`No ${id} in the search field`);
+    const { object } = await cdp.send('DOM.resolveNode', { backendNodeId: part.backendNodeId });
+    const { result } = await cdp.send('Runtime.callFunctionOn', {
+      objectId: object.objectId ?? '',
+      functionDeclaration: `function () { return this.${what}; }`,
+      returnByValue: true,
+    });
+    return Number(result.value);
+  };
+  const seen = {
+    hint: await wide('placeholder', 'scrollWidth'),
+    room: await wide('placeholder', 'clientWidth'),
+    cross: await wide('search-clear', 'clientWidth'),
+  };
+  await cdp.detach();
+  return seen;
+}
+
+/* The field kept 20 px for the cross that empties it while it was empty and nobody saw one: “note” had lost its e. */
+test('the Access List’s search shows its whole hint in a light, a dark and a metal colour, and its cross with the first letter typed', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp({}, undefined, { as: 'owner' });
+  try {
+    await operatorReady(await operatorPage(app));
+    await chooseMenuItem(app, 'access-list');
+    const list = await windowShowing(app, isList, 'the Access List');
+    await expect(list.getByTestId('access-table')).toBeVisible({ timeout: 30_000 });
+    await list.evaluate(() => document.fonts.ready.then(() => undefined));
+    const search = list.getByTestId('access-search');
+
+    for (const [look, material] of [
+      ['s82', 'glass'],
+      ['s83', 'glass'],
+      ['s76', 'metal'],
+    ] as const) {
+      await chooseMenuItem(app, `appearance-${look}`);
+      await expect(list.locator('html')).toHaveAttribute('data-appearance', look);
+      await expect(list.locator('html')).toHaveAttribute('data-material', material);
+      for (const size of [
+        { width: 1024, height: 645 },
+        { width: 1280, height: 768 },
+        { width: 1440, height: 900 },
+      ]) {
+        const at = `${look}, ${String(size.width)} × ${String(size.height)}`;
+        await sizeList(app, list, size);
+        const { hint, room } = await insideSearch(list);
+        expect(hint, `${at}: the hint whole in its room`).toBeLessThanOrEqual(room);
+        const middles = await list.getByTestId('access-toolbar').evaluate((bar) =>
+          [...bar.children].map((child) => {
+            const r = child.getBoundingClientRect();
+            return r.top + r.height / 2;
+          }),
+        );
+        expect(Math.max(...middles) - Math.min(...middles), `${at}: the toolbar one row`).toBeLessThanOrEqual(
+          1,
+        );
+      }
+      await search.fill('a');
+      expect((await insideSearch(list)).cross, `${look}: the cross once a letter is typed`).toBeGreaterThan(
+        0,
+      );
+      await search.fill('');
+    }
+  } finally {
+    await app.close();
+  }
+});
+
 test('the Access List’s Add a Gmail… and Edit note… take the keyboard into their field, and give it back to their button as they close: by Esc and by Cancel', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp({}, undefined, { as: 'owner' });

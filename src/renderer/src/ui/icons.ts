@@ -11,7 +11,7 @@ import {
   Smartphone as PlainSmartphone,
 } from 'lucide-react';
 import type { LucideIcon, LucideProps } from 'lucide-react';
-import { RectangleHorizontal } from 'lucide-react';
+import { Pin, RectangleHorizontal } from 'lucide-react';
 
 export type { LucideIcon as Icon } from 'lucide-react';
 export { Camera, CircleDot, HardDrive, KeyRound, Mic, Radio, Video, Wifi, WifiOff } from 'lucide-react';
@@ -47,10 +47,14 @@ export { ArrowUpRight } from 'lucide-react';
 export { ArrowUpDown, UserPlus, Users } from 'lucide-react';
 // Shastra texts, the arti, the calendar and the idle rotation (Session 12).
 export { BookOpen, CalendarDays, GalleryHorizontalEnd } from 'lucide-react';
+// Asked for access, the answer on its way by email (alpha.31).
+export { Mail } from 'lucide-react';
 // Leaving the first start's practice show (Session 26g).
 export { LogOut } from 'lucide-react';
 // Scheduled backups, updates, music and markers (Session 14).
 export { Bookmark, Download, RefreshCw, Shuffle } from 'lucide-react';
+// The music's player (alpha.31): its two pictures to choose from, and Fade out.
+export { CassetteTape, ChartNoAxesColumnDecreasing as FadeOut, Disc3 } from 'lucide-react';
 // Import from a Link (Session 25b): a link, Dropbox (a cloud) and YouTube (a played video).
 export { Link2 } from 'lucide-react';
 // Session 26a: the open playlist's Add files… and Repeat Slides (More tools' wrench went in alpha.22).
@@ -61,8 +65,6 @@ export { Highlighter, Replace, Rows2 } from 'lucide-react';
 export { Combine } from 'lucide-react';
 // Session 26c: a smart playlist, following a folder.
 export { FolderSync } from 'lucide-react';
-// Session 44: back up to a folder playlist's parent folder.
-export { CornerLeftUp } from 'lucide-react';
 // Session 55, Part 7: Trim black and silence in a video's menu.
 export { Scissors } from 'lucide-react';
 // Session 26e: the Picture editor, and zooming the live picture.
@@ -179,6 +181,11 @@ export {
   Wand2,
   X,
 } from 'lucide-react';
+
+/** Pinned: the pin is in, filled (operator/MessagesPanel.tsx). */
+export const PinIn = forwardRef<SVGSVGElement, LucideProps>(function PinIn(props, ref) {
+  return createElement(Pin, { ...props, ref, fill: 'currentColor' });
+}) as LucideIcon;
 
 /**
  * Black-out (Session 25): a screen filled in, as the design lab draws it. One shape for black-out in

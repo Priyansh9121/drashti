@@ -43,6 +43,7 @@ import { Middle } from './Middle';
 import { ArrangementListColumn } from './ArrangementLeftColumn';
 import { ArrangementLiveTools } from './ArrangementLiveTools';
 import { useArrangementColumnState } from './arrangement-column-state';
+import { toggleLeftColumn } from './left-fold';
 import { JumpBox } from './JumpBox';
 import { FileMenu } from '../files/FileMenu';
 import { answerUndo } from '../ui/edit-undo';
@@ -84,6 +85,7 @@ import {
 } from './LazyDialogs';
 import { showReport } from '../help/report-store';
 import { showManual } from '../help/manual-store';
+import { toggleToolPanel } from './tool-panel-store';
 import { toolDockStore } from './tool-dock-store';
 import { toolForMenu } from './live-tools';
 import { RecoveryBanner } from './RecoveryBanner';
@@ -309,6 +311,14 @@ function ProApp({ info }: { info: AppInfo | null }) {
         if (slot !== undefined) void pressQuick(slot);
         return;
       }
+      if (action === 'foldPlaylists') {
+        toggleLeftColumn();
+        return;
+      }
+      if (action === 'allTools') {
+        toggleToolPanel();
+        return;
+      }
       void runAction(action, { openScreens, showKeys: showKeysSheet });
     },
     [openScreens],
@@ -449,6 +459,7 @@ function ProApp({ info }: { info: AppInfo | null }) {
           platform={platform}
           run={run}
           onOpenScreens={openScreens}
+          screensOpen={screensOpen}
           onOpenSound={openScreens}
           columnSizes={columnSizes}
           onColumnResize={onColumnResize}

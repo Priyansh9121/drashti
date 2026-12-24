@@ -18,6 +18,7 @@ import {
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field, Select, Slider, TextInput } from '../ui/Field';
+import { HoldButton } from '../ui/HoldButton';
 import { KeyRound, Plus, Trash2 } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { SectionTitle } from '../ui/Panel';
@@ -173,18 +174,16 @@ function KeyField({
         <Button size="sm" onClick={() => setReplacing(true)}>
           Replace key
         </Button>
-        <Button
+        <HoldButton
+          to="remove the key"
           size="sm"
-          variant="danger"
-          onClick={() =>
+          onHeld={() =>
             void streamAction(
               () => window.drashti.stream.removeKey(profile.id, place?.id),
               STREAM_FAILED.removeKey,
             )
           }
-        >
-          Remove key
-        </Button>
+        />
       </div>
     );
   return (
@@ -655,11 +654,10 @@ export function SettingsDialog() {
             >
               New profile
             </Button>
-            <Button
-              icon={Trash2}
-              variant="danger"
+            <HoldButton
+              to="remove the profile"
               disabled={profiles.profiles.length <= 1}
-              onClick={() =>
+              onHeld={() =>
                 void streamAction(
                   () => window.drashti.stream.removeProfile(profile.id),
                   STREAM_FAILED.removeProfile,
@@ -667,9 +665,7 @@ export function SettingsDialog() {
                   if (r.ok) setShown(null);
                 })
               }
-            >
-              Remove profile
-            </Button>
+            />
           </div>
           <ProfileForm
             key={profile.id}
