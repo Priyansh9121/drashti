@@ -1,9 +1,10 @@
-import { test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { CHAT_API } from '../../src/shared/chat';
 import { cardsShow, catchAt, letGo } from './a31-cards';
 import { apiCall, connectStages, NETWORK_ENV, networkOn, pairToken } from './devices';
 import { chooseMenuItem, letTimePass, openSection, type PageGlobals } from './helpers';
+import { allReady } from './ready-facts';
 import { launchMotionApp } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
 
@@ -118,6 +119,34 @@ for (const id of colours)
           await shoot('ready-2-half');
           await letGo(win);
           await shoot('ready-3-done');
+          // As on a computer where nothing needs a look.
+          await allReady(app);
+          await quiet(win);
+          const stamps = catchAt(win, 880, '[data-slip-stamp]');
+          await again.click();
+          await stamps;
+          await shoot('stamp-2-half');
+          await letGo(win);
+          await shoot('stamp-3-done');
+          await win.keyboard.press('Escape');
+          await expect(win.getByTestId('ready-dialog')).toHaveCount(0);
+        }
+        if (wants('home')) {
+          // A place that never answers: the plane turns back.
+          await chooseMenuItem(app, 'events-out');
+          const dialog = win.getByTestId('events-dialog');
+          await dialog.getByTestId('events-url').fill('http://127.0.0.1:9/placeholder');
+          await dialog.getByTestId('events-add').click();
+          await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+          await quiet(win);
+          const turns = catchAt(win, 170, "[data-answer-layer31='plane']");
+          await dialog.getByTestId('events-test-0').click();
+          await turns;
+          await shoot('home-2-half');
+          await letGo(win);
+          await shoot('home-3-done');
+          await win.keyboard.press('Escape');
+          await expect(dialog).toHaveCount(0);
         }
         if (wants('phones')) {
           const { port } = await networkOn(win);
@@ -145,9 +174,29 @@ for (const id of colours)
           await win.getByTestId('open-network').click();
           const panel = win.getByTestId('network-panel');
           await quiet(win);
+          // Its frames stand still at 170 ms, some figures there and some still running.
+          await win.evaluate(() => {
+            const frame = window.requestAnimationFrame.bind(window);
+            const held: FrameRequestCallback[] = [];
+            let from = 0;
+            window.requestAnimationFrame = (does) =>
+              frame((now) => {
+                if (from === 0 && document.querySelector('[data-code-cell][data-runs]')) from = now;
+                if (from > 0 && now - from > 170) held.push(does);
+                else does(now);
+              });
+            (globalThis as { goOn?: () => void }).goOn = () => {
+              window.requestAnimationFrame = frame;
+              held.forEach((does) => frame(does));
+            };
+          });
           await panel.getByTestId('pair-remote').click();
           await letTimePass(win, 600, 'longer than its figures run');
-          await shoot('code-done');
+          await panel.getByTestId('pairing-code').scrollIntoViewIfNeeded();
+          await letTimePass(win, 300, 'the panel has scrolled');
+          await shoot('code-2-half');
+          await win.evaluate(() => (globalThis as { goOn?: () => void }).goOn?.());
+          await letTimePass(win, 600, 'longer than its figures run');
           const faces = panel.getByTestId('faces');
           await faces.scrollIntoViewIfNeeded();
           await letGo(win);

@@ -131,6 +131,8 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   rotate: -5deg;
+  /* It comes down from over the paper, which cuts what is past its edge. */
+  transform-origin: 100% 60%;
 }
 @media (forced-colors: active) {
   [data-slip-torn],

@@ -7,6 +7,7 @@ import { cardsShow, catchAt, letGo } from './a31-cards';
 import { apiCall, connectStages, NETWORK_ENV, networkOn, pairToken } from './devices';
 import { chooseMenuItem, letTimePass, openSection, type PageGlobals } from './helpers';
 import { engineState, goLive as goLiveAt, makeSlides } from './placeholder-slides';
+import { allReady } from './ready-facts';
 import { launchMotionApp } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
 
@@ -227,7 +228,17 @@ test('Ready? prints its slip out of its slot, all of it in the page from the fir
       .getByRole('listitem')
       .evaluateAll((lines) => lines.map((line) => line.getAttribute('data-ready')));
     expect(colours).toEqual([...colours].sort());
-    await expect(dialog.getByTestId('ready-stamp')).toHaveCount(colours.includes('amber') ? 0 : 1);
+    const stamp = dialog.getByTestId('ready-stamp');
+    await expect(stamp).toHaveCount(colours.includes('amber') ? 0 : 1);
+    await allReady(app);
+    await quiet(win);
+    const stamped = catchAt(win, 880, '[data-slip-stamp]');
+    await again.click();
+    expect(await stamped).toBeGreaterThan(0);
+    expect(await stamp.evaluate((node) => Number(getComputedStyle(node).scale))).toBeGreaterThan(1);
+    await expect(dialog.getByTestId('ready-count')).toHaveText('8 of 8 ready');
+    await letGo(win);
+    await expect(stamp).toHaveCSS('opacity', '1');
     await goLive(win);
     await quiet(win);
     await again.click();
