@@ -190,11 +190,16 @@ export function clearOf(f: ShowFrame, box: Box): Box {
   const h = freeOf(f, f.text, most, () => top);
   return { ...box, y: top + (INK / 2 - 0.5) * h, h };
 }
-/** The place of the last ten numbers, from `top` to `foot`: ten itself is no wider than leaves it free, the rest are large. */
-export function clearAlone(f: ShowFrame, top: number, foot: number): Box {
-  const h = freeOf(f, '10', (foot - top) / INK, (tall) => (top + foot - INK * tall) / 2);
-  const w = acrossOf('10') * h;
-  return { x: (f.w - w) / 2, w, y: top, h: foot - top };
+/**
+ * The place of the last ten numbers, and from where to where they reach: as large as leaves them free, ten itself no
+ * wider than that.
+ */
+export function clearAlone(f: ShowFrame, top: number, most: number): readonly [Box, number, number] {
+  const tall = freeOf(f, '9', (most - top) / INK, () => top);
+  const foot = top + INK * tall;
+  const ten = freeOf(f, '10', tall, (h) => (top + foot - INK * h) / 2);
+  const w = acrossOf('10') * ten;
+  return [{ x: (f.w - w) / 2, w, y: top, h: foot - top }, top, foot];
 }
 
 /** Every flower's pictures, for a garland of this size. */

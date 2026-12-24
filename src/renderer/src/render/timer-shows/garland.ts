@@ -110,7 +110,7 @@ export const garland: DrawShow = (ctx, f) => {
   const reach = belowLabel(ctx, f, h * (labelled(f) ? 0.275 : 0.11), h * 0.61);
   castTime(ctx, f, cast, 0, {
     usual,
-    large: last === null && past === null ? [usual, ...reach] : [clearAlone(f, ...reach), ...reach],
+    large: last === null && past === null ? [usual, ...reach] : clearAlone(f, ...reach),
     back: 1500,
   });
 };

@@ -132,8 +132,9 @@ describe('the garland', () => {
       for (const top of [0.11, 0.275])
         expect(
           beside(text, (f) => {
-            const { x, y, w: wide, h: tall } = clearAlone(f, top * h, 0.61 * h);
-            return { x, w: wide, y: y - 0.125 * tall, h: 1.25 * tall };
+            const [{ x, w: wide }, from, to] = clearAlone(f, top * h, 0.61 * h);
+            const tall = 1.25 * (to - from);
+            return { x, w: wide, y: from - 0.1 * tall, h: tall };
           }),
           text,
         ).toBeGreaterThan(0.16);
