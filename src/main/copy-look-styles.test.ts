@@ -186,4 +186,11 @@ describe('a copy draws by the styles as the browser gives them back (cssText), e
     expect(lost).toEqual([]);
     expect(sets('background', 'background-repeat') && sets('border-color', 'border-left-color')).toBe(true);
   });
+
+  it('the window as it was lies still under the sun switch’s light, by a rule nothing outside a layer outdoes', () => {
+    // Pro and Simple come in with an !important of their own (buttons31.css): in the copy they were gone for a frame.
+    expect(SHEETS['motion/window-change31.css']).toMatch(
+      /@layer base \{\s*\[data-day-first\] \*,[^{]*\{[^}]*transition: none !important/u,
+    );
+  });
 });

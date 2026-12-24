@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SWITCH_STOPS } from '../../../../shared/appearance/switch-stops';
 import { crossDay, knobWay, windowStyles } from './day-crossing';
@@ -192,13 +191,6 @@ describe('the window as it was', () => {
     expect(made[0]?.init?.baseURL).toBe('file:///styles/app.css');
     expect(windowStyles()).toEqual(made);
     expect(windowStyles()[0]).toBe(made[0]);
-  });
-
-  it('is still from its first frame, by a rule nothing outside a layer can be stronger than', () => {
-    const changes = readFileSync(new URL('../../motion/window-change31.css', import.meta.url), 'utf8');
-    expect(changes).toMatch(
-      /@layer base \{\s*\[data-day-first\] \*,[^{]*\{[^}]*transition: none !important/u,
-    );
   });
 
   it('keeps the colours it had, scrolled as it was, in a closed root nobody finds anything in', async () => {
