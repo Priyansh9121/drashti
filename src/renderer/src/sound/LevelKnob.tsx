@@ -1,4 +1,5 @@
 import { type CSSProperties, type RefObject, useEffect, useRef, useState } from 'react';
+import { isKeyboardFocused } from '../operator/focus-origin';
 import {
   type Hand,
   handAt,
@@ -7,6 +8,7 @@ import {
   markAt,
   typedAfter,
   typedLevel,
+  typesNumber,
   type Wheel,
   wheelAt,
   wheeled,
@@ -57,9 +59,14 @@ export function LevelKnob({
   );
 }
 
+/** How long a pressed knob waits for a number's next digit. */
+const READY_MS = 5000;
+
 /**
  * The hand, the wheel and the typed number on the slider that lies over a knob. `turn` takes the level turned to; the
- * slider's own keys stay its own.
+ * slider's own keys stay its own. A number is taken only where it was plainly asked for, by a press that did not turn the
+ * knob or by coming to it with Tab: after a turn by the mouse, digits and Enter are a slide's number to the operator, and
+ * must never be the hall's sound. `typed` is null while none is, and empty while the first digit is waited for.
  */
 export function useKnob(level: number, turn: (level: number) => void) {
   const picture = useRef<HTMLSpanElement>(null);
@@ -71,6 +78,15 @@ export function useKnob(level: number, turn: (level: number) => void) {
   const [typed, setTyped] = useState<string | null>(null);
   // Finer than the whole numbers sent: a slow hand's and a trackpad's small steps add up.
   const exact = useRef(level);
+  useEffect(() => {
+    if (typed === null) return;
+    const gone = setTimeout(() => {
+      if (!isKeyboardFocused(slider.current)) setTyped(null);
+    }, READY_MS);
+    return () => {
+      clearTimeout(gone);
+    };
+  }, [typed]);
   useEffect(() => {
     if (Math.round(exact.current) !== level) exact.current = level;
   }, [level]);
@@ -146,6 +162,10 @@ export function useKnob(level: number, turn: (level: number) => void) {
         setHeld(true);
         turnTo(next.level);
       },
+      onPointerUp: () => {
+        if (hand.current && !hand.current.turns) setTyped('');
+        letGo();
+      },
       onLostPointerCapture: letGo,
       onDoubleClick: () => {
         if (drawn()) turnTo(100);
@@ -155,11 +175,17 @@ export function useKnob(level: number, turn: (level: number) => void) {
       },
       onKeyDown: (e: React.KeyboardEvent) => {
         if (e.metaKey || e.ctrlKey || e.altKey) return;
-        const next = typedAfter(typed, e.key);
-        if (next === typed && !(typed !== null && ['Enter', 'Escape'].includes(e.key))) return;
-        e.preventDefault();
-        if (e.key === 'Enter' && typed !== null) turnTo(typedLevel(typed));
-        else setTyped(e.key === 'Escape' ? null : next);
+        if (typesNumber(e.key)) {
+          if (typed === null && !isKeyboardFocused(e.currentTarget)) return;
+          e.preventDefault();
+          setTyped(typedAfter(typed ?? '', e.key));
+          return;
+        }
+        // Shift alone types a digit on some keyboards.
+        if (typed === null || e.key.length === 1 || e.key === 'Shift') return;
+        if (e.key === 'Enter' || e.key === 'Escape') e.preventDefault();
+        if (e.key === 'Enter' && typed !== '') turnTo(typedLevel(typed));
+        else setTyped(null);
       },
     },
   };

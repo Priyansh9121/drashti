@@ -31,7 +31,7 @@ import '../operator/layout-live.css';
 const NAMES: Readonly<Record<SoundKind, string>> = { audio: 'Audio', video: 'Video' };
 
 /** How a round level is turned, for a mouse at rest on it and for a screen reader. */
-const KNOB_WORDS = 'Drag up for louder, or type a number and press Enter. Double-click for 100%.';
+const KNOB_WORDS = 'Drag up for louder. Double-click for 100%. Or click it, type a number and press Enter.';
 
 /** How long a level just moved shows where the hand left it, before the engine's word on it (ms). */
 const SETTLE_MS = 600;
@@ -192,7 +192,7 @@ function LevelLine({
         data-typed={knob.typed === null ? undefined : ''}
         className="w-10 shrink-0 text-right text-xs text-muted tabular-nums [@media(max-height:699px)]:sr-only"
       >
-        {`${knob.typed ?? String(shown)}%`}
+        {`${knob.typed === null || knob.typed === '' ? String(shown) : knob.typed}%`}
       </output>
       <MuteSwitch kind={kind} muted={level.muted} nameId={`${id}-name`} />
     </div>

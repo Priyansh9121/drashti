@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoSeriousA11yIssues } from './a11y';
-import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { holdStill, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 
 /*
  * The Sound desk's two levels are round knobs (alpha.31, sound/LevelKnob.tsx): turned by a drag up and down or round, by
@@ -50,13 +50,31 @@ test('a level is turned by the hand, the wheel, a key and a number, and its lamp
   await win.mouse.up();
   await expect.poll(async () => Math.abs((await audio(win)) - 83)).toBeLessThanOrEqual(1);
 
-  // A number typed: nothing changes until Enter, and Esc leaves it as it was.
+  // After a turn by the mouse a slide's number and Enter are never the hall's sound.
   const said = desk.getByTestId('sound-level-audio').locator('output');
+  const turned = await audio(win);
+  await win.keyboard.type('12');
+  await win.keyboard.press('Enter');
+  await holdStill(async () => (await audio(win)) === turned, 500, 'a slide’s number is not a level');
+  await expect(said).not.toHaveAttribute('data-typed');
+
+  // Clicked and not turned, it waits for a number: nothing changes until Enter, and Esc leaves it as it was.
+  await win.mouse.click(x, y);
+  await expect(said).toHaveAttribute('data-typed', '');
+  await expect(said).toHaveText(`${String(turned)}%`);
+  await win.keyboard.press('Enter');
+  await expect(said).not.toHaveAttribute('data-typed');
+  expect(await audio(win)).toBe(turned);
+  await win.mouse.click(x, y);
   await win.keyboard.type('30');
   await expect(said).toHaveText('30%');
   expect(await audio(win)).not.toBe(30);
   await win.keyboard.press('Escape');
   await expect(said).not.toHaveText('30%');
+  // Come to with Tab, it takes one at once.
+  await win.keyboard.press('Shift+Tab');
+  await win.keyboard.press('Tab');
+  await expect(slider).toBeFocused();
   await win.keyboard.type('30');
   await win.keyboard.press('Enter');
   await expect.poll(() => audio(win)).toBe(30);

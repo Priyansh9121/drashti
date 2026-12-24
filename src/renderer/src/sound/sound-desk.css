@@ -178,6 +178,8 @@
       &[data-typed] {
         color: var(--window-words);
         font-weight: 700;
+        text-decoration: underline;
+        text-underline-offset: 3px;
       }
     }
     /* The lamps burn in the colour's own loud paint; in a colour that has none (black, white, grey), in amber. */

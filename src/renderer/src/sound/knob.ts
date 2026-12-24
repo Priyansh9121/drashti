@@ -83,11 +83,12 @@ export function wheelAt(wheel: Wheel | null, came: number, now: number): Wheel {
 /** The level after the wheel turned by `px` (down is quieter). */
 export const wheeled = (level: number, px: number): number => within(level - px * WHEEL_PER_PX);
 
-/** What is typed on a knob: up to three digits, Backspace takes the last. Null: nothing is being typed. */
-export function typedAfter(typed: string | null, key: string): string | null {
-  if (key === 'Backspace') return typed?.slice(0, -1) || null;
-  return /^\d$/u.test(key) ? `${typed ?? ''}${key}`.slice(0, 3) : typed;
-}
+/** The keys a number is typed with. */
+export const typesNumber = (key: string): boolean => /^(?:\d|Backspace)$/u.test(key);
+
+/** What is typed after one of them: up to three digits, Backspace takes the last. */
+export const typedAfter = (typed: string, key: string): string =>
+  key === 'Backspace' ? typed.slice(0, -1) : `${typed}${key}`.slice(0, 3);
 
 /** The level that was typed. */
 export const typedLevel = (typed: string): number => within(Number(typed));

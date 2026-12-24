@@ -82,7 +82,7 @@ This does not crop a new copy. For framing and blurred fill saved for the next s
 
 1. Drag a knob up for louder and down for quieter, or take it at its top and go round with it. Drag a line along.
 2. With the mouse on a knob, turn the wheel; double-click it for 100%.
-3. Or put the keyboard on it and use the arrow keys, Home and End. On a knob you can also type a number and press **Enter**.
+3. Or put the keyboard on it and use the arrow keys, Home and End. There you can also type a number and press **Enter**; with the mouse, click the knob first. The number under its name is underlined while Drashti waits for it.
 4. The stream hears the same levels as the hall.
 5. Drashti keeps the levels for its next start.
 

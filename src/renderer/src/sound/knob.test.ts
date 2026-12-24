@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { type Hand, handAt, LAMPS, lampsAt, markAt, typedAfter, typedLevel, wheelAt, wheeled } from './knob';
+import {
+  type Hand,
+  handAt,
+  LAMPS,
+  lampsAt,
+  markAt,
+  typedAfter,
+  typedLevel,
+  typesNumber,
+  wheelAt,
+  wheeled,
+} from './knob';
 
 const held = (x: number, y: number, level = 50): Hand => ({ at: { x, y }, level, turns: null });
 /** The hand taken through these places in turn. */
@@ -79,14 +90,19 @@ describe('the wheel over a knob', () => {
 });
 
 it('takes a typed number, of three digits at most, and nothing above full', () => {
-  const type = (...keys: string[]) => keys.reduce<string | null>(typedAfter, null);
-  expect([type('7', '0'), type('7', '0', 'Backspace'), type('7', 'Backspace'), type('ArrowUp')]).toEqual([
+  const type = (...keys: string[]) => keys.reduce(typedAfter, '');
+  expect([type('7', '0'), type('7', '0', 'Backspace'), type('7', 'Backspace', 'Backspace')]).toEqual([
     '70',
     '7',
-    null,
-    null,
+    '',
   ]);
-  expect([typedLevel('70'), typedLevel('007'), typedLevel(type('9', '9', '9', '9') ?? '')]).toEqual([
-    70, 7, 100,
+  expect([typedLevel('70'), typedLevel('007'), typedLevel(type('9', '9', '9', '9'))]).toEqual([70, 7, 100]);
+  expect(['7', 'Backspace', 'ArrowUp', 'F1', ' ', 'Enter'].map(typesNumber)).toEqual([
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
   ]);
 });
