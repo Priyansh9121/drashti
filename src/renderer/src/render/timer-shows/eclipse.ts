@@ -470,9 +470,9 @@ export const eclipse: DrawShow = (ctx, f) => {
   const { r, past, gone } = s;
   const last = f.left !== null && f.left <= 10_000 && past === null;
   const breath = last && Number.isFinite(f.since) ? 0.1 * unit(f.since / 70) * Math.exp(-f.since / 380) : 0;
-  // Zero: the diamond flares and sinks; then the sun is back on the other side, and it is morning.
-  const flash = past === null ? 0 : smooth(unit(past / 260)) * (1 - smooth(between(past, 420, 1700)));
-  const day = past === null ? 0 : smooth(between(past, 1200, END_MS - 400));
+  // Zero: the diamond flares and goes out, the ring stands alone for a breath, and the sun is back on the other side.
+  const flash = past === null ? 0 : smooth(unit(past / 260)) * (1 - smooth(between(past, 400, 1150)));
+  const day = past === null ? 0 : smooth(between(past, 1400, END_MS - 250));
   const foot = h * 0.945;
   // Words laid over the middle want an evening behind them, not a noon.
   const calm = f.message && past !== null ? smooth(unit(past / 450)) : 0;
@@ -535,8 +535,9 @@ export const eclipse: DrawShow = (ctx, f) => {
   ctx.globalAlpha = 1;
   if (past !== null) {
     flare(ctx, s, IN, 1.45 * flash ** 0.7, 12 * flash);
-    const out = smooth(between(past, 1050, 1500)) * mix(1, 0.62, smooth(between(past, 1500, END_MS - 400)));
-    flare(ctx, s, OUT, 1.15 * out, 2 * out);
+    // It grows from a point, as bright from the first: a white half let through would be grey over the moon.
+    const out = smooth(between(past, 1330, 1800)) * mix(1, 0.62, smooth(between(past, 1800, END_MS - 250)));
+    flare(ctx, s, OUT, 1.15 * out, 12 * out);
   }
   numbers(ctx, s);
 };
