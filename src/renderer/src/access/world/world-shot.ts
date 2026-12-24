@@ -20,7 +20,7 @@ export const ARRIVAL_SUN = 113;
 /** Where its light first shows, on the edge. */
 const FIRST_LIGHT = 122;
 /** The access has ended: the deep of the night. */
-const ENDED_S = 55;
+const ENDED_S = 50.5;
 /** At most so many points of the window the picture leans after the pointer: the Earth, and the nearest stars more. */
 const LEAN_EARTH = 5;
 const LEAN_STARS = 3;

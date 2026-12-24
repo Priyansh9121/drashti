@@ -173,7 +173,7 @@ export async function beginWorld(
         toldAt = now;
         const angle = sunAngle(play.seconds);
         if (play.arriving) o.light(1, ARRIVAL_SUN);
-        else o.light(1.25 - 1.25 * momentAt(angle, 0).stars, angle);
+        else o.light(2 - 2 * momentAt(angle, 0).stars, angle);
       }
     }
     asked = requestAnimationFrame(go);
