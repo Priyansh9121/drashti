@@ -278,10 +278,12 @@ const EDGE =
 const BETWEEN = /[-–—./,:'’()\u200C\u200D]+/u;
 const ADDRESS = /^(?:https?:|www\.|[\w.+-]+@)[\w@./?=&%#:+~-]+$/iu;
 
+/** A letter that the PDF says nothing about comes as one of these. */
+const NO_LETTER = /[\p{Cc}\p{Co}\uFFFD]/u;
+
 /** Whether a word can be what is printed, by how words are written. */
 export function likeAWord(word: string): boolean {
-  // A letter that the PDF says nothing about comes as one of these.
-  if (/[\p{Cc}\p{Co}\uFFFD]/u.test(word)) return false;
+  if (NO_LETTER.test(word)) return false;
   const inner = word.replace(EDGE, '');
   if (!inner || ADDRESS.test(word)) return true;
   if (INDIAN.test(inner))
@@ -393,8 +395,22 @@ export function pdfLinesOf(orders: PdfOrders): PdfLine[] {
   // Two shapes said to be one letter: one of them is joined ones, of which the PDF names only the first.
   for (const { codes, lines: own } of places.values())
     if (codes.size > 1) for (const line of own) line.sure = false;
+  /** Fonts whose letters are Latin ones beyond doubt. */
+  const plain = new Set<string>();
+  for (const font of new Set(pieces.map((piece) => piece.font))) {
+    const own = pieces.filter((piece) => piece.font === font);
+    const words = own.flatMap(({ text }) => wordsOf(text));
+    // An old font's words are Latin letters and signs: some look like words, and are none either.
+    const old = words.filter((word) => !likeAWord(word)).length > words.length / 10;
+    const indian = words.some((word) => INDIAN.test(word));
+    if (!old && !indian && words.length >= 20) plain.add(font);
+    for (const { line, bare } of own) if (indian ? bare : old) line.sure = false;
+  }
   for (const [at, line] of lines.entries()) {
-    if (!wordsOf(line.text).every(likeAWord)) line.sure = false;
+    // What is odd in a plain font is a name: a product with capitals inside it, as a rule.
+    const names = line.letters.every(({ font }) => plain.has(font));
+    if (!wordsOf(line.text).every((word) => likeAWord(word) || (names && !NO_LETTER.test(word))))
+      line.sure = false;
     const last = lines[at - 1];
     if (!last) continue;
     // A sign that stands by itself is missing somewhere: in the words painted before it, as a rule.
@@ -407,14 +423,6 @@ export function pdfLinesOf(orders: PdfOrders): PdfLine[] {
       line.start < last.end + line.size * 0.15
     )
       last.sure = line.sure = false;
-  }
-  for (const font of new Set(pieces.map((piece) => piece.font))) {
-    const own = pieces.filter((piece) => piece.font === font);
-    const words = own.flatMap(({ text }) => wordsOf(text));
-    // An old font's words are Latin letters and signs: some look like words, and are none either.
-    const old = words.filter((word) => !likeAWord(word)).length > words.length / 10;
-    const indian = words.some((word) => INDIAN.test(word));
-    for (const { line, bare } of own) if (indian ? bare : old) line.sure = false;
   }
   return lines;
 }

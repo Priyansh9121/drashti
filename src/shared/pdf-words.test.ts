@@ -176,6 +176,22 @@ describe('the lines of a page', () => {
     expect(read(inFont('a'), at(0, 100), letters('o\uFB03ce'))).toEqual([['office', true]]);
   });
 
+  it('may have a name with capitals or a sign inside it, in a font whose other words are plain', () => {
+    const plain = 'a line of words '.repeat(5);
+    const name = 'PlaceHOLDER and A|b';
+    expect(read(inFont('a'), at(20, 100), letters(plain), at(20, 80), letters(name))).toEqual([
+      [plain, true],
+      [name, true],
+    ]);
+    // Few words tell nothing of a font; and a letter that is none stays none.
+    expect(read(inFont('a'), at(20, 100), letters(name))).toEqual([[name, false]]);
+    expect(
+      read(inFont('a'), at(20, 100), letters(plain), at(20, 80), letters('Place\uE001older')).map(
+        ([, sure]) => sure,
+      ),
+    ).toEqual([true, false]);
+  });
+
   it('are not to be changed in an old font that has its letters on Latin ones, even a line that looks like words', () => {
     expect(
       read(
