@@ -880,11 +880,13 @@ const EDGES = {
   rangoli: edgeIn(1.24),
   diyas: edgeIn(1.32),
 } as const;
+/** Whose digits throw a light on the air, made small and laid larger than this: it has no edge of its own. */
+const SOFT: Partial<Record<keyof typeof EDGES, number>> = { diyas: 4 };
 
 /** The highest a digit's upper edge has come in the frame being drawn (px). */
 let top = Infinity;
 /** How high the digits of a frame come, as a share of its height: of all that is drawn whole on a canvas its size. */
-function highest(show: DrawShow, f: ShowFrame, edge: number): number {
+function highest(show: DrawShow, f: ShowFrame, edge: number, soft = Infinity): number {
   top = Infinity;
   const watched = (canvas: FakeCanvas): FakeCanvas => {
     const own = canvas.context;
@@ -933,8 +935,7 @@ function highest(show: DrawShow, f: ShowFrame, edge: number): number {
         if (canvas.width !== f.w || canvas.height !== f.h || own.globalAlpha < 0.02) return;
         if (
           made.width === f.w ||
-          // Made small and laid large: a digit's light on the air, without an edge of its own.
-          Math.hypot(a, b) > 4 ||
+          Math.hypot(a, b) > soft ||
           !/^(?:\d|10)$/u.test([...((made.says as Set<string> | undefined) ?? [])].join(''))
         )
           return;
@@ -991,7 +992,7 @@ it.each(Object.entries(EDGES))(
               );
               const seen = [frame, ...(since === 500 ? [standing(frame)] : [])];
               for (const f of seen) {
-                const high = highest(show, f, edge());
+                const high = highest(show, f, edge(), SOFT[name as keyof typeof EDGES]);
                 // A label of two lines ends at 0.24, and its shade, soft, at 0.26.
                 if (!(high > 0.25 && high < 0.85))
                   over.push(
