@@ -317,7 +317,7 @@ test('a PDF’s row and its windows fit from 1024 to 1920 wide, and the pages ar
               (el instanceof HTMLButtonElement && el.scrollWidth > el.clientWidth + 1)
             );
           })
-          .map((el) => el.getAttribute('data-testid') ?? el.textContent ?? el.tagName),
+          .map((el) => el.getAttribute('data-testid') ?? (el.textContent || el.tagName)),
       ];
     }, inside);
   for (const [width, height] of [

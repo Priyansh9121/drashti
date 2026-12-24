@@ -588,7 +588,7 @@ export function copySlide(slide: EditSlide): EditSlide {
     ...structuredClone(slide),
     id: newId(),
     elements: slide.elements.map((el) => ({ ...structuredClone(el), id: newId() })),
-    ...(slide.pagePicture ? { pagePicture: { ...slide.pagePicture, id: newId() } } : {}),
+    ...(slide.ground ? { ground: slide.ground.map((el) => ({ ...structuredClone(el), id: newId() })) } : {}),
     cues: slide.cues.map((c) => ({ ...c, id: newId() })),
   };
 }
@@ -674,7 +674,7 @@ function wordsUnder(over: TextElement, el: TextElement): TextElement {
 /** Only slides made here: a PDF's page, or a deck's slide with its steps, stays one of its own. */
 export function canJoinSlides(doc: EditDoc, ids: readonly string[]): boolean {
   const joining = slidesOf(doc).filter((s) => ids.includes(s.id));
-  return joining.length > 1 && joining.every((s) => !s.documentPage && !s.pagePicture && !s.deck);
+  return joining.length > 1 && joining.every((s) => !s.documentPage && !s.ground && !s.deck);
 }
 
 /**

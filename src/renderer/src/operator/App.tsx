@@ -95,7 +95,6 @@ import { ScreenSwitchAsk } from './ScreenSwitches';
 import { TimersPanel } from './TimersPanel';
 import { MessagesPanel } from './MessagesSection';
 import { StageLayoutEditor } from '../stage/LazyStageLayoutEditor';
-import { undoStage, useStageLayouts } from '../stage/stage-layouts-store';
 import { connectSound } from '../sound/sound-store';
 import { setMidiHandler, startMidi } from '../midi/midi-store';
 import { MidiDialogHost } from '../midi/MidiTool';
@@ -173,11 +172,8 @@ function useConnections(setInfo: (info: AppInfo) => void): void {
     // 55, Part 18: Simple Mode deletes, renames and drags its playlist's rows too) brings back the last of those.
     const offUndo = answerUndo({
       undo: () => {
-        // The stage layout editor's own steps (Session 55). (The slide editor has a window of its own since Session 55,
-        // Part 17a, its Undo its own.)
-        if (useStageLayouts.getState().open) void undoStage();
         // From a field never the hall: what Clear all took down comes back by its own button there.
-        else if (useMode.getState().mode === 'simple' && !isTyping(document.activeElement)) void undoSimple();
+        if (useMode.getState().mode === 'simple' && !isTyping(document.activeElement)) void undoSimple();
         else void undoRemoval();
       },
     });

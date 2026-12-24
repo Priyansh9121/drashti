@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDatabase } from '../db/database';
@@ -33,6 +33,18 @@ export function copyFf(args: string[]): Buffer {
 }
 /** A made-up answer of the idle worker about one file: FFmpeg's words, no packets listed and no other file. */
 export const toldOf = (words: string): ReadWords => ({ words, packets: [[], [], [], []], more: [] });
+/** The films made so far in this run, by FFmpeg's arguments: the same one is made once. */
+const films = new Map<string, Buffer>();
+/** The film FFmpeg makes with these arguments, in `file`. */
+export function copyFilm(args: string[], file: string): void {
+  const as = args.join(' ');
+  const made = films.get(as);
+  if (made) writeFileSync(file, made);
+  else {
+    copyFf([...args, file]);
+    films.set(as, readFileSync(file));
+  }
+}
 export async function copyFixture(
   options: {
     large?: boolean;
@@ -51,18 +63,20 @@ export async function copyFixture(
   const picture = options.alpha
     ? `color=0x336699@0.5:s=${size}:r=25:d=${duration},format=yuva420p`
     : `color=black:s=${size}:r=25:d=${duration}${options.large ? '' : ",geq=lum='24+N*4':cb=128:cr=128"}`;
-  copyFf([
-    '-f',
-    'lavfi',
-    '-i',
-    picture,
-    ...(options.alpha
-      ? ['-c:v', 'libvpx-vp9', '-auto-alt-ref', '0', '-pix_fmt', 'yuva420p', '-b:v', '0', '-crf', '24']
-      : ['-c:v', 'libx264', '-preset', 'ultrafast', '-g', '250', '-pix_fmt', 'yuv420p']),
-    '-threads',
-    '1',
+  copyFilm(
+    [
+      '-f',
+      'lavfi',
+      '-i',
+      picture,
+      ...(options.alpha
+        ? ['-c:v', 'libvpx-vp9', '-auto-alt-ref', '0', '-pix_fmt', 'yuva420p', '-b:v', '0', '-crf', '24']
+        : ['-c:v', 'libx264', '-preset', 'ultrafast', '-g', '250', '-pix_fmt', 'yuv420p']),
+      '-threads',
+      '1',
+    ],
     source,
-  ]);
+  );
   const hashed = await sha256File(source);
   const info = await readTrimInfo(copyFfmpeg, source);
   const db = openDatabase(join(dir, 'library.sqlite'));

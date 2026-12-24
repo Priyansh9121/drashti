@@ -56,12 +56,10 @@ export function readManual(): Promise<ManualRead> {
   return reading;
 }
 
-let index: readonly IndexedChapter[] | null = null;
-/** Every chapter's words for the search, gone through once. */
-export function manualIndex({ chapters }: NonNullable<ManualState['text']>): readonly IndexedChapter[] {
-  index ??= chapters.map((c) => indexChapter(c.id, passagesOf(parseMarkdown(c.text))));
-  return index;
-}
+const indexes: Partial<Record<ManualChapterId, IndexedChapter>> = {};
+/** A chapter's words for the search, gone through once. */
+export const chapterIndex = (id: ManualChapterId, text: string): IndexedChapter =>
+  (indexes[id] ??= indexChapter(id, passagesOf(parseMarkdown(text))));
 
 /** Open the manual: as it was (at the mode's start the first time in this mode), or at a chapter's passage. */
 export function showManual(at?: { chapter: ManualChapterId; passage?: number | null }): void {
