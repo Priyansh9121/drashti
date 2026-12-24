@@ -10,9 +10,6 @@ import { slidesOf } from './slide-edit';
  * changed; only when one of them is changed is the page written anew, in Drashti's own letters, and its picture goes.
  */
 
-/** Of the page itself: its picture, or one of its own objects read from the PDF. Left out for what was put on it. */
-type OfPage = 'picture' | 'object';
-
 const ownObject = (element: SlideElement) => element.ofPage === 'object';
 const unmarked = (element: SlideElement): SlideElement => {
   if (element.ofPage === undefined) return element;
