@@ -26,6 +26,7 @@ import type { SettingsRepo } from '../db/settings';
 import { handle } from '../ipc/handle';
 import type { Revisions } from './revisions';
 import { applySlideEdit, editDocOf, mediaIdsOf, rowsOf } from './slides';
+import { tooManyWords } from './words';
 import { nfcEditDoc } from '../../shared/nfc';
 import { ImportedSlides, type PdfEditorProgress } from './imported-slides';
 import type { SourceReader } from '../documents/source-reader';
@@ -595,11 +596,13 @@ export function registerSlidesIpc({
     const theirs = rowsOf(before, new Set(slidesOf(doc).map((slide) => slide.id)));
     if (!mayChangeTranslations() && !translationsUnchanged(editDocOf(theirs, checked.now.name).doc, doc))
       return { ok: false, message: 'Use Pro Mode to change or check translations.' };
-    const reading = readings.get(id);
-    if (!reading || insertions.has(id)) cancelSourcePreparation(id);
     // Its words in one form, NFC, exactly as in the validated export document.
     const names = new Map<string, string>();
     const after = applySlideEdit(before, checked.sent, undefined, names);
+    const tooMany = tooManyWords(before, after);
+    if (tooMany) return tooMany;
+    const reading = readings.get(id);
+    if (!reading || insertions.has(id)) cancelSourcePreparation(id);
     presentations.setContent(after);
     const now: SlidesNow = {
       stamp: stampOf(id)?.stamp ?? checked.now.stamp,

@@ -4,6 +4,7 @@
  * paint output: CSS transform/clip strings or SVG numbers. No DOM, no clock.
  */
 import { ltDashNum29 } from './lt-dash-29';
+import { lerp } from './lerp';
 
 export interface Rect29 {
   readonly x: number;
@@ -22,7 +23,6 @@ export interface Segment29 {
   readonly y2: number;
 }
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const fmt = (n: number) => String(Math.round(n * 1000) / 1000);
 
 /** Whole-length progress draws a line along pathLength=1 (as the template does). */

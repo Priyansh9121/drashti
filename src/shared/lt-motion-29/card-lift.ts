@@ -25,7 +25,6 @@ import {
   LND_WORDS_TO_KEYS,
   calmKeys,
   clamp01,
-  lerp,
   loopTrackMs,
   nameRect,
   outgoing,
@@ -34,6 +33,7 @@ import {
   wordGround,
 } from './lifecycle-lnd-29';
 import { ltOutFromLoop29 } from './out-from-loop';
+import { lerp } from '../lerp';
 
 const ID = 'card-lift';
 const reviewed = reviewedLowerThird(ID);

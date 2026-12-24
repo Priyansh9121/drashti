@@ -3,7 +3,7 @@ import type { KirtanDetails } from '../../shared/kirtans';
 import { type Lang, LANGS } from '../../shared/model';
 import { LANG_NAMES } from '../../shared/themes';
 import type { SlideElement } from '../../shared/model';
-import { readsLike } from '../../shared/translit';
+import { readingOf } from '../../shared/text-runs';
 import { boxLines, slideLines, withLines } from '../../shared/tracks';
 import type { ParsedPresentation } from './model';
 
@@ -18,12 +18,14 @@ export function readLatinLines(elements: readonly SlideElement[]): SlideElement[
   const { lines } = slideLines(elements);
   const indic = [...(lines.gu ?? []), ...(lines.hi ?? [])];
   if (indic.length === 0 || !lines.en) return [...elements];
+  const reads = readingOf([...indic, ...lines.en]);
+  let at = indic.length;
   return elements.map((el) => {
     if (el.kind !== 'text') return el;
     const mine = boxLines(el);
     const next = mine.map((line) => {
       const text = line.runs.map((r) => r.text).join('');
-      if (line.lang !== 'en' || !indic.some((l) => readsLike(text, l))) return line;
+      if (line.lang !== 'en' || !reads(text, text.trim() === '' ? at : at++)) return line;
       return {
         ...line,
         lang: 'translit' as const,

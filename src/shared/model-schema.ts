@@ -19,6 +19,7 @@ import {
   MAX_LIST_LEVEL,
   MAX_AUTO_ADVANCE_MS,
   MAX_TRANSITION_MS,
+  TEXT_MOST,
   TIMER_AT_ZERO,
   TIMER_FORMATS,
   TRANSITION_KINDS,
@@ -217,7 +218,7 @@ export const textStyleSchema: z.ZodType<TextStyle> = z.object({
 
 export const textRunSchema: z.ZodType<TextRun> = z.object({
   // As much as a text element's own words: one language or one look may go all through them.
-  text: z.string().max(20_000),
+  text: z.string().max(TEXT_MOST.letters),
   font: z.string().max(200).nullable().optional(),
   size: num.positive().max(2000).optional(),
   color: hexColorSchema.optional(),
@@ -290,10 +291,10 @@ export const slideElementSchema: z.ZodType<SlideElement> = z.discriminatedUnion(
     kind: z.literal('text'),
     frame: rectSchema,
     rotation: rotationSchema,
-    text: z.string().max(20_000),
+    text: z.string().max(TEXT_MOST.letters),
     lang: langSchema.nullable(),
     style: textStyleSchema,
-    runs: z.array(textRunSchema).max(2000).optional(),
+    runs: z.array(textRunSchema).max(TEXT_MOST.runs).optional(),
     opacity: num.min(0).max(1).optional(),
     everyScreen: z.boolean().optional(),
     translations: preparedTranslationsSchema.optional(),

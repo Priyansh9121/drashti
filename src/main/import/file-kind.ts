@@ -3,6 +3,7 @@ import type { FileHandle } from 'node:fs/promises';
 import type { FileKind } from '../../shared/phone-files';
 import { probeMedia } from './probe';
 import { listZip } from './zip';
+import { readAt } from './read-bytes';
 
 /*
  * What a file is, by what is inside it and never by its name (Session 54, D4: a file a phone adds), and the
@@ -16,12 +17,6 @@ export interface FileWhat {
   kind: FileKind;
   /** The extension the import knows it by (lower case, no dot). */
   ext: string;
-}
-
-async function readAt(fh: FileHandle, position: number, length: number): Promise<Buffer> {
-  const buf = Buffer.alloc(Math.max(0, length));
-  const { bytesRead } = await fh.read(buf, 0, buf.length, position);
-  return buf.subarray(0, bytesRead);
 }
 
 const ascii = (buf: Buffer, from: number, to: number) => buf.toString('latin1', from, to);

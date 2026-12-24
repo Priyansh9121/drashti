@@ -91,7 +91,7 @@ describe('a slide’s group chip under every alpha.29 colour set', () => {
     );
     expect(layouts).toContain('--d-rest: color-mix(in oklab, var(--color-panel) 94%, var(--color-fg) 6%);');
     expect(flat(css('styles/look-depth.css'))).toContain(
-      '--state-row: var(--depth-current-row, color-mix(in srgb, var(--color-fg) 3%, var(--color-panel)));',
+      '--state-row: color-mix(in srgb, var(--color-fg) 3%, var(--color-panel));',
     );
     // The words mixed into that ground in the middle: its own (batch 2).
     expect(flat(css('styles/app.css'))).toContain('--color-fg: var(--middle-words);');

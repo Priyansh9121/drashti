@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Darken, Lang, Rect, SlideDesign, SlideElement, TextRun, TextStyle, Transition } from './model';
+import { SLIDES_MOST } from './model';
 import {
   autoAdvanceSchema,
   darkenSchema,
@@ -245,7 +246,6 @@ export const copiedElementsSchema: z.ZodType<CopiedElements> = z.object({
 
 // ---- checks for a save arriving over IPC ----------------------------------------------
 
-const MAX_SLIDES = 2_000;
 // As long as an import may bring them in: a name with its number, a section named by a whole line, a talk as notes.
 const nameSchema = z.string().max(2_000);
 
@@ -345,13 +345,13 @@ const docOf = <S extends EditSlide | SameSlide>(slide: z.ZodType<S>) =>
             id: idSchema,
             name: nameSchema,
             color: hexColorSchema.nullable(),
-            slides: z.array(slide).max(MAX_SLIDES),
+            slides: z.array(slide).max(SLIDES_MOST),
           }),
         )
         // As many as slides: a file may name a section for each.
-        .max(MAX_SLIDES),
+        .max(SLIDES_MOST),
     })
-    .refine((d) => d.groups.reduce((n, g) => n + g.slides.length, 0) <= MAX_SLIDES, 'too many slides')
+    .refine((d) => d.groups.reduce((n, g) => n + g.slides.length, 0) <= SLIDES_MOST, 'too many slides')
     .refine((d) => {
       // Every id once: groups, slides, elements and cues.
       const ids = [

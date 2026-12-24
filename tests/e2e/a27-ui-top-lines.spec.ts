@@ -139,7 +139,7 @@ const lines = (win: Page) =>
         .filter(seen)
         .map((row) => drawnIn(row).left),
       // alpha.29, Pro Mode: a list column under 220 px draws its pills' words alone (781956238; ui29 design-zones/
-      // BUILD-SPEC.md §1a "Narrow columns"; tests/e2e/ui29-left.ts expectArrangedListHead).
+      // BUILD-SPEC.md §1a "Narrow columns").
       listNarrow:
         (document.querySelector('.arrangement-list-column')?.getBoundingClientRect().width ?? 220) < 220,
       rows: [...(column?.querySelectorAll('[data-testid="playlist-node"]') ?? [])].filter(seen).map(box),

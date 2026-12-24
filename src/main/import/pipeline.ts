@@ -16,7 +16,7 @@ import type {
 import { emptyTotals, NO_COUNTS } from '../../shared/import';
 import type { ImportSource } from '../../shared/library';
 import { SIMPLE_IMPORT_LEFT_OUT } from '../../shared/mode';
-import type { SlideElement } from '../../shared/model';
+import { type SlideElement, TEXT_MOST, type TextRun } from '../../shared/model';
 import { slideElementSchema } from '../../shared/model-schema';
 import type { Db } from '../db/database';
 import { addToTotals, ImportRepo, type NewImportItem } from '../db/imports';
@@ -37,7 +37,7 @@ import {
   type StagedMedia,
   UPLOADS_DIR,
 } from './media-store';
-import { isInside } from '../media/contained';
+import { isInside, isInsideOrSame } from '../media/contained';
 import { decodeText } from './decode';
 import { withoutOutsideLinks, withoutRemoteLinks } from './deck/links';
 import {
@@ -50,7 +50,13 @@ import {
   shareOf,
 } from './media-resolver';
 import type { MediaMarkers } from '../../shared/markers';
-import type { ParsedMediaRef, ParsedPlaylist, ParsedPlaylistDoc, ParsedPresentation } from './model';
+import type {
+  ParsedMediaRef,
+  ParsedPlaylist,
+  ParsedPlaylistDoc,
+  ParsedPresentation,
+  ParsedSlide,
+} from './model';
 import { MEDIA_REF, slideCount } from './model';
 import { SettingsRepo } from '../db/settings';
 import { ShastraRepo } from '../db/shastra';
@@ -109,7 +115,7 @@ import { makeWorkFolder, type OfficeCopies } from './deck/leftovers';
 import { StepTimes, stepsLine } from './step-times';
 import { importKirtanBundle } from './kirtan-bundle-import';
 import { extractZip, ZipError } from './zip';
-import { plural } from '../../shared/text';
+import { cutText, plural, slidesHave } from '../../shared/text';
 import { readabilityCounts, REFERENCE_LINES } from '../../shared/readable';
 import { standsUpright } from '../../shared/text-runs';
 import { nfc, nfcDeep, nfcElement } from '../../shared/nfc';
@@ -422,10 +428,25 @@ export function countsOf(parsed: ParsedPresentation): ImportCounts {
   };
 }
 
+/** No more words than one text box holds: the element itself when they fit. */
+function fitted(el: SlideElement): SlideElement {
+  if (el.kind !== 'text') return el;
+  const runs = el.runs?.slice(0, TEXT_MOST.runs);
+  const text = cutText(runs?.length ? runs.map((run) => run.text).join('') : el.text, TEXT_MOST.letters);
+  if (text === el.text) return el;
+  let at = 0;
+  const kept = runs?.flatMap((run): TextRun[] => {
+    const words = text.slice(at, at + run.text.length);
+    at += words.length;
+    return words === '' ? [] : [{ ...run, text: words }];
+  });
+  return { ...el, text, ...(kept ? { runs: kept } : {}) };
+}
+
 /**
  * The rows to write for a parsed presentation, with media references filled
  * in from `mediaIds`. Leaves `parsed` untouched (a group may be written twice).
- * Elements the renderer would refuse are left out and counted.
+ * What the renderer would refuse is left out, and `issues` name its slide.
  */
 export function toNewPresentation(
   parsed: ParsedPresentation,
@@ -433,22 +454,29 @@ export function toNewPresentation(
   source: ImportSource,
   hash: string,
   mediaIds: readonly string[] = [],
-): { input: NewPresentation; dropped: number } {
-  let dropped = 0;
+): { input: NewPresentation; issues: ImportIssue[] } {
+  const cut = new Set<ParsedSlide>();
+  const leftOut = new Set<ParsedSlide>();
+  const slides = parsed.groups.flatMap((g) => g.slides);
+  const have = (some: ReadonlySet<ParsedSlide>) =>
+    slidesHave(slides.flatMap((s, i) => (some.has(s) ? [i + 1] : [])));
   const media = (ref: string) =>
     ref.startsWith(MEDIA_REF) ? (mediaIds[Number(ref.slice(MEDIA_REF.length))] ?? null) : ref;
-  const element = (e: SlideElement): SlideElement[] => {
+  const element = (e: SlideElement, slide: ParsedSlide): SlideElement[] => {
     let el: SlideElement | null = e;
     if (e.kind === 'image' || e.kind === 'video') {
       const id = media(e.mediaId);
       el = id ? { ...e, mediaId: id } : null;
     }
-    if (!el || !slideElementSchema.safeParse(el).success) {
-      dropped++;
+    // Text enters the library here: in its one form first (NFC, I18N-6), then cut, then checked, as it is read back.
+    const whole = el && nfcElement(el);
+    const fit = whole && fitted(whole);
+    if (!fit || !slideElementSchema.safeParse(fit).success) {
+      leftOut.add(slide);
       return [];
     }
-    // Its words in one form, NFC (Sessions 31–36, I18N-6): text enters the library here.
-    return [nfcElement(el)];
+    if (fit !== whole) cut.add(slide);
+    return [fit];
   };
   const input: NewPresentation = {
     libraryId,
@@ -464,7 +492,7 @@ export function toNewPresentation(
         notes: nfc(s.notes),
         background: s.background,
         enabled: s.enabled,
-        elements: s.elements.flatMap(element),
+        elements: s.elements.flatMap((e) => element(e, s)),
         cues: s.cues.map((c) => ({
           kind: c.kind,
           label: nfc(c.label),
@@ -485,7 +513,22 @@ export function toNewPresentation(
     source,
     sourceHash: hash,
   };
-  return { input, dropped };
+  const issues: ImportIssue[] = [];
+  if (cut.size > 0)
+    issues.push({
+      severity: 'warning',
+      code: 'text-cut',
+      message: `${have(cut)} more words than one slide can hold (${TEXT_MOST.letters.toLocaleString('en')} letters): the end of them was left out. Put the rest on a slide of its own in the program the file was made in, then import it again.`,
+      fix: null,
+    });
+  if (leftOut.size > 0)
+    issues.push({
+      severity: 'warning',
+      code: 'invalid-element',
+      message: `${have(leftOut)} something Drashti could not read, so it was left out: look there, and add what is missing in the slide editor.`,
+      fix: null,
+    });
+  return { input, issues };
 }
 
 export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary> {
@@ -644,8 +687,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     for (let directory = dirname(absolute); ;) {
       const real = await realpath(directory).catch(() => null);
       if (real !== null)
-        for (const canonical of folderRoots.values())
-          if (relative(canonical, real) === '' || isInside(canonical, real)) return canonical;
+        for (const canonical of folderRoots.values()) if (isInsideOrSame(canonical, real)) return canonical;
       const parent = dirname(directory);
       if (parent === directory) break;
       directory = parent;
@@ -812,7 +854,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     kind: SourceKind,
     ref: string | null,
     hash: string,
-    /** The same file imported before is imported again all the same (a deck that can now have its animations). */
+    /** The same file imported before comes in again: a deck can now have its animations, a long text all its words. */
     again?: (id: string) => boolean,
   ): Decided | null => {
     const fileName = basename(file.path);
@@ -829,8 +871,12 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       earlier.find((e) => e.sourceHash === hash) ??
       (earlier.length === 0 ? presentations.findByHash(kind, hash, passOver) : null);
     time('lookup', t);
-    // When a deck can now come in with its animations, keep the earlier pictures and any edits beside it.
+    // When it can now come in with what it lacked, keep the earlier import and any edits beside it.
     if (same && again?.(same.id)) {
+      const [its, was] =
+        kind === 'pictures'
+          ? ['its animations', 'it came in as pictures before']
+          : ['all its words', `“${same.name}” has fewer slides than this file makes now`];
       const decided = ctx.options.decisions?.[where.sourcePath] ?? ctx.options.onConflict ?? 'keep-both';
       if (decided === 'ask') {
         record({
@@ -838,12 +884,12 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
           outcome: 'conflict',
           name: same.name,
           target: { kind: 'presentation', id: same.id },
-          message: 'It can now come in with its animations: it came in as pictures before.',
+          message: `It can now come in with ${its}: ${was}.`,
           issues: [
             {
               severity: 'warning',
-              code: 'deck-can-animate',
-              message: `${fileName} can now come in with its animations. Replace “${same.name}” with it (what was changed in it since is lost), or keep both?`,
+              code: 'can-bring-more',
+              message: `${fileName} can now come in with ${its}. Replace “${same.name}” with it (what was changed in it since is lost), or keep both?`,
               fix: { kind: 'choose', sourcePath: where.sourcePath },
             },
           ],
@@ -933,7 +979,13 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     phase?: { early: true } | { after: EarlyShown },
   ): Promise<EarlyShown | null> => {
     const base = { sourcePath: where.sourcePath, format: reportFormat(kind), counts: NO_COUNTS };
-    const decided = decidedAlready ?? decideEarlier(file, where, kind, parsed.ref, hash);
+    // A text whose long slides go on in the next came in without the end of them before alpha.31, or as empty slides.
+    // Only by hand: a followed folder would put it in place of what was edited since, unasked.
+    const lacksWords = (id: string) =>
+      !ctx.options.automatic &&
+      parsed.issues.some(({ code }) => code === 'goes-on') &&
+      (presentations.content(id)?.slides.length ?? 0) < slideCount(parsed);
+    const decided = decidedAlready ?? decideEarlier(file, where, kind, parsed.ref, hash, lacksWords);
     if (!decided) return null;
     const { latest, choice } = decided;
     if ((kind === 'text' || kind === 'docx') && slideCount(parsed) === 0) {
@@ -966,10 +1018,10 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         const media = storeMedia(staged, kind, where);
         for (const original of retained) originals.register(original);
         const libraryId = presentations.ensureLibrary(parsed.library ?? ctx.libraryName ?? 'Default');
-        const { input, dropped } = toNewPresentation(parsed, libraryId, source, hash, media.ids);
+        const { input, issues: told } = toNewPresentation(parsed, libraryId, source, hash, media.ids);
         // A kirtan laid out a box per language: its plain transliteration is told from English by reading.
         for (const g of input.groups) for (const sl of g.slides) sl.elements = readLatinLines(sl.elements);
-        const issues = [...parsed.issues, ...media.issues, ...readabilityIssues(input)];
+        const issues = [...parsed.issues, ...media.issues, ...told, ...readabilityIssues(input)];
         // A kirtan: from its author field, or its lines in Gujarati or Hindi with another language.
         const kirtan = importedKirtan(
           parsed.kavi ? { ...parsed.kavi, name: nfc(parsed.kavi.name) } : null,
@@ -980,14 +1032,6 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         if (kept) input.kirtan = { ...kept, kavi: kept.kavi ?? kirtan?.details.kavi ?? null };
         else if (kirtan) input.kirtan = kirtan.details;
         if (kirtan) issues.push(kirtan.issue);
-        if (dropped > 0) {
-          issues.push({
-            severity: 'warning',
-            code: 'invalid-element',
-            message: `${plural(dropped, 'slide element')} could not be read and ${dropped === 1 ? 'was' : 'were'} left out: check the slides, and add what is missing in the slide editor.`,
-            fix: null,
-          });
-        }
         const counts = { ...countsOf(parsed), media: media.count };
         let item: NewImportItem;
         let wrote: { presentationId: string; replaced: boolean };
