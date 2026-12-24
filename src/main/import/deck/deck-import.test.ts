@@ -895,7 +895,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))(
       expect(item?.outcome).toBe('imported');
       expect(t.slidesOf(item?.target?.id ?? '').every((s) => !s.slide.deck)).toBe(true);
       expect(item?.issues.find((i) => i.code === 'deck-pictures')?.message).toMatch(
-        /^There is not enough free disk space to make this deck’s animations \(it needs about [\d.]+ [MG]B more than the 2 GB Drashti keeps free\): its slides came in as pictures, without their animations\.$/u,
+        /^There is not enough free space on the drive to make this deck’s animations \(it needs about [\d.]+ [MG]B more than the 2 GB Drashti keeps free\): its slides came in as pictures, without their animations\.$/u,
       );
     }, 120_000);
 

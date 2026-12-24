@@ -7,6 +7,7 @@ import { trimStatusWords } from '../../shared/trim';
 import type { Db } from '../db/database';
 import { openDatabase } from '../db/database';
 import { sha256File } from '../import/media-store';
+import { log } from '../log';
 import { MediaRepo } from '../db/media';
 import { PlaylistRepo } from '../db/playlists';
 import { TrimmedVideos } from '../db/trimmed';
@@ -322,6 +323,20 @@ describe('trimming a playlist video', () => {
     expect(x.queue).not.toHaveBeenCalled();
     expect(x.service.list()).toEqual([]);
     expect(x.kept.load()).toEqual([]);
+  });
+
+  it('ends one that breaks on its way in plain words and in the log, and lets the next one go (alpha.31)', async () => {
+    const x = await setup();
+    const warn = vi.spyOn(log, 'warn').mockReturnValue(undefined);
+    const broke = new Error('Placeholder: it broke');
+    x.queue.mockImplementationOnce(() => {
+      throw broke;
+    });
+    expect(await x.service.apply(x.itemId, request)).toMatchObject({ ok: false });
+    expect(warn).toHaveBeenCalledWith('A trim could not be made', broke);
+    warn.mockRestore();
+    expect(x.service.list()).toEqual([]);
+    expect(await x.service.apply(x.itemId, request)).toEqual({ ok: true });
   });
 
   it('uses the requested start when the preceding frame could not be read', async () => {
@@ -756,12 +771,12 @@ describe('trimming a playlist video', () => {
     const x = await setup();
     const restarted = await waitingAfterRestart(x);
     x.spaceProblem.mockReturnValue(
-      'This disk has less than 2 GB free. Free up some space, then save it again.',
+      'This drive has less than 2 GB free. Free up some space, then save it again.',
     );
     restarted.resumeWhenQuiet();
     await vi.waitFor(() => {
       expect(x.notice).toHaveBeenCalledWith(
-        'Drashti couldn’t make the cut of “Placeholder.mp4”. Free up some disk space, then open Trim and save it again.',
+        'Drashti couldn’t make the cut of “Placeholder.mp4”. Free up some space on the drive, then open Trim and save it again.',
       );
     });
     expect(restarted.list()).toEqual([]);
@@ -959,11 +974,11 @@ describe('trimming a playlist video', () => {
     expect(await x.service.apply(x.itemId, request)).toEqual({ ok: true });
     x.finish({
       ok: false,
-      message: 'This disk has less than 2 GB free. Free up some space, then save it again.',
+      message: 'This drive has less than 2 GB free. Free up some space, then save it again.',
     });
     await vi.waitFor(() => {
       expect(x.notice).toHaveBeenCalledWith(
-        'Drashti couldn’t make the cut of “Placeholder.mp4”. Free up some disk space, then open Trim and save it again.',
+        'Drashti couldn’t make the cut of “Placeholder.mp4”. Free up some space on the drive, then open Trim and save it again.',
       );
     });
     expect(x.kept.load()).toEqual([]);

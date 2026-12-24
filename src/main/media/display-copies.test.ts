@@ -363,6 +363,31 @@ describe('original-preserving display copies', () => {
     await swept;
     expect(t.windows.opened).toBe(1);
   });
+  it('tells of the copies a sweep finds made already together, not of each by itself (alpha.31)', async () => {
+    // Each telling sends every picture's look out again: a start with 1,000 pictures did it 1,000 times.
+    const t = setup();
+    mkdirSync(join(t.dir, 'display'));
+    const old = [SHA, 'bb'.repeat(32), 'cc'.repeat(32)].map((sha256) => {
+      const path = `aa/${sha256}.png`;
+      writeFileSync(join(t.dir, path), png(6144, 3456));
+      writeFileSync(join(t.dir, `display/v1-${sha256}-1920x1080.png`), png(1920, 1080));
+      return { path, sha256 };
+    });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      await t.copies.refresh(old);
+      // The screens have each at once: it is asked for as a picture comes up.
+      for (const one of old) expect(t.copies.ready(one.sha256)).toMatchObject({ width: 1920, height: 1080 });
+      vi.advanceTimersByTime(5000);
+      expect(t.changed).toHaveBeenCalledOnce();
+      // Nothing new found, nothing told.
+      await t.copies.refresh(old);
+      vi.advanceTimersByTime(5000);
+      expect(t.changed).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it('will not read a candidate outside the owned media folder', async () => {
     const t = setup();
     expect(await t.copies.prepare({ ...t.candidate, path: '../outside.png' })).toMatchObject({ ok: false });

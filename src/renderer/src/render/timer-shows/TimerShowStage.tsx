@@ -2,12 +2,14 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { drawsWithoutChip } from '../chipless';
 import { clockHeld, engineNow, onClockJump } from '../clock';
 import { usePageReducedMotion } from '../page-reduced-motion';
+import { AUDIENCE_TIMER_FADE_MS } from '../../../../shared/audience-timer';
 import type { TimerShow } from '../../../../shared/timer-look';
 import type { ShowFrame } from './frame';
 import { holdShow } from './let-go';
+import { makeMore, NONE_MADE } from './making';
 import { drawnFor, standing } from './moment';
 import { FULL_PACE, paceAfter } from './pace';
-import { canvasSize, drawShow, drawTime, hidden } from './paint';
+import { canvasSize, comeIn, drawShow, drawTime, hidden } from './paint';
 import { fontHere, fontLate, holdFont } from './show-font';
 
 /*
@@ -18,7 +20,8 @@ import { fontHere, fontLate, holdFont } from './show-font';
  * has each time drawn once, standing.
  *
  * Its time never waits for its font (show-font.ts): a new timer has it in plain numbers soon, and one whose font was
- * changed goes on in the one it had.
+ * changed goes on in the one it had. Nor for its pictures (making.ts): where none were made ahead, they are made a few in
+ * every second frame, so nothing stands still behind them, and the show comes in over the time once all are there.
  */
 
 /**
@@ -27,6 +30,12 @@ import { fontHere, fontLate, holdFont } from './show-font';
  */
 const digitsStand = (since: number): boolean =>
   !Number.isFinite(since) || (since % 1000 >= 450 && since % 1000 < 800);
+
+const NOTHING = { drawing: 0, making: 0 };
+/** Once its pictures are here, its next ones are made in one frame of so many. */
+const TURNS_EVERY = 4;
+/** Its pictures, whether its time was seen alone, and when it came in over that (null: not yet). */
+const NONE = { its: NONE_MADE, alone: false, from: null as number | null };
 
 /** How many of the screen's own pixels wide a canvas is seen, whatever it is scaled by. */
 const seenOf = (canvas: HTMLCanvasElement): number =>
@@ -54,12 +63,16 @@ export function TimerShowStage({
   // The font it was drawn in last ('': none yet) and what was drawn, and whether that was asked for since the page's last
   // frame; when its size was looked at, how many screen pixels wide it was, and whether it is larger than a slow page's.
   const drawn = useRef({ font: '', last: '', asked: false, sized: 0, seen: 0, large: false });
-  /** Draws what is due (`asked`: whatever was drawn before), and says how long that took (ms). */
+  const made = useRef({ ...NONE });
+  /**
+   * Draws what is due (`asked`: whatever was drawn before), and says how long that took and what was made before it (ms):
+   * its first pictures, or `ahead` a few of its next seconds' where there is no graphics chip.
+   */
   const paint = useCallback(
-    (asked: boolean): number => {
+    (asked: boolean, ahead = false): { drawing: number; making: number } => {
       const canvas = ref.current;
       const ctx = canvas?.getContext('2d');
-      if (!canvas || !ctx || covered || hidden()) return 0;
+      if (!canvas || !ctx || covered || hidden()) return NOTHING;
       const was = drawn.current;
       const now = engineNow();
       let whole = asked;
@@ -86,28 +99,49 @@ export function TimerShowStage({
       const frame = frameAt(now, canvas.width, canvas.height);
       // Its font as far as it is here, or the one it had until that is known; and with neither, soon the time alone.
       const font = fontHere(frame.font) ?? was.font;
-      if (was.seen <= 0 || (font === '' && !fontLate(frame.font))) return 0;
+      if (was.seen <= 0 || (font === '' && !fontLate(frame.font))) return NOTHING;
       was.font = font;
       const rests = still || pace.current.every === 0;
       const key = `${font}|${drawnFor(frame, rests)}`;
-      if (rests && !whole && key === was.last) return 0;
+      const waits = made.current.from === null && !clockHeld();
+      if (rests && !whole && key === was.last && !waits) return NOTHING;
       was.last = key;
       was.asked = asked;
       // eslint-disable-next-line no-restricted-properties -- how long the drawing took: a length of time, not the time
       const from = performance.now();
-      const moment = rests ? standing(frame) : frame;
-      if (font === '') drawTime(ctx, moment);
-      else drawShow(ctx, show, { ...moment, font });
+      const as = (f: ShowFrame): ShowFrame => ({
+        ...(rests ? standing(f) : f),
+        ...(font !== '' && { font }),
+      });
+      const here = as(frame);
+      if (font !== '' && (waits || (ahead && !rests && drawsWithoutChip())))
+        made.current.its = makeMore(made.current.its, ctx, show, now, (at) =>
+          at === now ? here : as(frameAt(at, canvas.width, canvas.height)),
+        );
+      // eslint-disable-next-line no-restricted-properties -- as above
+      const making = performance.now() - from;
+      const { its, alone } = made.current;
+      if (waits && its.to >= now) made.current.from = alone && !rests ? now : -Infinity;
+      if (font === '' || (waits && its.to < now)) {
+        made.current.alone = true;
+        drawTime(ctx, show, here);
+      } else {
+        // Making the pictures of this very moment has drawn it as well, but not without a graphics chip.
+        if (!(waits && its.to === now) || drawsWithoutChip()) drawShow(ctx, show, here);
+        const come = (now - (made.current.from ?? -Infinity)) / AUDIENCE_TIMER_FADE_MS;
+        if (come >= 0 && come < 1) comeIn(ctx, show, here, come);
+      }
       // While the clock is held (tests alone): which moment this is.
       if (clockHeld()) canvas.dataset['moment'] = String(now);
       // eslint-disable-next-line no-restricted-properties -- as above
-      return performance.now() - from;
+      return { drawing: performance.now() - from - making, making };
     },
     [show, frameAt, width, height, still, covered],
   );
   // Another show may be a lighter one: how this page keeps up with it is not known yet.
   useLayoutEffect(() => {
     pace.current = FULL_PACE;
+    made.current = { ...NONE };
   }, [show]);
   // At once as it goes up, and whenever anything of it is another; the page's frames go on from there.
   useLayoutEffect(() => {
@@ -117,18 +151,24 @@ export function TimerShowStage({
     let frame = 0;
     let n = 0;
     let before: number | null = null;
+    // What was spent on pictures in the frame before: it is not held against the timer's pace.
+    let making = 0;
     const next = () => {
       if (!clockHeld()) frame = requestAnimationFrame(tick);
     };
     const tick = (at: number) => {
       n++;
+      const waits = made.current.from === null;
       // What was asked for since the last frame is in this one already.
-      const took = drawn.current.asked || (pace.current.every === 2 && n % 2 === 1) ? 0 : paint(false);
+      const rests = drawn.current.asked || ((waits || pace.current.every === 2) && n % 2 === 1);
+      const took = rests ? NOTHING : paint(false, n % TURNS_EVERY === 0);
       drawn.current.asked = false;
-      // Not judged while it is covered or the computer asks for less movement: nothing of it is in those frames.
-      if (before !== null && !still && !covered)
-        pace.current = paceAfter(pace.current, at - before, took, drawn.current.large);
+      // Not judged while it is covered or the computer asks for less movement: nothing of it is in those frames. Nor
+      // while its first pictures are made.
+      if (before !== null && !still && !covered && !waits)
+        pace.current = paceAfter(pace.current, at - before - making, took.drawing, drawn.current.large);
       before = at;
+      ({ making } = took);
       next();
     };
     const whole = () => {

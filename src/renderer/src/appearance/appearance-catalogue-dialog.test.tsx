@@ -140,4 +140,7 @@ it('renders every actual approved palette exactly once in native family order', 
   ]);
   expect(families).toEqual(['Ultra Pro Max', 'Extreme master', 'Master', 'Shiny', 'Simple']);
   expect(expected).toHaveLength(55);
+  // A card's picture is 45 parts: only Follow's two are drawn as the sheet opens, the others as they come near.
+  expect(html.match(/data-testid="appearance-preview"/gu)).toHaveLength(2);
+  expect(html.match(/<[a-z]/gu)?.length).toBeLessThan(700);
 });

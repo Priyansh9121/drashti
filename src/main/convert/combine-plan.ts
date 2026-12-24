@@ -23,12 +23,12 @@ import { LISTED, LISTED_ENCODES, type Listed, type Packet, type Written } from '
  *   `copied`) is COPIED, bit for bit; only what a transition covers is made again, from the last keyframe before it to
  *   the first one after it. With plain cuts nothing of it is made again. Any other is made anew, as in alpha.30.
  * - What must be made (another size, codec, rate or colour) is made in pieces of PIECE_S, side by side.
- * - All the sound is made in one piece beside them, on the same clock as the pictures (P, below).
+ * - The sound is made in pieces of two minutes beside them, on the same clock as the pictures.
  * - Then the pieces are joined, copied, into the new file.
  * - All of it is proved before it is called ready (combineProof): the joined file has every picture and sound its pieces
- *   have, each at its moment, and the seconds round every seam are decoded. Not the middle of a copied stretch: it is the
- *   file's own, bit for bit, and plays as it does alone. What does not pass is made again with those videos not copied:
- *   only the wait is longer then.
+ *   have, each at its moment; the seconds round every seam are decoded; and each video's sound at its start, middle and
+ *   end, and a picture of each copied stretch, are its file's own at that moment (same-as-source.ts). What does not pass
+ *   is made again, those videos not copied, or nothing at all: only the wait is longer then.
  * Every video starts on a whole frame of the new video, and its sound on that very moment, so nothing drifts however
  * many are joined. Pieces are named by what they are made of, so none is ever made twice.
  */
@@ -223,8 +223,12 @@ const ENDS_WITHIN_S = 0.1;
 export const PIECE_S = 20;
 /** How much of a video's start and end is listed to find its keyframes (s): past any usual gap between two. */
 const LISTED_S = 12;
+/** The pixels of a 4K picture (millions): what is larger is made one piece at a time. */
+const MP_4K = (3840 * 2160) / 1e6;
 /** A copied stretch shorter than this (s) is not worth its own piece. */
 const COPY_LEAST_S = 1;
+/** A video whose last keyframe is this far from its end (s) is made in one go. */
+const KEYS_FAR_S = 60;
 /** Read this much before a stretch (s), so the picture showing as it starts is there however far apart they are. */
 const LEAD_S = 1;
 
@@ -300,7 +304,7 @@ function coloursOf(words: string): {
 } {
   const line = pictureLine(words);
   const parts = (/, yuvj?4\w+\(([^)]*)\)/u.exec(line)?.[1] ?? '').split(',').map((part) => part.trim());
-  const range = parts.includes('pc') || /, yuvj/u.test(line) ? 'pc' : 'tv';
+  const range = parts.includes('pc') || line.includes(', yuvj') ? 'pc' : 'tv';
   // One name for all three, or "matrix/primaries/transfer".
   const named = parts.find((part) => part.includes('/') || COLOURS.matrix.some((name) => name === part));
   const [matrix, primaries = matrix, transfer = primaries] = named?.split('/') ?? [];
@@ -488,6 +492,7 @@ function made(frame: Frame, from: number, to: number, startS: number, endS: numb
     lengthS: endS - startS,
     whole: ({ streams: [pictures] }) => pictures.length === to - from,
     oneThread: false,
+    large: [picked, ...parts.map(({ input }) => input.info.video)].some((one) => megapixels(one) > MP_4K),
     work: parts.reduce(
       (sum, { input, a, b }) =>
         sum + (b - a) * (0.5 * megapixels(input.info.video) + megapixels({ width, height })),
@@ -522,16 +527,21 @@ function made(frame: Frame, from: number, to: number, startS: number, endS: numb
   };
 }
 
-/** Frames [from, to) made in pieces of PIECE_S, none of them ending inside a transition. */
+/** Whether a video's last keyframe is far from its end: each piece of it would be read from there, over and over. */
+const keysFar = (end: readonly Packet[] = []): boolean =>
+  lastShown(end) - (end.findLast(({ key }) => key)?.pts ?? 0) > KEYS_FAR_S;
+/** Frames [from, to) made in pieces of PIECE_S (`keysFar`: a video in one go), none of them ending inside a transition. */
 function makeAll(frame: Frame, from: number, to: number, startS: number, endS: number): CombinePiece[] {
-  const { fps, at, into, overlap } = frame;
+  const { inputs, fps, at, into, overlap } = frame;
   const pieces: CombinePiece[] = [];
   const each = Math.round(PIECE_S * fps);
   let a = from;
   while (a < to) {
     // A plain cut always ends a piece; so does the length, unless what is left is short.
     const cut = at.find((start, n) => start > a && start < to && into[n] !== true) ?? to;
-    let b = cut - a <= each * 1.5 ? cut : a + each;
+    const n = at.findLastIndex((start) => start <= a);
+    const wanted = keysFar(inputs[n]?.packets?.[1]) ? (at[n + 1] ?? to) + overlap : a + each;
+    let b = cut - a <= each * 1.5 ? cut : Math.min(cut, wanted);
     const within = at.find((start, n) => into[n] === true && b > start && b < start + overlap);
     if (within !== undefined) b = Math.min(cut, within + overlap);
     pieces.push(made(frame, a, b, a === from ? startS : a / fps, b === to ? endS : b / fps));
@@ -918,9 +928,9 @@ interface Beside {
   /** How long before it each is opened (s): a sound's decoder has settled by then. */
   lead: number;
   /** `leads`: how much before the moment each begins. */
-  graph(lengthS: number, leads: readonly number[]): string;
+  graph: (lengthS: number, leads: readonly number[]) => string;
   as: string[];
-  same(file: Buffer): boolean;
+  same: (file: Buffer) => boolean;
 }
 const HEARD: Beside = {
   lead: 0.5,

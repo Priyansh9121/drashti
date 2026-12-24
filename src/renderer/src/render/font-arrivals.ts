@@ -48,18 +48,51 @@ export function boxArrivals(el: TextElement): ArrivalFilter {
   return takes;
 }
 
+interface Hearers {
+  readonly all: Set<(faces: ArrivedFaces) => void>;
+  readonly tell: (e: Event) => void;
+}
+/**
+ * The drawings that hear of a page's fonts. The browser has one listener for all of them: it looks through its whole
+ * list for each that comes or goes, and a long playlist has a text or more for each of its slides (alpha.31).
+ */
+const hearers = new WeakMap<EventTarget, Hearers>();
+
+function hearersOf(fonts: EventTarget): Hearers {
+  const known = hearers.get(fonts);
+  if (known) return known;
+  const all: Hearers['all'] = new Set();
+  const tell = (e: Event) => {
+    const faces = (e as Partial<FontFaceSetLoadEvent>).fontfaces;
+    // As with a listener each: one that comes meanwhile waits for the next arrival, one that goes hears no more, and
+    // one that fails keeps it from none of the others.
+    for (const one of [...all])
+      if (all.has(one))
+        try {
+          one(faces);
+        } catch (error) {
+          reportError(error);
+        }
+  };
+  const made = { all, tell };
+  hearers.set(fonts, made);
+  return made;
+}
+
 /** `fn` at each arrival `changes` takes, on this page's fonts (or `fonts`: a test's); returns its remover. */
 export function onFontArrival(
   changes: ArrivalFilter,
   fn: () => void,
   fonts: EventTarget = document.fonts,
 ): () => void {
-  const heard = (e: Event) => {
-    if (changes((e as Partial<FontFaceSetLoadEvent>).fontfaces)) fn();
+  const { all, tell } = hearersOf(fonts);
+  const heard = (faces: ArrivedFaces) => {
+    if (changes(faces)) fn();
   };
-  fonts.addEventListener('loadingdone', heard);
+  if (all.size === 0) fonts.addEventListener('loadingdone', tell);
+  all.add(heard);
   return () => {
-    fonts.removeEventListener('loadingdone', heard);
+    if (all.delete(heard) && all.size === 0) fonts.removeEventListener('loadingdone', tell);
   };
 }
 

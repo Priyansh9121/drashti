@@ -249,6 +249,8 @@ interface ElementBase {
   flipX?: boolean;
   flipY?: boolean;
   motion?: ElementMotion;
+  /** Of a PDF's page itself, not put on it: its picture, or one of its own objects (shared/page-picture.ts). */
+  ofPage?: 'picture' | 'object';
 }
 
 export interface TableCell {

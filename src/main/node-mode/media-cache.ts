@@ -477,7 +477,7 @@ export class MediaCache {
       this.cleanUp(known.bytes);
       if (!this.room(known.bytes))
         throw new NoRoom(
-          `Not enough room on this node’s disk to copy ${formatBytes(known.bytes)} and keep 2 GB free.`,
+          `Not enough room on this node’s drive to copy ${formatBytes(known.bytes)} and keep 2 GB free.`,
         );
     }
     let from = existsSync(part) ? statSync(part).size : 0;
@@ -515,7 +515,7 @@ export class MediaCache {
       this.cleanUp(rest);
       if (!this.room(rest))
         throw new NoRoom(
-          `Not enough room on this node’s disk to copy ${formatBytes(total)} and keep 2 GB free.`,
+          `Not enough room on this node’s drive to copy ${formatBytes(total)} and keep 2 GB free.`,
         );
       res = await this.deps.open(mediaId, from);
     }

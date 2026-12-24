@@ -1,6 +1,6 @@
 import { videoEditRecipeSchema, type VideoEditRecipe, type VideoEditFrame } from '../../shared/video-edit';
 import { VIDEO_FILL, videoColour, videoFrameSize, videoTone } from '../../shared/video-edit-picture';
-import { libraryInput } from '../media/ffmpeg-input';
+import { libraryInput, openedAt } from '../media/ffmpeg-input';
 import { hasAlpha, keyframeGapArgs, type MediaInfo } from './plan';
 
 export interface EditPlanInput {
@@ -146,8 +146,7 @@ export function editPlan(input: EditPlanInput): EditPlan {
       ...(alpha && /^vp[89]$/u.test(video.codec)
         ? ['-c:V:0', video.codec === 'vp8' ? 'libvpx' : 'libvpx-vp9']
         : []),
-      '-ss',
-      seconds(sourceStartMs),
+      ...openedAt(seconds(sourceStartMs)),
       '-i',
       input.file,
       '-filter_complex_threads',

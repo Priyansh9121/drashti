@@ -120,7 +120,7 @@ export function recordingWarning(p: {
     const minutes = Math.floor(((p.freeBytes - p.keepFree) / p.bytesPerHour) * 60);
     if (minutes < 60)
       said.push(
-        `That disk has room for about ${String(Math.max(0, minutes))} minutes of recording before Drashti stops it (it keeps 2 GB free). Free some space, or record onto another disk.`,
+        `That drive has room for about ${String(Math.max(0, minutes))} minutes of recording before Drashti stops it (it keeps 2 GB free). Free some space, or record onto another drive.`,
       );
   }
   return said.length > 0 ? said.join(' ') : null;

@@ -147,7 +147,7 @@ test('several elements resize and turn together, each change one Undo; copy and 
   await ed.mouse.click(p.x, p.y);
   await expect(status).toContainText('Rectangle selected');
   await ed.keyboard.press(`${mod}+C`);
-  await expect(editor.getByTestId('editor-note')).toContainText('Copied 1 element.');
+  await expect(editor.getByTestId('editor-said')).toHaveText('Copied. Paste puts it on any slide.');
   await ed.keyboard.press(`${mod}+Shift+V`);
   await expect.poll(async () => (await elementsOf(ed)).length).toBe(3);
   const inPlace = await elementsOf(ed);

@@ -8,6 +8,7 @@ import {
   type CombineJob,
   type CombineResult,
 } from '../../shared/video-copies';
+import { log } from '../log';
 import type { DetailsRow } from '../media/media-details';
 import {
   combinedName,
@@ -92,6 +93,10 @@ interface Entry {
 const WAITING_MOST = 5;
 /** A chosen video whose file Media now holds as other bytes (or elsewhere) than when it was chosen. */
 const CHANGED = 'One of the videos changed in Media. Choose them again, then Combine.';
+/** What these are called, by their place in the order: two files of one name are said once. */
+const named = (sources: readonly CombineSource[], places: readonly number[]) => [
+  ...new Set(places.map((at) => sources[at]?.name ?? '')),
+];
 /** One FFmpeg could not read (after its name): which video, and what to do. */
 const UNREADABLE =
   'could not be read all through: its file may be damaged. Play it in Media to check, import it again, or leave it out, then Combine again.';
@@ -244,7 +249,7 @@ export class CombineVideos {
         mediaIds: [...request.mediaIds],
         transition: request.transition,
         transitionMs: request.transitionMs,
-        short: known.short.map((at) => sources[at]?.name ?? ''),
+        short: named(sources, known.short),
         damaged: [],
         stops: [],
         state: 'waiting',
@@ -262,7 +267,16 @@ export class CombineVideos {
       if (at >= 0) this.entries.splice(at, 1);
     }
     this.entries.push(entry);
-    void this.run(entry, choice, known.lengthMs);
+    // Whatever breaks on its way ends that combine, in plain words and in the log: it never stands waiting for good.
+    void this.run(entry, choice, known.lengthMs).catch((error: unknown) => {
+      log.warn('Combine videos: one could not be made', error);
+      const { job } = entry;
+      if (entry.conversionId) this.deps.conversions.cancelFile(entry.conversionId);
+      if (job.state !== 'waiting' && job.state !== 'preparing') return;
+      job.state = 'failed';
+      job.note = null;
+      job.message = 'The videos could not be combined, and nothing was added to Media. Try Combine again.';
+    });
     // Only asked for as yet, and what it waits for, if anything; media.combineList() says how it goes from now on.
     return { ok: true, job: { ...this.told(entry), state: 'waiting' } };
   }
@@ -273,7 +287,6 @@ export class CombineVideos {
     const info: MediaInfo = { durationMs: null, video: null, audio: null };
     const folder = join(this.deps.workDir, job.id);
     const video = new PiecedVideo(folder, choice);
-    const named = (places: readonly number[]) => places.map((at) => sources[at]?.name ?? '');
     const made: {
       info: MediaInfo | null;
       importId: string | null;
@@ -325,7 +338,7 @@ export class CombineVideos {
             })),
           );
           options.lengthMs = Math.max(knownMs, plan.lengthMs);
-          job.stops = named(plan.stops);
+          job.stops = named(sources, plan.stops);
           entry.work = null;
         } catch (error) {
           return error instanceof Error
@@ -345,12 +358,15 @@ export class CombineVideos {
         },
         made: async (pieces) => {
           await video.made(pieces as readonly CombinePiece[]);
-          job.damaged = named([...video.done.damaged].sort((a, b) => a - b));
+          job.damaged = named(
+            sources,
+            [...video.done.damaged].sort((a, b) => a - b),
+          );
         },
         failed: (from) =>
           from.length === 0
             ? 'The combined video did not come out right, so it was not kept. Combine again, or combine fewer videos at once.'
-            : `${from.map((at) => `“${sources[at]?.name ?? ''}”`).join(' or ')} ${UNREADABLE}`,
+            : `“${named(sources, from).join('” or “')}” ${UNREADABLE}`,
       },
       args: (temporary) => video.join(temporary),
       stdout: video.stdout,
@@ -450,7 +466,7 @@ export class CombineVideos {
     if (!listed) {
       job.state = 'failed';
       job.message =
-        'The combined video could not be added to Media. Check free disk space, then Combine again.';
+        'The combined video could not be added to Media. Check the drive’s free space, then Combine again.';
       return;
     }
     // Also save a copy to a file: Media's new copy copied there, never encoded again.

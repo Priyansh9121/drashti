@@ -3,8 +3,10 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { PLAIN_VIDEO_EDIT, type VideoEditSnapshot } from '../../shared/video-edit';
+import { log } from '../log';
 import type { FitResult } from './convert-service';
 import { EditService, type EditCopyOptions, type EditServiceDeps } from './edit-service';
+import { toldOf } from './video-copy-fixtures';
 
 let directory = '';
 let service: EditService | null = null;
@@ -113,7 +115,7 @@ describe('persisted edited copies share the idle worker', () => {
       video: { codec: 'h264', pixFmt: 'yuv420p', width: 64, height: 48, still: false },
       audio: null,
     };
-    expect(copy.inspect(info)).toBeUndefined();
+    expect(copy.inspect(info, toldOf(''))).toBeUndefined();
     expect(copy.lengthMs).toBe(2000);
     expect(copy.args('part')).toContain('libx264');
     expect(copy.validate({ ...info, durationMs: 2000 })).toBeUndefined();
@@ -123,6 +125,27 @@ describe('persisted edited copies share the idle worker', () => {
     t.resolve({ ok: true, copy: null });
     await vi.waitFor(() => expect(t.repo.complete).toHaveBeenCalledWith('source', 1, 'immutable'));
     expect(readFileSync(t.source, 'utf8')).toBe('generated-placeholder');
+  });
+  it('ends one that breaks on its way in plain words and in the log, and lets the next one go (alpha.31)', async () => {
+    const t = setup();
+    const warn = vi.spyOn(log, 'warn').mockReturnValue(undefined);
+    const broke = new Error('Placeholder: it broke');
+    t.saveCopy.mockImplementationOnce(() => {
+      throw broke;
+    });
+    service?.wake();
+    await vi.waitFor(() => {
+      expect(t.repo.failed).toHaveBeenCalledWith(
+        'source',
+        1,
+        'The edited video could not be prepared. Check its file and free space, then Save again.',
+      );
+    });
+    expect(warn).toHaveBeenCalledWith('An edited video could not be prepared', broke);
+    warn.mockRestore();
+    t.setRevision(2);
+    service?.wake();
+    expect(t.queued()).toBeDefined();
   });
   it('cancels an older queued revision and refuses its late result', async () => {
     const t = setup();

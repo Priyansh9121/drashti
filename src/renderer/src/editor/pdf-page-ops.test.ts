@@ -3,8 +3,10 @@ import type { MediaElement, ShapeElement } from '../../../shared/model';
 import type { EditDoc, EditSlide } from '../../../shared/slide-edit';
 import { editingCanvas } from '../../../shared/document-page';
 import { commit, undo, useEditor } from './editor-store';
-import { findSlide, newSlide } from './ops';
-import { deletePdfPage, turnPdfPageRight } from './pdf-page-ops';
+import { setChosenSlides } from './chosen-slides';
+import { findSlide, newSlide, removeSlides } from './ops';
+import { turnPdfPageRight } from './pdf-page-ops';
+import { actOnSlides } from './slide-actions';
 
 const picture: MediaElement = {
   id: 'picture',
@@ -132,31 +134,36 @@ describe('native PDF page actions', () => {
     expect(requiredPage(before, 'first').documentPage?.edited).toBeUndefined();
   });
 
-  it('deletes only the selected page and chooses the following page across groups without renumbering sources', () => {
+  it('turns the pages chosen together as one Undo, in one line of words', () => {
+    const before = useEditor.getState().doc;
+    if (!before) throw new Error('Generated document missing.');
+    setChosenSlides(['first', 'third']);
+    actOnSlides((doc, ids) => ({ doc: ids.reduce(turnPdfPageRight, doc), said: 'Turned.' }));
+    const after = useEditor.getState().doc;
+    if (!after) throw new Error('Turned document missing.');
+    const sizes = ['first', 'second', 'third'].map((id) => requiredPage(after, id).pageSize?.width);
+    expect(sizes).toEqual([320, 480, 320]);
+    expect(useEditor.getState().said?.words).toBe('Turned.');
+    undo();
+    expect(useEditor.getState().doc).toBe(before);
+  });
+
+  it('a page taken out leaves the others the pages of the PDF they were', () => {
     const before = fixture();
-    const result = deletePdfPage(before, 'second');
-    expect(result?.show).toBe('third');
-    expect(
-      result?.doc.groups.map((group) => group.slides.map((slide) => [slide.id, slide.documentPage?.page])),
-    ).toEqual([[['first', 0]], [['third', 2]]]);
+    const after = removeSlides(before, ['second']);
+    expect(after.groups.flatMap((g) => g.slides.map((s) => [s.id, s.documentPage?.page]))).toEqual([
+      ['first', 0],
+      ['third', 2],
+    ]);
     expect(requiredPage(before, 'second').documentPage?.page).toBe(1);
   });
 
-  it('keeps a final page and ignores unknown, non-PDF or master page actions', () => {
+  it('turns no unknown, non-PDF or master page', () => {
     const doc = fixture();
-    const only = requiredPage(doc, 'first');
-    const single = {
-      ...doc,
-      groups: [{ ...doc.groups[0], id: 'only', name: '', color: null, slides: [only] }],
-    };
-    expect(deletePdfPage(single, 'first')).toBeNull();
-    expect(deletePdfPage(doc, 'missing')).toBeNull();
     expect(turnPdfPageRight(doc, 'missing')).toBe(doc);
-    delete only.documentPage;
+    delete requiredPage(doc, 'first').documentPage;
     expect(turnPdfPageRight(doc, 'first')).toBe(doc);
-    expect(deletePdfPage(doc, 'first')).toBeNull();
     doc.master = { ...page('master', 3) };
     expect(turnPdfPageRight(doc, 'master')).toBe(doc);
-    expect(deletePdfPage(doc, 'master')).toBeNull();
   });
 });

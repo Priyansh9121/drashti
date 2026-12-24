@@ -160,8 +160,7 @@ export function useFocusTrap(
     if (stack.push(trap)) focusFirst();
     const onKey = (e: KeyboardEvent) => {
       if (stack.innermost() !== trap) return;
-      // An input method's own Escape puts away its list of words, and closes nothing.
-      if (e.key === 'Escape' && escape.current && !e.isComposing) {
+      if (e.key === 'Escape' && escape.current) {
         e.preventDefault();
         e.stopPropagation();
         escape.current();
@@ -409,6 +408,7 @@ export function Dialog({
           </header>
           <div
             className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4', bodyClassName)}
+            data-dialog-body=""
             {...(bodyFocusable
               ? {
                   tabIndex: 0,

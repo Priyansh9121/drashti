@@ -286,6 +286,9 @@ function ship(ctx: Ctx, f: ShowFrame, s: Site, power: number): void {
   }
 }
 
+/** Where its time stands. */
+export const rocketTime = (f: ShowFrame): Box => place(f).time;
+
 export const rocket: DrawShow = (ctx, f) => {
   const { w, h, t, left, past } = f;
   const { site: s, time, horizon, large, back } = place(f);
@@ -346,14 +349,13 @@ export const rocket: DrawShow = (ctx, f) => {
     hot: '#fffaf0',
     poured: 0.14,
   };
-  const middle = time.y + time.h / 2;
   castTime(
     ctx,
     f,
     { ...cast, sides: f.warn === null ? cast.sides : [tone(metal[4], 0.1), tone(metal[4], -0.5)] },
     0.1 + 0.6 * settle(power),
     {
-      usual: [time, middle - time.h * 0.4, middle + time.h * 0.4],
+      usual: time,
       large: [time, ...large],
       back,
     },
