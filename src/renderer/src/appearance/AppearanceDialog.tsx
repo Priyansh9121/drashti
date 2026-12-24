@@ -23,6 +23,7 @@ import { Toggle } from '../ui/Toggle';
 import { TrashButton } from '../ui/TrashButton';
 import { CardPreview, DepthPreview } from './DepthPreview';
 import { ArrangementChoice } from './ArrangementChoice';
+import { DayChoice } from '../ui/switches/DaySwitch';
 import { MotionPreview } from './MotionPreview';
 import {
   chooseAppearance,
@@ -344,6 +345,7 @@ export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
         <p role="status" className="sr-only">
           {pending && 'Applying colours…'}
         </p>
+        <DayChoice />
         <ArrangementChoice arrangement={arrangement} onChoose={chooseArrangement} />
         {/* The short settings first (AP2): they sat under all the cards. */}
         <MotionChoice motion={view?.motion ?? 'calm'} />

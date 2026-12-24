@@ -567,7 +567,7 @@ test('the lock window, Request Access and I Have a Token, at its least, at CI’
       await sweep(app, lock, 'lock.html', page, 'the lock window, Request Access', sizes);
     });
     await each(lock, 'the lock window, I Have a Token', async () => {
-      await lock.getByTestId('access-tab-token').click();
+      await lock.getByTestId('access-have-token').click();
       await lock.getByTestId('access-gmail').fill(LONG_GMAIL);
       await sweep(app, lock, 'lock.html', page, 'the lock window, I Have a Token', sizes);
     });

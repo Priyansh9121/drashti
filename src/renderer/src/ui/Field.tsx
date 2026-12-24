@@ -68,7 +68,7 @@ export function Field({
 }
 
 /** The id, description and error state a control gets from its Field. */
-function useField(own: { id?: string | undefined; 'aria-describedby'?: string | undefined }) {
+export function useField(own: { id?: string | undefined; 'aria-describedby'?: string | undefined }) {
   const field = useContext(FieldContext);
   return {
     id: own.id ?? field?.id,

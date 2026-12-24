@@ -1317,7 +1317,7 @@ test('Seven shows one after another: two minutes after the last, the hall has ba
 });
 
 test('Over a playing video the hall’s frames stay as smooth with the dearest two as with letters', async () => {
-  test.setTimeout(600_000);
+  test.setTimeout(1_200_000);
   const dir = mkdtempSync(join(tmpdir(), 'drashti-a31-shows-'));
   const video = await makeTestVideo(hall, join(dir, 'Placeholder background.mp4'), {
     seconds: 12,
@@ -1352,6 +1352,9 @@ test('Over a playing video the hall’s frames stay as smooth with the dearest t
       late: string[];
     }
   > = {};
+  // And those asked for by name.
+  const asked = process.env['A31_SHOWS'] === undefined ? [] : SHOWS;
+  const dearest = [...new Set<TimerShow>(['lotus', 'volcano', ...asked])];
   const slow = Number(process.env['A31_SLOW'] ?? 1);
   const rounds = Number(process.env['A31_ROUNDS'] ?? 1);
   await hall.evaluate(() => {
@@ -1365,7 +1368,7 @@ test('Over a playing video the hall’s frames stay as smooth with the dearest t
     Array.from({ length: rounds }, (_, i) => [rate, i] as const),
   )) {
     await cdp.send('Emulation.setCPUThrottlingRate', { rate });
-    for (const digits of ['letters', 'lotus', 'volcano'] as const) {
+    for (const digits of ['letters', ...dearest] as const) {
       await run({ type: 'hideAudienceTimer' });
       await expect(hall.locator('[data-layer="timer"]')).toHaveCount(0);
       await dress({ digits, label: 'Placeholder begins in' }, 12_000);
@@ -1413,6 +1416,6 @@ test('Over a playing video the hall’s frames stay as smooth with the dearest t
   }
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   const p95 = (digits: string) => results[`${digits} x1`]?.p95 ?? Infinity;
-  for (const digits of ['lotus', 'volcano'])
+  for (const digits of dearest)
     expect(p95(digits), JSON.stringify(results)).toBeLessThan(Math.max(50, p95('letters') + 9));
 });

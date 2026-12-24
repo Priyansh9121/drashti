@@ -1,6 +1,7 @@
+import './on-air.css';
 import { useStream } from './stream-store';
 import { cx } from '../ui/cx';
-import { VolumeX } from '../ui/icons';
+import { Radio, VolumeX } from '../ui/icons';
 
 /*
  * ON AIR and REC: the stream is public now, and it is being recorded. Kept
@@ -32,6 +33,7 @@ export function OnAirBadges({ size = 'md', className }: { size?: 'md' | 'lg'; cl
             text,
           )}
         >
+          <Radio aria-hidden="true" data-on-air-sign="" className={size === 'lg' ? 'h-4 w-4' : 'h-3 w-3'} />
           {live === 'reconnecting'
             ? 'On air · reconnecting'
             : live === 'ending'

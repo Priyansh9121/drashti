@@ -38,6 +38,7 @@ import { useExtras } from '../library/extras-store';
 import { MenuButton } from '../ui/Menu';
 import { rowClass } from '../ui/ListRow';
 import { RowDelete } from '../ui/RowDelete';
+import { LineFigure } from '../ui/LineFigure';
 import { EmptyState, Loading } from '../ui/States';
 import { TabPanel, Tabs } from '../ui/Tabs';
 import { useListMotion } from '../ui/structure-motion';
@@ -457,7 +458,7 @@ export function PresentationList({ platform }: { platform: string }) {
           // Three beats (welcome audit E3): what lives here, and Import… Files…'s own handler as its button. Named
           // apart from Import… above it, so the sheet never has two buttons of one name.
           <EmptyState
-            icon={Import}
+            figure={<LineFigure name="slides" />}
             title="The library is empty"
             compact
             lamp
