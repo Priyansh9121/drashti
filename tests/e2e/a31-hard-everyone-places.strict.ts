@@ -133,6 +133,9 @@ const zoomTo = (page: Page, factor: number) =>
     { url: page.url(), factor },
   );
 
+/** In a contrast theme these too were looked at enlarged: whole and plain, the row above only shares an edge with it. */
+const IN_CONTRAST: Record<string, number> = { 'playlist-node': 0.7 };
+
 /** The keyboard's ring on each kind of control these eyes have not met yet. */
 const ringsRead: string[] = [];
 async function rings(
@@ -144,13 +147,13 @@ async function rings(
 ): Promise<string[]> {
   const kinds = (await kindsOn(page, root)).filter((k) => !k.off && !met.has(k.kind));
   if (kinds.length === 0) return [];
-  // None was looked at in a contrast theme yet: there each has the whole measure.
   const contrast = await page.evaluate(() => matchMedia('(forced-colors: active)').matches);
   const read = await ringsAtOnce(page, cdp, kinds, rest);
   for (const k of kinds) met.add(k.kind);
   const out: string[] = [];
   for (let ring of read) {
-    const enough = contrast ? 0.9 : ringLeast(ring.name.split(' ')[0] ?? '');
+    const testid = ring.name.split(' ')[0] ?? '';
+    const enough = contrast ? (IN_CONTRAST[testid] ?? 0.9) : ringLeast(testid);
     // It had the keyboard already, or stands half out of its list's sight: the keyboard itself is put on it, and shown.
     if (ring.share < enough) ring = { ...ring, ...(await ringSeen(page, await thingOf(page, ring.n))) };
     const line = `${ring.share.toFixed(2)} at ${ring.best.toFixed(1)}  ${ring.name}`;

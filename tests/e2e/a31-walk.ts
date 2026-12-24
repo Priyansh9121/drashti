@@ -22,13 +22,15 @@ import {
   operatorReady,
   type PageGlobals,
   setUpScreen,
+  showExtras,
   slideEditorWindow,
   slidesOf,
   windowShowing,
 } from './helpers';
 import { generatedPdf, PDF_PAGES } from './pdf-tools-fixtures';
+import { practicePlaylist } from './pip-window';
 import { KIRTAN, PLAYLIST } from './placeholder-show';
-import { makeTestTone } from './test-media';
+import { makeTestTone, makeTestVideo } from './test-media';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -81,8 +83,19 @@ async function gather(win: Page): Promise<void> {
     if (!chosen?.ok) throw new Error(chosen?.message ?? 'no Sabha flow');
     const template = (await d.playlists.templates()).find((t) => t.name === 'Placeholder Sunday');
     const slot = { label: 'Placeholder slot', category: 'Kirtan' };
-    const added = await d.playlists.addSlot(template?.id ?? '', null, slot);
+    // First: a list's first rows are asked for their menu.
+    const added = await d.playlists.addSlot(template?.id ?? '', 0, slot);
     if (!added.ok) throw new Error(added.message);
+    const made = await d.playlists.newFromTemplate(template?.id ?? '', 'Placeholder next Sunday', null);
+    if (!made.ok) throw new Error(made.message);
+    // One picture is changed in the picture's own window, several in the wallpaper's.
+    const pictures = (await d.library.listMedia()).filter((m) => m.kind === 'image').map((m) => m.id);
+    const own = (await d.wallpapers.view()).wallpapers.find((w) => w.name === 'Placeholder wallpaper');
+    const wall = await d.wallpapers.add(pictures.slice(0, 2), own?.id ?? '');
+    if (!wall.ok) throw new Error(wall.message);
+    const camera = { name: 'Placeholder camera', device: 'fake_device_0', fit: 'fit' } as const;
+    const input = await d.videoInputs.add(camera);
+    if (!input.ok) throw new Error(input.message);
   }, kept('placeholder-flow.pdf'));
   const { port } = await networkOn(win);
   await pairToken(win, port, 'stage', 'Placeholder tablet');
@@ -167,7 +180,10 @@ const NOT_UNASKED =
   /broadcast|start (stream|record)|^record|^start$|start again|transfer|back ?up now|^restore|website|e-?mail|delete|remove|throw away|clear all|empty the|simple mode$|pro mode$|^simple|^pro$|get wi-?fi|open logs|show in f|reveal|turn (on|off) phones|turn on\b|copy|dismiss|^minimi|^maximi/iu;
 /** What opens something, or asks before it does anything, and has nothing on it that says so. */
 const OPENS =
-  /^(open-|today-calendar$|screens-summary$|bar-lower-thirds$|lower-third-studio$|switch-audience$|add-table$|crop-picture$|apply-look$|appearance-delete$|chat-(clear|delete|remove-all|remove-person|people-toggle)$|flow-remove$|music-track-delete$|remove-device$|access-(add-open|approve|regrant|revoke|note|length|mode)$)/u;
+  /^(open-|today-calendar$|screens-summary$|bar-lower-thirds$|lower-third-studio$|switch-audience$|add-table$|crop-picture$|adjust-picture-open$|apply-look$|appearance-delete$|chat-(clear|delete|remove-all|remove-person|people-toggle)$|flow-remove$|music-track-delete$|remove-device$|access-(add-open|approve|regrant|revoke|note|length|mode)$)/u;
+/** And these by their words: no test id is their own. */
+const OPENS_TOO =
+  /^(Screens|New message|New timer|Edit|Slot: Placeholder slot.*|Delete “Placeholder camera”)$/u;
 /** In a dialog or a window of its own, "Remove Placeholder calendar" asks too; the question's own "Remove" names nothing. */
 const ASKS = /^(remove|delete) \S/iu;
 /** The windows the hall and the stream see, and those no one sees: nobody works in them. */
@@ -351,6 +367,7 @@ export class Walk {
     if (NEVER.test(t.name) || NEVER.test(t.testid.replace(/-/gu, ' '))) return false;
     if (t.name.endsWith('…') || t.popup !== '' || /^(tab|summary)$/u.test(t.role) || OPENS.test(t.testid))
       return true;
+    if (OPENS_TOO.test(t.name)) return true;
     if (own && ASKS.test(t.name)) return true;
     return (
       this.how.everything === true &&
@@ -380,9 +397,12 @@ export class Walk {
         if (!back) return;
         root = back.root;
       }
-      const next = (await everyThing(page, root)).find(
+      const left = (await everyThing(page, root)).filter(
         (t) => this.presses(t, place.modal || page !== this.win) && !this.pressed.has(`${its}|${kindOf(t)}`),
       );
+      // A tab last, and after them what takes the tabs away: what stands on this one is pressed before it goes.
+      const last = (t: Thing) => (t.testid === 'design-master' ? 2 : t.role === 'tab' ? 1 : 0);
+      const next = [...left].sort((a, b) => last(a) - last(b))[0];
       if (!next) return;
       this.pressed.add(`${its}|${kindOf(next)}`);
       if (!(await focusOn(page, next.id))) continue;
@@ -390,8 +410,16 @@ export class Walk {
       const way = `${trail} > ${next.testid || next.name}`;
       const inner = await this.opens(page, way, next.name.endsWith('…') || next.popup ? 1500 : 350, press);
       if (inner) {
-        const reopen = async () =>
-          (await focusOn(page, next.id)) ? this.opens(page, way, 1500, press) : null;
+        // A menu's own menu takes the first one with it as it closes.
+        const reopen = async () => {
+          if (!(await this.stands(page, root))) {
+            const back = await again?.();
+            if (!back) return null;
+            root = back.root;
+          }
+          const same = (await everyThing(page, root)).find((t) => kindOf(t) === kindOf(next));
+          return same && (await focusOn(page, same.id)) ? this.opens(page, way, 1500, press) : null;
+        };
         await this.go(inner, depth - 1, reopen);
         await this.leave(inner, next, page, root);
       } else if (await this.stands(page, root)) {
@@ -604,6 +632,8 @@ async function roomsOf(app: ElectronApplication, win: Page): Promise<Room[]> {
   // One cover at a time: what goes on takes the other off (one-at-a-time.ts).
   const cover = (which: 'setBlackout' | 'setWallpaper', on: boolean) => dispatch(win, { type: which, on });
   const nothing = () => Promise.resolve();
+  const noExtras = () =>
+    win.evaluate(() => (globalThis as PageGlobals).drashti.library.setExtras(false).then(() => undefined));
   const room = (
     name: string,
     root: string,
@@ -627,15 +657,23 @@ async function roomsOf(app: ElectronApplication, win: Page): Promise<Room[]> {
     };
   };
   /** The slide editor on a file brought in for it; closed with its window, nothing kept. */
-  const editor = (kind: string, file: (name: string) => string | Promise<string>): Room =>
+  const editor = (
+    kind: string,
+    file: (name: string) => string | Promise<string>,
+    first?: (id: string) => Promise<unknown>,
+    then?: (ed: Page) => Promise<unknown>,
+  ): Room =>
     window(`slide editor, ${kind}`, async () => {
       const [id = ''] = await importAndGetIds(win, [await file(`Placeholder ${kind}`)]);
+      await first?.(id);
       const opened = await win.evaluate(
         (id) => (globalThis as PageGlobals).drashti.slideEditor.open(id, null),
         id,
       );
       if (!opened.ok) throw new Error(opened.message);
-      return (await slideEditorWindow(app)).ed;
+      const { ed } = await slideEditorWindow(app);
+      await then?.(ed);
+      return ed;
     });
   const rail = await win
     .locator('[data-testid^="tool-rail-"][aria-expanded]')
@@ -681,11 +719,89 @@ async function roomsOf(app: ElectronApplication, win: Page): Promise<Room[]> {
       'template',
       '#root',
       async () => {
+        await showExtras(win);
         await press('playlist-view-tab-templates');
         await win.getByTestId('template-node').filter({ hasText: 'Placeholder Sunday' }).click();
       },
       async () => {
         await press('playlist-view-tab-playlists');
+        await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
+        await noExtras();
+      },
+    ),
+    room(
+      'Pro, from a template',
+      '#root',
+      async () => {
+        await showExtras(win);
+        await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder next Sunday' }).click();
+      },
+      async () => {
+        // The walk's last tab may have been Templates.
+        await press('playlist-view-tab-playlists');
+        await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
+        await noExtras();
+      },
+    ),
+    room(
+      'library, books',
+      '[data-testid="library-sheet"]',
+      async () => {
+        await showExtras(win);
+        await openLibrary(win);
+        await press('library-tab-shastra');
+      },
+      () => closeLibrary(win).then(noExtras),
+    ),
+    room(
+      'library, several chosen',
+      '[data-testid="library-sheet"]',
+      async () => {
+        const film = kept('Placeholder other film.webm');
+        await importAndGetIds(win, [
+          await makeTestVideo(win, film, { seconds: 2, width: 320, height: 180, hue: 30 }),
+        ]);
+        await openLibrary(win);
+        await press('library-tab-media');
+        const films = win.getByTestId('media-item').filter({ hasText: /\.webm/u });
+        await films.first().click();
+        await films.nth(1).click({ modifiers: ['ControlOrMeta'] });
+      },
+      () => closeLibrary(win),
+    ),
+    room(
+      'Pro, a film live',
+      '#root',
+      async () => {
+        // Long enough to be up all the while.
+        const film = kept('Placeholder long film.webm');
+        const long = { seconds: 600, width: 64, height: 36, hue: 90 };
+        const [mediaId = ''] = await importAndGetIds(win, [await makeTestVideo(win, film, long)]);
+        await win.evaluate(
+          async ([mediaId, name]) => {
+            const { playlists } = (globalThis as PageGlobals).drashti;
+            const id = (await playlists.tree()).find((p) => p.name === name)?.id ?? '';
+            const added = await playlists.addItems(id, 0, [{ kind: 'media', mediaId }]);
+            if (!added.ok) throw new Error(added.message);
+          },
+          [mediaId, PLAYLIST] as const,
+        );
+        await win.getByTestId('playlist-item').filter({ hasText: 'long film.webm' }).first().click();
+      },
+      () => slidesOf(win, KIRTAN).nth(1).click(),
+    ),
+    room(
+      'practising',
+      '#root',
+      async () => {
+        const name = await practicePlaylist(win);
+        await win.getByTestId('playlist-node').filter({ hasText: name }).click();
+        await win.getByTestId('open-playlist').getByRole('button', { name: 'Playlist actions' }).click();
+        await win.getByRole('menuitem', { name: 'Practise this playlist' }).click();
+        await win.getByTestId('practice-banner').waitFor();
+      },
+      async () => {
+        await win.getByTestId('practice-banner').getByRole('button', { name: 'Stop practising' }).click();
         await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
       },
     ),
@@ -705,6 +821,32 @@ async function roomsOf(app: ElectronApplication, win: Page): Promise<Room[]> {
       writeFileSync(kept(`${name}.pdf`), generatedPdf(PDF_PAGES));
       return kept(`${name}.pdf`);
     }),
+    // A picture on a slide, and chosen: it is cropped, or linked to the page it once was.
+    editor(
+      'a picture',
+      (name) => {
+        writeFileSync(kept(`${name}.txt`), '[Verse]\nPlaceholder words\n');
+        return kept(`${name}.txt`);
+      },
+      (id) =>
+        win.evaluate(async (id) => {
+          const d = (globalThis as PageGlobals).drashti;
+          const read = await d.library.slidesForEdit(id);
+          if (!read.ok) throw new Error(read.message);
+          const mediaId = (await d.library.listMedia()).find((m) => m.kind === 'image')?.id ?? '';
+          const frame = { x: 480, y: 270, width: 960, height: 540 };
+          read.doc.groups[0]?.slides[0]?.elements.push({
+            id: 'placeholder-picture',
+            kind: 'image',
+            mediaId,
+            fit: 'fit',
+            frame,
+          });
+          const saved = await d.library.saveSlides(id, read.doc, read.stamp);
+          if (!saved.ok) throw new Error(saved.message);
+        }, id),
+      (ed) => ed.getByTestId('editor-canvas').click(),
+    ),
     editor('PowerPoint', () => join(__dirname, '../fixtures/decks/placeholder-keynote-copy.pptx')),
     room(
       'Simple',

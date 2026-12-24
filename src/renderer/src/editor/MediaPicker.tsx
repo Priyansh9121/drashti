@@ -205,7 +205,10 @@ export function MediaPicker({
         </p>
       )}
       {onChooseInput && !sounds && inputs.length > 0 && (
-        <section aria-label="Video inputs on this computer" className="max-h-48 shrink-0 overflow-y-auto">
+        <section
+          aria-label="Video inputs on this computer"
+          className="ring-room31 max-h-48 shrink-0 overflow-y-auto"
+        >
           <h3 className="pb-1 text-xs font-bold text-muted">Video inputs on this computer</h3>
           <ul
             className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3"
@@ -235,7 +238,7 @@ export function MediaPicker({
           ))
         ) : (
           <ul
-            className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3 overflow-y-auto"
+            className="ring-room31 grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3 overflow-y-auto"
             aria-label={sounds ? 'Sounds' : 'Pictures and videos'}
           >
             {shown.map((m) => (

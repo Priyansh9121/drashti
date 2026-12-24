@@ -563,7 +563,10 @@ export function StageLayoutEditor({ platform = '' }: { platform?: string }) {
         </>
       }
     >
-      <nav aria-label="Stage layouts" className="flex w-56 shrink-0 flex-col gap-2 overflow-y-auto">
+      <nav
+        aria-label="Stage layouts"
+        className="ring-room31 flex w-56 shrink-0 flex-col gap-2 overflow-y-auto"
+      >
         <ul className="space-y-1" data-testid="stage-layout-list">
           {[{ id: STANDARD, name: 'Standard (built in)' }, ...(s.layouts ?? [])].map((l) => {
             const on = (s.shownId || '') === l.id;
