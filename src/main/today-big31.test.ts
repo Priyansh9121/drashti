@@ -7,6 +7,7 @@ import {
   metalWords31,
 } from '../shared/appearance/approved-look30';
 import { contrastRatio, over } from '../shared/contrast';
+import { COLOUR_COUNT } from '../shared/appearance/colour-count.fixture';
 
 /*
  * Today's greeting, the largest words in the window, drawn in the colour's own metal (alpha.31, the owner's nineteen
@@ -22,8 +23,8 @@ const paints = (metal: string) =>
   });
 
 describe('Today’s greeting in the colour’s own metal', () => {
-  it('reads 7:1 at its weakest place in all 55 colours, where the colour’s own light is strongest too', () => {
-    expect(APPROVED_COLOURS_30).toHaveLength(55);
+  it('reads 7:1 at its weakest place in every colour, where the colour’s own light is strongest too', () => {
+    expect(APPROVED_COLOURS_30).toHaveLength(COLOUR_COUNT);
     for (const { id, t } of APPROVED_COLOURS_30) {
       const metal = metalWords31(t);
       expect(approvedConsoleVars30(t)['--console-big'], id).toBe(metal);

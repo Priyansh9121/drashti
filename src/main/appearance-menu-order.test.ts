@@ -5,10 +5,12 @@ import type { MenuItemConstructorOptions } from 'electron';
 import { describe, expect, it, vi } from 'vitest';
 import { APPROVED_ARRANGEMENT_IDS } from '../shared/appearance/arrangement-registration';
 import { familyOf, FOLLOW, OWN_FAMILY } from '../shared/appearance/appearances';
+import { SWITCH_STOPS } from '../shared/appearance/switch-stops';
 import { inWindowOrder } from '../shared/appearance/window-order';
 import { APPEARANCE_FILE } from './appearance/appearance-file';
 import { type AppearanceService, createConsoleAppearanceService } from './appearance/appearance-service';
 import { appearanceChoices, installMenu, type MenuActions } from './menu';
+import { COLOUR_GROUPS } from '../shared/appearance/colour-count.fixture';
 
 /*
  * View › Appearance as Main builds it (alpha.29, sc-specs2's finding: the menu listed the colour sets in the
@@ -132,7 +134,42 @@ describe('View › Appearance lists the colour sets in the Appearance window’s
     (arrangement) => {
       const service = createConsoleAppearanceService({ userData: userData(arrangement), say: nothing });
       const headings = checkMenu(service);
-      expect(headings).toEqual(['Ultra Pro Max', 'Extreme master', 'Master', 'Shiny', 'Simple', OWN_FAMILY]);
+      expect(headings).toEqual([...COLOUR_GROUPS, OWN_FAMILY]);
     },
   );
+});
+
+describe('View › Appearance › Time of Day, the sun switch for the keyboard (the owner, 25 Dec 2026)', () => {
+  /** Its four items, with this colour chosen, and what choosing one asks for. */
+  function timeOfDay(chosen: string, choose: (id: string) => void = nothing) {
+    const service = createConsoleAppearanceService({
+      userData: userData(APPROVED_ARRANGEMENT_IDS[0] ?? ''),
+      say: nothing,
+    });
+    const all = actions(appearanceChoices(service.list()));
+    installMenu({ ...all, appearance: { ...all.appearance, chosen, choose } });
+    const [first] = appearanceMenu();
+    expect(first).toMatchObject({ id: 'time-of-day', label: 'Time of Day' });
+    if (!Array.isArray(first?.submenu)) throw new Error('Time of Day has no items.');
+    return first.submenu;
+  }
+
+  it('is first, with the day in its order, and ticks the one shown, or none in another colour', () => {
+    const ticked = (chosen: string) => timeOfDay(chosen).map(({ label, checked }) => [label, checked]);
+    expect(ticked('s92')).toEqual([
+      ['Sunrise', false],
+      ['Day', false],
+      ['Dusk', true],
+      ['Night', false],
+    ]);
+    expect(ticked('s76').some(([, checked]) => checked)).toBe(false);
+    expect(ticked(FOLLOW).some(([, checked]) => checked)).toBe(false);
+  });
+
+  it('chooses the colour of its stop', () => {
+    const chosen: string[] = [];
+    for (const item of timeOfDay('s76', (id) => chosen.push(id)))
+      item.click?.({} as never, undefined, {} as never);
+    expect(chosen).toEqual([...SWITCH_STOPS]);
+  });
 });

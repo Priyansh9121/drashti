@@ -222,8 +222,8 @@ async function proveStrip(win: Page, host: Locator, name: string, nativeGutter: 
     }),
   );
   // alpha.31's lists have no boxes (look31.css 6): LIVE is lifted, with a red bar down its whole start edge; NEXT has
-  // a bar in Next's own colour there. The bar says which, where a ring and an inset did until alpha.30. In a dark
-  // colour LIVE's plate is its lighter panel (calm31.css 6 and 7).
+  // a bar in Next's own colour there. The bar says which, where a ring and an inset did until alpha.30. In a
+  // colour of glass LIVE's plate is that of what is chosen (glass-material.css), lighter than any panel round it.
   const bar = { border: '2px', shadow: 'none', at: ['4px 100%', '0% 0%', 'no-repeat', 'border-box'] };
   const drawn = (paint: string) =>
     win.evaluate((image) => {
@@ -240,7 +240,7 @@ async function proveStrip(win: Page, host: Locator, name: string, nativeGutter: 
   expect(frames[0], 'LIVE: its red bar, on the lifted card').toEqual({
     ...bar,
     bar: red,
-    fill: await filledAs(win, 'var(--console-s2)'),
+    fill: await filledAs(win, 'var(--console-selected)'),
   });
   expect(frames[1], "NEXT: its bar in Next's colour").toMatchObject({ ...bar, bar: gold });
   await win.screenshot({ path: test.info().outputPath(`${name}-current-next.png`) });

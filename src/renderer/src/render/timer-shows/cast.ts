@@ -10,8 +10,10 @@ import {
   mix,
   picture,
   put,
+  rises,
   settle,
   smooth,
+  underLabel,
   unit,
 } from './kit';
 import { rough, shadeInto } from './matter';
@@ -36,6 +38,11 @@ export interface Casting {
   hot: string;
   /** How much the surface runs, like metal just poured: 0 is flat. */
   poured: number;
+  /**
+   * So much of the light from below cast in it for good (0 to 1): then one picture is kept of each character, not three,
+   * a third of the memory; it cannot be turned up and down, and white hot is the character itself, laid on as light.
+   */
+  lit?: number;
 }
 
 /** Round the pictures, a share of the character's height, so its soft dark has room. */
@@ -132,7 +139,9 @@ export function castOf(f: ShowFrame, ch: string, cell: Cell, c: Casting, most: 1
   const size = Math.round(cell.h);
   const room = Math.round(ROOM * size);
   const [w, h] = [Math.round(cell.w) + 2 * room, size + 2 * room];
-  const name = ['cast', most, f.font, ch, size, c.metal.join(), c.sides.join(), c.edge, c.round].join('|');
+  const name = ['cast', most, f.font, ch, size, c.metal.join(), c.sides.join(), c.edge, c.round, c.lit].join(
+    '|',
+  );
   return picture(name, most * w, h, (ctx) => {
     const middle = { x: room, y: room, w: w - 2 * room, h: size };
     const written = (ink: string, on: CanvasRenderingContext2D, down = 0): void => {
@@ -141,20 +150,32 @@ export function castOf(f: ShowFrame, ch: string, cell: Cell, c: Casting, most: 1
       put(on, ch, { ...middle, y: middle.y + down });
     };
     const faces = surface(f, cell, ch, c);
-    /** The surface, cut out by the character at its full size. */
-    const cut = (which: number): HTMLCanvasElement => {
-      const layer = document.createElement('canvas');
-      layer.width = w;
-      layer.height = h;
-      const on = layer.getContext('2d');
-      if (!on) return layer;
-      written('#fff', on);
-      on.globalCompositeOperation = 'source-in';
-      const tall = faces.height / 2;
-      on.drawImage(faces, 0, which * tall, faces.width, tall, 0, 0, w, h);
-      return layer;
+    const layer = (lay: (on: CanvasRenderingContext2D) => void): HTMLCanvasElement => {
+      const made = document.createElement('canvas');
+      made.width = w;
+      made.height = h;
+      const on = made.getContext('2d');
+      if (on) lay(on);
+      return made;
     };
+    /** The surface, cut out by the character at its full size. */
+    const cut = (which: number): HTMLCanvasElement =>
+      layer((on) => {
+        written('#fff', on);
+        on.globalCompositeOperation = 'source-in';
+        const tall = faces.height / 2;
+        on.drawImage(faces, 0, which * tall, faces.width, tall, 0, 0, w, h);
+      });
     const thick = Math.max(1, Math.round(c.deep * size));
+    /** The light from below, on its sides and its face. */
+    const fromBelow = (on: CanvasRenderingContext2D): void => {
+      for (let d = thick; d > 0; d--)
+        written(`color-mix(in srgb, ${c.edge} ${String(30 + (d / thick) * 70)}%, black)`, on, d);
+      on.globalCompositeOperation = 'destination-out';
+      written('#fff', on);
+      on.globalCompositeOperation = 'source-over';
+      on.drawImage(cut(UNDER), 0, 0);
+    };
     ctx.save();
     ctx.shadowColor = 'rgba(9, 4, 3, 0.95)';
     ctx.shadowBlur = 0.16 * size;
@@ -164,16 +185,16 @@ export function castOf(f: ShowFrame, ch: string, cell: Cell, c: Casting, most: 1
       written(`color-mix(in srgb, ${c.sides[1]} ${String((d / thick) * 100)}%, ${c.sides[0]})`, ctx, d);
     ctx.drawImage(cut(BODY), 0, 0);
     if (most === 1) {
+      if (c.lit) {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = c.lit;
+        ctx.drawImage(layer(fromBelow), 0, 0);
+      }
       ctx.restore();
       return;
     }
     ctx.translate(w * UNDER, 0);
-    for (let d = thick; d > 0; d--)
-      written(`color-mix(in srgb, ${c.edge} ${String(30 + (d / thick) * 70)}%, black)`, ctx, d);
-    ctx.globalCompositeOperation = 'destination-out';
-    written('#fff', ctx);
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.drawImage(cut(UNDER), 0, 0);
+    fromBelow(ctx);
     ctx.translate(w, 0);
     written(c.hot, ctx);
     ctx.restore();
@@ -190,8 +211,9 @@ function drawCast(
 ): void {
   const { ch = cell.ch, a, under, white = 0, size = 1, up = 0, hangs = false } = how;
   if (a <= 0 || ch.trim() === '') return;
-  const made = castOf(f, ch, cell, c);
-  const [w, h] = [made.width / 3, made.height];
+  const one = c.lit !== undefined;
+  const made = castOf(f, ch, cell, c, one ? 1 : 3);
+  const [w, h] = [made.width / (one ? 1 : 3), made.height];
   let x = cell.x + (cell.w - w * size) / 2;
   let y = cell.y + (cell.h - h * size) / 2 - up;
   // Its top stays where it is, and it grows down.
@@ -205,9 +227,10 @@ function drawCast(
   };
   lay(BODY, a);
   ctx.globalCompositeOperation = 'lighter';
-  lay(UNDER, a * under);
+  // Gold laid on gold in full would turn lemon.
+  lay(one ? BODY : UNDER, a * (one ? 0.2 * white : under));
   ctx.globalCompositeOperation = 'source-over';
-  lay(HOT, a * white);
+  if (!one) lay(HOT, a * white);
   ctx.globalAlpha = 1;
 }
 
@@ -218,6 +241,22 @@ export const inked = (n: Box, top: number, foot: number): Box => ({
   y: top - (foot - top) * 0.125,
   h: (foot - top) * 1.25,
 });
+
+/**
+ * From where to where the large one reaches, clear of a label also in a font with tall digits: as much lower and smaller
+ * as they need. It comes three tenths larger, and grows down from its top by what most fonts have over their middle.
+ */
+export function belowLabel(
+  ctx: CanvasRenderingContext2D,
+  f: ShowFrame,
+  top: number,
+  foot: number,
+): [number, number] {
+  if (!labelled(f)) return [top, foot];
+  const rim = 0.3 * Math.max(0, rises(ctx, f) - 0.4);
+  const { y, h } = underLabel(ctx, f, { y: (top + foot) / 2, h: (foot - top) * 1.25 }, rim);
+  return [y - 0.4 * h, y + 0.4 * h];
+}
 
 /**
  * The time, cast: each new character comes up from below white hot and cools; each of the last ten seconds lands alone

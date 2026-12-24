@@ -265,7 +265,11 @@ export function NextBack({
     </Button>
   );
   const upNextLine = (
-    <div className="flex h-8.5 items-center gap-2 px-3 pt-1.5" data-testid="up-next">
+    <div
+      className="flex h-8.5 items-center gap-2 px-3 pt-1.5"
+      data-testid="up-next"
+      data-nothing-next={next === null ? '' : undefined}
+    >
       {picture}
       <p
         className="min-w-0 flex-1 truncate text-xs text-muted"

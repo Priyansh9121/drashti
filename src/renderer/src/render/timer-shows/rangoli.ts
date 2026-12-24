@@ -2,6 +2,7 @@ import { drawTurning, layAsItGoes } from './carved';
 import { flame, flameAt, flameOf } from './flames';
 import type { Box, DrawShow, ShowFrame } from './frame';
 import {
+  acrossOf,
   cells,
   chance,
   fontOf,
@@ -72,7 +73,7 @@ const onScreen = (p: Floor, r: number, a: number): [x: number, y: number, near: 
 /** In the empty middle, as large as the time fits there. */
 const within = (f: ShowFrame, most: number): Box => {
   const p = floorOf(f);
-  const wide = Array.from(f.text).reduce((sum, ch) => sum + (/\d/u.test(ch) ? 0.64 : 0.32), 0) / 2;
+  const wide = (acrossOf(f.text) + 0.02 * f.text.length) / 2;
   const [high, low] = [onScreen(p, FREE, 0)[1], onScreen(p, FREE, Math.PI)[1]];
   // An oval so wide and so deep; the digits are 0.8 of their place's height.
   const h = Math.min(f.numbers.h * most, 0.93 / Math.hypot(wide / (p.size * FREE), 0.82 / (low - high)));

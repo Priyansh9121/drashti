@@ -3,7 +3,7 @@ import { appearanceVars } from '../../src/shared/appearance/vars';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import axe from 'axe-core';
-import { settled } from './a11y';
+import { onPlainGround, settled } from './a11y';
 import { chooseMenuItem, launchApp, operatorPage, operatorReady } from './helpers';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 
@@ -76,48 +76,55 @@ interface Finding {
 /** The window's colour-contrast findings, each as a zone's words, danger's, NEXT's tag or another. */
 async function windowContrast(win: Page): Promise<Finding[]> {
   if (!(await win.evaluate(() => Boolean((globalThis as AxeWindow).axe)))) await win.evaluate(axe.source);
-  return win.evaluate(async () => {
-    const engine = (globalThis as AxeWindow).axe;
-    if (!engine) throw new Error('axe-core did not load');
-    const result = await engine.run(
-      { include: [['[data-testid="arrangement-grid"]']], exclude: [['[data-a11y-picture]']] },
-      { runOnly: { type: 'rule', values: ['color-contrast'] }, resultTypes: ['violations'] },
-    );
-    const probe = document.createElement('i');
-    document.body.append(probe);
-    const resolve = (value: string) => {
-      probe.style.color = value;
-      return getComputedStyle(probe).color;
-    };
-    const found: Finding[] = [];
-    for (const v of result.violations)
-      for (const node of v.nodes) {
-        const selector = node.target.join(' ');
-        const el = document.querySelector(selector);
-        if (!el) continue;
-        const style = getComputedStyle(el);
-        const is = (...names: string[]) =>
-          names.some((name) => resolve(style.getPropertyValue(name).trim()) === style.color);
-        const kind = el.closest('[data-next-tag]')
-          ? 'next'
-          : is('--color-danger')
-            ? 'danger'
-            : is(
-                  '--color-fg',
-                  '--color-muted',
-                  '--color-faint',
-                  '--color-heading',
-                  '--color-on-header',
-                  '--color-on-header-muted',
-                )
-              ? 'words'
-              : 'other';
-        const zone = el.closest('[data-zone]')?.getAttribute('data-zone') ?? 'none';
-        found.push({ kind, zone, at: selector, summary: (node.failureSummary ?? '').replace(/\s+/gu, ' ') });
-      }
-    probe.remove();
-    return found;
-  });
+  return onPlainGround(win, () =>
+    win.evaluate(async () => {
+      const engine = (globalThis as AxeWindow).axe;
+      if (!engine) throw new Error('axe-core did not load');
+      const result = await engine.run(
+        { include: [['[data-testid="arrangement-grid"]']], exclude: [['[data-a11y-picture]']] },
+        { runOnly: { type: 'rule', values: ['color-contrast'] }, resultTypes: ['violations'] },
+      );
+      const probe = document.createElement('i');
+      document.body.append(probe);
+      const resolve = (value: string) => {
+        probe.style.color = value;
+        return getComputedStyle(probe).color;
+      };
+      const found: Finding[] = [];
+      for (const v of result.violations)
+        for (const node of v.nodes) {
+          const selector = node.target.join(' ');
+          const el = document.querySelector(selector);
+          if (!el) continue;
+          const style = getComputedStyle(el);
+          const is = (...names: string[]) =>
+            names.some((name) => resolve(style.getPropertyValue(name).trim()) === style.color);
+          const kind = el.closest('[data-next-tag]')
+            ? 'next'
+            : is('--color-danger')
+              ? 'danger'
+              : is(
+                    '--color-fg',
+                    '--color-muted',
+                    '--color-faint',
+                    '--color-heading',
+                    '--color-on-header',
+                    '--color-on-header-muted',
+                  )
+                ? 'words'
+                : 'other';
+          const zone = el.closest('[data-zone]')?.getAttribute('data-zone') ?? 'none';
+          found.push({
+            kind,
+            zone,
+            at: selector,
+            summary: (node.failureSummary ?? '').replace(/\s+/gu, ' '),
+          });
+        }
+      probe.remove();
+      return found;
+    }),
+  );
 }
 
 /** Each zone's words as drawn, and the set's own text for it. */

@@ -877,6 +877,8 @@ const EDGES = {
   // A tall one stands whole on its glass.
   cubes: () => Math.max(0.07, edgeIn(1.12 / 1.17)()),
   lion: edgeIn(1.24),
+  flight: edgeIn(1.48),
+  garland: edgeIn(1.48),
   rangoli: edgeIn(1.24),
   diyas: edgeIn(1.32),
 } as const;
