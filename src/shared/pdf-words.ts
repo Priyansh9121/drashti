@@ -5,16 +5,21 @@
  * wrong words in the box are worse than none.
  */
 
+import { krishnaReader } from './pdf-krishna';
+
 /** One letter as PDF.js gives it to a paint order; a number between letters is a move. */
 interface Glyph {
   unicode: string;
   width: number;
   /** Its place in its font: a letter the PDF says nothing about is given this for its letter. */
   originalCharCode?: number;
+  /** What it is called in the font itself. */
+  fontChar?: string;
   isSpace?: boolean;
 }
 export interface PdfFont {
   name?: string;
+  data?: Uint8Array;
   fontMatrix?: readonly number[];
   vertical?: boolean;
   bold?: boolean;
@@ -41,7 +46,8 @@ interface Letter {
   size: number;
   font: string;
   show: number;
-  upright: boolean;
+  /** It stands upright, and it is a letter that can be known. */
+  sure: boolean;
   /** No letter is known for it: it is only its place in the font. */
   bare: boolean;
   /** Its place in the font, where the PDF's own word for it is taken. */
@@ -85,6 +91,9 @@ const over = (a: Matrix, b: Matrix): Matrix => [
   a[0] * b[4] + a[2] * b[5] + a[4],
   a[1] * b[4] + a[3] * b[5] + a[5],
 ];
+const LATIN = /^[!-~]$/u;
+/** What KrishnaUni itself calls a letter; a sign beside these is one of the old Krishna font. */
+const UNICODE = /^[ -~\u0964\u0965\u0A80-\u0AFF\u2010-\u2026]+$/u;
 /** Six numbers in one list of any kind, or as six words of an order. */
 function matrixOf(value: unknown): Matrix {
   const m = value && typeof value === 'object' ? Array.from(value as ArrayLike<unknown>, Number) : [];
@@ -94,6 +103,8 @@ function matrixOf(value: unknown): Matrix {
 /** Every letter of a page at its place, by the PDF's own widths: the steps of PDF.js as it draws them. */
 function lettersOf({ fnArray, argsArray, ops, font: fontOf, page, said }: PdfOrders): Letter[] {
   const letters: Letter[] = [];
+  /** The parts of KrishnaUni, and whether Latin letters are themselves there: in some they only count the shapes. */
+  const krishna = new Map<string, { read: ReturnType<typeof krishnaReader>; latin?: boolean }>();
   const parts: number[] = [];
   let part = 0;
   // A form has its own parts, and the file is read for the page's own only.
@@ -123,6 +134,9 @@ function lettersOf({ fnArray, argsArray, ops, font: fontOf, page, said }: PdfOrd
       at[0] * now.wide * back > 0 &&
       at[3] < 0 &&
       !font?.vertical;
+    if (font?.data && /krishna/iu.test(font.name ?? '') && !krishna.has(now.font))
+      krishna.set(now.font, { read: krishnaReader(font.data) });
+    const shapes = krishna.get(now.font);
     const own = known.length === said.length ? parts.findLast((each) => said[each] !== undefined) : undefined;
     for (const glyph of glyphs) {
       if (typeof glyph === 'number') {
@@ -130,13 +144,16 @@ function lettersOf({ fnArray, argsArray, ops, font: fontOf, page, said }: PdfOrd
         continue;
       }
       if (!glyph || typeof glyph !== 'object' || !('unicode' in glyph)) continue;
-      const { unicode, width, originalCharCode, isSpace } = glyph as Glyph;
+      const { unicode, width, originalCharCode, fontChar = '', isSpace } = glyph as Glyph;
       const from = x;
       x += (width * size * wide + ((isSpace ? now.word : 0) + now.char) * back) * now.wide * back;
       const place = (along: number) => at[0] * along + at[2] * (y + now.rise) + at[4];
       // Joined Latin letters are the letters they are read as.
       const read = unicode.replace(/[\uFB00-\uFB06]/gu, (joined) => joined.normalize('NFKC'));
-      const words = own === undefined ? read : told.has(own) ? '' : (said[own] ?? '').replace(/\s+/gu, ' ');
+      const shape = own === undefined ? shapes?.read(fontChar) : undefined;
+      if (shapes && shape && LATIN.test(unicode)) shapes.latin = shape === unicode && shapes.latin !== false;
+      const words =
+        own === undefined ? (shape ?? read) : told.has(own) ? '' : (said[own] ?? '').replace(/\s+/gu, ' ');
       if (own !== undefined) told.add(own);
       letters.push({
         text: words,
@@ -146,13 +163,13 @@ function lettersOf({ fnArray, argsArray, ops, font: fontOf, page, said }: PdfOrd
         size: size * Math.abs(high * at[3]) * 1000,
         font: now.font,
         show: index,
-        upright,
+        sure: upright && (!shapes || own !== undefined || !!shape || UNICODE.test(unicode)),
         said: own !== undefined,
-        code: own === undefined ? originalCharCode : undefined,
+        code: own === undefined && !shape ? originalCharCode : undefined,
         under,
-        // An r over other letters is painted after them, and it cannot be told for sure which ones they are.
         bare:
           own === undefined &&
+          !shape &&
           (!unicode ||
             R_ABOVE.test(unicode) ||
             (unicode.length === 1 && originalCharCode === unicode.charCodeAt(0))),
@@ -241,6 +258,12 @@ function lettersOf({ fnArray, argsArray, ops, font: fontOf, page, said }: PdfOrd
         if (PAINTS.some((name) => fn === ops[name])) under += 1;
     }
   }
+  for (const letter of letters) {
+    const shapes = krishna.get(letter.font);
+    if (!shapes || !letter.bare) continue;
+    letter.bare = false;
+    letter.sure &&= !letter.text.trim() || (shapes.latin === true && LATIN.test(letter.text));
+  }
   return letters;
 }
 
@@ -296,18 +319,20 @@ export function likeAWord(word: string): boolean {
     !/\p{Ll}\p{Lu}\p{Ll}*\p{Lu}/u.test(inner)
   );
 }
+/** Latin letters without one vowel: an odd name in English, and every third word where they are the shapes of an old font. */
+const NO_VOWEL = /^[^\p{L}]*[b-df-hj-np-tv-xzB-DF-HJ-NP-TV-XZ]{2,}[^\p{L}]*$/u;
 const wordsOf = (text: string) => text.split(/\s+/u).filter(Boolean);
 
-/** The sign that is written before its letters and read after them, and the one that stands over the next ones. */
+/** The sign that is written before its letters and read after them, and the r over letters that is read before them. */
 const SHORT_I = /^[\u093F\u0ABF]$/u;
-const R_ABOVE = /^(?:\u0930\u094D|\u0AB0\u0ACD)$/u;
+const R_ABOVE = /^(\u0930\u094D|\u0AB0\u0ACD)(\p{M}*)$/u;
 const SIGN = /^\p{M}/u;
 const JOINS = /[\u094D\u0ACD][\u200C\u200D]?$/u;
 const GOES_WITH = /^[\u093C\u094D\u0ABC\u0ACD]/u;
 
 /**
  * The letters as they are read. They are painted from left to right, so a short i comes before the letters it is read
- * after; one that a marked part names is right already.
+ * after, and an r over letters comes after all that is painted with them. What a marked part names is right already.
  */
 function asRead(letters: readonly Letter[]): Letter[] {
   const read: Letter[] = [];
@@ -320,6 +345,18 @@ function asRead(letters: readonly Letter[]): Letter[] {
     const next = letters[n + 1];
     if (!letter.said && !waits && SHORT_I.test(letter.text) && next && next.start >= letter.start) {
       waits = { sign: letter, letters: 0 };
+      continue;
+    }
+    const [, r, sign] = (!letter.said && R_ABOVE.exec(letter.text)) || [];
+    if (r) {
+      let at = read.length - 1;
+      while (at > 0 && SIGN.test(read[at]?.text ?? '')) at -= 1;
+      while (at > 0 && JOINS.test(read[at - 1]?.text ?? '')) at -= 1;
+      const base = read[at];
+      const { start = letter.start } = base ?? {};
+      const bare = letter.bare || !base || !INDIAN.test(base.text);
+      read.splice(Math.max(0, at), 0, { ...letter, text: r, start, end: start, bare });
+      if (sign) read.push({ ...letter, text: sign });
       continue;
     }
     // The sign's own place belongs to the letters it goes with, so no gap is seen where it was.
@@ -358,7 +395,7 @@ export function pdfLinesOf(orders: PdfOrders): PdfLine[] {
   const places = new Map<string, { codes: Set<number>; lines: Set<PdfLine> }>();
   let before: Letter | undefined;
   for (const letter of asRead(lettersOf(orders))) {
-    const { text, start, end, baseline, size, font, show, upright, bare, code } = letter;
+    const { text, start, end, baseline, size, font, show, sure, bare, code } = letter;
     const blank = !text.trim();
     let line = lines.at(-1);
     if (!line || !before || !goesOn(line, before, letter)) {
@@ -380,7 +417,7 @@ export function pdfLinesOf(orders: PdfOrders): PdfLine[] {
       piece.text += words;
     }
     if (!line.shows.includes(show)) line.shows.push(show);
-    if (!upright) line.sure = false;
+    if (!sure) line.sure = false;
     if (bare && text !== ' ') piece.bare = true;
     if (code !== undefined && INDIAN_LETTER.test(text)) {
       const key = `${font} ${text}`;
@@ -401,7 +438,9 @@ export function pdfLinesOf(orders: PdfOrders): PdfLine[] {
     const own = pieces.filter((piece) => piece.font === font);
     const words = own.flatMap(({ text }) => wordsOf(text));
     // An old font's words are Latin letters and signs: some look like words, and are none either.
-    const old = words.filter((word) => !likeAWord(word)).length > words.length / 10;
+    const old =
+      words.filter((word) => !likeAWord(word)).length > words.length / 10 ||
+      words.filter((word) => NO_VOWEL.test(word)).length > words.length / 3;
     const indian = words.some((word) => INDIAN.test(word));
     if (!old && !indian && words.length >= 20) plain.add(font);
     for (const { line, bare } of own) if (indian ? bare : old) line.sure = false;

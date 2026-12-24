@@ -196,9 +196,9 @@ export function tableInRowOrdersPdf(rows: number): Buffer {
 }
 
 /** So many drawings under a line of words, and as many over it. */
-export function manyShapesPdf(count: number): Buffer {
+export function manyShapesPdf(count: number, between = 'BT /F1 12 Tf 60 100 Td (Placeholder) Tj ET'): Buffer {
   const dots = '9 9 9 9 re f\n'.repeat(count);
-  return placeholderPdf(`${dots}BT /F1 12 Tf 60 100 Td (Placeholder) Tj ET\n${dots}`);
+  return placeholderPdf(`${dots}${between}\n${dots}`);
 }
 
 /** Letters made bold by their own outline, as macOS makes them in a font that has no bold; or outlined in another colour. */

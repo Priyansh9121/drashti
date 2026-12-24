@@ -1,6 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { saidIn } from './pdf-said';
 import { likeAWord, pdfLinesOf } from './pdf-words';
+
+vi.mock('./pdf-krishna', () => {
+  const shapes = new Map([...Object.entries({ '8': 'ક્ત', '.': 'ર્', '6': 'જ્ઞ', ',': ',' })]);
+  return { krishnaReader: () => (letter: string) => shapes.get(letter) };
+});
 
 const NAMES = [
   'beginText',
@@ -22,6 +27,7 @@ const letters = (text: string | string[], none = ''): Order => [
   'showText',
   Array.from(text, (letter) => ({
     unicode: letter,
+    fontChar: letter,
     width: 500,
     isSpace: letter === ' ',
     originalCharCode: none.includes(letter) ? letter.charCodeAt(0) : -letter.charCodeAt(0),
@@ -126,13 +132,13 @@ describe('the lines of a page', () => {
         at(0, 80),
         letters('બીજી લીટી ૪'),
         at(0, 60),
-        // The r over ય is painted after it, and is one letter of the font.
+        // The r over ય is painted after it, and is one letter of the font: which ones it is over is not said.
         letters(['કા', 'ય', 'ર્', 'ક્ર', 'મ']),
       ),
     ).toEqual([
       ['નમૂના 4', false],
       ['બીજી લીટી ૪', true],
-      ['કાયર્ક્રમ', false],
+      ['કાર્ય ક્રમ', false],
     ]);
   });
 
@@ -209,6 +215,32 @@ describe('the lines of a page', () => {
       ['iafDr esa', false],
       ['Hall 2, 10:30 am', true],
     ]);
+    // Without a sign or a capital in its words they are told by the vowels they do not have.
+    expect(
+      read(inFont('old'), at(0, 100), letters('ge lc dks jkst'), at(0, 80), letters('lqcg dh lHkk')).every(
+        ([, sure]) => !sure,
+      ),
+    ).toBe(true);
+  });
+
+  it('are read by the shapes of KrishnaUni, whatever the PDF calls them, and stay as printed with one that is not known', () => {
+    const krishna = (...orders: Order[]) =>
+      pdfLinesOf({
+        ...page(...orders),
+        font: () => ({
+          name: 'AAAAAB+KrishnaUni',
+          data: new Uint8Array(),
+          fontMatrix: [0.001, 0, 0, 0.001, 0, 0],
+        }),
+      }).map(({ text, sure }) => [text, sure]);
+    // The r over ય comes after it, and 6 and 8 are only the sixth and the eighth shape of this part of the font.
+    expect(krishna(inFont('a'), at(0, 100), letters('ક8ય. 6ાન,', '8., 6'))).toEqual([
+      ['કક્તર્ય જ્ઞાન,', true],
+    ]);
+    // Nothing tells what 7 is there, nor what Æ is; in a part where a Latin letter is itself, all of them are.
+    expect(krishna(inFont('a'), at(0, 100), letters('6ાન 7', '67'))).toEqual([['જ્ઞાન 7', false]]);
+    expect(krishna(inFont('a'), at(0, 100), letters('નમન Æ'))).toEqual([['નમન Æ', false]]);
+    expect(krishna(inFont('b'), at(0, 100), letters('નમન, 7', ',7'))).toEqual([['નમન, 7', true]]);
   });
 });
 

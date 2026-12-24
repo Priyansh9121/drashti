@@ -320,6 +320,12 @@ describe('whole paint on PDF effect pages', () => {
       const { elements } = await editablePdfPage(doc, page, pdfjs.OPS);
       expect(elements).toMatchObject([{ kind: 'image' }, { text: 'Placeholder' }, { kind: 'image' }]);
     });
+    // A colour laid over the first ones is under the last ones.
+    const cover = 'q 40 0 0 40 0 0 cm BI /IM true /W 1 /H 1 /BPC 1 ID \0 EI Q';
+    await withPage(manyShapesPdf(600, cover), async (doc, page) => {
+      const { elements } = await editablePdfPage(doc, page, pdfjs.OPS);
+      expect(elements).toHaveLength(3);
+    });
   });
 
   it('has letters made bold by their own outline as bold ones, and others with an outline as printed', async () => {

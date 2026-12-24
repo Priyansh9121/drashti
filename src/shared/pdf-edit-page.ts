@@ -642,7 +642,15 @@ export async function editablePdfPage(
     let owner: number | undefined;
     for (const [index, fn] of list.fnArray.entries()) {
       if (pathBounds.has(index) && !groupOwners.has(index)) owners.set(index, (owner ??= index));
-      else if (show.has(fn) || imagePaint.has(fn) || groupOwners.has(index)) owner = undefined;
+      else if (
+        show.has(fn) ||
+        imagePaint.has(fn) ||
+        groupOwners.has(index) ||
+        fn === ops['shadingFill'] ||
+        fn === ops['paintSolidColorImageMask'] ||
+        (fn === ops['constructPath'] && argsAt(index)[0] !== ops['endPath'])
+      )
+        owner = undefined;
     }
   }
   const pathCalls = new Map<number, PaintCall[]>();
