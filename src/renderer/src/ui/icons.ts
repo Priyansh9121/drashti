@@ -11,7 +11,7 @@ import {
   Smartphone as PlainSmartphone,
 } from 'lucide-react';
 import type { LucideIcon, LucideProps } from 'lucide-react';
-import { RectangleHorizontal } from 'lucide-react';
+import { Pin, RectangleHorizontal } from 'lucide-react';
 
 export type { LucideIcon as Icon } from 'lucide-react';
 export { Camera, CircleDot, HardDrive, KeyRound, Mic, Radio, Video, Wifi, WifiOff } from 'lucide-react';
@@ -179,6 +179,11 @@ export {
   Wand2,
   X,
 } from 'lucide-react';
+
+/** Pinned: the pin is in, filled (operator/MessagesPanel.tsx). */
+export const PinIn = forwardRef<SVGSVGElement, LucideProps>(function PinIn(props, ref) {
+  return createElement(Pin, { ...props, ref, fill: 'currentColor' });
+}) as LucideIcon;
 
 /**
  * Black-out (Session 25): a screen filled in, as the design lab draws it. One shape for black-out in

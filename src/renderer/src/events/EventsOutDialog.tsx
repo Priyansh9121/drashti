@@ -14,10 +14,11 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field, TextInput } from '../ui/Field';
-import { Copy, Lock } from '../ui/icons';
+import { Check, Copy, Lock } from '../ui/icons';
 import { emptyOnceKept } from '../ui/kept-draft';
 import { Notice } from '../ui/Notice';
 import { useSavedSetting } from '../ui/saved-setting';
+import { SendButton, useSending } from '../ui/SendButton';
 import { Checkbox } from '../ui/Toggle';
 import { closeEventsOut, connectEventsOut, useEventsOut } from './events-store';
 import { MoreAbout } from '../ui/MoreAbout';
@@ -88,7 +89,8 @@ function Address({
   index: number;
   onResult: (r: Promise<EventsOutResult> | EventsOutResult, note: string) => void;
 }) {
-  const [testing, setTesting] = useState<string | null>(null);
+  const test = useSending();
+  const [answer, setAnswer] = useState<string | null>(null);
   // What it gets, as ticked (Session 54): a second tick before the first is saved is made to the first.
   const update = (patch: { kinds: EventKind[] } | { words: EventKind[] }) => {
     const answer = window.drashti.events.update(a.id, patch);
@@ -149,19 +151,22 @@ function Address({
         ))}
       </fieldset>
       <div className="flex flex-wrap gap-2">
-        <Button
+        <SendButton
           size="sm"
           data-testid={`events-test-${String(index)}`}
-          disabled={testing === '…'}
+          sending={test}
+          disabled={test.says === 'sending'}
           onClick={() => {
-            setTesting('…');
-            void window.drashti.events.test(a.id).then((r) => {
-              setTesting(r.message);
+            setAnswer(null);
+            void test.send(async () => {
+              const { ok, message } = await window.drashti.events.test(a.id);
+              setAnswer(message);
+              return ok;
             });
           }}
         >
           Send a test
-        </Button>
+        </SendButton>
         <Button
           size="sm"
           data-testid={`events-rotate-${String(index)}`}
@@ -197,9 +202,9 @@ function Address({
           Remove
         </Button>
       </div>
-      {testing !== null && testing !== '…' && (
+      {answer !== null && (
         <p className="text-sm" role="status" data-testid={`events-test-result-${String(index)}`}>
-          {testing}
+          {answer}
         </p>
       )}
     </li>
@@ -271,8 +276,11 @@ export function EventsOutForm({ view }: { view: EventsOutView }) {
             </p>
             <div className="mt-2 flex items-center gap-2">
               <SecretValue value={secret.value} />
+              {/* Done stands beside it: the room of its longer word is kept. */}
               <Button
                 size="sm"
+                icon={copied ? Check : Copy}
+                className="min-w-20"
                 data-testid="events-secret-copy"
                 successKey={copySuccess}
                 onClick={() => {
@@ -291,7 +299,6 @@ export function EventsOutForm({ view }: { view: EventsOutView }) {
                   );
                 }}
               >
-                <Copy size={14} aria-hidden="true" />
                 {copied ? 'Copied' : 'Copy'}
               </Button>
               <Button

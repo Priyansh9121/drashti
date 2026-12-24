@@ -187,13 +187,11 @@ function LegacyToolRail({
                 <span data-console-label30="" data-console-motion-paint30="" className="min-w-0 truncate">
                   {tool.name}
                 </span>
+                <ToolStatusMark id={id} status={status} />
                 {status && (
-                  <>
-                    <ToolStatusMark status={status} />
-                    <span id={statusId} hidden {...privatePart}>
-                      {status.label}
-                    </span>
-                  </>
+                  <span id={statusId} hidden {...privatePart}>
+                    {status.label}
+                  </span>
                 )}
                 {/* The open tool tied to its panel (alpha.28, ui29 P4b): the panel lies right under its row (the owner,
                   11 Dec 2026), outside the toolbar (ARIA allows only its items in it), so the open button draws the tie,
@@ -500,13 +498,11 @@ function PlacedToolRail({
           >
             {folded ? tool.name : toolChipCaption(id)}
           </span>
+          <ToolStatusMark id={id} status={status} />
           {status && (
-            <>
-              <ToolStatusMark status={status} />
-              <span id={statusId} hidden {...privatePart}>
-                {status.label}
-              </span>
-            </>
+            <span id={statusId} hidden {...privatePart}>
+              {status.label}
+            </span>
           )}
           {active && (!folded || expanded) && placedOpenBar}
         </Button>
