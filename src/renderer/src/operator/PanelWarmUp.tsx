@@ -120,6 +120,13 @@ const SoftInset = () => (
   <span className="block h-4 w-8 rounded-md" style={{ boxShadow: 'inset 0 1px 1px #000' }} />
 );
 
+/** A switch as ui/Toggle.tsx draws it, never a switch: its bead of glass is a gradient round a point (alpha.31). */
+const Bead = () => (
+  <span data-toggle-track="" className="inline-flex h-5 w-9 items-center rounded-full border p-0.5">
+    <span className="h-3.5 w-3.5 rounded-full" />
+  </span>
+);
+
 /** The pieces beside icons: every tile of this layer is drawn multisampled. */
 function WithIcons() {
   return (
@@ -180,6 +187,7 @@ function Plain() {
       <SeeThroughUnderCorners />
       <ShadowTail />
       <SoftInset />
+      <Bead />
       <span className="relative block h-2.5 w-16 overflow-hidden rounded-full border border-line-strong bg-panel-3">
         <span className="block h-full w-1 bg-success" />
       </span>
