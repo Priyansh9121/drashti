@@ -165,7 +165,7 @@ function orders<T>(list: readonly T[]): T[][] {
   );
 }
 const copy = (model: Model): Model => Object.assign(new Model(), structuredClone(model));
-/** Page Up and ← in Pro Mode: the slide before in the running order, as it stands now; the Back button undoes a Next. */
+/** Back in Pro Mode, by its button, Page Up or ←: the slide before in the order as it stands. A phone's undoes the last Next. */
 const previous = (model: Model): void => {
   const to = model.step(-1);
   if (to) model.change(to, 'put');
