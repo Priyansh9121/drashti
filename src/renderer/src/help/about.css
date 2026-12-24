@@ -1,0 +1,70 @@
+/*
+ * About Drashti: its three lamps on a round stand, in the light that falls on them from above, then its name. The stand
+ * is drawn as the line figures are (ui/line-figure.css): one line weight, the look's own words in two strengths, and the
+ * edge towards you lit in the look's gold. All of it still but for the once it is lit, as it opens (AboutDialog.tsx).
+ */
+[data-about-stage] {
+  position: relative;
+  width: 100%;
+  /* The light begins at the title's own rule, over the body's padding; the name stands in the picture's empty foot. */
+  margin-top: calc(var(--spacing) * -4);
+  margin-bottom: calc(var(--spacing) * -13);
+  display: flex;
+  justify-content: center;
+}
+[data-about-light] {
+  position: absolute;
+  inset: 0;
+  --about-light: var(--console-lit-line, var(--color-accent));
+  --about-strength: 26%;
+  /* Evenly weaker all the way: a bend in it would show as a ring. */
+  background-image: radial-gradient(
+    48% 92% at 50% 0%,
+    color-mix(in oklab, var(--about-light) var(--about-strength), transparent),
+    color-mix(in oklab, var(--about-light) calc(var(--about-strength) * 0.5), transparent) 45%,
+    transparent 100%
+  );
+}
+/* On a light ground a strong one is a stain. The window's scheme is its colour's (ui/Art.tsx). */
+@media (prefers-color-scheme: light) {
+  [data-about-light] {
+    --about-strength: 13%;
+  }
+}
+[data-about-stand] {
+  position: absolute;
+  top: 0;
+  width: 480px;
+  height: 270px;
+  overflow: visible;
+}
+[data-about-stand] path {
+  fill: none;
+  stroke: color-mix(in oklab, var(--color-panel), var(--color-fg) 44%);
+  stroke-width: 1.1px;
+  stroke-linecap: round;
+}
+[data-about-stand] [data-face] {
+  fill: color-mix(in oklab, var(--color-panel), #000 8%);
+}
+[data-about-stand] [data-face='up'] {
+  fill: color-mix(in oklab, var(--color-panel), #fff 8%);
+}
+[data-about-stand] [data-ring] {
+  stroke: color-mix(in oklab, var(--color-panel), var(--color-fg) 24%);
+}
+/* Where each lamp stands. */
+[data-about-stand] ellipse {
+  fill: color-mix(in oklab, var(--color-panel), #000 26%);
+}
+[data-about-stand] [data-edge] {
+  stroke: var(--console-lit-line, var(--color-accent));
+  stroke-width: 1.6px;
+  /* A round end would show as a dot before the line begins. */
+  stroke-linecap: butt;
+}
+@media (forced-colors: active) {
+  [data-about-light] {
+    display: none;
+  }
+}

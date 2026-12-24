@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { launchApp, operatorPage, operatorReady } from './helpers';
-import { livelyOnAChip } from './watch-movement';
+import { chooseMenuItem, launchApp, operatorPage, operatorReady } from './helpers';
+import { livelyOnAChip, watchMovement } from './watch-movement';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -60,6 +60,44 @@ test('an empty place’s figure answers the mouse, rests, and gives its room to 
     await expect(figure).toBeHidden();
     await expect(words).toBeInViewport({ ratio: 1 });
     await expect(wayOn).toBeInViewport({ ratio: 1 });
+  } finally {
+    await app.close();
+  }
+});
+
+/*
+ * About's three lamps stand on a stand of the same lines, in a light from above that is lit once as the window opens
+ * (help/about.css). With reduced motion nothing in it moves: a28-a11y.spec.ts.
+ */
+test('About is lit once as it opens, its light first and then the stand’s edge, and rests', async () => {
+  const { app } = await launchApp({
+    DRASHTI_TEST_MOTION_AT_START: 'lively',
+    DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
+  });
+  try {
+    const win = await operatorPage(app);
+    await win.emulateMedia({ reducedMotion: 'no-preference' });
+    await operatorReady(win);
+    await livelyOnAChip(win);
+    await sizeOperatorWindow(app, win, { width: 1024, height: 645 });
+    // The mouse was the last to be used: for a key nothing would move.
+    await win.mouse.move(512, 300);
+    await win.mouse.move(520, 300);
+    const ran = await watchMovement(win, { inside: '[data-about-stage]', but: ['[data-art]'] });
+    await chooseMenuItem(app, 'about');
+    const about = win.getByTestId('about');
+    await expect(about.getByTestId('about-version')).toHaveText(/^Drashti \d+\.\d+\.\d+/);
+    await expect
+      .poll(() =>
+        about.evaluate((el) => el.getAnimations({ subtree: true }).every((a) => a.playState === 'finished')),
+      )
+      .toBe(true);
+    expect([...(await ran())].sort()).toEqual(['about: opacity 420', 'about: strokeDasharray 460']);
+    // Nothing is cut in the smallest window: the whole of it, its name and its key.
+    await expect(about).toBeInViewport({ ratio: 1 });
+    expect(
+      await about.locator('[data-dialog-body]').evaluate((el) => el.scrollHeight - el.clientHeight),
+    ).toBeLessThanOrEqual(0);
   } finally {
     await app.close();
   }
