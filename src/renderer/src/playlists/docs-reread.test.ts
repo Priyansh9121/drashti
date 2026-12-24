@@ -46,7 +46,11 @@ const fake = {
 };
 
 /** Every read asked for answered (each is its own IPC answer). */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const settle = async () => {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  // And shown, in the turn after the last answer's.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+};
 const change = async (ids?: readonly string[]) => {
   heard?.('presentations', ids);
   await settle();

@@ -80,7 +80,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   unsubscribe();
-  while (waiting.size > 0) for (const id of [...waiting.keys()]) await answer(id);
+  for (const id of [...waiting.keys()]) await answer(id);
   release();
   await vi.advanceTimersByTimeAsync(200);
   vi.restoreAllMocks();
@@ -99,6 +99,20 @@ describe('a playlist’s presentations, shown together as they come', () => {
     expect(changes).toBe(1);
   });
 
+  // A press waits for the news of the one before it, and that news stood behind these answers: drawn as the last of a
+  // hundred came, 0.15 s of it, the press waited for all of that too (up to 0.33 s to the hall).
+  it('draws them in a turn after the last answer’s, behind whatever this window was told meanwhile', async () => {
+    release = wantDocs(['A', 'B']);
+    const heardThen: string[][] = [];
+    waiting.get('A')?.(deck('A', 5));
+    waiting.get('B')?.(deck('B', 5));
+    // Told after the answers came and before they were read: the news of a press.
+    setTimeout(() => heardThen.push(shown()));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(heardThen, 'the slides were drawn before the news was heard').toEqual([[]]);
+    expect(shown()).toEqual(['A', 'B']);
+  });
+
   it('shows a screenful as soon as it has come', async () => {
     release = wantDocs(['A', 'B', 'C']);
     await answer('A', 15);
@@ -110,25 +124,9 @@ describe('a playlist’s presentations, shown together as they come', () => {
   // Each change draws the whole list again, every number under the new slides changed with them. Forty slides at a time,
   // a hundred presentations put back into a playlist of three hundred drew it fifty times: seconds with no answer.
   const LONG = Array.from({ length: 300 }, (_, i) => `D${String(i)}`);
-  /** The most of them asked for and not answered at one time. */
-  let most = 0;
   const allCome = async () => {
-    while (waiting.size > 0) {
-      most = Math.max(most, waiting.size);
-      for (const id of [...waiting.keys()]) await answer(id, 20);
-    }
+    for (const id of [...waiting.keys()]) await answer(id, 20);
   };
-
-  // The main process answers in turn, 2 ms each on this Mac: a press of Next behind a hundred of them waited for all.
-  it('asks for a few at a time, in the list’s order, so that a press of Next never waits behind a hundred', async () => {
-    release = wantDocs(LONG);
-    most = 0;
-    expect([...waiting.keys()]).toEqual(LONG.slice(0, waiting.size));
-    await allCome();
-    expect(shown()).toHaveLength(300);
-    expect(most, 'asked for at once').toBeLessThanOrEqual(8);
-    expect(most, 'asked for at once').toBeGreaterThan(1);
-  });
 
   it('draws a long playlist a few times as it opens, not once a screenful', async () => {
     release = wantDocs(LONG);
@@ -147,9 +145,15 @@ describe('a playlist’s presentations, shown together as they come', () => {
     changes = 0;
     release = wantDocs(LONG);
     short();
+    await vi.runAllTimersAsync();
+    drawnAt = [];
     await allCome();
     expect(shown()).toHaveLength(300);
     expect(changes, 'the list drawn again as 100 presentations came back').toBeLessThanOrEqual(2);
+    // Every number below them changes in that draw: their own slides come in the turns after it.
+    expect(drawnAt[0], 'slides drawn with the numbers of 300 presentations').toBe(0);
+    await vi.runAllTimersAsync();
+    expect(slidesDrawn(useDocs.getState())).toBe(6000);
   });
 
   // Their 2,000 slides drawn in that one change held the window for 2.8 s: a press of Next waited for all of them.

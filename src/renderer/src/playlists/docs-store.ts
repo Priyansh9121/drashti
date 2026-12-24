@@ -26,13 +26,6 @@ export const useDocs = create<DocsView>(() => ({ docs: {}, coming: new Set() }))
 
 /** Ids asked for and not answered yet: never asked twice at once. */
 const asking = new Set<string>();
-/**
- * How many of them the main process is asked for at a time; the rest wait here. It answers in turn: asked for a hundred
- * (2 ms each on a new Mac, more on an old one), it heard a press of Next only after them all (alpha.31).
- */
-const AT_ONCE = 6;
-let asked = 0;
-const toAsk: (() => void)[] = [];
 let watching = false;
 
 /**
@@ -45,6 +38,8 @@ const arrived = new Map<string, PresentationDoc | null>();
 const SLIDES_AT_ONCE = 40;
 const SHOWN_WITHIN_MS = 100;
 let within: ReturnType<typeof setTimeout> | undefined;
+/** They are shown in the next turn. */
+let next = false;
 
 const slidesIn = (docs: Iterable<PresentationDoc | null>): number => {
   let slides = 0;
@@ -81,12 +76,16 @@ function drawInTurns(size = A_TURN, from = 0): void {
   });
 }
 
-/** Show what has arrived, in one change: a screenful of its slides, and the rest in turns. */
+/**
+ * Show what has arrived, in one change: a screenful of its slides, and the rest in turns. More than that come into a
+ * list shown already wait for their turns, each of them: the change draws every number below them.
+ */
 function show(): void {
   clearTimeout(within);
   within = undefined;
+  next = false;
   const { docs, coming } = useDocs.getState();
-  const next = { ...docs };
+  const now = { ...docs };
   const first: string[] = [];
   let changed = false;
   for (const [id, doc] of arrived) {
@@ -97,14 +96,17 @@ function show(): void {
     const kept = had && doc ? keepSlides(had, keepSame(had, doc)) : doc;
     if (Object.hasOwn(docs, id) && kept === had) continue;
     if (!Object.hasOwn(docs, id)) first.push(id);
-    next[id] = kept;
+    now[id] = kept;
     changed = true;
   }
   arrived.clear();
   if (!changed) return;
+  const later =
+    coming.size > 0 ||
+    (Object.keys(docs).length > 0 && slidesIn(first.map((id) => now[id] ?? null)) > SLIDES_AT_ONCE);
   useDocs.setState({
-    docs: next,
-    coming: coming.size > 0 ? new Set([...coming, ...first]) : draw(first, next, SLIDES_AT_ONCE),
+    docs: now,
+    coming: later ? new Set([...coming, ...first]) : draw(first, now, SLIDES_AT_ONCE),
   });
   drawInTurns();
 }
@@ -112,8 +114,6 @@ function show(): void {
 async function read(id: string): Promise<void> {
   if (asking.has(id)) return;
   asking.add(id);
-  if (asked < AT_ONCE) asked += 1;
-  else await new Promise<void>((go) => toAsk.push(go));
   let doc: PresentationDoc | null;
   try {
     doc = await window.drashti.library.getPresentation(id);
@@ -121,14 +121,17 @@ async function read(id: string): Promise<void> {
     doc = null;
   } finally {
     asking.delete(id);
-    const next = toAsk.shift();
-    if (next) next();
-    else asked -= 1;
   }
   arrived.set(id, doc);
   const enough = Math.max(SLIDES_AT_ONCE, slidesIn(Object.values(useDocs.getState().docs)));
-  if (asking.size === 0 || slidesIn(arrived.values()) >= enough) show();
-  else within ??= setTimeout(show, SHOWN_WITHIN_MS);
+  if (next) return;
+  // In a turn of its own, behind what this window has been told since: a press waits until the one before it is seen
+  // here (operator/actions.ts), and that news stood behind these answers.
+  next = asking.size === 0 || slidesIn(arrived.values()) >= enough;
+  if (next) {
+    clearTimeout(within);
+    within = setTimeout(show);
+  } else within ??= setTimeout(show, SHOWN_WITHIN_MS);
 }
 
 /** Read again what the library changed: every presentation, a passage's text, or a Repeat Slides playlist's steps. */

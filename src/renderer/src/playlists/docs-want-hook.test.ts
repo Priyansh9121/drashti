@@ -76,8 +76,11 @@ const fake = {
   playlists: { onChanged: () => () => undefined },
 };
 
-/** Every read answered, and every release's sweep (a microtask after it) done. */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+/** Every read answered and shown (in the turn after the last answer's), and every release's sweep (a microtask) done. */
+const settle = async () => {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+};
 const held = () => Object.keys(useDocs.getState().docs).sort();
 // One render of a list showing these presentations' rows, which holds their docs.
 const ListRender = ({ ids }: { ids: readonly string[] }) => {

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { A_TURN, AT_ONCE, nextTurn, placesFor, rowsDrawn, type RowsDrawn } from './rows-drawn';
+import {
+  A_TURN,
+  AT_ONCE,
+  nextTurn,
+  NONE_COMING,
+  placesFor,
+  rowsComing,
+  rowsDrawn,
+  type RowsDrawn,
+} from './rows-drawn';
 
 /*
  * alpha.31: a long list draws more than a screenful at once and the rest a few rows a turn (useRowsDrawn). Placeholder
@@ -81,5 +90,29 @@ describe('how many of a long list’s rows are drawn', () => {
     // No turn, however fast, is trusted with a whole library.
     expect(nextTurn(A_TURN, 0)).toBe(40);
     expect(nextTurn(160, 1)).toBe(160);
+  });
+});
+
+describe('rows put into a list shown already', () => {
+  const ids = (from: number, count: number) =>
+    Array.from({ length: count }, (_, i) => `row-${String(from + i)}`);
+  const shown = { which: 'a', ids: ids(0, 200), coming: NONE_COMING };
+
+  it('a few come with the change that made them; of a hundred put back, the first, and the rest wait', () => {
+    expect(rowsComing(shown, 'a', [...ids(0, 5), ...ids(500, AT_ONCE), ...ids(5, 195)]).coming.size).toBe(0);
+    const back = rowsComing(shown, 'a', [...ids(0, 5), ...ids(500, 100), ...ids(5, 195)]);
+    expect([...back.coming]).toEqual(ids(500 + AT_ONCE, 100 - AT_ONCE));
+  });
+
+  it('those that wait go on waiting for their turn as a row is moved, taken out or put in meanwhile', () => {
+    const back = rowsComing(shown, 'a', [...ids(500, 100), ...shown.ids]);
+    const then = rowsComing(back, 'a', [...ids(0, 1), ...ids(500, 100), ...ids(2, 198), 'row-900']);
+    expect(then.coming).toBe(back.coming);
+  });
+
+  it('a list that opens, or another one, is not this one’s to hold back', () => {
+    expect(rowsComing({ ...shown, ids: [] }, 'a', ids(0, 300)).coming.size).toBe(0);
+    expect(rowsComing(shown, 'b', ids(500, 300)).coming.size).toBe(0);
+    expect(rowsComing(shown, 'a', shown.ids)).toBe(shown);
   });
 });
