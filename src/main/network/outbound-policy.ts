@@ -1,12 +1,4 @@
-import { lookup } from 'node:dns/promises';
 import { BlockList, isIP } from 'node:net';
-
-export interface Address {
-  address: string;
-  family: number;
-}
-export type Resolve = (host: string) => Promise<Address[]>;
-export const resolveAddresses: Resolve = (host) => lookup(host, { all: true, verbatim: true });
 
 const special = new BlockList();
 for (const [ip, prefix] of [

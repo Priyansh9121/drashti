@@ -199,7 +199,7 @@ require(process.argv.at(-1));
       await expect.poll(async () => (await status()).recording.state).toBe('off');
       const cause =
         fault === 'sync-EIO'
-          ? 'disk could not keep what was written'
+          ? 'drive could not keep what was written'
           : 'drive is full. Free some space on it';
       expect((await status()).recording.message).toContain(cause);
       await expect.poll(async () => (await notices(win)).join(' ')).toContain(cause);
