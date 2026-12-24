@@ -13,6 +13,7 @@ import {
   CHAT_POP_FADE_TOKEN,
   popAfter,
   popChangesAt,
+  popHeld,
   popPhase,
   popWords,
   type ChatPop,
@@ -37,9 +38,10 @@ export interface ChatPopViewProps {
   still: boolean;
   onOpen: () => void;
   onDismiss: () => void;
+  onHold?: (on: boolean) => void;
 }
 
-export function ChatPopView({ pop, leaving, still, onOpen, onDismiss }: ChatPopViewProps) {
+export function ChatPopView({ pop, leaving, still, onOpen, onDismiss, onHold }: ChatPopViewProps) {
   const ref = useRef<HTMLDivElement>(null);
   const words = pop ? popWords(pop) : null;
   const shown = pop !== null;
@@ -63,6 +65,9 @@ export function ChatPopView({ pop, leaving, still, onOpen, onDismiss }: ChatPopV
           ref={ref}
           data-testid="chat-pop"
           data-leaving={leaving || undefined}
+          // Held by a pointer that moves onto it, never by one it came up under.
+          onPointerMove={() => onHold?.(true)}
+          onPointerLeave={() => onHold?.(false)}
           className={`pointer-events-auto flex w-full items-start gap-2 rounded-lg border border-line bg-panel p-3 text-fg shadow-overlay ${still ? '' : 'motionui-chat-pop transition-opacity [transition-duration:var(--dur-surface-exit)] motion-reduce:transition-none'}`}
           style={{ opacity: leaving ? 0 : 1 }}
         >
@@ -144,6 +149,10 @@ export function ChatPopup() {
       leaving={phase === 'leaving'}
       still={still}
       onDismiss={() => usePop.setState({ pop: null })}
+      onHold={(on) => {
+        const next = popHeld(pop, on, Date.now());
+        if (next !== pop) usePop.setState({ pop: next });
+      }}
       onOpen={() => {
         usePop.setState({ pop: null });
         openChatFromPop();
