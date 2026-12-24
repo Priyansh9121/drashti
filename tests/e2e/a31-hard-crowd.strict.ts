@@ -1182,7 +1182,7 @@ test('two projectors of one name, the hall’s in the other one’s socket: dark
     await win.screenshot({ path: test.info().outputPath('hall-dark.png') });
     await win.keyboard.press('Space');
     await dark.getByTestId('hall-dark-show-there').click();
-    await win.getByTestId('keep-screens-keep').click();
+    // (Keep these screens? is asked too, but never in tests that are not about it: DRASHTI_TEST_KEEP_SCREENS.)
     await expect.poll(async () => (await hallWindows(app)).filter(Boolean)).toEqual([true]);
     await expect(dark).toHaveCount(0);
     // The window of the display that is away is kept hidden for 10 s; then this one is alone.
