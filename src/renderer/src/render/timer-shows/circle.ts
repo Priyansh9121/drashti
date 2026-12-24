@@ -636,7 +636,7 @@ export const circle: DrawShow = (ctx, f) => {
     [false, 1],
     [true, 0.85 * day],
   ] as const) {
-    if (a <= 0.004) continue;
+    if (a <= 0) continue;
     ctx.globalAlpha = a;
     ctx.drawImage(hills(w, h, foot, bright), 0, Math.round(foot - 0.03 * h));
   }
@@ -661,7 +661,7 @@ export const circle: DrawShow = (ctx, f) => {
       mix(q, smooth(q), 0.6),
       0.2,
       0.2 * unit(q * 5) * unit((1 - q) * 5),
-      1 - smooth(between(q, 0.86, 1)),
+      smooth(unit(past / 90)) * (1 - smooth(between(q, 0.86, 1))),
     );
   }
 };
