@@ -20,6 +20,10 @@
           color-mix(in oklab, var(--console-set-top, #ffffff) 55%, var(--console-s1))
         )
       );
+      /* Where the keys are of another tone than the window, their signs are too: here they stand on the window's own pane. */
+      &:is([data-key-tone='own'] *) {
+        --console-ic: var(--console-rail-ring);
+      }
       & :is([role='toolbar'], .tool-panel-pane) {
         background-image: linear-gradient(
           180deg,

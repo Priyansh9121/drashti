@@ -20,6 +20,14 @@
   --silk-limestone: url('../assets/silk/limestone.webp');
   --silk-espresso: url('../assets/silk/espresso.webp');
   --silk-amber-bar: url('../assets/silk/amber-bar.webp');
+  --silk-noon: url('../assets/silk/noon.webp');
+  --silk-candle: url('../assets/silk/candle.webp');
+  --silk-copper: url('../assets/silk/copper.webp');
+  --silk-sky: url('../assets/silk/sky.webp');
+  --silk-denim: url('../assets/silk/denim.webp');
+  --silk-ice: url('../assets/silk/ice.webp');
+  --silk-sandstone: url('../assets/silk/sandstone.webp');
+  --silk-sapphire: url('../assets/silk/sapphire.webp');
 }
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   html[data-material='glass'][data-arrangement='console'][data-window-look='depth'][data-appearance]
@@ -81,7 +89,9 @@
       --k3-cast: var(--glass-cast);
     }
     &
-      :where([data-variant='ghost'], [data-variant='danger'], [data-key31='quiet']):where(:not(:hover, [aria-pressed='true'], [aria-checked='true'])) {
+      :where([data-variant='ghost'], [data-variant='danger'], [data-key31='quiet']):where(
+        :not(:hover, [aria-pressed='true'], [aria-checked='true'])
+      ) {
       --k3-face-a: var(--console-k1);
       --k3-face-b: var(--console-k2);
       --k3-foot: var(--console-k3);
@@ -221,11 +231,10 @@
        between them, and the light that goes with the mouse is a brighter piece of it. */
     &
       [data-header]
-      :is(
-        [data-variant='ghost']:not([data-top-keys] *),
-        [data-variant='warning'],
-        [data-top-keys]
-      ):not(:disabled, [data-console-choice-group] *) {
+      :is([data-variant='ghost']:not([data-top-keys] *), [data-variant='warning'], [data-top-keys]):not(
+        :disabled,
+        [data-console-choice-group] *
+      ) {
       --bar-dark: clamp(0, (l - 0.5) * 99, 1);
       --bar-top: oklch(from var(--console-hdt) 1 0 0 / calc(0.95 - 0.5 * var(--bar-dark)));
       --bar-line: oklch(from var(--console-hdt) var(--bar-dark) 0 0 / calc(0.2 + 0.08 * var(--bar-dark)));
@@ -259,8 +268,8 @@
       &[data-top-keys] {
         --follow31: linear-gradient(
           180deg,
-          oklch(from var(--console-hdt) 1 0 0 / calc(0.95 - 0.7 * var(--bar-dark))),
-          oklch(from var(--console-hdt) 1 0 0 / calc(0.62 - 0.5 * var(--bar-dark)))
+          oklch(from var(--console-hdt) 1 0 0 / calc(0.95 - 0.83 * var(--bar-dark))),
+          oklch(from var(--console-hdt) 1 0 0 / calc(0.62 - 0.56 * var(--bar-dark)))
         );
         --follow31-edge:
           inset 0 1px 0 0 var(--bar-top), inset 0 0 0 1px var(--bar-line), 0 1px 0 0 var(--bar-foot);
@@ -269,6 +278,11 @@
 
     & [data-testid='screens-summary'] > [aria-hidden] {
       background-color: color-mix(in srgb, var(--console-hdt) 16%, transparent);
+    }
+
+    /* A quiet badge is let into the bar, a shade away from its word, so the word never loses by it. */
+    & [data-header] [data-badge]:not(.bg-live) {
+      background-color: oklch(from var(--console-hdt) clamp(0, (0.5 - l) * 99, 1) 0 0 / 0.2);
     }
 
     /* 3. The ground: one sheet of silk; the bar and the panels are panes over it. */
@@ -320,9 +334,46 @@
       border-radius: 14px;
       background-color: var(--glass-words);
     }
+    /* Words that stand on the silk itself have a plate under them in its own quiet shade (`ribq`): nothing to see where the
+       silk is quiet, and a light of it that passes there, in a small window or scrolled, never takes them. */
+    &
+      [data-light-ground31]
+      [data-zone='middle']
+      :is(
+        .today-head,
+        .today-title,
+        .today-foot,
+        [data-testid='centre-playlist'] [data-empty],
+        [data-today-under] > .overflow-y-auto > .my-auto > [role='alert'],
+        [data-today-under] > * > [data-shown]
+      ) {
+      --glass-plate: color-mix(in srgb, var(--console-ribq) 94%, transparent);
+      background-color: var(--glass-plate);
+      /* An empty place fills the dashed box round it. */
+      border-radius: inherit;
+      &:not([data-empty]) {
+        /* No edge of its own: it ends as a shade does. Its corners are square, so no blur goes round a corner. */
+        border-radius: 0;
+        box-shadow: 0 0 12px 8px var(--glass-plate);
+      }
+      /* Today as a whole stands on a pane where the silk is never quiet (Storm). */
+      &:is(.today-head, .today-title, .today-foot) {
+        --glass-plate: color-mix(
+          in srgb,
+          var(--console-ribq) max(0%, 94% - var(--console-hp, 0%)),
+          transparent
+        );
+      }
+      &:is(.today-head, .today-title) {
+        width: fit-content;
+      }
+    }
     & [data-testid='playlist-items'] > [data-item-index],
     & [data-light-ground31] [data-testid='slide-grid'] {
       background-color: color-mix(in srgb, var(--glass-tile) 94%, transparent);
+    }
+    & [data-light-ground31] [data-testid='slide-grid'] {
+      border-radius: 14px 14px 0 0;
     }
     /* The one on the screens speaks as what is chosen does; its red bar and its dot say which it is. */
     & [data-zone='middle'] [data-testid='slide-thumb'][aria-current='true'] {
@@ -348,6 +399,27 @@
     }
     & [data-light-ground31] [data-header] {
       background-color: transparent;
+    }
+    /* What empties a search is a cross in the quiet words' colour: the browser's own is blue. */
+    & input[type='search']::-webkit-search-cancel-button {
+      appearance: none;
+      inline-size: 16px;
+      block-size: 16px;
+      background-color: var(--console-mu);
+      clip-path: polygon(
+        22% 14%,
+        50% 42%,
+        78% 14%,
+        86% 22%,
+        58% 50%,
+        86% 78%,
+        78% 86%,
+        50% 58%,
+        22% 86%,
+        14% 78%,
+        42% 50%,
+        14% 22%
+      );
     }
   }
 }
