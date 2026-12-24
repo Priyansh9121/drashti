@@ -140,6 +140,7 @@ function TrimTime({
       <div className="flex gap-2">
         <TextInput
           value={field.text}
+          className="w-full min-w-0"
           data-focus-name={focusName}
           onChange={(e) => {
             const text = e.currentTarget.value;
@@ -652,7 +653,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                           key={part.key}
                           role="group"
                           aria-label={`Part ${n}`}
-                          className="grid grid-cols-[1fr_1fr_auto] items-end gap-3"
+                          className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-3"
                           data-testid="clip-part"
                         >
                           <TrimTime
