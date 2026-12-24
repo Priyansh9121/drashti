@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronUp, type LucideIcon } from './icons';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronUp, type Icon } from './icons';
 import { TurningChevron } from './TurningChevron';
 
 const css = readFileSync(join(import.meta.dirname, 'arrows.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
@@ -34,8 +34,8 @@ function corners(d: string): Point[] {
   }
   return points;
 }
-const drawing = (icon: LucideIcon | typeof TurningChevron, props: object) => {
-  const markup = renderToStaticMarkup(createElement(icon as LucideIcon, props));
+const drawing = (icon: Icon | typeof TurningChevron, props: object) => {
+  const markup = renderToStaticMarkup(createElement(icon as Icon, props));
   return { markup, paths: [...markup.matchAll(/ d="([^"]+)"/gu)].map((m) => corners(m[1] ?? '')) };
 };
 /** What the sheet says of a fold's shape: a place, a length or an angle, for its first arm or its second. */
