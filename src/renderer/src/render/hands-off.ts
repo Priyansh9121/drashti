@@ -36,6 +36,7 @@ export function handsOff(): Promise<void> {
       // eslint-disable-next-line no-restricted-syntax -- paces the unseen warm-up's drawing: no frame waits on it
       if (left > 0) setTimeout(look, left);
       else
+        // eslint-disable-next-line no-restricted-syntax -- the same: it says when nobody presses, and draws nothing
         requestIdleCallback(
           () => {
             resolve();

@@ -170,7 +170,7 @@ it('the keyboard opened it: no key is the show’s until something there has the
   expect(all()).toEqual(DOES);
   // The page says which opened it, and hears of it again (below), from its first line.
   expect(page).toMatch(
-    /handShowKeys31\([^;]*byKeyboardFrom\(window\.location\.search\),\s*window\.drashti\.tools\.onByKeyboard,?\s*\);/u,
+    /handShowKeys31\([^;]*byKeyboardFrom\(window\.location\.search\),\s*\((\w+)\) => window\.drashti\.tools\.onByKeyboard\(\1\),?\s*\);/u,
   );
 });
 it('open already, the keyboard brings it forward: no key is the show’s until something there has the keyboard', () => {
