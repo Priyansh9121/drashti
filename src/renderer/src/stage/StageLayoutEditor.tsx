@@ -1,5 +1,5 @@
 import { Loading } from '../ui/States';
-import { lazy, Suspense, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { CALENDAR_LANG_NAMES, CALENDAR_LANGS } from '../../../shared/calendar';
 import { shortcutText } from '../../../shared/keymap';
 import type { StageBackgroundMedia, StageBox, StageBoxKind } from '../../../shared/stage-layouts';
@@ -26,6 +26,7 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { Dialog } from '../ui/Dialog';
+import { ownUndo } from '../ui/edit-undo';
 import { KeepChangesDialog, settingsChanged } from '../ui/KeepChanges';
 import { plural } from '../ui/text';
 import { ColorInput, Field, Select, Textarea, TextInput } from '../ui/Field';
@@ -491,6 +492,7 @@ export function StageLayoutEditor({ platform = '' }: { platform?: string }) {
   const [renaming, setRenaming] = useState(false);
   // A box being dragged (Session 55): the layout as it was when the drag began, for one Undo step at its end.
   const dragFrom = useRef<typeof s.editing>(null);
+  useEffect(() => (s.open ? ownUndo({ undo: undoStage }) : undefined), [s.open]);
   if (!s.open) return null;
   const e = s.editing;
   const dirty = isDirty(s);

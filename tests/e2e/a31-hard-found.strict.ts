@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { apart, Child, say, type Step } from './a31-hard-monkey';
-import { letTimePass, type PageGlobals } from './helpers';
+import { holdStill, letTimePass, openSection, type PageGlobals } from './helpers';
 
 /*
  * What a31-hard-monkey.strict.ts came upon, looked into and kept as tests of its own. Placeholder words only.
@@ -233,6 +233,66 @@ test('Oops takes back the music started by mistake, or the Pause, and never the 
     await expect.poll(async () => (await up()).slide, { message: 'Oops after the drag' }).toBeNull();
     expect((await up()).video, 'the drag is no step').toBe('plays');
     await expect.poll(() => hallVideo('paused')).toBe(false);
+  } finally {
+    await child.close();
+  }
+});
+
+/** One of two lower thirds deleted with the keyboard: it had gone on to the other one's Delete, and Enter took that too. */
+test('after a delete with the keyboard one more Enter deletes nothing, and the keyboard is on the row in its place', async () => {
+  test.setTimeout(180_000);
+  const child = await Child.start({ mode: 'pro', width: 1440, height: 900, colour: 's76' });
+  const { win } = child;
+  try {
+    await win.evaluate(async () => {
+      const d = (globalThis as PageGlobals).drashti;
+      for (const n of ['one', 'two']) {
+        await d.messages.create({ name: `Placeholder ${n}`, template: `Placeholder ${n}`, fields: {} });
+        await d.music.create(`Placeholder music ${n}`);
+      }
+    });
+    for (const [section, list, key] of [
+      ['lower-thirds', 'lower-thirds', 'lower-third-delete'],
+      ['messages', 'messages', 'message-delete'],
+      // Only the chosen one has a Delete there, and the next one is chosen as it goes.
+      ['audio', 'music-playlists', 'music-delete'],
+      // Chosen, its Delete is shown; the next one is not chosen by itself.
+      [null, 'playlist-tree', 'row-delete'],
+    ] as const)
+      await test.step(list, async () => {
+        if (section) await openSection(win, section);
+        const rows = win.getByTestId(list).locator('li');
+        if (!section)
+          await rows.getByTestId('playlist-node').filter({ hasText: 'Placeholder Evening' }).click();
+        // Only the shown Delete of a chosen row, or the first row's.
+        const remove = win.getByTestId(list).getByTestId(key).filter({ visible: true }).first();
+        // Down to two, so that the one left is alone.
+        while (section && (await rows.count()) > 2) {
+          const all = await rows.count();
+          await remove.click();
+          await expect(rows).toHaveCount(all - 1);
+        }
+        const left = (await rows.count()) - 1;
+        await remove.focus();
+        await win.keyboard.press('Enter');
+        await expect(rows).toHaveCount(left);
+        const on = () =>
+          win.evaluate(() => {
+            const el = document.activeElement;
+            return el === document.body
+              ? 'nowhere'
+              : `${el?.tagName ?? ''} ${el?.getAttribute('data-testid') ?? ''}`;
+          });
+        await expect.poll(on).not.toBe('nowhere');
+        const now = await on();
+        await win.keyboard.press('Enter');
+        await holdStill(
+          async () => (await rows.count()) === left,
+          700,
+          `one more Enter deletes nothing (the keyboard was on: ${now})`,
+        );
+        expect(now, 'on the row, not on one of its keys').toMatch(/^LI /u);
+      });
   } finally {
     await child.close();
   }

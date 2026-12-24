@@ -6,12 +6,14 @@ import '../styles/windows31.css';
 import { AccessListApp } from './AccessListApp';
 import { WindowBoundary } from '../ui/WindowBoundary';
 import { reportRenderError } from '../ui/render-errors';
+import { refuseElsewhere } from '../ui/edit-undo';
 
 /*
  * View › Access List… (Session 54, E4): the owner's window onto the access list, on the owner's computer only
  * (src/main/access/access-list-window.ts). It asks the main process for everything: the list is the main
  * process's to ask, as the owner.
  */
+refuseElsewhere();
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');
 const sendError = (report: Parameters<typeof window.drashti.app.renderError>[0]) =>

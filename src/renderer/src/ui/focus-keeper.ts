@@ -7,7 +7,9 @@
  * the control (the show controls' Clear one layer, the status bar, the middle, the header), or, where that went too
  * (the Simple/Pro switch), the one like it that came in its place. Never on another show control or a field: Enter
  * there presses nothing, and Space and the arrows still run the show, as on the window's body (useKeymap). The next Tab
- * goes on from there. A control made again in its place (the same test id, alone in the window) takes it back.
+ * goes on from there. A control made again in its place (the same test id, alone in the window before and after) takes it
+ * back. Where it went with its row of a list (a lower third, a message, a playlist deleted), the row that came in its
+ * place has it, as a whole: Enter there presses nothing, never the next row's Delete (alpha.31, the hard tests).
  *
  * Last of all: the window's own code puts the keyboard back first where it knows better (a menu to what opened it, the
  * Library sheet to Library, the open playlist's rows after a move, ui/Dialog.tsx to what opened a dialog), so the keeper
@@ -37,10 +39,20 @@ interface Place {
   readonly label: string | null;
 }
 
+/** A row of a list the control sat in. */
+interface Row {
+  readonly el: HTMLElement;
+  readonly list: HTMLElement;
+  readonly at: number;
+}
+
 /** Where a control was, read while it had the keyboard (once it has gone, its parents are gone from it too). */
 interface Trail {
   /** Its places, the nearest first. */
   readonly places: readonly Place[];
+  /** Its rows, the nearest first (a deck's slide, then the deck). */
+  readonly rows: readonly Row[];
+  /** Its test id, where nothing else in the window had it: another row's key is never the same one made again. */
   readonly testid: string | null;
 }
 
@@ -53,12 +65,19 @@ let installed = false;
 let held: HTMLElement | null = null;
 let prior: HTMLElement | null = null;
 
+/** The list's rows of the same kind: where they can be chosen those, never “Add a video…” under them. */
+const rowsLike = (row: Element, list: Element) =>
+  [...list.children].filter((r) => r.hasAttribute('data-select-id') === row.hasAttribute('data-select-id'));
+
 /** Read where `el` is, for when it goes. */
 export function rememberPlace(el: HTMLElement): void {
   if (!el.isConnected) return;
   const places: Place[] = [];
+  const rows: Row[] = [];
   // From itself (a place the keeper gave the keyboard to, that goes in its turn: one like it in its place).
-  for (let at: HTMLElement | null = el; at && at !== document.body; at = at.parentElement)
+  for (let at: HTMLElement | null = el; at && at !== document.body; at = at.parentElement) {
+    const list = at.parentElement;
+    if (at.tagName === 'LI' && list) rows.push({ el: at, list, at: rowsLike(at, list).indexOf(at) });
     if (at.matches(PLACES))
       places.push({
         el: at,
@@ -66,17 +85,26 @@ export function rememberPlace(el: HTMLElement): void {
         role: at.getAttribute('role'),
         label: at.getAttribute('aria-label'),
       });
+  }
   // A portal may have no landmark of its own (a help card, a menu). Keep its originating region through every
   // control inside it, even when the last control and its predecessor both go away together.
   if (places.length === 0) {
     const from = trails.get(el) ?? (prior ? trails.get(prior) : undefined);
-    if (from) places.push(...from.places);
+    if (from) {
+      places.push(...from.places);
+      rows.push(...from.rows);
+    }
   }
+  const testid = el.dataset['testid'] ?? null;
   trails.set(el, {
     places,
-    testid: el.dataset['testid'] ?? null,
+    rows,
+    testid: testid !== null && withTestId(testid).length === 1 ? testid : null,
   });
 }
+
+const withTestId = (id: string) =>
+  document.querySelectorAll<HTMLElement>(`[data-testid="${CSS.escape(id)}"]`);
 
 /** The dialog over all others, if one is open. Asked for once a search: a long playlist has a thousand keys alike. */
 function topDialog(): Element | undefined {
@@ -127,11 +155,18 @@ function placeFor(lost: HTMLElement): { el: HTMLElement; place: boolean } | null
   const trail = trails.get(lost);
   if (!trail) return null;
   const top = topDialog();
+  // The row in the place of the one it went with, or the last where that was the last.
+  for (const { el, list, at } of trail.rows) {
+    if (el.isConnected) continue;
+    const rows = rowsLike(el, list);
+    const next = rows[Math.min(at, rows.length - 1)];
+    if (next instanceof HTMLElement && usable(next, top)) return { el: next, place: true };
+  }
   // The same control, made again (its test id, alone in the window).
   if (trail.testid !== null) {
-    const same = [
-      ...document.querySelectorAll<HTMLElement>(`[data-testid="${CSS.escape(trail.testid)}"]`),
-    ].filter((el) => el !== lost && el.matches(FOCUSABLE) && !el.matches(':disabled') && usable(el, top));
+    const same = [...withTestId(trail.testid)].filter(
+      (el) => el !== lost && el.matches(FOCUSABLE) && !el.matches(':disabled') && usable(el, top),
+    );
     const [only] = same;
     if (only && same.length === 1) return { el: only, place: false };
   }

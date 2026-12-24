@@ -19,6 +19,7 @@ import { connectDrawingMode, useDrawingMode } from '../operator/drawing-mode';
 import { isTyping, shortcutKey } from '../operator/useKeymap';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
+import { ownUndo } from '../ui/edit-undo';
 import { Select, TextInput } from '../ui/Field';
 import { Redo2, RotateCcw, Undo2 } from '../ui/icons';
 import { Notice } from '../ui/Notice';
@@ -402,8 +403,8 @@ export function AdjustPicture({
     setG(next);
     send(next);
   };
-  // Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z while this is open (typing in a field undoes the typing): taken here, so the Edit
-  // menu's own Undo never acts on something else meanwhile.
+  // Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z while this is open (typing in a field undoes the typing): taken here, and
+  // from the Edit menu too (ui/edit-undo.ts), so it never acts on something else meanwhile.
   const steps = useRef({ undo, redo });
   useEffect(() => {
     steps.current = { undo, redo };
@@ -417,8 +418,10 @@ export function AdjustPicture({
       else steps.current.undo();
     };
     window.addEventListener('keydown', onKey);
+    const off = ownUndo({ undo: () => steps.current.undo(), redo: () => steps.current.redo() });
     return () => {
       window.removeEventListener('keydown', onKey);
+      off();
     };
   }, []);
   const px = (share: number, of: 'width' | 'height') => share * pixels[of];
