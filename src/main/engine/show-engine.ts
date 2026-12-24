@@ -718,6 +718,7 @@ export class ShowEngine {
     this.lookAtClock();
     this.at = this.clock();
     try {
+      this.trackOver();
       return change();
     } finally {
       this.at = null;
@@ -4705,6 +4706,20 @@ export class ShowEngine {
         this.bookkeeping = false;
       }
     });
+  }
+
+  /** A track over by now ends first, by itself: it is no part of the change that comes in the same moment (alpha.31). */
+  private trackOver(): void {
+    if (this.bookkeeping) return;
+    this.meanwhile(
+      'the music’s next track',
+      () => {
+        const a = this.musicNow();
+        const key = this.musicKey(a);
+        if (a && key !== null && (this.endsAt(a) ?? Infinity) <= this.now()) this.musicEnded(key);
+      },
+      undefined,
+    );
   }
 
   /**

@@ -251,12 +251,23 @@ export class Model {
     };
     // The row before is a sound's, and is where that Next came from: undone, a cover comes off; gone to, it is heard alone.
     const gone = was?.changed && before?.heard && came(before) && hall?.covered;
-    const heardIn = (to: To) => to.up.sound === hall?.heard?.sound && to.up.over === hall?.heard?.over;
+    // Music on now plays on with either: only a slide's own sound over it tells.
+    const heardIn = (to: To) =>
+      (this.up.from === 'music' || to.up.sound === hall?.heard?.sound) && to.up.over === hall?.heard?.over;
     const rather = hall?.heard && undone && before && came(before) && heardIn(before) && !heardIn(undone);
     if (undone && !gone && (!was?.changed || (came(undone) && !rather))) {
       this.restored = true;
       this.change(undone, 'back');
-    } else if (before) this.change(before, clicked && was?.at.slide === this.at.slide ? 'back' : 'put');
+    } else if (before) {
+      const click = clicked && was?.at.slide === this.at.slide;
+      // That click's Next undone, the slide's own sound it left over the music is back too.
+      const own =
+        click && this.up.from === 'music' && was.up.from === 'music' && was.up.over === hall?.heard?.over;
+      this.change(
+        own ? { ...before, up: { ...before.up, over: was.up.over } } : before,
+        click ? 'back' : 'put',
+      );
+    }
   }
 
   nextRow(delta: 1 | -1): void {
