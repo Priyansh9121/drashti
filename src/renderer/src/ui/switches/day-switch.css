@@ -107,6 +107,10 @@
 [data-day-switch]:has([aria-checked='true']:active) [data-day-part='knob'] {
   scale: 0.96;
 }
+/* In the top bar: clear of the keys beside it, whose tray goes 3 px past them. */
+[data-header] :is([data-day-size='small'], [data-day-small]) {
+  margin-inline-start: 3px;
+}
 /* The top bar's round key, and the pill it opens over the bar. */
 [data-day-small] {
   position: relative;
