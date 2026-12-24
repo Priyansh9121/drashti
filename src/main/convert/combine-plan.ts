@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import type { ClipPart } from '../../shared/clip-parts';
 import { COMBINE_MOST, COMBINE_TRANSITION_MS, type CombineTransition } from '../../shared/video-copies';
-import { libraryInput, ownPieces } from '../media/ffmpeg-input';
+import { libraryInput, openedAt, ownPieces } from '../media/ffmpeg-input';
 import { pictureLine, turnOf } from '../media/ffmpeg-words';
 import { fileVideoArgs } from './file-encoder';
 import { shownMirrored } from './mp4-mirror';
@@ -229,6 +229,8 @@ const MP_4K = (3840 * 2160) / 1e6;
 const COPY_LEAST_S = 1;
 /** A video whose last keyframe is this far from its end (s) is made in one go. */
 const KEYS_FAR_S = 60;
+/** How far the times of a film cut elsewhere may lie from those FFmpeg finds its keyframes by (s). */
+const LATER_S = 0.2;
 /** Read this much before a stretch (s), so the picture showing as it starts is there however far apart they are. */
 const LEAD_S = 1;
 
@@ -373,6 +375,8 @@ function fits(
 /** A stretch of a video copied, in seconds of its own file: up to the keyframe `to`, or (null) to its end. */
 interface Stretch {
   from: number;
+  /** How long after `from` it is opened, and moved back: a film cut elsewhere, opened right at it, is one keyframe early. */
+  later: number;
   to: Packet | null;
   /** When the last picture copied is shown, from the stretch's start. */
   shown: number;
@@ -404,7 +408,9 @@ function copied(frame: Frame, n: number): Stretch | null {
   const last = lastShown(end.filter((p) => to === null || p.pts < to.pts));
   // At the new video's own end its last picture is shown up to it: one whose sound runs on much longer is made anew.
   if (n === frame.inputs.length - 1 && to === null && last < stops - ENDS_WITHIN_S - one) return null;
-  return { from: from.pts, to, shown: last - from.pts };
+  const next = starts.find((k) => k.pts > from.pts)?.pts ?? Infinity;
+  const later = Math.min(LATER_S, (next - from.pts) / 2);
+  return { from: from.pts, later, to, shown: last - from.pts };
 }
 
 /** FFmpeg's filters that make one video's frames [a, b) what the new video's are, counted from 0. */
@@ -438,13 +444,13 @@ function shown(frame: Frame, n: number, a: number, b: number): string {
 }
 
 /**
- * A file opened a little before `seconds`, for what is made from there. From its start it is opened without a seek: one to
- * 0 goes past the frame an AAC sound begins with, and its first 21 ms were then silent (each video's, after each join).
+ * A file opened at `seconds`, from its start without a seek: one to 0 goes past the frame an AAC sound begins with, and
+ * its first 21 ms were then silent (each video's, after each join).
  */
-function openedAt(seconds: number, file: string): string[] {
-  const from = seconds - LEAD_S;
-  return [...(from > 0 ? ['-ss', from.toFixed(6)] : []), '-i', file];
-}
+const opened = (seconds: number, file: string): string[] => [
+  ...(seconds > 0 ? openedAt(seconds.toFixed(6)) : []),
+  ...['-i', file],
+];
 
 const hashed = (parts: unknown, ext: string) =>
   `${createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 32)}.${ext}`;
@@ -513,7 +519,7 @@ function made(frame: Frame, from: number, to: number, startS: number, endS: numb
         // One graph from start to end, whatever changes in the video: set up anew, it would count its frames anew.
         ...['-reinit_filter', '0'],
         ...(turn === 0 ? [] : ['-noautorotate']),
-        ...openedAt((own[n] ?? 0) + a / fps, input.file),
+        ...opened((own[n] ?? 0) + a / fps - LEAD_S, input.file),
       ]),
       '-filter_complex',
       filter,
@@ -569,13 +575,15 @@ function copy(frame: Frame, n: number, stretch: Stretch, startS: number, endS: n
       said === '' &&
       headers.size === 1 &&
       pictures[0]?.key === true &&
+      Math.abs(pictures[0].pts) < 0.5 / fps &&
       Math.abs(lastShown(pictures) - stretch.shown) < 0.5 / fps,
     work: endS - startS,
     oneThread: true,
     args: (dest) => [
       ...quiet,
       ...libraryInput('video'),
-      ...['-ss', stretch.from.toFixed(6), '-i', input?.file ?? ''],
+      ...['-itsoffset', stretch.later.toFixed(6), '-ss', (stretch.from + stretch.later).toFixed(6)],
+      ...['-i', input?.file ?? ''],
       ...[...what, '-map_metadata', '-1', '-video_track_timescale', String(TICKS), '-f', 'mp4', dest],
       ...[...what, '-bsf:v', 'h264_mp4toannexb,extract_extradata', ...LISTED],
     ],
@@ -605,7 +613,7 @@ const soundFrom = (since: number) =>
  * crossing over where the picture does. Each piece holds the very AAC frames one long encode would have at its place,
  * so end to end they are that one sound; a piece never begins or ends inside a transition.
  */
-function sounds(frame: Frame, total: number): CombinePiece[] {
+function sounds(frame: Frame, total: number, most: number): CombinePiece[] {
   const { inputs, at, long, own, into, overlap, look, fps, slow } = frame;
   const sample = (frames: number) => Math.round((frames / fps) * HZ);
   const end = sample(total);
@@ -621,12 +629,12 @@ function sounds(frame: Frame, total: number): CombinePiece[] {
   });
   const pieces: CombinePiece[] = [];
   for (let from = 0; from * AAC < end;) {
-    let to = from + SOUND_FRAMES;
+    let to = from + most;
     for (const { n, start, met } of spans)
       if (into[n] && (to + SETTLE.after) * AAC > start && (to - SETTLE.before) * AAC < met)
         to = Math.ceil(met / AAC) + SETTLE.before;
     // What little would be left goes with this one.
-    const last = (to + SOUND_FRAMES / 4) * AAC >= end;
+    const last = (to + most / 4) * AAC >= end;
     const a = Math.max(0, from - SETTLE.before);
     const b = last ? end : (to + SETTLE.after) * AAC;
     const heard = spans.filter(({ start, stop }) => stop > a * AAC && start < b);
@@ -669,7 +677,7 @@ function sounds(frame: Frame, total: number): CombinePiece[] {
         ...['-copyts', '-start_at_zero'],
         ...files.flatMap(({ input, n, start }) => [
           ...['-vn', '-threads', '1', ...libraryInput('video')],
-          ...openedAt(slow ? 0 : (own[n] ?? 0) + (a * AAC - start) / HZ, input.file),
+          ...opened(slow ? 0 : (own[n] ?? 0) + (a * AAC - start) / HZ - LEAD_S, input.file),
         ]),
         ...['-filter_complex', filter, '-map', `[${so}]`],
         ...['-c:a', 'aac', '-aac_coder', 'fast', '-b:a', '192k', '-bsf:a', `noise=drop='${kept}'`],
@@ -701,11 +709,15 @@ function heardAt({ inputs, at, long, own, into, overlap, fps }: Frame): Moment[]
   });
 }
 
-/** Refuse what cannot be joined, in the operator's words; else the pieces that make it, to be joined by combineJoin. */
+/**
+ * Refuse what cannot be joined, in the operator's words; else the pieces that make it, to be joined by combineJoin.
+ * (`soundFrames`: tests ask of short videos what pieces of sound of two minutes do.)
+ */
 export function combinePlan(
   inputs: readonly CombineInput[],
   choice: CombineChoice = CUT,
   slow = false,
+  soundFrames = SOUND_FRAMES,
 ): CombinePlan {
   if (
     choice.transition !== 'cut' &&
@@ -788,7 +800,7 @@ export function combinePlan(
   return {
     ...{ joins, short, width, height, turn, rate },
     lengthMs: Math.round((total / fps) * 1000),
-    pieces: [...sounds(frame, total), ...pictures],
+    pieces: [...sounds(frame, total, soundFrames), ...pictures],
     // The slow way reads as whatever it would be compared with does.
     ...{ heard: slow ? [] : heardAt(frame), seen },
     stops: inputs.flatMap(({ packets }, n) => (packets?.[0].length && !packets[1].length ? [n] : [])),
@@ -901,7 +913,7 @@ export function combineProof(
       // How long is said of each output: said of the file, FFmpeg counts it anew at each new H.264 header.
       args: (dest) => [
         ...[...quiet, '-threads', '1', ...libraryInput('video')],
-        ...[...(start === 0 ? [] : ['-ss', start.toFixed(6)]), '-i', file],
+        ...opened(start, file),
         ...['-map', '0:V:0', '-t', lengthS.toFixed(6), '-c', 'wrapped_avframe', '-fps_mode', 'passthrough'],
         ...['-enc_time_base', `1:${String(TICKS)}`, ...LISTED],
         ...['-map', '0:a:0', '-t', lengthS.toFixed(6), '-f', 'framecrc', dest],
@@ -978,9 +990,7 @@ function beside(
         const at = (from[n] ?? 0) - before;
         return [
           ...['-threads', '1', ...libraryInput('video')],
-          // From a file's very start without a seek (openedAt).
-          ...(at > 0 ? ['-ss', at.toFixed(6)] : []),
-          ...['-t', (before + lengthS).toFixed(6), '-i', of],
+          ...['-t', (before + lengthS).toFixed(6), ...opened(at, of)],
         ];
       }),
       ...['-filter_complex', graph(lengthS, leads), ...as, dest],

@@ -235,11 +235,11 @@ export class PdfEditor {
       const over = {
         ...still,
         background: null,
-        elements: rendered.elements.filter((each) => !each.ofPage),
+        elements: rendered.elements.filter((each) => each.ofPage !== 'picture'),
       };
-      if (over.elements.some((element) => element.kind === 'video' || element.kind === 'timer'))
+      if (over.elements.some((element) => element.kind === 'timer'))
         throw new PdfEditorError(
-          'A page has a video or a running clock on it. Take it off, then save as PDF.',
+          `${ref ? 'Page' : 'Slide'} ${String(slides.indexOf(slide) + 1)} has a running clock on it, and paper cannot show one. Take it off, then save as PDF; Undo puts it back.`,
         );
       const printed = { kind: 'native' as const, slide: still, ...(ref?.crop ? { crop: ref.crop } : {}) };
       if (ref?.ext === 'pdf' && (untouched || turns !== null)) {
@@ -264,17 +264,22 @@ export class PdfEditor {
           if (Buffer.from(data.buffer, data.byteOffset, data.length).includes('/Encrypt'))
             locked.add(ref.sha256);
         }
-        // Nothing can be laid over a page of a PDF its owner locked.
-        if (!untouched && locked.has(ref.sha256)) {
-          pages.push(printed);
-          continue;
-        }
+        // Nothing can be laid over a page of a PDF its owner locked, nor over words that were taken off.
+        const pictured =
+          !untouched &&
+          (locked.has(ref.sha256) || over.elements.some((element) => element.ofPage === 'patch'));
+        // Its other words go along, to be found and copied there as before.
+        if (pictured)
+          over.elements.unshift(
+            ...slide.elements.filter((element) => element.ofPage === 'object' && element.kind === 'text'),
+          );
         pages.push({
           kind: 'original',
           sourceId: ref.sha256,
           page: ref.page,
           ...(!untouched && turns ? { turns } : {}),
-          ...(!untouched && over.elements.length ? { over } : {}),
+          ...(pictured || (!untouched && over.elements.length) ? { over } : {}),
+          ...(pictured ? { pictured } : {}),
           ...(ref.crop ? { crop: ref.crop } : {}),
         });
       } else {

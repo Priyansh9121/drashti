@@ -50,25 +50,31 @@ const BESIDE_THE_WINDOW_TESTS = [
 ];
 
 /**
- * The lower third's drawing is a chunk of its own in the built pages (lower-third-drawing-load.ts in
- * src/renderer/src/render: loaded once a page has drawn). A unit test that draws one, or a Scene with one, has it at
- * once, as before: the view's one import of that loader is given lower-third-drawing-now.ts instead. The loader's own
- * test imports the real one.
+ * What draws a lower third, and what moves a hall message, are pieces of their own in the built pages
+ * (render/later-piece.ts: loaded once a page has drawn). A unit test that draws one, or a Scene with one, has it at
+ * once, as before: the view's one import of its loader is given lower-third-drawing-now.ts instead. The loaders' own
+ * tests import the real ones.
  */
-const DRAWING_LOAD = './lower-third-drawing-load';
-const DRAWING_NOW = resolve('src/renderer/src/render/lower-third-drawing-now.ts');
-const drawingNow = {
-  name: 'drashti-lower-third-drawing-now',
+const PIECES = {
+  'LowerThirdView.tsx': 'lower-third-drawing-load',
+  'HallMessages.tsx': 'message-motion-load',
+};
+const PIECES_NOW = resolve('src/renderer/src/render/lower-third-drawing-now.ts');
+const piecesNow = {
+  name: 'drashti-pieces-now',
   enforce: 'pre' as const,
   resolveId(source: string, importer: string | undefined) {
-    return source === DRAWING_LOAD && importer?.replaceAll('\\', '/').endsWith('/render/LowerThirdView.tsx')
-      ? DRAWING_NOW
+    const from = importer?.replaceAll('\\', '/');
+    return Object.entries(PIECES).some(
+      ([view, load]) => source === `./${load}` && from?.endsWith(`/render/${view}`),
+    )
+      ? PIECES_NOW
       : null;
   },
 };
 
 export default defineConfig({
-  plugins: [drawingNow],
+  plugins: [piecesNow],
   test: {
     environment: 'node',
     pool: 'forks',

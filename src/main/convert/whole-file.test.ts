@@ -1,3 +1,4 @@
+import type * as ChildProcesses from 'node:child_process';
 import { afterEach, expect, it, vi } from 'vitest';
 import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
@@ -12,7 +13,7 @@ import type { CopyOptions } from './convert-service';
  */
 const asked = vi.hoisted((): string[][] => []);
 vi.mock('node:child_process', async (importOriginal) => {
-  const real = await importOriginal<typeof import('node:child_process')>();
+  const real = await importOriginal<typeof ChildProcesses>();
   return {
     ...real,
     spawn: (file: string, args: string[], options: object) => {

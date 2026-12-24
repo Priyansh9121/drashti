@@ -62,6 +62,9 @@ const { TimerText } = await import('./TimerText');
 const { StageClockText } = await import('./StageClockText');
 const { StageTimerText } = await import('./StageTimerText');
 const { holdClock } = await import('./clock');
+const { useTimerNow } = await import('./use-timer-now');
+const { formatTimer } = await import('../../../shared/timers');
+const { flashDimmed } = await import('../../../shared/stage-timer');
 
 interface Drawn {
   props: { children: unknown };
@@ -193,5 +196,65 @@ describe('a timer is drawn again only when what it shows changes (E198)', () => 
     vi.advanceTimersByTime(10_000);
     expect(running.redraws()).toBe(10);
     running.unmount();
+  });
+
+  /** A Timer on a slide, by its hook alone: its time, and whether its flash has it dimmed. */
+  const OnSlide = ({ timer, flash = false }: { timer: TimerState; flash?: boolean }) => {
+    const now = useTimerNow(timer, flash);
+    return {
+      props: { children: `${formatTimer(timer, now)}${flash && flashDimmed(timer, now) ? ' dim' : ''}` },
+    };
+  };
+
+  it.each([
+    ['a stage screen, a message', (timer: TimerState) => TimerText({ timer })],
+    ['a stage timer box', (timer: TimerState) => StageTimerText({ box: { format: 'mss' }, timer })],
+    ['a slide', (timer: TimerState) => OnSlide({ timer })],
+  ])('one that ran out while the link was away shows its end, not its full time: %s', (_where, draw) => {
+    const view = mount(() => draw(countdown({ durationMs: 7_000 })));
+    expect(view.text()).toBe('0:07');
+    vi.advanceTimersByTime(40_000);
+    // Back: it was started and is over.
+    view.redraw(() => draw(countdown({ durationMs: 7_000, startedAt: START + 5_000 })));
+    expect(view.text()).toBe('0:00');
+    const drawn = view.redraws();
+    vi.advanceTimersByTime(30_000);
+    expect([view.text(), view.redraws()]).toEqual(['0:00', drawn]);
+    view.unmount();
+  });
+
+  it('a slide’s: once a second, as its second turns, and no more; also where the clock is late to turn', () => {
+    const timer = countdown({ startedAt: START });
+    const view = mount(() => OnSlide({ timer }));
+    vi.advanceTimersByTime(10_005);
+    expect([view.text(), view.redraws()]).toEqual(['4:50', 10]);
+    // This computer's clock still says the time last drawn (Windows' turns every 15 ms): asked again.
+    const drawnAt = Date.now() - 4;
+    vi.advanceTimersByTime(980);
+    vi.setSystemTime(drawnAt - 16);
+    vi.advanceTimersByTime(17);
+    vi.setSystemTime(drawnAt + 997);
+    vi.advanceTimersByTime(3_000);
+    expect(view.text()).toBe('4:47');
+    view.unmount();
+  });
+
+  it('a slide’s flash at zero is drawn, though its time stands at 0:00: ten seconds, then no more', () => {
+    const timer = countdown({ durationMs: 3_000, startedAt: START });
+    const view = mount(() => OnSlide({ timer, flash: true }));
+    const seen: string[] = [];
+    vi.advanceTimersByTime(5);
+    for (let s = 0; s < 16; s++) {
+      vi.advanceTimersByTime(1_000);
+      seen.push(view.text());
+    }
+    // 0:00 at 3.4 s past a whole second: dim on the clock's even seconds from the next one, whole at its end.
+    expect(seen.slice(0, 3)).toEqual(['0:02', '0:01', '0:00']);
+    expect(seen.filter((text) => text === '0:00 dim')).toHaveLength(5);
+    expect(seen.slice(13)).toEqual(['0:00', '0:00', '0:00']);
+    const drawn = view.redraws();
+    vi.advanceTimersByTime(30_000);
+    expect(view.redraws()).toBe(drawn);
+    view.unmount();
   });
 });

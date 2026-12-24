@@ -1,5 +1,5 @@
 import type { SceneRect29, SceneWords29, TemplateScene29 } from './lower-third-template-types-29';
-import { shownLines } from './lower-thirds';
+import { shownLines } from './lower-third-words';
 
 export interface TemplateReadingWord29 {
   source: SceneWords29;

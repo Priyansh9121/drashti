@@ -20,7 +20,7 @@ import type { PdfCanvasTool } from './pdf-marks';
 import type { PdfPagesPlace } from './PdfInsertDialog';
 import { turnPdfPageRight } from './pdf-page-ops';
 import { replacePdfPage, splitPdfPages } from './pdf-pages';
-import { actOnSlides } from './slide-actions';
+import { actOnSlides, slideWord } from './slide-actions';
 import { finishTextEditing } from './TextBoxEditor';
 
 /*
@@ -215,7 +215,9 @@ export function usePdfWork(media: { open: boolean; waiting: () => boolean }) {
       if (!alive.current || useEditor.getState().open?.presentationId !== snapshot.id) return;
       if (result.ok) {
         setPdfCopySuccess((n) => n + 1);
-        tell(`Saved as “${result.name}”. The first PDF is as it was.`);
+        tell(
+          `Saved as “${result.name}”. ${slideWord(snapshot.doc) === 'page' ? 'The first PDF is as it was.' : 'Open that file to print it or to send it.'}`,
+        );
       } else if (!result.cancelled) tell(result.message);
     } catch {
       if (alive.current && useEditor.getState().open?.presentationId === snapshot.id)
@@ -241,7 +243,7 @@ export function usePdfWork(media: { open: boolean; waiting: () => boolean }) {
     const base = insertBase.current;
     const now = useEditor.getState();
     if (base?.doc !== now.doc || now.stamp !== base.stamp) {
-      tell('The slides changed while the pages were read. Choose Add pages again.');
+      tell('Something was changed while the pages were read. Press Add pages again.');
       return;
     }
     const first = pages[0];

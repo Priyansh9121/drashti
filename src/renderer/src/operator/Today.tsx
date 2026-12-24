@@ -12,6 +12,7 @@ import { samvatLine } from '../../../shared/calendar';
 import { useEngine } from '../engine/engine-store';
 import { importWithDialog } from '../library/import-store';
 import { openLibrary, useLibrary } from '../library/library-store';
+import { newFromWords } from '../library/words-store';
 import { openLinkDialog } from '../links/link-store';
 import { useNetwork } from '../network/network-store';
 import { createNode, itemName, usePlaylists } from '../playlists/playlist-store';
@@ -33,6 +34,7 @@ import {
   ListOrdered,
   ListPlus,
   Monitor,
+  Type,
   type Icon,
 } from '../ui/icons';
 import { MenuButton } from '../ui/Menu';
@@ -379,6 +381,7 @@ const IMPORT_ENTRIES = [
     onSelect: () => void importWithDialog('folder', undefined, 'today-import'),
   },
   { label: 'From a Link…', icon: Link2, onSelect: openLinkDialog },
+  { label: 'Type the Words…', icon: Type, onSelect: newFromWords },
 ];
 
 /**
@@ -399,7 +402,7 @@ export function FirstSteps({ steps }: { steps: FirstStep[] }) {
           n={1}
           step={one}
           title="Bring in what you show"
-          text="Presentations, kirtans, pictures and videos"
+          text="Presentations, kirtans, pictures and videos, or type the words yourself"
         >
           <MenuButton
             label="Import"

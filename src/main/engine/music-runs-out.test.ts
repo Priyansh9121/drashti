@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EngineCommand } from '../../shared/engine/commands';
 import type { SlideCue } from '../../shared/library';
 import { ShowEngine } from './show-engine';
@@ -210,11 +210,9 @@ describe('a fault in what time has done since the last change', () => {
       onFault: (step) => said.push(step),
     });
     press({ type: 'goLive', presentationId: 'p', slideIndex: 0 });
-    const { broadcast } = transport;
-    transport.broadcast = () => {
-      transport.broadcast = broadcast;
+    vi.spyOn(transport, 'broadcast').mockImplementationOnce(() => {
       throw new Error('no');
-    };
+    });
     set = 3_600_000;
     press('next');
     expect([up(), said]).toEqual(['B', ['the computer’s clock set']]);

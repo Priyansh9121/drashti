@@ -1525,6 +1525,7 @@ function countWatchers(): void {
       return search.call(this, asked);
     };
   }
+  // eslint-disable-next-line @typescript-eslint/unbound-method -- called with its own element below
   const box = Element.prototype.getBoundingClientRect;
   Element.prototype.getBoundingClientRect = function (this: Element) {
     if (now !== null) of(now).boxes++;

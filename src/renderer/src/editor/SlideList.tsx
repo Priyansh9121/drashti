@@ -9,7 +9,7 @@ import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { dragsOver } from '../ui/drags-over';
 import '../ui/drop-line.css';
-import { ArrowDown, ArrowUp, Check, CopyPlus, EyeOff, Plus, SquareCheck, Trash2 } from '../ui/icons';
+import { ArrowDown, ArrowUp, Check, Combine, CopyPlus, EyeOff, Plus, SquareCheck, Trash2 } from '../ui/icons';
 import { nearing31, type Nearing31 } from '../ui/in-sight31';
 import type { MenuEntry, MenuPlace } from '../ui/Menu';
 import { isMenuKey, Menu, menuBelow, menuPlace } from '../ui/Menu';
@@ -20,13 +20,14 @@ import { chooseSlide, chooseSlides, setChosenSlides } from './chosen-slides';
 import { HIDE_WHEN_SHORT, ONE_ROW_WHEN_SHORT } from './editor-fold';
 import { useEditor } from './editor-store';
 import { pictureOf, SmallSlide } from './SmallSlide';
-import { findSlide, moveSlidesTo } from './ops';
+import { canJoinSlides, findSlide, moveSlidesTo } from './ops';
 import {
   actOnSlides,
   addNewSlide,
   copyChosenSlides,
   deleteChosenSlides,
   hideChosenSlides,
+  joinTheseSlides,
   movedSlides,
   moveChosenSlides,
   slideWord,
@@ -181,6 +182,19 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
       onSelect: () => moveChosenSlides(1),
     },
   ];
+  // Several chosen: made one, with a button of its own. One: with the slide after it, from its menu.
+  const joining = several ? chosen : [shown?.id ?? '', all[shownAt + 1]?.id ?? ''];
+  const join: typeof actions = canJoinSlides(doc, joining)
+    ? [
+        {
+          label: several ? `Join ${these} into one` : `Join with the ${word} after it`,
+          short: 'Join into one',
+          testId: 'slide-join',
+          icon: Combine,
+          onSelect: () => joinTheseSlides(joining),
+        },
+      ]
+    : [];
   return (
     <nav
       aria-label={word === 'page' ? 'Pages' : 'Slides'}
@@ -325,21 +339,23 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
         <p aria-hidden="true" className={cx('col-span-2 text-xs leading-none text-muted', HIDE_WHEN_SHORT)}>
           {several ? plural(chosen.length, word) : `This ${word}`}
         </p>
-        {actions.map(({ label, short, testId, icon, danger, disabled, onSelect }) => (
-          <Button
-            key={testId}
-            className="px-1.5 text-xs"
-            icon={icon}
-            variant={danger ? 'danger' : 'secondary'}
-            aria-label={label}
-            title={label}
-            data-testid={testId}
-            disabled={disabled}
-            onClick={onSelect}
-          >
-            <span className={HIDE_WHEN_SHORT}>{short}</span>
-          </Button>
-        ))}
+        {[...actions, ...(several ? join : [])].map(
+          ({ label, short, testId, icon, danger, disabled, onSelect }) => (
+            <Button
+              key={testId}
+              className={cx('px-1.5 text-xs', testId === 'slide-join' && 'col-span-2')}
+              icon={icon}
+              variant={danger ? 'danger' : 'secondary'}
+              aria-label={label}
+              title={label}
+              data-testid={testId}
+              disabled={disabled}
+              onClick={onSelect}
+            >
+              <span className={HIDE_WHEN_SHORT}>{short}</span>
+            </Button>
+          ),
+        )}
       </div>
       {menu && (
         <Menu
@@ -347,6 +363,7 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
           label={several ? `These ${word}s` : `This ${word}`}
           entries={[
             ...actions.filter((a) => !a.danger),
+            ...join,
             {
               label: shown?.enabled === false ? 'Show in the show again' : 'Hide in the show',
               icon: EyeOff,

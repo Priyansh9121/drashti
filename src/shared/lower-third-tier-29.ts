@@ -4,8 +4,8 @@ import { CHOREOGRAPHIES } from './lower-third-choreographies';
 import { LOWER_THIRD_ANIMATIONS } from './lower-third-animations';
 import { DESIGN_MOTIONS } from './lower-third-design-motions';
 import { LOWER_THIRD_MOTIONS, LOWER_THIRD_STYLES } from './lower-third-styles';
-import { isTemplateStyle29 } from './lower-third-template-registration-29';
-import { LOWER_THIRD_TIER_RULES_29, REVIEWED_LOWER_THIRD_TIERS_29 } from './lower-third-tier-data-29';
+import { isTemplateStyle29, REVIEWED_TEMPLATES_29 } from './lower-third-template-registration-29';
+import { REVIEWED_LOWER_THIRD_TIERS_29 } from './lower-third-tier-data-29';
 import { cutText } from './text';
 
 /** Classification policy; it neither validates/rewrites saved input nor creates drawing resources. */
@@ -57,14 +57,13 @@ for (const [id, choreography] of Object.entries(CHOREOGRAPHIES))
 for (const [id, tier] of Object.entries(REVIEWED_LOWER_THIRD_TIERS_29)) ANIMATION_TIERS.set(id, tier);
 
 const STYLE_TIERS = new Map<string, LowerThirdTier>(LOWER_THIRD_STYLES.map((style) => [style, 'standard']));
-for (const rule of LOWER_THIRD_TIER_RULES_29) {
-  if (rule.origin !== 'ui29-proposal') continue;
-  // The saved style carries a new design's structural/3D identity even after the user edits its animation.
-  STYLE_TIERS.set(rule.style, rule.tier);
-  ANIMATION_TIERS.set(rule.animation, rule.tier);
-  // Renamed unshipped proposal IDs remain policy-compatible; aliases never register a style or animation.
-  if (rule.previousStyle) STYLE_TIERS.set(rule.previousStyle, rule.tier);
-  if (rule.previousAnimation) ANIMATION_TIERS.set(rule.previousAnimation, rule.tier);
+// The saved style carries a new design's structural/3D identity even after the user edits its animation. What it was
+// called before keeps its tier too; an old name never registers a style or animation.
+for (const { style, animation, tier, previous } of REVIEWED_TEMPLATES_29) {
+  STYLE_TIERS.set(style, tier);
+  ANIMATION_TIERS.set(animation, tier);
+  if (previous[0]) STYLE_TIERS.set(previous[0], tier);
+  if (previous[1]) ANIMATION_TIERS.set(previous[1], tier);
 }
 // Classify only members of the exact registry, never an arbitrary prefix match.
 for (const style of LOWER_THIRD_STYLE_KEYS_30)

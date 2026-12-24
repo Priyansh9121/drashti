@@ -9,7 +9,8 @@ import {
   lowerThirdTakeoverLength,
   type LowerThirdLiveOptions,
 } from '../../src/shared/lower-third-live';
-import { lowerThirdInputSchema, NEW_LOWER_THIRD, shownLines } from '../../src/shared/lower-thirds';
+import { lowerThirdInputSchema, NEW_LOWER_THIRD } from '../../src/shared/lower-thirds';
+import { shownLines } from '../../src/shared/lower-third-words';
 import { z } from 'zod';
 import retier from './ui29-lt-retier-oracle.json';
 

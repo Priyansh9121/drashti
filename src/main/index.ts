@@ -85,6 +85,7 @@ import {
   MEDIA_ID_PATTERN,
   MEDIA_SCHEME,
   unreadPictureWords,
+  VIDEO_EXTENSIONS,
 } from '../shared/media';
 import type { SlidePictureResult } from '../shared/slide-picture';
 import { NOT_USED } from '../shared/media-removal';
@@ -104,7 +105,7 @@ import { saidWith } from '../shared/screens-said';
 import { drawnGeometry } from '../shared/screen-geometry';
 import { NO_STAGE_SCREEN, type ScreenSwitch, stageDevicesPaired, switchFor } from '../shared/screen-switches';
 import type { MessageResult } from '../shared/messages';
-import { keptTemplateSchema, messageTemplateSchema } from '../shared/messages';
+import { keptTemplateSchema, messageTemplateSchema } from '../shared/message-checks';
 import type { TimerResult } from '../shared/timers';
 import { keptTimerSchema, timerFieldsSchema } from '../shared/timers';
 import { startCountdownFields, startTimeGone } from '../shared/audience-timer';
@@ -191,7 +192,8 @@ import { UpdateService } from './update/update-service';
 import { electronUpdateFetch } from './update/electron-fetch';
 import { defaultInstaller } from './update/installer';
 import { UPDATE_BASE } from '../shared/updates';
-import { lowerThirdInputSchema, STUDIO_CLOSED_SIMPLE, STUDIO_KEPT_SIMPLE } from '../shared/lower-thirds';
+import { lowerThirdInputSchema } from '../shared/lower-thirds';
+import { STUDIO_CLOSED_SIMPLE, STUDIO_KEPT_SIMPLE } from '../shared/lower-third-words';
 import {
   type MidiLearnable,
   type MidiSeen,
@@ -7047,11 +7049,14 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     const done = await imports.start([file], mode === 'simple' ? SIMPLE_IMPORT : {});
     if (!done.ok) return done;
     const item = importRepo.report(done.run.id)?.items[0];
-    if (item?.target?.kind === 'media') return { ok: true, mediaId: item.target.id };
-    const issue = item?.issues.find((problem) => problem.severity === 'error');
+    // A video whose copy stopped part-way would be a dark box on the slide: its own words are said instead.
+    const cut = item?.issues.find((problem) => problem.code === 'not-whole');
+    if (item?.target?.kind === 'media' && !(cut && media.kindAndName(item.target.id)?.kind === 'video'))
+      return { ok: true, mediaId: item.target.id };
+    const issue = cut ?? item?.issues.find((problem) => problem.severity === 'error');
     return {
       ok: false,
-      message: issue?.message ?? 'Drashti couldn’t add that picture. Choose another picture.',
+      message: issue?.message ?? 'Drashti couldn’t add that file. Choose another.',
     };
   };
   handleSlideEditor({
@@ -7064,10 +7069,15 @@ function start(restoredBefore?: () => RestoreOutcome): void {
         const parent = BrowserWindow.fromWebContents(e.sender);
         if (!parent) return null;
         const picked = await dialog.showOpenDialog(parent, {
-          title: 'Choose a picture for this slide',
-          buttonLabel: 'Add picture',
+          title: 'Choose a picture or video for this slide',
+          buttonLabel: 'Add',
           properties: ['openFile'],
-          filters: [IMAGE_FILE_FILTER],
+          filters: [
+            {
+              name: 'Pictures and videos',
+              extensions: [...IMAGE_FILE_FILTER.extensions, ...VIDEO_EXTENSIONS],
+            },
+          ],
         });
         return picked.canceled ? null : (picked.filePaths[0] ?? null);
       },
@@ -9880,8 +9890,11 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     return importNotices.take();
   });
   handle(IPC.media.saveStill, async (e, mediaId, jpeg) => {
-    if (!fromOperator(e) || typeof mediaId !== 'string' || !MEDIA_ID_PATTERN.test(mediaId)) {
-      return { ok: false as const, message: 'Only the operator window can keep still frames.' };
+    // The slide editor too: a video put on a slide from there has no still yet, and was a dark box without one. And
+    // the hidden page that prints slides, for a video no window has shown yet.
+    const from = fromOperator(e) || editorWindow.isPage(e.sender) || pdfCopies.prints(e.sender);
+    if (!from || typeof mediaId !== 'string' || !MEDIA_ID_PATTERN.test(mediaId)) {
+      return { ok: false as const, message: 'This window cannot keep still frames.' };
     }
     const file = media.file(mediaId);
     if (!file?.sha256 || file.missing) return { ok: false as const, message: 'That media item has no file.' };

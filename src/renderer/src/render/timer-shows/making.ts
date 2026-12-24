@@ -44,6 +44,6 @@ export function makeMore(
     madeFrom(momentAt(its.at)) === madeFrom(its.of);
   const at = goes ? its.at : Math.max(now, to + STEP_MS);
   if (at > now + AHEAD_MS) return { ...its, to };
-  const of = goes && its.of ? its.of : momentAt(at);
+  const of = goes ? its.of : momentAt(at);
   return madeHere(ctx, show, of) ? { to: at, was: madeFrom(of), of: null, at } : { to, was: its.was, of, at };
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { slideCanvas } from '../../../shared/document-page';
+import type { SlideElement } from '../../../shared/model';
 import { TIMER_KIND_NAMES } from '../../../shared/timers';
 import { useEngine } from '../engine/engine-store';
 import { TimerForm } from '../operator/TimerForm';
@@ -22,7 +23,8 @@ import type { MenuEntry, MenuPlace } from '../ui/Menu';
 import { Menu, menuBelow } from '../ui/Menu';
 import { commit, currentLook, noteMade, sayDone, startEditing, useEditor } from './editor-store';
 import type { ShapeChoice } from './ops';
-import { addElement, findSlide, newShape, newTextBox, newTimerElement } from './ops';
+import { addElement, deleteElements, findSlide, newShape, newTextBox, newTimerElement } from './ops';
+import { pdfLineAnew } from './pdf-marks';
 import { Tool } from './RibbonParts';
 import { slideWord } from './slide-actions';
 import { finishTextEditing } from './TextBoxEditor';
@@ -37,6 +39,8 @@ export interface Pictures {
   busy: boolean;
   fromComputer: () => void;
   fromLibrary: () => void;
+  /** One from this computer, behind the slide. */
+  behind: () => void;
 }
 
 /** The slide shown, in the document as it is now. */
@@ -56,6 +60,19 @@ export function addTextBox(): void {
   noteMade(box.id);
   commit(addElement(s.doc, at.id, box), { select: [box.id] });
   useEditor.setState({ group: 'words' });
+  startEditing(box.id);
+}
+
+/** New words in the place of printed ones that cannot be changed; where none are typed, the printed ones stay. */
+export function writeAnew(printed: SlideElement): void {
+  finishTextEditing();
+  const s = useEditor.getState();
+  const at = shownSlide();
+  const look = currentLook();
+  if (!s.doc || !look || !at) return;
+  const box = pdfLineAnew(at, slideCanvas(at, s.doc), printed, look);
+  noteMade(box.id);
+  commit(addElement(deleteElements(s.doc, at.id, [printed.id]), at.id, box), { select: [box.id] });
   startEditing(box.id);
 }
 
@@ -95,9 +112,9 @@ const ADD = {
   picture: {
     icon: ImagePlus,
     name: 'Picture',
-    big: 'Add picture',
+    big: 'Picture or video',
     testId: 'quick-picture',
-    menu: 'Add a picture',
+    menu: 'Add a picture or video',
   },
   shape: { icon: Shapes, name: 'Shape', big: 'Add shape', testId: 'add-shape', menu: 'Add a shape' },
   timer: { icon: Timer, name: 'Timer', big: 'Add timer', testId: 'add-timer', menu: 'Add a timer' },
@@ -145,7 +162,7 @@ export function AddTool({
   const entries: Record<keyof typeof ADD, () => MenuEntry[]> = {
     all: () => [
       { label: 'Words', icon: Type, onSelect: addTextBox },
-      ...from('Picture f'),
+      ...from('Picture or video f'),
       then('shape'),
       then('timer'),
     ],

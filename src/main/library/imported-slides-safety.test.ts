@@ -935,7 +935,7 @@ describe('imported editor provenance and legacy safety', () => {
       const copy = structuredClone(first);
       copy.id = randomUUID();
       copy.elements = copy.elements.map((element) => ({ ...element, id: randomUUID() }));
-      if (copy.pagePicture) copy.pagePicture = { ...copy.pagePicture, id: randomUUID() };
+      if (copy.ground) copy.ground = copy.ground.map((element) => ({ ...element, id: randomUUID() }));
       copy.cues = copy.cues.map((cue) => ({ ...cue, id: randomUUID() }));
       group.slides.push(copy);
       expect(editDocSchema.safeParse(opened.doc).success, 'the duplicate has valid distinct editor ids').toBe(

@@ -4,7 +4,8 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { LowerThirdLayer } from '../../../shared/engine/state';
 import { animationById, animationLength, cutIntoUnits } from '../../../shared/lower-third-animations';
 import { TEMPLATE_DESIGNS_29 } from '../../../shared/lower-third-template-data-29';
-import { lowerThirdInputSchema, shownLines } from '../../../shared/lower-thirds';
+import { lowerThirdInputSchema } from '../../../shared/lower-thirds';
+import { shownLines } from '../../../shared/lower-third-words';
 import { LowerThirdView } from './LowerThirdView';
 import { loadTemplateDesigns29 } from './template-designs-29';
 

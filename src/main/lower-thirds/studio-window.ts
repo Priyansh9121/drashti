@@ -5,13 +5,12 @@ import type { EngineState } from '../../shared/engine/state';
 import { IPC } from '../../shared/ipc';
 import {
   type LowerThird,
-  STUDIO_CLOSED_SIMPLE,
-  STUDIO_KEPT_SIMPLE,
   type StudioCloseReason,
   type StudioClosing,
   type StudioOpen,
   STUDIO_TITLE,
 } from '../../shared/lower-thirds';
+import { STUDIO_CLOSED_SIMPLE, STUDIO_KEPT_SIMPLE } from '../../shared/lower-third-words';
 import { idSchema } from '../../shared/model-schema';
 import type { StudioLiveMessage } from '../../shared/studio-live';
 import { ownWindowKey } from '../access/access-list-window';

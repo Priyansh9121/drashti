@@ -51,7 +51,7 @@ function inTurn(
   before = before.then(async () => {
     if (!wanted()) return;
     await ready();
-    for (let drawn = false; !drawn && wanted();)
+    for (let drawn = false as boolean; !drawn && wanted();)
       await new Promise<void>((next) => {
         whenFree(() => {
           drawn = !wanted() || made();

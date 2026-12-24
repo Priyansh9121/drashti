@@ -1,14 +1,12 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import type { LowerThirdViewProps } from './LowerThirdDrawing';
 import {
-  loadLowerThirdDrawing,
   type LowerThirdDrawingModule,
   lowerThirdDrawingNow,
   onLowerThirdDrawing,
-  preloadLowerThirdDrawingOnceDrawn,
+  useLowerThirdDrawing,
 } from './lower-third-drawing-load';
 
-export { outAnimationOf, unitCount } from './lower-third-units';
 export type { LowerThirdViewProps };
 
 /**
@@ -32,15 +30,7 @@ export function useLowerThirdDrawn(): boolean {
  * stand-in), as a template draws nothing until its design has loaded.
  */
 export function LowerThirdView(props: LowerThirdViewProps) {
-  const drawing = useSyncExternalStore(onLowerThirdDrawing, lowerThirdDrawingNow, lowerThirdDrawingNow);
-  const { layer, off } = props;
-  const up = layer !== null || off !== null;
-  // A chunk that could not load (a phone's page losing the network) is asked for again by the next Take.
-  useEffect(() => {
-    if (drawing) return;
-    if (up) void loadLowerThirdDrawing().catch(() => undefined);
-    else preloadLowerThirdDrawingOnceDrawn();
-  }, [drawing, up, layer]);
+  const drawing = useLowerThirdDrawing(props.layer ?? props.off);
   if (!drawing) return null;
   const Drawn = drawing.LowerThirdView;
   return <Drawn {...props} />;

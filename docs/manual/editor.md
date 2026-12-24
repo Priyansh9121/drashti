@@ -2,7 +2,7 @@
 
 **Edit slides…** opens a presentation in a window of its own, the slide editor, while the operator window keeps the show controls. The slides are on the left and the slide you are changing is in the middle.
 
-Since alpha.31 one row of large tools stands above the slide, and it follows what you choose. Nothing chosen: **Add words**, **Add picture**, **Add shape**, **Add timer**, **Background** and **How it comes in**. Words chosen: **Smaller**, **Size**, **Bigger**, **Colour**, **Bold** and the rest for words. A picture chosen: **Fill the slide**, **Crop…**, **Turn** and the rest for pictures. While something is chosen, **Add**, the first in the row, puts on words, a picture, a shape or a timer; a click beside the slide brings the first row back. The line under the slide says what you can do next, and after each change what was done, with **Undo** beside it. **Saved** or **Not saved yet** stands under the name at the top. A new slide has the colour of the slide before it.
+Since alpha.31 one row of large tools stands above the slide, and it follows what you choose. Nothing chosen: **Add words**, **Picture or video**, **Add shape**, **Add timer**, **Background**, **How it comes in** and **Save as PDF…** Words chosen: **Smaller**, **Size**, **Bigger**, **Colour**, **Bold** and the rest for words. A picture chosen: **Fill the slide**, **Crop…**, **Turn** and the rest for pictures. While something is chosen, **Add**, the first in the row, puts on words, a picture, a shape or a timer; a click beside the slide brings the first row back. The line under the slide says what you can do next, and after each change what was done, with **Undo** beside it. **Saved** or **Not saved yet** stands under the name at the top. A new slide has the colour of the slide before it.
 
 Everything else is behind **All tools**, at the top: six groups in a row of their own, **Words**, **Insert**, **Arrange**, **Design**, **Motion** and **Slides**, and at the right the settings of what is chosen. Drashti remembers whether it is on.
 
@@ -18,8 +18,8 @@ Where the top row has no room for all its commands, as at 200% zoom, it wraps on
 
 1. Right-click a presentation or one of its slides and choose **Edit slides…**
 2. Choose a slide on the left, then click the words or the picture to change.
-3. Type. The words go in where you clicked.
-4. **New slide**, **Copy**, **Delete**, **Move up** and **Move down** are beside the slides. **Choose** ticks several slides at once.
+3. Type. The words go in where you clicked. Double-click a word to choose it alone, for a colour of its own.
+4. **New slide**, **Copy**, **Delete**, **Move up** and **Move down** are beside the slides. **Choose** ticks several slides at once; **Join into one** then puts the words of the slides you ticked on one slide.
 5. Press **Save** to go on, or **Save and close**. Each is one **Undo** in the operator window.
 
 ![The slide editor with a placeholder slide](../screenshots/slide-editor-1280x720.png)

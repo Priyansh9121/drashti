@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { flashStepAt } from '../../../shared/stage-timer';
 import { changesAt, type TimerState } from '../../../shared/timers';
 import { engineNow, onClockJump } from './clock';
 
@@ -6,34 +7,31 @@ import { engineNow, onClockJump } from './clock';
 const LOOK_AGAIN_MS = 60_000;
 
 /**
- * The engine's time, drawn again as the timer's time changes, and at once when the clock jumps. A new timer
- * state (started, paused, reset) draws with the time last drawn, which shows what it shows now: nothing it
- * shows has changed since (it is drawn again at every change). With null nothing is asked for: the time it was first
- * drawn at stays.
+ * The engine's time, read at every drawing: a timer that ran out while the link was away shows its end. Drawn again as
+ * the timer's time changes, at each step of its flash at zero (`flash`: its time stands still then), and at once when the
+ * clock jumps. With null nothing is asked for.
  */
-export function useTimerNow(timer: TimerState | undefined | null): number {
-  const [now, setNow] = useState(() => engineNow());
+export function useTimerNow(timer: TimerState | undefined | null, flash = false): number {
+  const [draws, draw] = useState(0);
+  const now = engineNow();
   useEffect(() => {
     if (timer === null) return;
-    let wait: ReturnType<typeof setTimeout> | undefined;
-    const plan = () => {
-      clearTimeout(wait);
-      const at = engineNow();
-      const next = timer ? changesAt(timer, at) : null;
-      const ms = next === null ? LOOK_AGAIN_MS : Math.min(LOOK_AGAIN_MS, next - at + 1);
-      // eslint-disable-next-line no-restricted-syntax -- only asks for a new drawing: the time it draws is the engine's (engineNow)
-      wait = setTimeout(tick, Math.max(0, ms));
+    const again = () => {
+      draw((was) => was + 1);
     };
-    const tick = () => {
-      setNow(engineNow());
-      plan();
-    };
-    plan();
-    const off = onClockJump(tick);
+    // From the time drawn, so nothing that changed since is missed.
+    const next = Math.min(
+      (timer && changesAt(timer, now)) ?? Infinity,
+      (flash ? flashStepAt(timer, now) : null) ?? Infinity,
+    );
+    // eslint-disable-next-line no-restricted-syntax -- only asks for a new drawing: the time it draws is the engine's (engineNow)
+    const wait = setTimeout(again, Math.min(LOOK_AGAIN_MS, Math.max(0, next - engineNow() + 1)));
+    const off = onClockJump(again);
     return () => {
       clearTimeout(wait);
       off();
     };
-  }, [timer]);
+    // Each drawing plans the next one, one at the same time too (a clock late to turn, or held).
+  }, [timer, flash, now, draws]);
   return now;
 }

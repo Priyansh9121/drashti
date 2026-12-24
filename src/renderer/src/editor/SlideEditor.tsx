@@ -37,9 +37,10 @@ import { FindPanel } from './FindPanel';
 import { Inspector } from './Inspector';
 import { MediaPicker, naturalSize } from './MediaPicker';
 import type { Point } from './geometry';
-import { addElement, changeSlide, findSlide, newMedia, setSoundCue } from './ops';
+import { addElement, changeSlide, findSlide, newMedia, setBackdrop, setSoundCue } from './ops';
 import { ArrangeGroup, DesignGroup, InsertGroup, MotionGroup, SlidesGroup } from './Ribbon';
 import { type Saving, saveSlides } from './save-slides';
+import { slideWord } from './slide-actions';
 import { finishTextEditing, pauseTyping, redoAny, undoAny } from './TextBoxEditor';
 import { EditorTop } from './EditorTop';
 import { QuickTools } from './QuickTools';
@@ -197,7 +198,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
     return false;
   };
   // The dropped ribbon reaches no lower than the window: it scrolls within it there. Measured again at every render
-  // (the top can gain a row while it is down: Save a PDF copy…, Adding the picture…; a22-review-ribbonfold S3) and
+  // (the top can gain a row while it is down: a notice; a22-review-ribbonfold S3) and
   // as the window changes size.
   useLayoutEffect(() => {
     const box = droppedBox.current;
@@ -225,7 +226,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
   const preparingSource = useEditor((s) => s.slideId !== null && s.preparingSource.has(s.slideId));
   const note = useEditor((s) => s.note);
   const [picking, setPicking] = useState<'picture' | 'sound' | null>(null);
-  const [pickingBusy, setPickingBusy] = useState(false);
+  const pickingBusy = useEditor((s) => s.bringing);
   const pendingPick = useRef<{ id: number; busy: boolean; save: Saving | null }>({
     id: 0,
     busy: false,
@@ -245,7 +246,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
   }, []);
   const cancelPicking = useCallback(() => {
     pendingPick.current = { id: pendingPick.current.id + 1, busy: false, save: null };
-    setPickingBusy(false);
+    useEditor.setState({ bringing: false });
     setPicking(null);
   }, []);
   const saveWhenReady = useCallback(
@@ -265,7 +266,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
     load: (
       presentationId: string,
     ) => Promise<{ id: string; kind: 'image' | 'video' } | { message: string } | null>,
-    at?: Point,
+    place?: Point | 'behind',
   ) => {
     const before = useEditor.getState();
     if (
@@ -283,14 +284,19 @@ function Editor({ platform, name }: { platform: string; name: string }) {
     const target = { presentationId: before.doc.presentationId, slideId: before.slideId };
     const request = pendingPick.current.id + 1;
     pendingPick.current = { id: request, busy: true, save: null };
-    setPickingBusy(true);
+    useEditor.setState({ bringing: true });
+    let failed = false as boolean;
+    const fail = (words: string) => {
+      failed = true;
+      tell(words);
+    };
     const current = () => alive.current && pendingPick.current.id === request;
     void (async () => {
       try {
         const media = await load(target.presentationId);
         if (!media || !current()) return;
         if ('message' in media) {
-          tell(media.message);
+          fail(media.message);
           return;
         }
         const size = await naturalSize(media);
@@ -298,27 +304,38 @@ function Editor({ platform, name }: { platform: string; name: string }) {
         const now = useEditor.getState();
         const slide = now.doc ? findSlide(now.doc, target.slideId) : undefined;
         if (now.doc?.presentationId !== target.presentationId || !slide) return;
-        const element = newMedia({ ...media, ...(size ?? {}) }, slideCanvas(slide, now.doc), at);
-        commit(
-          addElement(now.doc, slide.id, element),
-          now.slideId === slide.id ? { select: [element.id] } : {},
-        );
-        const queuedSave = pendingPick.current.save;
-        if (queuedSave !== null) void saveSlides(queuedSave);
+        if (place === 'behind') {
+          if (media.kind === 'video') {
+            fail('Only a picture goes behind the words here. For a video, press Picture or video.');
+            return;
+          }
+          commit(setBackdrop(now.doc, slide, { kind: 'picture', mediaId: media.id, fit: 'fill' }));
+        } else {
+          const element = newMedia({ ...media, ...(size ?? {}) }, slideCanvas(slide, now.doc), place);
+          commit(
+            addElement(now.doc, slide.id, element),
+            now.slideId === slide.id ? { select: [element.id] } : {},
+          );
+        }
       } catch {
-        if (current()) tell('Drashti couldn’t add the picture or video. Choose it again.');
+        if (current()) fail('Drashti couldn’t add the picture or video. Choose it again.');
       } finally {
-        if (current()) cancelPicking();
+        if (current()) {
+          const { save } = pendingPick.current;
+          cancelPicking();
+          // Pressed while it came in. Where it did not, the window stays open to say why.
+          if (save) void saveSlides(failed ? { ...save, stay: true } : save);
+        }
       }
     })();
   };
-  const pictureFromComputer = (path: string | null, at?: Point) => {
+  const pictureFromComputer = (path: string | null, place?: Point | 'behind') => {
     if (atWork() || picking !== null) return;
     placeMedia(async (presentationId) => {
       const result = await window.drashti.slideEditor.addPicture(presentationId, path);
       if (!result.ok) return { message: result.message };
-      return result.mediaId ? { id: result.mediaId, kind: 'image' } : null;
-    }, at);
+      return result.mediaId ? { id: result.mediaId, kind: result.kind ?? 'image' } : null;
+    }, place);
   };
   const mac = platform === 'darwin';
   // Its buttons' keys, as this computer writes them, from the keys the window acts on (alpha.24, keyplat R5).
@@ -423,6 +440,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
     busy: pickingBusy,
     fromComputer: () => pictureFromComputer(null),
     fromLibrary: () => setPicking('picture'),
+    behind: () => pictureFromComputer(null, 'behind'),
   };
   return (
     <div
@@ -458,20 +476,6 @@ function Editor({ platform, name }: { platform: string; name: string }) {
           }}
         />
       )}
-      {pdf.pending === 'save-copy' && !pdf.rowShown && (
-        <p
-          className="border-b border-line px-3 py-1 text-xs text-muted"
-          role="status"
-          data-testid="pdf-pages-pending"
-        >
-          <Words31>Saving the PDF…</Words31>
-        </p>
-      )}
-      {pickingBusy && picking === null && (
-        <p className="border-b border-line px-3 py-1 text-xs text-muted" role="status">
-          <Words31>Adding the picture…</Words31>
-        </p>
-      )}
       {!more && doc && (
         <div
           data-testid="editor-quick"
@@ -480,7 +484,10 @@ function Editor({ platform, name }: { platform: string; name: string }) {
           {pdf.page && (nothingChosen || pdfTool) ? (
             <PdfRow work={pdf} blocked={blocked} all={false} />
           ) : (
-            <QuickTools pictures={pictures} />
+            <QuickTools
+              pictures={pictures}
+              savePdf={blocked || pdf.busy ? null : () => void pdf.saveCopy()}
+            />
           )}
         </div>
       )}
@@ -634,10 +641,17 @@ function Editor({ platform, name }: { platform: string; name: string }) {
             <div className="relative flex min-w-0 flex-1">
               <Canvas
                 platform={platform}
+                doing={
+                  pdf.pending === 'save-copy' && !pdf.rowShown
+                    ? 'Saving the PDF…'
+                    : pickingBusy && picking === null
+                      ? 'Bringing it in…'
+                      : null
+                }
                 onPictureDrop={(file, at) => {
                   const path = window.drashti.files.pathFor(file);
                   if (path) pictureFromComputer(path, at);
-                  else tell('Drop a picture file from this computer.');
+                  else tell('Drop a picture or video file from this computer.');
                 }}
               />
               {preparingSource && (
@@ -783,7 +797,11 @@ function Editor({ platform, name }: { platform: string; name: string }) {
       )}
       {picking && (
         <MediaPicker
-          title={picking === 'sound' ? 'Give this slide a sound' : 'Put a picture or video on the slide'}
+          title={
+            picking === 'sound'
+              ? 'Give this slide a sound'
+              : `Put a picture or video on the ${slideWord(doc)}`
+          }
           sounds={picking === 'sound'}
           busy={pickingBusy}
           onClose={cancelPicking}
@@ -819,8 +837,15 @@ function Editor({ platform, name }: { platform: string; name: string }) {
       )}
       {askDiscard && (
         <KeepChangesDialog
-          name={<>the slides of “{name}”</>}
-          lost={`You made ${plural(Math.max(1, steps), 'change')}.`}
+          name={
+            <>
+              the {slideWord(doc)}s of “{name}”
+            </>
+          }
+          lost={
+            (steps > 0 || !pickingBusy ? `You made ${plural(Math.max(1, steps), 'change')}. ` : '') +
+            (pickingBusy ? 'A picture or video is still coming in.' : '')
+          }
           live={live ? savesLive(name) : undefined}
           note={live ? undefined : SAVES_LIBRARY}
           saving={saving}

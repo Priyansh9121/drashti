@@ -1,5 +1,5 @@
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { Rect, ShapeElement, SlideElement, TextElement, TextRun } from '../../../shared/model';
 import { groupedSelection } from '../../../shared/element-groups';
@@ -12,7 +12,9 @@ import { useMedia } from '../library/library-store';
 import { shortcutKey } from '../operator/useKeymap';
 import { MediaStill } from '../render/MediaStill';
 import { darkensBehind, ElementView, SlideBackdropView } from '../render/SlideView';
+import { openedForTyping } from '../../../shared/page-picture';
 import { renderEditedSlide } from '../../../shared/slide-design';
+import { widthOfWords } from '../render/words-width';
 import { TranslitSourceContext } from '../render/lang';
 import { translitSource } from '../../../shared/tracks';
 import { MeasureContext, type MeasureReport } from '../render/measure';
@@ -67,6 +69,7 @@ import { finishTextEditing, TextBoxEditor } from './TextBoxEditor';
 import { writes } from './typed-key';
 import { SafeAreas } from './SafeAreas';
 import { connectSafeAreas } from './safe-areas-store';
+import { slideWord } from './slide-actions';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { dragsOver } from '../ui/drags-over';
@@ -105,6 +108,8 @@ const SNAP_PX = 8;
 /** Moves under this (screen pixels) are a click, not a drag. */
 const DRAG_PX = 3;
 const CLICK_DISTANCE_PX = 6;
+/** A second press this soon after the first makes a double-click of them. */
+const DOUBLE_CLICK_MS = 500;
 /** Handles, screen pixels. */
 const HANDLE_PX = 14;
 /** As much of one as lies on the box: more hid the first line of a small one, and took the double-click on it. */
@@ -133,8 +138,9 @@ interface ObjectClick {
   picked: string;
   pressed: string;
   individual: boolean;
-  /** It was already the one thing chosen. */
+  /** It was already the one thing chosen; `fast`: by the first press of a double-click. */
   again: boolean;
+  fast: boolean;
 }
 
 type Drag =
@@ -191,9 +197,12 @@ const keepMeasure: MeasureReport = (id, measured) => {
 
 export function Canvas({
   platform,
+  doing,
   onPictureDrop,
 }: {
   platform: string;
+  /** What the editor is busy with, said in the line under the slide. */
+  doing: string | null;
   onPictureDrop: (file: File, at: Point) => void;
 }) {
   // View › Show Safe Areas: its switch, from the main process.
@@ -274,7 +283,9 @@ export function Canvas({
     slideId: string;
     target: string | null;
   } | null>(null);
-  const lastClick = useRef<(ObjectClick & { slide: EditSlide; selection: readonly string[] }) | null>(null);
+  const lastClick = useRef<
+    (ObjectClick & { slide: EditSlide; selection: readonly string[]; time: number }) | null
+  >(null);
   const firstClick = useRef<{ slide: EditSlide; pressed: string | null } | null>(null);
   /** Where words were clicked: the first letter typed goes in there. */
   const typeAt = useRef<{ id: string; at: Point } | null>(null);
@@ -311,10 +322,14 @@ export function Canvas({
   const left = Math.max(pad, (size.width - width) / 2);
   const top = Math.max(pad, (size.height - height) / 2);
   const elements = slide.elements;
-  const visible = elements.filter((el) => !el.hidden);
-  // A PDF's page is its own picture; its words, there to be chosen and read out, are seen only while one is typed in.
-  const pagePicture = elements.some((el) => el.id === editing && el.ofPage) ? undefined : slide.pagePicture;
-  const drawn = pagePicture ? visible.filter((el) => !el.ofPage) : visible;
+  // A PDF's page lies on its own picture. Its words are there to be chosen and read out; the one typed in is seen, over
+  // a patch.
+  const { ground, elements: over } = useMemo(
+    () => (editing ? openedForTyping(slide, editing, widthOfWords) : slide),
+    [slide, editing],
+  );
+  const visible = over.filter((el) => !el.hidden);
+  const drawn = ground ? visible.filter((el) => !el.ofPage) : visible;
   const rendered = renderEditedSlide(doc, slide, true);
   const kept = cropRenderedPage(
     rendered,
@@ -533,6 +548,7 @@ export function Canvas({
               pressed,
               individual: insideSelectedGroup || picked !== pressed,
               again: now.selection.length === 1 && now.selection[0] === pressed,
+              fast: repeat && e.timeStamp - previous.time < DOUBLE_CLICK_MS,
             },
       };
       return;
@@ -729,14 +745,19 @@ export function Canvas({
         // Words clicked once more are typed in there, slowly or fast (other words under them: those are chosen, as
         // before); an empty box at once, as it says.
         if (d.click.again || (words.text.trim() === '' && !legacyFontOf(words))) {
-          startEditing(pressed, at);
+          startEditing(pressed, d.click.fast ? { ...at, word: true } : at);
           return;
         }
         typeAt.current = { id: pressed, at };
       }
       if (individual) select([picked], { expandGroups: false });
       else if (d.ids.length > 1) select([picked]);
-      lastClick.current = { ...d.click, slide, selection: useEditor.getState().selection };
+      lastClick.current = {
+        ...d.click,
+        slide,
+        selection: useEditor.getState().selection,
+        time: e.timeStamp,
+      };
       return;
     }
     endGesture();
@@ -770,7 +791,7 @@ export function Canvas({
       ? pressed
       : hitTest(textBoxes, pointOf(e), CLICK_DISTANCE_PX / scale);
     // Words that are only a picture say why nothing is typed.
-    startEditing(target ?? pressed ?? '', { x: e.clientX, y: e.clientY });
+    startEditing(target ?? pressed ?? '', { x: e.clientX, y: e.clientY, word: true });
   };
 
   const openObjectMenu = (at: MenuPlace, point?: Point) => {
@@ -804,6 +825,18 @@ export function Canvas({
       e.preventDefault();
       e.stopPropagation();
       openObjectMenu(menuBelow(e.currentTarget));
+      return;
+    }
+    // To the tools of what is chosen: Tab and Shift+Tab choose the slide's next thing or the one before on their way out.
+    if (e.key === 'F10' && e.altKey) {
+      e.preventDefault();
+      [
+        ...document.querySelectorAll<HTMLElement>(
+          '[data-testid="quick-tools"] button:enabled, [data-testid="inspector"] :is(button, input, select):enabled',
+        ),
+      ]
+        .find((tool) => tool.checkVisibility())
+        ?.focus();
       return;
     }
     const mod = platform === 'darwin' ? e.metaKey : e.ctrlKey;
@@ -950,8 +983,8 @@ export function Canvas({
         <div
           ref={stage}
           role="application"
-          aria-roledescription="slide"
-          aria-label="The slide. Tab chooses the next element, the arrow keys move it (Shift for ten pixels), Enter types in a text box, Delete removes. Shift plus F10 opens the object menu. Copy, Cut and Paste work on elements; Shift with Paste puts them exactly where they were."
+          aria-roledescription={slideWord(doc)}
+          aria-label={`The ${slideWord(doc)}. Tab chooses the next element, the arrow keys move it (Shift for ten pixels), Enter types in a text box, Delete removes. Shift plus F10 opens the object menu, Alt plus F10 goes to its tools. Copy, Cut and Paste work on elements; Shift with Paste puts them exactly where they were.`}
           aria-describedby="editor-canvas-status"
           tabIndex={0}
           data-testid="editor-canvas"
@@ -1021,7 +1054,9 @@ export function Canvas({
             >
               {background?.mediaId && <CueStill mediaId={background.mediaId} props={background.props} />}
               <SlideBackdropView slide={rendered} />
-              {pagePicture && <ElementView el={pagePicture} media="still" />}
+              {ground?.map((el) => (
+                <ElementView key={el.id} el={el} media="still" />
+              ))}
               {fixed.length > 0 && (
                 <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} data-master-content="">
                   {fixed.map((el) => [
@@ -1042,7 +1077,7 @@ export function Canvas({
                 slide's transliteration is of, for its words' lang (Sessions 31–36, I18N-4). */}
               <TranslitSourceContext.Provider value={translitSource(visible)}>
                 <MeasureContext.Provider value={keepMeasure}>
-                  {pagePicture && (
+                  {ground && (
                     <div data-page-words="" style={{ opacity: 0 }}>
                       {visible.map(
                         (el) =>
@@ -1214,7 +1249,7 @@ export function Canvas({
           {status}
         </p>
       </div>
-      <EditorLine chosen={selected} empty={empty} cut={kept.pageCrop !== undefined} fit={fit} />
+      <EditorLine doing={doing} chosen={selected} empty={empty} cut={kept.pageCrop !== undefined} fit={fit} />
       {objectMenu?.slideId === slide.id && (
         <ObjectMenu
           at={objectMenu.at}

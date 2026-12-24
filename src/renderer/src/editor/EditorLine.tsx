@@ -1,9 +1,11 @@
 import { useEngine } from '../engine/engine-store';
+import { Words31 } from '../ui/Answers31';
 import { Button, IconButton } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { ZoomIn, ZoomOut } from '../ui/icons';
 import type { SlideElement } from '../../../shared/model';
 import { WORDS_AS_PRINTED, WORDS_STAY } from '../../../shared/pdf-word-font';
+import { writeAnew } from './AddTools';
 import { useEditor } from './editor-store';
 import { BESIDE_WHEN_NARROW } from './editor-fold';
 import { findSlide } from './ops';
@@ -11,49 +13,55 @@ import { PdfToolLine } from './PdfTools';
 import { named, slideWord } from './slide-actions';
 import { type Zoom, zoomIn, zoomLabel, zoomOut } from './zoom';
 
-/** What can be done next with what is chosen, for someone who has never been here. */
+/** What can be done next with what is chosen, for someone who has never been here; then how to let go of it. */
 function hintFor(
   chosen: readonly SlideElement[],
   typing: boolean,
   empty: boolean,
   cut: boolean,
   word: 'slide' | 'page',
-): string {
-  if (typing) return 'Type your words. Click beside them when you are done.';
+): [string, string?] {
+  if (typing) return ['Type your words. Click beside them when you are done.'];
   const [one] = chosen;
-  if (!one && cut) return 'The dark edges are cut off. Press Cut edges to bring them back.';
-  if (!one) return empty ? `This ${word} is empty.` : `Click words or a picture on the ${word} to change it.`;
-  if (chosen.length === 1 && one.name === WORDS_AS_PRINTED) return WORDS_STAY;
+  if (!one && cut) return ['The dark edges are cut off. Press Cut edges to bring them back.'];
+  if (!one)
+    return [empty ? `This ${word} is empty.` : `Click words or a picture on the ${word} to change it.`];
+  if (chosen.length === 1 && one.name === WORDS_AS_PRINTED) return [WORDS_STAY];
   const how =
     chosen.length > 1
       ? 'Drag them to move them together.'
       : one.kind === 'text'
         ? 'Type to change these words, or drag them.'
         : 'Drag to move it, or a corner to change its size.';
-  return `${how} Click beside the ${word} when done.`;
+  return [how, `Click beside the ${word} when done.`];
 }
 
 /**
- * The one line under the slide (alpha.31): what was just done, else what can be done next; and
+ * The one line under the slide (alpha.31): what is being done, or was just done, else what can be done next; and
  * the zoom, which stood over the slide's corner. While a slide on the screens is shown or changed here, that saving
  * changes it there.
  */
 export function EditorLine({
+  doing,
   chosen,
   empty,
   cut,
   fit,
 }: {
+  /** What is under way, and takes a moment. */
+  doing: string | null;
   chosen: readonly SlideElement[];
   empty: boolean;
   /** Edges are cut off this page: they are darker here, and seen nowhere else. */
   cut: boolean;
   fit: number;
 }) {
-  const said = useEditor((s) => (s.said?.doc === s.doc && !s.editing ? s.said.words : null));
+  const done = useEditor((s) => (s.said?.doc === s.doc && !s.editing ? s.said.words : null));
+  const said = doing ?? done;
   const typing = useEditor((s) => s.editing !== null);
   const pdfTool = useEditor((s) => s.pdfTool);
   const word = useEditor((s) => slideWord(s.doc));
+  const printed = !pdfTool && chosen.length === 1 && chosen.find((one) => one.name === WORDS_AS_PRINTED);
   const zoom = useEditor((s) => s.zoom);
   const onScreens = useEngine((e) => e.state?.layers.slide?.slide.id.split('/')[0]);
   const live = useEditor((s) => {
@@ -64,6 +72,7 @@ export function EditorLine({
       ? named(s.doc, [slide.id]).replace(/^./u, (c) => c.toUpperCase())
       : null;
   });
+  const [hint, letGo] = hintFor(chosen, typing, empty, cut, word);
   const set = (next: Zoom) => {
     useEditor.setState({ zoom: next });
   };
@@ -80,13 +89,19 @@ export function EditorLine({
         className={said && !pdfTool ? 'line-clamp-2 min-w-0 text-fg' : 'sr-only'}
         data-testid="editor-said"
       >
-        {said}
+        {doing ? <Words31>{doing}</Words31> : done}
       </p>
       {pdfTool && <PdfToolLine tool={pdfTool} />}
       {!pdfTool && !said && (
         <p className={cx('line-clamp-2 min-w-0 text-muted', live && 'hidden @[52rem]/editor-line:block')}>
-          {hintFor(chosen, typing, empty, cut, word)}
+          {hint} {/* Only where two lines hold both: not beside every panel in the least window. */}
+          {letGo && <span className="hidden @[32rem]/editor-line:inline-block">{letGo}</span>}
         </p>
+      )}
+      {printed && (
+        <Button className="shrink-0" data-testid="write-anew" onClick={() => writeAnew(printed)}>
+          Write it anew
+        </Button>
       )}
       {live && (
         <p className="ml-auto line-clamp-2 min-w-0 font-medium text-warning-fg" data-testid="editor-live">
@@ -110,7 +125,7 @@ export function EditorLine({
           variant="ghost"
           aria-pressed={zoom === 'fit'}
           aria-label={`Fit to the window (now ${zoomLabel(zoom, fit)})`}
-          title="Fit the slide to the window"
+          title={`Fit the ${word} to the window`}
           data-testid="zoom-fit"
           className="w-14 tabular-nums"
           onClick={() => {
