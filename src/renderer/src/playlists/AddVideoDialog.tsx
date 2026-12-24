@@ -52,7 +52,8 @@ export function AddVideoChoices({
   const id = useId();
   const drawn = useRowsDrawn(query, videos.length);
   return (
-    <div className="flex min-h-0 flex-col gap-4">
+    // In a low window (a small screen with everything enlarged) the dialog scrolls: the list had no height left at all.
+    <div className="flex min-h-0 flex-col gap-4 [@media(max-height:560px)]:shrink-0">
       {kind === 'smart' && (
         <p
           data-testid="add-video-smart"
