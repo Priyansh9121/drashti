@@ -652,38 +652,26 @@ const COUSINS: Partial<Record<TransitionKind, TransitionKind>> = {
   words: 'word-rise',
 };
 
-/** A reworked change's shapes (render/transition-rework-surface.ts), its two scenes in depth seen from the front. */
+/** A reworked change's shapes (render/transition-rework-surface.ts). */
 function paintShapes(svg: SVGElement, commands: readonly ReworkCommand[]): void {
   commands.forEach((command, i) => {
     const a = command.attributes;
     const n = (name: string) => Number(a[name] ?? 0);
-    const frame = command.primitive === 'extruded-frame';
-    const quad = command.primitive === 'extruded-quad';
-    const tag = frame ? 'rect' : quad ? 'polygon' : command.primitive;
     const shape =
-      svg.children[i] ?? svg.appendChild(document.createElementNS('http://www.w3.org/2000/svg', tag));
+      svg.children[i] ??
+      svg.appendChild(document.createElementNS('http://www.w3.org/2000/svg', command.primitive));
     const set = (name: string, value: string | number) => {
       shape.setAttribute(name, String(value));
     };
     for (const name of ['x', 'y', 'width', 'height', 'cx', 'cy', 'rx', 'ry', 'd'])
       if (a[name] !== undefined) set(name, String(a[name]));
-    if (typeof a['points'] === 'object') {
-      const hinge = a['hinge'] === 'right' ? 1088 : 192;
-      const open = quad ? Math.cos((n('rotateY') * Math.PI) / 180) : 1;
-      set(
-        'points',
-        a['points'].map(([x = 0, y = 0]) => `${String(hinge + (x - hinge) * open)},${String(y)}`).join(' '),
-      );
-    }
-    const line = frame || a['fill'] === 'none';
+    if (typeof a['points'] === 'object') set('points', a['points'].map((at) => at.join()).join(' '));
+    const line = a['fill'] === 'none';
     set('fill', line ? 'none' : 'currentColor');
     set('stroke', line ? 'currentColor' : 'none');
-    set('stroke-width', frame ? n('edge') : n('strokeWidth'));
+    set('stroke-width', n('strokeWidth'));
     set('opacity', command.opacity);
-    if (frame) {
-      const near = 560 / Math.max(80, n('cameraZ') - n('z'));
-      set('transform', `translate(640 350) scale(${String(near)}) translate(-640 -350)`);
-    } else if (a['rotate'] !== undefined)
+    if (a['rotate'] !== undefined)
       set(
         'transform',
         `rotate(${String(n('rotate'))} ${String(n('cx') || n('x'))} ${String(n('cy') || n('y'))})`,

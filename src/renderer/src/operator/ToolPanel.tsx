@@ -173,6 +173,8 @@ export function ToolPanel({
 }: Pick<ToolDockNavigationProps, 'eligible' | 'selected' | 'statuses' | 'onSelect'>) {
   const panel = useRef<HTMLElement>(null);
   const layAgain = useRef(() => undefined);
+  /** How many tools there were as it opened: what it is laid for, once. */
+  const toolsAtOpening = useRef(eligible.length);
   const [typed, setTyped] = useState('');
   const state = useEngine((s) => s.state);
   const running = useToolStatuses(eligible, statuses);
@@ -193,7 +195,7 @@ export function ToolPanel({
   useLayoutEffect(() => {
     const node = panel.current;
     if (!node) return;
-    const needs = needsOf(node, eligible.length);
+    const needs = needsOf(node, toolsAtOpening.current);
     openOut(node, lay(node, needs));
     // By mouse the keyboard stays with the show, whose keys go on.
     if (byKey31(document)) node.querySelector('input')?.focus({ preventScroll: true });

@@ -139,7 +139,9 @@ async function press({ app, win, screens, id }: Up, index: number, kind: Transit
 }
 
 /** What LIVE in the operator window has shown its slides come on by since it was asked. Its clock is the real one. */
-type LiveSeen = { liveSeen?: Set<string> };
+interface LiveSeen {
+  liveSeen?: Set<string>;
+}
 const watchLive = (win: Page) =>
   win.evaluate(() => {
     const seen = new Set<string>();

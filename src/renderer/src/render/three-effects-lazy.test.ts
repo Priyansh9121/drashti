@@ -213,30 +213,6 @@ describe('a Big moment with its drawing not loaded yet', () => {
   });
 });
 
-class Svg {
-  children: Svg[] = [];
-  attrs: Record<string, string> = {};
-  style = { display: '', opacity: '', mask: '' };
-  parent: Svg | null = null;
-  ownerDocument: { createElementNS: (_ns: string, tag: string) => Svg };
-  constructor(
-    readonly tagName = 'svg',
-    doc?: Svg['ownerDocument'],
-  ) {
-    this.ownerDocument = doc ?? { createElementNS: (_ns, name) => new Svg(name, this.ownerDocument) };
-  }
-  setAttribute(name: string, value: string) {
-    this.attrs[name] = value;
-  }
-  appendChild(child: Svg) {
-    this.children.push(child);
-    child.parent = this;
-    return child;
-  }
-  remove() {
-    if (this.parent) this.parent.children = this.parent.children.filter((node) => node !== this);
-  }
-}
 describe("a Max volume host's own backend (sc-pstart)", () => {
   const spec = {} as MaxOrnamentSpec;
   const frame = {} as OrnamentFrame;
