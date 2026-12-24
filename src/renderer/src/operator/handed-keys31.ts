@@ -35,10 +35,32 @@ const SHOW: ReadonlySet<OperatorAction> = new Set<OperatorAction>([
 type Pressed = Pick<KeyInput, 'key' | 'code' | 'shiftKey'>;
 
 /** Whether this is one of them. With Cmd, Ctrl or Alt it is a menu's, or the main window's alone. */
-function isShowKey(press: KeyInput): boolean {
+export function isShowKey31(press: KeyInput): boolean {
   if (press.metaKey || press.ctrlKey || press.altKey) return false;
   const action = actionFor(press, 'darwin', PAGE_KEYMAP);
   return action !== null && SHOW.has(action);
+}
+
+/** Taken here and pressed over there, a held key once. */
+function handOn(channel: BroadcastChannel, e: KeyboardEvent): void {
+  e.preventDefault();
+  e.stopPropagation();
+  if (!e.repeat) channel.postMessage({ key: e.key, code: e.code, shiftKey: e.shiftKey } satisfies Pressed);
+}
+
+/**
+ * Hands on the show's F-keys alone, whatever has the keyboard here: they type nothing, as in the slide editor. For the
+ * windows words are written in: New message, New timer, the Lower Thirds studio and the Access List.
+ */
+export function handShowFKeys31(win: Window): void {
+  const channel = new BroadcastChannel(CHANNEL);
+  win.addEventListener(
+    'keydown',
+    (e) => {
+      if (!e.isComposing && /^F\d/u.test(e.key) && isShowKey31(e)) handOn(channel, e);
+    },
+    true,
+  );
 }
 
 /** What has the keyboard and holds no keys, until Tab or a press gives it to something. */
@@ -65,14 +87,12 @@ export function handShowKeys31(
   const channel = new BroadcastChannel(CHANNEL);
   const key = (e: KeyboardEvent) => {
     if (e.key === 'Tab') free = null;
-    if (waits || e.isComposing || !isShowKey(e)) return;
+    if (waits || e.isComposing || !isShowKey31(e)) return;
     const at = doc.activeElement;
     const holds = at !== null && at !== doc.body && at !== doc.documentElement && at !== free;
     // An F-key is nobody's here but the show's, as in the slide editor.
     if (holds && !(at.tagName === 'BUTTON' && /^F\d/u.test(e.key))) return;
-    e.preventDefault();
-    e.stopPropagation();
-    if (!e.repeat) channel.postMessage({ key: e.key, code: e.code, shiftKey: e.shiftKey } satisfies Pressed);
+    handOn(channel, e);
   };
   const placed = () => {
     waits = false;
@@ -125,7 +145,7 @@ export function hearShowKeys31(
       ctrlKey: false,
       altKey: false,
     };
-    if (isShowKey(key))
+    if (isShowKey31(key))
       press({
         ...key,
         repeat: false,
