@@ -36,12 +36,6 @@ import { luminance, over } from '../../shared/contrast';
 import { IPC } from '../../shared/ipc';
 import { cleanRenameName } from '../../shared/rename-name';
 import { parseArrangementChoiceCommand } from '../../shared/appearance/combination-selection';
-import {
-  CLEAR_COLOUR_IDS,
-  clearTokenName,
-  COMBINATION_TOOL_IDS,
-  toolTokenName,
-} from '../../shared/appearance/combination-contract';
 import { ownCombinationVars } from '../../shared/appearance/own-combination-vars';
 import { ownPaints31 } from '../../shared/appearance/own-paints31';
 import { EARLIER_COLOURS, type EarlierColours } from './earlier-colours';
@@ -54,17 +48,6 @@ import {
   writeAppearance,
   type AppearanceSettings,
 } from './appearance-file';
-
-/**
- * A tool's picture stands on its key in the key's own paint, with no disc behind it, and a clear has no dot: the 55 are
- * supplied neither. One's own colour had both from the shared palette, a patch of another colour the picture was lost on.
- */
-const ON_ITS_KEY31: Readonly<Record<string, string>> = Object.fromEntries(
-  [
-    ...COMBINATION_TOOL_IDS.flatMap((id) => [toolTokenName(id, 'chrome'), toolTokenName(id, 'on-chrome')]),
-    ...CLEAR_COLOUR_IDS.map(clearTokenName),
-  ].map((role) => [role, 'initial']),
-);
 
 /*
  * The appearance this computer shows (Sessions 39–40): Follow the computer (Black or White, as macOS or Windows
@@ -539,9 +522,7 @@ export class AppearanceService {
         ...approvedConsoleVars30(paints),
         '--console-primary-image': paints?.acbi ?? 'none',
         ...(paints ? { '--wordmark': paints.hdt, '--wordmark-rule': paints.hdd } : {}),
-        ...(this.earlier && !approved
-          ? { ...ownCombinationVars(shown, this.settings.arrangement), ...ON_ITS_KEY31 }
-          : {}),
+        ...(this.earlier && !approved ? ownCombinationVars(shown, this.settings.arrangement) : {}),
       },
       motion: this.settings.motion,
       moving: this.settings.moving,

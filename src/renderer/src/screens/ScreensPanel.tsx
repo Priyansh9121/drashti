@@ -22,7 +22,7 @@ import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { ConfirmDialog, Dialog } from '../ui/Dialog';
 import { Field, Select, TextInput } from '../ui/Field';
-import { Blend, Crop, Monitor, Plus, ScanEye, Trash2, Wand2 } from '../ui/icons';
+import { Blend, Crop, Monitor, Plus, ScanEye, Wand2 } from '../ui/icons';
 import { openSetup } from '../setup/setup-store';
 import { Kbd } from '../ui/Kbd';
 import { Notice } from '../ui/Notice';
@@ -36,6 +36,7 @@ import { GroupLanguages } from './GroupLanguages';
 import { connectStageLayouts } from '../stage/stage-layouts-store';
 import { SoundOutput } from './SoundOutput';
 import { ScreenCards } from './ScreenCards';
+import { DeleteGroup, RemoveScreen } from './RemoveAsk';
 import { NodesSection } from './NodesSection';
 import { DisplayRow } from './DisplayRow';
 import { useControlsDisplay } from './controls-display';
@@ -47,6 +48,7 @@ import {
   stoppedSentence,
 } from '../../../shared/screens-summary';
 import { WidePicture } from './WidePicture';
+import { MoreAbout } from '../ui/MoreAbout';
 
 // The words are a phone's too (Session 54, the phone as a full Drashti).
 const stateText = SCREEN_STATE_WORDS;
@@ -231,14 +233,7 @@ function ScreenRow({
             update({ enabled: e.target.checked });
           }}
         />
-        <Button
-          variant="danger"
-          size="sm"
-          icon={Trash2}
-          onClick={() => void screensAction(() => bridge().removeScreen(screen.id))}
-        >
-          Remove
-        </Button>
+        <RemoveScreen id={screen.id} name={label} testId="screen-remove-confirm" />
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <NumberField
@@ -389,14 +384,7 @@ function GroupCard({
             One wide picture…
           </Button>
         )}
-        <Button
-          variant="danger"
-          size="sm"
-          icon={Trash2}
-          onClick={() => void screensAction(() => bridge().deleteGroup(group.id))}
-        >
-          Delete group
-        </Button>
+        <DeleteGroup group={group} />
       </div>
       {widening && (
         <WidePicture
@@ -501,7 +489,7 @@ export function ScreensPanel({ onClose, platform }: { onClose: () => void; platf
   return (
     <Dialog
       title="Screens"
-      subtitle="Where the show goes: the projector, the stage screen and YouTube; each display, and the sound."
+      subtitle="Where the show goes: each display, YouTube, and the sound."
       placement="right"
       size="lg"
       onClose={onClose}
@@ -530,10 +518,8 @@ export function ScreensPanel({ onClose, platform }: { onClose: () => void; platf
       <SoundOutput />
       <section className="space-y-2">
         <SectionTitle>Connected displays</SectionTitle>
-        <p className="text-xs text-muted">
-          A display plugged in sets itself: the first extra screen shows the audience picture; the next shows
-          the stage. Change one here in one click: each display remembers its job. Resolution and refresh rate
-          are what the computer reports. Drashti never changes them.
+        <p className="text-sm text-muted">
+          A display sets itself when it is plugged in, and remembers its job. Change it here.
         </p>
         {!snapshot ? (
           <Loading label="Looking for displays…" />
@@ -551,6 +537,10 @@ export function ScreensPanel({ onClose, platform }: { onClose: () => void; platf
             ))}
           </ul>
         )}
+        <MoreAbout label="How a display sets itself">
+          <p>Plugged in, the first extra screen shows the audience picture; the next shows the stage.</p>
+          <p>Resolution and refresh rate are what the computer reports. Drashti never changes them.</p>
+        </MoreAbout>
       </section>
       <NodesSection groups={(snapshot?.groups ?? []).filter((g) => g.role !== 'stream')} />
       <section className="space-y-3">

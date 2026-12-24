@@ -19,6 +19,7 @@ import {
 } from '../operator/operator-work30';
 import { Toggle } from '../ui/Toggle';
 import { useMode } from '../operator/mode-store';
+import { MoreAbout } from '../ui/MoreAbout';
 
 /*
  * Help > Check for Updates… (Session 14, Pro Mode): which version this is,
@@ -205,15 +206,15 @@ export function UpdatesDialog() {
         )}
         <Toggle
           checked={view.autoCheck}
-          label="Look for a newer version once a day (it never downloads or installs by itself)"
+          label="Look for a newer version once a day (it never downloads by itself)"
           data-testid="updates-auto-check"
           onChange={(on) => void window.drashti.updates.setAutoCheck(on)}
         />
-        <p className="text-xs text-muted">
-          Downloads go at a gentle speed and wait while the stream is on air or recording. Nothing installs
-          until Drashti quits, and then only if you said so. Output nodes must run the same version as this
-          computer: update them too (each node offers to, when it sees this one changed).
-        </p>
+        <MoreAbout label="When it downloads and installs">
+          <p>A download is gentle, and waits while the stream is on air or recording.</p>
+          <p>Nothing installs until Drashti quits, and then only if you said so.</p>
+          <p>A node must run the same version as this computer: it offers to update when this one has.</p>
+        </MoreAbout>
       </div>
     </Dialog>
   );

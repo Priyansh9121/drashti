@@ -151,10 +151,11 @@ function QrSlideForm() {
   return (
     <Dialog
       title="QR code"
-      subtitle="A large code of a link or words: a slide, or a picture to save"
+      subtitle="A code phones can scan, as a slide or as a picture to save."
       onClose={close}
       testId="qr-dialog"
       size="md"
+      note={words === '' && 'Type a link or words first.'}
       footer={
         <>
           <Button onClick={close}>Cancel</Button>
@@ -171,7 +172,7 @@ function QrSlideForm() {
         <div className="flex min-w-0 flex-col gap-3">
           <Field
             label="Link or words"
-            hint={`A web link, or words up to ${String(MAX)} letters. The code is made on this computer: no internet is needed.`}
+            hint={`A web link, or up to ${String(MAX)} letters. It needs no internet.`}
             error={
               words.length > MAX ? `That is ${String(words.length)} letters: ${String(MAX)} at most.` : null
             }
@@ -244,10 +245,9 @@ function QrSlideForm() {
             // With the words as they are typed (as before), so the code is there the moment they are.
             <QrPreview words={words} logo={useLogo ? logo.dataUrl : null} />
           ) : (
-            <div
-              aria-hidden="true"
-              className="h-[180px] w-[180px] rounded-md border border-dashed border-line"
-            />
+            <p className="flex h-[180px] w-[180px] items-center rounded-md border border-dashed border-white/60 p-3 text-center text-sm text-white">
+              The code shows here as you type the link.
+            </p>
           )}
           {/* The words whole, as the slide has them (shrunk to fit there; alpha.21's fit pass: a long link was cut
               after four lines here, and a link's unbroken words ran past the box). */}

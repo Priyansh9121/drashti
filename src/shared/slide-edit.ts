@@ -213,6 +213,8 @@ export const copiedElementsSchema: z.ZodType<CopiedElements> = z.object({
 // ---- checks for a save arriving over IPC ----------------------------------------------
 
 const MAX_SLIDES = 2_000;
+// As long as an import may bring them in: a name with its number, a section named by a whole line, a talk as notes.
+const nameSchema = z.string().max(2_000);
 
 const cueSchema: z.ZodType<EditCue> = z
   .object({
@@ -252,8 +254,8 @@ const slideSchema: z.ZodType<EditSlide> = z.object({
   guides: editorGuidesSchema.optional(),
   design: slideDesignSchema.optional(),
   id: idSchema,
-  label: z.string().max(200),
-  notes: z.string().max(20_000),
+  label: nameSchema,
+  notes: z.string().max(100_000),
   background: hexColorSchema.nullable(),
   // Documents saved before darkening have none.
   darken: darkenSchema.nullable().default(null),
@@ -288,7 +290,7 @@ export function masterFromJson(text: string | null | undefined): EditSlide | und
 export const editDocSchema: z.ZodType<EditDoc> = z
   .object({
     presentationId: idSchema,
-    name: z.string().max(200),
+    name: nameSchema,
     width: z.number().int().min(16).max(16384),
     height: z.number().int().min(16).max(16384),
     transition: transitionSchema.nullable(),
@@ -298,12 +300,13 @@ export const editDocSchema: z.ZodType<EditDoc> = z
       .array(
         z.object({
           id: idSchema,
-          name: z.string().max(200),
+          name: nameSchema,
           color: hexColorSchema.nullable(),
           slides: z.array(slideSchema).max(MAX_SLIDES),
         }),
       )
-      .max(500),
+      // As many as slides: a file may name a section for each.
+      .max(MAX_SLIDES),
   })
   .refine((d) => d.groups.reduce((n, g) => n + g.slides.length, 0) <= MAX_SLIDES, 'too many slides')
   .refine((d) => {

@@ -449,7 +449,9 @@ describe('motion in the interface is tokens', () => {
         return { open, all: open + words };
       });
     const FILES: Record<string, number> = {
-      [join('operator', 'TimersPanel.tsx')]: 6,
+      // Start, Pause and Reset are one part since alpha.31, used by Timers and by the Stage tool's two sections.
+      [join('operator', 'TimerKeys.tsx')]: 3,
+      [join('operator', 'TimersPanel.tsx')]: 3,
       [join('operator', 'MessagesPanel.tsx')]: 2,
       [join('operator', 'StageControls.tsx')]: 3,
       [join('music', 'MusicPanel.tsx')]: 4,
@@ -465,8 +467,7 @@ describe('motion in the interface is tokens', () => {
       // off / Clear buttons (a video input gone; a window's and a stream link's went with Show a Window… and Show a
       // Stream Link…).
       [join('operator', 'VideoCueStrip.tsx')]: 2,
-      [join('operator', 'StageTimerControls.tsx')]: 3,
-      [join('operator', 'AudienceTimerControls.tsx')]: 4,
+      [join('operator', 'AudienceTimerControls.tsx')]: 1,
       [join('operator', 'LiveZoom.tsx')]: 3,
       [join('markers', 'ResumeOffers.tsx')]: 1,
       [join('video-inputs', 'VideoInputNotice.tsx')]: 1,

@@ -12,6 +12,7 @@ import { Notice } from '../ui/Notice';
 import { Checkbox } from '../ui/Toggle';
 import { SectionTitle } from '../ui/Panel';
 import { DisplayRow } from './DisplayRow';
+import { DarkAsk } from './RemoveAsk';
 import { screensAction, useScreens } from './screens-store';
 
 /*
@@ -132,13 +133,12 @@ function NodeCard({
           }}
         />
         <p className="text-xs text-muted">
-          Show LIVE and NEXT on this computer. Its assigned screens keep their last show if the link drops.
-          Choose any controls below. Turning this off also removes its action permissions.
+          Shows LIVE and NEXT on that computer too, and lets it press what you tick below.
         </p>
       </div>
       {node.controller && (
         <fieldset className="space-y-2 border-t border-line pt-2">
-          <legend className="text-xs font-bold text-muted">Controls allowed on this computer</legend>
+          <legend className="d-label">What that computer may press</legend>
           {(
             [
               {
@@ -167,7 +167,6 @@ function NodeCard({
               <p className="text-xs text-muted">{area.words}</p>
             </div>
           ))}
-          <p className="text-xs text-muted">Both start off. Main’s current Simple Mode rules still apply.</p>
         </fieldset>
       )}
       {node.versionRefused && (
@@ -198,9 +197,11 @@ function NodeCard({
         </ul>
       )}
       {removing && (
-        <ConfirmDialog
-          title={`Remove ${node.name}?`}
+        <DarkAsk
+          title={`Remove “${node.name}”?`}
           confirmLabel="Remove"
+          goes={(screen) => screen.nodeId === node.id}
+          back="To use it again, pair it again with a new code."
           onCancel={() => {
             setRemoving(false);
           }}
@@ -209,12 +210,7 @@ function NodeCard({
             void nodesAction(() => window.drashti.nodes.remove(node.id));
           }}
           testId="node-remove-confirm"
-        >
-          <p>
-            It is cut off at once: its screens go black and its screens here are removed. To use it again,
-            pair it again with a new code.
-          </p>
-        </ConfirmDialog>
+        />
       )}
     </li>
   );
@@ -285,9 +281,8 @@ export function NodesSection({ groups }: { groups: ScreenGroupConfig[] }) {
           Pair a node
         </Button>
       </div>
-      <p className="text-xs text-muted">
-        A node is another computer on this network running Drashti as a Node: it shows screens on its own
-        displays, following this computer, with its own copies of the pictures and videos.
+      <p className="text-sm text-muted">
+        Another computer on this network, running Drashti as a Node, shows this show on its own screens.
       </p>
       {error && <Notice tone="danger">{error}</Notice>}
       {status?.identityProblem && <IdentityHold problem={status.identityProblem} />}

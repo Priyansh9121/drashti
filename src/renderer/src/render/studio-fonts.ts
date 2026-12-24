@@ -11,8 +11,8 @@ import { FONT_SAMPLE, LOWER_THIRD_FONT_CHOICES } from '../../../shared/lower-thi
 
 let started = false;
 
-/** Whether this page is one of Drashti's own windows (read from the app's files), not a phone's page. */
-const ownWindow = (): boolean => location.protocol === 'file:';
+/** Whether this page is one of Drashti's own windows (read from the app's files), not a phone's page; or no page at all. */
+export const ownWindow = (): boolean => typeof location === 'undefined' || location.protocol === 'file:';
 
 /** How long a face waits for an idle moment at most, on a page that is never idle (an output drawing a busy show). */
 const IDLE_WAIT_MS = 200;

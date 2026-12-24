@@ -93,6 +93,8 @@ export interface SlidesIpcController {
   ): { ok: true; doc: EditDoc } | { ok: false; message: string };
 }
 
+const NOT_KEPT =
+  'These slides cannot be saved as they are. Undo your last changes one by one, then save again. A presentation holds at most 2,000 slides.';
 const onlyOperator = { ok: false as const, message: 'Only the operator window can change slides.' };
 /** Why Add pages stopped the reading behind the open editor (Session 57, the review's MEDIUM-2). */
 const FOR_INSERT = { stoppedToInsert: true } as const;
@@ -444,7 +446,7 @@ export function registerSlidesIpc({
     const id = idSchema.safeParse(presentationId);
     const doc = editDocSchema.safeParse(edited);
     if (!id.success || !doc.success || typeof stamp !== 'string' || doc.data.presentationId !== id.data)
-      return { ok: false, message: 'Those slides cannot be saved: something in them is not valid.' };
+      return { ok: false, message: NOT_KEPT };
     const before = presentations.content(id.data);
     const now = stampOf(id.data);
     if (!before || !now) return { ok: false, message: 'That presentation is no longer in the library.' };

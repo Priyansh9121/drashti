@@ -200,8 +200,14 @@ test('a light slows down where it is and stays there with the screens cleared: n
     const whole = most(between(0, marks.up));
     expect(whole, 'they moved').toBeGreaterThan(0.05);
     // As before in the first half second: the same steps, no more of them, and the light over the bar untouched.
+    // Six in 450 ms, one each 84 ms. The first frame after the slide went up also shows a step due since the frame
+    // before it: on a busy computer that one is long ago, so the time counted is the frames' own, from that one on.
     const after = between(marks.up, marks.up + 450);
-    expect(count(after)).toBeLessThanOrEqual(6);
+    const since = seen.filter(({ t }) => t < marks.up).at(-1)?.t ?? marks.up;
+    const time = (after.at(-1)?.t ?? marks.up) - since;
+    expect(count(after), `steps in ${time.toFixed(0)} ms`).toBeLessThanOrEqual(
+      Math.max(6, Math.floor(time / 84) + 1),
+    );
     expect(count(after), 'they go on for that while').toBeGreaterThan(0);
     expect(
       seen.filter(({ t }) => t >= marks.up && t < marks.up + 450).every(({ rate }) => rate === 1),
