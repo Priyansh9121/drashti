@@ -69,7 +69,20 @@ it('preserves the entire old warm-up source outside the single four-command bord
   expect(calls).toEqual(['pen.beginPath', 'pen.rect', 'pen.rect', 'pen.fill']);
 });
 it('only strengthens the two existing Mac warm-membership lists, preserving every original action and assertion', () => {
-  const source = readFileSync('tests/e2e/motionpanels-warm-pipelines.spec.ts', 'utf8');
+  const whole = readFileSync('tests/e2e/motionpanels-warm-pipelines.spec.ts', 'utf8');
+  // alpha.31 (24 Dec 2026): what the window draws by itself after ten quiet seconds (e4340c196) is kept out of the traces.
+  // These seven lines alone, and without them every hash below is the one it had.
+  const held = /^.*(?:firstKindsHeld|withoutFirstKinds).*\n/gmu;
+  expect((whole.match(held) ?? []).map((line) => line.trim())).toEqual([
+    "import { withoutFirstKinds } from './first-kinds-held';",
+    'const firstKindsHeld = await withoutFirstKinds(app);',
+    'await firstKindsHeld(win);',
+    'const firstKindsHeld = await withoutFirstKinds(app);',
+    'await firstKindsHeld(win);',
+    'const firstKindsHeld = cold ? null : await withoutFirstKinds(app);',
+    'await firstKindsHeld?.(win);',
+  ]);
+  const source = whole.replace(held, '');
   const added =
     "'RP((BGRA8+D24_S8 x4->1).rgba) + CoverBoundsRenderStep[InverseCover] + SolidColor SrcOver ',";
   const lines = source.split('\n');
