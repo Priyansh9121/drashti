@@ -2,36 +2,19 @@ import type { Layout } from '../../src/shared/appearance/appearances';
 import { ACTIVE_LAYOUTS } from './approved-appearance-axis';
 
 /*
- * The fit specs in each Layout (alpha.28 UI pass; reports/ui29/build/P0-contract.md §7). In the normal suite every case
- * of operator-fit and a28-ui-frame runs in Saral, under the title it always had; and each case at CI's own window,
- * 1024 × 645, the tightest, runs again in Ek and in Rekha (the lead's ruling, 12 Dec 2026). For a whole local sweep in
- * one Layout, give the run DRASHTI_E2E_LAYOUT=ek (or rekha): layoutsAt selects that Layout at every window, so the
- * case's title, assertions and app agree. Each case says its Layout first (inLayout): an annotation launchApp turns
- * into DRASHTI_E2E_LAYOUT, a switch for the tests only, never honoured packaged (switches.ts). Specs without layout
- * parameters (fit-sweep.spec.ts too) inherit the run's switch as before. An unknown Layout is ignored, as in the app.
+ * The fit specs in each Layout (alpha.28 UI pass; reports/ui29/build/P0-contract.md §7). Since alpha.30 there is one,
+ * Saral, so every case of operator-fit and a28-ui-frame runs in it once, under the title it always had.
  */
 
-/** The Layouts a case runs in at CI's own window: every one, Saral first. */
+/** The Layouts a case runs in: Saral. */
 export const FIT_LAYOUTS: readonly Layout[] = ACTIVE_LAYOUTS;
-/** Elsewhere, Saral in the normal suite. */
-const RUNS_OWN: readonly Layout[] = ['saral'];
-
-/** A local sweep's Layout at every window; otherwise all three at CI's 1024 × 645, else Saral. */
-export const layoutsAt = (_size: { readonly width: number; readonly height: number }): readonly Layout[] => {
-  const forced = ACTIVE_LAYOUTS.find((layout) => layout === process.env['DRASHTI_E2E_LAYOUT']);
-  if (forced !== undefined) return [forced];
-  return RUNS_OWN;
-};
+/** The same at every window. */
+export const layoutsAt = (_size: { readonly width: number; readonly height: number }): readonly Layout[] =>
+  FIT_LAYOUTS;
 
 const NAMES: Readonly<Record<Layout, string>> = { saral: 'Saral', ek: 'Ek', rekha: 'Rekha' };
 
-/** The annotation a test names its Layout by (inLayout), which launchApp reads (layoutSwitch). */
-const LAYOUT_ANNOTATION = 'drashti-layout';
-
-/**
- * Said first in a test that runs in a Layout: every Drashti it starts from then on starts in it (launchApp). Saral
- * needs no annotation: layoutsAt selects it only when the run's switch is absent, unknown or Saral itself.
- */
+/** Said first in a test that runs in a Layout: refused for one there is no more. */
 export function inLayout(layout: Layout): void {
   if (layout !== 'saral') throw new Error(`Retired runtime layout ${layout}; Console uses Saral density.`);
 }
@@ -45,11 +28,3 @@ export const withEachLayout = <T>(
   windowOf: (item: T) => { readonly width: number; readonly height: number },
 ): (readonly [T, Layout])[] =>
   items.flatMap((item) => layoutsAt(windowOf(item)).map((layout) => [item, layout] as const));
-
-/** The switch for the Layout a test's annotation names, or none (the run's own environment then stands). */
-export function layoutSwitch(annotations: readonly { type: string; description?: string }[]): {
-  DRASHTI_E2E_LAYOUT?: string;
-} {
-  const layout = annotations.find((a) => a.type === LAYOUT_ANNOTATION)?.description;
-  return layout === 'saral' ? { DRASHTI_E2E_LAYOUT: layout } : {};
-}

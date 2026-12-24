@@ -96,7 +96,6 @@ export function approvedAppearance30(entry: ApprovedColour30): Appearance {
       'strip-2': t.s1,
       layer: t.s2,
       'layer-edge': t.fr,
-      band: [],
     },
   };
 }

@@ -18,7 +18,6 @@ import { type AccessOptions, letInBeforeStart, sayIfFirstCheckMissed } from './a
 import type { EngineState } from '../../src/shared/engine/state';
 import { sayCrashIps } from './crash-ips';
 import { instanceLines, logLines } from './log-lines';
-import { layoutSwitch } from './layouts';
 import { LeftRunning } from './left-running';
 import { selectLiveTool } from './live-tools';
 import { pEvidenceWanted } from './p-evidence';
@@ -170,8 +169,6 @@ export async function launchApp(
       ...crashFilesHere(),
       // And its log, line by line, from its first (alpha.21).
       ...logCopyHere(),
-      // The Layout a fit spec's test starts in (alpha.28 UI pass, tests/e2e/layouts.ts): none unless it names one.
-      ...layoutSwitch(running?.annotations ?? []),
       // The stand-in list and this computer's pretend hardware id (Session 54).
       ...lock.env,
       ...extraEnv,

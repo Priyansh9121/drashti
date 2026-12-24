@@ -1,23 +1,13 @@
 copied 091801cde7f0 x2 src/shared/lower-third-animations.ts:pose | src/shared/lower-third-choreographies.ts:pose
 copied 0b3fa4a6793a x2 src/main/access/electron-transport.ts:(anonymous) | src/main/youtube/electron-google-transport.ts:(anonymous)
-copied 2de877fa723a x2 src/main/import/codec-config.ts:boxesIn | src/main/import/probe.ts:boxesIn
 copied 94138ad8932d x2 src/main/lower-thirds/perf-lower-thirds.ts:screens | src/main/perf-animations.ts:screens
 copied fe3bad736c5d x2 src/renderer/src/ui/Panel.tsx:(anonymous) | src/renderer/src/ui/Panel.tsx:(anonymous)
-dead src/main/network/relay/operator-ipc.ts unavailablePhoneRelayOperations (const)
 dead src/renderer/src/operator/status-priority.ts useStatusPriority (function)
 test-only src/main/appearance/bundled-catalogues.ts
 test-only src/main/convert/video-copy-fixtures.ts
 test-only src/main/css-group-has.ts
 test-only src/main/engine/testing.ts
 test-only src/main/import/deck/native-deck-fixture.ts
-test-only src/main/network/relay/authority.ts
-test-only src/main/network/relay/client.ts
-test-only src/main/network/relay/operator-ipc.ts
-test-only src/main/network/relay/pairing.ts
-test-only src/main/network/relay/projection.ts
-test-only src/main/network/relay/reference-server.ts
-test-only src/main/network/relay/room.ts
-test-only src/main/network/relay/upload-cap.ts
 test-only src/main/network/wifi-private-acl.test-helper.ts
 test-only src/main/network/wifi-private-trace.test-helper.ts
 test-only src/main/network/wifi-secure-storage.test-helper.ts
@@ -25,25 +15,7 @@ test-only src/main/network/wifi-windows-acl.test-helper.ts
 test-only src/main/nodes/controller-testing.ts
 test-only src/main/stream/sound-window-fixture.ts
 test-only src/renderer/src/help/fresh-window.ts
-test-only src/renderer/src/motion/index.ts
-test-only src/renderer/src/motion/interrupt.ts
-test-only src/renderer/src/motion/value-timeline.ts
-test-only src/renderer/src/network/PhoneRelayCard.tsx
-test-only src/renderer/src/network/RelayCard.tsx
-test-only src/renderer/src/network/relay-controller.ts
-test-only src/renderer/src/operator/StartHere.tsx
 test-only src/renderer/src/render/lower-third-drawing-now.ts
-test-only src/renderer/src/sound/sound-desk-actions.ts
-test-only src/renderer/src/sound/sound-desk.ts
-test-only src/renderer/src/web/remote/desktop-store.ts
-test-only src/renderer/src/web/remote/item-line.ts
-test-only src/renderer/src/web/remote/library-kinds.ts
-test-only src/renderer/src/web/remote/long-press.ts
-test-only src/renderer/src/web/remote/music-row.ts
-test-only src/renderer/src/web/remote/phone-files-store.ts
-test-only src/renderer/src/web/remote/repeat.ts
-test-only src/renderer/src/web/remote/shared-files.ts
-test-only src/renderer/src/web/remote/upload-client.ts
 test-only src/shared/appearance/core-consumer-bindings.ts
 test-only src/shared/appearance/core-surface-basis.ts
 test-only src/shared/appearance/mop-core-consumer-bindings.ts
@@ -59,12 +31,6 @@ test-only src/shared/lt-motion-29/maxc-gpu-test-kit.ts
 test-only src/shared/lt-motion-29/rw3a-test-kit.ts
 test-only src/shared/lt-motion-29/rw4-test-util.ts
 test-only src/shared/old-grapheme-engine-fixture.ts
-test-only src/shared/phone-relay.ts
-test-only src/shared/relay/crypto.ts
-test-only src/shared/relay/protocol.ts
-test-only src/shared/relay/publisher-config.ts
-test-only src/shared/relay/publisher-policy.ts
-test-only src/shared/relay/session.ts
 unreachable src/renderer/src/operator/status-priority.ts
 unreachable src/shared/lt-motion-29/frame-cost.run.ts
 unresolved scripts/check-invariants.mjs -> .

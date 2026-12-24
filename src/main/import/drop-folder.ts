@@ -1,6 +1,6 @@
 import { constants } from 'node:fs';
 import { open, readdir, stat } from 'node:fs/promises';
-import { isAbsolute, join, relative } from 'node:path';
+import { join } from 'node:path';
 import {
   cloudOf,
   DROP_MAX_BYTES,
@@ -23,6 +23,7 @@ import type { CutSeen } from './whole-file';
 import { UNFINISHED_MS, wholeNow } from './whole-file';
 import { unreadPictureWords } from '../../shared/media';
 import { extOf, mediaKindOf } from './scan';
+import { isInsideOrSame } from '../media/contained';
 
 /*
  * The drop folder (Session 28, decision 21), built on the smart playlists' looking, settling and watching
@@ -127,11 +128,6 @@ async function filesAt(folder: string): Promise<Map<string, Found> | null> {
   }
   return files;
 }
-
-const inside = (child: string, parent: string) => {
-  const rel = relative(parent, child);
-  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
-};
 
 const plural = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ? one : many}`;
 
@@ -329,7 +325,7 @@ export class DropFolder {
   async setFolder(folder: string): Promise<DropFolderResult> {
     const s = await stat(folder).catch(() => null);
     if (!s?.isDirectory()) return { ok: false, message: 'That folder is not there.' };
-    if (inside(folder, this.deps.dataDir) || inside(this.deps.dataDir, folder))
+    if (isInsideOrSame(this.deps.dataDir, folder) || isInsideOrSame(folder, this.deps.dataDir))
       return {
         ok: false,
         message: 'Choose a folder of your own: Drashti’s own folder cannot be the drop folder.',

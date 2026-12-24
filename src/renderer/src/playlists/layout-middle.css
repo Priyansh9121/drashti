@@ -1,8 +1,8 @@
 /*
  * The middle column in each Layout (alpha.28 UI pass, P3): the open playlist's cards and a deck's slide rows, and the
  * library's chosen presentation's slide rows (operator/Middle.tsx), in Saral, Ek and Rekha (P0-contract.md; the art
- * direction's table, ART-DIRECTION.md §2). Every colour is one of P0's --d-* tokens or the look's own, so all 84 looks
- * take it.
+ * direction's table, ART-DIRECTION.md §2). Every colour is one of P0's --d-* tokens or the look's own, so every look
+ * takes it.
  *
  * Cards and slide rows are show controls: one click puts them up. So their answers are colour only and at once (R5):
  * the field, the rail and the lit edge are there in the frame the pointer arrives, never drawn over time, never moved

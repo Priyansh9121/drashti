@@ -1,6 +1,7 @@
 import type { FileHandle } from 'node:fs/promises';
 import { open } from 'node:fs/promises';
 import { extname } from 'node:path';
+import { readAt } from './read-bytes';
 import {
   apeWhole,
   auWhole,
@@ -12,7 +13,6 @@ import {
   icoWhole,
   mxfWhole,
   psdWhole,
-  readAt,
   rmWhole,
   tgaWhole,
   tiffWhole,

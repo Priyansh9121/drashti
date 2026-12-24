@@ -6,7 +6,6 @@ import { ownPaints31 } from '../../../shared/appearance/own-paints31';
 import { hasStrips, headerImage, stripImage } from '../../../shared/appearance/vars';
 import type { ZoneColours } from '../../../shared/appearance/zones';
 import { cx } from '../ui/cx';
-import { COMBO_DETAILS, type ComboDetail } from './combo-details';
 
 /*
  * An appearance drawn as a small picture of the operator window (Sessions 39–40), as Themes drew a slide theme:
@@ -16,12 +15,8 @@ import { COMBO_DETAILS, type ComboDetail } from './combo-details';
  * (the choice's name says it). Session 42: the header in its colour with the states' panel on it,
  * headings in their colour, and the chosen row marked in the second colour. Session 44: the header's and the
  * title strips' gradients (decoration, data-decoration), each column and the layer bar in its zone's colours, and
- * a lit and an unlit layer button. alpha.28 UI pass (P6, audit/tools.md AP1): a colour combo's picture draws its one
- * detail too (appearance/combo-details.ts, held equal to styles/looks-combos.css), so the 16 no longer look alike: the
- * line under the top bar in its colour (double, dotted or plain), a pill Next, rounder or square corners, the chosen row
- * framed or underlined, bolder line-work. Drawn with flat rectangles only, as the rest of the picture is: a dotted or
- * double border would be a new way of drawing for the window (appearance-drawing.spec). alpha.31: a shiny one's picture
- * wears its own metal, as the window does: the top bar, the edge under it, the chosen row's edge and Next.
+ * a lit and an unlit layer button. alpha.31: a shiny one's picture wears its own metal, as the window does: the top bar,
+ * the edge under it, the chosen row's edge and Next.
  */
 
 function Bar({ colour, width, className }: { colour: string; width: string; className?: string }) {
@@ -56,44 +51,6 @@ function Strip({
   );
 }
 
-/** A corner in the picture: as drawn, or the combo's rounder or square ones. */
-function cornerOf(detail: ComboDetail | undefined, usual: string, rounder: string): string {
-  if (detail?.touch === 'square-corners') return 'rounded-none';
-  if (detail?.touch === 'round-corners') return rounder;
-  return usual;
-}
-
-/** The line under the top bar: a combo's, plain, double or dotted, each drawn as flat rectangles on the bar's colour. */
-function ComboRule({ detail, header }: { detail: ComboDetail; header: string }) {
-  const { line, touch } = detail;
-  if (touch === 'double-rule')
-    return (
-      <div
-        className="flex h-[5px] shrink-0 flex-col justify-between"
-        data-part="rule"
-        data-rule="double"
-        style={{ background: header }}
-      >
-        <span className="block h-[1.5px]" style={{ background: line }} />
-        <span className="block h-[1.5px]" style={{ background: line }} />
-      </div>
-    );
-  if (touch === 'dotted-rule')
-    return (
-      <div
-        className="flex h-[3px] shrink-0 gap-[3px] overflow-hidden"
-        data-part="rule"
-        data-rule="dotted"
-        style={{ background: header }}
-      >
-        {Array.from({ length: 40 }, (_, i) => (
-          <span key={i} className="block h-[3px] w-[3px] shrink-0" style={{ background: line }} />
-        ))}
-      </div>
-    );
-  return <div className="h-[3px] shrink-0" data-part="rule" data-rule="plain" style={{ background: line }} />;
-}
-
 /** A shiny colour's own metal for its picture, one's own among them; none for a simple one, whose edges are plain lines. */
 function metalOf(appearance: Appearance) {
   const t =
@@ -115,9 +72,6 @@ export function AppearancePreview({
   const d = appearance.decoration;
   const z = appearance.zones;
   const tokens = appearance.combination?.tokens;
-  // A colour combo's one detail (AP1), drawn small; none for any other appearance.
-  const detail = tokens ? undefined : COMBO_DETAILS[appearance.id];
-  const touch = detail?.touch;
   // Choice cards request Depth explicitly; callers that omit it retain the flat component fallback.
   const zone = (colours: ZoneColours, side = false): CSSProperties => ({
     background: depth && side ? colours['panel-2'] : colours.panel,
@@ -130,7 +84,7 @@ export function AppearancePreview({
   });
   // Depth's columns are drawn by their fill and inset shadow, which forced colours drop: an edge there keeps them.
   const columnShape = cx(
-    cornerOf(detail, depth ? 'rounded-[4px]' : 'rounded-[3px]', 'rounded-[7px]'),
+    depth ? 'rounded-[4px]' : 'rounded-[3px]',
     depth ? 'forced-colors:border' : 'border',
   );
   const raised = (colours: ZoneColours) =>
@@ -151,28 +105,19 @@ export function AppearancePreview({
     ...(setIn && { borderColor: 'transparent', boxShadow: setIn }),
   });
   const gradient = headerImage(appearance);
-  // The chosen row's mark: an edge all round, or a combo's thicker frame or line under it.
-  const chosenMark: CSSProperties =
-    touch === 'chosen-frame'
-      ? { borderColor: d.second, boxShadow: `inset 0 0 0 1px ${d.second}` }
-      : touch === 'chosen-underline'
-        ? { borderColor: 'transparent', boxShadow: `inset 0 -2px 0 ${d.second}` }
-        : { borderColor: d.second };
-  const row = cornerOf(detail, 'rounded-[2px]', 'rounded-[4px]');
-  const button = touch === 'pill-next' ? 'rounded-full' : cornerOf(detail, 'rounded-[3px]', 'rounded-[6px]');
-  const layerEdge = touch === 'bold-icons' ? 'border-2' : 'border';
+  const row = 'rounded-[2px]';
+  const button = 'rounded-[3px]';
   return (
     <div
       aria-hidden="true"
       data-a11y-picture=""
       data-testid="appearance-preview"
       data-look={depth ? 'depth' : undefined}
-      data-combo-touch={touch}
       className={cx('flex aspect-video w-full flex-col overflow-hidden rounded-md border', className)}
       style={{ background: c.ink, borderColor: c['line-strong'] }}
     >
       <div
-        className={cx('flex h-[13%] shrink-0 items-center gap-[4%] px-[4%]', !detail && 'border-b')}
+        className="flex h-[13%] shrink-0 items-center gap-[4%] px-[4%] border-b"
         data-part="header"
         data-metal={metal ? '' : undefined}
         data-decoration={gradient === 'none' ? undefined : ''}
@@ -187,7 +132,6 @@ export function AppearancePreview({
         <span className="block h-[46%] w-[30%] rounded-[2px]" style={{ background: c.panel }} />
         <Bar colour={d['on-header-muted']} width="10%" className="ml-auto" />
       </div>
-      {detail && <ComboRule detail={detail} header={d.header} />}
       {metal && (
         <span
           className="block h-[2px] shrink-0"
@@ -210,7 +154,7 @@ export function AppearancePreview({
             data-part="chosen"
             style={{
               background: tokens?.['--zone-left-selected'] ?? z.left['panel-3'],
-              ...chosenMark,
+              borderColor: d.second,
               ...(metal && {
                 borderColor: 'transparent',
                 backgroundImage: `linear-gradient(180deg,${metal.eds})`,
@@ -295,7 +239,7 @@ export function AppearancePreview({
         {[0, 1, 2].map((i) => (
           <span
             key={i}
-            className={cx('block h-[60%] w-[10%]', button, layerEdge)}
+            className={cx('block h-[60%] w-[10%] border', button)}
             data-part="bar-key"
             style={quietKey(z.bar)}
           />

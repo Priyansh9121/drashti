@@ -34,7 +34,7 @@ export function earlierColoursOf(provider: CombinationProvider): EarlierColours 
 
 /** The appearance service as Main made it before alpha.31, from the twenty catalogues; refused unless all are whole. */
 export function createMountedAppearanceService(deps: AppearanceDeps, catalogues: unknown): AppearanceService {
-  return new AppearanceService({ ...deps, earlier: earlierColoursOf(createCombinationProvider(catalogues)) });
+  return new AppearanceService(deps, earlierColoursOf(createCombinationProvider(catalogues)));
 }
 
 export const REAL_MOUNT_CATALOGUES = {

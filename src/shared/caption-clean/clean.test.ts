@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAPTION_CLEAN_PARTS, cleanCaption, cleanWords } from './clean';
+import { CAPTION_CLEAN_PARTS, cleanWords } from './clean';
 import { cleanKey, cleanPhraseKey } from './key';
 
 /*
@@ -12,7 +12,14 @@ import { cleanKey, cleanPhraseKey } from './key';
 const LIST = ['zqvorn', 'flimbat', 'vexmor quill', 'ढ़ुम्पक', 'dhumpak', 'ઠંગોપ'];
 const KEYS = new Set(LIST.map(cleanPhraseKey));
 const bad = (key: string): boolean => KEYS.has(key);
-const clean = (text: string) => cleanCaption(text, bad);
+/** A caption's line with the words left out, as the screens show it; as given when none is. */
+const clean = (text: string) => {
+  const { kept, left } = cleanWords(
+    text.split(/\s+/u).filter((word) => word !== ''),
+    bad,
+  );
+  return { text: left === 0 ? text : kept.map((word) => word.text).join(' '), left };
+};
 
 describe('a word’s key', () => {
   it('is the same composed or decomposed, and without a nukta', () => {

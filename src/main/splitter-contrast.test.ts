@@ -2,6 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BLACK, BUILT_IN, WHITE } from '../shared/appearance/appearances';
+import { APPROVED_APPEARANCES_30 } from '../shared/appearance/approved-appearance30';
+import { OWN_SAMPLES } from '../shared/appearance/own-samples.fixture';
 import { contrastRatio, over } from '../shared/contrast';
 
 const source = readFileSync(join(__dirname, '../renderer/src/ui/Splitter.tsx'), 'utf8');
@@ -12,7 +14,7 @@ describe('splitter resting affordance contrast', () => {
     expect(source).toMatch(/absolute bg-field transition-colors/u);
   });
 
-  for (const appearance of BUILT_IN) {
+  for (const appearance of [...BUILT_IN, ...OWN_SAMPLES, ...APPROVED_APPEARANCES_30]) {
     it(`${appearance.name}: the resting and hovered handle meet 3:1 on their native ground`, () => {
       expect(contrastRatio(appearance.colours.field, appearance.colours.ink)).toBeGreaterThanOrEqual(3);
       expect(
