@@ -130,8 +130,16 @@ export function groundAside31(node: HTMLElement): () => void {
   return () => Object.assign(node.style, { backgroundColor, borderColor, boxShadow, isolation });
 }
 
+/** The button a menu comes out of, as it was pressed: what it is made of (motion/pour31.ts, faceOf31), and its corners. */
+export interface Key31 {
+  readonly ground: string | null;
+  readonly round: number;
+}
+/** The part of a menu's growing in which it is of the button's own stuff still. */
+const WORN = 0.5;
 /**
- * A menu's face grows out of its button. It is paint of its own under the menu's rows: a line and what is in it, cut to
+ * A menu's face grows out of its button, and is the button at first: its place, its corners and its colour, which goes as
+ * the menu's own ground comes through. It is paint of its own under the menu's rows: a line and what is in it, cut to
  * the button's place and opened to the menu's. The menu itself, its rows and where they are pressed are in their final
  * place from the first frame; the rows only come into sight as the face passes them.
  */
@@ -140,7 +148,7 @@ export function growMenu31(
   face: HTMLElement,
   rows: HTMLElement,
   from: Box31,
-  lively = false,
+  { lively = false, key = null }: { lively?: boolean; key?: Key31 | null } = {},
 ): { animations: Animation[]; restore: () => void } {
   const box = node.getBoundingClientRect();
   const style = getComputedStyle(node);
@@ -189,7 +197,7 @@ export function growMenu31(
   // Held at its end until the menu's own ground is back, or one frame between the two would show the face uncut.
   const grow = { duration: ANSWERS31.grow, easing: MORPH31, fill: 'both' as const };
   const opens = (by: number) => [
-    { clipPath: cutTo31(whole, from, round, by) },
+    { clipPath: cutTo31(whole, from, key?.round ?? round, by) },
     { clipPath: cutTo31(whole, box, round, by) },
   ];
   const animations = [
@@ -208,6 +216,17 @@ export function growMenu31(
       }),
     ),
   ];
+  if (key?.ground) {
+    const worn = doc.createElement('span');
+    Object.assign(worn.style, { position: 'absolute', inset: '0', background: key.ground });
+    face.append(worn);
+    animations.push(
+      worn.animate([{ opacity: 1 }, { opacity: 0, offset: WORN }, { opacity: 0 }], {
+        ...grow,
+        easing: CONSOLE_LINEAR30,
+      }),
+    );
+  }
   const FACE = animations.length;
   const long = longMenu31(rows.querySelectorAll(':scope > button').length, lively);
   let row = 0;
@@ -224,7 +243,7 @@ export function growMenu31(
     if (row++ < ANSWERS31.rows)
       for (const word of part.querySelectorAll('.motionui-visual'))
         animations.push(
-          word.animate([{ translate: `0 -${String(long ? CASCADE31.rise : 8)}px` }, { translate: '0 0' }], {
+          word.animate([{ translate: `0 ${String(long ? CASCADE31.rise : 8)}px` }, { translate: '0 0' }], {
             ...follow,
             easing: CONSOLE_OUT30,
           }),

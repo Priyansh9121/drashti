@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { cardsShow, catchAt, letGo } from './a31-cards';
-import { letTimePass, operatorReady, type PageGlobals } from './helpers';
+import { closeLibrary, letTimePass, openLibrary, operatorReady, type PageGlobals } from './helpers';
 import { launchMotionApp } from './ui29-operator-motion-native';
 
 /*
@@ -251,6 +251,53 @@ test('while something is live the column folds at once, and nothing of the show 
     ).toBe(0);
     expect(await keptPlaces(win)).toEqual(kept);
     expect(await box(win, 'live-preview')).toEqual(live);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a menu begins as the key that opens it, in its colour, and its three dots stand upright while it is open', async () => {
+  test.setTimeout(120_000);
+  const { app, win } = await start();
+  try {
+    const sheet = await openLibrary(win);
+    await letTimePass(win, 1000, 'the Library is there');
+    const importer = sheet.getByRole('button', { name: 'Import…', exact: true });
+    await importer.hover();
+    await letTimePass(win, 400, 'the key is itself');
+    const round = await importer.evaluate((node) => getComputedStyle(node).borderTopLeftRadius);
+    const caught = catchAt(win, 0, '[role="menu"]');
+    await importer.click();
+    await caught;
+    const face = win.locator('[role="menu"] [data-console-choice-surface30]');
+    const worn = await face
+      .locator(':scope > span')
+      .last()
+      .evaluate((node) => {
+        const { backgroundImage, backgroundColor, opacity } = getComputedStyle(node);
+        return { made: `${backgroundImage} ${backgroundColor}`, opacity };
+      });
+    expect(worn.opacity).toBe('1');
+    expect(worn.made).not.toBe('none rgba(0, 0, 0, 0)');
+    // Its corners too: the cut's own, back from shares of the face to px.
+    const corner = await face.evaluate((node) => {
+      const [, share = 'NaN'] = /round ([\d.]+)%/u.exec(getComputedStyle(node).clipPath) ?? [];
+      return (Number(share) / 100) * node.getBoundingClientRect().width;
+    });
+    expect(corner).toBeCloseTo(parseFloat(round), 0);
+    await letGo(win);
+    await expect(face).toBeHidden();
+    await win.keyboard.press('Escape');
+    await closeLibrary(win);
+
+    const more = win.getByTestId('open-playlist').getByRole('button', { name: 'Playlist actions' });
+    const turned = () => more.locator('svg').evaluate((node) => getComputedStyle(node).rotate);
+    expect(await turned()).toBe('none');
+    await more.click();
+    await expect(win.getByRole('menu')).toBeVisible();
+    await expect.poll(turned).toBe('90deg');
+    await win.keyboard.press('Escape');
+    await expect.poll(turned).toMatch(/^(?:none|0deg)$/u);
   } finally {
     await app.close();
   }
