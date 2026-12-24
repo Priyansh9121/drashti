@@ -18,9 +18,9 @@ import {
 import { testFfmpeg } from './stream-helpers';
 
 /*
- * The first showing of each lower third with a story of its own (render/films/), on a computer that never drew one (a
- * data folder of its own), with a full HD video playing under it in the hall and on the stream: no frame late because of
- * it. Beside them two of the Max designs before them. Needs a graphics chip; it says its times.
+ * The first showing of each lower third with a story of its own (render/films/), on a computer that never drew one, with
+ * a full HD video playing under it in the hall and on the stream: no frame late because of it. Beside them two of the
+ * Max designs before them. Needs a graphics chip, and a Mac with little else to do; it says its times.
  *   A31_ONLY=LG-02,MX-01   only these
  *   A31_CPU=4              the hall's and the stream's page slowed so many times
  */
@@ -30,6 +30,15 @@ const slower = Number(process.env['A31_CPU'] ?? 1);
 const wanted = designs.filter((d) => (only ? only.includes(d.id) : /^(?:LG|CL|MX-0[12])/u.test(d.id)));
 
 type Watching = typeof globalThis & { frames?: number[] };
+
+/** The computer keeps what its chip made of a shader for good: one number of each is a hair another at every run. */
+const neverDrawn = (page: Page, number: string) =>
+  page.evaluate((other) => {
+    const { shaderSource } = WebGL2RenderingContext.prototype;
+    WebGL2RenderingContext.prototype.shaderSource = function (shader, source) {
+      shaderSource.call(this, shader, source.replace(/\b1\.055\b/gu, other));
+    };
+  }, number);
 
 /** Every frame of the page from now on. */
 const watch = (page: Page) =>
@@ -73,7 +82,10 @@ test('the first showing of each holds no frame of the hall or the stream', async
     await setUpScreen(win, 'Main Hall', 0);
     const hall = await outputPage(app);
     await outputReady(hall);
+    const number = (1.055 + Math.random() * 1e-4).toFixed(9);
+    await neverDrawn(hall, number);
     const stream = await streamWatched(app, win);
+    await neverDrawn(stream, number);
     const pages = { hall, stream };
     if (slower > 1)
       for (const page of Object.values(pages)) {

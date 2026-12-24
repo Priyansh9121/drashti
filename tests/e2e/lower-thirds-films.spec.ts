@@ -21,7 +21,7 @@ for (const chip of [true, false])
     const { app } = await launchApp({
       DRASHTI_TEST_CLOCK_HOLD: '1',
       DRASHTI_WINDOWED_OUTPUTS: '1',
-      ...(chip && { DRASHTI_TEST_GPU_COMPOSITING: 'enabled' }),
+      DRASHTI_TEST_GPU_COMPOSITING: chip ? 'enabled' : 'disabled_software',
     });
     try {
       const win = await operatorPage(app);
