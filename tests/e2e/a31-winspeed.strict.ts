@@ -1236,7 +1236,10 @@ async function measure(
       mkdirSync(traces, { recursive: true });
       await app.evaluate(
         ({ contentTracing }, file) => contentTracing.stopRecording(file),
-        join(traces, `${build}-${place.name.replace(/[^a-z0-9]+/giu, '-')}-${turn}.trace.json`),
+        join(
+          traces,
+          `${build}-${place.name.replace(/[^a-z0-9]+/giu, '-')}-${turn}-${String(round)}.trace.json`,
+        ),
       );
     }
     await place.after?.();
