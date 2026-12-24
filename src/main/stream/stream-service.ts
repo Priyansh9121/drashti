@@ -55,7 +55,7 @@ import { join } from 'node:path';
 import { fileStamp } from '../../shared/format';
 import { parsePlain } from '../../shared/plain-parse';
 import type { ClockStyle } from '../../shared/format';
-import { SPEECH_RATE, type Heard } from '../../shared/speech';
+import { SPEECH_RATE } from '../../shared/speech';
 
 /*
  * The stream (PLAN.md 4.2), as the main process keeps it: the profiles and
@@ -188,7 +188,7 @@ const inputsSchema = z.object({
   message: z.string().max(500).nullable(),
 });
 
-type SoundListener = (samples: Int16Array, endAt: number, startAt: number) => void;
+type SoundListener = (samples: Int16Array, startAt: number) => void;
 
 /** Video out's hold on the Program (x30), beside the window for Zoom's. */
 const VIDEO_OUT_HOLDER = 'video out';
@@ -1288,11 +1288,10 @@ export class StreamService {
       // Renderer queuing is real capture age. Never replace it with this port's delivery time, but where the computer's
       // clock was set back as the batch was gathered or on its way (alpha.31): it ends before it began, or is yet to
       // come. Dropped, it was a hole in the recording.
-      let { startAt, endAt } = data;
       const now = Date.now();
-      if (startAt > endAt || endAt > now + 250)
-        [startAt, endAt] = [now - (samples.length * 1000) / SPEECH_RATE, now];
-      for (const listener of this.soundListeners) listener(samples, endAt, startAt);
+      const late = data.startAt > data.endAt || data.endAt > now + 250;
+      const startAt = late ? now - (samples.length * 1000) / SPEECH_RATE : data.startAt;
+      for (const listener of this.soundListeners) listener(samples, startAt);
     });
     port1.start();
     this.recordingPort = port1;
@@ -1625,9 +1624,7 @@ export class StreamService {
       };
     if (this.pageStopped)
       return { ok: false, message: 'The stream’s page is stopped. Press Try again before recording sound.' };
-    const stopInput = this.listenSound((samples, endAt, startAt) =>
-      this.soundRecording.chunk(samples, endAt, startAt),
-    );
+    const stopInput = this.listenSound((samples, startAt) => this.soundRecording.chunk(samples, startAt));
     if (!stopInput)
       return { ok: false, message: 'Choose an available sound input in Stream settings before recording.' };
     this.stopRecordingInput = stopInput;
@@ -1635,11 +1632,6 @@ export class StreamService {
     this.soundRecording.start(folder);
     this.deps.log('info', 'Sound recording started');
     return { ok: true, status: this.status() };
-  }
-
-  /** From the active captions feed. The draft is only written while recording the sound input. */
-  recordCaption(phrase: Heard): void {
-    this.soundRecording.caption(phrase);
   }
 
   /** The worker's next recording: a new file, the space kept free, and how much a part holds. */

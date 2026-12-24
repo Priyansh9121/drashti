@@ -128,11 +128,7 @@ describe('the colours Main keeps of the twenty arrangements (alpha.31)', () => {
           const dir = folder(arrangement, id);
           const before = readFileSync(join(dir, APPEARANCE_FILE), 'utf8');
           const now = opened(createConsoleAppearanceService, dir, dark);
-          const strict = opened(
-            (deps) => new AppearanceService({ ...deps, earlier: earlierColoursOf(provider) }),
-            dir,
-            dark,
-          );
+          const strict = opened((deps) => new AppearanceService(deps, earlierColoursOf(provider)), dir, dark);
           expect(now, `${id} ${String(dark)}`).toEqual(strict);
           expect(JSON.stringify(now.now)).toBe(JSON.stringify(strict.now));
           // Opening it writes nothing: a step back to the version before still finds its own choice.

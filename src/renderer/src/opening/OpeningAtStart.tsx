@@ -9,6 +9,7 @@ import {
   type OpeningFigures,
   type OpeningPlan,
 } from '../../../shared/opening';
+import { subscribeReducedMotion } from '../motion/policy';
 import { BUILD31, buildWindow31, endBuild31 } from '../motion/window-build31';
 import { cx } from '../ui/cx';
 import { motionOff } from '../ui/motion';
@@ -328,15 +329,14 @@ export function OpeningAtStart({ children }: { children: ReactNode }) {
     const check = () => {
       if (motionOff()) setStill(true);
     };
-    const media = matchMedia('(prefers-reduced-motion: reduce)');
-    media.addEventListener('change', check);
+    const leave = subscribeReducedMotion(check);
     const chosen = new MutationObserver(check);
     chosen.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ['data-interface-motion'],
     });
     return () => {
-      media.removeEventListener('change', check);
+      leave();
       chosen.disconnect();
     };
   }, [plan]);

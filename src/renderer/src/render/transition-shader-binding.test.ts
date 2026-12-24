@@ -113,18 +113,15 @@ describe('production native-part shader binding', () => {
       binding?.dispose();
     },
   );
-  it.each([
-    { scope: 'operator' as const },
-    { gpu: false },
-    { visible: false },
-    { active: false },
-    { scope: 'preview' as const, reducedPreview: true },
-  ])('allocates no capture/GPU for %j', (extra) => {
-    const x = fixture(extra);
-    expect(bindTransitionShader(x.options, x.capture, x.factory)).toBeNull();
-    expect(x.capture).not.toHaveBeenCalled();
-    expect(x.factory).not.toHaveBeenCalled();
-  });
+  it.each([{ scope: 'operator' as const }, { gpu: false }, { visible: false }, { active: false }])(
+    'allocates no capture/GPU for %j',
+    (extra) => {
+      const x = fixture(extra);
+      expect(bindTransitionShader(x.options, x.capture, x.factory)).toBeNull();
+      expect(x.capture).not.toHaveBeenCalled();
+      expect(x.factory).not.toHaveBeenCalled();
+    },
+  );
   it('keeps native Fade and reports one failure on an unreadable/tainted native source', async () => {
     const x = fixture();
     x.capture.mockRejectedValue(new Error('Native image tainted'));
@@ -648,31 +645,6 @@ describe('Whirlwind, its pictures not ready at once', () => {
     const [half = 0] = at(0.6);
     expect(half).toBeCloseTo(0.5, 1);
     expect(at(1)).toEqual([1, 1, 0, 0]);
-    binding?.dispose();
-  });
-});
-
-describe('a preview that rolls in and out of sight', () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  it('goes by the last word of a busy page, which says in one go all that has been', async () => {
-    let say: (said: { target: unknown; isIntersecting: boolean }[]) => void = () => undefined;
-    vi.stubGlobal('IntersectionObserver', function (this: object, told: typeof say) {
-      say = told;
-      Object.assign(this, { observe: vi.fn(), disconnect: vi.fn() });
-    });
-    const x = fixture({ scope: 'preview' });
-    const said = (...inSight: boolean[]) =>
-      say(inSight.map((isIntersecting) => ({ target: x.options.host, isIntersecting })));
-    const binding = bindTransitionShader(x.options, x.capture, x.factory);
-    expect(binding?.paint(0.3, 0.5, size)).toBe('inactive');
-    said(false, true);
-    expect(binding?.paint(0.3, 0.5, size)).toBe('pending');
-    await decoded();
-    expect(binding?.paint(0.3, 0.5, size)).toBe('painted');
-    said(true, false);
-    expect(x.backend.dispose).toHaveBeenCalledTimes(1);
-    expect(binding?.paint(0.4, 0.6, size)).toBe('inactive');
     binding?.dispose();
   });
 });

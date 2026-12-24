@@ -236,6 +236,38 @@ it('one page changed of four is the only one sent and written; the others stay a
   }
 });
 
+it('more words than a slide can hold are refused with the slide’s number, though only that slide was sent', async () => {
+  const s = await editor();
+  try {
+    const before = s.rows();
+    // These letters are kept as two each, so there are fewer of them in the window than in the library.
+    const full = change(s.now.doc, 2, (slide) => ({
+      ...slide,
+      elements: [
+        ...slide.elements,
+        {
+          id: randomUUID(),
+          kind: 'text',
+          text: '\u0958'.repeat(15_000),
+          lang: 'hi',
+          frame: { x: 0, y: 0, width: 900, height: 500 },
+          style: themeLook({ ...DEFAULT_THEME }, 960, 540).style,
+        },
+      ],
+    }));
+    const answer = await s.send(onlyChanged(full, s.now.opened), s.now.stamp);
+    expect(answer).toMatchObject({
+      ok: false,
+      message: expect.stringMatching(/^Slide 3 has more words than one slide can hold/u) as string,
+    });
+    expect(s.rows()).toEqual(before);
+    // Nothing of it stands in the way of the next save.
+    expect(await s.save(change(s.now.doc, 1, marked))).toBe(1);
+  } finally {
+    s.w.clean();
+  }
+});
+
 it('goes on with what a new opening would show, and reads no page again', async () => {
   const s = await editor();
   try {

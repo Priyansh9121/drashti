@@ -1,7 +1,15 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { animateTouch } from './LookMotion';
 
 describe('native touch timelines', () => {
+  it('uses browser Web Animations without an animation-library import', () => {
+    const touches = readFileSync(join(__dirname, 'LookMotion.tsx'), 'utf8');
+    expect(touches).not.toMatch(/animejs|gsap|three\b/u);
+    expect(touches).toContain('.animate(');
+    expect(touches).toContain('.cancel()');
+  });
   it('holds a completed fade at its last opacity and fills staggered waits without per-frame script', () => {
     const cancel = vi.fn();
     const running = { cancel } as unknown as Animation;

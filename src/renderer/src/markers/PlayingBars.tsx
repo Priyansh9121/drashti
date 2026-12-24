@@ -1,4 +1,3 @@
-export { AudioTimeOptions } from './AudioTimeOptions';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { useEngine } from '../engine/engine-store';
 import { useMedia } from '../library/library-store';

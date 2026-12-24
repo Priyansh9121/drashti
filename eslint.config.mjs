@@ -85,9 +85,6 @@ export default defineConfig(
     // The bundled programs (FFmpeg, yt-dlp, Deno), fetched, never ours to lint.
     'vendor/**',
     'node_modules/**',
-    // The colour core producers' inactive proposals, kept for review only: the adopted code is
-    // src/shared/appearance (linted there), and these copies are in no tsconfig.
-    'scripts/ui29/colour-validator/source-candidates/**',
   ]),
   js.configs.recommended,
   {
@@ -202,6 +199,7 @@ export default defineConfig(
               'a font’s name without its style',
             ],
             ['src/main/import/rtf/rtf.ts', '.slice(0, dash)', 'a font’s name before its dash'],
+            ['src/shared/text.ts', 'text.slice(0, room + 2)', 'cutText’s own look, past where it cuts'],
             ['src/shared/translit.ts', 'line.slice(0, at)', 'a line up to the letter made a capital'],
             ['src/shared/access-protocol.ts', 'a.slice(0, at)', 'an email address up to its @'],
             [

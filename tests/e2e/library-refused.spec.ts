@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import Database from 'better-sqlite3';
+import type { BrowserWindow } from 'electron';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -98,7 +99,7 @@ for (const [how, again] of [
           app.quit();
         });
       else
-        await operator.evaluate((window) => {
+        await operator.evaluate((window: BrowserWindow) => {
           window.close();
         });
       await expect(win.getByTestId('task-progress')).toContainText('Saving…');

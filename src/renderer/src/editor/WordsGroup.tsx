@@ -269,7 +269,7 @@ export function WordsGroup({
             key={align}
             icon={icon}
             label={label}
-            on={!none && s.align === align}
+            on={s?.align === align}
             disabled={none}
             testId={`words-align-${align}`}
             onPress={() => {
@@ -288,7 +288,7 @@ export function WordsGroup({
             key={place}
             icon={icon}
             label={label}
-            on={!none && s.verticalAlign === place}
+            on={s?.verticalAlign === place}
             disabled={none}
             testId={`words-place-${place}`}
             onPress={() => {
@@ -431,7 +431,7 @@ export function WordsGroup({
           }))}
         />
       )}
-      {effects && !none && (
+      {effects && first && (
         <EffectsPanel
           at={effects}
           shown={shown}
