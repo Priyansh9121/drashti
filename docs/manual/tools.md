@@ -210,7 +210,7 @@ The camera address, certificate and phone trust must be supplied before setup; D
 1. Plug the controller in.
 2. Press **MIDI controller**, then **MIDI controller…**, and choose the device.
 3. For each action, press **Set…**, then the pad.
-4. Close it. The pads work in Simple Mode too.
+4. Close it. The pads work in Simple Mode too. A pad’s **Back** undoes the last **Next**; if something else has changed since, it shows the slide before.
 
 ![The MIDI controller window: the device, and each action's pad](../screenshots/midi-dialog.png)
 
