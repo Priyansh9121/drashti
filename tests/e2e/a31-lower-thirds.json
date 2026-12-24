@@ -1026,5 +1026,71 @@
     "nextMs": 900,
     "outMs": 700,
     "parts": 1
+  },
+  {
+    "id": "CL-01",
+    "name": "Silk",
+    "words": "A length of heavy silk is drawn across in one pull; its folds run through it and settle, and the words come up as if woven. Going, it is drawn away through a gold ring.",
+    "group": "film",
+    "movements": ["in", "next", "out"],
+    "inMs": 1700,
+    "nextMs": 900,
+    "outMs": 700,
+    "parts": 1
+  },
+  {
+    "id": "CL-02",
+    "name": "Folded paper",
+    "words": "A red packet of fine paper opens crease by crease to a card with the words pressed in. Going, it folds itself into a small crane that flies out of the picture.",
+    "group": "film",
+    "movements": ["in", "next", "out"],
+    "inMs": 1800,
+    "nextMs": 900,
+    "outMs": 700,
+    "parts": 1
+  },
+  {
+    "id": "CL-03",
+    "name": "Still water",
+    "words": "A dark sheet of water lies down and one drop falls; where its rings have passed, the words stand clear. Going, the water drains to a line of light.",
+    "group": "film",
+    "movements": ["in", "next", "out"],
+    "inMs": 1800,
+    "nextMs": 900,
+    "outMs": 700,
+    "parts": 1
+  },
+  {
+    "id": "CL-04",
+    "name": "Petals",
+    "words": "A gust of marigold and rose petals sweeps in and lays itself into a border and its ground, with the words clear between them. Going, the gust takes them.",
+    "group": "film",
+    "movements": ["in", "next", "out"],
+    "inMs": 1800,
+    "nextMs": 900,
+    "outMs": 700,
+    "parts": 1
+  },
+  {
+    "id": "CL-05",
+    "name": "Carved stone",
+    "words": "Light falls across a slab of white marble, a chisel of light cuts the words, and gold fills the border. Going, the light leaves it and the slab turns away.",
+    "group": "film",
+    "movements": ["in", "next", "out"],
+    "inMs": 1800,
+    "nextMs": 900,
+    "outMs": 700,
+    "parts": 1
+  },
+  {
+    "id": "CL-06",
+    "name": "Moving type",
+    "words": "The name comes as solid letters turned edge on, each sweeping past the light to stand in its place; a hairline and the title follow. Going, they turn away one by one.",
+    "group": "film",
+    "movements": ["in", "next", "out"],
+    "inMs": 1750,
+    "nextMs": 900,
+    "outMs": 700,
+    "parts": 1
   }
 ]

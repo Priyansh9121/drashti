@@ -43,7 +43,7 @@ When one replaces another, it turns into the next, with no jump. In the studio y
 
 ## The Lower Thirds studio
 
-**What it is.** A window of its own for making lower thirds, with a live preview and five tabs: **Words**, **Style**, **Animation**, **Background** and **Timing**. **Templates** opens **Lower third templates**: 402 ready-made ones to start from.
+**What it is.** A window of its own for making lower thirds, with a live preview and five tabs: **Words**, **Style**, **Animation**, **Background** and **Timing**. **Templates** opens **Lower third templates**: 414 ready-made ones to start from.
 
 - It opens at **Recommended**. **All templates**, **Favourites** and **Recently used** are there too.
 - The 94 three-dimensional ones are under **Standard**, **Pro**, **Max**, **Like your two**, **New** and **Scenes**. The other 308 are under **Older designs**.

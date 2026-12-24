@@ -14,7 +14,7 @@ import { lowerThirdInputSchema } from './lower-thirds';
 import { templateDesign29 } from './lower-third-template-data-29';
 
 /** alpha.31's own designs (render/films/; their ids are pinned in lower-third-catalogue-30.test.ts). */
-const FILMS = 6;
+const FILMS = 12;
 
 describe('the reviewed200 in the actual native catalogue and gallery paths', () => {
   it('keeps the original108 first, then every reviewed200 exactly once', () => {
