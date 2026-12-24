@@ -33,6 +33,7 @@
   html[data-material='glass'][data-arrangement='console'][data-window-look='depth'][data-appearance]
     body:is(.operator, .editor, [data-console-private30]):not(#k3) {
     --glass-pane: color-mix(in srgb, var(--console-s1) var(--console-pa), transparent);
+    --glass-tile: light-dark(color-mix(in srgb, var(--console-bg), #ffffff 26%), var(--console-bg));
     /* A hairline round a key and a pane, and the light along its top. Solid, so two laid over each other are one. */
     --glass-line: light-dark(
       color-mix(in srgb, var(--console-set-side) 30%, var(--console-s1)),
@@ -52,6 +53,10 @@
     --k3-ring: var(--glass-line);
     --k3-ring-top: var(--glass-lit);
     --k3-gap: light-dark(color-mix(in srgb, var(--console-set-side) 40%, transparent), rgb(0 0 0 / 70%));
+    --k3-on: light-dark(
+      var(--console-selected),
+      color-mix(in oklab, var(--console-ch) 30%, var(--console-k2))
+    );
     --glass-cast: light-dark(color-mix(in srgb, var(--console-set-side) 58%, transparent), rgb(0 0 0 / 70%));
     & :where([data-variant], [data-console-button30], .today-tile, [data-key31], [data-console-choice-pill]) {
       --k3-words: var(--console-kt);
@@ -65,6 +70,21 @@
         0 -1px 0 0 var(--k3-ring-top), 0 1px 0 0 rgb(0 0 0 / 55%), 0 var(--k3-down) 0 0 var(--glass-foot),
         0 0 0 1px var(--k3-ring), 0 var(--k3-down) 0 1px var(--k3-ring);
       --k3-cast: var(--glass-cast);
+    }
+    & .placed-tools,
+    &
+      :where(
+        [data-variant='ghost']:not(.placed-tool-trigger, .placed-tool-more),
+        [data-variant='danger'],
+        [data-key31='quiet']
+      ):where(:not(:hover, [aria-pressed='true'], [aria-checked='true'])) {
+      --k3-face-a: var(--console-k1);
+      --k3-face-b: var(--console-k2);
+      --k3-foot: var(--console-k3);
+    }
+    & [data-variant='danger'] {
+      --k3-ring: var(--console-ch);
+      --k3-ring-top: var(--console-ch);
     }
     /* Down: the top lies over its foot, and its own well shows above it. */
     &
@@ -88,9 +108,12 @@
           [data-key31],
           [data-console-choice-pill]
         ) {
-        --k3-stand:
-          -1px -1px 0 0 var(--k3-ring-top), 0 0 0 1px var(--k3-ring), 1px 2px 0 0 var(--glass-foot),
-          2px 7px 9px -5px var(--glass-cast);
+        --k3-stand: -1px -1px 0 0 var(--k3-ring-top), 0 0 0 1px var(--k3-ring), 1px 2px 0 0 var(--glass-foot);
+        --glass-foot: color-mix(in srgb, var(--console-k3), var(--console-set-side) 24%);
+      }
+      /* The rail ends close under its last key: a hard short shadow, which no edge cuts. */
+      & .placed-tools :is(.placed-tool-trigger, .placed-tool-more) {
+        --k3-cast: transparent;
       }
       &
         :is([data-variant], [data-console-button30], .today-tile, [data-key31]):not(
@@ -165,6 +188,17 @@
       }
     }
 
+    /* The word on the piece that glides behind the chosen of two is a key's. */
+    & [data-list-column-head] > [data-console-choice-pill] + [data-variant],
+    & [role='tablist'][data-console-choice-group] > [aria-selected='true']:not([data-key31]) {
+      --console-tx: var(--console-kt);
+      --color-fg: var(--console-kt);
+      color: var(--console-kt);
+    }
+    & [data-testid='panel-kind-keeper'] {
+      opacity: 0.01;
+    }
+
     /* 2. The bar's keys: a clear pane where the bar is dark, a white one where it is light. */
     &
       [data-header]
@@ -226,8 +260,25 @@
     & [data-light-ground31] [data-zone='left']:not([data-zone] *) {
       background-color: color-mix(in srgb, var(--console-bg) var(--console-pa), transparent);
     }
+    /* Words stand on panes: each thing in an open playlist with its slides, and the slides of one from the Library. The silk
+       between them is a third quieter than in an empty place, so that no light in the window is stronger than Next. */
+    & [data-light-ground31] [data-zone='middle']:has(> main > [data-today-under]:not(.hidden)) {
+      background-color: color-mix(in srgb, var(--console-bg) 34%, transparent);
+    }
+    & [data-testid='playlist-items'] > [data-item-index],
+    & [data-light-ground31] [data-testid='slide-grid'] {
+      background-color: color-mix(in srgb, var(--glass-tile) 94%, transparent);
+    }
+    /* The one on the screens speaks as what is chosen does; its red bar and its dot say which it is. */
+    & [data-zone='middle'] [data-testid='slide-thumb'][aria-current='true'] {
+      background-color: var(--console-selected);
+    }
+    & [data-testid='playlist-items'] > [data-item-index]:not([data-item-kind='header']) {
+      border-radius: 11px;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--glass-line) 46%, transparent);
+    }
     /* What comes next is as good as chosen, and wears the same. */
-    & [data-testid='up-next'] {
+    & [data-testid='up-next']:not([data-nothing-next]) {
       background-color: var(--console-selected);
     }
     & [data-light-ground31] [data-header] {
