@@ -101,6 +101,7 @@ import { slideRowAt, type SlideRowAt } from './slide-order';
 import { Notice } from '../ui/Notice';
 import { rowClass } from '../ui/ListRow';
 import { CARD_UNDER_MOUSE, RowDelete } from '../ui/RowDelete';
+import { LineFigure } from '../ui/LineFigure';
 import { EmptyState, Loading } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import { TurningChevron } from '../ui/TurningChevron';
@@ -165,6 +166,7 @@ import { GOLD_LINE_BG } from '../ui/signature';
 // The middle in each Layout (alpha.28 UI pass, P3), and the one drop line its rows share.
 import './layout-middle.css';
 import '../ui/drop-line.css';
+import { WaitWords } from '../ui/Waiting';
 
 /*
  * The open playlist in the centre of the operator window (Session 26a; it
@@ -733,7 +735,11 @@ function GroupNote({ row, waiting }: { row: Extract<MiddleRow, { kind: 'group' }
   if (row.folded) return null;
   // On the slide pictures' line, 70 px in (audit middle C4), as the slides it stands for will be.
   if (row.read === 'loading' || waiting)
-    return <p className="py-1 pl-[70px] text-xs text-muted">Reading its slides…</p>;
+    return (
+      <p className="py-1 pl-[70px] text-xs text-muted">
+        <WaitWords>Reading its slides…</WaitWords>
+      </p>
+    );
   if (row.read === 'unread')
     return (
       <p
@@ -2127,7 +2133,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
             )}
           >
             <EmptyState
-              icon={ListPlus}
+              figure={<LineFigure name="shelf" />}
               title="This playlist is empty"
               compact
               lamp

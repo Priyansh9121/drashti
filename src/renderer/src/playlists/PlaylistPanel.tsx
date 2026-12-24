@@ -30,6 +30,7 @@ import { isMenuKey, Menu, MenuButton, menuBelow, menuPlace } from '../ui/Menu';
 import { Notice } from '../ui/Notice';
 import { rowClass } from '../ui/ListRow';
 import { glideHighlight } from '../ui/motion';
+import { LineFigure } from '../ui/LineFigure';
 import { EmptyState } from '../ui/States';
 import { useRowsDrawn } from '../ui/rows-drawn';
 import { useScrolls } from '../ui/scrolls';
@@ -358,7 +359,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
               {/* Three beats (welcome audit E1, left audit E2): what is empty, what a playlist is, and New playlist,
                   New's own first entry, here; what each kind is, behind "What’s the difference?". */}
               <EmptyState
-                icon={ListMusic}
+                figure={<LineFigure name="shelf" />}
                 title="No playlists yet"
                 compact
                 lamp
@@ -980,7 +981,7 @@ function TemplateList() {
           itself never goes on the screens.
         </p>
         {templates.length === 0 ? (
-          <EmptyState icon={BookTemplate} title="No templates yet" compact first>
+          <EmptyState figure={<LineFigure name="shelf" />} title="No templates yet" compact first>
             Open a playlist and choose Save as template in its menu.
           </EmptyState>
         ) : (

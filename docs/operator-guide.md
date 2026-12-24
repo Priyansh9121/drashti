@@ -8,7 +8,7 @@ On the Mac, **Cmd** is the ⌘ key; on Windows use **Ctrl** instead. On Windows 
 
 **This guide is inside Drashti too:** **Help**, then **Guides…**, with the presenter's guide (and in Pro Mode the admin's and the setup day's). Type a word in **Search the guides** to find every passage that holds it, by section, after up to three answers to questions such as "When a screen is black or frozen, what do I do?"; choose one to read it in its place. The guides need no internet. **Esc** closes it.
 
-**About Drashti**: **Help**, then **About Drashti** (the last item, after a line, in Pro Mode and Simple Mode) shows Drashti's lamp, its version, what it is for and what it runs on. **Close** or **Esc** closes it.
+**About Drashti**: **Help**, then **About Drashti** (the last item, after a line, in Pro Mode and Simple Mode) shows Drashti's three lamps, its version, what it is for and what it runs on. **Close** or **Esc** closes it.
 
 ![The operator window: the playlist on the left, its rows in the middle, LIVE and the tools on the right](screenshots/operator-1920x1080.png)
 
@@ -407,13 +407,15 @@ For a video whose first picture is late or which cannot play, see the Drashti Ma
 
 **A lock screen in place of the window.** Drashti opens only on a computer that whoever looks after Drashti has let in, for a Gmail they have let in. It asks the access list as it starts (in the background, within 15 days of an answer that let this computer in), every 15 seconds while it runs, and at once when the network comes back. On a computer not let in yet, it shows a lock screen, **Let this computer in**: ask whoever looks after Drashti.
 
-1. Under **Request Access**, type your Gmail and press **Request Access**.
+1. Type your Gmail and press **Request Access**. The page then says **Waiting for approval**, and asks by itself every 30 seconds.
 2. Once they approve it, an email brings you a token, and says what you may use (Pro Mode and Simple Mode, or Simple Mode only).
-3. Under **I Have a Token**, type that Gmail and the token, and press **Let This Computer In**. A token works once, on one computer, and runs out after 3 days.
+3. The page opens the token's boxes by itself. Type the token, or paste it whole, and press **Let This Computer In**. A tick says it was taken, and Drashti opens. A token works once, on one computer, and runs out after 3 days.
+
+With a token already, press **I Have a Token** at once, and type the Gmail it was sent to with it.
 
 **Quit Drashti** always works there.
 
-![The lock screen: Request Access with a Gmail, and the email on its way to whoever approves access](screenshots/lock-request.png)
+![The lock screen once access is asked for: waiting for approval, with Check Again and I Have a Token](screenshots/lock-request.png)
 
 **Simple Mode only.** Whoever approves access gives each Gmail Pro access (Pro Mode and Simple Mode) or Simple access (Simple Mode only). With Simple access, Drashti opens in Simple Mode and stays there: **Simple Mode only on this computer** shows where **Pro Mode** would be, **View** has no way to Pro Mode, and nothing on this computer, a phone or a MIDI pad reaches what Simple Mode refuses. A change they make reaches this computer within 15 seconds while it is online: moved to Simple access, Drashti goes to Simple Mode; given Pro access again, it goes back to Pro Mode by itself if its access had put it in Simple Mode.
 

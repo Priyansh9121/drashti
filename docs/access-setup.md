@@ -99,7 +99,7 @@ The daily check is free, like everything here. It sends no email and changes no 
 
 1. In the Sheet, choose **Drashti › Let me in (the owner)…** and click **OK**.
 2. A token arrives in your approver Gmail's inbox: an email **Your Drashti token** from your own address, with a token like `ABCD-EFGH-JKMN-PQRS-TVWX-YZ01-2345`.
-3. When you have the Drashti with your list built in, open it. On its lock screen, choose **I Have a Token**, and type your approver Gmail and that token.
+3. When you have the Drashti with your list built in, open it. On its lock screen, press **I Have a Token**, and type your approver Gmail and that token.
 4. That computer is then the owner's: it has **View › Access List…** (in Pro Mode), where you see and change everyone. Your own row is always Pro.
 
 A token lets one computer in and runs out after **3 days**. If Drashti stopped before it had finished letting that computer in, type the same token again on that computer within those 3 days: it lets the same computer in, never another. If yours runs out, for another computer of your own, or when your computer has not checked in for 15 days (section 10), choose **Let me in (the owner)…** again: you get a new token (a token not yet used stops working; computers already in stay in). Your own Gmail never uses **Request Access** on the lock screen: the list refuses it, and **Let me in** is its way in. **Never paste a token into the chat.**

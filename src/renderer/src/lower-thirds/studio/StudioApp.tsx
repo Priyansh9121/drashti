@@ -14,6 +14,7 @@ import { cx } from '../../ui/cx';
 import { Captions, Play, Plus, Trash2 } from '../../ui/icons';
 import { Notice } from '../../ui/Notice';
 import { radioKeys, radioTabIndex } from '../../ui/radio';
+import { LineFigure } from '../../ui/LineFigure';
 import { CentredPlace, EmptyState } from '../../ui/States';
 import { Truncate } from '../../ui/Truncate';
 import {
@@ -109,7 +110,7 @@ function StudioList({ upId }: { upId: string | null }) {
       {list?.length === 0 ? (
         <CentredPlace data-testid="studio-list">
           <EmptyState
-            icon={Captions}
+            figure={<LineFigure name="microphone" />}
             title="No lower thirds yet"
             compact
             first
