@@ -3,7 +3,7 @@
  * the next letter goes into. The row is a field until it is entered; then its boxes are.
  */
 [data-code-row] {
-  --code-lit: var(--color-accent);
+  --code-lit: var(--console-lit-line, var(--color-accent));
   --code-floor: var(--color-panel-2);
   position: relative;
   isolation: isolate;
