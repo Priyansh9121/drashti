@@ -4,7 +4,7 @@ No green and no flat drawing (25 Dec 2026): real lamps seen a little from above,
 one after the other as About opens. For each theme two pictures, with transparency:
 
   about-<theme>.webp         1200 x 675: the lamps not lit yet, their shadows and the petals
-  about-lit-<theme>.webp     the same three lamps lit, side by side (LIT below)
+  about-lit-<theme>.webp     the same three lamps lit, side by side (LIT below), with no shadow: they lie over the unlit ones
 
 The stand under them, its gold edge, the glow round a flame and the light from above are the window's own
 (help/about.css): drawn there they are smooth, where a small picture's transparency would show rings; the camera sees the
@@ -495,10 +495,12 @@ def build(theme):
         petal((x, y), turn, size, luck.uniform(0.25, 0.8), luck.uniform(-0.35, 0.35), using["petals"][i % 3], i)
     things = [obj for obj in scene.objects if obj.type in ("MESH", "CURVE") and obj not in (ground, below)]
 
-    def picture(name):
-        """The lamps, and under them their shadow: each by itself, or the shadow would darken their edges."""
+    # The lamps and their shadow each by themselves, or the shadow would darken their edges.
+    def lamps(name):
         ground.hide_render, below.hide_render = True, False
-        lamps = shoot(scene, os.path.join(OUT, f"raw-{name}.exr"), look["white"])
+        return shoot(scene, os.path.join(OUT, f"raw-{name}.exr"), look["white"])
+
+    def shadow_of(name):
         ground.hide_render, below.hide_render = False, True
         for thing in things:
             thing.visible_camera = False
@@ -511,16 +513,16 @@ def build(theme):
         shadow[..., :3] = look["dusk"]
         shadow[..., 3] = np.where(shadow[..., 3] < 0.03, 0, shadow[..., 3] - 0.03) * look["shadow"]
         shadow[..., 3] *= inside(*shadow.shape[:2])
-        return lamps, shadow
+        return shadow
 
     for part in lit:
         part.hide_render = True
-    dark = over(*picture(theme))
+    dark = over(lamps(theme), shadow_of(theme))
     for part in lit:
         part.hide_render = False
-    lamps, shadow = picture(f"lit-{theme}")
-    wide = lamps.shape[1]
-    light = over(lamps, shadow)
+    # Without a shadow: the unlit ones' lies under them already, and a second would cost more than the lamps do.
+    light = lamps(f"lit-{theme}")
+    wide = light.shape[1]
     save(os.path.join(OUT, f"about-{theme}.png"), dark)
     # The three lit ones side by side, each fading out where the next one's part begins.
     scale = wide / WIDE

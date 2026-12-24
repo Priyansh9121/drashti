@@ -25,10 +25,10 @@ describe('Drashti’s art files', () => {
     for (const name of wanted) expect(existsSync(join(FOLDER, name)), name).toBe(true);
   });
 
-  it('holds those files, About’s four and no others, each under 40 KB (About’s under 60)', () => {
+  it('holds those files and no others, each under 40 KB', () => {
     expect(readdirSync(FOLDER).sort()).toEqual([...wanted, ...LAMPS].sort());
-    for (const name of wanted) expect(statSync(join(FOLDER, name)).size, name).toBeLessThan(40 * 1024);
-    for (const name of LAMPS) expect(statSync(join(FOLDER, name)).size, name).toBeLessThan(60 * 1024);
+    for (const name of [...wanted, ...LAMPS])
+      expect(statSync(join(FOLDER, name)).size, name).toBeLessThan(40 * 1024);
   });
 
   /*
