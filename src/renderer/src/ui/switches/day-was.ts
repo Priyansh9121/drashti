@@ -98,6 +98,8 @@ function copyOf(part: Element, unseen: ReadonlySet<Element>, pairs: [Element, El
   for (const child of part.childNodes)
     if (!(child instanceof Element)) copy.append(child.cloneNode());
     else if (!child.matches(NOT_COPIED)) copy.append(copyOf(child, unseen, pairs));
+  // A clone of a list to choose from stands at its first again.
+  if (part instanceof HTMLSelectElement) (copy as HTMLSelectElement).selectedIndex = part.selectedIndex;
   return copy;
 }
 
@@ -202,43 +204,60 @@ export function near(hand: Element, quiet = 60): void {
 }
 
 /**
- * The window's parts under the copy are held as they are; the answer frees them, and so does the hand on its way to one of
- * them, for a held part takes no press. What the copy lets through is never held, nor what has the focus or is scrolled:
- * either would be lost.
+ * The show's own, which nothing ever holds, whatever its size or place: LIVE with Up next, Next, Back and Oops, and the bar
+ * with Clear all, the other clears and Black-out.
+ */
+const SHOW = "[data-testid='live-column'], [data-testid='arrangement-live'], [data-testid='layer-bar']";
+/** No part is held longer than this (ms), whatever becomes of the window's frames or of the change. */
+const HELD_AT_MOST = 300;
+
+/**
+ * The window's parts under the copy are held as they are, each in its own size; the answer frees them, and so does the
+ * hand on its way to one of them, for a held part takes no press. What the copy lets through is not held either, nor what
+ * has the focus or is scrolled: either would be lost.
  */
 function holdUnder(): () => void {
+  const never = `${SHOW}, ${HOLES}`;
   const parts: [HTMLElement, string][] = [];
   const find = (part: Element) => {
-    if (!(part instanceof HTMLElement) || part.matches(`${HOLES}, ${NOT_COPIED}`)) return;
+    if (!(part instanceof HTMLElement) || part.matches(`${never}, ${NOT_COPIED}`)) return;
     const look = getComputedStyle(part);
-    if (look.display === 'none' || part === document.activeElement) return;
+    if (look.display === 'none' || look.transform !== 'none' || part === document.activeElement) return;
     if (
       look.display === 'contents' ||
       part.scrollTop !== 0 ||
       part.scrollLeft !== 0 ||
       part.contains(document.activeElement) ||
-      part.querySelector(HOLES)
+      part.querySelector(never)
     )
       for (const child of part.children) find(child);
     else {
-      const wide = part.clientWidth - parseFloat(look.paddingLeft) - parseFloat(look.paddingRight);
-      const high = part.clientHeight - parseFloat(look.paddingTop) - parseFloat(look.paddingBottom);
-      parts.push([part, `${String(wide)}px ${String(high)}px`]);
+      // To the very part of a pixel: rounded, the rest of a row moved by half of one.
+      const { width, height } = part.getBoundingClientRect();
+      const within = (all: number, ...edges: string[]) =>
+        `${String(edges.reduce((left, edge) => left - parseFloat(edge), all))}px`;
+      parts.push([
+        part,
+        `${within(width, look.paddingLeft, look.paddingRight, look.borderLeftWidth, look.borderRightWidth)} ${within(height, look.paddingTop, look.paddingBottom, look.borderTopWidth, look.borderBottomWidth)}`,
+      ]);
     }
   };
   for (const child of document.body.children) find(child);
-  for (const [{ style }, size] of parts) {
-    style.containIntrinsicSize = size;
-    style.contentVisibility = 'hidden';
-  }
   const leaves = (event: Event) => {
     if (!(event.target instanceof Element && event.target.closest(HOLES))) free();
   };
   const free = () => {
+    clearTimeout(late);
     removeEventListener('pointermove', leaves, true);
     for (const [{ style }] of parts) style.containIntrinsicSize = style.contentVisibility = '';
   };
+  // Before the first of them is held: a window that is hidden has no next frame.
+  const late = setTimeout(free, HELD_AT_MOST);
   addEventListener('pointermove', leaves, true);
+  for (const [{ style }, size] of parts) {
+    style.containIntrinsicSize = size;
+    style.contentVisibility = 'hidden';
+  }
   return free;
 }
 
@@ -258,10 +277,6 @@ export function layWas(light: Element): Laid {
   // Taken: it is no longer the waiting's to take away.
   ready = null;
   end?.();
-  if (!node.isConnected) light.before(node);
-  drawn();
-  // By its own style: a rule for it would have all of the copy styled again in the press.
-  node.style.opacity = '';
   let free = () => undefined as void;
   // The light is over, something goes live, or another movement is laid over the window: at once.
   const watch = new MutationObserver(() => {
@@ -271,8 +286,16 @@ export function layWas(light: Element): Laid {
     node.remove();
   });
   watch.observe(document.body, { childList: true });
+  if (!node.isConnected) light.before(node);
+  drawn();
+  // By its own style: a rule for it would have all of the copy styled again in the press.
+  node.style.opacity = '';
   const turned = async (change: () => Promise<boolean>) => {
-    if (node.isConnected) free = holdUnder();
+    try {
+      if (node.isConnected) free = holdUnder();
+    } catch {
+      // Then the change is one longer frame.
+    }
     const is = await change();
     if (node.isConnected) {
       await frame();

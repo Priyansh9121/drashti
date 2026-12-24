@@ -49,18 +49,17 @@ class Part {
       paddingRight: '0px',
       paddingTop: '0px',
       paddingBottom: '0px',
+      borderLeftWidth: '0px',
+      borderRightWidth: '0px',
+      borderTopWidth: '0px',
+      borderBottomWidth: '0px',
+      transform: 'none',
       ...look,
     };
     this.append(...children);
   }
   get childNodes(): Part[] {
     return this.children;
-  }
-  get clientWidth(): number {
-    return this.box[2];
-  }
-  get clientHeight(): number {
-    return this.box[3];
   }
   contains = (part: unknown): boolean => part === this || this.children.some((child) => child.contains(part));
   querySelector = (what: string): Part | null =>
@@ -110,8 +109,13 @@ class Part {
     what === ':hover'
       ? this.hovered
       : (what.includes('[data-day-was]') && ('dayWas' in this.dataset || 'showpiece31' in this.dataset)) ||
-        (what.includes('[data-day-switch]') && 'daySwitch' in this.dataset);
+        (what.includes('[data-day-switch]') && 'daySwitch' in this.dataset) ||
+        what.includes(`[data-testid='${this.dataset['testid'] ?? '-'}']`);
   closest = (what: string): Part | null => (this.matches(what) ? this : (this.parent?.closest(what) ?? null));
+}
+/** A list to choose from: a clone of one forgets which. */
+class Chooser extends Part {
+  selectedIndex = 0;
 }
 const html = new Part('html');
 let body: Part;
@@ -146,6 +150,7 @@ beforeEach(() => {
   body.parent = html;
   vi.stubGlobal('Element', Part);
   vi.stubGlobal('HTMLElement', Part);
+  vi.stubGlobal('HTMLSelectElement', Chooser);
   vi.stubGlobal('innerWidth', 1440);
   vi.stubGlobal('innerHeight', 900);
   vi.stubGlobal('addEventListener', (name: string, tell: () => void) => (told[name] = tell));
@@ -224,7 +229,9 @@ describe('the window as it was', () => {
   it('keeps the colours it had, scrolled as it was, under the light, in a closed root; the switch is seen through it', async () => {
     const list = new Part();
     list.scrollTop = 140;
-    body.append(list);
+    const chosen = new Chooser('select');
+    chosen.selectedIndex = 2;
+    body.append(list, chosen);
     const { was, light, gone } = lay();
     html.dataset['appearance'] = 's83';
     expect(body.children.indexOf(was)).toBeLessThan(body.children.indexOf(light));
@@ -233,6 +240,7 @@ describe('the window as it was', () => {
     expect(first?.style['clipPath']).toMatch(/^path\(evenodd/u);
     await nextFrame();
     expect(inside(was)[1]?.scrolledTo).toEqual([0, 140]);
+    expect(inside(was)[2]).toHaveProperty('selectedIndex', 2);
     // It is there as long as its light is: that is over, or something went live.
     changes(body);
     expect(copies()).toHaveLength(1);
@@ -293,8 +301,9 @@ describe('while the window changes under it', () => {
     scrolled.scrollTop = 40;
     vi.stubGlobal('document', Object.assign(document, { activeElement: typed }));
     body.append(
-      named('list', { paddingLeft: '8px', paddingRight: '12px' }),
+      named('list', { paddingLeft: '8px', paddingRight: '11.5px', borderTopWidth: '1px' }),
       named('none', { display: 'none' }),
+      named('moving', { transform: 'matrix(1, 0, 0, 1, 40, 0)' }),
       // Not the one with the switch, nor the one with the focus or the scrolled one: only what is in them.
       named('bar', {}, named('menu'), hand),
       named('form', {}, named('beside'), typed),
@@ -307,13 +316,51 @@ describe('while the window changes under it', () => {
     // From before the change, or measuring anything in it would style it all at once.
     expect(change).toHaveBeenCalledOnce();
     expect(held()).toEqual(['list', 'menu', 'beside', 'rows']);
-    expect(body.children[1]?.style['containIntrinsicSize']).toBe('280px 200px');
+    expect(body.children[1]?.style['containIntrinsicSize']).toBe('280.5px 199px');
     await nextFrame();
     await nextFrame();
     expect(held()).toHaveLength(4);
     await nextFrame();
     expect(held()).toEqual([]);
     expect(done).toBe(true);
+    gone();
+  });
+
+  it('never holds the show’s own: LIVE with Next, Back and Oops, and the bar with Clear all and Black-out', () => {
+    const own = ['live-column', 'arrangement-live', 'layer-bar'].map((testid) => {
+      const part = named(testid, {}, named(`in ${testid}`));
+      part.dataset['testid'] = testid;
+      return part;
+    });
+    body.append(named('middle', {}, named('beside'), ...own));
+    const { turned, gone } = lay();
+    void turned(() => new Promise(() => undefined));
+    expect(held()).toEqual(['beside']);
+    gone();
+  });
+
+  it('is free after a moment whatever happens: in a window that is hidden no next frame comes', () => {
+    body.append(named('list'));
+    const { turned, gone } = lay();
+    void turned(() => Promise.resolve(true));
+    expect(held()).toEqual(['list']);
+    vi.advanceTimersByTime(300);
+    expect(held()).toEqual([]);
+    gone();
+  });
+
+  it('changes all the same if it cannot be held', async () => {
+    body.append(named('list'));
+    const { turned, gone } = lay();
+    vi.stubGlobal('getComputedStyle', () => {
+      throw new Error('no style');
+    });
+    const change = vi.fn(() => Promise.resolve(true));
+    const is = turned(change);
+    expect(held()).toEqual([]);
+    expect(change).toHaveBeenCalledOnce();
+    for (let i = 0; i < 3; i++) await nextFrame();
+    expect(await is).toBe(true);
     gone();
   });
 

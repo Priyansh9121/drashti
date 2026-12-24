@@ -1,5 +1,14 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { chooseMenuItem, type PageGlobals } from './helpers';
+import {
+  chooseMenuItem,
+  closeLibrary,
+  openLibrary,
+  type OutputGlobals,
+  outputPage,
+  outputReady,
+  type PageGlobals,
+  setUpScreen,
+} from './helpers';
 import { expectLiveWords } from './live-words';
 import { launchMotionApp, owner } from './ui29-operator-motion-native';
 import { cutOff, sizeOperatorWindow } from './window-size';
@@ -327,6 +336,218 @@ test('while anything is live, and with movement off, it is a plain change of col
     await stop(pill, 'Night').click();
     await rests(win, pill, 'Night');
     expect((await counted(win)).lights).toBe(1);
+  } finally {
+    await app.close();
+  }
+});
+
+/** The show's own, by name: no change of colours ever holds one of them. */
+const SHOW_OWN = {
+  LIVE: '[data-testid="live-preview"]',
+  'Up next': '[data-testid="up-next"]',
+  Next: '[data-testid="show-next"]',
+  Back: '[data-testid="show-back"]',
+  Oops: '[data-testid="show-oops"]',
+  'Black-out': '[data-testid="blackout-button"]',
+  'Clear all': '[data-testid="layer-bar"] button',
+};
+/** A part of the window held under the copy of it (ui/switches/day-was.ts). */
+const HELD = '[style*="content-visibility: hidden"][style*="contain-intrinsic-size"]';
+
+test('under its copy the window is held for a moment: never the show’s own, and nothing in it is lost', async () => {
+  test.setTimeout(170_000);
+  const { app, win } = await launchMotionApp({
+    DRASHTI_TEST_MOTION_AT_START: 'lively',
+    DRASHTI_WINDOWED_OUTPUTS: '1',
+  });
+  try {
+    await sizeOperatorWindow(app, win, { width: 1470, height: 645 });
+    await setUpScreen(win);
+    const hall = await outputPage(app);
+    await outputReady(hall);
+    await choose(win, 's82');
+    const pill = win.getByTestId('day-switch');
+    await dispatch(win, { type: 'clearAll' });
+    await rests(win, pill, 'Day');
+
+    // A list scrolled down, and a field with words and a place in them, as a hand leaves them for the switch.
+    const field = (await openLibrary(win)).getByRole('searchbox').first();
+    await field.fill('placeholder');
+    await field.evaluate((el: HTMLInputElement) => el.setSelectionRange(3, 7));
+    await quiet(win);
+    await win.evaluate(
+      ({ own, held }) => {
+        const lists = [...document.querySelectorAll('*')].filter(
+          (part) =>
+            part.scrollHeight > part.clientHeight + 24 &&
+            /auto|scroll/u.test(getComputedStyle(part).overflowY) &&
+            part.clientHeight > 40,
+        );
+        for (const list of lists) list.scrollTop = 17;
+        const typed = document.activeElement as HTMLInputElement;
+        const state = () => ({
+          scrolled: lists.map((list) => list.scrollTop),
+          words: typed.value,
+          cursor: [typed.selectionStart, typed.selectionEnd],
+          focused: document.activeElement === typed,
+        });
+        const kept = {
+          before: state(),
+          state,
+          moved: 0,
+          names: Object.entries(own).flatMap(([name, what]) => (document.querySelector(what) ? [name] : [])),
+          parts: 0,
+          own: [] as string[],
+          sizes: [] as string[],
+        };
+        Object.assign(globalThis, { sunKept: kept });
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) kept.moved += (entry as unknown as { value: number }).value;
+        }).observe({ type: 'layout-shift' });
+        const size = (part: Element) => {
+          const { left, top, width, height } = part.getBoundingClientRect();
+          return [left, top, width, height].join(' ');
+        };
+        const rows = [...document.querySelectorAll('body *')].filter(
+          (part) => part.closest('[data-day-switch], [data-day-was], [data-showpiece31], svg') === null,
+        );
+        const sizes = new Map(rows.map((part) => [part, size(part)]));
+        new MutationObserver(() => {
+          const now = [...document.querySelectorAll(held)];
+          if (now.length === 0) return;
+          kept.parts = Math.max(kept.parts, now.length);
+          for (const part of now) {
+            for (const [name, what] of Object.entries(own))
+              for (const one of document.querySelectorAll(what))
+                if (part.contains(one) || one.contains(part)) kept.own.push(name);
+            const had = sizes.get(part);
+            if (had !== undefined && had !== size(part)) kept.sizes.push(`${had} is ${size(part)}`);
+          }
+        }).observe(document.body, { subtree: true, attributeFilter: ['style'] });
+      },
+      { own: SHOW_OWN, held: HELD },
+    );
+    await stop(pill, 'Night').click();
+    await rests(win, pill, 'Night');
+    const kept = await win.evaluate(() => {
+      const { sunKept } = globalThis as unknown as {
+        sunKept: {
+          before: { scrolled: number[] };
+          state: () => unknown;
+          moved: number;
+          names: string[];
+          parts: number;
+          own: string[];
+          sizes: string[];
+        };
+      };
+      return { ...sunKept, now: sunKept.state(), state: undefined };
+    });
+    expect(kept.parts, 'parts held').toBeGreaterThan(3);
+    expect(kept.names, 'the show’s own is all there').toEqual(Object.keys(SHOW_OWN));
+    expect(kept.own, 'the show’s own among them').toEqual([]);
+    expect(kept.sizes, 'parts of another size while held').toEqual([]);
+    expect(kept.moved, 'what moved in the window').toBe(0);
+    expect(kept.before.scrolled).toContain(17);
+    expect(kept.now).toEqual(kept.before);
+    await closeLibrary(win);
+    await expect(win.locator(HELD)).toHaveCount(0);
+
+    // Pressed in the very frame of the hold, or the one after: done at once, and in the hall as soon as ever.
+    let colour: 'Day' | 'Night' = 'Night';
+    const pressed = async (what: 'mouse' | 'key' | 'black', after: 0 | 1 | null) => {
+      await dispatch(win, { type: 'setBlackout', on: false });
+      // Next has a slide to go on to.
+      await win.getByTestId('slide-thumb').first().click();
+      await expect(win.getByTestId('live-text')).not.toContainText('Nothing live');
+      await dispatch(win, { type: 'clearAll' });
+      await quiet(win);
+      const { rev } = await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot());
+      const button = what === 'black' ? SHOW_OWN['Black-out'] : SHOW_OWN.Next;
+      const doing = win.evaluate(
+        ({ button, key, after, held }) =>
+          new Promise<{ at: number; held: number; hit: boolean }>((done) => {
+            const act = () => {
+              const at = performance.timeOrigin + performance.now();
+              const parts = document.querySelectorAll(held).length;
+              const one = document.querySelector<HTMLElement>(button);
+              const { left, top, width, height } = one?.getBoundingClientRect() ?? new DOMRect();
+              // What a press there would meet.
+              const met = document.elementFromPoint(left + width / 2, top + height / 2);
+              if (key)
+                document.body.dispatchEvent(
+                  new KeyboardEvent('keydown', { key: 'ArrowRight', code: 'ArrowRight', bubbles: true }),
+                );
+              else met?.closest('button')?.click();
+              done({ at, held: parts, hit: one?.contains(met) ?? false });
+            };
+            if (after === null) {
+              requestAnimationFrame(act);
+              return;
+            }
+            const watch = new MutationObserver(() => {
+              if (document.querySelector(held) === null) return;
+              watch.disconnect();
+              if (after === 0) act();
+              else requestAnimationFrame(act);
+            });
+            watch.observe(document.body, { subtree: true, attributeFilter: ['style'] });
+          }),
+        { button, key: what === 'key', after, held: HELD },
+      );
+      if (after !== null) {
+        colour = colour === 'Day' ? 'Night' : 'Day';
+        await stop(pill, colour).click();
+      }
+      const { at, held, hit } = await doing;
+      expect(hit, `${what}: the button is there to be pressed`).toBe(true);
+      expect(held > 0, `${what}: while the window is held`).toBe(after !== null);
+      const paint = () =>
+        hall.evaluate(
+          (rev) =>
+            (globalThis as OutputGlobals).drashtiPaintLog?.find((one) => one.rev > rev)?.wallAt ?? null,
+          rev,
+        );
+      await expect.poll(paint, `${what}: its picture in the hall`).not.toBeNull();
+      await rests(win, pill, colour);
+      await expect(win.locator(HELD)).toHaveCount(0);
+      return ((await paint()) ?? 0) - at;
+    };
+    for (const what of ['mouse', 'key', 'black'] as const) {
+      const took: Record<'still' | 'held' | 'next', number[]> = { still: [], held: [], next: [] };
+      for (let i = 0; i < 3; i++) {
+        took.still.push(await pressed(what, null));
+        took.held.push(await pressed(what, 0));
+        took.next.push(await pressed(what, 1));
+      }
+      console.log(`${what}: press to picture in the hall`, JSON.stringify(took));
+      const least = Math.min(...took.still);
+      expect(Math.min(...took.held), `${what}, in the frame of the hold`).toBeLessThanOrEqual(least + 17);
+      expect(Math.min(...took.next), `${what}, in the one after`).toBeLessThanOrEqual(least + 17);
+    }
+
+    // A window that is hidden has no next frame: all of it is free again all the same, in its new colour.
+    await dispatch(win, { type: 'setBlackout', on: false });
+    await dispatch(win, { type: 'clearAll' });
+    await quiet(win);
+    const without = win.evaluate(
+      (held) =>
+        new Promise<number>((done) => {
+          const watch = new MutationObserver(() => {
+            if (document.querySelector(held) === null) return;
+            watch.disconnect();
+            window.requestAnimationFrame = () => 0;
+            setTimeout(() => {
+              done(document.querySelectorAll(held).length);
+            }, 1000);
+          });
+          watch.observe(document.body, { subtree: true, attributeFilter: ['style'] });
+        }),
+      HELD,
+    );
+    await stop(pill, 'Dusk').click();
+    expect(await without).toBe(0);
+    await expect(win.locator('html')).toHaveAttribute('data-appearance', 's92');
   } finally {
     await app.close();
   }
