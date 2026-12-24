@@ -15,6 +15,6 @@ it('a full drive is one sentence, whoever says it: the system, a quota or the li
   expect(isFull(new Error('placeholder: the disk is full'))).toBe(false);
   expect(driveFull()).toBe('This computer’s drive is full. Free some space on it, then try again.');
   expect(noRoomTo('copy Placeholder.mp4', 2 * 1024 ** 3)).toBe(
-    'Not enough free disk space to copy Placeholder.mp4. Drashti keeps 2.0 GB free for the show.',
+    'Not enough free disk space to copy Placeholder.mp4. Drashti keeps 2 GB free for the show.',
   );
 });

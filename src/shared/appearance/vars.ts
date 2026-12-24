@@ -13,8 +13,7 @@ import { ZONE_TOKENS, ZONES } from './zones';
  * graphics chip for a new way of drawing (app.css, "Depth"): on dark surfaces they are black; on light ones a
  * soft grey; the live picture's glow is the live colour's and the primary's its own colour's.
  *
- * Session 42: the decoration's colours too (--color-header and the rest). The old appearances' band is drawn nowhere
- * since alpha.31.
+ * Session 42: the decoration's colours too (--color-header and the rest).
  *
  * Session 44: each zone's colours (--zone-<zone>-<token>, which app.css's [data-zone] sets over the window's own
  * there), and the two gradients: --header-image, from the header's colour to its far end (none when they are the
@@ -63,8 +62,6 @@ export function appearanceVars(a: Appearance): Record<string, string> {
   const flame = nextFlame(a);
   vars['--next-flame'] = flame ?? 'transparent';
   vars['--next-flame-under'] = flame === null ? a.colours.next : 'transparent';
-  // Session 60: a live look's touch colour (measured with the header's words, rules.ts).
-  vars['--look-touch'] = a.moving?.touch ?? 'transparent';
   const d = DEPTH[a.base];
   const white = (alpha: number) => tint('#ffffff', alpha);
   Object.assign(vars, {

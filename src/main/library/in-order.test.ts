@@ -34,7 +34,7 @@ class Window extends EventEmitter {
   isDestroyed = () => this.gone;
   /** Pressed closed, or by a quit: whether it went. */
   close = () => {
-    let stays = false;
+    let stays = false as boolean;
     this.emit('close', { preventDefault: () => (stays = true) });
     if (!stays) this.destroy();
     return !stays;

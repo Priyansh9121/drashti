@@ -248,23 +248,26 @@ describe('a Roll back moves upgrade copies back already this user’s only (L6, 
       once('else void startMain(selfTesting);'),
     );
     expect(main.match(/\bstartMain\(/gu), 'defined, and called there only').toHaveLength(2);
-    // Main's start opens the show (start) once the lock lets it, and nothing else calls start().
+    // Main's start opens the show (start) once the lock lets it, after what is done to the library before that
+    // (in-order.ts: a restore, done in a process of its own); nothing else calls start().
     const mainStart = once('async function startMain(');
-    const opens = once('open: start,');
-    const show = once('function start(): void {');
-    expect(opens).toBeGreaterThan(mainStart);
+    const inOrder = once('openInOrder({');
+    const opens = once('start(restored);');
+    const show = once('function start(restoredBefore?: () => RestoreOutcome): void {');
+    expect(inOrder).toBeGreaterThan(mainStart);
+    expect(opens).toBeGreaterThan(inOrder);
     expect(opens).toBeLessThan(once('function startNodeMode('));
     expect(
-      main.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gmu, '').match(/[^\w.]start\(\)/gu),
-      'start() defined only',
-    ).toHaveLength(1);
+      main.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gmu, '').match(/[^\w.]start\(/gu),
+      'start() defined, and called there only',
+    ).toHaveLength(2);
     // The restore and its Roll back, each called once, inside start() (it ends at its brace in the first column).
     const afterShow = main.slice(show).search(/^\}/mu) + show;
     expect(afterShow, 'the end of start()').toBeGreaterThan(show);
-    const restore = once('const restored = pendingRestore();');
+    const restore = once('const restored = pendingRestore(restoredBefore);');
     const rollBack = once('rollBackRestore(app.getPath(');
     expect(main.match(/rollBackRestore\(/gu)).toHaveLength(1);
-    expect(main.match(/pendingRestore\(\)/gu), 'defined, and called once').toHaveLength(2);
+    expect(main.match(/pendingRestore\(/gu), 'defined, and called once').toHaveLength(2);
     expect([restore, rollBack].every((at) => at > show && at < afterShow)).toBe(true);
   });
 });

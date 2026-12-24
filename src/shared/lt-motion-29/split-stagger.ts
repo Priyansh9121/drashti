@@ -11,7 +11,6 @@ import {
   type LtRect29,
 } from './contract';
 import {
-  lerpRect,
   liftRect,
   partRect,
   rectPaint,
@@ -27,6 +26,7 @@ import {
   type Rw1aTime,
 } from './rw1a-shared';
 import { ltOutFromLoop29 } from './out-from-loop';
+import { lerpRect } from '../lerp';
 
 const ID = 'split-stagger';
 /** The takeover track that eases the outgoing parts and the native panel from the outgoing band's place home. */

@@ -1,6 +1,6 @@
 /*
  * One choice card's states (alpha.28 UI pass, P6; ui/choice.ts; reports/ui29/audit/tools.md X4 and O5, Sutra's
- * reports/ui29/welcome/motion.md §3). Colours are the look's own tokens only, so all 84 looks draw them. Chosen is a
+ * reports/ui29/welcome/motion.md §3). Colours are the look's own tokens only, so every look draws them. Chosen is a
  * ring INSIDE the card's one-pixel edge in the look's second colour, the colour that marks (ART-DIRECTION §4: no size
  * change, never bold); pointed at, the Layout's warm field (--d-hover, styles/layouts.css; panel-3 until it is there)
  * and a lit top edge with a crisp lower one, all flat; pressed, Sutra's sink and shade with the deeper --d-press. Unlayered, so it wins over the card's utilities.
