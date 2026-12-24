@@ -22,9 +22,7 @@
 :root[data-operator-motion-layer] body.operator [data-toggle-track] > span {
   transition: none !important;
 }
-:root[data-operator-motion-layer] body.operator .d-row::before,
-:root[data-operator-motion-layer]:not([data-console-motion30='on']) body.operator [data-fold-chevron],
-:root[data-operator-motion-layer] body.operator[data-by-key] [data-fold-chevron] {
+:root[data-operator-motion-layer] body.operator .d-row::before {
   animation: none !important;
   transition-property: color, background-color, border-color !important;
 }

@@ -124,7 +124,7 @@ export function InnerBack({
   return (
     <Tooltip content={label} describes={false}>
       <button type="button" className="inner-back" data-inner-back="" data-testid={testId} onClick={onClick}>
-        <ChevronLeft className="inner-back-arrow" size={15} aria-hidden="true" />
+        <ChevronLeft size={15} aria-hidden="true" />
         <span className="sr-only">{label}</span>
       </button>
     </Tooltip>

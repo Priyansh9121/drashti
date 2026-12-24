@@ -11,7 +11,7 @@ import {
   Smartphone as PlainSmartphone,
 } from 'lucide-react';
 import type { LucideIcon, LucideProps } from 'lucide-react';
-import { Pin, RectangleHorizontal } from 'lucide-react';
+import { createLucideIcon, Pin, RectangleHorizontal } from 'lucide-react';
 
 export type { LucideIcon as Icon } from 'lucide-react';
 export { Camera, CircleDot, HardDrive, KeyRound, Mic, Radio, Video, Wifi, WifiOff } from 'lucide-react';
@@ -41,8 +41,30 @@ export {
 export { AppWindow, ScreenShare } from 'lucide-react';
 // Picture in picture (Session 50): the box on the screens, and its Swap.
 export { ArrowLeftRight, PictureInPicture2 } from 'lucide-react';
-// ↗: a button that opens a window of its own (alpha.28: Picture in Picture in the top bar, Lower Thirds in the bar).
-export { ArrowUpRight } from 'lucide-react';
+/**
+ * ↗: a button that opens a window of its own (alpha.28: Picture in Picture in the top bar, Lower Thirds in the bar). The
+ * library's two lines over their shadow and their light, which show only as it lifts off (ui/arrows.css).
+ */
+export const ArrowUpRight = createLucideIcon('arrow-up-right', [
+  ['path', { d: 'M7 7h10v10M7 17 17 7', className: 'arrow-shadow', key: 'shadow' }],
+  ['path', { d: 'M2 22 12 12', className: 'arrow-light', key: 'light' }],
+  ['path', { d: 'M7 7h10v10', key: 'head' }],
+  ['path', { d: 'M7 17 17 7', key: 'line' }],
+]);
+/** What folds (ui/TurningChevron.tsx): the library's own shapes with two arms from the tip, so that they can swing. */
+export const FoldRight = createLucideIcon('chevron-right', [
+  ['path', { d: 'M15 12 9 6', key: 'arm' }],
+  ['path', { d: 'M15 12 9 18', key: 'other' }],
+]);
+export const FoldDown = createLucideIcon('chevron-down', [
+  ['path', { d: 'M12 15 6 9', key: 'arm' }],
+  ['path', { d: 'M12 15 18 9', key: 'other' }],
+]);
+export const FoldUp = createLucideIcon('arrow-up', [
+  ['path', { d: 'M12 5 5 12', key: 'arm' }],
+  ['path', { d: 'M12 5 19 12', key: 'other' }],
+  ['path', { d: 'M12 19V5', key: 'shaft' }],
+]);
 // The Access List (Session 54, E4): the Gmails let in, adding one, and its columns' sorting.
 export { ArrowUpDown, UserPlus, Users } from 'lucide-react';
 // Shastra texts, the arti, the calendar and the idle rotation (Session 12).

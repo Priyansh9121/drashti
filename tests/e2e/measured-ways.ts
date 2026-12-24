@@ -50,8 +50,9 @@ const WAYS: readonly (readonly [why: string, ways: readonly string[]])[] = [
       'linear-gradient(C, C 46%, C)',
       'a blur round a 10 px corner (C 0px 9px 9px -5px)',
       'a blur round a 8 px corner (C 0px 8px 10px -5px)',
-      // A switch's ball of steel.
+      // A switch's ball of steel, and the glass one's (ui/switches/glass.css), whose last 100% the build leaves out.
       'radial-gradient(62% 62% at 38% 26%, C, C 45%, C 100%)',
+      'radial-gradient(62% 62% at 38% 26%, C, C 45%, C)',
       'a blur round a round px corner (C 0px 2px 4px 0px)',
     ],
   ],
@@ -121,6 +122,20 @@ const WAYS: readonly (readonly [why: string, ways: readonly string[]])[] = [
       // LIVE's tray, and the edge of a slide's picture.
       'a blur round a 16 px corner (C 0px 10px 18px -10px)',
       'a blur round a 7 px corner (C 0px 6px 12px -6px)',
+    ],
+  ],
+  [
+    // Timed on 25 Dec 2026 in three fresh starts each way, the switch with its whole drawing against the same build with none
+    // of it, beside other runs: the opening 165, 133, 133 / 133, 133, 150, a hand near it 19, 18, 19 / 19, 19, 19, to Night
+    // 68, 33, 33 / 67, 33, 65, to Day 51, 32, 35 / 50, 34, 50, to Dusk 33, 19, 33 / 19, 19, 34, to Sunrise 34, 33, 33 / 33,
+    // 34, 50. Its glass is a picture (assets/day); these three are what is left.
+    'the sun switch (ui/switches), the Appearance window with the large one: first 101, 83, 65 / 67, 66, 83',
+    [
+      // The shade its knob casts.
+      'radial-gradient(closest-side, C 62%, C 84%, C)',
+      // The bead it waits as in another colour, and the light on a stop pointed at.
+      'radial-gradient(60% 60% at 36% 28%, C, C 70%), none',
+      'radial-gradient(closest-side, C, C)',
     ],
   ],
   [

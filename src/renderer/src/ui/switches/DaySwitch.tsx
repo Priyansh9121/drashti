@@ -58,6 +58,7 @@ export function DaySwitch({ size, onDone }: { size: 'small' | 'large'; onDone?: 
       stop={rest}
       dark={dark}
       whole={near || going}
+      size={size}
       // On the way it stays where it is going.
       paint={() => {
         const now = pill.current && standing(pill.current);
@@ -91,11 +92,13 @@ export function DaySwitch({ size, onDone }: { size: 'small' | 'large'; onDone?: 
       onFocus={() => {
         setNear(true);
       }}
-      onKeyDown={onePress(
-        radioKeys(STOP_NAMES, STOP_NAMES[stop] ?? 'Sunrise', (name) => {
-          go(STOP_NAMES.indexOf(name));
-        }),
-      )}
+      onKeyDown={(event) => {
+        onePress(
+          radioKeys(STOP_NAMES, STOP_NAMES[stop] ?? 'Sunrise', (name) => {
+            go(STOP_NAMES.indexOf(name));
+          }),
+        )(event);
+      }}
       // The mouse leaves the keyboard where it is: a clicker's arrows are the show's, never the colour's.
       onMouseDown={(event) => {
         event.preventDefault();
@@ -228,7 +231,8 @@ export function DayChoice() {
           ))}
         </div>
       </div>
-      <p className="mx-auto w-fit text-center text-xs text-muted">
+      {/* Two lines' room always: the colours below stay where they are whichever is chosen. */}
+      <p className="mx-auto min-h-[2lh] w-fit text-center text-xs text-muted">
         {stop < 0 && shown
           ? `${shown.name} is chosen now. One press takes you to any time of the day.`
           : (shown?.name ?? '')}

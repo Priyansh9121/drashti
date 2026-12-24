@@ -79,6 +79,8 @@ export const TIMER_SHOWS = [
   'mandir',
   'flight',
   'garland',
+  'mercury',
+  'crystal',
   ...CHILDREN_SHOWS,
 ] as const;
 export type TimerShow = (typeof TIMER_SHOWS)[number];
@@ -108,6 +110,8 @@ export const DIGITS_NAMES: Record<TimerDigits, string> = {
   mandir: 'Mandir rises',
   flight: 'Flight to sunrise',
   garland: 'Garland',
+  mercury: 'Mercury',
+  crystal: 'Crystal',
   chicks: 'Ten little chicks',
   lion: 'Sleepy lion',
   popcorn: 'Popcorn',
