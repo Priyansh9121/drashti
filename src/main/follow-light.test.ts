@@ -18,21 +18,27 @@ const share = (mix: string | undefined) =>
   Number(/ ([\d.]+)%(?:, transparent)?\)$/u.exec(mix ?? '')?.[1]) / 100;
 
 it('has its words at 7:1 and its quiet ones at 4.5:1 in every colour, on a panel, a menu and the ground', () => {
-  const mix = room['--follow31-wash'] ?? '';
+  // A colour of glass may have a light of its own for its panes (`hv`), where that wash would be mud on them.
+  const mix = /^var\(--console-hv, (.+)\)$/u.exec(room['--follow31-wash'] ?? '')?.[1] ?? '';
   expect(mix).toMatch(/^color-mix\(in oklab, var\(--console-h2\), var\(--console-tx\) \d+%\)$/u);
   const lights = parts31(/^linear-gradient\((.+)\)$/su.exec(room['--follow31'] ?? '')?.[1] ?? '').slice(1);
   expect(lights).toHaveLength(2);
   for (const light of lights)
     expect(light).toMatch(/^color-mix\(in srgb, var\(--follow31-wash\) \d+%, transparent\)$/u);
   // Dark keys in a light window: the colour's own glow, not the keys' wash. Pale ones in a dark window: its own ground's.
-  expect(own('light')).toContain('color-mix(in oklab, var(--console-acb), var(--console-ac) 30%)');
-  expect(own('dark')).toContain('color-mix(in oklab, var(--console-s3), var(--console-tx) 50%)');
+  expect(own('light')).toContain(
+    'var(--console-hv, color-mix(in oklab, var(--console-acb), var(--console-ac) 30%))',
+  );
+  expect(own('dark')).toContain(
+    'var(--console-hv, color-mix(in oklab, var(--console-s3), var(--console-tx) 50%))',
+  );
   for (const entry of APPROVED_COLOURS_30) {
     const { id, t, dark } = entry;
     const { paint } = glass31(entry);
     const ownKeys = t.kt !== undefined && t.kt !== t.tx;
-    const wash =
+    const mixed =
       ownKeys && !dark ? oklabMix(t.acb, 0.7, t.ac) : oklabMix(ownKeys ? t.s3 : t.h2, 1 - share(mix), t.tx);
+    const wash = 'hv' in t ? t.hv : mixed;
     for (const light of lights)
       for (const ground of ['bg', 's1', 's2'] as const) {
         const pane = over(wash, share(light), t[ground]);

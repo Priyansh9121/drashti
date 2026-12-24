@@ -45,14 +45,19 @@
       color-mix(in srgb, var(--console-set-top) 78%, var(--console-s1))
     );
 
-    /* What is pointed at: the same light as what is chosen, half as strong. */
+    /* What is pointed at: the same light as what is chosen, half as strong. Where that is a warm one and the pane is cool,
+       half of it is mud: such a colour has a clear light of the pane's own family for this (`hg`), laid on what is there. */
     &,
     & [data-zone] {
-      --d-hover: color-mix(in oklab, var(--console-selected) 50%, light-dark(#ffffff, var(--console-s1)));
-      --d-hover-strong: color-mix(
-        in oklab,
-        var(--console-selected) 72%,
-        light-dark(#ffffff, var(--console-s1))
+      --glass-light: color-mix(in srgb, var(--console-hg) 24%, transparent);
+      --glass-light-strong: color-mix(in srgb, var(--console-hg) 36%, transparent);
+      --d-hover: var(
+        --glass-light,
+        color-mix(in oklab, var(--console-selected) 50%, light-dark(#ffffff, var(--console-s1)))
+      );
+      --d-hover-strong: var(
+        --glass-light-strong,
+        color-mix(in oklab, var(--console-selected) 72%, light-dark(#ffffff, var(--console-s1)))
       );
       --state-hover: var(--d-hover);
       --state-press: var(--d-hover-strong);
