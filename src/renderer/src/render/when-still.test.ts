@@ -73,6 +73,20 @@ describe('what is drawn while the show stands still', () => {
     expect(seen.turns).toBeGreaterThan(before);
   });
 
+  it('has the code of the older lower thirds read in one turn', async () => {
+    const segmented = vi.spyOn(Intl, 'Segmenter');
+    const { authoredAhead30 } = await import('./authored-lower-third-30');
+    authoredAhead30();
+    await vi.advanceTimersByTimeAsync(2900);
+    expect(segmented).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(segmented).toHaveBeenCalled();
+    segmented.mockClear();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(segmented).not.toHaveBeenCalled();
+    segmented.mockRestore();
+  });
+
   it('draws nothing more once it is not wanted', async () => {
     const { seen, cancel } = wants(100);
     await vi.advanceTimersByTimeAsync(5000);
