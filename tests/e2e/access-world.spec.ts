@@ -9,23 +9,24 @@ import { launchApp, lockPage } from './helpers';
 /*
  * The Earth behind the access page's card (alpha.31, access/AccessWorld.tsx), in the real lock window: it lives out of
  * the app's own files under the page's own policy, rests while nobody can see it, never takes the keys from a field,
- * stands still with less movement and with Motion off, and at the yes its light fills the window and stays.
+ * stands still with less movement and with Motion off, and at the yes its light fills the window and stays (a slow
+ * computer's only stands still).
  * A computer without a graphics chip, or with one too slow, keeps the still: GitHub's may; ours must show it living.
  */
 const CHIP = { DRASHTI_TEST_GPU_COMPOSITING: 'enabled', DRASHTI_TEST_MOTION_AT_START: 'lively' };
 const MUST_LIVE = process.env['GITHUB_ACTIONS'] === undefined;
 
 type Counted = typeof globalThis & {
-  earth?: { drawn: number; light: number; full: number; refused: string[] };
+  earth?: { drawn: number; light: number; full: number; wide: number[]; refused: string[] };
 };
 /**
  * From the page's next start: how often the graphics chip is asked to draw, how light the sky's upper left is in the last
  * drawing (0 to 1; the light of the yes stands at 0.61 there, any hour is below 0.25) and in how many it stood at that
- * height, and what the page's policy refuses.
+ * height, each width its canvas has had as it was drawn on, and what the page's policy refuses.
  */
 async function countFromStart(lock: Page): Promise<void> {
   await lock.addInitScript(() => {
-    const earth = { drawn: 0, light: 0, full: 0, refused: [] as string[] };
+    const earth = { drawn: 0, light: 0, full: 0, wide: [] as number[], refused: [] as string[] };
     (globalThis as Counted).earth = earth;
     // eslint-disable-next-line @typescript-eslint/unbound-method -- called on the context it was asked of, with apply()
     const draw = WebGL2RenderingContext.prototype.drawArrays;
@@ -33,6 +34,7 @@ async function countFromStart(lock: Page): Promise<void> {
       earth.drawn += 1;
       draw.apply(this, args);
       if (this.getParameter(this.FRAMEBUFFER_BINDING) !== null) return;
+      if (earth.wide.at(-1) !== this.canvas.width) earth.wide.push(this.canvas.width);
       const dot = new Uint8Array(4);
       const { drawingBufferWidth: w, drawingBufferHeight: h } = this;
       this.readPixels(Math.round(w * 0.2), Math.round(h * 0.8), 1, 1, this.RGBA, this.UNSIGNED_BYTE, dot);
@@ -91,6 +93,10 @@ test('the Earth lives behind the card out of the app’s own files, rests while 
     await expect(world(lock).locator('canvas')).toHaveCount(lives ? 1 : 0);
     if (lives) {
       await expect.poll(() => drawnInTwenty(lock)).toBeGreaterThan(0);
+      // Full size from its first drawing: only smaller later, where a computer cannot keep up. Each change makes it wait.
+      const wide = await lock.evaluate(() => (globalThis as Counted).earth?.wide ?? []);
+      expect(wide.length).toBeGreaterThan(0);
+      expect(wide).toEqual([...wide].sort((a, b) => b - a));
       const hide = (hidden: boolean) =>
         lock.evaluate((is) => {
           Object.defineProperty(document, 'hidden', { configurable: true, get: () => is });
@@ -137,6 +143,28 @@ test('at the yes its light fills the window, and stays, alive, until the window 
       .poll(() => lock.evaluate(() => (globalThis as Counted).earth?.full ?? 0), { timeout: 2_800 })
       .toBeGreaterThan(12);
     expect(await light(lock)).toBeGreaterThan(0.6);
+    await expect(lock.locator('[data-lock-card]')).toBeVisible();
+  } finally {
+    await app.close();
+  }
+});
+
+test('on a slow computer the Earth only stands still at the yes: no light, and the chip is left to Drashti’s window', async () => {
+  const { app, access: list } = await launchApp(
+    { ...CHIP, ...HELD, DRASHTI_TEST_PERFORMANCE: 'light' },
+    undefined,
+    { as: 'locked' },
+  );
+  try {
+    const lock = await lockPage(app);
+    await countFromStart(lock);
+    if (!(await livesHere(lock))) return;
+    await expect.poll(() => drawnInTwenty(lock)).toBeGreaterThan(0);
+    await letIn(lock, approvedToken(list, PLACEHOLDER_PERSON));
+    await expect(world(lock)).toHaveAttribute('data-mood', 'right');
+    expect(await drawnInTwenty(lock)).toBe(0);
+    expect(await light(lock)).toBeLessThan(0.25);
+    await expect(world(lock).locator('canvas')).toHaveCount(1);
     await expect(lock.locator('[data-lock-card]')).toBeVisible();
   } finally {
     await app.close();

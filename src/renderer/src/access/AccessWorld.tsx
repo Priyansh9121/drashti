@@ -16,7 +16,10 @@ export type WorldMood = 'waiting' | 'asking' | 'right' | 'wrong' | 'still';
 /** The light of the hour, for the card's edge (--world-glow): the towns' at night, the sun's low and high. */
 const GLOW = { night: '#f2a15e', low: '#ffb866', day: '#fff4df' } as const;
 
-/** At 'right' the sun's light fills the window (1 s) and stays until it goes; where nothing moves the still stays. */
+/**
+ * At 'right' the sun's light fills the window (0.6 s) and stays until it goes; a slow computer's Earth only stands still
+ * then, and where nothing moves the still stays.
+ */
 export function AccessWorld({ mood }: { mood: WorldMood }) {
   const box = useRef<HTMLDivElement>(null);
   const world = useRef<World | null>(null);

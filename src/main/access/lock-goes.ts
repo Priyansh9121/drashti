@@ -11,8 +11,11 @@ import type { BrowserWindow } from 'electron';
 export const LOCK_GOES_AFTER_MS = 4000;
 
 /** From the yes until the light behind the lock's card has come up: its page's own times (access/world/world-shot.ts). */
-export const LIGHT_COMES_MS = 1200;
-/** From a press until it shows: the second of a double click still lands on the lock's page, never on a slide. */
+export const LIGHT_COMES_MS = 750;
+/**
+ * From a press until it shows: the second of a double click still lands on the lock's page. Only for a press in the first
+ * 0.35 s after the yes: a later one hurries nothing, and the window can be there, slide and all, before its second.
+ */
 export const SECOND_PRESS_MS = 400;
 
 /**

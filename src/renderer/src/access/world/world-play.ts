@@ -11,7 +11,7 @@ import { ARRIVAL_SUN, shotOf, type Playing } from './world-shot';
 /*
  * When the access page's Earth is drawn, how large and how often (alpha.31). It is quick where the computer is, and
  * quiet where it is not: 60 pictures a second, 30 on battery, 24 while another window is the one in use, half the size
- * and 24 on a slow computer, none while nobody can see it. How large, the graphics chip's own time over a small drawing
+ * and 24 on a slow computer, whose Earth stands still from the yes on, none while nobody can see it. How large, the graphics chip's own time over a small drawing
  * tells before the first picture is shown; where even the smallest is too much, the still picture under it stays.
  */
 
@@ -21,7 +21,7 @@ const RATE = { full: 60, battery: 30, behind: 24, slow: 24 } as const;
 const SIZES = [1, 0.72, 0.5] as const;
 const MOST_POINTS = 2_800_000;
 /** The most milliseconds the chip may need for one picture, and for one at the smallest size (24 a second). */
-const MOST_MS = { one: 22, smallest: 38 } as const;
+const MOST_MS = { one: 19, smallest: 36 } as const;
 /** How slowly the picture leans after the pointer. */
 const LEAN_S = 0.9;
 const WRONG_S = 1.4;
@@ -54,8 +54,18 @@ export async function beginWorld(
   const profile = performanceMode() === null ? readThisComputer().profile : capabilityNow().profile;
   if (profile === 'minimal') return null;
   const slow = profile === 'light';
+  /** The canvas's own size at a step. */
+  const sizeAt = (at: number): [number, number] => {
+    const { clientWidth: width, clientHeight: height } = box;
+    const points = Math.min(
+      (SIZES[at] ?? 0.5) * Math.min(window.devicePixelRatio, slow ? 1 : 2),
+      Math.sqrt(MOST_POINTS / (width * height)),
+    );
+    return [Math.round(width * points), Math.round(height * points)];
+  };
+  let step = slow ? SIZES.length - 1 : 0;
   const canvas = document.createElement('canvas');
-  const scene = new WorldScene(canvas, !slow);
+  const scene = new WorldScene(canvas, !slow, sizeAt(step));
   try {
     const [through, ...pictures] = await Promise.all([
       lightThrough(frame),
@@ -94,7 +104,6 @@ export async function beginWorld(
   const aim: [number, number] = [0, 0];
   let wrongFor = -1;
   let speed = 1;
-  let step = slow ? SIZES.length - 1 : 0;
   let asked = 0;
   let last = 0;
   let late = 0;
@@ -111,15 +120,6 @@ export async function beginWorld(
       read();
     });
 
-  /** The canvas's own size at a step. */
-  const sizeAt = (at: number): [number, number] => {
-    const { clientWidth: width, clientHeight: height } = box;
-    const points = Math.min(
-      (SIZES[at] ?? 0.5) * Math.min(window.devicePixelRatio, slow ? 1 : 2),
-      Math.sqrt(MOST_POINTS / (width * height)),
-    );
-    return [Math.round(width * points), Math.round(height * points)];
-  };
   const shot = () => shotOf(play, box.clientWidth, box.clientHeight);
   const draw = () => {
     if (box.clientWidth > 0 && box.clientHeight > 0) scene.draw(shot(), ...sizeAt(step));
@@ -147,8 +147,13 @@ export async function beginWorld(
         : charging
           ? RATE.full
           : RATE.battery;
-  /** Whether anything moves: not once access has ended. */
-  const moves = () => !over && !play.ended && !document.hidden && (play.arriving?.s ?? 0) < LIGHT_S;
+  /** Whether anything moves: not once access has ended, nor on a slow computer let in: Drashti's window loads then. */
+  const moves = () =>
+    !over &&
+    !play.ended &&
+    !document.hidden &&
+    !(slow && mood === 'right') &&
+    (play.arriving?.s ?? 0) < LIGHT_S;
   /** Too slow for a second and a half: one size smaller, and after the smallest the still alone. */
   const keepsUp = (past: number, every: number): boolean => {
     late = past > every * 1.55 ? late + Math.min(past, 200) : Math.max(0, late - past / 2);
@@ -198,12 +203,17 @@ export async function beginWorld(
   };
   const setMood = (to: WorldMood) => {
     if (to === 'wrong' && mood !== 'wrong') wrongFor = 0;
-    if (to === 'right') play.arriving ??= { s: 0, from: sunAngle(play.seconds) };
+    if (to === 'right' && !slow) play.arriving ??= { s: 0, from: sunAngle(play.seconds) };
     else play.arriving = null;
     mood = to;
     if (over) return;
     if (play.ended !== (to === 'still')) {
       play.ended = to === 'still';
+      draw();
+    }
+    // The light of the asking does not stop halfway along the edge: the last picture is without it.
+    if (slow && to === 'right') {
+      play.asking = 0;
       draw();
     }
     wake();
