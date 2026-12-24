@@ -113,7 +113,7 @@ function fromPlace(was: DOMRect, now: DOMRect): string {
 
 /**
  * The column's pane grows to the panel's. The signs it lies over go from their places to their rows, in sight all the
- * way, and their names come beside them; every other row comes out of a blur, each just behind the one above it.
+ * way, and their names come beside them; every other row fades in, each just behind the one above it.
  */
 function openOut(panel: HTMLElement, column: Box31 | null): void {
   if (!answering31()) return;
@@ -145,8 +145,8 @@ function openOut(panel: HTMLElement, column: Box31 | null): void {
       play31(
         part,
         [
-          { opacity: 0, filter: 'blur(6px)', transform: `translateX(${px(right)})` },
-          { opacity: 1, filter: 'blur(0px)', transform: 'none' },
+          { opacity: 0, transform: `translateX(${px(right)})` },
+          { opacity: 1, transform: 'none' },
         ],
         { duration: ROW_MS, easing: CONSOLE_OUT30, fill: 'backwards', delay: after + i * 4 },
       );
