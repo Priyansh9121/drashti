@@ -153,19 +153,12 @@ describe('the approved forty output transitions', () => {
 
   it('retains the other reveal geometries and seven shaders while replacing the approved variants structurally', () => {
     expect(frame('clock-wipe', 0.21).words.in.clip).toMatch(/^polygon\(/u);
-    const shutters = frame('barn-doors-v', 0.21);
-    expect(shutters.words.in.clip).toBe('');
-    expect(shutters.rework?.scene).toBe('depth-shutters');
-    expect(
-      shutters.rework?.commands.map((node) => [
-        node.primitive,
-        node.attributes['depth'],
-        node.attributes['hinge'],
-      ]),
-    ).toEqual([
-      ['extruded-quad', 18, 'left'],
-      ['extruded-quad', 24, 'right'],
-    ]);
+    for (const kind of ['barn-doors-v', 'zoom-through']) {
+      expect(frame(kind, 0.21).words.in.clip).toBe('');
+      expect(frame(kind, 0.21).rework).toBeUndefined();
+      expect(frame(kind, 0.21).gpu).toBe(kind);
+      expect(frame(kind, 0.5).gpuProgress).toBe(1);
+    }
     expect(frame('circle-corner', 0.21).words.in.clip).toMatch(/^polygon\(evenodd,/u);
     expect(frame('blinds', 0.21).words.in.mask).toMatch(/^repeating-linear-gradient\(/u);
     expect(frame('dots-open', 0.21).words.in.mask).toMatch(/^radial-gradient\(/u);

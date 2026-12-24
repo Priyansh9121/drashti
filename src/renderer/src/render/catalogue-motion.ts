@@ -94,12 +94,7 @@ export function resolveTransitionKind(
   if (isPhase2Transition(requested)) {
     if (policy.prefersReducedMotion) return 'dissolve';
     const item = PHASE2_TRANSITIONS.find((candidate) => candidate.kind === requested);
-    if (
-      item &&
-      ('shader' in item || 'scene' in item || 'nativeEffect' in item) &&
-      policy.gpuAvailable === false
-    )
-      return 'dissolve';
+    if (item && 'shader' in item && policy.gpuAvailable === false) return 'dissolve';
     if (policy.movement === 'calm' && item?.tier !== 'standard') return 'dissolve';
     if (policy.kirtan && ['words-drift', 'letters-rise', 'typewriter'].includes(requested))
       return 'lines-settle';

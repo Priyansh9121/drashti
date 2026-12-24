@@ -47,7 +47,7 @@ import { bigMoments } from './big-moments-load';
 import { TransitionShaderEffects } from './TransitionShaderEffects';
 import { reworkRevealMode } from './transition-rework-word-entry';
 import { transitionEffectPageScope } from './transition-rework-binding';
-import { TRANSITION_REWORKS, type TransitionReworkKind } from '../../../shared/transition-reworks-29';
+import type { TransitionReworkKind } from '../../../shared/transition-reworks-29';
 import { usePageReducedMotion } from './page-reduced-motion';
 import { type SlideBacking, slideBacking } from './slide-backing';
 import {
@@ -882,11 +882,7 @@ export function SlideLayerView({
   }));
   const effectFailure = useCallback(
     (kind: TransitionReworkKind) =>
-      setEffectFailures((old) => {
-        if (old.kinds.includes(kind)) return old;
-        const metadata = TRANSITION_REWORKS.find((item) => item.kind === kind);
-        return effectFailed(old, kind, metadata !== undefined && 'scene' in metadata ? 'chip' : 'kind', null);
-      }),
+      setEffectFailures((old) => (old.kinds.includes(kind) ? old : effectFailed(old, kind, 'kind', null))),
     [],
   );
   // A static render (renderToStaticMarkup: the Scene's unit tests) has no document: the operator's scope, which draws
@@ -1532,7 +1528,6 @@ export function SlideLayerView({
               outgoing={wordsOutRef}
               size={canvas}
               scope={surfaceScope}
-              gpu={chip && !effectFailures.gpu}
               onFailure={effectFailure}
             />
           )}

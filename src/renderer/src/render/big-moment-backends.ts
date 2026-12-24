@@ -23,4 +23,6 @@ export const BIG_MOMENT_BACKENDS: Readonly<
   lens: createHallMoveBackend,
   'silk-curtain': createHallMoveBackend,
   dawn: createHallMoveBackend,
+  'barn-doors-v': createHallMoveBackend,
+  'zoom-through': createHallMoveBackend,
 };

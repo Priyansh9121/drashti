@@ -2,7 +2,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { BIG_MOMENTS_30 } from '../../../shared/big-moments30';
-import { HALL_MOVES, HALL_MOVES_NAME, type HallMove } from '../../../shared/hall-moves';
+import { HALL_DEPTHS, HALL_MOVES, HALL_MOVES_NAME, type HallMove } from '../../../shared/hall-moves';
 import { PHASE2_TRANSITIONS } from '../../../shared/phase2-transition-registry';
 import {
   isAddedTransition,
@@ -371,7 +371,7 @@ const whirlwind: Make = (pen, a, b) => {
 };
 
 const DRAWN: Partial<Record<TransitionKind, Make>> = {
-  ...Object.fromEntries(HALL_MOVES.map((item) => [item.kind, hallMove(item.kind)])),
+  ...Object.fromEntries([...HALL_MOVES, ...HALL_DEPTHS].map((item) => [item.kind, hallMove(item.kind)])),
   'gold-dust': own('gold-dust', createGoldDustBackend30),
   'photo-tunnel': own('photo-tunnel', createPhotoTunnelBackend30),
   'letter-portal': own('letter-portal', createLetterPortalBackend30),

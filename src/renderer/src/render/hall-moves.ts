@@ -19,6 +19,8 @@ const COMES: Readonly<Record<HallMove, readonly [from: number, to: number]>> = {
   lens: [-0.5, 2.8],
   'silk-curtain': [-0.14, 2.86],
   dawn: [-0.12, 1.84],
+  'barn-doors-v': [0, 1],
+  'zoom-through': [0, 1.25],
 };
 /**
  * What a change's shader is told at `clock` (transitions-phase2.ts hallClock): how far the next slide has come, and

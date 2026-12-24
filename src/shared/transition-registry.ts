@@ -119,12 +119,12 @@ export const CATALOGUE_TRANSITIONS = [
 ];
 
 /**
- * The changes the hall's graphics chip draws (WebGL and 3D, alpha.29's). LIVE in the operator window makes no such
+ * The seven WebGL changes the hall's graphics chip draws (alpha.29's). LIVE in the operator window makes no such
  * drawing: there the next slide comes with a plain Fade, as in a Big moment, while the hall plays the change itself and
  * never waits for LIVE. Until 25 Dec they were held to that Fade in the hall too, so that LIVE showed what it showed.
  */
 export const CHIP_MOVES: readonly TransitionKind[] = PHASE2_TRANSITIONS.filter(
-  (item) => 'shader' in item || 'scene' in item,
+  (item) => 'shader' in item,
 ).map((item) => item.kind);
 
 /**

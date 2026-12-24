@@ -3,10 +3,10 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isBigMoment30 } from '../../src/shared/big-moments30';
 import { gpuKindOf } from '../../src/shared/capability-profile';
-import { isHallMove } from '../../src/shared/hall-moves';
+import { HALL_DEPTHS, isHallMove } from '../../src/shared/hall-moves';
 import type { TransitionKind } from '../../src/shared/model';
 import { PHASE2_TRANSITIONS } from '../../src/shared/phase2-transition-registry';
-import { TRANSITION_REWORKS, isTransitionRework } from '../../src/shared/transition-reworks-29';
+import { isTransitionRework } from '../../src/shared/transition-reworks-29';
 import {
   importAndGetIds,
   launchApp,
@@ -28,6 +28,7 @@ import {
   setMovement,
   setTransition,
 } from './placeholder-slides';
+import { holdContexts, loseContexts } from './webgl-reading';
 import { sizeOperatorWindow } from './window-size';
 import { skipOnCiEpyc7763 } from './software-gl-crash-runner';
 
@@ -457,19 +458,24 @@ async function expectSettled(page: Page, logo: string, label: string) {
   return expectClear(page, 'settled', logo, label);
 }
 
-// The original22 with Curved reveal, the five Big moments and the six of "Water, glass and light": each a proof of
-// its own, so one can be run while its drawing is worked on.
+// The original22 with Curved reveal, the five Big moments, and the six of "Water, glass and light" with the doors and the
+// passage under Depth: each a proof of its own, so one can be run while its drawing is worked on.
 for (const proof of [
   { name: '23 non-rework transitions', rows: chosenOf(NEW22.filter((item) => !('nativeEffect' in item))) },
   { name: 'five native big moments', rows: chosenOf(NEW22.filter((item) => isBigMoment30(item.kind))) },
-  { name: 'six of Water, glass and light', rows: chosenOf(NEW22.filter((item) => isHallMove(item.kind))) },
+  {
+    name: 'six of Water, glass and light and two under Depth',
+    rows: chosenOf(NEW22.filter((item) => isHallMove(item.kind))),
+  },
 ])
   test(`the ${proof.name} play frame by frame on audience and program and end clear`, async ({
     browserName: _browserName,
   }, info) => {
     test.setTimeout(420_000);
-    expect(NEW22).toHaveLength(34);
+    expect(NEW22).toHaveLength(36);
     expect(NEW22.filter((item) => 'nativeEffect' in item).map((item) => item.kind)).toEqual([
+      'barn-doors-v',
+      'zoom-through',
       'gold-dust',
       'photo-tunnel',
       'letter-portal',
@@ -930,7 +936,7 @@ test('Calm plays every chosen change, and each screen’s own Reduced takes the 
   }
 });
 
-test('without a graphics chip the 7 GL and 5 native transitions and Curved reveal take the Fade and the 15 others still play', async ({
+test('without a graphics chip the 7 GL and 13 native transitions and Curved reveal take the Fade and the 15 others still play', async ({
   browserName: _browserName,
 }, info) => {
   test.setTimeout(300_000);
@@ -1141,12 +1147,12 @@ test('a GL transition draws its shader again when sought back or shown again, an
 });
 
 /**
- * The same for the reworks (not among the 22): hidden and shown again mid-run, a rework's binding gives its surface back
- * and makes it again. On the two GPU scenes (barn-doors-v, zoom-through) that release forces the canvas's context lost,
- * so shown again the scene must draw on a fresh canvas, not mark this screen's GPU failed. One SVG rework (soft-cut)
- * shows the same on its own surface. A real context loss afterwards still takes the Fade.
+ * The same for a rework (not among the 22) and for the doors and the passage: hidden and shown again mid-run, the binding
+ * gives its surface back and makes it again. The two draw on the graphics chip, and that release loses their context, so
+ * shown again they must draw on a fresh canvas, not mark this screen's GPU failed. The SVG rework (soft-cut) shows the
+ * same on its own surface. A real context loss afterwards still takes the Fade.
  */
-test('a rework draws again when shown again mid-transition, and a real context loss takes the Fade', async ({
+test('a rework, the doors and the passage draw again when shown again mid-transition, and a real context loss takes the Fade', async ({
   browserName: _browserName,
 }, info) => {
   test.setTimeout(240_000);
@@ -1172,28 +1178,28 @@ test('a rework draws again when shown again mid-transition, and a real context l
     await outputReady(audience);
     await setMovement(app, 'bold');
     await audience.emulateMedia({ reducedMotion: 'no-preference' });
-    const rework = () =>
+    /** What draws now: the graphics canvas that shows, by its change, and how many of a rework's shapes there are. */
+    const drawn = () =>
       root(audience).evaluate((layer) => {
-        const effect = layer.querySelector('[data-transition-rework]');
+        const canvas = layer.querySelector<HTMLCanvasElement>('canvas[data-transition-shader]');
         return {
-          kind: effect?.getAttribute('data-transition-rework') ?? null,
-          canvas: effect?.querySelector('canvas')?.style.display ?? null,
-          commands: effect?.querySelectorAll('[data-rework-command]').length ?? 0,
+          canvas:
+            canvas && canvas.style.display !== 'none' ? canvas.getAttribute('data-transition-shader') : null,
+          commands: layer.querySelectorAll('[data-transition-rework] [data-rework-command]').length,
         };
       });
-    const items = TRANSITION_REWORKS.filter((row) => 'scene' in row || row.kind === 'soft-cut');
+    const items = [...PHASE2_TRANSITIONS.filter((item) => item.kind === 'soft-cut'), ...HALL_DEPTHS];
     expect(items.map((row) => row.kind)).toEqual(['soft-cut', 'barn-doors-v', 'zoom-through']);
     for (const item of items) {
-      const scene = 'scene' in item;
-      /** Drawn by its own surface now: the GPU scene's canvas shown, or the SVG rework's shapes (`frame`: as above). */
+      const chip = isHallMove(item.kind);
+      /** Drawn by its own surface now: the graphics canvas shown, or the SVG rework's shapes (`frame`: as above). */
       const drawing = async (label: string, frame?: () => Promise<unknown>) => {
         const now = async () => {
           await frame?.();
-          return rework();
+          return drawn();
         };
         await expect(root(audience), label).toHaveAttribute('data-transition', item.kind);
-        await expect.poll(async () => (await now()).kind, { message: label }).toBe(item.kind);
-        if (scene) await expect.poll(async () => (await now()).canvas, { message: label }).toBe('');
+        if (chip) await expect.poll(async () => (await now()).canvas, { message: label }).toBe(item.kind);
         else await expect.poll(async () => (await now()).commands, { message: label }).toBeGreaterThan(0);
       };
       const at = await begin(app, win, id, item.kind, item.durationMs, [audience]);
@@ -1202,8 +1208,8 @@ test('a rework draws again when shown again mid-transition, and a real context l
       const shown = await signature(audience);
       await pageHidden(audience, true);
       await expect
-        .poll(rework, { message: `${item.kind} hidden: its surface given back` })
-        .toEqual({ kind: item.kind, canvas: 'none', commands: 0 });
+        .poll(drawn, { message: `${item.kind} hidden: its surface given back` })
+        .toEqual({ canvas: null, commands: 0 });
       await pageHidden(audience, false);
       await drawing(`${item.kind} shown again`, () => holdClock(app, at + item.durationMs * 0.3));
       await expect
@@ -1214,29 +1220,24 @@ test('a rework draws again when shown again mid-transition, and a real context l
       await holdClock(app, at + item.durationMs * 0.6);
       await drawing(`${item.kind} played on to 0.6`);
       await holdClock(app, at + item.durationMs);
-      await expect(audience.locator('[data-transition-rework]')).toHaveCount(0);
+      await expect(audience.locator('[data-transition-rework], canvas[data-transition-shader]')).toHaveCount(
+        0,
+      );
       await expectSettled(audience, logo, `${item.kind} shown again: end`);
       await holdClock(app, at + item.durationMs + 1500);
       await expectSettled(audience, logo, `${item.kind} shown again: hold`);
     }
 
-    // A real context loss on a GPU scene still marks this screen's GPU failed: the Fade, ending clear.
+    // A real context loss as the doors open: the Fade, ending clear.
+    await holdContexts(audience);
     const at = await begin(app, win, id, 'barn-doors-v', 1200, [audience]);
     await holdClock(app, at + 360);
-    await expect.poll(async () => (await rework()).canvas).toBe('');
-    expect(
-      await audience.evaluate(() => {
-        const canvas = document.querySelector<HTMLCanvasElement>(
-          '[data-layer="slide"] [data-transition-rework] canvas',
-        );
-        const lose = canvas?.getContext('webgl2')?.getExtension('WEBGL_lose_context');
-        lose?.loseContext();
-        return lose !== undefined && lose !== null;
-      }),
-    ).toBe(true);
+    await expect.poll(async () => (await drawn()).canvas).toBe('barn-doors-v');
+    expect(await loseContexts(audience)).toBeGreaterThan(0);
+    await holdClock(app, at + 380);
     await expect(root(audience), 'lost: the Fade').toHaveAttribute('data-transition', 'dissolve');
     await expect(root(audience)).toHaveAttribute('data-transition-requested', 'barn-doors-v');
-    await expect(audience.locator('[data-transition-rework]')).toHaveCount(0);
+    await expect(audience.locator('canvas[data-transition-shader]')).toHaveCount(0);
     await holdClock(app, at + FADE_MS);
     await expectSettled(audience, logo, 'barn-doors-v lost: end');
   } finally {

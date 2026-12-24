@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { BIG_MOMENTS_30 } from '../../../shared/big-moments30';
-import { HALL_MOVES } from '../../../shared/hall-moves';
+import { HALL_DEPTHS, HALL_MOVES } from '../../../shared/hall-moves';
 import { CHIP_MOVES, TRANSITION_KINDS, TRANSITION_NAMES } from '../../../shared/transition-registry';
 import { drawnSlideTransition, resolveTransitionKind } from '../render/catalogue-motion';
 import type * as DialogModule from '../ui/Dialog';
@@ -77,16 +77,16 @@ describe('the gallery of slide changes (alpha.31)', () => {
     for (const kind of ['crash-zoom', 'impact-cut', 'soft-flare'])
       expect(transitionNote31(kind), kind).toBe(transitionNote31('wipe'));
     // Where LIVE cannot draw what the hall plays, the note says so: those alone, and none says the hall plays a Fade.
-    const unseen = TRANSITION_KINDS.filter((kind) =>
-      transitionNote31(kind)?.includes('LIVE shows a Fade'),
+    const unseen = TRANSITION_KINDS.filter((kind) => transitionNote31(kind)?.includes('LIVE shows a Fade'));
+    expect([...unseen].sort()).toEqual(
+      [...CHIP_MOVES, ...[...HALL_MOVES, ...HALL_DEPTHS].map((item) => item.kind)].sort(),
     );
-    expect([...unseen].sort()).toEqual([...CHIP_MOVES, ...HALL_MOVES.map((item) => item.kind)].sort());
     for (const kind of unseen)
       expect(resolveTransitionKind(kind, { movement: 'calm', gpuAvailable: false }), kind).toBe('dissolve');
     // Every screen moves calmly, and nothing in the app changes that (main/looks/look-service.ts): it names no choice.
     const moves = TRANSITION_KINDS.filter((kind) => !['cut', 'dissolve'].includes(kind));
-    // The nine that always moved there, and the 56 that play since alpha.31.
-    expect(moves).toHaveLength(HALL_MOVES.length + BIG_MOMENTS_30.length + 1 + 9 + 56);
+    // The nine that always moved there, and the 54 that play since alpha.31.
+    expect(moves).toHaveLength(HALL_MOVES.length + HALL_DEPTHS.length + BIG_MOMENTS_30.length + 1 + 9 + 54);
     const policy = { movement: 'calm', prefersReducedMotion: false, sharedRefrain: true } as const;
     for (const kind of moves)
       expect(

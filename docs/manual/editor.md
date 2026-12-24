@@ -135,7 +135,7 @@ Simple Mode has **Translation status…** to read the saved checks. It cannot wr
 
 ![Slide changes: point at a picture to see it move](../screenshots/slide-changes.png)
 
-There are 79 changes to choose from, and the hall's screens play the one you choose. **Taking** sets how many seconds it takes; many, such as **Wipe**, **Push** and **Zoom**, are over in about a second in the hall, even if **Taking** says more. Pictures always fade, except in **Slide**, **Water, glass and light**, the Big moments and **Curved reveal**.
+There are 79 changes to choose from, and the hall's screens play the one you choose. **Taking** sets how many seconds it takes; many, such as **Wipe**, **Push** and **Zoom**, are over in about a second in the hall, even if **Taking** says more. Pictures always fade, except in **Slide**, **Water, glass and light**, the Big moments, **Curved reveal**, **Depth shutters** and **Nested frame passage**.
 
 On a slow computer, or one set to reduce motion, most are a plain **Fade** in the hall.
 

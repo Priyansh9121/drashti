@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { HALL_MOVES, type HallMove } from '../../src/shared/hall-moves';
+import { HALL_DEPTHS, HALL_MOVES, type HallMove } from '../../src/shared/hall-moves';
 import type { TransitionKind } from '../../src/shared/model';
 import { PROGRAM, streamWatched } from './hall-looks';
 import {
@@ -29,10 +29,11 @@ import { decodePng } from './png-decode';
 
 /*
  * "Water, glass and light" (25 Dec) in the built app, on a held clock: a real audience screen and the stream's page draw
- * each of the six on the graphics chip, with the slides' pictures; LIVE in the operator window shows its plain Fade and
- * makes no graphics canvas; at 600 ms the part a hall reads is the next slide's; and it ends exactly on that slide.
- * Slides with no ground of their own never darken what lies behind them. Next pressed again while one still runs, and
- * reduced motion, are the Fade. Drawn pictures and placeholder words only.
+ * each of the six on the graphics chip, with the slides' pictures, and so the doors and the passage under Depth; LIVE in
+ * the operator window shows its plain Fade and makes no graphics canvas; at 600 ms the part a hall reads is the next
+ * slide's; and it ends exactly on that slide, to its last pixel. Slides with no ground of their own never darken what
+ * lies behind them in the six (the doors' lacquer and the passage's glass are dark). Next pressed again while one still
+ * runs, and reduced motion, are the Fade. Drawn pictures and placeholder words only.
  *
  * HALL_MOVE=<kind> plays that one alone.
  */
@@ -42,22 +43,22 @@ test.use({ screenshot: 'off', trace: 'off', video: 'off' });
 /** When the next slide's words must be readable. */
 const READ_MS = 600;
 const asked = process.env['HALL_MOVE'];
-if (asked && !HALL_MOVES.some((item) => item.kind === asked)) throw new Error('Unknown slide change');
-const moves = HALL_MOVES.filter((item) => !asked || item.kind === asked);
+const moves = [...HALL_MOVES, ...HALL_DEPTHS].filter((item) => !asked || item.kind === asked);
+if (moves.length === 0) throw new Error('Unknown slide change');
 
 const slideOf = (page: Page) => page.locator('[data-layer="slide"]').first();
 const drawing = (page: Page, kind: HallMove) => page.locator(`canvas[data-transition-shader="${kind}"]`);
 
 /**
  * How far a screen is from another picture of it, 0 to 255, over the middle a hall reads (an eighth left out all
- * round): on average, and in its worst hundredth.
+ * round, or `edge` of it): on average, in its worst hundredth, and at its worst pixel.
  */
-function apart(one: Buffer, other: Buffer): { mean: number; worst: number } {
+function apart(one: Buffer, other: Buffer, edge = 1 / 8): { mean: number; worst: number; most: number } {
   const a = decodePng(one),
     b = decodePng(other);
   expect([a.width, a.height]).toEqual([b.width, b.height]);
   const far: number[] = [];
-  const [x0, y0] = [Math.round(a.width / 8), Math.round(a.height / 8)];
+  const [x0, y0] = [Math.round(a.width * edge), Math.round(a.height * edge)];
   for (let y = y0; y < a.height - y0; y++)
     for (let x = x0; x < a.width - x0; x++) {
       const at = (y * a.width + x) * 4;
@@ -67,6 +68,7 @@ function apart(one: Buffer, other: Buffer): { mean: number; worst: number } {
   return {
     mean: far.reduce((sum, value) => sum + value, 0) / far.length,
     worst: far[Math.floor(far.length * 0.99)] ?? 255,
+    most: far.at(-1) ?? 255,
   };
 }
 
@@ -198,8 +200,9 @@ for (const move of moves)
         const end = apart(
           await page.screenshot({ animations: 'disabled' }),
           settled.get(name) ?? Buffer.alloc(0),
+          0,
         );
-        expect(end.worst, `${name}: it ends on the slide itself`).toBeLessThanOrEqual(1);
+        expect(end.most, `${name}: it ends on the slide itself, to its last pixel`).toBeLessThanOrEqual(1);
       }
     } finally {
       await app.close();
@@ -227,7 +230,7 @@ test('slides with no ground of their own: nothing is drawn darker than what lies
         }),
       ),
     ).toMatchObject({ ok: true });
-    for (const move of moves) {
+    for (const move of HALL_MOVES.filter((item) => moves.some(({ kind }) => kind === item.kind))) {
       await still(all, 2);
       const at = await press(all, 3, move.kind, move.durationMs);
       for (const ms of [240, 330, 420, 510]) {

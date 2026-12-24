@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import type { ComponentProps, SyntheticEvent } from 'react';
 import { BIG_MOMENTS_30, isBigMoment30 } from '../../../shared/big-moments30';
-import { drawsWholeSlides, HALL_MOVES, HALL_MOVES_NAME, isHallMove } from '../../../shared/hall-moves';
+import { HALL_MOVES, HALL_MOVES_NAME, isHallMove } from '../../../shared/hall-moves';
 import { TRANSITION_KINDS, TRANSITION_NAMES } from '../../../shared/model';
 import { CHIP_MOVES, WORD_MOVES31 } from '../../../shared/transition-registry';
 import { chunk31 } from './chunk31';
@@ -20,7 +20,7 @@ export function TransitionOptions30({ repeat = false }: { repeat?: boolean }) {
   return (
     <>
       {kinds
-        .filter((kind) => !drawsWholeSlides(kind))
+        .filter((kind) => !GROUPS.some(({ moves }) => moves.some((item) => item.kind === kind)))
         .map((kind) => (
           <option key={kind} value={kind}>
             {TRANSITION_NAMES[kind]}

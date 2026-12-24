@@ -57,14 +57,13 @@ function hall(
 }
 
 describe('a change the volunteer chose', () => {
-  it('counts the 56 that were only ever a Fade: every one plays, nine of them drawn by the graphics chip', () => {
-    expect(WORD_MOVES31).toHaveLength(56);
-    expect(new Set(WORD_MOVES31).size).toBe(56);
+  it('counts the 54 that move the words and were only ever a Fade: every one plays, seven drawn by the graphics chip', () => {
+    expect(WORD_MOVES31).toHaveLength(54);
+    expect(new Set(WORD_MOVES31).size).toBe(54);
     expect(WORD_MOVES31).toEqual(
       expect.arrayContaining(['crash-zoom', 'impact-cut', 'soft-flare', ...CHIP_MOVES]),
     );
     expect([...CHIP_MOVES].sort()).toEqual([
-      'barn-doors-v',
       'gl-curtain',
       'gl-noise',
       'gl-page',
@@ -72,7 +71,6 @@ describe('a change the volunteer chose', () => {
       'gl-pixel',
       'gl-ripple',
       'gl-swirl',
-      'zoom-through',
     ]);
   });
 
@@ -109,7 +107,7 @@ describe('a change the volunteer chose', () => {
       }
   });
 
-  it('is the same change, for as long, in LIVE, which draws no 3D or WebGL: there the nine that need them are a Fade', () => {
+  it('is the same change, for as long, in LIVE, which draws no 3D or WebGL: there the seven that need them are a Fade', () => {
     for (const kind of WORD_MOVES31)
       for (const kirtan of [false, true])
         expect(hall(kind, { gpuAvailable: false }, { kirtan }), kind).toEqual(

@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { HALL_MOVES, HALL_MOVES_NAME, HALL_MOVES_WAIT } from '../../../shared/hall-moves';
+import {
+  drawsWholeSlides,
+  HALL_DEPTHS,
+  HALL_MOVES,
+  HALL_MOVES_NAME,
+  HALL_MOVES_WAIT,
+} from '../../../shared/hall-moves';
 import {
   PHASE2_PACES,
   PHASE2_TRANSITIONS,
@@ -12,16 +18,17 @@ import { hallClock, transitionPhase2Frame } from './transitions-phase2';
 import { WHIRLWIND_PIXELS31 } from './whirlwind31';
 
 /*
- * "Water, glass and light" (alpha.31, the owner's list of motion of 25 Dec): six changes of the whole slide. What they
- * look like is measured on the built app (tests/e2e/hall-moves.spec.ts); here their rules, their clock and what they
- * ask of a graphics chip.
+ * "Water, glass and light" (alpha.31, the owner's list of motion of 25 Dec): six changes of the whole slide, and the
+ * two under Depth that are drawn in the same way. What they look like is measured on the built app
+ * (tests/e2e/hall-moves.spec.ts); here their rules, their clock and what they ask of a graphics chip.
  */
-const KINDS = HALL_MOVES.map((item) => item.kind);
+const SIX = HALL_MOVES.map((item) => item.kind);
+const KINDS = [...HALL_MOVES, ...HALL_DEPTHS].map((item) => item.kind);
 const size = { width: 1920, height: 1080 };
 
-describe('the six changes', () => {
+describe('the changes', () => {
   it('come after every change there was, calm, each about a second long as it is made', () => {
-    expect(PHASE2_TRANSITIONS.slice(-6).map((item) => item.kind)).toEqual(KINDS);
+    expect(PHASE2_TRANSITIONS.slice(-6).map((item) => item.kind)).toEqual(SIX);
     expect(HALL_MOVES.map((item) => item.name)).toEqual([
       'Liquid',
       'Fluted glass',
@@ -39,6 +46,16 @@ describe('the six changes', () => {
         expect(phase2TransitionPace(item.kind, pace)).toBeLessThanOrEqual(1500);
       }
     }
+  });
+
+  it('keep the doors and the passage under Depth, with the names, places and lengths they had', () => {
+    expect(HALL_DEPTHS).toMatchObject([
+      { kind: 'barn-doors-v', name: 'Depth shutters', family: 'Depth', tier: 'max', durationMs: 1200 },
+      { kind: 'zoom-through', name: 'Nested frame passage', family: 'Depth', tier: 'max', durationMs: 1200 },
+    ]);
+    const places = PHASE2_TRANSITIONS.map((item) => item.kind as string);
+    expect(HALL_DEPTHS.map((item) => places.indexOf(item.kind))).toEqual([14, 24]);
+    expect(KINDS.every((kind) => drawsWholeSlides(kind))).toBe(true);
   });
 
   it('play in the hall as chosen, and are the Fade in LIVE, with reduced motion and where one could not be drawn', () => {
@@ -246,7 +263,7 @@ describe('the drawing', () => {
       { outgoing, incoming } = slides();
     const scene = createHallMoveScene(x.doc);
     for (const kind of KINDS) expect(scene.draw(kind, 0.6, outgoing, incoming, 352, 198)).toBe(x.made[0]);
-    expect(x.calls['linkProgram']).toBe(6);
+    expect(x.calls['linkProgram']).toBe(KINDS.length);
     expect(x.calls['texImage2D']).toBe(3);
     scene.draw('lens', 0.6, outgoing, incoming, 704, 396);
     expect(x.calls['texImage2D']).toBe(5);

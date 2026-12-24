@@ -48,7 +48,7 @@ import {
 } from './perf-pointed';
 import { PROGRAM_FPS } from './stream/program-window';
 import { sw } from './switches';
-import { isHallMove } from '../shared/hall-moves';
+import { HALL_MOVES } from '../shared/hall-moves';
 import { PHASE2_TRANSITIONS, isPhase2Transition } from '../shared/phase2-transition-registry';
 import { CATALOGUE_TRANSITIONS, isAddedTransition } from '../shared/transition-registry';
 
@@ -2007,7 +2007,7 @@ export function refrainSlides29(picture: string, ms: number): NewSlide[] {
 /** Every added transition that moves only in Pro or Max, in the catalogue's order (the Fade is the animations'). */
 export function transitionRows29(more = false): Transition29Row[] {
   return CATALOGUE_TRANSITIONS.flatMap((t): Transition29Row[] => {
-    if (!isAddedTransition(t.kind) || isHallMove(t.kind) !== more) return [];
+    if (!isAddedTransition(t.kind) || HALL_MOVES.some((move) => move.kind === t.kind) !== more) return [];
     const tier = PHASE2_TRANSITIONS.find((p) => p.kind === t.kind)?.tier ?? 'pro';
     if (tier === 'standard') return [];
     return [

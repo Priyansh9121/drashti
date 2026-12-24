@@ -105,13 +105,15 @@ void main() {
   float thread = abs(rough(vAt * 9. + curl * 7. + fine * 5.) - .5) * 2.;
   come += .055 * thread;
   float d = uMove.x - come;
-  float ink = smoothstep(-.05, .16, d) * .82 + .10 * smoothstep(-.20, .0, d);
+  // Ink runs in threads, and stands thickest where it is still spreading.
+  float vein = 1. - smoothstep(.02, .38, abs(rough(at * 5.5 + fine * 3. + 13.) - .5) * 2.);
+  float ink = smoothstep(-.05, .16, d + .07 * (vein - .4)) * .86 + .12 * vein * smoothstep(-.24, .0, d);
   float clear = smoothstep(.06, .36, d);
   vec2 drift = (curl * .10 + fine * .07) * uMove.z * (1. - clear);
   vec4 b = next(vAt + drift, (1. - clear) * 4.2);
   vec4 dye = next(vAt + drift * 2., 6.);
   float deep = dot(dye.rgb, SEEN);
-  dye.rgb *= mix(.68, .92, deep);
+  dye.rgb *= mix(.71, .92, deep) * (1. - .18 * vein * (1. - .55 * deep) * (1. - clear));
   vec4 a = old(vAt - drift * .6, 0.);
   // Where a slide has no ground, its words thin away there instead of standing black in the ink (a key and a fill).
   vec4 dyed = vec4(min(a.rgb * dye.a, dye.rgb * a.a + .12 * a.rgb * dye.a), a.a * dye.a)
@@ -201,5 +203,100 @@ void main() {
   float crest = exp(-pow((d - .13) / .10, 2.)) * (.55 + .6 * rays) * uMove.z;
   shone += (both.a - shone) * vec3(1., .90, .68) * crest * .30;
   color = vec4(clamp(shone, vec3(0.), vec3(both.a)), both.a);
+}`,
+
+  /** The old slide is varnished into a tall pair of lacquered doors, which swing towards the hall and right out of it. */
+  'barn-doors-v': `${HEAD}
+const float EYE = 1.6;
+float box(vec2 at, vec2 size, float r) { vec2 q = abs(at) - size + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+float line(float d, float w, float px) { return 1. - smoothstep(w, w + px * 1.4, abs(d)); }
+void main() {
+  float wide = uView.x * .5, right = step(wide, vAt.x);
+  // Both leaves are the left one, which hangs at 0 and is as wide as half the slide.
+  vec2 at = vec2(mix(vAt.x, uView.x - vAt.x, right), vAt.y);
+  float swing = clamp((uMove.x - .10) / .71, 0., 1.), turn = atan(EYE, wide) * .995 * swing;
+  float si = sin(turn), co = cos(turn), below = (at.x - wide) * si + EYE * co;
+  // Where the eye's line meets the leaf's face, and its back a finger behind.
+  float s = (EYE * co - wide * si) / below, back = s + .034 / below;
+  float u = (wide + s * (at.x - wide)) * co - EYE * (s - 1.) * si, v = .5 + s * (vAt.y - .5);
+  float behind = (wide + back * (at.x - wide)) * co - EYE * (back - 1.) * si;
+  float there = step(.0005, s) * step(behind, wide) * step(swing, .9999);
+  float px = uView.y * s, slant = px / max(.12, co);
+  float edge = wide - wide * (1. - co) * EYE / (EYE - wide * si), open = at.x - edge;
+
+  // The next slide, lit warmly through the gap as it opens, a step further off until they are open.
+  vec2 mid = vec2(wide, .5);
+  vec4 b = next(mid + (vAt - mid) / mix(.93, 1., smoothstep(0., 1., swing)), 0.);
+  float first = exp(-swing * 3.4) * (1. - smoothstep(.75, 1., swing));
+  b.rgb += (vec3(1., .86, .60) * b.a - b.rgb * vec3(1., .86, .60)) * .62 * first;
+  b = lit(b, -.50 * exp(-max(open, 0.) * 10.) * (1. - smoothstep(.72, 1., swing)));
+
+  if (there < .5) { color = b; return; }
+  vec4 a = old(vec2(mix(u, uView.x - u, right), v), 0.), seen = old(vec2(mix(u, uView.x - u, right), v), 5.5);
+  float varnish = smoothstep(.18, .46, uMove.y);
+  // Two panels in each leaf, one tall and one low, with a double line of gold and a step cut round them.
+  vec2 leaf = vec2(u, v), size = vec2(wide * .5 - .085, .27);
+  vec2 upper = leaf - vec2(wide * .5, .365), lower = leaf - vec2(wide * .5, .815);
+  float d = min(box(upper, size, .018), box(lower, vec2(size.x, .105), .018));
+  float up = min(box(upper + vec2(0., .003), size, .018), box(lower + vec2(0., .003), vec2(size.x, .105), .018)) - d;
+  float rail = box(leaf - vec2(wide * .5, .5), vec2(wide * .5 - .030, .470), .012);
+  float pull = box(leaf - vec2(wide - .052, .56), vec2(.0055, .085), .0055);
+  float drawn = smoothstep(0., .22, (uMove.y - .16) * 3.6 - v * .75);
+  float gold = max(max(line(d, .0040, slant), .8 * line(d + .026, .0012, slant)), max(.9 * line(rail, .0022, slant), 1. - smoothstep(0., slant * 1.4, pull)));
+  float step_ = smoothstep(-.026, -.018, d) * (1. - smoothstep(-.008, 0., d));
+  // Polish: one long soft light that slides over the leaf as it turns, and the light of the gap along its free edge.
+  float gloss = exp(-pow((u / wide + v * .42 - .30 - swing * 1.5) * 2.4, 2.)), near = exp(-max(wide - u, 0.) * 9.) * smoothstep(0., .10, swing);
+  vec3 beyond = next(mid, 8.).rgb;
+  vec3 coat = vec3(.088, .023, .023) * (.62 + .60 * (1. - v)) * (1. - .42 * step(d, -.026)) + vec3(.24, .09, .065) * step_ * clamp(up * 300., -.35, .8);
+  coat += seen.rgb * .07 + vec3(.30, .19, .16) * pow(gloss, 5.) * .55 + (vec3(1., .70, .38) * .30 + beyond * .16) * near;
+  vec3 leafed = mix(vec3(.50, .31, .11), vec3(1., .87, .56), clamp(.30 + .75 * gloss + .9 * near + .25 * (.5 - v), 0., 1.));
+  // The gold stands up from the wood: lit from above, and the handle round.
+  leafed *= 1. + .34 * clamp(d / .0040, -1., 1.) * clamp(up * -340., -1., 1.) * step(abs(d), .010);
+  leafed *= mix(1., 1.22 - .62 * pow(abs(u - wide + .0535) / .0055, 2.), step(pull, 0.));
+  vec3 face = mix(coat, leafed, gold * drawn) * (1. - .30 * si);
+  a.rgb = mix(a.rgb, face * a.a, varnish);
+  // The seam between the leaves, before it opens.
+  a = lit(a, -.75 * exp(-abs(wide - u) * 260.) * varnish);
+  float rimmed = clamp((u - wide) / max(1e-4, u - behind), 0., 1.);
+  vec4 rim = vec4(mix(vec3(.98, .80, .46), vec3(.34, .17, .07), smoothstep(.0, .55, rimmed)) * (.75 + .4 * (1. - v)), 1.) * old(vec2(wide, v), 5.).a;
+  float px2 = uView.y * 1.2 / max(.25, abs(co * s) + .2);
+  vec4 door = mix(a, rim, smoothstep(wide - px2, wide, u) * smoothstep(0., .02, swing));
+  color = mix(door, b, smoothstep(wide - px2, wide, behind));
+}`,
+
+  /** Through the old slide into a passage of dark glass: thin gold frames fly past, and the next slide is its end. */
+  'zoom-through': `${HEAD}
+float frame(vec2 at, float s, float round_) { float r = .040 * s * round_ + 1e-4; vec2 q = abs(at) - vec2(uView.x, 1.) * .5 * s + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+void main() {
+  const float GAP = .42;
+  vec2 mid = vec2(uView.x, 1.) * .5, at = vAt - mid;
+  float go = clamp(uMove.x, 0., 1.), off = 3.1 * pow(1. - go, 1.7), px = uView.y;
+  float born = smoothstep(.20, .46, uMove.y), rest = 1. - smoothstep(.66, 1., uMove.y);
+  float outer = 1. / max(.06, 1. + off - 4. * GAP), inner = 1. / (1. + off), pass = outer * (4.1 - 4. * GAP);
+  vec4 a = lit(old(mid + at / pass, clamp(pass - 1., 0., 2.5)), -.45 * born * smoothstep(1., 1.7, pass));
+  // The glass between the frames: dark, the old slide and the next one faint in it, deeper the further in.
+  float m = max(abs(at.x) / mid.x, abs(at.y) / mid.y), deep = clamp((1. / max(m, .05) - 1. - off + 4. * GAP) / (4. * GAP), 0., 1.);
+  float wall = abs(at.x) / mid.x > abs(at.y) / mid.y ? 1. : .72;
+  vec3 glass = vec3(.016, .020, .034) + old(mid + at / (m * 1.25 + .1), 4.5).rgb * .13 * (1. - deep) + next(mid + at * .8 / max(m, .1), 5.).rgb * .26 * deep * deep;
+  float sheen = pow(.5 + .5 * sin((1. / max(m, .05)) * 5.2 - uMove.y * 7.), 8.);
+  glass = glass * wall + vec3(.10, .085, .060) * sheen * wall * (1. - deep * .6);
+  float ground = max(a.a, next(vAt, 0.).a);
+  a = mix(a, vec4(glass, 1.) * ground, (1. - smoothstep(-px, px, frame(at, outer, 1.))) * born);
+  a = mix(a, next(mid + at / inner, max(0., log2(1. / inner))), (1. - smoothstep(-px, px, frame(at, inner, rest))) * born);
+  // Two lights run round each frame, one way and the other in turn.
+  for (float k = 0.; k < 5.; k++) {
+    float away = 1. + off - GAP * k;
+    if (away < .45) break;
+    float s = 1. / away, d = frame(at, s, k < 4. ? 1. : rest), w = max(px * .55, .0030 * s);
+    float turned = atan(at.y / (mid.y * s), at.x / (mid.x * s)) / 3.14159265;
+    float way = mod(k, 2.) * 2. - 1., tail = fract(turned * way - uMove.y * 1.15 - k * .31);
+    float run = pow(tail, 7.) * smoothstep(1., .93, tail) * 1.5;
+    float edge = 1. - smoothstep(w, w + px * 1.4, abs(d)), fine = .55 * (1. - smoothstep(w * .3, w * .3 + px * 1.4, abs(d + .019 * s)));
+    float seen = born * rest * (.45 + .55 * smoothstep(.22, .7, s));
+    vec3 gold = mix(vec3(.60, .39, .15), vec3(1., .91, .66), clamp(.18 + run, 0., 1.));
+    a.rgb = mix(a.rgb, gold * ground, max(edge, fine) * seen);
+    a.rgb += (gold * ground - a.rgb * gold) * (exp(-abs(d) / (.012 * s)) * .62 + exp(-abs(d) / (.050 * s)) * .22) * run * seen;
+  }
+  color = a;
 }`,
 };
