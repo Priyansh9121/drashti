@@ -14,8 +14,8 @@
 [data-arrangement-bottom='true'] > [data-bar-room='clear-all'] {
   /* Under the first column, but it gives way before the bar would scroll sideways (BASICS point 4: J's 384 px first
      column left the bar 1038 px of content in 1024 at 1024 × 645). */
-  /* The first column less the bar's two paddings (4 px + 12 px), so the room stands under the Wallpaper row by them
-     (ui29-bottom.ts). */
+  /* The first column less the bar's two paddings (4 px + 12 px), so the room stands under the Wallpaper row by
+     them. */
   flex: 0 1 calc(var(--arrangement-first-column) - var(--room-clear-insets, 16px));
   min-width: 0;
 }

@@ -27,7 +27,6 @@ import {
   LT_MAXC_MATERIAL_29,
   LT_MAXC_SEGMENTS_MAX_29,
   clamp01,
-  lerp,
   ltCalmFade29,
   ltDepthK29,
   ltFromPanel29,
@@ -40,6 +39,7 @@ import {
   ltPoints29,
   type LtPoint29,
 } from './maxc-shared';
+import { lerp } from '../lerp';
 
 export const GOLD_THREAD_ID_29 = 'gold-thread';
 export const GOLD_THREAD_SHA256_29 = '18490e5ec47231e854a3619d2fdb9c79e4809a2dc5421d285293dcd548948c58';

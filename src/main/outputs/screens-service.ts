@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { matchDisplays } from '../../shared/display-match';
+import { alike, matchDisplays } from '../../shared/display-match';
 import type { GroupLook } from '../../shared/looks';
 import { DEFAULT_GROUP_LOOK } from '../../shared/looks';
 import type { Lang } from '../../shared/model';
@@ -172,7 +172,7 @@ export class ScreensService {
     const onDisplay = new Map<number, ScreenConfig>();
     const place = (screens: (ScreenConfig & { displayKey: DisplayKey })[], among: readonly DisplayInfo[]) => {
       const matched = matchDisplays(
-        screens.map((sc) => ({ screenId: sc.id, key: sc.displayKey })),
+        screens.map((sc) => this.outputs.candidate(sc)),
         among,
       );
       for (const sc of screens) {
@@ -195,6 +195,19 @@ export class ScreensService {
         role: sc ? (roles.get(sc.groupId) ?? null) : null,
       };
     });
+  }
+
+  /**
+   * The displays known to be others than the one with this key (output-manager.ts): those set Not used, those of the
+   * screens turned off, and the controls', unless it has that one's name (an output can be given it).
+   */
+  others({ label }: DisplayKey): { id: number; label: string }[] {
+    const controls = this.listDisplays().find((d) => d.id === this.operatorDisplayId());
+    return [
+      ...this.notUsed.keys(),
+      ...this.repo.screens().flatMap((sc) => (sc.displayKey && !sc.enabled ? [sc.displayKey] : [])),
+      ...(controls && controls.label !== label ? [controls] : []),
+    ];
   }
 
   /** The first group with this role, made ("Audience", "Stage", every language in every Look) when there is none. */
@@ -264,8 +277,26 @@ export class ScreensService {
     const consent = this.needsCoverConsent(display.id, rawOptions);
     if (consent) return consent;
     const groupId = this.groupForJob(job.data);
+    // Like the display of a screen with this job that is not connected now: set up as that one is, which keeps its own,
+    // as it may be the second of the same model, and the hall's cable back a minute later.
+    const away = this.outputs.status().filter((st) => st.state === 'missing-display');
+    const own = this.repo
+      .screens()
+      .find(
+        (sc) =>
+          this.repo.groupRole(sc.groupId) === job.data &&
+          away.some((st) => st.screenId === sc.id) &&
+          sc.displayKey !== null &&
+          alike(sc.displayKey, display),
+      );
     if (screen) this.repo.moveScreen(screen.id, groupId);
-    else this.repo.addScreen(groupId, this.nameFor(display), display.key);
+    else {
+      const id = this.repo.addScreen(own?.groupId ?? groupId, this.nameFor(display), display.key);
+      if (own) {
+        const { canvasWidth, canvasHeight, scaling, geometry = null } = own;
+        this.repo.updateScreen(id, { canvasWidth, canvasHeight, scaling, geometry });
+      }
+    }
     this.notUsed.forget(display);
     this.looks.groupsChanged();
     return this.done();
@@ -474,12 +505,15 @@ export class ScreensService {
     if (!node) return this.fail('That node is no longer paired.');
     const display = node.displays.find((d) => d.id === displayId.data);
     if (!display) return this.fail('That display is not connected to the node any more.');
+    // Not a screen the node finds no display for: it knows this one to be another, moved up to that one's place.
+    const missing = this.nodes.screenStatus().filter((st) => st.state === 'missing-display');
     const user = this.repo
       .nodeScreens(node.id)
       .find(
-        (sc) =>
-          sc.displayKey &&
-          matchDisplays([{ screenId: sc.id, key: sc.displayKey }], [display]).get(sc.id) === display.id,
+        ({ id, displayKey: key }) =>
+          key &&
+          (key.id === display.id || !missing.some((st) => st.screenId === id)) &&
+          matchDisplays([{ screenId: id, key }], [display]).get(id) === display.id,
       );
     if (user) return this.fail(`That display is already used by "${user.name}".`);
     const count = this.repo.allScreens().length;
@@ -520,7 +554,7 @@ export class ScreensService {
     if (clean.enabled === true && !current.enabled && current.displayKey && current.nodeId === null) {
       // Turning a screen back on: where would its output open?
       const displayId = matchDisplays(
-        [{ screenId: current.id, key: current.displayKey }],
+        [this.outputs.candidate({ id: current.id, displayKey: current.displayKey })],
         this.listDisplays(),
       ).get(current.id);
       const consent = this.needsCoverConsent(displayId, rawOptions);
@@ -576,7 +610,9 @@ export class ScreensService {
       }
     const screens = this.repo.screens();
     const onDisplay = matchDisplays(
-      screens.flatMap((sc) => (sc.displayKey ? [{ screenId: sc.id, key: sc.displayKey }] : [])),
+      screens.flatMap(({ id, displayKey }) =>
+        displayKey ? [this.outputs.candidate({ id, displayKey })] : [],
+      ),
       displays,
     );
     const screensOn = (displayId: number) => screens.filter((sc) => onDisplay.get(sc.id) === displayId);
@@ -730,7 +766,9 @@ export class ScreensService {
         (sc): sc is ScreenConfig & { displayKey: DisplayKey } => sc.enabled && sc.displayKey !== null,
       );
       const matched = matchDisplays(
-        on.map((sc) => ({ screenId: sc.id, key: sc.displayKey })),
+        on.map((sc) =>
+          where === 'here' ? this.outputs.candidate(sc) : { screenId: sc.id, key: sc.displayKey },
+        ),
         displays,
       );
       for (const sc of on) {

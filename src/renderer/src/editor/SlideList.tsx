@@ -61,6 +61,8 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
   const [carrying, setCarrying] = useState<readonly string[]>([]);
   const [dropAt, setDropAt] = useState<Place | null>(null);
   const [menu, setMenu] = useState<MenuPlace | null>(null);
+  // A slide deleted or moved from the list itself: the keyboard goes on from the slide shown then, not out of the list.
+  const keepsKeyboard = useRef(false);
   const [hands] = useState<Hands>(() => ({
     nearing: nearing31('[data-slides-in-view]', DRAWN_AHEAD_PX),
     drag: (id: string) => {
@@ -69,6 +71,7 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
       carried.current = chosenSlides.includes(id) ? chosenSlides : [id];
       setCarrying(carried.current);
     },
+    carries: () => carried.current.length > 0,
     over: (place: Place) => {
       if (carried.current.length === 0) return false;
       setDropAt((was) => (was?.groupId === place.groupId && was.index === place.index ? was : place));
@@ -89,14 +92,12 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
       if (!useEditor.getState().chosenSlides.includes(id)) chooseSlide(id, 'only');
       setMenu(at);
     },
+    here: (act: () => void) => {
+      const was = useEditor.getState().doc;
+      act();
+      keepsKeyboard.current = useEditor.getState().doc !== was;
+    },
   }));
-  // A slide deleted or moved from the list itself: the keyboard goes on from the slide shown then, not out of the list.
-  const keepsKeyboard = useRef(false);
-  const here = (act: () => void) => {
-    const was = useEditor.getState().doc;
-    act();
-    keepsKeyboard.current = useEditor.getState().doc !== was;
-  };
   useLayoutEffect(() => {
     if (keepsKeyboard.current && current) keyboardTo(current);
     keepsKeyboard.current = false;
@@ -128,12 +129,12 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
     const act = () => {
       if (isMenuKey(e)) hands.menu(thumb.dataset['slideId'] ?? '', menuBelow(thumb));
       else if (isSelectAll(e, platform)) setChosenSlides(all.map((s) => s.id));
-      else if (step && e.altKey) here(() => moveChosenSlides(step));
+      else if (step && e.altKey) hands.here(() => moveChosenSlides(step));
       else if (step && !mod) {
         const next = all[(numbers.get(thumb.dataset['slideId'] ?? '') ?? 0) + step];
         if (next) chooseSlide(next.id, e.shiftKey ? 'through' : choosing ? 'show' : 'only');
         if (next) keyboardTo(next.id);
-      } else if (e.key === 'Delete' || e.key === 'Backspace') here(deleteChosenSlides);
+      } else if (e.key === 'Delete' || e.key === 'Backspace') hands.here(deleteChosenSlides);
       else if (mod && e.key.toLowerCase() === 'd') copyChosenSlides();
       else return false;
       return true;
@@ -251,7 +252,7 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
             data-group={g.name}
             {...dragsOver((e) => {
               // Over the group but no slide: at its end.
-              if (carried.current.length === 0) return;
+              if (!hands.carries()) return;
               e.preventDefault();
               if (e.target === e.currentTarget) hands.over({ groupId: g.id, index: g.slides.length });
             })}
@@ -260,7 +261,7 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
               drop();
             }}
           >
-            {(g.name || g.color || doc.groups.length > 1) && (
+            {(g.name || (g.color ?? '') || doc.groups.length > 1) && (
               <h3 className="mb-1 flex items-center gap-2 text-xs font-bold text-fg">
                 <span
                   aria-hidden="true"
@@ -351,7 +352,7 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
             },
             ...actions
               .filter((a) => a.danger)
-              .map((a) => ({ ...a, separatorBefore: true, onSelect: () => here(a.onSelect) })),
+              .map((a) => ({ ...a, separatorBefore: true, onSelect: () => hands.here(a.onSelect) })),
           ]}
           onClose={() => {
             setMenu(null);
@@ -365,10 +366,12 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
 interface Hands {
   nearing: Nearing31;
   drag: (id: string) => void;
+  carries: () => boolean;
   over: (place: Place) => boolean;
   end: () => void;
   press: (e: MouseEvent, id: string) => void;
   menu: (id: string, at: MenuPlace) => void;
+  here: (act: () => void) => void;
 }
 
 /** One slide in the list, drawn again only when something about it is another; its picture only near the list in view. */

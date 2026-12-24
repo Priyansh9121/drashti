@@ -349,6 +349,7 @@ import { TrimmedVideos } from './db/trimmed';
 import { PlaylistTrims } from './convert/playlist-trims';
 import { conversionsLookAt, SaveWake } from './convert/save-wake';
 import { TRIM_RECORDS_FILE, TrimRecords } from './convert/trim-records';
+import { PIECES_FOLDER } from './convert/pieced-video';
 import { audioTrimEstimatedBytes, queueTrimCopy, readTrimInfo } from './convert/trim-copy';
 import { exportMediaFile } from './convert/export-file';
 import { frameAtOrBefore } from './convert/frame-at';
@@ -1185,8 +1186,6 @@ const appearance = createConsoleAppearanceService({
   // Whether Chromium draws with a graphics chip, once its GPU process has said (Session 60: a live look waits for it).
   chip: () => (warmUps.hasSaid ? (warmUps.drawsWithoutChip() ? 'no' : 'yes') : 'unknown'),
   startIn: sw('DRASHTI_TEST_APPEARANCE'),
-  // The fit specs once per Layout (alpha.28 UI pass, tests/e2e/layouts.ts): tests only, never packaged (switches.ts).
-  layoutIn: sw('DRASHTI_E2E_LAYOUT'),
   // A new install starts in Lively and keeps it (alpha.24, appearance-file.ts); never a self-test (the Performance
   // check measures what it always has), and the e2e tests start as every start did before unless a spec asks
   // (DRASHTI_TEST_MOTION_AT_START=calm, tests/e2e/helpers.ts).
@@ -1603,10 +1602,12 @@ function cannotOpenLibrary(error: unknown, before = ''): void {
   );
 }
 
-/** Carry out a restore asked for before the restart, if there is one (ids and counts only in the log). */
 /** The small window that says what is done to the library before Drashti opens (library/in-order.ts). */
 let openingWindow: BrowserWindow | null = null;
-/** What came of it `beforehand`, in a process of its own (library/in-order.ts); without that, done here. */
+/**
+ * Carry out a restore asked for before the restart, if there is one (ids and counts only in the log). `beforehand`: what
+ * came of it in a process of its own (library/in-order.ts); without that, it is done here.
+ */
 function pendingRestore(beforehand?: () => RestoreOutcome): RestoreOutcome {
   try {
     const outcome =
@@ -3895,12 +3896,13 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       });
     };
   let eventsScreensWas: ScreenState[] | null = [];
-  const manager = new OutputManager({
+  const manager: OutputManager = new OutputManager({
     listDisplays,
     screens: () => screenRepo.screens(),
     saveDisplayKey: (id, key) => {
       screenRepo.setDisplayKey(id, key);
     },
+    others: (key) => screens.others(key),
     openWindow: (config, display) => {
       log.info(
         `Opening output "${config.name}" on ${display.label || display.id} (${display.pixelWidth}x${display.pixelHeight} @ ${display.refreshHz} Hz)`,
@@ -5129,7 +5131,6 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       });
       return picked.canceled || !picked.filePath ? null : picked.filePath;
     },
-    changed: (count) => sendToOperator(IPC.captionClean.changed, count),
     // The admin's list changed: a video's captions on the screens are drawn again with it.
     listChanged: () => engine.refreshVideoCaptions(),
     log,
@@ -6612,6 +6613,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
             conversions.saveCopy(source, dest, info, { ...copy, beforePublish }),
         },
         input,
+        join(mediaDir, PIECES_FOLDER),
       ),
     cancel: (id) => conversions.cancelFile(id),
     pendingChanged: (ids) => sendToOperator(IPC.media.preparingTrimsChanged, ids),

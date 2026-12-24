@@ -3,7 +3,7 @@ import { constants, setPriority } from 'node:os';
 import { RateGate } from '../rate-gate';
 import { diskFreeBytes } from '../disk-free';
 import { indexesAnew } from '../db/background-rebuild';
-import { applyPendingRestore } from '../library/backup';
+import { restoreInTurn } from '../library/backup';
 import { mendLibrary, readPages } from '../library/pages';
 import { driveFull, errorCode, isFull } from '../plain-errors';
 import { BackupStopped, pooledBackup } from './pooled';
@@ -57,7 +57,8 @@ port.on('message', (event: { data: ToBackupWorker }) => {
     once(() => ({ type: 'read', pages: readPages(message.file, { readonly: message.readonly }) }));
   } else if (message.type === 'mend') {
     once(() => {
-      const db = new Database(message.file, { fileMustExist: true });
+      // An earlier start's own, still going on after Drashti alone died, ends first: then there is nothing left to do.
+      const db = new Database(message.file, { fileMustExist: true, timeout: 120_000 });
       try {
         indexesAnew(db, mendLibrary);
       } finally {
@@ -69,7 +70,7 @@ port.on('message', (event: { data: ToBackupWorker }) => {
     const { userData, schema, app } = message;
     once(() => ({
       type: 'restore-done',
-      outcome: applyPendingRestore(userData, { schema, app, now: new Date() }),
+      outcome: restoreInTurn(userData, { schema, app, now: new Date() }),
     }));
   } else {
     void run(message);

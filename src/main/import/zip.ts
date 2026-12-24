@@ -6,6 +6,7 @@ import { pipeline } from 'node:stream/promises';
 import { createInflateRaw, inflateRawSync } from 'node:zlib';
 import { formatBytes } from '../../shared/format';
 import { safeName } from '../links/names';
+import { readAt } from './read-bytes';
 
 /*
  * Reading ZIP archives: presentation bundles and playlist exports are ZIP
@@ -49,12 +50,6 @@ const MAX32 = 0xffffffff;
 export const MAX_ZIP_ENTRIES = 100_000;
 /** A central directory entry is at least this long. */
 const CENTRAL_MIN = 46;
-
-async function readAt(fh: FileHandle, position: number, length: number): Promise<Buffer> {
-  const buf = Buffer.alloc(length);
-  const { bytesRead } = await fh.read(buf, 0, length, position);
-  return buf.subarray(0, bytesRead);
-}
 
 const u64 = (buf: Buffer, at: number) => Number(buf.readBigUInt64LE(at));
 

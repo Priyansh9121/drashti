@@ -47,18 +47,11 @@ export const LNA_CALM_CROSSFADE_KEYS: readonly LtKey29[] = [
 ];
 
 export const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
-export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** Short, stable numbers for path and dash strings (no -0, no float noise). */
 export const num = (n: number) => {
   const r = Math.round(n * 1000) / 1000;
   return String(Object.is(r, -0) ? 0 : r);
 };
-export const lerpRect = (a: LtRect29, b: LtRect29, t: number): LtRect29 => ({
-  x: lerp(a.x, b.x, t),
-  y: lerp(a.y, b.y, t),
-  width: lerp(a.width, b.width, t),
-  height: lerp(a.height, b.height, t),
-});
 export const unionRect = (rects: readonly LtRect29[]): LtRect29 | null => {
   if (rects.length === 0) return null;
   const x0 = Math.min(...rects.map((r) => r.x));

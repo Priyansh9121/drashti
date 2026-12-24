@@ -1,15 +1,16 @@
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import type { VideoEditSnapshot } from '../../shared/video-edit';
+import { videoEditNeedsCopy, type VideoEditSnapshot } from '../../shared/video-edit';
 import type { VideoEditsRepo } from '../db/video-edits';
 import type { SourceWrite } from '../documents/source-write';
-import type { ConvertService, CopyOptions } from './convert-service';
+import type { ConvertService, CopyOptions, ReadWords } from './convert-service';
 import { editPlan, type EditPlan } from './edit-plan';
+import { keptParts } from './pieced-video';
 import { hasAlpha, type MediaInfo } from './plan';
 
 /** Shared worker hooks are supplied by x63's foundation; this service never starts a subprocess itself. */
 export type EditCopyOptions = CopyOptions & {
-  inspect(info: MediaInfo): undefined | string;
+  inspect(info: MediaInfo, read: ReadWords): undefined | string;
   validate(info: MediaInfo): undefined | string;
   strictPriority: true;
   preparePublish(temporary: string, signal: AbortSignal): Promise<void>;
@@ -85,12 +86,30 @@ export class EditService {
         return false;
       }
     };
+    const identity = `${pending.mediaId}-${String(pending.revision)}`;
+    const whole = (temporary: string) => {
+      if (!plan) throw new Error('The video has not been read by the idle worker.');
+      return plan.args(temporary);
+    };
+    const { trim } = pending.recipe;
+    // Only its start and end changed (alpha.31): what of it is known to be good to copy is not encoded again.
+    const kept = videoEditNeedsCopy({ ...pending.recipe, trim: { startMs: null, endMs: null } })
+      ? null
+      : keptParts(
+          source.path,
+          [{ startMs: trim.startMs ?? 0, endMs: trim.endMs ?? Infinity }],
+          join(this.work, identity),
+          whole,
+          ['-metadata', `drashti_edit_id=${identity}`],
+        );
     const options: EditCopyOptions = {
+      args: whole,
+      ...kept,
       lengthMs: 0,
       // Only what plays, the stream or a recording holds Edit Video's Save (alpha.22, shared/save-waits.ts).
       waitForPlaying: true,
       strictPriority: true,
-      inspect: (read) => {
+      inspect: (read, words) => {
         if (!current()) return 'These edits have been replaced by a newer save.';
         Object.assign(info, read);
         try {
@@ -98,7 +117,7 @@ export class EditService {
             file: source.path,
             recipe: pending.recipe,
             info,
-            identity: `${pending.mediaId}-${String(pending.revision)}`,
+            identity,
           });
           options.lengthMs = plan.durationMs;
         } catch (error) {
@@ -106,11 +125,7 @@ export class EditService {
             ? error.message
             : 'The source video could not be prepared. Check its edits, then Save again.';
         }
-        return undefined;
-      },
-      args: (temporary) => {
-        if (!plan) throw new Error('The video has not been read by the idle worker.');
-        return plan.args(temporary);
+        return kept?.inspect(read, words);
       },
       validate: (read) => {
         if (
@@ -135,7 +150,7 @@ export class EditService {
     };
     const job = this.deps.conversions.saveCopy(
       source.path,
-      join(this.work, `${pending.mediaId}-${String(pending.revision)}.copy`),
+      join(this.work, `${identity}.copy`),
       info,
       options,
     );

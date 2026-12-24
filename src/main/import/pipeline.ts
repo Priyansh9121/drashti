@@ -37,7 +37,7 @@ import {
   type StagedMedia,
   UPLOADS_DIR,
 } from './media-store';
-import { isInside } from '../media/contained';
+import { isInside, isInsideOrSame } from '../media/contained';
 import { decodeText } from './decode';
 import { withoutOutsideLinks, withoutRemoteLinks } from './deck/links';
 import {
@@ -687,8 +687,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     for (let directory = dirname(absolute); ;) {
       const real = await realpath(directory).catch(() => null);
       if (real !== null)
-        for (const canonical of folderRoots.values())
-          if (relative(canonical, real) === '' || isInside(canonical, real)) return canonical;
+        for (const canonical of folderRoots.values()) if (isInsideOrSame(canonical, real)) return canonical;
       const parent = dirname(directory);
       if (parent === directory) break;
       directory = parent;

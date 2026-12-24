@@ -1,4 +1,5 @@
-import type { ScreenStatus } from './screens';
+import { alike } from './display-match';
+import type { DisplayInfo, ScreensSnapshot, ScreenStatus } from './screens';
 
 /*
  * The status line's screens and a screen restarted again and again (a23-heartbeat), in words: here so they are
@@ -52,4 +53,31 @@ export function stoppedSentence(status: ScreenStatus): string {
   return status.notAnswering
     ? 'It stopped answering after Drashti restarted it 4 times or more in a row, so Drashti stopped restarting it and left it as it is: it may still catch up. Drashti tries it again by itself every few minutes.'
     : 'It kept failing, so it is black for now. Drashti tries it again by itself every few minutes.';
+}
+
+/** Why it is dark, and what to do. */
+export const HALL_MAY_BE_ON =
+  'Its display is not connected where it was. Another one like it is connected, but set Not used. If that is the hall’s, show the audience picture there.';
+
+/**
+ * The hall's screens on this computer whose display is not connected while one like it shows nothing (alpha.31), by
+ * screen: it may be the hall's, plugged in where the other one was. Never the display the controls are on.
+ */
+export function hallMayBeOn(
+  { displays, groups, status, uses }: ScreensSnapshot,
+  controlsDisplayId: number | null,
+): Map<string, DisplayInfo> {
+  const free = displays.filter(
+    (d) => d.id !== controlsDisplayId && uses.some((u) => u.displayId === d.id && u.screenId === null),
+  );
+  return new Map(
+    groups
+      .flatMap((g) => (g.role === 'audience' ? g.screens : []))
+      .flatMap(({ id, displayKey, nodeId }): [string, DisplayInfo][] => {
+        const missing =
+          nodeId === null && status.some((st) => st.screenId === id && st.state === 'missing-display');
+        const like = missing && displayKey ? free.find((d) => alike(displayKey, d)) : undefined;
+        return like ? [[id, like]] : [];
+      }),
+  );
 }

@@ -1,5 +1,5 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, rm, stat } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { nfc } from '../../shared/nfc';
 import type {
@@ -14,6 +14,7 @@ import { cutText } from '../../shared/text';
 import { fileProblem } from '../plain-errors';
 import type { QrJob, QrMade } from './qr-maker';
 import { pngHeader, QR_LOGO_MAX_SIDE } from './qr-raster';
+import { writeWhole } from '../write-whole';
 
 /*
  * The QR code… window's logo and Download… (Q60-28, the owner's words of 20 Nov 2026: "we also want to use a download
@@ -70,18 +71,6 @@ export interface QrServiceDeps {
 
 /** The kept logo's copy, in the media folder. */
 export const qrLogoPath = (sha256: string): string => join('qr', `${sha256}.png`);
-
-/** Write a file whole, by a temporary file renamed into place, so a half-written one never takes its name. */
-async function writeWhole(file: string, bytes: Uint8Array | string): Promise<void> {
-  const part = `${file}.${randomUUID()}.part`;
-  try {
-    await writeFile(part, bytes);
-    await rename(part, file);
-  } catch (error) {
-    await rm(part, { force: true }).catch(() => undefined);
-    throw error;
-  }
-}
 
 const exists = async (file: string): Promise<boolean> => (await stat(file).catch(() => null)) !== null;
 

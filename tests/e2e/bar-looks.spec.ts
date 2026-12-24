@@ -30,7 +30,7 @@ const SIMPLE_COVERS = ['simple-wallpaper', 'simple-blackout'] as const;
  * Every colour set chosen by name: the Console catalogue's sets, as the appearance menu lists them (lead-approved, 16
  * Dec, as appearance-professional reads them since a80e420e0). Choosing is by the catalogue now: the strict catalogue
  * service's choose() takes only the arrangement's own list (appearance-service.ts, bc490edcf), so the built-in list's
- * legacy combinations (combos.ts, Sinhasan and the rest) are no longer chosen by name.
+ * legacy combinations (Sinhasan and the rest, gone in alpha.31) are no longer chosen by name.
  */
 const SETS = ACTIVE_APPEARANCES;
 
