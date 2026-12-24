@@ -1,6 +1,6 @@
 /*
  * How arrows move (the owner, 25 Dec 2026: "the arrow movements in app can be more premium"). Each kind has one
- * movement that says what its press does, all on the window's one curve, 120, 200 or 320 ms long:
+ * movement that says what its press does, on the window's one curve (what folds, on its rows'), 120, 200 or 320 ms long:
  *
  *   leads on, up, down   it goes ahead and the next comes in from behind, both drawn out by a hair on the way
  *   goes back            it draws back by a hair first
@@ -181,10 +181,9 @@ svg.lucide-arrow-up-right {
  * of a sorted column is one too: its shaft stands, and its head goes over to the other end.
  */
 svg[data-fold-chevron] {
-  --turned: calc(var(--arrow-turn) * var(--arrow-turn));
   & > path:nth-child(-n + 2) {
-    translate: calc(var(--turned) * var(--hinge-x, 0px)) calc(var(--turned) * var(--hinge-y));
-    rotate: calc(var(--turned) * var(--arm));
+    translate: calc(var(--arrow-turn) * var(--hinge-x, 0px)) calc(var(--arrow-turn) * var(--hinge-y));
+    rotate: calc(var(--arrow-turn) * var(--arm));
   }
   &.lucide-chevron-right {
     --hinge-x: -3px;
@@ -229,11 +228,9 @@ svg[data-fold-chevron] {
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   html[data-console-motion30='on'] body:not([data-by-key]),
   body.web {
+    /* On the curve its section and rows glide on (--a30-glide), so that its arms are seen to swing, both ways. */
     & svg[data-fold-chevron][data-turning] {
-      transition: --arrow-turn 120ms var(--ease-out);
-      &:is([data-open], [aria-expanded='true'] > *) {
-        transition-duration: 200ms;
-      }
+      transition: --arrow-turn 200ms var(--a30-glide, ease-in-out);
     }
     & svg[data-arrow-leans] {
       transition: translate 120ms var(--ease-out);

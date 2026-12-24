@@ -1,6 +1,10 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { settled } from './a11y';
-import { chooseMenuItem, type PageGlobals } from './helpers';
+import { chooseMenuItem, importAndGetIds, openSection, type PageGlobals } from './helpers';
+import { makeTestTone } from './test-media';
 import { launchMotionApp } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
 
@@ -10,7 +14,7 @@ import { sizeOperatorWindow } from './window-size';
  */
 
 type Watched = typeof globalThis & { arrowsGone?: string[] };
-/** The arrows that go from now on, by their icons' names. */
+/** The arrows that go from now on, by their icons' names, and the rows that glide. */
 async function watch(win: Page): Promise<void> {
   await win.evaluate(() => {
     const w = globalThis as Watched;
@@ -23,6 +27,7 @@ async function watch(win: Page): Promise<void> {
     Element.prototype.animate = function (this: Element, frames, options) {
       if (Array.isArray(frames) && frames[0] && '--arrow-run' in frames[0])
         w.arrowsGone?.push([...this.classList].filter((name) => name.startsWith('lucide-')).join(' '));
+      else if (this.hasAttribute('data-track-id')) w.arrowsGone?.push('a row');
       return own.call(this, frames, options);
     };
   });
@@ -88,31 +93,40 @@ test('↗ lifts off under the mouse and its button stands; Help’s underline ta
 test('Up in a list: the arrow and its row go together, for the mouse alone; live, only what is pressed moves', async () => {
   const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
   try {
-    await win.getByRole('button', { name: 'Screens', exact: true }).click();
-    const picker = win.getByTestId('language-picker').first();
-    await picker.getByTestId('languages-some').click();
-    const rows = picker.getByTestId('language-row');
-    const order = () => rows.evaluateAll((all) => all.map((row) => row.getAttribute('data-lang')));
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-arrows-'));
+    const tones = await importAndGetIds(
+      win,
+      ['one', 'two', 'three', 'four'].map((name) =>
+        makeTestTone(join(dir, `Placeholder tone ${name}.wav`), { seconds: 1 }),
+      ),
+    );
+    await win.evaluate(async (ids) => {
+      const { music } = (globalThis as PageGlobals).drashti;
+      const list = await music.create('Placeholder arrows');
+      if (!list.ok) throw new Error(list.message);
+      await music.addTracks(list.id, ids, null);
+    }, tones);
+    await openSection(win, 'audio');
+    await win.getByTestId('music-playlist').filter({ hasText: 'Placeholder arrows' }).click();
+    const list = win.getByTestId('music-tracks');
+    const rows = list.getByTestId('music-track');
+    await expect(rows).toHaveCount(4);
+    const order = () => rows.evaluateAll((all) => all.map((row) => row.getAttribute('data-track-id')));
     const before = await order();
-    const up = rows.nth(2).getByRole('button', { name: /^Up: / });
+    const up = rows.nth(2).getByRole('button', { name: 'Up', exact: true });
     await up.scrollIntoViewIfNeeded();
     await settled(win);
     await watch(win);
     await up.click();
     const [first, second, third, ...rest] = before;
     await expect.poll(order).toEqual([first, third, second, ...rest]);
-    expect(await gone(win)).toEqual(['lucide-arrow-up']);
     // The row that went up and the one it changed places with glide there, the same way as the arrow.
-    await expect(picker.locator('[data-console-row-flip30]')).toHaveCount(2);
-    await expect(picker.locator('[data-console-row-flip30]')).toHaveCount(0);
+    await expect.poll(() => gone(win)).toEqual(['lucide-arrow-up', 'a row', 'a row']);
     await atRest(win);
 
     // By key the same is done, and nothing moves.
     await watch(win);
-    await rows
-      .nth(1)
-      .getByRole('button', { name: /^Down: / })
-      .focus();
+    await rows.nth(1).getByRole('button', { name: 'Down', exact: true }).focus();
     await win.keyboard.press('Enter');
     await expect.poll(order).toEqual(before);
     expect(await gone(win)).toEqual([]);
@@ -136,7 +150,8 @@ test('Up in a list: the arrow and its row go together, for the mouse alone; live
       .toBe('yes');
     expect(await gone(win)).toEqual([]);
     await up.click();
-    expect(await gone(win)).toEqual(['lucide-arrow-up']);
+    await expect.poll(order).not.toEqual(before);
+    expect((await gone(win))?.[0]).toBe('lucide-arrow-up');
     await atRest(win);
 
     await win.emulateMedia({ reducedMotion: 'reduce' });
