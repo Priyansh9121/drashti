@@ -15,7 +15,7 @@ function library(): { file: string; db: Database.Database } {
   const db = new Database(file);
   db.pragma('journal_mode = DELETE');
   db.exec(
-    'CREATE TABLE things (id TEXT PRIMARY KEY, a TEXT NOT NULL, b TEXT); CREATE INDEX by_a ON things(a)',
+    'CREATE TABLE things (id TEXT PRIMARY KEY, a TEXT NOT NULL, b TEXT); CREATE INDEX by_a ON things(a); CREATE INDEX listed ON things(a COLLATE NOCASE) WHERE b IS NOT NULL',
   );
   const insert = db.prepare('INSERT INTO things VALUES (?, ?, ?)');
   db.transaction(() => {
@@ -47,6 +47,22 @@ const freeCount = (more: number) => (file: string, db: Database.Database) => {
     return bytes;
   });
 };
+
+/** Something written while SQLite did not know of that index: a row, unless said. */
+const behind =
+  (index: 'by_a' | 'listed', write = "INSERT INTO things VALUES ('new', 'n', 'b')") =>
+  (file: string, db: Database.Database) => {
+    const was = db
+      .prepare('SELECT type, name, tbl_name, rootpage, sql FROM sqlite_master WHERE name = ?')
+      .get(index);
+    inSchema(`DELETE FROM sqlite_master WHERE name = '${index}'`)(file, db);
+    const again = new Database(file);
+    again.exec(write);
+    again.unsafeMode(true);
+    again.pragma('writable_schema = 1');
+    again.prepare('INSERT INTO sqlite_master VALUES (@type, @name, @tbl_name, @rootpage, @sql)').run(was);
+    again.close();
+  };
 
 const FAULTS: [
   what: string,
@@ -90,25 +106,13 @@ const FAULTS: [
     'indexes',
     inSchema("INSERT INTO search_fts_docsize (id, sz) VALUES (999, x'01')"),
   ],
+  ['an index of some rows only, short of one (the song list’s)', 'indexes', behind('listed')],
   [
-    'an index short of a row',
+    'the same, with a name written otherwise since',
     'indexes',
-    (file, db) => {
-      const root = db
-        .prepare("SELECT rootpage FROM sqlite_master WHERE name = 'by_a'")
-        .pluck()
-        .get() as number;
-      db.unsafeMode(true);
-      db.pragma('writable_schema = 1');
-      db.exec("DELETE FROM sqlite_master WHERE name = 'by_a'");
-      db.close();
-      const again = new Database(file);
-      again.exec("INSERT INTO things VALUES ('new', 'n', 'b')");
-      inSchema(
-        `INSERT INTO sqlite_master (type, name, tbl_name, rootpage, sql) VALUES ('index', 'by_a', 'things', ${String(root)}, 'CREATE INDEX by_a ON things(a)')`,
-      )(file, again);
-    },
+    behind('listed', "UPDATE things SET a = 'PLACEHOLDER 5' WHERE id = 'id5'"),
   ],
+  ['an index short of a row', 'indexes', behind('by_a')],
 ];
 
 describe('a library file judged', () => {
@@ -119,17 +123,20 @@ describe('a library file judged', () => {
     expect(readPages(file, { readonly: true }), 'the same for a restore').toBe(pages);
   });
 
-  it('indexes marked are made again at the next start, once', () => {
-    const { file, db } = library();
-    FAULTS.at(-1)?.[2](file, db);
-    const opened = openDatabase(file);
-    expect(indexesAnew(opened, mendLibrary), 'not asked for').toBe(false);
-    indexesAnewAtStart(opened);
-    expect(indexesAnew(opened, mendLibrary)).toBe(true);
-    expect(indexesAnew(opened, mendLibrary)).toBe(false);
-    opened.close();
-    expect(readPages(file)).toBe('whole');
-  });
+  it.each(['by_a', 'listed'] as const)(
+    'indexes marked are made again at the next start, once (%s)',
+    (index) => {
+      const { file, db } = library();
+      behind(index)(file, db);
+      const opened = openDatabase(file);
+      expect(indexesAnew(opened, mendLibrary), 'not asked for').toBe(false);
+      indexesAnewAtStart(opened);
+      expect(indexesAnew(opened, mendLibrary)).toBe(true);
+      expect(indexesAnew(opened, mendLibrary)).toBe(false);
+      opened.close();
+      expect(readPages(file)).toBe('whole');
+    },
+  );
 
   it('free pages miscounted are counted anew: the library takes new work again (alpha.31)', () => {
     const { file, db } = library();
@@ -150,7 +157,7 @@ describe('a library file judged', () => {
 
   it('with no room to mend it, the library stays as it is and usable, and the next start tries again (alpha.31)', () => {
     const { file, db } = library();
-    FAULTS.at(-1)?.[2](file, db);
+    behind('by_a')(file, db);
     const opened = openDatabase(file);
     indexesAnewAtStart(opened);
     const full = expect.objectContaining({ code: 'SQLITE_FULL' }) as Error;

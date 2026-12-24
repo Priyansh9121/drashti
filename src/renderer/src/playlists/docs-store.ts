@@ -5,7 +5,7 @@ import { isRepeatId } from '../../../shared/repeat';
 import { isPassageId } from '../../../shared/shastra';
 import { keepSame } from '../library/keep-same';
 import { keepSlides } from '../library/keep-slides';
-import { A_TURN } from '../ui/rows-drawn';
+import { A_TURN, nextTurn } from '../ui/rows-drawn';
 
 /*
  * The slides of the presentations the open playlist shows as rows (Session 55, Part 4): its presentations and passages,
@@ -59,15 +59,18 @@ function draw(waiting: Iterable<string>, docs: DocsView['docs'], slides: number)
 let turn: ReturnType<typeof setTimeout> | undefined;
 /**
  * The rest a few a turn, as a long list's rows are (ui/rows-drawn.ts): the 2,000 slides of a hundred rows put back,
- * drawn in one change, held the window for 2.8 s, a press of Next with it (alpha.31).
+ * drawn in one change, held the window for 2.8 s, a press of Next with it (alpha.31). `size` slides, the turn before
+ * having begun at `from`.
  */
-function drawInTurns(): void {
+function drawInTurns(size = A_TURN, from = 0): void {
   turn ??= setTimeout(() => {
     turn = undefined;
     const { docs, coming } = useDocs.getState();
     if (coming.size === 0) return;
-    useDocs.setState({ coming: draw(coming, docs, A_TURN) });
-    drawInTurns();
+    const now = performance.now();
+    const slides = from > 0 ? nextTurn(size, now - from) : size;
+    useDocs.setState({ coming: draw(coming, docs, slides) });
+    drawInTurns(slides, now);
   });
 }
 

@@ -1,6 +1,5 @@
-import { RollNumber30 } from '../ui/RollNumber30';
 import { OperatorSkeleton30 } from '../operator/OperatorSkeleton30';
-import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, memo, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type {
   DragEvent as ReactDragEvent,
   KeyboardEvent as ReactKeyboardEvent,
@@ -145,7 +144,7 @@ function SoundMissingBadge({ cue }: { cue: AudioCue }) {
 export interface SlideRowProps {
   /** Only the approved N compact filmstrip uses a cover thumbnail; other rows stay unchanged. */
   compact?: boolean;
-  /** Its number, for jumping to it. */
+  /** Its number, for jumping to it: after `NumbersBefore`, its place in its deck. */
   number: number;
   /** "<name>_N". */
   label: string;
@@ -181,6 +180,22 @@ export interface SlideRowProps {
    * on it has the screens load its first clip ahead, if it is a deck's (point-ahead.ts). Left out: nothing is said.
    */
   pointAt?: PointAt;
+}
+
+/** How many numbered rows stand before a deck in its playlist: its slides' numbers go on from there. */
+export const NumbersBefore = createContext(0);
+
+/**
+ * A slide's number, alone drawn again as its deck moves in the playlist: a row moved in a long one gives thousands of
+ * them another at once (alpha.31). Plain, in a rolling number's box (ui/RollNumber30.tsx): in a show control it never
+ * rolls.
+ */
+function RowNumber({ number }: { number: number }) {
+  return (
+    <span className="relative inline-block align-bottom">
+      {(useContext(NumbersBefore) + number).toLocaleString('en')}
+    </span>
+  );
 }
 
 /**
@@ -335,7 +350,6 @@ function useRowBody({
         data-show-control
         data-index={at.position}
         data-slide-id={info.id}
-        data-row-number={number}
         data-found={found ? 'true' : undefined}
         data-next={isNext ? 'true' : undefined}
         aria-current={live ? 'true' : undefined}
@@ -381,7 +395,7 @@ function useRowBody({
           data-testid="row-number"
           aria-hidden="true"
         >
-          <RollNumber30 value={number} />
+          <RowNumber number={number} />
         </span>
         <span
           // A deck's slides under its name are nested by their picture, never their number (--slide-indent, M5).

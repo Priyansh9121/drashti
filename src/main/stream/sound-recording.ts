@@ -396,7 +396,7 @@ export class SoundRecording {
     if (free !== null && free <= this.options.keepFree) {
       const gb = (Math.floor((Math.max(0, free) * 10) / 1024 ** 3) / 10).toFixed(1);
       void this.stop(
-        `Sound recording stopped: only ${gb} GB is free on that disk, and Drashti keeps 2 GB free.`,
+        `Sound recording stopped: only ${gb} GB is free on that drive, and Drashti keeps 2 GB free.`,
       );
       return;
     }

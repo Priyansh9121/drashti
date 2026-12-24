@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import code from './operator-bindings.ts?raw';
-import { breathsOfLive, pointerPlaces, wirePointerPlaces, type PointerPlace } from './operator-bindings';
+import {
+  breathsOfLive,
+  heardIn,
+  pointerPlaces,
+  wirePointerPlaces,
+  type PointerPlace,
+} from './operator-bindings';
 
 /** A pointer event's id and place, as the still-pointer rule reads them (a mouse's pointerId is 1). */
 const at = (clientX: number, clientY: number, pointerId = 1): PointerPlace => ({
@@ -188,5 +194,52 @@ describe('breathsOfLive: three breaths as something goes live, never for a press
     expect(code).toContain('breathe: aura,');
     expect(code).not.toMatch(/\baura\(\)/u);
     expect(code).not.toMatch(/elapsed"\]|'digit'|M1-10/u);
+  });
+});
+
+/*
+ * alpha.31: whatever is put into the window is looked through for what its motion hears of. It was looked through three
+ * times, once for each kind: 123,000 elements as a playlist of 100 rows opened.
+ */
+describe('heardIn: what is put in is looked through once', () => {
+  let looks = 0;
+  /** A part with a role or a test id, as `[name="value"]`, and the parts under it. */
+  const part = (is: string, ...under: object[]) => ({
+    is,
+    firstElementChild: under[0] ?? null,
+    matches: (selector: string) => is !== '' && selector.includes(is),
+    querySelectorAll(selector: string): object[] {
+      looks++;
+      const all = (of: object): object[] =>
+        (of as { under: object[] }).under.flatMap((one) => [one, ...all(one)]);
+      return all(this).filter((one) => (one as { matches: (s: string) => boolean }).matches(selector));
+    },
+    under,
+  });
+  const heardOf = (put: object) =>
+    (heardIn(put as HTMLElement) as unknown as { is: string }[]).map(({ is }) => is);
+
+  it('itself first, then all under it in their order, of every kind, in one look', () => {
+    looks = 0;
+    const put = part(
+      '[role="dialog"]',
+      part('', part('[role="switch"]'), part('[data-testid="playlist-node"]')),
+      part('[data-testid="presentation-row"]', part('[role="menu"]')),
+    );
+    expect(heardOf(put)).toEqual([
+      '[role="dialog"]',
+      '[role="switch"]',
+      '[data-testid="playlist-node"]',
+      '[data-testid="presentation-row"]',
+      '[role="menu"]',
+    ]);
+    expect(looks).toBe(1);
+  });
+
+  it('a part with nothing under it is not looked through at all', () => {
+    looks = 0;
+    expect(heardOf(part(''))).toEqual([]);
+    expect(heardOf(part('[role="switch"]'))).toEqual(['[role="switch"]']);
+    expect(looks).toBe(0);
   });
 });

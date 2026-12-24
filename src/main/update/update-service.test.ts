@@ -934,7 +934,7 @@ describe('a disk that fails while an update downloads (alpha.27 dlerrors; stream
 
   it.each([
     ['ENOSPC', /drive is full. Free some space on it/u],
-    ['EIO', /could not be saved on this computer’s disk/u],
+    ['EIO', /could not be saved on this computer’s drive/u],
   ])('stops to a said error when the disk fails (%s) while a write waits for room', async (code, words) => {
     const { u, part } = await onAFailingDisk(1, code);
     await vi.waitFor(() => {

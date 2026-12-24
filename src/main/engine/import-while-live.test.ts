@@ -49,8 +49,8 @@ const upNext = () => {
     : (next as { mediaId?: string }).mediaId;
 };
 /** Written anew by an import, then the import over (index.ts onWrote and onFinished). */
-const imported = (names: string, autoAdvance?: (number | null)[]) => {
-  source.set('p', slides(names, 'new'), [], autoAdvance ? { autoAdvance } : {});
+const imported = (names: string, autoAdvance?: (number | null)[], words = 'new') => {
+  source.set('p', slides(names, words), [], autoAdvance ? { autoAdvance } : {});
   engine.refreshAfterImport('p');
   engine.refreshVideoCaptions();
   engine.refreshFiles();
@@ -68,8 +68,8 @@ const up = () => {
   };
 };
 
-const start = (autoAdvance?: (number | null)[]) => {
-  source.set('p', slides('ABCD', 'old'), [], autoAdvance ? { autoAdvance } : {});
+const start = (autoAdvance?: (number | null)[], names = 'ABCD') => {
+  source.set('p', slides(names, 'old'), [], autoAdvance ? { autoAdvance } : {});
   engine = new ShowEngine(source, new RecordingTransport(), () => (clock += 10), playlists, {
     schedule: (_ms, go) => {
       waiting = go;
@@ -204,5 +204,39 @@ describe('a presentation imported again while it is up', () => {
     waiting?.();
     expect(hall()).toBe('new C');
     expect(engine.current.autoAdvance).toMatchObject({ durationMs: 9000 });
+  });
+
+  it('its words as they were in it: come back to by a press, it moves on by itself as any slide does', () => {
+    const five = [5000, 5000, 5000, 5000, 5000];
+    for (const back of ['oops', 'back', goLive(3)] as const) {
+      // Counting when the import came; and the last one, that stood still, with one after it now.
+      for (const [was, now] of [
+        ['ABCDE', 'ABCDE'],
+        ['ABCD', 'ABCDE'],
+      ] as const) {
+        start(five, was);
+        press(goLive(3));
+        imported(now, five, 'old');
+        press('nextItem');
+        expect(engine.current.autoAdvance).toBeNull();
+        press(back);
+        expect([hall(), upNext()]).toEqual(['old D', 'old E']);
+        expect(engine.current.autoAdvance, `${JSON.stringify(back)} ${was}`).toMatchObject({
+          durationMs: 5000,
+        });
+        waiting?.();
+        expect(hall()).toBe('old E');
+      }
+    }
+  });
+
+  it('taken out by it, and its presentation edited after that: it counts as after any edit', () => {
+    start([5000, 5000, 5000, 5000]);
+    press(goLive(3));
+    imported('ABCE', [5000, 5000, 5000, 5000], 'old');
+    expect(engine.current.autoAdvance).toBeNull();
+    source.set('p', slides('ABCE', 'mended'), [], { autoAdvance: [5000, 5000, 5000, 5000] });
+    engine.refreshLive('p');
+    expect(engine.current.autoAdvance).toMatchObject({ durationMs: 5000 });
   });
 });

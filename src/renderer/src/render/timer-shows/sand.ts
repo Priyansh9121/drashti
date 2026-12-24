@@ -598,6 +598,9 @@ function gone(ctx: CanvasRenderingContext2D, f: ShowFrame, box: Box, n: number, 
   ctx.globalAlpha = 1;
 }
 
+/** Where its time stands. */
+export const sandTime = (f: ShowFrame): Box => stage(f).time;
+
 export const sand: DrawShow = (ctx, f) => {
   const { rest, near, middle, time: beside, single: alone } = stage(f);
   const left = f.left;

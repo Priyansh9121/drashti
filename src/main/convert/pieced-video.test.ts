@@ -110,6 +110,12 @@ const expectParts = (file: string, path: string, parts: readonly ClipPart[]) => 
 };
 const part = { startMs: 3400, endMs: 29_640 };
 const work = () => join(fixture.dir, 'work');
+/** What keptParts gives where a part is long enough for it. */
+const keeps = (...given: Parameters<typeof keptParts>) => {
+  const kept = keptParts(...given);
+  if (!kept) throw new Error('No part is long enough.');
+  return kept;
+};
 /** The commands that encoded pictures. */
 const encodes = () => asked.filter((args) => args.includes('-c:v'));
 
@@ -117,7 +123,7 @@ describe('a part known to be good to copy', () => {
   // The first: which chip works is asked once in a run, at the first save that may use one.
   it('beside a slide, is made on one thread, and the computer’s video chip is not even tried', async () => {
     const path = video('beside.mp4');
-    const kept = keptParts(path, [part], join(work(), 'beside'), () => []);
+    const kept = keeps(path, [part], join(work(), 'beside'), () => []);
     const copy: CopyOptions = { ...kept, lengthMs: 26_240, waitForPlaying: true, strictPriority: true };
     fixture.activity.show = true;
     asked.length = 0;
@@ -148,7 +154,7 @@ describe('a part known to be good to copy', () => {
       {
         ...{ path, name: 'long.mp4', info: first.info, ...part },
         progress: (fraction) => {
-          if (fraction !== null) seen.push(fraction);
+          seen.push(fraction);
         },
       },
       work(),
@@ -179,7 +185,7 @@ describe('a part known to be good to copy', () => {
       const path = video(`${name}.mp4`, { hz });
       const parts = times.map(([startMs = 0, endMs = 0]) => ({ startMs, endMs }));
       const whole = vi.fn(() => []);
-      const kept = keptParts(path, parts, join(work(), 'clip'), whole);
+      const kept = keeps(path, parts, join(work(), 'clip'), whole);
       const copy: CopyOptions = { ...kept, lengthMs: 28_600, waitForPlaying: true, strictPriority: true };
       const made = await fixture.conversions.saveCopy(
         ...([path, join(fixture.dir, `${name} clip.mp4`), fixture.info, copy] as const),

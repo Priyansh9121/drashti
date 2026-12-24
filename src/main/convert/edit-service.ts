@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { videoEditNeedsCopy, type VideoEditSnapshot } from '../../shared/video-edit';
 import type { VideoEditsRepo } from '../db/video-edits';
 import type { SourceWrite } from '../documents/source-write';
+import { log } from '../log';
 import type { ConvertService, CopyOptions, ReadWords } from './convert-service';
 import { editPlan, type EditPlan } from './edit-plan';
 import { keptParts } from './pieced-video';
@@ -34,6 +35,8 @@ export interface EditServiceDeps {
   write: SourceWrite;
 }
 
+type Pending = ReturnType<VideoEditsRepo['waiting']>[number];
+
 /** Desired recipes persist in SQLite. Interrupted work is rediscovered after restart, with no unedited fallback. */
 export class EditService {
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -64,6 +67,22 @@ export class EditService {
     if (!this.deps.idle()) return;
     const pending = this.deps.repo.waiting()[0];
     if (!pending || this.failing.has(`${pending.mediaId}/${String(pending.revision)}`)) return;
+    try {
+      this.prepare(pending);
+    } catch (error) {
+      this.broke(pending, error);
+    }
+  }
+  /** Whatever breaks on its way ends that edited copy, in plain words and in the log: the next one goes on. */
+  private broke({ mediaId, revision }: Pending, error: unknown): void {
+    log.warn('An edited video could not be prepared', error);
+    this.fail(
+      mediaId,
+      revision,
+      'The edited video could not be prepared. Check its file and free space, then Save again.',
+    );
+  }
+  private prepare(pending: Pending): void {
     const source = this.deps.source(pending.mediaId);
     if (!source || !existsSync(source.path)) {
       this.fail(
@@ -181,13 +200,8 @@ export class EditService {
         );
         if (completed) this.tell(pending.mediaId);
       })
-      .catch(() => {
-        if (current())
-          this.fail(
-            pending.mediaId,
-            pending.revision,
-            'The edited video could not be prepared. Check its file and free space, then Save again.',
-          );
+      .catch((error: unknown) => {
+        if (current()) this.broke(pending, error);
       })
       .finally(() => {
         this.active = null;

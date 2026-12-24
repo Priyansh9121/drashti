@@ -27,7 +27,7 @@ export const BACKUP_KEEP_MAX = 60;
 export interface BackupSchedule {
   /** Off: kept, but nothing runs. */
   enabled: boolean;
-  /** The folder chosen (a USB drive or another disk), or null until one is. */
+  /** The folder chosen (a USB stick or another drive), or null until one is. */
   folder: string | null;
   /** Every week on these days (0 Sunday … 6 Saturday). */
   days: number[];

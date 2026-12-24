@@ -24,6 +24,29 @@ export const DRAG31 = {
 } as const;
 const LIST = '[data-testid="playlist-items"]';
 
+/**
+ * Where the rows in and near sight are, and the one in the hand. A deck out of sight is measured once, not each of its
+ * slides: a playlist of 300 decks has 6,000, and their insides are not even laid out (ui/far-rows.ts).
+ */
+export function placesInSight31<T extends Pick<Element, 'closest' | 'getBoundingClientRect'>>(
+  rows: readonly T[],
+  source: T,
+  height: number,
+): Map<T, DOMRect> {
+  const near = (at: DOMRect) => at.bottom > -200 && at.top < height + 200;
+  const decks = new Map<Element, boolean>();
+  const places = new Map<T, DOMRect>();
+  for (const row of rows) {
+    const deck = row.closest('[data-item-row]');
+    const seen = deck === null || (decks.get(deck) ?? near(deck.getBoundingClientRect()));
+    if (deck) decks.set(deck, seen);
+    if (row !== source && !seen) continue;
+    const at = row.getBoundingClientRect();
+    if (row === source || near(at)) places.set(row, at);
+  }
+  return places;
+}
+
 /** Which rows make way for a line before row `line`, and how far. None beside the dragged row's own place. */
 export function roomFor31(
   line: number,
@@ -203,11 +226,7 @@ export function liftDrag31(
   let places = new Map<HTMLElement, Place31>();
   let known = new Set<HTMLElement>();
   const read = (rows: readonly HTMLElement[]) => {
-    places = new Map();
-    for (const row of rows) {
-      const at = row.getBoundingClientRect();
-      if (row === source || (at.bottom > -200 && at.top < innerHeight + 200)) places.set(row, at);
-    }
+    places = placesInSight31(rows, source, innerHeight);
   };
   // Before anything else hears of it: the line is still in the list.
   const drop = (event: DragEvent) => {

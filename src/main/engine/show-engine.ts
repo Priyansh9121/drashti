@@ -1,4 +1,5 @@
 import { videoOverlapMs } from '../../shared/video-crossfade';
+import { placeOf } from '../uncaught';
 import { type SavedVideoCue, restoredVideoCue } from '../recovery/video-cue';
 import {
   type FrameGrid,
@@ -358,6 +359,8 @@ export interface EngineOptions {
   defaultTransition?: () => Transition;
   /** Run `run` after `delayMs`; returns a way to cancel it (setTimeout when left out; tests run it by hand). */
   schedule?: (delayMs: number, run: () => void) => () => void;
+  /** Told of a fault beside a press, which went on (meanwhile): thrown when left out. */
+  onFault?: (step: string, error: unknown) => void;
   /** Each screen group's settings (none when left out: every group has the defaults). */
   looks?: LookSource;
   /**
@@ -630,6 +633,8 @@ export class ShowEngine {
   private cancelScheduled: (() => void) | null = null;
   /** An audio playlist's track waiting to end (its key), and how to cancel the wait. */
   private musicWait: { key: string; cancel: () => void } | null = null;
+  /** The places a fault came from, said already (meanwhile). */
+  private readonly faults = new Set<string>();
   /** The slide up going on when a countdown on it reaches zero (Session 50), and how to cancel the wait. */
   private zeroWait: (SlideZero & { cancel: () => void }) | null = null;
   /** How far the computer's clock has been set in all since this run began (alpha.31): said with every message. */
@@ -715,6 +720,16 @@ export class ShowEngine {
   lookAtClock(): void {
     const by = this.options.clockStep?.() ?? 0;
     if (by === 0) return;
+    this.meanwhile(
+      'the computer’s clock set',
+      () => {
+        this.clockSetBy(by);
+      },
+      undefined,
+    );
+  }
+
+  private clockSetBy(by: number): void {
     this.clockSet += by;
     const moved = momentsMovedBy(by);
     const reached = by > 0 && this.timeOfDayPassed(this.clock() - by, this.clock());
@@ -2275,6 +2290,7 @@ export class ShowEngine {
   private refreshLiveAt(presentationId: string): CommandResult {
     const live = this.state.live;
     const shown = this.state.layers.slide;
+    if (shown?.presentationId === presentationId) this.staysFor.delete(shown.slide);
     // Its place first, the slide up with it: a video on it plays on, and a deck's stays at its click (alpha.31).
     const moved = this.moveLive(presentationId);
     if (!moved) {
@@ -3637,13 +3653,13 @@ export class ShowEngine {
   /**
    * The layers Back puts back (Session 54, C2): a deck's slide staying up shows the step before at its last frame at
    * once, its videos and sounds going on as they are now but for what the click undone started (deck-steps.ts
-   * stepBack); a deck's slide put back while its step still moved shows its last frame. Back after Back still undoes
-   * each Next exactly, from these.
+   * stepBack); a deck's slide put back while its step still moved shows its last frame. A sound playing across slides
+   * plays on as it is (across-slides.ts): Back never stops it, so Next never starts it again.
    */
   private backLayers(was: Layers): Layers {
-    const layers = this.withLengths(was);
+    const layers = keptPlaying(this.withLengths(was), this.state.layers.audio);
     const back = layers.slide;
-    if (!back?.slide.deck) return this.playingOn(was, layers);
+    if (!back?.slide.deck) return layers;
     const now = this.state.layers.slide;
     const same =
       now !== null &&
@@ -3653,11 +3669,7 @@ export class ShowEngine {
     // Next onto a sound's row left it at its click: Back takes the sound off alone (alpha.31; it lost a click too).
     const stayed = same && stepOf(now) === stepOf(back);
     const slide = (stayed ? now : same ? stepBack(now, this.now()) : null) ?? settledStep(back, this.now());
-    if (slide === back) return this.playingOn(was, layers);
-    const out = { ...layers, slide };
-    const below = this.steps.at(-1);
-    if (below?.toLayers === was) below.toLayers = out;
-    return this.playingOn(was, out);
+    return slide === back ? layers : { ...layers, slide };
   }
 
   /**
@@ -3694,18 +3706,6 @@ export class ShowEngine {
     if (!playing) return NO_CHANGE;
     const done = this.resolve({ type: step.press === 'play' ? 'pausePlaying' : 'resumePlaying', playing });
     return done.ok ? { ...done, aside: true } : done;
-  }
-
-  /**
-   * The layers Back puts back with a sound playing across slides now playing on as it is (Session 54,
-   * across-slides.ts): Back never stops it, so Next never starts it again. Back after Back still undoes each Next.
-   */
-  private playingOn(was: Layers, layers: Layers): Layers {
-    const out = keptPlaying(layers, this.state.layers.audio);
-    if (out === layers) return layers;
-    const below = this.steps.at(-1);
-    if (below && (below.toLayers === was || below.toLayers === layers)) below.toLayers = out;
-    return out;
   }
 
   /** What Next will show from here: what was cued, else the next slide or item. */
@@ -3904,13 +3904,14 @@ export class ShowEngine {
         if (last?.toLive === this.state.live && last.toLayers === this.state.layers) {
           this.steps.pop();
           const { live, layers } = this.asNow(last.live, last.layers);
+          const put = this.goesOn(this.backLayers(layers), last.at);
+          // What the Next before it left is up again, whatever is another in it by now (the words mended, the music at its
+          // next track): Back after Back undoes that one too.
           const below = this.steps.at(-1);
-          if (below?.toLive === last.live) below.toLive = live;
-          if (below?.toLayers === last.layers) below.toLayers = layers;
-          const back = this.backLayers(layers);
-          const put = this.goesOn(back, last.at);
-          if (put !== back && below && (below.toLayers === layers || below.toLayers === back))
+          if (below?.toLive === last.live && below.toLayers === last.layers) {
+            below.toLive = live;
             below.toLayers = put;
+          }
           return { ok: true, actions: [{ type: 'show/put', live, layers: put }] };
         }
         this.steps = [];
@@ -4479,7 +4480,11 @@ export class ShowEngine {
     if (item && item.itemId !== prev.live.playlist?.itemId && cause !== null && !BACKWARDS.has(cause))
       next = this.timerCueActions(item, next).reduce(reduce, next);
     // An audio playlist's track that has ended by now (put back, recovered, or just ended) moves on.
-    const audio = this.caughtUp(next.layers.audio);
+    const audio = this.meanwhile(
+      'the music’s next track',
+      () => this.caughtUp(next.layers.audio),
+      next.layers.audio,
+    );
     if (audio !== next.layers.audio)
       next = reduce(next, audio ? { type: 'audio/set', audio } : { type: 'layer/clear', layer: 'audio' });
     // What the time bar shows of the slide's and the box's videos (Session 54).
@@ -4556,7 +4561,14 @@ export class ShowEngine {
 
   /** What follows a change of the show: the main process hears of it, and what goes by itself is waited for again. */
   private settled(next: EngineState): void {
-    for (const listener of this.listeners) listener(next);
+    for (const listener of this.listeners)
+      this.meanwhile(
+        'what follows a change of the show',
+        () => {
+          listener(next);
+        },
+        undefined,
+      );
     this.scheduleAdvance();
     this.scheduleMusic();
     this.scheduleZero();
@@ -4618,9 +4630,29 @@ export class ShowEngine {
       this.musicEnded(key);
       // A timer can come a moment early (its clock and this one differ by a millisecond or so): then
       // nothing has ended yet and nothing changed, so wait again for what is left.
-      this.scheduleMusic();
+      if (this.now() < ends) this.scheduleMusic();
     });
     this.musicWait = { key, cancel };
+  }
+
+  /**
+   * What goes on beside a press (alpha.31): what time has done by itself since the last change, how long the slide stays,
+   * and what hears of the change. A fault in it never takes the press away, nor keeps the rest from its work: Main says
+   * it, once for each place it comes from, and the show goes on `asItStands`. With nobody to tell (the tests) it is
+   * thrown, as any fault is.
+   */
+  private meanwhile<T>(step: string, work: () => T, asItStands: T): T {
+    try {
+      return work();
+    } catch (error) {
+      if (!this.options.onFault) throw error;
+      const place = placeOf(error);
+      if (!this.faults.has(place)) {
+        this.faults.add(place);
+        this.options.onFault(step, error);
+      }
+      return asItStands;
+    }
   }
 
   /**
@@ -4638,6 +4670,8 @@ export class ShowEngine {
       if (ends === null || ends > now) break;
       const step = this.musicStep(a, 1, ends);
       if (step.type !== 'audio/set') return null;
+      // The playlist's end under a slide's or a deck's own sound: that is up alone now, and has no next track.
+      if (!step.audio.music) return step.audio;
       a = step.audio as MusicLayer;
     }
     return a;
@@ -4670,7 +4704,11 @@ export class ShowEngine {
    * its start. Black-out and the Wallpaper change no slide, so they leave it.
    */
   private withAutoAdvance(prev: EngineState, next: EngineState): EngineState {
-    const want = this.countFor(prev, next);
+    const want = this.meanwhile(
+      'how long the slide stays',
+      () => this.countFor(prev, next),
+      next.autoAdvance,
+    );
     return sameData(next.autoAdvance, want) ? next : { ...next, autoAdvance: want };
   }
 
@@ -4686,6 +4724,16 @@ export class ShowEngine {
     const { goneAt } = next.live;
     const was = this.seen.get(next.live)?.slide;
     const played = goneAt === undefined ? order?.slides[slide.slideIndex] : was?.in[was.at];
+    const before = prev.layers.slide;
+    const same =
+      before?.presentationId === slide.presentationId &&
+      before.slide.id === slide.slide.id &&
+      before.shownAt === slide.shownAt &&
+      // Each of a deck's steps counts from when it was shown (Session 54, C2).
+      before.stepAt === slide.stepAt &&
+      before.step === slide.step;
+    // Come back to by a press: it counts as any slide does, no more as an import left it.
+    if (!same || prev.live.presentationId !== slide.presentationId) this.staysFor.delete(slide.slide);
     const stays = this.staysFor.get(slide.slide);
     const ms = stays === undefined ? (played?.autoAdvanceMs ?? null) : stays;
     if (!order || !played || ms === null || ms <= 0) return null;
@@ -4695,14 +4743,6 @@ export class ShowEngine {
       placeBeside(slide.slideIndex, goneAt, 1) < order.slides.length ||
       comesRound(order, goneAt);
     if (!goesOn) return null;
-    const before = prev.layers.slide;
-    const same =
-      before?.presentationId === slide.presentationId &&
-      before.slide.id === slide.slide.id &&
-      before.shownAt === slide.shownAt &&
-      // Each of a deck's steps counts from when it was shown (Session 54, C2).
-      before.stepAt === slide.stepAt &&
-      before.step === slide.step;
     const running = next.autoAdvance;
     // An import starts no count for the slide up: it stood still, and stands still.
     if (same && !running && stays !== undefined) return null;
