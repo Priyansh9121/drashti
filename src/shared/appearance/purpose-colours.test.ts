@@ -137,6 +137,9 @@ describe('the eight made for a purpose', () => {
       for (const hex of paint.match(/#[0-9a-f]{6}/gu) ?? []) {
         const [red, , blue] = linear(hex);
         expect(blue, `${key} ${hex}`).toBeLessThan(red);
+        // Nothing but LIVE, Next and the words themselves is brighter than a third of white.
+        if (!['tx', 'mu', 'kt', 'hdt', 'hdd', 'nxt', 'acbi', 'ach'].includes(key))
+          expect(luminance(hex), `${key} ${hex}`).toBeLessThanOrEqual(1 / 3);
       }
     }
   });
@@ -162,12 +165,16 @@ describe('the eight made for a purpose', () => {
     const { t } = cobalt;
     expect(contrastRatio(t.lvp, t.acb), 'LIVE beside Next').toBeGreaterThanOrEqual(1.5);
     expect(contrastRatio(t.tg, t.s3), 'a switch on, and off').toBeGreaterThanOrEqual(7);
-    // What is chosen is lit yellow, which these eyes see as everybody does, inside an edge of 3 to 1.
+    // What is chosen is pale blue on sand, the one pair of hues these eyes see as everybody does, in an edge of 3 to 1.
     const [r = 0, g = 0, b = 0, share = 0] = (t.acs.match(/[\d.]+/gu) ?? []).map(Number);
     const tint = `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
     const chosen = over(tint, share, t.s1);
     for (const eyes of ['no red', 'no green'] as const)
-      expect(apart(seenBy(eyes, chosen), seenBy(eyes, t.s1)), eyes).toBeGreaterThanOrEqual(0.08);
+      for (const ground of [t.bg, t.s1])
+        expect(
+          apart(seenBy(eyes, chosen), seenBy(eyes, ground)),
+          `${eyes}, on ${ground}`,
+        ).toBeGreaterThanOrEqual(0.08);
     expect(contrastRatio(t.ch, chosen)).toBeGreaterThanOrEqual(3);
   });
 
