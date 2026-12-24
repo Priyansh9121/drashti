@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { chooseMenuItem, windowShowing, type PageGlobals } from './helpers';
-import { launchMotionApp } from './ui29-operator-motion-native';
+import { launchMotionApp, owner } from './ui29-operator-motion-native';
 
 /*
  * alpha.31: an icon says what it does, once, for a hand that rests on it (while something is live only for a press, by a
@@ -69,6 +69,8 @@ test('an icon answers the hand that rests on it, once; live only the pressed one
       await d.engine.dispatch({ type: 'goLive', presentationId: id, slideIndex: 0 });
     });
     await expect(win.locator('#live-preview-title')).toHaveAttribute('data-lit', 'true');
+    // For 0.8 s after the show changes nothing in the window starts to move (engine/show-quiet.ts).
+    await expect.poll(async () => (await owner(win)).sinceShow ?? 0).toBeGreaterThan(800);
     await timers.hover();
     await timers.click();
     await movedTimes(win, 'lucide-timer', 2, 'the stopwatch, pressed while something is live');
@@ -94,7 +96,7 @@ test('an icon answers the hand that rests on it, once; live only the pressed one
 });
 
 test('the six signs of waiting move in step, and stand with reduced motion', async () => {
-  const { app } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
+  const { app } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively', DRASHTI_DIAGNOSTICS: '1' });
   try {
     await chooseMenuItem(app, 'component-gallery');
     const parts = await windowShowing(app, (p) => p.url().includes('gallery.html'), 'the parts');
