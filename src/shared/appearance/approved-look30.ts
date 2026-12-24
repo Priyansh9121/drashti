@@ -4,11 +4,24 @@ import { hexToOklch, oklchToHex } from './oklch';
 import { oklabMix } from './oklab';
 
 /**
- * The colours: the owner's two simple ones and the shiny ones (23 Dec 2026). A new computer opens in the first dark one,
- * or the first light one. alpha.30's 51 are gone from the list; each says which of these it opens as.
+ * The colours: the eleven of glass that keep still ("Day and night", the owner, 25 Dec 2026), then the shiny ones and the
+ * two simple ones (23 Dec). A new computer opens in the first dark one, or the first light one. alpha.30's 51 are gone
+ * from the list; each says which of these it opens as.
  */
 export const APPROVED_COLOURS_30 = approved.keep;
 export type ApprovedColour30 = (typeof APPROVED_COLOURS_30)[number];
+
+/** The four stops of the sun and moon switch, in the order of the day: sunrise, day, dusk, night. */
+export const SWITCH_STOPS = ['s75', 's82', 's92', 's83'] as const;
+
+/**
+ * The colour that belongs to this one, as light as it is dark: the one it names (`pair`), else Pearl Day for a dark one
+ * and Eclipse Night for a light one. One's own is not in the list: `dark` says what it is.
+ */
+export function partnerOf31(id: string, dark = true): string {
+  const colour = APPROVED_COLOURS_30.find((entry) => entry.id === id);
+  return colour?.pair ?? ((colour?.dark ?? dark) ? 's82' : 's83');
+}
 
 function rgb(value: string): number[] | null {
   if (!/^#[0-9a-f]{6}$/iu.test(value)) return null;
