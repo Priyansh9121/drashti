@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { shortcutText } from '../../../shared/keymap';
 import { useEngine } from '../engine/engine-store';
 import { arriveNotice31 } from '../motion/notice31';
+import { standAllForward } from '../motion/step-back';
 import { useMode } from '../operator/mode-store';
 import { useDragging } from '../playlists/drag';
 import { Button } from '../ui/Button';
@@ -114,8 +115,11 @@ function UndoLine({
   // the first frame, and its height and its time are as they were. A change made while it stands only changes its words.
   const stood = useRef(false);
   useLayoutEffect(() => {
-    if (shown && !stood.current && change !== told)
-      arriveNotice31(line.current, line.current?.querySelector('button'));
+    if (shown && !stood.current) {
+      // The question it answers has closed, and the column it is in was coming forward: its Undo never moves.
+      standAllForward();
+      if (change !== told) arriveNotice31(line.current, line.current?.querySelector('button'));
+    }
     stood.current = shown;
     if (shown) told = change;
   }, [shown, change]);
