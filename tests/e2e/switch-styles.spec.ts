@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SWITCH_STYLES } from '../../src/shared/appearance/switches';
@@ -104,10 +104,30 @@ test('the switches: chosen where they are tried, the same in every window, moved
     const cards = section.getByTestId('appearance-switches-choice');
     await expect(cards).toHaveCount(4);
     await section.getByTestId('appearance-switches-all').click();
-    await expect(cards).toHaveCount(SWITCH_STYLES.length);
+    await expect(cards).toHaveCount(1 + SWITCH_STYLES.length);
     await expect(section.getByText('For a children’s sabha')).toBeVisible();
     await section.scrollIntoViewIfNeeded();
     await test.info().attach('all thirteen', { body: await dialog.screenshot(), contentType: 'image/png' });
+
+    // Never chosen, they are as the colour has them (this computer's is of glass), and the first card says so. A key held
+    // down is one step, and the way back takes the word out of the file.
+    const kept = () => JSON.parse(readFileSync(join(userData, 'drashti-appearance.json'), 'utf8')) as object;
+    const asTheColour = section.locator('[data-switches-choice="colour"]');
+    await expect(asTheColour).toHaveAttribute('aria-checked', 'true');
+    await expect(asTheColour).toContainText('As the colour (Glass)');
+    await expect(win.locator('html')).toHaveAttribute('data-switches', 'glass');
+    await asTheColour.focus();
+    for (let i = 0; i < 6; i++) await win.keyboard.down('ArrowRight');
+    await win.keyboard.up('ArrowRight');
+    const plain = section.locator('[data-switches-choice="plain"]');
+    await expect(plain).toHaveAttribute('aria-checked', 'true');
+    await expect(plain).toBeFocused();
+    await expect(win.locator('html')).toHaveAttribute('data-switches', 'plain');
+    expect(kept()).toMatchObject({ switches: 'plain' });
+    await win.keyboard.press('ArrowLeft');
+    await expect(asTheColour).toHaveAttribute('aria-checked', 'true');
+    await expect(win.locator('html')).toHaveAttribute('data-switches', 'glass');
+    expect(kept()).not.toHaveProperty('switches');
 
     // Pressed, it is chosen and moves; pressed again, it goes off, and stays the one chosen.
     const card = section.locator('[data-switches-choice="tide"]');
@@ -127,6 +147,17 @@ test('the switches: chosen where they are tried, the same in every window, moved
     const back = await pictures(win);
     expect(back.at(-1), 'off again, as it stood before').toBe(tried[0]);
     await expect(card).toHaveAttribute('aria-checked', 'true');
+
+    // The colours' keys are the same: held down, the next one and no further, and one back.
+    const colours = dialog.getByTestId('appearance-choices').getByRole('radio');
+    await expect(colours.first()).toHaveAttribute('aria-checked', 'true');
+    await colours.first().focus();
+    for (let i = 0; i < 6; i++) await win.keyboard.down('ArrowRight');
+    await win.keyboard.up('ArrowRight');
+    await expect(colours.nth(1)).toHaveAttribute('aria-checked', 'true');
+    await expect(colours.nth(1)).toBeFocused();
+    await win.keyboard.press('ArrowLeft');
+    await expect(colours.first()).toHaveAttribute('aria-checked', 'true');
     await win.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
 
