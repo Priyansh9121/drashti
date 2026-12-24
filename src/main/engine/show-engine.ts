@@ -185,6 +185,17 @@ function keepingOver(next: AudioLayer, was: AudioLayer | null): AudioLayer {
 }
 
 /**
+ * The music playing now under what is put back (`was`): a slide's own sound over it comes and goes with its slide, as it
+ * does with no music (alpha.31); the one on all along goes on, and so does one that plays across a deck's slides.
+ */
+function withItsOver(music: AudioLayer, was: AudioLayer | null): AudioLayer {
+  const { over: now, ...alone } = music;
+  const over = operatorSound(was)?.over;
+  if (now?.across || (now?.mediaId === over?.mediaId && now?.startedAt === over?.startedAt)) return music;
+  return over ? { ...alone, over } : alone;
+}
+
+/**
  * Whether the engine's word on how the files play changed in the operator's levels and mutes alone (X33): a level
  * dragged, or a mute, with the rest (Audio's switch, the files' gains, the silent ones) as it was.
  */
@@ -2452,7 +2463,8 @@ export class ShowEngine {
    */
   private withLengths(layers: Layers): Layers {
     const playing = this.state.layers.audio;
-    if (playing?.music && layers.audio !== playing) layers = { ...layers, audio: playing };
+    if (playing?.music && layers.audio !== playing)
+      layers = { ...layers, audio: withItsOver(playing, layers.audio) };
     layers = this.withJumps(layers);
     // The slide's videos' points (Session 52), and the box's (Session 53): ones saved since they went off are not lost.
     const slide = layers.slide && this.slideClips(layers.slide);
