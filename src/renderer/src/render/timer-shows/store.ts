@@ -44,6 +44,11 @@ export function mayStop(on?: CanvasRenderingContext2D | null): void {
   // eslint-disable-next-line @typescript-eslint/only-throw-error -- no error: drawnWithin's caller knows it by isLater
   if (until < Infinity && pageNow() >= until) throw LATER;
 }
+/** What is made elsewhere (a program for the graphics chip) is not here yet: a drawing nobody sees comes again for it. */
+export function waitFor(here: () => boolean): void {
+  // eslint-disable-next-line @typescript-eslint/only-throw-error -- as above
+  if (until < Infinity && !here()) throw LATER;
+}
 /** Whether a drawing stopped only because its time was over. */
 export const isLater = (error: unknown): boolean => error === LATER;
 /** Draws for about `ms`, or as long as one part takes; whether nothing was left to make. */

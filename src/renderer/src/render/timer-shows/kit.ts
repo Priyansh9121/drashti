@@ -39,7 +39,7 @@ export interface Cell extends Box {
 /** How wide a character's place is, as a share of the digits' height: every digit the same, the colon narrow. */
 const WIDE = 0.62;
 const NARROW = 0.3;
-const wide = (ch: string): number => (/\d/u.test(ch) ? WIDE : NARROW);
+export const wideOf = (ch: string): number => (/\d/u.test(ch) ? WIDE : NARROW);
 
 /** Each character of the time in the middle of `box`, as large as fits, `gap` (a share of the height) between them. */
 export function cells(f: ShowFrame, box: Box = f.numbers, gap = 0): Cell[] {
@@ -49,13 +49,13 @@ export function cells(f: ShowFrame, box: Box = f.numbers, gap = 0): Cell[] {
   const before = Array.from(f.was);
   // One character fewer, and what is left of the old time was never the time ("0:00" of 10:00): it changes whole, at once.
   const whole = before.length <= chars.length && Number.isFinite(f.since);
-  const across = chars.reduce((sum, ch) => sum + wide(ch), 0) + gap * (chars.length - 1);
+  const across = chars.reduce((sum, ch) => sum + wideOf(ch), 0) + gap * (chars.length - 1);
   const h = Math.min(box.h, box.w / across);
   let x = box.x + (box.w - across * h) / 2;
   const y = box.y + (box.h - h) / 2;
   return chars.map((ch, i) => {
     const was = before[before.length - chars.length + i] ?? '';
-    const w = wide(ch) * h;
+    const w = wideOf(ch) * h;
     const cell = { ch, was, x, y, w, h, changed: whole && was !== ch };
     x += w + gap * h;
     return cell;
