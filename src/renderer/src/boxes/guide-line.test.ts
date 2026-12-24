@@ -51,6 +51,6 @@ describe('the safe-area marks over a slide', () => {
     expect(guideWords(colours.cut)).toEqual({ color: colours.cut, background: GUIDE_EDGE });
     const marks = readFileSync(join(__dirname, '../editor/SafeAreas.tsx'), 'utf8');
     expect(marks).not.toMatch(/var\(--color-|BLACK/u);
-    expect(marks.match(/\.\.\.label\(scale\), \.\.\.guideWords\(/gu)).toHaveLength(3);
+    expect(marks.match(/\.\.\.label\(scale\),\s+\.\.\.guideWords\(/gu)).toHaveLength(3);
   });
 });

@@ -69,6 +69,36 @@ export function SafeAreas({ slide, scale }: { slide: Size; scale: number }) {
       aria-hidden="true"
       style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
     >
+      {/* First, so that the other marks' words stand over a cut's line. */}
+      {cuts.map((c) => (
+        <div
+          key={`${c.group} ${String(c.x ?? '')} ${String(c.y ?? '')}`}
+          data-testid="guide-crop"
+          data-group={c.group}
+          data-y={c.y === null ? undefined : Math.round(c.y)}
+          data-x={c.x === null ? undefined : Math.round(c.x)}
+          style={{
+            position: 'absolute',
+            ...guideLine(px, GUIDE_COLOURS.cut),
+            // Two pixels: one, between two of the screen's, is half white and looks pink.
+            ...(c.y === null
+              ? { left: c.x - px, top: 0, width: 2 * px, height: h }
+              : { top: c.y - px, left: 0, height: 2 * px, width: w }),
+          }}
+        >
+          {/* On the slide's side of the line, so the group's name is never off the slide. */}
+          <span
+            style={{
+              ...label(scale),
+              ...guideWords(GUIDE_COLOURS.cut),
+              ...(c.x !== null && c.x > w / 2 ? { right: 0 } : { left: 0 }),
+              ...(c.y !== null && c.y > h / 2 ? { bottom: 0 } : { top: 0 }),
+            }}
+          >
+            Cut on “{c.group}”
+          </span>
+        </div>
+      ))}
       <div data-testid="safe-action" style={{ ...inset(ACTION_SAFE), ...guideFrame(px) }} />
       <div data-testid="safe-title" style={{ ...inset(TITLE_SAFE), ...guideFrame(px) }}>
         <span style={{ ...label(scale), ...guideWords(), left: 0, top: 0 }}>Words inside here</span>
@@ -89,26 +119,6 @@ export function SafeAreas({ slide, scale }: { slide: Size; scale: number }) {
           A message
         </span>
       </div>
-      {cuts.map((c) => (
-        <div
-          key={`${c.group} ${String(c.x ?? '')} ${String(c.y ?? '')}`}
-          data-testid="guide-crop"
-          data-group={c.group}
-          data-y={c.y === null ? undefined : Math.round(c.y)}
-          data-x={c.x === null ? undefined : Math.round(c.x)}
-          style={{
-            position: 'absolute',
-            ...guideLine(px, GUIDE_COLOURS.cut),
-            ...(c.y === null
-              ? { left: c.x - px / 2, top: 0, width: px, height: h }
-              : { top: c.y - px / 2, left: 0, height: px, width: w }),
-          }}
-        >
-          <span style={{ ...label(scale), ...guideWords(GUIDE_COLOURS.cut), left: 0, top: 0 }}>
-            Cut on “{c.group}”
-          </span>
-        </div>
-      ))}
     </div>
   );
 }
