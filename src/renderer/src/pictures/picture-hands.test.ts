@@ -93,6 +93,40 @@ it('the crop’s box and its handles stay as they were left', () => {
   }
 });
 
+it('one stray move with no button is not a letting go; a second one is, or one that comes late', () => {
+  const change = vi.fn();
+  react.at = 0;
+  const tree = elements(
+    CropBox({
+      frame: { current: frame as unknown as HTMLElement },
+      picture: { left: 0, top: 0, width: 100, height: 100 },
+      crop: FULL_CROP,
+      change,
+      shape: 'free',
+      turned: { width: 400, height: 200 },
+    }),
+  );
+  const on = part(tree, 'data-edge', 'se');
+  let now = 10_000;
+  /** What a drag's last move does, held again, after the moves with no button that came so long after each other. */
+  const after = (...waits: number[]) => {
+    now += 1000;
+    hears(on, 'onPointerDown', { clientX: 100, buttons: 1, timeStamp: now });
+    hears(on, 'onPointerMove', { clientX: 90, buttons: 1, timeStamp: (now += 16) });
+    change.mockClear();
+    for (const wait of waits)
+      hears(on, 'onPointerMove', { clientX: 300, buttons: 0, timeStamp: (now += wait) });
+    expect(change, 'a move with no button moves nothing').not.toHaveBeenCalled();
+    hears(on, 'onPointerMove', { clientX: 60, buttons: 1, timeStamp: (now += 16) });
+    return change.mock.calls.length;
+  };
+  expect(after(16)).toBe(1);
+  expect(after(16, 16)).toBe(0);
+  expect(after(150)).toBe(0);
+  // Each drag anew: the stray of the one before is forgotten.
+  expect(after(16)).toBe(1);
+});
+
 const editor = () => {
   react.at = 0;
   const tree = elements(

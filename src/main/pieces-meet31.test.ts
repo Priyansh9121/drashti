@@ -139,7 +139,7 @@ it('the keys of LIVE’s own rows stand inside their row, and the last row stand
 
 it('a slide’s small picture has a thin line round it, not a black frame: its black stops at its edge', () => {
   // A light colour's line lets what is under it through: over the picture's own black it was black, on every slide alike.
-  const pictures = ['editor/SlideEditor.tsx', 'editor/MediaPicker.tsx', 'practice/PracticeShow.tsx'].flatMap(
+  const pictures = ['editor/SlideList.tsx', 'editor/MediaPicker.tsx', 'practice/PracticeShow.tsx'].flatMap(
     (file) =>
       (
         readFileSync(join(import.meta.dirname, '../renderer/src', file), 'utf8').match(

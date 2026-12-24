@@ -815,7 +815,11 @@ describe('a backup made by hand is read back', () => {
 
       dialogs.next = [0, 0];
       await restore(damagedOnes);
-      expect(JSON.parse(readFileSync(request, 'utf8'))).toEqual({ from: folder, anyway: true });
+      expect(JSON.parse(readFileSync(request, 'utf8'))).toEqual({
+        from: folder,
+        anyway: true,
+        id: expect.any(String) as string,
+      });
       expect(restarts).toBe(1);
       rmSync(request);
 
@@ -824,7 +828,10 @@ describe('a backup made by hand is read back', () => {
       expect(existsSync(request)).toBe(false);
 
       await restore(ui);
-      expect(JSON.parse(readFileSync(request, 'utf8'))).toEqual({ from: folder });
+      expect(JSON.parse(readFileSync(request, 'utf8'))).toEqual({
+        from: folder,
+        id: expect.any(String) as string,
+      });
     } finally {
       w.clean();
     }

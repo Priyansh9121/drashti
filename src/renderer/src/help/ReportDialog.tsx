@@ -4,7 +4,7 @@ import type { LogPeriod } from '../../../shared/log-period';
 import { REPORT_LIMITS, reportStateWords, reportWhen, type ReportStateView } from '../../../shared/report';
 import { featureGroups } from '../../../shared/report-features';
 import { useMode } from '../operator/mode-store';
-import { DialogSectionTitle } from '../ui/DialogSectionTitle';
+import { SectionTitle } from '../ui/SectionTitle';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field, Select, Textarea, TextInput } from '../ui/Field';
@@ -67,11 +67,8 @@ function WritePage() {
   return (
     <div className="flex min-h-0 flex-col gap-4">
       <section aria-labelledby="report-where" className="flex flex-col gap-2">
-        <DialogSectionTitle id="report-where">Where is the problem?</DialogSectionTitle>
-        <p className="text-xs text-muted">
-          Tick each feature it is in, from the Manual’s chapters, or find one by its name. Several may be
-          ticked.
-        </p>
+        <SectionTitle id="report-where">Where is the problem?</SectionTitle>
+        <p className="text-sm text-muted">Tick what it is about, one or more, or find it by its name.</p>
         <TextInput
           type="search"
           aria-label="Find a feature"
@@ -124,7 +121,7 @@ function WritePage() {
       </section>
       {s.chosen.length > 0 && (
         <section aria-labelledby="report-what" className="flex flex-col gap-3">
-          <DialogSectionTitle id="report-what">What happened?</DialogSectionTitle>
+          <SectionTitle id="report-what">What happened?</SectionTitle>
           {s.chosen.map((c) => (
             <div key={c.feature.id} className="flex flex-col gap-2">
               <Field label={`What went wrong with ${c.feature.name}?`}>
@@ -162,7 +159,7 @@ function WritePage() {
         </div>
       )}
       <section aria-labelledby="report-with" className="flex flex-col gap-2">
-        <DialogSectionTitle id="report-with">Send with it</DialogSectionTitle>
+        <SectionTitle id="report-with">Send with it</SectionTitle>
         <Checkbox
           label="Diagnostics and show health: the versions, setup, graphics, counts and log, never words from the library."
           checked={s.diagnostics}
@@ -212,13 +209,12 @@ function WritePage() {
       {opened?.via != null && (
         <p className="text-xs text-muted">
           It goes to the admin through Main (“{opened.via}”), with Main’s Gmail and this node’s name (
-          {opened.computer}), so the admin can answer.
+          {opened.computer}).
         </p>
       )}
       {opened?.via === null && (
         <p className="text-xs text-muted">
-          Your Gmail ({opened.gmail}) and this computer’s name ({opened.computer}) go with it, so the admin
-          can answer you.
+          Your Gmail ({opened.gmail}) and this computer’s name ({opened.computer}) go with it.
         </p>
       )}
     </div>
@@ -366,12 +362,14 @@ export function ReportDialog() {
     s.page === 'write' ? (
       <>
         <Button onClick={() => void showReports()}>Your reports</Button>
-        <span className="flex-1" />
+        {/* Why Review… cannot be pressed yet, beside it. */}
+        <p className="min-w-0 flex-1 text-right text-sm text-pretty text-muted">
+          {cannot === null && problem}
+        </p>
         <Button onClick={closeReport}>Cancel</Button>
         <Button
           variant="primary"
           disabled={Boolean(problem) || s.busy || cannot !== null || s.opened?.full === true}
-          title={problem ?? undefined}
           onClick={() => void review()}
         >
           Review…

@@ -108,7 +108,9 @@ export function connectEngineSource(source: EngineSource, options: EngineConnect
     const before = state;
     const start = before?.videoStart;
     const result = mirror.apply(message);
-    if (result === 'applied') {
+    if (result === 'word') {
+      if (hearClock(message.sentAt, mirror.clockSet)) clockHeard();
+    } else if (result === 'applied') {
       // The clock and the moments moved with it, in one step.
       const clockMoved = hearClock(message.sentAt, mirror.clockSet);
       state = mirror.state && time.of(mirror.state, mirror.clockSet);

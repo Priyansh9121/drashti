@@ -426,7 +426,7 @@ export class LinkServer {
       this.host.resync();
       return;
     }
-    if (result !== 'applied') return;
+    if (result !== 'applied' && result !== 'word') return;
     const text = JSON.stringify({ type: 'engine', message } satisfies ToNode);
     for (const c of this.clients) if (c.node) this.sendText(c, text);
     this.clockAnswers.engineSaid(message);

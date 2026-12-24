@@ -208,7 +208,7 @@ describe('messages people see', () => {
       expect(words).not.toContain('placeholder system text');
       expect(words).toMatch(/^[A-Z].*\.$/u);
     }
-    expect(fileProblem(coded('ENOSPC'))).toContain('free some space');
+    expect(fileProblem(coded('ENOSPC'))).toContain('Free some space');
     // What to do depends on what Drashti was doing: reading what it was given, writing where the
     // person chose, or writing in its own folder (where choosing another drive is no way out).
     for (const use of ['read', 'write', 'own'] as const)

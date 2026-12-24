@@ -420,8 +420,8 @@ export function StageTemplateDialog({ onClose }: { onClose: () => void }) {
         </div>
         <Notice tone="info" compact data-testid="stage-template-where">
           {stages > 0
-            ? 'Made, it is chosen at once for the stage screens: every one shows it.'
-            : 'Made, it is chosen at once for the stage screens, though none is set up yet: they show it once there are some.'}
+            ? 'Every stage screen shows it as soon as it is made.'
+            : 'No stage screen is set up yet. They show this one once there are some.'}
         </Notice>
       </div>
     </Dialog>

@@ -95,7 +95,7 @@ export function PipLayoutSlot({
         </p>
       )}
       {showsPlace(layouts.chosenId) && (
-        <div role="group" aria-labelledby={whereId} className="space-y-2" data-testid="pip-window-place">
+        <div role="group" aria-labelledby={whereId} className="space-y-2 pt-2" data-testid="pip-window-place">
           <h3 id={whereId} className="text-sm font-semibold">
             {WINDOW_WORDS.where}
           </h3>

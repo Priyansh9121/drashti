@@ -245,7 +245,7 @@ export function PipLayoutEditor({ platform = '' }: { platform?: string }) {
   return (
     <Dialog
       title="Picture in Picture layouts"
-      subtitle="Where the slides and the speaker sit on the audience screens. Use this layout chooses the one Picture in Picture shows."
+      subtitle="Where the slides and the speaker sit on the hall’s screens."
       size="full"
       onClose={() => {
         if (s.saving) return;

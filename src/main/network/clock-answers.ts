@@ -1,4 +1,5 @@
 import type { EngineMessage } from '../../shared/engine/protocol';
+import { SurelyOff } from '../../shared/wall-clock';
 import { CLOCK_LOOK_MS, CLOCK_STEP_MS, ClockSteps } from '../engine/clock-step';
 
 /*
@@ -26,6 +27,7 @@ export class ClockAnswers {
   /** How far the engine had said its clock was set in all; and how far this worker's is ahead of the engine's (ms). */
   private said = 0;
   private ahead = 0;
+  private readonly surely = new SurelyOff();
 
   constructor(
     private readonly steps = new ClockSteps(),
@@ -60,6 +62,9 @@ export class ClockAnswers {
       // was sent. That itself is out by the word's way here.
       const could = [0, this.ahead, this.ahead - (clockSet - this.said)];
       this.isAhead(could.reduce((a, b) => (Math.abs(apart - b) < Math.abs(apart - a) ? b : a)));
+      // A word held up on its way can make that choice a wrong one: the next ones put it right.
+      this.surely.set ||= clockSet !== 0 || this.ahead !== 0;
+      this.isAhead(this.ahead + this.surely.told(apart - this.ahead, sentAt - clockSet, this.ahead !== 0));
     }
     this.said = clockSet;
     this.answerAll();
