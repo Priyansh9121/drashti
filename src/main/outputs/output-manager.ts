@@ -1,4 +1,11 @@
-import { keyToSave, matchDisplays, sameKey } from '../../shared/display-match';
+import {
+  keyToSave,
+  type MatchCandidate,
+  matchDisplays,
+  sameKey,
+  seenAs,
+  surely,
+} from '../../shared/display-match';
 import { CLOSES_WINDOWS, type ScreenSwitch, type ScreenSwitches } from '../../shared/screen-switches';
 import type {
   DisplayInfo,
@@ -32,6 +39,12 @@ export interface OutputManagerDeps {
   screens(): ScreenConfig[];
   saveDisplayKey(screenId: string, key: DisplayKey): void;
   openWindow(screen: ScreenConfig, display: DisplayInfo): OutputWindow;
+  /**
+   * The displays known to be others than this one (screens-service.ts). Main knows every display's job, so one it does
+   * not know, there in a screen's place, is new and the screen's from then on. A node knows only its own screens: it
+   * has none of this, shows the picture there meanwhile, and goes back to the screen's own display.
+   */
+  others?(key: DisplayKey): Iterable<{ id: number; label: string }>;
   /** Called after every reconcile, so the operator and outputs can refresh. */
   onChange(): void;
   /** An output's display went away: it is kept hidden a while (ROB-4). */
@@ -72,6 +85,8 @@ export class OutputManager {
   /** Outputs whose display went away, hidden for DISPLAY_DROP_MS in case it comes back (ROB-4). */
   private readonly held = new Map<string, { window: OutputWindow; cancel: () => void }>();
   private statuses: ScreenStatus[] = [];
+  /** The displays there beside each screen's own when that was last there: none of them is it (alpha.31). */
+  private readonly beside = new Map<string, readonly string[]>();
   /** Screens whose window the watchdog gave up on (Session 23): not "showing" until it reports again. */
   private readonly stopped = new Set<string>();
   /** Screens the heartbeat restarted again and again (a23-heartbeat), with how many times in a row. */
@@ -130,6 +145,14 @@ export class OutputManager {
     return which !== null && this.off.has(which) && CLOSES_WINDOWS[which];
   }
 
+  /** A screen as its display is looked for, here and in screens-service.ts: with the displays known to be others. */
+  candidate({ id, displayKey }: { id: string; displayKey: DisplayKey }): MatchCandidate {
+    const others = [...(this.deps.others?.(displayKey) ?? [])].map(seenAs);
+    const not = new Set([...(this.beside.get(id) ?? []), ...others]);
+    not.delete(seenAs(displayKey));
+    return { screenId: id, key: displayKey, not };
+  }
+
   reconcile(): void {
     // Quitting: nothing opens or is put back (QA24-QUITRACE-1); the quit closes what is open.
     if (this.quit) return;
@@ -140,9 +163,14 @@ export class OutputManager {
     );
     // Matched with the rest, so each keeps its display while off and opens on it again (Session 50).
     const matches = matchDisplays(
-      assigned.map((s) => ({ screenId: s.id, key: s.displayKey })),
+      assigned.map((s) => this.candidate(s)),
       displays,
     );
+    const known = (key: DisplayKey, d: DisplayInfo) => this.deps.others !== undefined || surely(key, d);
+    for (const { id, displayKey } of assigned) {
+      const own = displays.find((d) => d.id === matches.get(id));
+      if (own && known(displayKey, own)) this.beside.set(id, displays.filter((d) => d !== own).map(seenAs));
+    }
     const off = new Set(assigned.filter((s) => this.switchedOff(s)).map((s) => s.id));
     const wanted = new Set(assigned.filter((s) => !off.has(s.id)).map((s) => s.id));
 
@@ -180,7 +208,8 @@ export class OutputManager {
       // Remember the display's current fingerprint so the next start matches exactly: its own identity too
       // (Session 55), kept as saved while the display's is not known now.
       const key = keyToSave(screen.displayKey, display);
-      if (!sameKey(screen.displayKey, key)) this.deps.saveDisplayKey(screen.id, key);
+      if (known(screen.displayKey, display) && !sameKey(screen.displayKey, key))
+        this.deps.saveDisplayKey(screen.id, key);
       const entry = this.open.get(screen.id);
       const held = this.held.get(screen.id);
       if (entry) entry.window.setBounds(display.bounds);

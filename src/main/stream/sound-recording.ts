@@ -341,7 +341,7 @@ export class SoundRecording {
     session.begun = true;
     const audio = samples.subarray(offset);
     if (session.queuedBytes + audio.byteLength > MAX_QUEUED_BYTES) {
-      void this.stop('Sound recording stopped because the disk could not keep up.');
+      void this.stop('Sound recording stopped because the drive could not keep up.');
       return;
     }
     session.lastAudioAt = now;

@@ -4,8 +4,10 @@ import { LEGACY_TRANSITION_KINDS, ADDED_TRANSITION_KINDS } from '../../../shared
 import { fitted } from '../playlists/RepeatBar';
 import repeatSource from '../playlists/RepeatBar.tsx?raw';
 import deckSource from '../editor/DeckTransitions.tsx?raw';
+import slideSource from '../editor/SlideTransition.tsx?raw';
 import panelSource from '../editor/SlidePanel.tsx?raw';
 import ribbonSource from '../editor/Ribbon.tsx?raw';
+import quickSource from '../editor/QuickTools.tsx?raw';
 import { PHASE2_TRANSITIONS, phase2DurationOnSelection } from '../../../shared/phase2-transition-registry';
 
 describe('reviewed defaults through the existing transition controls', () => {
@@ -29,9 +31,12 @@ describe('reviewed defaults through the existing transition controls', () => {
       fitted({ ...settings, transition: { kind: 'soft-cut', durationMs: 160 } }).transition.durationMs,
     ).toBe(300);
   });
-  it('uses the current reviewed defaults on a new selection through all four existing hosts', () => {
-    for (const source of [repeatSource, deckSource, panelSource, ribbonSource])
+  it('uses the current reviewed defaults on a new selection in every place that has one', () => {
+    for (const source of [repeatSource, deckSource, slideSource])
       expect(source.includes('phase2DurationOnSelection(')).toBe(true);
+    // A slide's own is chosen through SlideTransition alone, wherever it stands (alpha.31).
+    for (const source of [ribbonSource, quickSource]) expect(source).toContain('<SlideTransition ');
+    expect(panelSource).toContain('chosenTransition(');
     expect(repeatSource).toContain('REPEAT_TRANSITION_MS.min / 1000');
     expect(repeatSource).not.toContain('repeatTransitionMinimum');
     expect(deckSource).not.toContain("exact={t.kind === 'soft-cut'}");
