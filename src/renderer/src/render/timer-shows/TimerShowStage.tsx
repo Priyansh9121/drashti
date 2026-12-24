@@ -160,7 +160,7 @@ export function TimerShowStage({
       if (waits && its.to >= now) made.current.from = alone && !rests ? now : -Infinity;
       const late = font === '' || (waits && its.to < now);
       // What was drawn last stands for one frame more: nothing was made on this canvas (paint.ts, madeHere).
-      if (kept && chipless && (does === 'make' || (late && before !== undefined))) {
+      if (kept && chipless && (does === 'make' || (asked && late && before !== undefined))) {
         was.last = '';
         return { drawing: 0, making };
       }
@@ -211,13 +211,17 @@ export function TimerShowStage({
       const waits = made.current.from === null;
       const chipless = drawsWithoutChip();
       const between = (waits || pace.current.every === 2) && n % 2 === 1;
-      // Without a chip pictures are made in the frames between, where it has some, and else in one of so many.
-      const makes = waits ? between : n % TURNS_EVERY === (pace.current.every === 2 ? 1 : 0);
-      const alone = between || (before !== null && at - before > SLOW_MS);
+      // Without a chip an audience's screen makes pictures in the frames between, where it has some, and else in one of
+      // so many. The operator's window keeps those free, for presses are answered there; LIVE's pictures are small.
+      const apart = chipless && document.body.classList.contains('output');
+      const makes = waits
+        ? between || !apart
+        : n % TURNS_EVERY === (apart && pace.current.every === 2 ? 1 : 0);
+      const slow = before !== null && at - before > SLOW_MS;
       // What was asked for since the last frame is in this one already.
       const rests =
-        drawn.current.asked || (chipless && at - pressed < ANSWER_MS) || (between && !(chipless && makes));
-      const does = !chipless ? 'both' : !makes ? 'draw' : alone ? 'make' : 'both';
+        drawn.current.asked || (chipless && at - pressed < ANSWER_MS) || (between && !(apart && makes));
+      const does = !chipless ? 'both' : !makes ? 'draw' : apart && (between || slow) ? 'make' : 'both';
       const took = rests ? NOTHING : paint(false, does);
       drawn.current.asked = false;
       // Not judged while it is covered or the computer asks for less movement: nothing of it is in those frames. Nor
