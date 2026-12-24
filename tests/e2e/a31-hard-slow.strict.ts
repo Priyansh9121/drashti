@@ -52,7 +52,8 @@ import { makeTestVideo } from './test-media';
  *   up       such a timer put up over a slide, in the hall and in LIVE, and Next pressed at once: with its pictures made,
  *            and just made in the library, before they are (A31_SLOW_PICTURES: the hall as it stands then, a picture)
  *   first    a timer made and put up at once, looked at in every frame of the hall: its time is there from the first
- *            one on, its animation comes in over it, and nothing stands still meanwhile
+ *            one on, its animation comes in over it, and nothing stands still meanwhile (A31_SLOW_PICTURES: the hall
+ *            0.3, 1 and 3 s after its first frame, or as A31_SLOW_AT says; how long it stood still is not judged then)
  *   over     lower thirds coming and going over a playing video while Next is pressed
  *   crowd    two audience screens, the stage and the stream's page at once: a video, a lower third and a timer up
  * For each: `answer` the press to the operator window's next painted frame; `sent` to the change leaving Main; `hall` to
@@ -1280,8 +1281,23 @@ test('first: an animated timer put up as soon as it is made has its time in ever
     );
     if (kept !== undefined) {
       mkdirSync(kept, { recursive: true });
-      for (let k = 0; k < 6; k++)
-        await hall().screenshot({ path: join(kept, `${build}-first-${digits}-${String(k)}.png`) });
+      for (const s of (process.env['A31_SLOW_AT'] ?? '0.3,1,3').split(',').map(Number)) {
+        const ms = await hall().evaluate(
+          (after) =>
+            new Promise<number>((done) => {
+              const look = () => {
+                const [first] = (globalThis as unknown as { seen31: [number, number][] }).seen31;
+                const now = performance.now() - (first?.[0] ?? Infinity);
+                if (now >= after) done(Math.round(now));
+                else requestAnimationFrame(look);
+              };
+              look();
+            }),
+          1000 * s,
+        );
+        const file = `${build}-${digits}-${String(ms).padStart(4, '0')}ms.jpg`;
+        await hall().screenshot({ path: join(kept, file), type: 'jpeg', quality: 85, scale: 'css' });
+      }
     }
     await letTimePass(win, 8000, 'its pictures are made and its animation is in');
     const seen = await hall().evaluate(
