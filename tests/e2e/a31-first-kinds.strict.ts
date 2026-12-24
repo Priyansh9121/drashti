@@ -122,7 +122,10 @@ test('nothing in a show is drawn in a way the graphics chip has not been asked f
 
   const file = join(tmpdir(), `drashti-first-kinds-${String(process.pid)}.json`);
   await app.evaluate(({ contentTracing }, to) => contentTracing.stopRecording(to), file);
-  type Event = { name: string; ts?: number };
+  interface Event {
+    name: string;
+    ts?: number;
+  }
   const { traceEvents } = JSON.parse(readFileSync(file, 'utf8')) as { traceEvents: Event[] };
   rmSync(file);
   const seen = new Set<string>();
@@ -159,10 +162,10 @@ test('none of it is drawn while something is live, nor while somebody is at work
     const g = globalThis as { drawn?: number; again?: () => void };
     const make = createImageBitmap.bind(globalThis);
     g.drawn = 0;
-    globalThis.createImageBitmap = ((from: ImageBitmapSource) => {
+    globalThis.createImageBitmap = (from: ImageBitmapSource) => {
       g.drawn = (g.drawn ?? 0) + 1;
       return make(from);
-    }) as typeof createImageBitmap;
+    };
   });
   const drawn = () => win.evaluate(() => (globalThis as { drawn?: number }).drawn ?? 0);
   const madeAll = () => win.evaluate((mark) => performance.getEntriesByName(mark).length, MADE);

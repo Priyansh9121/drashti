@@ -57,7 +57,7 @@ describe('the kinds of drawing made before a show', () => {
     await settled();
     const [worker] = StandIn.made;
     expect(worker?.asked).toBe(1);
-    let free = () => undefined as void;
+    let free: () => void = () => undefined;
     hands.off = () => new Promise((resolve) => (free = resolve));
     await through(worker);
     expect(worker?.asked).toBe(1);
