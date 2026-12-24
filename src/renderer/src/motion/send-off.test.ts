@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { arcOf, PLANE, planeFrames } from './send-off';
+
+/** A frame's place and lean. */
+function at(frame: Keyframe | undefined) {
+  const [x = NaN, y = NaN, lean = NaN] = (
+    String(frame?.['transform']).match(/-?[\d.]+(?=px|deg)/gu) ?? []
+  ).map(Number);
+  return { x, y, lean };
+}
+const key = { x: 400, y: 500 };
+
+describe('the paper plane', () => {
+  it('leaves the middle of its key and lands where what was sent stands, over an arc', () => {
+    const message = { x: 260, y: 360 };
+    const frames = planeFrames(key, message, true);
+    expect(frames).toHaveLength(PLANE.steps + 1);
+    expect(at(frames[0])).toMatchObject(key);
+    expect(at(frames.at(-1))).toMatchObject(message);
+    // Off the straight line between the two: an arc.
+    const { x, y } = at(frames[PLANE.steps / 2]);
+    const straight = Math.abs((message.x - key.x) * (key.y - y) - (key.x - x) * (message.y - key.y));
+    expect(straight / Math.hypot(message.x - key.x, message.y - key.y)).toBeGreaterThan(12);
+  });
+
+  it('goes over the higher of two places beside each other, its nose first up and then down', () => {
+    const badge = { x: 700, y: 500 };
+    expect(arcOf(key, badge).y).toBeLessThan(key.y - 60);
+    const frames = planeFrames(key, badge, true);
+    expect(at(frames[2]).lean).toBeLessThan(-10);
+    expect(at(frames.at(-2)).lean).toBeGreaterThan(10);
+  });
+
+  it('turns back on its way when it was refused, and comes home', () => {
+    const frames = planeFrames(key, { x: 476, y: 466 }, false);
+    expect(at(frames.at(-1))).toMatchObject(key);
+    const far = Math.max(...frames.map((frame) => at(frame).x));
+    expect(far).toBeGreaterThan(key.x + 20);
+    expect(far).toBeLessThan(476);
+  });
+
+  it('is over in under 600 ms, seen in its middle, and moves nothing but its place and how clear it is', () => {
+    expect(PLANE.away).toBeLessThan(600);
+    for (const sent of [true, false]) {
+      const frames = planeFrames(key, { x: 300, y: 300 }, sent);
+      expect(frames[PLANE.steps / 2]?.['opacity']).toBe(1);
+      expect(frames.at(-1)?.['opacity']).toBe(0);
+      for (const frame of frames)
+        expect(Object.keys(frame).sort()).toEqual(['offset', 'opacity', 'transform']);
+    }
+  });
+});

@@ -6,6 +6,7 @@ import type { MessageTemplate } from '../../../shared/messages';
 import { fieldOf, fillMessage, messageItemId, templateFields } from '../../../shared/messages';
 import { placeWords } from '../../../shared/message-look';
 import { pushRemoval } from '../library/undo';
+import { useFliesUp } from '../motion/send-off';
 import type { TimerState } from '../../../shared/timers';
 import { useEngine } from '../engine/engine-store';
 import { Badge } from '../ui/Badge';
@@ -46,6 +47,7 @@ function TemplateRow({
   const show = () => {
     const filled = fillMessage(t, values, (id) => timers.find((x) => x.id === id)?.name ?? 'timer');
     if (!filled.message) {
+  const fliesUp = useFliesUp(shown);
       setProblem(`Fill in ${filled.missing.map((n) => `{${n}}`).join(', ')} first.`);
       return;
     }
@@ -57,12 +59,17 @@ function TemplateRow({
       data-testid="message-row"
       data-shown={shown ? 'true' : undefined}
       // A tool's row (ui/cards.ts): it answers the pointer as its Layout draws it (operator/tools-layout.css).
+    fliesUp();
       data-tool-row=""
       className={cx(TOOL_ROW, 'space-y-1.5 px-2.5 py-2')}
     >
       <div data-tool-keys31="" className="flex items-center gap-2">
         <Truncate text={t.name} className="flex-1 text-sm font-medium" />
-        {shown && <Badge tone="live">On the screens</Badge>}
+        {shown && (
+          <Badge tone="live" data-lands="">
+            On the screens
+          </Badge>
+        )}
         {!operateOnly && (
           <IconButton
             icon={pinned ? PinOff : Pin}

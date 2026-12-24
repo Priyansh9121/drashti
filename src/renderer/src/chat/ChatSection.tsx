@@ -9,8 +9,9 @@ import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { ConfirmDialog } from '../ui/Dialog';
 import { Textarea } from '../ui/Field';
-import { FolderOpen, MessagesSquare, Send, Trash2 } from '../ui/icons';
+import { FolderOpen, MessagesSquare, Trash2 } from '../ui/icons';
 import { LIVE_SECTION, Panel } from '../ui/Panel';
+import { SendButton, useSending } from '../ui/SendButton';
 import { useScrolls } from '../ui/scrolls';
 import { TurningChevron } from '../ui/TurningChevron';
 import { EmptyState, Loading } from '../ui/States';
@@ -241,17 +242,21 @@ function InviteLine({ invite }: { invite: ChatInvite | null }) {
  * show's unless the operator goes back into the box.
  */
 function Composer({ draft, onDraft }: { draft: string; onDraft: (text: string) => void }) {
-  const [sending, setSending] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const sending = useSending();
   const box = useRef<HTMLTextAreaElement>(null);
   const check = composerCheck(draft);
   const lineId = useId();
   const send = async () => {
-    if (!check.canSend || sending) return;
-    setSending(true);
+    if (!check.canSend || busy) return;
+    setBusy(true);
     box.current?.blur();
-    const result = await chatAction((chat) => chat.send(draft));
-    setSending(false);
-    if (result.ok) onDraft('');
+    const went = await sending.send(
+      async () => (await chatAction((chat) => chat.send(draft))).ok,
+      () => document.querySelector('[data-testid="chat-messages-box"] li:last-child'),
+    );
+    setBusy(false);
+    if (went) onDraft('');
   };
   return (
     <form
@@ -289,17 +294,18 @@ function Composer({ draft, onDraft }: { draft: string; onDraft: (text: string) =
           className="min-w-0 flex-1 resize-none px-2 py-1.5"
           data-testid="chat-text-box"
         />
-        <Button
+        <SendButton
           type="submit"
           variant="primary"
           size="sm"
-          icon={Send}
-          disabled={!check.canSend || sending}
+          sending={sending}
+          more={check.canSend}
+          disabled={!check.canSend || busy}
           className="shrink-0"
           data-testid="chat-send"
         >
           Send
-        </Button>
+        </SendButton>
       </div>
       {/* A line of its own, there while nothing is said, so the people under it never move as it comes and goes. */}
       <p

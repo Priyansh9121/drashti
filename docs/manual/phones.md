@@ -101,7 +101,7 @@ When this computer's address changes, Drashti makes a new certificate for it the
 **How:**
 
 1. Press **Chat** among the tool buttons, after **Messages**.
-2. Type in the box and press **Send** (or Enter). You write as **Operator**.
+2. Type in the box and press **Send** (or Enter). It says **Sent** once your message is in the chat. You write as **Operator**.
 3. For more people, press **Show the Chat QR code** in **Phones**, and let each phone scan it within 10 minutes.
 4. While Chat is closed, its tool button shows how many new messages came in.
 5. **Clear chat** empties it for everyone. **Remove…** under **People in the chat** cuts a phone off at once.
