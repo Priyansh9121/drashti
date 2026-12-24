@@ -349,6 +349,7 @@ import { TrimmedVideos } from './db/trimmed';
 import { PlaylistTrims } from './convert/playlist-trims';
 import { conversionsLookAt, SaveWake } from './convert/save-wake';
 import { TRIM_RECORDS_FILE, TrimRecords } from './convert/trim-records';
+import { PIECES_FOLDER } from './convert/pieced-video';
 import { audioTrimEstimatedBytes, queueTrimCopy, readTrimInfo } from './convert/trim-copy';
 import { exportMediaFile } from './convert/export-file';
 import { frameAtOrBefore } from './convert/frame-at';
@@ -1601,10 +1602,12 @@ function cannotOpenLibrary(error: unknown, before = ''): void {
   );
 }
 
-/** Carry out a restore asked for before the restart, if there is one (ids and counts only in the log). */
 /** The small window that says what is done to the library before Drashti opens (library/in-order.ts). */
 let openingWindow: BrowserWindow | null = null;
-/** What came of it `beforehand`, in a process of its own (library/in-order.ts); without that, done here. */
+/**
+ * Carry out a restore asked for before the restart, if there is one (ids and counts only in the log). `beforehand`: what
+ * came of it in a process of its own (library/in-order.ts); without that, it is done here.
+ */
 function pendingRestore(beforehand?: () => RestoreOutcome): RestoreOutcome {
   try {
     const outcome =
@@ -3893,12 +3896,13 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       });
     };
   let eventsScreensWas: ScreenState[] | null = [];
-  const manager = new OutputManager({
+  const manager: OutputManager = new OutputManager({
     listDisplays,
     screens: () => screenRepo.screens(),
     saveDisplayKey: (id, key) => {
       screenRepo.setDisplayKey(id, key);
     },
+    others: (key) => screens.others(key),
     openWindow: (config, display) => {
       log.info(
         `Opening output "${config.name}" on ${display.label || display.id} (${display.pixelWidth}x${display.pixelHeight} @ ${display.refreshHz} Hz)`,
@@ -4841,6 +4845,10 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       typeof payload.text === 'string'
     )
       automaticErrorRuntime?.operatorNotice(payload.text);
+  };
+  /** Edit › Undo and Redo: asked in the slide editor's or the studio's window while it has the keyboard, else here. */
+  const askEditing = (channel: typeof IPC.app.undo | typeof IPC.app.redo) => () => {
+    sendToPage(slideEditor?.focused() ?? studio.focused() ?? operatorWindow, channel, { at: Date.now() });
   };
   /** A window went down with changes not saved: the watchdog loads it again, or it closes. */
   const lostIn = (name: string, closes = false) => {
@@ -6609,6 +6617,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
             conversions.saveCopy(source, dest, info, { ...copy, beforePublish }),
         },
         input,
+        join(mediaDir, PIECES_FOLDER),
       ),
     cancel: (id) => conversions.cancelFile(id),
     pendingChanged: (ids) => sendToOperator(IPC.media.preparingTrimsChanged, ids),
@@ -6854,6 +6863,12 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       sendToOperator(IPC.app.notice, { text });
     else startNotice = startNotice ? `${startNotice}\n\n${text}` : text;
   };
+  // Chromium's own list of what was typed, in the page that asks (ui/edit-undo.ts).
+  handle(IPC.app.undoTyping, (e, how) => {
+    if (how === 'redo') e.sender.redo();
+    else e.sender.undo();
+    return null;
+  });
   handle(IPC.app.dismissRecovery, (e) => {
     if (fromOperator(e)) recovery = null;
     return null;
@@ -12144,35 +12159,9 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     reloadOperator: () => {
       operatorWindow?.webContents.reload();
     },
-    undo: {
-      accelerator: acceleratorFor('undo'),
-      run: () => {
-        // The slide editor's window, when it has the keyboard (Session 55, Part 17a): its typing, or its last change.
-        const editing = slideEditor?.focused();
-        if (editing) {
-          editing.webContents.undo();
-          slideEditor?.send(IPC.app.undo, { at: Date.now() });
-          return;
-        }
-        // Undo typing in a text field (as the standard Edit menu would); the page ignores the
-        // message then, and otherwise undoes the last removal.
-        operatorWindow?.webContents.undo();
-        sendToOperator(IPC.app.undo, { at: Date.now() });
-      },
-    },
-    redo: {
-      run: () => {
-        const editing = slideEditor?.focused();
-        if (editing) {
-          editing.webContents.redo();
-          slideEditor?.send(IPC.app.redo, { at: Date.now() });
-          return;
-        }
-        // As Undo: redo typing in a text field.
-        operatorWindow?.webContents.redo();
-        sendToOperator(IPC.app.redo, { at: Date.now() });
-      },
-    },
+    // The window with the keyboard takes back its own: what is typed in its field, or its last change (ui/edit-undo.ts).
+    undo: { accelerator: acceleratorFor('undo'), run: askEditing(IPC.app.undo) },
+    redo: { run: askEditing(IPC.app.redo) },
     uncoverControls: { accelerator: uncoverAccelerator, run: uncover },
     logDays,
     automaticErrorReports:

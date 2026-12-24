@@ -166,7 +166,7 @@ async function copyService(computer: ProxyComputer) {
     saveCopy(_source: string, _dest: string, _info: MediaInfo, copy: CopyOptions) {
       const done = (async (): Promise<FitResult> => {
         await Promise.resolve();
-        const verdict = copy.inspect?.(SPEC_FILE, { words: SPEC_WORDS, more: [] });
+        const verdict = copy.inspect?.(SPEC_FILE, { words: SPEC_WORDS, packets: [[], [], [], []], more: [] });
         if (verdict === false) return { ok: true, copy: null };
         if (typeof verdict === 'string') return { ok: false, message: verdict };
         started += 1;

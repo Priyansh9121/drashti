@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SOUND_EXTENSIONS } from '../../shared/media';
 import { PLAIN_VIDEO_EDIT } from '../../shared/video-edit';
 import { clipExportArgs } from '../convert/clip-export-plan';
-import { combinePlan, type CombineInput } from '../convert/combine-plan';
+import { combinePlan, combineReadArgs, type CombineInput } from '../convert/combine-plan';
 import { type ConvertService, preparationInfoArgs } from '../convert/convert-service';
 import { editPlan } from '../convert/edit-plan';
 import { frameAtOrBefore } from '../convert/frame-at';
@@ -131,7 +131,15 @@ describe('the operator’s FFmpeg reads of a library file (the lead’s X04): fi
       ['video'],
     );
     const combined = combinePlan([combineInput('/media/a.mp4'), combineInput('/media/b.mp4')]);
-    expectLibraryReads(combined.args('/out/c.mp4'), ['/media/a.mp4', '/media/b.mp4'], ['video']);
+    // Each piece it is made in opens only the chosen files; reading one lists its start and its end.
+    for (const piece of combined.pieces)
+      expectLibraryReads(
+        piece.args('/out/c.mp4', 'libx264', 1),
+        piece.from.map((at) => ['/media/a.mp4', '/media/b.mp4'][at] ?? ''),
+        ['video'],
+      );
+    expect(new Set(combined.pieces.flatMap((piece) => piece.from))).toEqual(new Set([0, 1]));
+    expectLibraryReads(combineReadArgs('/media/a.mp4'), ['/media/a.mp4', '/media/a.mp4'], ['video']);
     expectLibraryReads(analysisInput('/media/a.mp4'), ['/media/a.mp4'], ['video']);
     expectLibraryReads(preparationInfoArgs('/media/a.mp4'), ['/media/a.mp4'], ['video']);
   });

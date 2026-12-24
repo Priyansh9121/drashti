@@ -5,6 +5,7 @@ import { ZoomIn, ZoomOut } from '../ui/icons';
 import type { SlideElement } from '../../../shared/model';
 import { WORDS_AS_PRINTED, WORDS_STAY } from '../../../shared/pdf-word-font';
 import { useEditor } from './editor-store';
+import { BESIDE_WHEN_NARROW } from './editor-fold';
 import { findSlide } from './ops';
 import { PdfToolLine } from './PdfTools';
 import { named, slideWord } from './slide-actions';
@@ -49,7 +50,7 @@ export function EditorLine({
   cut: boolean;
   fit: number;
 }) {
-  const said = useEditor((s) => (s.said && s.said.doc === s.doc && !s.editing ? s.said.words : null));
+  const said = useEditor((s) => (s.said?.doc === s.doc && !s.editing ? s.said.words : null));
   const typing = useEditor((s) => s.editing !== null);
   const pdfTool = useEditor((s) => s.pdfTool);
   const word = useEditor((s) => slideWord(s.doc));
@@ -68,7 +69,10 @@ export function EditorLine({
   };
   return (
     <div
-      className="@container/editor-line flex h-10 shrink-0 items-center gap-2 border-t border-line bg-panel px-3 text-sm leading-tight"
+      className={cx(
+        '@container/editor-line flex h-10 shrink-0 items-center gap-2 border-t border-line bg-panel px-3 text-sm leading-tight',
+        BESIDE_WHEN_NARROW,
+      )}
       data-testid="editor-line"
     >
       <p

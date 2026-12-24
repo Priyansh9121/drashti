@@ -348,7 +348,7 @@ test('with a Gujarati or Hindi keyboard layout, the editor’s own keys act by t
   await ed.keyboard.press('Escape');
   await expect(editor.getByTestId('find-panel')).toHaveCount(0);
   // Save (the S key's સ) while words are being typed in a text box, as a Latin layout's Cmd/Ctrl+S saves there too:
-  // the window closes, the words typed and the duplicate saved.
+  // the words typed and the duplicate saved, and the window goes on (alpha.31; Cmd/Ctrl+Enter saves and closes).
   const p = await onEditorSlide(ed, 960, 540);
   await ed.mouse.click(p.x, p.y);
   await ed.keyboard.press('Enter');
@@ -358,7 +358,8 @@ test('with a Gujarati or Hindi keyboard layout, the editor’s own keys act by t
   await ed.keyboard.type(' placeholder typed');
   await expect(typing).toContainText('placeholder typed');
   await press('સ', 'KeyS', {}, true);
-  await slideEditorClosed(app);
+  await expect(editor.getByTestId('editor-saved')).toHaveText('Saved');
+  await expect(typing).toContainText('placeholder typed');
   const saved = await win.evaluate(
     (id) => (globalThis as PageGlobals).drashti.library.slidesForEdit(id),
     presentationId,

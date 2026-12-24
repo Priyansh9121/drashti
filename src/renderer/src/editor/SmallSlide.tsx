@@ -51,7 +51,6 @@ export function SmallSlide({
       setNear(true);
     });
   }, [near, nearing]);
-  const slide = <SlideView slide={picture} media="still" />;
   return (
     <span
       ref={box}
@@ -61,7 +60,13 @@ export function SmallSlide({
     >
       {near && (
         <PlacedInParent fractional content={picture} mode="fit" className="absolute inset-0">
-          {onOver ? <OversetWatch onChange={onOver}>{slide}</OversetWatch> : slide}
+          {onOver ? (
+            <OversetWatch onChange={onOver}>
+              <SlideView slide={picture} media="still" />
+            </OversetWatch>
+          ) : (
+            <SlideView slide={picture} media="still" />
+          )}
         </PlacedInParent>
       )}
     </span>

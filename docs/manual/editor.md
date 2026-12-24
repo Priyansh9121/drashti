@@ -97,7 +97,7 @@ Simple Mode has **Translation status…** to read the saved checks. It cannot wr
 1. Open **Design** and choose the background.
 2. Press **Give every slide this slide’s look** to carry it to the whole presentation.
 3. Choose **Slide size** for a screen that is not 16:9.
-4. **What is on every slide…** opens the shared master: words or a picture put there show on every slide.
+4. **What is on all slides…** opens the shared master: words or a picture put there show on every slide.
 
 ![The design group in the slide editor](../screenshots/editor-design-1280x720.png)
 

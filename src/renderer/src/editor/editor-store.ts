@@ -629,10 +629,17 @@ function runOutside(step: OutsideStep, direction: 'undo' | 'redo', s: EditorView
   }
 }
 
-/** The slide shown once `next` is the document: this one, or where it is gone the nearest before it that is there. */
+/**
+ * The slide shown once `next` is the document: this one, unless the change is on others alone (then the first of them,
+ * so that it is seen); where it is gone, the nearest before it that is there.
+ */
 function shownIn(next: EditDoc, now: EditDoc, shown: string | null): string | null {
-  if (findSlide(next, shown)) return shown;
   const all = slidesOf(now);
+  const was = new Map(all.map((s) => [s.id, s]));
+  const changed = slidesOf(next).filter((s) => was.get(s.id) !== s);
+  const here = changed.length === 0 || shown === now.master?.id || changed.some((s) => s.id === shown);
+  if (here && findSlide(next, shown)) return shown;
+  if (changed[0]) return changed[0].id;
   const before = all.slice(0, all.findIndex((s) => s.id === shown) + 1);
   return (before.findLast((s) => findSlide(next, s.id)) ?? slidesOf(next)[0])?.id ?? null;
 }
@@ -657,6 +664,7 @@ export function undo(): void {
     slideId,
     selection: validSelection(prev, slideId, s.selection),
   });
+  sayDone('The last change is taken back.');
 }
 
 export function redo(): void {
@@ -678,6 +686,7 @@ export function redo(): void {
     slideId,
     selection: validSelection(next, slideId, s.selection),
   });
+  sayDone('The change is there again.');
 }
 
 /** A change made outside the presentation, now (Session 55, Part 17a): one step for Undo, nothing left to redo. */
@@ -735,7 +744,7 @@ export function startEditing(elementId: string, at: Point | null = null): void {
   }
   if (element.hidden) {
     tell(
-      'These words are hidden. Turn on All tools, and press the eye beside them at the right to show them.',
+      'These words are hidden. Show them first: turn on All tools, and press the eye beside them at the right.',
     );
     return;
   }

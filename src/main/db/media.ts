@@ -34,7 +34,7 @@ export class MediaRepo {
       this.db
         .prepare(
           `SELECT m.id, m.name, m.kind, m.missing, m.playable, m.format, m.dropped_at, m.from_device, m.play_count,
-                  m.last_played_at,
+                  m.last_played_at, m.duration_ms,
                   (SELECT c.name FROM media_conversions mc JOIN media c ON c.id = mc.converted_id
                     WHERE mc.original_id = m.id AND mc.undone_at IS NULL AND c.deleted_at IS NULL
                     ORDER BY mc.created_at DESC LIMIT 1) AS converted_to
@@ -51,6 +51,7 @@ export class MediaRepo {
         from_device: string | null;
         play_count: number;
         last_played_at: string | null;
+        duration_ms: number | null;
         converted_to: string | null;
       }[]
     ).map((r) => ({
@@ -67,6 +68,7 @@ export class MediaRepo {
       // Its plays (alpha.20, migration 87): how many, and when it last went up.
       ...(r.play_count > 0 ? { playCount: r.play_count } : {}),
       ...(r.last_played_at === null ? {} : { lastPlayedAt: r.last_played_at }),
+      ...(r.kind === 'video' && r.duration_ms ? { durationMs: r.duration_ms } : {}),
     }));
   }
 
