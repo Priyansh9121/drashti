@@ -76,17 +76,19 @@ export const flight: DrawShow = (ctx, f) => {
   quietLabel(ctx, f, 0.25);
   if (f.message) quiet(ctx, f, 0.8 * smooth(between(past, 0, 700)));
   const metal = metalFor(f, IVORY);
+  const burns = last !== null || f.past !== null;
   const cast: Casting = {
     metal,
     round: 0.03,
     deep: 0.05,
-    sides: f.warn === null ? ['#2c4580', '#0a1230'] : [tone(metal[4], 0.1), tone(metal[4], -0.5)],
+    // Blue with the night on them, bronze once the horizon burns.
+    sides: f.warn === null && !burns ? ['#2c4580', '#0a1230'] : [tone(metal[4], 0.1), tone(metal[4], -0.5)],
     under: '#ff9a48',
     edge: '#7a4a24',
     hot: '#fffaf0',
     poured: 0.05,
     // The horizon's light on them from the last ten seconds on.
-    lit: last === null && f.past === null ? 0.2 : 0.8,
+    lit: burns ? 0.8 : 0.2,
   };
   const usual = flightTime(f);
   castTime(ctx, f, cast, 0, {
