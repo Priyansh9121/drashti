@@ -172,6 +172,20 @@ describe('one movement', () => {
     vi.stubGlobal('Path2D', canvas.Path2D);
   });
 
+  it('tells every card that waits when another style’s drawing comes, though this window’s own is as it was', async () => {
+    vi.stubGlobal('window', { matchMedia: () => ({ matches: false }), devicePixelRatio: 2 });
+    vi.stubGlobal('document', { documentElement: { dataset: { switches: 'tide', base: 'dark' } } });
+    const before = switchesShown();
+    expect(switchesNow('glass').ready).toBe(false);
+    bringSwitches('glass');
+    await vi.waitFor(() => expect(switchesNow('glass').ready).toBe(true), 10_000);
+    // The same in what it says, and a new one: only so does React draw the cards again.
+    expect(switchesShown()).toEqual(before);
+    expect(switchesShown()).not.toBe(before);
+    vi.unstubAllGlobals();
+    vi.stubGlobal('Path2D', canvas.Path2D);
+  });
+
   it('takes the room of one switch in every window, and a larger one where it is shown', () => {
     expect(canvasSize({ large: false, h: 24 })).toEqual({ w: 44, h: 24 });
     expect(canvasSize({ large: false, h: 28 })).toEqual({ w: 51, h: 28 });

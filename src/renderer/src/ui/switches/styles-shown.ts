@@ -86,7 +86,9 @@ function read(): SwitchesShown {
 }
 function changed(): void {
   bringSwitches(styleNow());
-  shown = read();
+  // A new answer every time, though this window's own style be the same: the cards of the Appearance window each wait for
+  // another style's drawing, and are drawn again only when the answer is a new one.
+  shown = { ...read() };
   for (const say of listeners) say();
 }
 
