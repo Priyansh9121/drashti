@@ -312,8 +312,11 @@ function applySourceUpdate(update: EditSourceUpdate): void {
     return;
   }
   const pages = new Map(update.pages.map((page) => [page.id, page]));
+  // Undo may still have a page that was deleted before the last save.
+  const docs = [...s.past.flatMap((entry) => (isOutside(entry) ? [] : entry)), s.opened];
   const before = new Map(
-    slidesOf(s.opened)
+    docs
+      .flatMap(slidesOf)
       .filter((slide) => pages.has(slide.id))
       .map((slide) => [slide.id, slide]),
   );
