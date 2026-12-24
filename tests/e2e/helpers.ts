@@ -655,12 +655,14 @@ export async function killApp(app: ElectronApplication): Promise<void> {
 
 /**
  * Stop only Drashti's main process dead, as a crash of it would (Session 31): never the programs it started
- * (on Windows too: no /T), which a crash leaves running. Answers once that process has gone.
+ * (on Windows too: no /T), which a crash leaves running. Answers once that process has gone. `moment`: waited for
+ * first, and the stop comes at once after it.
  */
-export async function killMainOnly(app: ElectronApplication): Promise<void> {
+export async function killMainOnly(app: ElectronApplication, moment?: () => Promise<void>): Promise<void> {
   killed.add(app);
   // Drashti's own main process (on Windows CI the process Playwright started is not it).
   const pid = await app.evaluate(() => process.pid);
+  await moment?.();
   if (process.platform === 'win32')
     spawnSync(join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'taskkill.exe'), [
       '/PID',
