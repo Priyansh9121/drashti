@@ -1,10 +1,10 @@
 // TEST ONLY. Six byte-exact peer packets plus the four real owned catalogues; no production import.
-import consoleData from './fixtures/mount-catalogues/console.json';
-import night from './fixtures/mount-catalogues/night.json';
-import daylight from './fixtures/mount-catalogues/daylight.json';
-import studio from './fixtures/mount-catalogues/studio.json';
-import companion from './fixtures/mount-catalogues/companion-desk.json';
-import video from './fixtures/mount-catalogues/video-watch.json';
+import consoleData from '../../shared/appearance/catalogues/console.json';
+import night from '../../shared/appearance/catalogues/night.json';
+import daylight from '../../shared/appearance/catalogues/daylight.json';
+import studio from '../../shared/appearance/catalogues/studio.json';
+import companion from '../../shared/appearance/catalogues/companion-desk.json';
+import video from '../../shared/appearance/catalogues/video-watch.json';
 import mirror from '../../shared/appearance/catalogues/mirror.json';
 import slides from '../../shared/appearance/catalogues/slides-first.json';
 import bigLive from '../../shared/appearance/catalogues/big-live.json';
