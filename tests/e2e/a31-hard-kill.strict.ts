@@ -16,6 +16,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { asAlpha30Left, whatIsLeft } from './a31-old-library';
 import type { PageGlobals, SavedLive } from './helpers';
 import {
   killApp,
@@ -550,29 +551,7 @@ test(`the first starts of an old library killed at moments by chance (seed ${Str
   const access = { standIn: first.access, hardwareId: env['DRASHTI_TEST_HARDWARE_ID'] ?? '' };
   await killApp(first.app);
   const db = new Database(join(first.userData, 'drashti.sqlite'));
-  db.exec('DROP INDEX IF EXISTS slides_preparing');
-  const deck = JSON.stringify({
-    steps: [{ clipId: 'placeholder', clipMs: 1900, lastId: 'placeholder-last' }],
-    media: [],
-    words: 'placeholder '.repeat(2500),
-  });
-  const libraryId = db.prepare('SELECT id FROM libraries LIMIT 1').pluck().get();
-  db.transaction(() => {
-    const p = db.prepare('INSERT INTO presentations (id, library_id, name) VALUES (?, ?, ?)');
-    const g = db.prepare(`INSERT INTO slide_groups (id, presentation_id, name, position) VALUES (?, ?, '', 0)`);
-    const s = db.prepare('INSERT INTO slides (id, group_id, position, deck) VALUES (?, ?, ?, ?)');
-    for (let i = 0; i < DECKS; i++) {
-      const talk = `talk ${String(Math.floor(i / 100))}`;
-      if (i % 100 === 0) {
-        p.run(talk, libraryId, `Placeholder ${talk}`);
-        g.run(`${talk} group`, talk);
-      }
-      s.run(`${talk} slide ${String(i % 100)}`, `${talk} group`, i % 100, deck);
-    }
-  })();
-  db.pragma('wal_checkpoint(TRUNCATE)');
-  // Its newest change is in the journal alone, as after a crash: an import cut short.
-  db.prepare(`UPDATE slides SET deck = json_set(deck, '$.preparing', json('true')) WHERE id = 'talk 0 slide 50'`).run();
+  asAlpha30Left(db, DECKS);
   clone(first.userData, 'old');
   db.close();
 
@@ -583,17 +562,7 @@ test(`the first starts of an old library killed at moments by chance (seed ${Str
       if (existsSync(join(dir, `drashti.sqlite${s}`)))
         cpSync(join(dir, `drashti.sqlite${s}`), join(look, `drashti.sqlite${s}`), CLONED);
     const db = new Database(join(look, 'drashti.sqlite'));
-    const one = (sql: string) => db.prepare(sql).pluck().get() as number;
-    const has = {
-      made: one(`SELECT count(*) FROM sqlite_master WHERE name = 'slides_preparing'`) === 1,
-      cutShort: one(`SELECT count(*) FROM slides WHERE id = 'talk 0 slide 50' AND deck IS NOT NULL`) === 1,
-      all: {
-        presentations: one('SELECT count(*) FROM presentations WHERE deleted_at IS NULL'),
-        slides: one('SELECT count(*) FROM slides'),
-        // All but the one cut short, which is a picture alone once a start has seen it.
-        decks: one(`SELECT count(*) FROM slides WHERE deck = (SELECT deck FROM slides WHERE id = 'talk 0 slide 1')`),
-      },
-    };
+    const has = whatIsLeft(db);
     db.close();
     rmSync(look, { recursive: true, force: true });
     return has;
