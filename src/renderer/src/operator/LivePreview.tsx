@@ -1,6 +1,7 @@
 import { PreparedTranslationStatus } from './PreparedTranslationStatus';
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { usePractice, useShowRev, useShowState } from '../practice/practice-store';
+import { makeFirstKinds } from '../render/first-kinds';
 import { preloadFonts, preloadWholeFonts } from '../render/fonts';
 import { handsOff } from '../render/hands-off';
 import { onceDrawnAndIdle } from '../render/once-drawn-idle';
@@ -216,6 +217,19 @@ export function LivePreview({
     if (warming) return;
     return preloadTemplateDesignsOnceDrawn29();
   }, [warming]);
+  // Then what the graphics chip has not drawn yet, while nothing at all is up or streamed (first-kinds.ts).
+  const streamed = useStream((s) => s.status?.programOn ?? false);
+  const nothingUp =
+    state !== null &&
+    !drawsSomething &&
+    state.layers.lowerThird === null &&
+    !state.layers.timer &&
+    !streamed &&
+    !practising;
+  useEffect(() => {
+    if (warming || !nothingUp || chipless || SKIP_WARM_UP) return;
+    return makeFirstKinds();
+  }, [warming, nothingUp, chipless]);
   // Keep the frame at the controls' full width and always 16:9: alpha.28's UI (Direction A, ui29 R1 and P4e, the owner's
   // "Compact LIVE block") gave the owner's 1280 × 720 its whole picture back, and CI's 1024 × 645 and Windows' unsized
   // 1008 × 681 too, the block round it compact there (a28-ui-live-size.spec.ts). alpha.25's 112 px strip is gone.
