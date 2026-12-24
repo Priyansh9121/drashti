@@ -866,7 +866,9 @@ export class Child {
       await d.lowerThirds.studio({ id });
       for (const kind of ['messages', 'timers'] as const) await d.tools.open(kind, null);
     }, this.ids.lowerThird);
-    if (!(await this.until(() => Promise.resolve(this.others().length >= 3), 20_000)))
+    // Simple Mode shuts the Lower Thirds window.
+    const all = this.mode === 'simple' ? 2 : 3;
+    if (!(await this.until(() => Promise.resolve(this.others().length >= all), 20_000)))
       throw new Error(`only ${this.others().join(', ')} opened`);
   }
 
@@ -1294,6 +1296,9 @@ export class Child {
     const was = this.library;
     const now = await this.lib();
     this.library = null;
+    // The whole Sabha flow is asked about as it goes, and has no Undo: its PDF is chosen again.
+    const flow = (all: typeof was) => Object.keys(all?.['Sabha flow'] ?? {}).length;
+    if (flow(was) > 0 && flow(now) === 0) return;
     if (was && Object.keys(was).some((k) => Object.keys(was[k] ?? {}).some((id) => !(id in (now[k] ?? {})))))
       this.removed = { was, now, where };
   }

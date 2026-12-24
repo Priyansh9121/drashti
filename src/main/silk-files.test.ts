@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { APPROVED_COLOURS_30 } from '../shared/appearance/approved-look30';
+import { GLASS_COUNT } from '../shared/appearance/colour-count.fixture';
 
 /* The silk behind the colours of glass (styles/glass-material.css, 25 Dec 2026): one small still picture each. */
 const FOLDER = join(__dirname, '..', 'renderer', 'src', 'assets', 'silk');
@@ -22,7 +23,7 @@ const sizeOf = (file: string): [number, number] => {
 
 describe('the silk of the colours of glass', () => {
   it('is there for every one of them, and no colour of metal has any', () => {
-    expect(GLASS.length).toBeGreaterThanOrEqual(11);
+    expect(GLASS).toHaveLength(GLASS_COUNT);
     for (const { id, t } of APPROVED_COLOURS_30) {
       const asked = [...JSON.stringify(t).matchAll(/var\((--silk-[a-z-]+)/gu)].map(([, name = '']) => name);
       if ('mat' in t) expect(asked, id).toHaveLength(asked.includes('--silk-amber-bar') ? 2 : 1);
