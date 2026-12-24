@@ -110,7 +110,7 @@ function both(on: Paint, f: ShowFrame, place: Box, foot: number, mirrors: number
   on.over({ x: place.x, y: foot, w: place.w, h: Math.min(foot - place.y, 0.34 * f.h) });
 }
 
-const useForm = (chip: Chip, f: ShowFrame, at: number, ch: string): void => {
+const setForm = (chip: Chip, f: ShowFrame, at: number, ch: string): void => {
   chip.picture(at, `${f.font} ${ch}`, () => formOf(f, ch));
 };
 function part(chip: Chip, on: Paint, f: ShowFrame, one: Part, salt: number, line?: End): void {
@@ -137,8 +137,8 @@ function part(chip: Chip, on: Paint, f: ShowFrame, one: Part, salt: number, line
       if (!running) gulps += smooth(between(e, 0.86, 1)) * Math.min(1, (6 * r) / h);
     }
   if (many > 0) on.list('uDrops[0]', 3, drops);
-  if (running) useForm(chip, f, 2, was);
-  useForm(chip, f, 1, cell.ch);
+  if (running) setForm(chip, f, 2, was);
+  setForm(chip, f, 1, cell.ch);
   on.set('uCell', x, y, h);
   on.set('uHas', 1, running ? 1 : 0, many);
   on.set(
@@ -210,7 +210,7 @@ const end = (ctx: CanvasRenderingContext2D, f: ShowFrame, past: number, own: End
         drop(mix(ax, to, e), mix(ay, down, e), ar * (1 - 0.5 * smooth(gathers)));
       }
       on.list('uDrops[0]', 3, drops);
-      useForm(chip, f, 1, '1');
+      setForm(chip, f, 1, '1');
       // All of it, where its strokes meet and more stands too.
       on.set('uLess', 2.2 * EMPTY * smooth(between(gathers, 0, 0.62)), 0);
       on.set('uNeck', 0.0022);

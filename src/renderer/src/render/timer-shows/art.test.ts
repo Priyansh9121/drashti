@@ -100,6 +100,30 @@ describe('the rendered pictures of an animated timer', () => {
     expect(asked).toHaveLength(4);
   });
 
+  it('goes to the graphics chip ahead one large one at a time, each once; small ones wait for the drawing', async () => {
+    const large = ['silk.webp', 'plate.webp'];
+    const asPicture = vi.fn();
+    vi.stubGlobal('createImageBitmap', (from: { src?: string }) => {
+      const side = large.includes(from.src ?? '') ? 1200 : 300;
+      if (from.src === undefined) asPicture();
+      return Promise.resolve({ ...from, width: side, height: side, close: () => undefined });
+    });
+    const laid: unknown[] = [];
+    const sheet = {
+      canvas: { width: 1920, height: 1080 },
+      setTransform: () => undefined,
+      drawImage: ({ src }: { src: string }, ...to: number[]) => laid.push([src, ...to]),
+    } as unknown as CanvasRenderingContext2D;
+    art.art(a, { silk: 'silk.webp', dot: 'dot.webp', plate: 'plate.webp' });
+    expect(art.layNext(sheet, a)).toBe(false);
+    await art.loadArt(a);
+    expect([1, 2, 3, 4].map(() => art.layNext(sheet, a))).toEqual([true, true, false, false]);
+    expect(laid).toEqual(large.map((src) => [src, 0, 0, 1920, 1080]));
+    // The sheet is asked for each time, or the chip would get them with the first frame, both at once.
+    expect(asPicture).toHaveBeenCalledTimes(2);
+    expect(art.layNext(sheet, b)).toBe(false);
+  });
+
   it('that never comes is asked for no more once it is down', async () => {
     vi.useFakeTimers();
     art.art(a, { body: 'body.webp' });
