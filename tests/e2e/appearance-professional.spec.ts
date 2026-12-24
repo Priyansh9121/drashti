@@ -21,7 +21,7 @@ import {
   OWN_APPEARANCE,
   relaunchApp,
 } from './helpers';
-import { filledAs, panelsDrawn, panelsOf } from './panel-paints';
+import { barGround, filledAs, panelsDrawn, panelsOf } from './panel-paints';
 import type { PageGlobals } from './helpers';
 import { PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 
@@ -236,7 +236,7 @@ async function depthPalette(win: Page, appearance: Appearance): Promise<void> {
       native.ground,
       'White stays exactly the catalogue White’s own ground (its --zone-left-surface, console.json)',
     ).toBe(rgb(DEFAULT_LIGHT.colours.ink));
-  expect(native.header, `${appearance.name}: native header`).toBe(rgb(appearance.decoration.header));
+  expect(native.header, `${appearance.name}: native header`).toBe(barGround(appearance.id));
   // The three columns and the show bar: solid, or since alpha.31 one glass over the moving light (panel-paints.ts).
   const own = await panelsOf(win, appearance.id);
   expect(await panelsDrawn(win), `${appearance.name}: its panels`).toEqual(own.zones);

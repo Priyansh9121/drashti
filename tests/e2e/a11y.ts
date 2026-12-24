@@ -40,6 +40,28 @@ export async function settled(page: Page): Promise<void> {
   });
 }
 
+/**
+ * What axe says of the page with the silk of a colour of glass (styles/glass-material.css) taken away for as long as it
+ * looks: over a picture axe says nothing of a word's contrast, and the silk lies under the whole window. It then judges
+ * every word on the silk's own ground, as strictly as on a plain one. A panel over the silk's brightest light is each
+ * colour's own `w1`, which the colour list's unit tests hold its words to.
+ */
+export async function onPlainGround<T>(page: Page, look: () => Promise<T>): Promise<T> {
+  const silk = (how: 'away' | 'back') =>
+    page.evaluate((how) => {
+      if (document.documentElement.dataset['material'] !== 'glass') return;
+      for (const ground of document.querySelectorAll<HTMLElement>('[data-light-ground31]'))
+        if (how === 'away') ground.style.setProperty('background-image', 'none', 'important');
+        else ground.style.removeProperty('background-image');
+    }, how);
+  await silk('away');
+  try {
+    return await look();
+  } finally {
+    await silk('back');
+  }
+}
+
 export async function expectNoSeriousA11yIssues(
   page: Page,
   what: string,
@@ -54,24 +76,26 @@ export async function expectNoSeriousA11yIssues(
 ): Promise<void> {
   await settled(page);
   if (!(await page.evaluate(() => Boolean((globalThis as AxeWindow).axe)))) await page.evaluate(axe.source);
-  const violations = await page.evaluate(
-    async ({ selector, off }) => {
-      const engine = (globalThis as AxeWindow).axe;
-      if (!engine) throw new Error('axe-core did not load');
-      const exclude = [['[data-a11y-picture]']];
-      const result = await engine.run(selector ? { include: [[selector]], exclude } : { exclude }, {
-        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
-        rules: Object.fromEntries(off.map((rule) => [rule, { enabled: false }])),
-        resultTypes: ['violations'],
-      });
-      return result.violations.map((v) => ({
-        id: v.id,
-        impact: v.impact ?? null,
-        help: v.help,
-        nodes: v.nodes.map((n) => `${n.target.join(' ')}: ${n.failureSummary ?? ''}`),
-      }));
-    },
-    { selector: include ?? null, off: [...skip] },
+  const violations = await onPlainGround(page, () =>
+    page.evaluate(
+      async ({ selector, off }) => {
+        const engine = (globalThis as AxeWindow).axe;
+        if (!engine) throw new Error('axe-core did not load');
+        const exclude = [['[data-a11y-picture]']];
+        const result = await engine.run(selector ? { include: [[selector]], exclude } : { exclude }, {
+          runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
+          rules: Object.fromEntries(off.map((rule) => [rule, { enabled: false }])),
+          resultTypes: ['violations'],
+        });
+        return result.violations.map((v) => ({
+          id: v.id,
+          impact: v.impact ?? null,
+          help: v.help,
+          nodes: v.nodes.map((n) => `${n.target.join(' ')}: ${n.failureSummary ?? ''}`),
+        }));
+      },
+      { selector: include ?? null, off: [...skip] },
+    ),
   );
   const serious = violations
     .filter((v) => v.impact === 'serious' || v.impact === 'critical')
