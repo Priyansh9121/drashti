@@ -29,10 +29,13 @@
     --glass-tile: light-dark(color-mix(in srgb, var(--console-bg), #ffffff 26%), var(--console-bg));
     /* A hairline round a key and a pane, and the light along its top. Solid, so two laid over each other are one. */
     --glass-line: light-dark(
-      color-mix(in srgb, var(--console-set-side) 30%, var(--console-s1)),
+      color-mix(in srgb, var(--console-set-side) 52%, var(--console-s1)),
       color-mix(in srgb, var(--console-set-ring) 52%, var(--console-s1))
     );
-    --glass-lit: light-dark(#ffffff, color-mix(in srgb, var(--console-set-top) 78%, var(--console-s1)));
+    --glass-lit: light-dark(
+      var(--glass-line),
+      color-mix(in srgb, var(--console-set-top) 78%, var(--console-s1))
+    );
 
     /* What is pointed at: the same light as what is chosen, half as strong. */
     &,
@@ -96,13 +99,13 @@
     & :is([data-variant], [data-key31], [data-console-button30]):not([data-header] *) {
       &:is(:disabled, [aria-disabled='true']) {
         --console-ln: light-dark(
-          color-mix(in srgb, var(--console-mu) 58%, transparent),
+          color-mix(in srgb, var(--console-mu) 60%, transparent),
           color-mix(in srgb, var(--console-mu) 54%, transparent)
         );
       }
       &:is([data-variant], [data-key31]):disabled {
         --console-ln: light-dark(
-          color-mix(in srgb, var(--console-mu) 80%, transparent),
+          color-mix(in srgb, var(--console-mu) 83%, transparent),
           color-mix(in srgb, var(--console-mu) 74%, transparent)
         );
       }
@@ -189,8 +192,7 @@
           .today-tile,
           [data-console-button30]:not([data-variant])
         ):not(
-          :disabled,
-          [aria-disabled='true'],
+          :is(:disabled, [aria-disabled='true']):not([aria-checked='true'], [aria-pressed='true']),
           [data-lit='true'],
           [data-muted='true'],
           [data-header] *,
@@ -320,6 +322,9 @@
     /* The one on the screens speaks as what is chosen does; its red bar and its dot say which it is. */
     & [data-zone='middle'] [data-testid='slide-thumb'][aria-current='true'] {
       background-color: var(--console-selected);
+    }
+    & [data-zone='middle'] [data-testid='slide-thumb']:not([aria-current]):hover {
+      background-color: var(--d-hover);
     }
     & [data-testid='playlist-items'] > [data-item-index]:not([data-item-kind='header']) {
       border-radius: 11px;
