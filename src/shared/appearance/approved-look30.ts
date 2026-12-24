@@ -32,12 +32,14 @@ export function nearestApprovedColour30(id: string, background: string): Approve
   const exact = APPROVED_COLOURS_30.find((colour) => colour.id === now);
   if (exact) return exact;
   const old = rgb(background);
-  const first = APPROVED_COLOURS_30[0];
+  // The nearest is one of metal, as alpha.30's own were: what a computer saved never becomes glass by itself.
+  const metal = APPROVED_COLOURS_30.filter(({ t }) => !('mat' in t));
+  const first = metal[0];
   if (!first) throw new Error('The approved colour list is empty.');
   if (!old) return first;
   let closest = first;
   let distance = Infinity;
-  for (const colour of APPROVED_COLOURS_30) {
+  for (const colour of metal) {
     const candidate = rgb(colour.t.bg);
     if (!candidate) throw new Error('Invalid approved background.');
     const score = candidate.reduce((sum, channel, index) => sum + (channel - (old[index] ?? 0)) ** 2, 0);
