@@ -209,9 +209,12 @@ for (const move of moves)
     }
   });
 
-/** The darkest pixel of a screen, by its brightest colour (0 to 255). */
-function darkest(shot: Buffer): number {
-  const { rgba } = decodePng(shot);
+/** The darkest pixel of a screen's picture (a window of another shape has black bars beside it), by its brightest colour. */
+async function darkest(page: Page): Promise<number> {
+  const box = await slideOf(page).boundingBox();
+  if (!box) throw new Error('No slide');
+  const clip = { x: box.x + 2, y: box.y + 2, width: box.width - 4, height: box.height - 4 };
+  const { rgba } = decodePng(await page.screenshot({ animations: 'disabled', clip }));
   let least = 255;
   for (let at = 0; at < rgba.length; at += 4)
     least = Math.min(least, Math.max(rgba[at] ?? 0, rgba[at + 1] ?? 0, rgba[at + 2] ?? 0));
@@ -232,13 +235,15 @@ test('slides with no ground of their own: nothing is drawn darker than what lies
     ).toMatchObject({ ok: true });
     for (const move of HALL_MOVES.filter((item) => moves.some(({ kind }) => kind === item.kind))) {
       await still(all, 2);
+      for (const [name, page] of screens)
+        expect(await darkest(page), `the ${name} before ${move.kind}`).toBe(0x50);
       const at = await press(all, 3, move.kind, move.durationMs);
       for (const ms of [240, 330, 420, 510]) {
         await holdClock(app, at + ms);
         for (const [name, page] of screens) {
           await expect(drawing(page, move.kind), `${move.kind} on the ${name}`).toBeVisible();
           expect(
-            darkest(await page.screenshot({ animations: 'disabled' })),
+            await darkest(page),
             `${move.kind} on the ${name} at ${String(ms)} ms`,
           ).toBeGreaterThanOrEqual(0x50 - 3);
         }
