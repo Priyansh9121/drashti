@@ -283,7 +283,7 @@
   --dur-empty: 520ms; /* an empty place settling 14 px */
   --dur-light: 1400ms; /* the first start: the lamp lighting, once */
   --dur-breath: 2600ms; /* the lit lamp's one breath, then still for good */
-  --dur-spin: 1000ms; /* the Loading spinner turning */
+  --dur-spin: 1000ms; /* the sign of a short wait turning (ui/Waiting.tsx) */
   --delay-dialog: 40ms; /* the dialog after its dim */
   --delay-empty: 80ms;
   --stagger: 45ms; /* between things arriving together, one-off arrivals only */
@@ -1520,6 +1520,23 @@ body.web [data-notice] {
     min-width: 2.75rem;
     touch-action: manipulation;
   }
+}
+
+/* Room past the open playlist's last row, always there: the tallest chat popup (chat/ChatPop.tsx, 102 px) and 16 px, so
+   the row can be scrolled clear of it and nothing moves as one comes or goes. None where every row fits (the last row's
+   end within the list's own 8 px): a short list gets no scroll bar for it. */
+[data-testid='playlist-items'] > :last-child:not([aria-hidden]) {
+  anchor-name: --playlist-end;
+}
+[data-testid='playlist-items']::after {
+  position: absolute;
+  top: anchor(--playlist-end bottom);
+  bottom: calc(
+    anchor(--playlist-end bottom) - clamp(0px, (0.5rem - anchor(--playlist-end bottom)) * 999, 7.375rem)
+  );
+  width: 1px;
+  pointer-events: none;
+  content: '';
 }
 
 /* Alternate playlist layouts reuse the same rows, still pictures and event handlers. */

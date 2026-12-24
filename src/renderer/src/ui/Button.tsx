@@ -17,6 +17,7 @@ import { CircleCheck } from './icons';
 import type { Icon } from './icons';
 import { Kbd } from './Kbd';
 import { Tooltip } from './Tooltip';
+import { LateWait } from './Waiting';
 
 /*
  * Buttons. A button always says what it does in words: with text, or (an
@@ -61,7 +62,15 @@ const sizes: Record<ButtonSize, string> = {
   tool: 'h-13 min-w-13 flex-col gap-1 px-1.5 text-xs leading-none rounded-lg',
 };
 
-const iconSizes: Record<ButtonSize, number> = { xs: 14, sm: 14, md: 16, lg: 18, xl: 26, xxl: 36, tool: 20 };
+export const iconSizes: Record<ButtonSize, number> = {
+  xs: 14,
+  sm: 14,
+  md: 16,
+  lg: 18,
+  xl: 26,
+  xxl: 36,
+  tool: 20,
+};
 const squareSizes: Record<ButtonSize, string> = {
   xs: 'h-6 w-6 rounded-md',
   sm: 'h-7 w-7 rounded-md',
@@ -120,6 +129,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, Bu
    * A class name cannot do it: whitespace-normal and the button's own whitespace-nowrap would both apply.
    */
   wrap?: boolean;
+  /** What it was pressed for goes on: the sign of a short wait takes its icon's place, once that is half a second. */
+  waits?: boolean;
   ref?: Ref<HTMLButtonElement>;
   children?: ReactNode;
 }
@@ -133,6 +144,7 @@ export function Button({
   kbdClassName,
   instant = false,
   wrap = false,
+  waits = false,
   className,
   children,
   type = 'button',
@@ -147,6 +159,13 @@ export function Button({
   const paint = useButtonPaint30({ workState, workProgress, workId, successKey });
   const workLabel = useRef<HTMLSpanElement>(null);
   useWorkWords31(workLabel, paint.done);
+  const before =
+    IconBefore &&
+    (paint.enabled ? (
+      <ConsoleIcon30 icon={paint.done ? CircleCheck : IconBefore} size={iconPx} className="shrink-0" />
+    ) : (
+      <IconBefore size={iconPx} aria-hidden="true" className="shrink-0" />
+    ));
   const name = props['aria-label'] ?? (workState && typeof children === 'string' ? children : undefined);
   return (
     <button
@@ -181,12 +200,7 @@ export function Button({
         workState={workState}
         workProgress={workProgress}
       />
-      {IconBefore &&
-        (paint.enabled ? (
-          <ConsoleIcon30 icon={paint.done ? CircleCheck : IconBefore} size={iconPx} className="shrink-0" />
-        ) : (
-          <IconBefore size={iconPx} aria-hidden="true" className="shrink-0" />
-        ))}
+      {waits ? <LateWait size={iconPx}>{before}</LateWait> : before}
       {workState ? (
         <span
           ref={workLabel}
@@ -258,8 +272,12 @@ export interface IconButtonProps
    * state changes at once, with no colour fade, and nothing ever moves it (data-show-control).
    */
   instant?: boolean;
+  /** Its name is told beside its column instead (data-tip, ui/GlideTip.tsx). */
+  besideTip?: boolean;
   ref?: Ref<HTMLButtonElement>;
 }
+
+const never = () => false;
 
 /** A button that is only an icon: its label is read out and shown as a tooltip. */
 export function IconButton({
@@ -270,6 +288,7 @@ export function IconButton({
   variant = 'ghost',
   size = 'md',
   tooltipSide = 'top',
+  besideTip = false,
   instant = false,
   className,
   type = 'button',
@@ -282,9 +301,16 @@ export function IconButton({
 }: IconButtonProps) {
   const paint = useButtonPaint30({ workState, workProgress, workId, successKey });
   return (
-    <Tooltip content={label} kbd={kbd} side={tooltipSide} describes={false}>
+    <Tooltip
+      content={label}
+      kbd={kbd}
+      side={tooltipSide}
+      describes={false}
+      {...(besideTip ? { onlyWhen: never } : {})}
+    >
       <button
         type={type}
+        data-tip={besideTip ? label : undefined}
         aria-label={paint.done ? `${label} — Done` : label}
         aria-busy={workState === 'busy' || undefined}
         data-work-id30={workId}

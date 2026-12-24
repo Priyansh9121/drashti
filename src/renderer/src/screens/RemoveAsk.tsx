@@ -39,6 +39,7 @@ export function DarkAsk({
     <ConfirmDialog
       title={title}
       confirmLabel={confirmLabel}
+      forGood
       onCancel={onCancel}
       onConfirm={onConfirm}
       testId={testId}

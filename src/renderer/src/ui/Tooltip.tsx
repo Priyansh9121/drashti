@@ -29,9 +29,9 @@ import { arriveTransient, leaveTransient } from './transient-motion';
  * pointermove on the line, no pointerout, no tooltip).
  */
 
-const DELAY_MS = 450;
+export const DELAY_MS = 450;
 // Time to cross onto its words; under DELAY_MS, so a tip along a row has gone before the next one opens.
-const GRACE_MS = 300;
+export const GRACE_MS = 300;
 
 interface Box {
   left: number;
@@ -39,11 +39,11 @@ interface Box {
   right: number;
   bottom: number;
 }
-const boxOf = (node: Element | null): Box | null => {
+export const boxOf = (node: Element | null): Box | null => {
   const r = node?.getBoundingClientRect();
   return r ? { left: r.left, top: r.top, right: r.left + r.width, bottom: r.bottom } : null;
 };
-const within = (box: Box, x: number, y: number) =>
+export const within = (box: Box, x: number, y: number) =>
   x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
 /** Over its element, its words, or the gap between them (where the two overlap across). */
 function onIt(own: Box | null, words: Box | null, x: number, y: number): boolean {

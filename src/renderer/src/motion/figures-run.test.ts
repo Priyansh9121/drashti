@@ -23,7 +23,9 @@ describe('a new code’s figures', () => {
   });
 
   it('are the final ones once each has stopped, and at once when they are asked to', () => {
-    const cells = [...'482917'].map((letter) => ({ dataset: { letter } as Record<string, string> }));
+    const cells = Array.from('482917', (letter): { dataset: Record<string, string> } => ({
+      dataset: { letter },
+    }));
     let now = 0;
     let next: (() => void) | undefined;
     vi.stubGlobal('performance', { now: () => now });

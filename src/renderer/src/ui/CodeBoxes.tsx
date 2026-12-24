@@ -5,7 +5,7 @@ import { CONSOLE_LINEAR30 } from '../motion/console-motion30';
 import type * as Drops from '../motion/code-drops';
 import { runFigures } from '../motion/figures-run';
 import type { Reads } from './code-figures';
-import { placeOf, readTyped, TICK_WIDE, tickPath } from './code-figures';
+import { keptOf, MOST_TYPED, placeOf, readTyped, TICK_WIDE, tickPath } from './code-figures';
 import './code-boxes.css';
 import type { DataAttributes } from './cx';
 import { cx } from './cx';
@@ -132,7 +132,7 @@ export function CodeBoxes({
   const full = letters.length === boxes * size;
   const row = useRef<HTMLSpanElement>(null);
   const field = useRef<HTMLInputElement>(null);
-  useImperativeHandle(ref, () => field.current as HTMLInputElement);
+  useImperativeHandle<HTMLInputElement | null, HTMLInputElement | null>(ref, () => field.current);
   const [open, setOpen] = useState(false);
   const [caret, setCaret] = useState(0);
   const playing = useRef<() => void>(undefined);
@@ -181,7 +181,7 @@ export function CodeBoxes({
   };
   useLayoutEffect(() => {
     const node = field.current;
-    if (!full || !node || node.ownerDocument.activeElement !== node) return;
+    if (!full || !node?.matches(':focus')) return;
     const { selectionStart: from, selectionEnd: to } = node;
     if (from !== null && from === to && from < value.length)
       over(readTyped(value.slice(0, from), reads).length);
@@ -225,7 +225,7 @@ export function CodeBoxes({
 
   // From what the field itself holds: as it is typed, `value` is still what it was before.
   const caretAt = (node: HTMLInputElement) => {
-    setCaret(readTyped(node.value.slice(0, node.selectionStart ?? 0), reads).length);
+    setCaret(readTyped(node.value.slice(0, Math.min(node.selectionStart ?? 0, MOST_TYPED)), reads).length);
   };
 
   /** The letter under the pointer is the one to be typed over; past the last, the next is typed on. */
@@ -282,9 +282,8 @@ export function CodeBoxes({
         data-code-field=""
         className={cx('w-full rounded-md bg-transparent', className)}
         onChange={(event) => {
-          const typed = event.target.value;
           caretAt(event.target);
-          onChange(typed.slice(0, placeOf(typed, boxes * size, reads)));
+          onChange(keptOf(event.target.value, boxes, size, reads, readTyped(value, reads).length));
         }}
         onSelect={(event) => {
           caretAt(event.currentTarget);

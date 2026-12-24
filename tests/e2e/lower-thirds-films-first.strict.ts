@@ -32,16 +32,18 @@ const wanted = designs.filter((d) =>
   only ? only.some((id) => d.id.startsWith(id)) : /^(?:LG|CL|MX-0[12])/u.test(d.id),
 );
 
-type Watching = typeof globalThis & { frames?: number[] };
+type Watching = typeof globalThis & { shown?: number[] };
 
 /** The computer keeps what its chip made of a shader for good: each is a hair another at every run. */
 const neverDrawn = (page: Page, hair: string) =>
   page.evaluate((by) => {
-    const { shaderSource } = WebGL2RenderingContext.prototype;
-    WebGL2RenderingContext.prototype.shaderSource = function (shader, source) {
+    const of = WebGL2RenderingContext.prototype;
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called on the context it was asked of, below
+    const given = of.shaderSource;
+    of.shaderSource = function (shader, source) {
       const other = source.replace(/\b(?:shown|colour|gl_Position) = /gu, `$&${by} * `);
       if (other === source) console.error(`A shader as the computer may know it: ${source.slice(0, 200)}`);
-      shaderSource.call(this, shader, other);
+      given.call(this, shader, other);
     };
   }, hair);
 
@@ -49,7 +51,7 @@ const neverDrawn = (page: Page, hair: string) =>
 const watch = (page: Page) =>
   page.evaluate(() => {
     const frames: number[] = [];
-    (globalThis as Watching).frames = frames;
+    (globalThis as Watching).shown = frames;
     const next = (now: number) => {
       frames.push(now);
       requestAnimationFrame(next);
@@ -59,7 +61,7 @@ const watch = (page: Page) =>
 /** Since it was last asked: the longest it stood between two frames (ms), how many stood long; and its video's lost ones. */
 const since = (page: Page) =>
   page.evaluate((late) => {
-    const { frames = [] } = globalThis as Watching;
+    const { shown: frames = [] } = globalThis as Watching;
     const gaps = frames.slice(1).map((at, i) => at - (frames[i] ?? at));
     frames.splice(0, frames.length - 1);
     return {

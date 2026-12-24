@@ -10,7 +10,7 @@ import { MediaStill } from '../render/MediaStill';
 import { MissingBadge, UnplayableBadge } from '../ui/Badge';
 import { Dialog } from '../ui/Dialog';
 import { TextInput } from '../ui/Field';
-import { Image, Music, Search } from '../ui/icons';
+import { Music, Search } from '../ui/icons';
 import { nearing31 } from '../ui/in-sight31';
 import { Near31 } from '../ui/Near31';
 import { LineFigure } from '../ui/LineFigure';

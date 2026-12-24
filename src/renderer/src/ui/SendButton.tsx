@@ -38,7 +38,7 @@ export function useSending(): Sending {
     if (flourish31())
       // What was sent is on the page by then.
       requestAnimationFrame(() => {
-        if (key.current) flyPlane(key.current, (went && lands?.()) || null, went);
+        if (key.current) flyPlane(key.current, went ? (lands?.() ?? null) : null, went);
       });
     return went;
   };

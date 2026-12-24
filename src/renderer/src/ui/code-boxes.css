@@ -187,14 +187,14 @@ body.web [data-code-row] {
 }
 [data-code-part='edge'] {
   fill: color-mix(in srgb, var(--code-lit) 14%, var(--code-floor));
-  stroke: var(--code-lit);
   stroke-width: 1px;
+  stroke: var(--code-lit);
 }
 [data-code-part='light'] {
   fill: none;
-  stroke: var(--code-lit);
   stroke-width: 2px;
   stroke-linecap: round;
+  stroke: var(--code-lit);
 }
 [data-code-part='drop'] {
   fill: var(--code-lit);
@@ -202,10 +202,10 @@ body.web [data-code-row] {
 [data-code-part='line'],
 [data-code-tick] path {
   fill: none;
-  stroke: var(--code-lit);
   stroke-width: 6.5px;
   stroke-linecap: round;
   stroke-linejoin: round;
+  stroke: var(--code-lit);
 }
 
 @media (forced-colors: active) {

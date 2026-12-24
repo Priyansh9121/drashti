@@ -1,11 +1,11 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import { Words31 } from '../ui/Answers31';
 import type { UpdateView } from '../../../shared/updates';
 import { formatBytes } from '../../../shared/format';
 import { insetCard } from '../ui/cards';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
+import { ComingIn } from '../ui/ComingIn';
 import { Dialog } from '../ui/Dialog';
 import { Download, FolderOpen, RefreshCw } from '../ui/icons';
 import { Notice } from '../ui/Notice';
@@ -20,6 +20,7 @@ import {
 import { Toggle } from '../ui/Toggle';
 import { useMode } from '../operator/mode-store';
 import { MoreAbout } from '../ui/MoreAbout';
+import { WaitWords } from '../ui/Waiting';
 
 /*
  * Help > Check for Updates… (Session 14, Pro Mode): which version this is,
@@ -117,7 +118,7 @@ export function UpdatesDialog() {
       <div className="space-y-4 text-sm" data-testid="updates-body" data-phase={view.phase}>
         <p role="status">
           This is Drashti <strong data-testid="updates-current">{view.current}</strong>.{' '}
-          {view.phase === 'checking' && <Words31>Looking for a newer one…</Words31>}
+          {view.phase === 'checking' && <WaitWords>Looking for a newer one…</WaitWords>}
           {view.phase === 'up-to-date' && 'It is the newest.'}
         </p>
         {offer && view.phase !== 'up-to-date' && (
@@ -160,7 +161,10 @@ export function UpdatesDialog() {
                       : undefined
                   }
                 />
-                <p className="text-muted">
+                <p className="flex items-center gap-2 text-muted">
+                  <ComingIn
+                    share={view.progress.total > 0 ? view.progress.done / view.progress.total : null}
+                  />
                   {view.phase === 'waiting'
                     ? `Waiting: ${view.waitingFor ?? ''}. It goes on by itself afterwards.`
                     : `Downloading in the background: ${formatBytes(view.progress.done)} of ${formatBytes(view.progress.total)}.`}
@@ -172,7 +176,12 @@ export function UpdatesDialog() {
             )}
             {view.phase === 'ready' && (
               <div className="space-y-2" data-testid="updates-ready">
-                <p>Downloaded and checked.</p>
+                <p className="flex items-center gap-2">
+                  <span className="text-accent">
+                    <ComingIn done />
+                  </span>
+                  Downloaded and checked.
+                </p>
                 {view.install === 'at-quit' ? (
                   <Toggle
                     checked={view.installOnQuit}

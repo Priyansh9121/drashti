@@ -155,6 +155,7 @@ export function VideoInputsSection() {
         <ConfirmDialog
           title={`Delete the video input “${removing.name}”?`}
           confirmLabel="Delete"
+          forGood
           testId="video-input-remove"
           onCancel={() => {
             setRemoving(null);

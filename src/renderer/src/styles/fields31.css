@@ -10,7 +10,8 @@
     :where(
       input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']),
       select,
-      textarea
+      textarea,
+      [data-field-box]
     ):where(:not(.bg-transparent)) {
     background-color: var(--console-bg);
     box-shadow:

@@ -7,10 +7,12 @@ import { startDrag } from '../playlists/drag';
 import { importWithDialog } from '../library/import-store';
 import { Button } from '../ui/Button';
 import { TextInput } from '../ui/Field';
-import { ArrowLeft, BookOpen, Import, Search } from '../ui/icons';
+import { BookOpen, Import, Search } from '../ui/icons';
+import { InnerBack, InnerPages } from '../ui/InnerPages';
 import { rowClass } from '../ui/ListRow';
 import { EmptyState } from '../ui/States';
 import { nothingHas, plural } from '../ui/text';
+import { TreeLines } from '../ui/TreeLines';
 import { TurningChevron } from '../ui/TurningChevron';
 import { TextsDialog } from './TextsDialog';
 import {
@@ -103,15 +105,19 @@ function SectionRows({
   node,
   selectedId,
   depth,
+  last = false,
 }: {
   node: ShastraSectionNode;
   selectedId: string | null;
   depth: number;
+  /** Nothing of the section it is in comes after it. */
+  last?: boolean;
 }) {
   const [open, setOpen] = useState(depth === 0 && node.items.length > 0 && node.items.length <= 40);
   const count = node.items.length + node.sections.length;
   return (
-    <li style={{ paddingLeft: depth * 12 }}>
+    <li className="relative" style={{ paddingLeft: depth * 12 }}>
+      {depth > 0 && <TreeLines lines={[!last]} left={16} row={34} />}
       <button
         type="button"
         aria-expanded={open}
@@ -128,11 +134,18 @@ function SectionRows({
       </button>
       {open && (
         <ul className="mt-0.5 space-y-0.5">
-          {node.sections.map((s) => (
-            <SectionRows key={s.id} node={s} selectedId={selectedId} depth={depth + 1} />
+          {node.sections.map((s, i) => (
+            <SectionRows
+              key={s.id}
+              node={s}
+              selectedId={selectedId}
+              depth={depth + 1}
+              last={i + 1 === count}
+            />
           ))}
-          {node.items.map((it) => (
-            <li key={it.id} style={{ paddingLeft: 12 }}>
+          {node.items.map((it, i) => (
+            <li key={it.id} className="relative" style={{ paddingLeft: 12 }}>
+              <TreeLines lines={[node.sections.length + i + 1 < count]} left={16} row={28} />
               <ItemRow item={it} selected={it.passageId === selectedId} />
             </li>
           ))}
@@ -243,31 +256,7 @@ export function ShastraPanel({ help }: { help?: ReactNode }) {
               ))}
             </ul>
           )
-        ) : browsing ? (
-          <div data-testid="shastra-tree">
-            <button
-              type="button"
-              className="mb-1 flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted hover:text-fg"
-              onClick={() => void browse(null)}
-            >
-              <ArrowLeft size={14} aria-hidden="true" /> All books
-            </button>
-            <h3 className="px-1.5 pb-1 text-sm font-semibold">
-              {browsing.text.name}{' '}
-              <span className="font-normal text-muted">{browsing.text.abbreviation}</span>
-            </h3>
-            <ul className="space-y-0.5">
-              {browsing.sections.map((s) => (
-                <SectionRows key={s.id} node={s} selectedId={selectedId} depth={0} />
-              ))}
-              {browsing.items.map((it) => (
-                <li key={it.id}>
-                  <ItemRow item={it} selected={it.passageId === selectedId} />
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : loaded && texts.length === 0 ? (
+        ) : !browsing && loaded && texts.length === 0 ? (
           <EmptyState
             icon={BookOpen}
             title="No books loaded"
@@ -283,26 +272,55 @@ export function ShastraPanel({ help }: { help?: ReactNode }) {
             A book’s verses can then go on the screens. You can also drag its file here.
           </EmptyState>
         ) : (
-          <ul className="space-y-1" data-testid="shastra-texts-list">
-            {texts.map((t) => (
-              <li key={t.id}>
-                <button
-                  type="button"
-                  data-testid="shastra-text"
-                  className={`${rowClass({})} px-2.5 py-1.5`}
-                  onClick={() => void browse(t.id)}
-                >
-                  <span className="block truncate text-sm font-medium">
-                    {t.name} <span className="font-normal text-muted">{t.abbreviation}</span>
-                  </span>
-                  <span className="block text-xs text-muted">
-                    {plural(t.itemCount, 'item')}
-                    {t.sectionCount > 0 ? ` in ${plural(t.sectionCount, 'section')}` : ''}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <InnerPages
+            page={browsing?.text.id ?? ''}
+            depth={browsing ? 1 : 0}
+            data-testid={browsing ? 'shastra-tree' : 'shastra-texts-list'}
+          >
+            {browsing ? (
+              <>
+                <div className="flex min-h-8 items-center gap-2 px-1.5 pb-1" data-inner-head="">
+                  <InnerBack label="All books" onClick={() => void browse(null)} />
+                  <h3 className="min-w-0 text-sm font-semibold">
+                    {browsing.text.name}{' '}
+                    <span className="font-normal text-muted">{browsing.text.abbreviation}</span>
+                  </h3>
+                </div>
+                <ul className="space-y-0.5">
+                  {browsing.sections.map((s) => (
+                    <SectionRows key={s.id} node={s} selectedId={selectedId} depth={0} />
+                  ))}
+                  {browsing.items.map((it) => (
+                    <li key={it.id}>
+                      <ItemRow item={it} selected={it.passageId === selectedId} />
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <ul className="space-y-1">
+                {texts.map((t) => (
+                  <li key={t.id}>
+                    <button
+                      type="button"
+                      data-testid="shastra-text"
+                      data-inner-row={t.id}
+                      className={`${rowClass({})} px-2.5 py-1.5`}
+                      onClick={() => void browse(t.id)}
+                    >
+                      <span className="block truncate text-sm font-medium">
+                        {t.name} <span className="font-normal text-muted">{t.abbreviation}</span>
+                      </span>
+                      <span className="block text-xs text-muted">
+                        {plural(t.itemCount, 'item')}
+                        {t.sectionCount > 0 ? ` in ${plural(t.sectionCount, 'section')}` : ''}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </InnerPages>
         )}
       </div>
       <div className="flex shrink-0 justify-end border-t border-line px-3 py-2">

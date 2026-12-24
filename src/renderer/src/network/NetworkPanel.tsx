@@ -425,6 +425,7 @@ function DeviceRow({ device, now }: { device: DeviceInfo; now: number }) {
         <ConfirmDialog
           title={`Remove “${device.name}”?`}
           confirmLabel="Remove"
+          forGood
           onCancel={() => setRemoving(false)}
           onConfirm={() => {
             setRemoving(false);
@@ -472,6 +473,7 @@ export function Devices({ status }: { status: NetworkStatus }) {
         <ConfirmDialog
           title={`Remove devices ${firstLower(NOT_USED)}?`}
           confirmLabel="Remove"
+          forGood
           onCancel={() => setAsking(false)}
           onConfirm={() => {
             setAsking(false);

@@ -146,7 +146,8 @@ export function swapWords31(label: HTMLElement, was: string): void {
   old.dataset['words'] = was;
   holder.append(old);
   const wide = old.offsetWidth;
-  // A button no wider than its words keeps their start where it was; in a wider one they are in the middle.
+  // A button no wider than its words keeps their start where it was; in a wider one they are in the middle, as they are in
+  // a key that is held for, which keeps its width whatever it says (ui/hold-button.css).
   const gap = parseFloat(style.columnGap) || 0;
   const room = [...holder.children].reduce(
     (left, part) =>
@@ -156,7 +157,7 @@ export function swapWords31(label: HTMLElement, was: string): void {
         : 0),
     holder.clientWidth + gap - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
   );
-  const fits = control === null || room < now.height;
+  const fits = control === null || (room < now.height && !control.hasAttribute('data-hold'));
   old.style.left = `${String(now.left + (fits ? 0 : (now.width - wide) / 2))}px`;
   old.style.top = `${String(now.top + (now.height - old.offsetHeight) / 2)}px`;
   // With room to spare it is held as wide as it was (a Send that says Sent): its face stays the button's own.

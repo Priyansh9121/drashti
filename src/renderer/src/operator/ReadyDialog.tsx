@@ -112,6 +112,7 @@ export function ReadyDialog() {
             // The thing to do once what is named has been put right.
             variant={amber > 0 ? 'primary' : 'secondary'}
             onClick={() => void checkReady()}
+            waits={busy}
             disabled={busy}
             data-testid="ready-again"
           >

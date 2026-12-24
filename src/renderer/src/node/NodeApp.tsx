@@ -7,6 +7,7 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { asFigure, readTyped } from '../ui/code-figures';
 import { CodeBoxes } from '../ui/CodeBoxes';
+import { ComingIn } from '../ui/ComingIn';
 import { ConfirmDialog } from '../ui/Dialog';
 import { Field, TextInput } from '../ui/Field';
 import { Monitor, ScanEye, Tv } from '../ui/icons';
@@ -270,7 +271,11 @@ function MainSection({ view, setView }: { view: NodeView; setView: (v: NodeView)
         <SectionTitle className="flex-1">
           <span id="node-main-title">Main</span>
         </SectionTitle>
-        <Badge tone={LINK_TONE[link.state]} data-testid="node-link-state">
+        <Badge
+          tone={LINK_TONE[link.state]}
+          waits={link.state === 'connecting' ? 'joining' : undefined}
+          data-testid="node-link-state"
+        >
           {LINK_TEXT[link.state]}
         </Badge>
       </div>
@@ -446,7 +451,8 @@ function Media({ view }: { view: NodeView }) {
       </p>
       {m.wanted > 0 && <Progress value={fraction} label="Media copied" />}
       {m.copying && (
-        <p className="text-xs text-muted">
+        <p className="flex items-center gap-1.5 text-xs text-muted">
+          <ComingIn share={m.copying.bytes > 0 ? m.copying.done / m.copying.bytes : null} />
           Copying a file: {formatBytes(m.copying.done)} of {formatBytes(m.copying.bytes)}.
         </p>
       )}

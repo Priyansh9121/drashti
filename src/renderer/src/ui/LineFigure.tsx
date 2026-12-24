@@ -49,7 +49,7 @@ export function LineFigure({ name }: { name: LineFigureName }) {
     };
   }, [name]);
   useEffect(() => {
-    if (box.current && drawn) return drawn.answersMouse(box.current, drawn.figure);
+    return box.current && drawn ? drawn.answersMouse(box.current, drawn.figure) : undefined;
   }, [drawn]);
   return (
     <span ref={box} aria-hidden="true" data-empty-tile="" data-line-figure={name}>

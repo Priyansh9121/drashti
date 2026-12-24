@@ -50,10 +50,10 @@
 }
 [data-line-figure] path {
   fill: none;
-  stroke: color-mix(in oklab, var(--color-panel), var(--color-fg) 76%);
   stroke-width: 1.1px;
   stroke-linecap: round;
   stroke-linejoin: round;
+  stroke: color-mix(in oklab, var(--color-panel), var(--color-fg) 76%);
   vector-effect: non-scaling-stroke;
 }
 [data-line-figure] [data-ink='mid'] {

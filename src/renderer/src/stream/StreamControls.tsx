@@ -11,6 +11,7 @@ import { Faces } from '../ui/Faces';
 import { HardDrive, Radio, Square, Wifi, WifiOff } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { SectionTitle } from '../ui/Panel';
+import { Waiting } from '../ui/Waiting';
 import { RecordButton } from './RecordButton';
 import { useWorkHold30, useWorkProps30 } from '../operator/operator-work30';
 import { beginGoLiveWork30, settleGoLiveRequest30, streamAction, useStream } from './stream-store';
@@ -173,6 +174,9 @@ export function OnAirControls({ status }: { status: StreamStatus }) {
           </Button>
         )}
         <span className="text-sm text-muted" data-testid="stream-live-state" aria-live="polite">
+          {(live.state === 'starting' || live.state === 'reconnecting') && (
+            <Waiting kind="joining" className="mr-1.5" />
+          )}
           <Words31>
             {live.state === 'live'
               ? 'On air'

@@ -7,7 +7,7 @@ import { expectNoSeriousA11yIssues } from './a11y';
 import { apiCall, NETWORK_ENV, networkOn, pairToken } from './devices';
 import { expectFits, fitFaults } from './fit';
 import type { PageGlobals } from './helpers';
-import { chooseMenuItem, launchApp, openSection, operatorPage, operatorReady } from './helpers';
+import { chooseMenuItem, holdTo, launchApp, openSection, operatorPage, operatorReady } from './helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 import { showChatQr } from './chat-people';
 import { logLines } from './log-lines';
@@ -181,7 +181,7 @@ test('the Chat section under LIVE: folded after Messages, then Send as the opera
   await confirm.getByRole('button', { name: 'Cancel' }).click();
   await expect(chat.getByTestId('chat-message')).toHaveCount(2);
   await chat.getByTestId('chat-clear').click();
-  await confirm.getByRole('button', { name: 'Clear chat' }).click();
+  await holdTo(confirm, 'clear chat');
   await expect(chat.getByTestId('chat-empty')).toBeVisible();
   await expect.poll(async () => (await chatView(win)).messages.length).toBe(0);
   await app.close();
@@ -250,7 +250,7 @@ test('a phone’s message: counted on the folded heading, named above it on the 
   const confirm = win.getByTestId('chat-remove-confirm');
   await expect(confirm).toContainText('Placeholder Sender’s phone is cut off at once');
   await expect(confirm.getByRole('heading')).not.toContainText('Placeholder Sender');
-  await confirm.getByRole('button', { name: 'Remove' }).click();
+  await holdTo(confirm, 'remove');
   await expect(chat.getByTestId('chat-person')).toHaveCount(0);
   const after = await apiCall(port, CHAT_API.send, {
     method: 'POST',
@@ -450,7 +450,7 @@ test('Remove all chat phones (O4 NET-10 C): asked first in the owner’s words, 
   await confirm.getByRole('button', { name: 'Cancel' }).click();
   await expect(chat.getByTestId('chat-person')).toHaveCount(3);
   await chat.getByTestId('chat-remove-all').click();
-  await confirm.getByRole('button', { name: 'Remove all chat phones' }).click();
+  await holdTo(confirm, 'remove all chat phones');
 
   // Every chat phone out and cut off at once; the Remote and the day's messages stay; said done where it was.
   await expect(chat.getByTestId('chat-person')).toHaveCount(1);
@@ -519,7 +519,7 @@ test('a message deleted for everyone (alpha.27): the operator deletes any, asked
   await expect(messages).toHaveCount(2);
   await first.hover();
   await first.getByTestId('chat-delete').click();
-  await win.getByTestId('chat-delete-confirm').getByRole('button', { name: 'Delete', exact: true }).click();
+  await holdTo(win.getByTestId('chat-delete-confirm'), 'delete');
   await expect(messages).toHaveCount(1);
   await expect(messages.getByTestId('chat-text')).toHaveText('Placeholder second');
   const read = await apiCall(port, CHAT_API.read, { token });

@@ -3,7 +3,10 @@ import type { ReactNode } from 'react';
 import { Badge, LiveBadge, MissingBadge, UnplayableBadge } from '../ui/Badge';
 import type { ButtonSize, ButtonVariant } from '../ui/Button';
 import { Button, IconButton } from '../ui/Button';
+import { ComingIn } from '../ui/ComingIn';
+import { DateInput } from '../ui/DateInput';
 import { ConfirmDialog, Dialog } from '../ui/Dialog';
+import { HoldButton } from '../ui/HoldButton';
 import { KeepChangesDialog, savesLive } from '../ui/KeepChanges';
 import { ColorInput, Field, NumberInput, Select, Slider, Textarea, TextInput } from '../ui/Field';
 import {
@@ -28,6 +31,7 @@ import { Kbd, WordsOverKeys } from '../ui/Kbd';
 import { ListRow } from '../ui/ListRow';
 import { Menu, MenuButton, menuPlace } from '../ui/Menu';
 import type { MenuEntry, MenuPlace } from '../ui/Menu';
+import { TimeInput } from '../ui/TimeInput';
 import { Notice } from '../ui/Notice';
 import { Panel, SectionTitle } from '../ui/Panel';
 import { Progress } from '../ui/Progress';
@@ -37,6 +41,8 @@ import { TabPanel, Tabs } from '../ui/Tabs';
 import { Checkbox, Toggle } from '../ui/Toggle';
 import { Tooltip } from '../ui/Tooltip';
 import { Truncate } from '../ui/Truncate';
+import type { WaitingKind } from '../ui/Waiting';
+import { Waiting } from '../ui/Waiting';
 import type { OperatorAction } from '../../../shared/keymap';
 import { KEYMAP, keyText, shortcutText } from '../../../shared/keymap';
 
@@ -58,6 +64,18 @@ const NAMES = {
   hi: 'नमूना कीर्तन',
   long: 'A very long placeholder presentation name that does not fit · નમૂના કીર્તન લાંબું નામ · नमूना कीर्तन',
 };
+
+/** The signs of waiting, the two that can say how far it is also so. */
+const WAITS: readonly (readonly [WaitingKind, number?])[] = [
+  ['short'],
+  ['files'],
+  ['files', 0.42],
+  ['making'],
+  ['joining'],
+  ['searching'],
+  ['long'],
+  ['long', 0.42],
+];
 
 const COLOURS: { name: string; job: string }[] = [
   { name: 'ink', job: 'The window, behind panels' },
@@ -274,6 +292,7 @@ function OverlaysSection() {
           Ask before removing
         </Button>
         <Button onClick={() => setDialog('keep')}>Ask before losing changes</Button>
+        <HoldButton to="delete" onHeld={() => undefined} />
       </Row>
       <Row label="Menus">
         <MenuButton label="Playlist" entries={entries} icon={MoreHorizontal} title="Playlist actions" />
@@ -358,6 +377,8 @@ function FieldsSection() {
   const [size, setSize] = useState(72);
   const [colour, setColour] = useState('#ffffff');
   const [volume, setVolume] = useState(0.8);
+  const [time, setTime] = useState('19:30');
+  const [date, setDate] = useState('2027-01-03');
   return (
     <Section id="fields" title="Form fields">
       <div className="grid max-w-3xl grid-cols-2 gap-4">
@@ -395,6 +416,12 @@ function FieldsSection() {
             format={(v) => `${Math.round(v * 100)}%`}
             onChange={(e) => setVolume(Number(e.target.value))}
           />
+        </Field>
+        <Field label="Starts at" hint="Click it and type: 730p">
+          <TimeInput value={time} onChange={setTime} />
+        </Field>
+        <Field label="Date">
+          <DateInput value={date} onChange={setDate} />
         </Field>
         <Field label="Words" className="col-span-2">
           <Textarea rows={4} defaultValue={'[Verse 1]\nPlaceholder line one\nનમૂના પંક્તિ\n\nनमूना पंक्ति'} />
@@ -438,6 +465,17 @@ function StatesSection() {
       </Row>
       <Row label="Progress">
         <Progress value={0.4} label="Copying the media" className="w-64" />
+        <ComingIn share={0.4} />
+        <ComingIn done />
+      </Row>
+      <Row label="Waiting">
+        {WAITS.map(([kind, done]) => (
+          <span key={`${kind} ${String(done)}`} className="flex items-center gap-2">
+            <Waiting kind={kind} done={done} />
+            <Waiting kind={kind} done={done} size={40} />
+            {kind}
+          </span>
+        ))}
       </Row>
       <div className="grid max-w-3xl grid-cols-3 gap-4">
         <div className="rounded-lg border border-line bg-panel">
