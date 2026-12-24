@@ -27,6 +27,7 @@ async function countFromStart(lock: Page): Promise<void> {
   await lock.addInitScript(() => {
     const earth = { drawn: 0, light: 0, full: 0, refused: [] as string[] };
     (globalThis as Counted).earth = earth;
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called on the context it was asked of, with apply()
     const draw = WebGL2RenderingContext.prototype.drawArrays;
     WebGL2RenderingContext.prototype.drawArrays = function (...args) {
       earth.drawn += 1;
