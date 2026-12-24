@@ -3,7 +3,7 @@ import { appearanceVars } from '../../src/shared/appearance/vars';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import axe from 'axe-core';
-import { settled } from './a11y';
+import { onPlainGround, settled } from './a11y';
 import { chooseMenuItem, launchApp, operatorPage, operatorReady } from './helpers';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 
@@ -65,35 +65,37 @@ async function chooseSet(app: ElectronApplication, win: Page, arrangement: strin
 /** The colour-contrast findings in the middle, each as an ordinary or secondary word or another. */
 async function middleContrast(win: Page) {
   if (!(await win.evaluate(() => Boolean((globalThis as AxeWindow).axe)))) await win.evaluate(axe.source);
-  return win.evaluate(async () => {
-    const engine = (globalThis as AxeWindow).axe;
-    if (!engine) throw new Error('axe-core did not load');
-    const result = await engine.run(
-      { include: [['[data-testid="column-middle"]']], exclude: [['[data-a11y-picture]']] },
-      { runOnly: { type: 'rule', values: ['color-contrast'] }, resultTypes: ['violations'] },
-    );
-    // A word's colour as a colour, so a token's spelling never matters.
-    const probe = document.createElement('i');
-    document.body.append(probe);
-    const resolve = (value: string) => {
-      probe.style.color = value;
-      return getComputedStyle(probe).color;
-    };
-    const found: { words: boolean; at: string; summary: string }[] = [];
-    for (const v of result.violations)
-      for (const node of v.nodes) {
-        const selector = node.target.join(' ');
-        const el = document.querySelector(selector);
-        if (!el) continue;
-        const style = getComputedStyle(el);
-        const own = ['--color-fg', '--color-muted', '--color-faint'].map((name) =>
-          resolve(style.getPropertyValue(name).trim()),
-        );
-        found.push({ words: own.includes(style.color), at: selector, summary: node.failureSummary ?? '' });
-      }
-    probe.remove();
-    return found;
-  });
+  return onPlainGround(win, () =>
+    win.evaluate(async () => {
+      const engine = (globalThis as AxeWindow).axe;
+      if (!engine) throw new Error('axe-core did not load');
+      const result = await engine.run(
+        { include: [['[data-testid="column-middle"]']], exclude: [['[data-a11y-picture]']] },
+        { runOnly: { type: 'rule', values: ['color-contrast'] }, resultTypes: ['violations'] },
+      );
+      // A word's colour as a colour, so a token's spelling never matters.
+      const probe = document.createElement('i');
+      document.body.append(probe);
+      const resolve = (value: string) => {
+        probe.style.color = value;
+        return getComputedStyle(probe).color;
+      };
+      const found: { words: boolean; at: string; summary: string }[] = [];
+      for (const v of result.violations)
+        for (const node of v.nodes) {
+          const selector = node.target.join(' ');
+          const el = document.querySelector(selector);
+          if (!el) continue;
+          const style = getComputedStyle(el);
+          const own = ['--color-fg', '--color-muted', '--color-faint'].map((name) =>
+            resolve(style.getPropertyValue(name).trim()),
+          );
+          found.push({ words: own.includes(style.color), at: selector, summary: node.failureSummary ?? '' });
+        }
+      probe.remove();
+      return found;
+    }),
+  );
 }
 
 /** The landmark the tool rail's toolbar is in, as a11y-keyboard.spec.ts reads a stop's. */
