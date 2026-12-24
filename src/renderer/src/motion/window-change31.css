@@ -118,7 +118,40 @@
   mask: radial-gradient(closest-side, transparent 42%, #000 66% 98%, transparent);
 }
 
-/* 3. The light that runs along the top bar as the window builds itself (window-build31.ts), which gives it the bar's height. */
+/* 3. The sun switch's light (ui/switches/day-crossing.ts): sheets that draw the new look as the one before, cut round where
+   the light has been, and the light's own thin edge. They blend with the window itself, so nothing here is a group. */
+[data-showpiece31='day'] {
+  display: contents;
+
+  & > * {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    pointer-events: none;
+  }
+  & > * > * {
+    position: absolute;
+  }
+  & > [data-part='edge'] {
+    inset: 0 auto auto 0;
+    width: 512px;
+    height: 512px;
+    margin: -256px 0 0 -256px;
+    will-change: transform, opacity;
+    background: radial-gradient(
+      closest-side,
+      transparent 52%,
+      rgb(255 214 150 / 7%) 74%,
+      rgb(255 206 134 / 24%) 88%,
+      rgb(255 236 198 / 50%) 90%,
+      rgb(255 200 122 / 26%) 91.5%,
+      rgb(255 190 104 / 8%) 95%,
+      transparent
+    );
+  }
+}
+
+/* 4. The light that runs along the top bar as the window builds itself (window-build31.ts), which gives it the bar's height. */
 [data-showpiece31='build'] {
   position: fixed;
   inset: 0 0 auto;

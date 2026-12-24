@@ -33,6 +33,8 @@ In all but the two Simple ones, each job has a colour of its own: Next, the othe
 
 If the colour you had is no longer in the list, Drashti has opened in the new one nearest to it, or on **Follow the computer**. Choose any other as below. Colours of your own are kept.
 
+**The sun switch**, at the top beside **Pro**, goes between four of them: **Sunrise** (**Palace Sunrise**), **Day** (**Pearl Day**), **Dusk** (**White Onyx and Black Amber**) and **Night** (**Eclipse Night**). Press the one you want, press the glass knob for the next one, or drag it along. In a narrower window it is one round button: press it, and the four open. If you had another colour, **Undo** in the notice brings it back.
+
 **When you would use it.** To make the window easier on the eyes, or to suit the occasion.
 
 **How:**
@@ -42,6 +44,7 @@ If the colour you had is no longer in the list, Drashti has opened in the new on
 3. Press **Favourite** to keep the one chosen at the top, under **Favourites**. Press it again to take it off.
 4. It stays chosen when Drashti starts again.
 5. Choose it in Pro Mode. Simple Mode shows the same colour, with no way to change it.
+6. The four of the sun switch are also in **View**, **Appearance**, **Time of Day**, and the large switch is at the top of **Appearance…**
 
 ![The Appearance window: the colours in their families](../screenshots/appearance-window.png)
 
