@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { Faces, fanFrom, letterOf } from './Faces';
+import { Faces, fanOf, letterOf } from './Faces';
 
 describe('who is connected, as round letters', () => {
   it('takes a name’s first letter, whole in any script', () => {
@@ -22,11 +22,17 @@ describe('who is connected, as round letters', () => {
     expect(renderToStaticMarkup(<Faces what="Connected" names={[]} />)).toBe('');
   });
 
-  it('fans out from where the round letters lay: both in the middle, and all from three places at most', () => {
-    // Three: 18 px apart, then 74.
-    expect([0, 1, 2].map((at) => fanFrom(at, 3))).toEqual([56, 0, -56]);
-    const five = [0, 1, 2, 3, 4].map((at) => fanFrom(at, 5) + at * 74);
-    expect(five[3]).toBe(five[4]);
-    expect((five[1] ?? 0) - (five[0] ?? 0)).toBe(18);
+  it('fans out in the room there is: five names at most, and what is left over is the last', () => {
+    expect(fanOf(5, 400)).toEqual({ seen: 5, wide: 74 });
+    expect(fanOf(9, 460)).toEqual({ seen: 5, wide: 74 });
+    // Chat's panel in the smallest window: six places, narrower ones.
+    expect(fanOf(9, 340)).toEqual({ seen: 5, wide: 54 });
+    expect(fanOf(5, 230)).toEqual({ seen: 3, wide: 54 });
+    for (let room = 130; room < 600; room += 7)
+      for (let names = 1; names < 12; names += 1) {
+        const { seen, wide } = fanOf(names, room);
+        expect((names > seen ? seen + 1 : seen) * wide + 14).toBeLessThanOrEqual(room);
+        expect(wide).toBeGreaterThanOrEqual(54);
+      }
   });
 });

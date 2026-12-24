@@ -18,6 +18,8 @@ interface Place {
 export const PLANE = { away: 560, home: 420, steps: 24 } as const;
 /** How far of its way one that is refused gets. */
 const TURNS = 0.42;
+/** How far off what was sent it is gone. */
+const OFF = 5;
 
 const lineOf = (from: Place, over: Place, to: Place, t: number): Place => ({
   x: (1 - t) ** 2 * from.x + 2 * t * (1 - t) * over.x + t ** 2 * to.x,
@@ -65,12 +67,12 @@ const draw = (
   return part;
 };
 let nth = 0;
-/** The place on a part that is nearest: a plane lands on its edge, not across its words. */
+/** The place just off a part that is nearest: a plane is gone at its edge, before it is over its words. */
 export function nearestOn(box: DOMRectReadOnly, { x, y }: Place): Place {
   const aside = Math.min(14, box.width / 2);
   return {
     x: Math.max(box.left + aside, Math.min(x, box.right - aside)),
-    y: Math.max(box.top, Math.min(y, box.bottom)),
+    y: Math.max(box.top - OFF, Math.min(y, box.bottom + OFF)),
   };
 }
 

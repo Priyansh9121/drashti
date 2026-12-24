@@ -27,13 +27,18 @@
   & > [data-face] + [data-face] {
     margin-left: -6px;
   }
+  /* They are in the fan now. */
+  &[data-open] > [data-face] {
+    opacity: 0.4;
+  }
 }
 [data-faces='fan'] {
   position: fixed;
   inset: auto;
   margin: 0;
   padding: 7px 6px 8px;
-  overflow: hidden;
+  /* The letters come into it from their row. */
+  overflow: visible;
   border: 1px solid var(--color-line-strong);
   border-radius: 10px;
   background: var(--color-panel);
@@ -47,15 +52,15 @@
     flex-direction: column;
     align-items: center;
     gap: 4px;
-    width: 74px;
+    width: var(--face-place);
   }
   & > span > span:last-child {
     display: -webkit-box;
-    max-width: 70px;
+    max-width: calc(var(--face-place) - 4px);
     overflow: hidden;
     color: var(--color-fg);
     font-size: 11px;
-    line-height: 14px;
+    line-height: 15px;
     text-align: center;
     text-wrap: balance;
     overflow-wrap: anywhere;

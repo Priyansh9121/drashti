@@ -23,13 +23,13 @@ describe('the paper plane', () => {
     expect(straight / Math.hypot(message.x - key.x, message.y - key.y)).toBeGreaterThan(12);
   });
 
-  it('lands on the edge of what was sent that is nearest, never across its words', () => {
+  it('is gone just off the nearest edge of what was sent, never over its words', () => {
     const box = { left: 200, right: 420, width: 220, top: 250, bottom: 330 } as DOMRectReadOnly;
-    expect(nearestOn(box, key)).toEqual({ x: 400, y: 330 });
-    expect(nearestOn(box, { x: 500, y: 500 })).toEqual({ x: 406, y: 330 });
+    expect(nearestOn(box, key)).toEqual({ x: 400, y: 335 });
+    expect(nearestOn(box, { x: 500, y: 500 })).toEqual({ x: 406, y: 335 });
     expect(nearestOn(box, { x: 100, y: 290 })).toEqual({ x: 214, y: 290 });
     // A badge narrower than twice the margin: its middle.
-    expect(nearestOn({ ...box, right: 220, width: 20 }, key)).toEqual({ x: 210, y: 330 });
+    expect(nearestOn({ ...box, right: 220, width: 20 }, key)).toEqual({ x: 210, y: 335 });
   });
 
   it('goes over the higher of two places beside each other, its nose first up and then down', () => {

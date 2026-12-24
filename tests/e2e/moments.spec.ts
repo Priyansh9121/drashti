@@ -8,6 +8,7 @@ import { cardsShow, catchAt, letGo } from './a31-cards';
 import { apiCall, NETWORK_ENV, networkOn, pairToken } from './devices';
 import { chooseMenuItem, letTimePass, openSection, type PageGlobals } from './helpers';
 import { launchMotionApp } from './ui29-operator-motion-native';
+import { sizeOperatorWindow } from './window-size';
 
 /*
  * Small answers from the owner's recordings of 25 Dec (alpha.31), in the real window: what was sent flies off, Ready?
@@ -416,6 +417,7 @@ test('connected phones are letters one over the other, which fan out over their 
         line.once('error', failed);
       });
     }
+    await sizeOperatorWindow(app, win, { width: 1024, height: 645 });
     await win.getByTestId('open-network').click();
     const panel = win.getByTestId('network-panel');
     const faces = panel.getByTestId('faces');
@@ -434,13 +436,21 @@ test('connected phones are letters one over the other, which fan out over their 
     await letGo(win);
     await expect(fan).toContainText('Placeholder door');
     expect(await places()).toEqual(before);
-    // Open where they lay, whole in the window, and no hand's way is barred by it.
+    // With air between it and its row, within its panel's sides and the window, in the smallest window too.
     const open = await fan.boundingBox();
-    if (!box || !open) throw new Error('no fan');
-    expect(open.y).toBeLessThanOrEqual(box.y + 4);
-    expect(open.y + open.height).toBeGreaterThan(box.y + box.height);
-    expect(open.x).toBeGreaterThanOrEqual(0);
-    expect(open.x + open.width).toBeLessThanOrEqual(await win.evaluate(() => innerWidth));
+    const card = await faces.locator('xpath=ancestor::section[1]').boundingBox();
+    if (!box || !open || !card) throw new Error('no fan');
+    expect(open.y + open.height <= box.y - 6 || open.y >= box.y + box.height + 6, 'off its row').toBe(true);
+    expect(open.y).toBeGreaterThanOrEqual(0);
+    expect(open.y + open.height).toBeLessThanOrEqual(645);
+    expect(open.x).toBeGreaterThanOrEqual(card.x - 1);
+    expect(open.x + open.width).toBeLessThanOrEqual(card.x + card.width + 1);
+    // Esc puts it away, and so does going from it.
+    await win.keyboard.press('Escape');
+    await expect(fan).toHaveCount(0);
+    await win.mouse.move(2, 2);
+    await faces.hover();
+    await expect(fan).toBeVisible();
     await win.mouse.move(2, 2);
     await expect(fan).toHaveCount(0);
     // By the keyboard it is there at once, and Esc puts it away, not the panel.
