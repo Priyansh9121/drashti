@@ -24,7 +24,8 @@ import { testFfmpeg } from './stream-helpers';
  * should be fast and efficient as well"): how long Next takes with nothing else going, and while videos are combined,
  * from the press to the hall's painted picture. Says its times, and judges only that the combine was still going.
  *   A31_COMBINE_VIDEOS=/a.mov,/b.mov   real videos to combine: long ones that must be encoded (two made here)
- *   A31_COMBINE_PICTURES=/folder       the operator window's pictures, with Combine's window closed and open
+ *   A31_COMBINE_PICTURES=/folder       the operator window's pictures, with Combine's window closed and open; and the
+ *                                      hall's, of phone films held upright (and mirrored), alone and combined
  */
 const PRESSES = 24;
 
@@ -232,6 +233,86 @@ test('The video windows open: from the press to the window, and to the video’s
     );
     const entry = win.getByRole('menuitem', { name: 'Edit Video…', exact: true });
     await opens('Edit Video', entry, '[data-testid="edit-video"]', () => row.click({ button: 'right' }));
+  } finally {
+    await app.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Phone films held upright, and a front camera’s mirrored ones, stand in the hall as each does alone', async () => {
+  test.setTimeout(240_000);
+  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_NO_TEST_SLIDES: '1' });
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-combine-held-'));
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('pro'));
+    await setUpScreen(win);
+    const hall = await outputPage(app);
+    await outputReady(hall);
+    const run = (...args: string[]) => {
+      const made = spawnSync(testFfmpeg() ?? '', ['-hide_banner', '-loglevel', 'error', '-nostdin', ...args]);
+      expect(made.status, made.stderr.toString()).toBe(0);
+    };
+    // As a phone stores it, lying: a white corner, a red edge and a blue one say how it stands.
+    const boxes = [
+      'x=0:y=0:w=500:h=250:color=white:t=fill',
+      'x=0:y=980:w=1920:h=100:color=red:t=fill',
+      'x=1820:y=0:w=100:h=900:color=blue:t=fill',
+    ];
+    const flat = join(dir, 'flat.mp4');
+    const source = `color=0x404040:s=1920x1080:r=30:d=6,${boxes.map((box) => `drawbox=${box}`).join(',')}`;
+    run(
+      ...['-f', 'lavfi', '-i', source, '-f', 'lavfi', '-i', 'sine=f=440:r=44100:d=6'],
+      ...['-c:v', 'libx264', '-preset', 'ultrafast', '-g', '30', '-pix_fmt', 'yuv420p', '-c:a', 'aac', flat],
+    );
+    const films = (['held', 'mirrored'] as const).map((name) => {
+      const file = join(dir, `Placeholder ${name}.mp4`);
+      const how = ['-display_rotation', '90', ...(name === 'mirrored' ? ['-display_hflip'] : [])];
+      run(...how, '-i', flat, '-c', 'copy', file);
+      return { name, file };
+    });
+    const twice = films.flatMap(({ name, file }) => {
+      // Another film with the same picture: Media keeps one row for the same bytes.
+      const other = join(dir, `Placeholder ${name} two.mp4`);
+      run('-i', file, '-t', '5', '-c', 'copy', other);
+      return [file, other];
+    });
+    const ids = await importAndGetIds(win, twice);
+    const joined = async (mediaIds: string[]) =>
+      win.evaluate(async (mediaIds) => {
+        const { media } = (globalThis as PageGlobals).drashti;
+        const how = { transition: 'cut', transitionMs: 1000, saveCopy: false } as const;
+        const asked = await media.combineVideos({ mediaIds, ...how });
+        if (!asked.ok) throw new Error(asked.message);
+        for (;;) {
+          const job = (await media.combineList()).find((one) => one.id === asked.job?.id);
+          if (!job || job.state === 'failed') throw new Error(job?.message ?? 'No combine.');
+          if (job.state === 'done') return job.mediaId ?? '';
+          await new Promise((ok) => setTimeout(ok, 100));
+        }
+      }, mediaIds);
+    for (const [n, { name }] of films.entries()) {
+      const both = ids.slice(n * 2, n * 2 + 2);
+      for (const [as, mediaId] of [
+        ['alone', both[0] ?? ''],
+        ['combined', await joined(both)],
+      ] as const) {
+        await win.evaluate(
+          (mediaId) =>
+            (globalThis as PageGlobals).drashti.engine.dispatch({
+              type: 'setBackground',
+              background: { kind: 'media', mediaId, media: 'video', fit: 'fit', loop: true },
+            } as never),
+          mediaId,
+        );
+        const film = hall.locator(`video[data-media-id="${mediaId}"]`);
+        await expect(film).toHaveJSProperty('videoWidth', 1080);
+        await letTimePass(win, 1500, 'the film stands alone in the hall');
+        const folder = process.env['A31_COMBINE_PICTURES'];
+        if (folder !== undefined) await hall.screenshot({ path: join(folder, `hall-${name}-${as}.png`) });
+      }
+    }
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });
