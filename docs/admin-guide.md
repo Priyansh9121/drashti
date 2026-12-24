@@ -82,15 +82,15 @@ A Wi-Fi password remembered for the phones (section 7) stays in the data folder,
 
 **Letting a computer in.** On a computer not let in yet, a window opens before anything else: **Let this computer in**. (While the check at start takes more than a second, the same window says "Checking this computer's access…".)
 
-1. **Request Access**: type **Your Gmail** and, if you like, **Your name (optional)**, so the owner knows who asks, then press **Request Access**. The owner gets an email with an **Approve** and a **Reject** link: each opens a page with one button (nothing happens until it is pressed), and works once, for 7 days. The page is Drashti's own, on GitHub, not Google's: it opens on any phone or computer, in any browser, signed in to Google or not, so whoever has the email can answer (`docs/access-setup.md`, section 10). The Approve page also asks how long, and **What may they use?**: **Simple Mode only** (chosen at first) or **Pro Mode and Simple Mode** (both below). The window asks every 30 seconds what came of the request (**Check Again** asks at once).
+1. Type **Your Gmail** and, if you like, **Your name (optional)**, so the owner knows who asks, then press **Request Access**. The owner gets an email with an **Approve** and a **Reject** link: each opens a page with one button (nothing happens until it is pressed), and works once, for 7 days. The page is Drashti's own, on GitHub, not Google's: it opens on any phone or computer, in any browser, signed in to Google or not, so whoever has the email can answer (`docs/access-setup.md`, section 10). The Approve page also asks how long, and **What may they use?**: **Simple Mode only** (chosen at first) or **Pro Mode and Simple Mode** (both below). The window says **Waiting for approval**, and asks every 30 seconds what came of the request (**Check Again** asks at once).
 2. Approved, the person gets an email from the owner's Gmail with a one-time **token**: 28 letters and digits in groups of four (`ABCD-EFGH-…`), and what they may use. Rejected, they are told so, by email and in the window.
-3. Under **I Have a Token**, type the Gmail and the **Token**, and press **Let This Computer In**. This computer is let in, and stays in for as long as the owner gave (below), or until the owner revokes that Gmail.
+3. The window opens the token's seven boxes by itself (**I Have a Token** opens them at any time). Type the **Token**, or paste it whole, with the Gmail it was sent to, and press **Let This Computer In**. This computer is let in, and stays in for as long as the owner gave (below), or until the owner revokes that Gmail.
 
 If **Request Access** answers "Too many tries for now", requests work again from the next day (from 00:00 UTC).
 
 **Quit Drashti** is always there. The owner's own Gmail never uses **Request Access** (the list refuses it): the owner's computer is let in from the Sheet, with **Drashti › Let me in (the owner)…**, which emails the owner a token for **I Have a Token** (`docs/access-setup.md`, section 9).
 
-![The lock screen once access is approved: I Have a Token, with the Gmail and the token from the email](screenshots/lock-token.png)
+![The lock screen once access is approved: the Gmail, and the token from the email in its boxes](screenshots/lock-token.png)
 
 **The token's rules.** A token works once, only with the Gmail it was sent to, and lets in one computer. One not used runs out 3 days after it was sent, and a newer one for the same Gmail stops it (computers already in stay in). Keep a token as private as a password.
 

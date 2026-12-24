@@ -3,11 +3,17 @@ import { createRoot } from 'react-dom/client';
 import '../render/fonts.css';
 import '../styles/app.css';
 import '../styles/windows31.css';
+import { tellShow31 } from '../motion/show-asked31';
 import { LockApp } from './LockApp';
 import { Opening, openingWords } from './Opening';
 import { WindowBoundary } from '../ui/WindowBoundary';
 import { reportRenderError } from '../ui/render-errors';
 
+// Nothing is on any screen before Drashti opens: what may move only while nothing is live may move here.
+tellShow31(
+  () => false,
+  () => undefined,
+);
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');
 const doing = openingWords(window.location.search);
