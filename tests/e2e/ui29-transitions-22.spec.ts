@@ -1,6 +1,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { LONGEST_CHOSEN_MS31 } from '../../src/renderer/src/render/catalogue-motion';
 import { isBigMoment30 } from '../../src/shared/big-moments30';
 import { gpuKindOf } from '../../src/shared/capability-profile';
 import { HALL_DEPTHS, isHallMove } from '../../src/shared/hall-moves';
@@ -905,7 +906,8 @@ test('Calm plays every chosen change, and each screen’s own Reduced takes the 
           'nativeEffect' in item || 'shader' in item ? 1 : 0,
         );
       }
-      const length = item.durationMs;
+      // Particles to words is made longer than a chosen change may run on Calm: its last stillness is cut.
+      const length = item.kind === 'gl-particles' ? LONGEST_CHOSEN_MS31 : item.durationMs;
       await holdClock(app, at + length - 1);
       for (const page of pages) await expect(root(page)).toHaveAttribute('data-fading', 'true');
       await holdClock(app, at + length);
