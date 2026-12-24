@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { laterPiece } from './later-piece';
@@ -81,10 +81,14 @@ describe('a piece a page asks for later', () => {
 
   it('is built with none of its own scripts asked for beside it: they have no second address', () => {
     const read = (file: string) => readFileSync(join(__dirname, file), 'utf8');
-    const config = /LATER_PIECE = \/\(\?:([^)]+)\)/u.exec(read('../../../../electron.vite.config.ts'))?.[1];
-    const pieces = ['lower-third-drawing-load.ts', 'message-motion-load.ts', 'big-moments-load.ts'].map(
-      (file) => /laterPiece[^]*?import\('.*\/([\w-]+)'\)/u.exec(read(file))?.[1],
-    );
+    const config = /LATER_PIECE =\s+\/\(\?:([^)]+)\)/u.exec(read('../../../../electron.vite.config.ts'))?.[1];
+    // Every use of it, all of them in this folder.
+    const pieces = readdirSync(__dirname)
+      .filter((file) => /^(?!later-piece).*(?<!\.test)\.tsx?$/u.test(file))
+      .flatMap((file) => [
+        ...read(file).matchAll(/= laterPiece(?:<\w+>)?\(\s*\(\) =>\s+import\('.*\/([\w-]+)'\)/gu),
+      ])
+      .map((use) => use[1]);
     expect(config?.split('|').sort()).toEqual(pieces.sort());
   });
 
