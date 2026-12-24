@@ -274,6 +274,11 @@
       background-color: color-mix(in srgb, var(--console-hdt) 16%, transparent);
     }
 
+    /* A quiet badge is let into the bar, a shade away from its word, so the word never loses by it. */
+    & [data-header] [data-badge]:not(.bg-live) {
+      background-color: oklch(from var(--console-hdt) clamp(0, (0.5 - l) * 99, 1) 0 0 / 0.2);
+    }
+
     /* 3. The ground: one sheet of silk; the bar and the panels are panes over it. */
     & [data-light-ground31] {
       background: var(--console-bg) var(--console-rib) 50% 0 / 100% 100% no-repeat;
