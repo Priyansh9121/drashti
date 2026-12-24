@@ -23,6 +23,7 @@ import {
   longTextEffectPdf,
   manyShapesPdf,
   rowInOneOrderPdf,
+  tableInRowOrdersPdf,
   maskedWordsPdf,
   nonIsolatedGroupPdf,
   paintedClipEffectPdf,
@@ -315,6 +316,10 @@ describe('whole paint on PDF effect pages', () => {
 
   it('leaves a page of more than 500 separate things as its picture', async () => {
     await withPage(manyShapesPdf(501), async (doc, page) => {
+      await expect(editablePdfPage(doc, page, pdfjs.OPS)).rejects.toThrow('too many separately painted');
+    });
+    // Few orders, and more lines than are taken from a page.
+    await withPage(tableInRowOrdersPdf(80), async (doc, page) => {
       await expect(editablePdfPage(doc, page, pdfjs.OPS)).rejects.toThrow('too many separately painted');
     });
   });

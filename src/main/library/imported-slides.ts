@@ -19,7 +19,7 @@ import {
 } from '../../shared/editable-source';
 import { fitPage } from '../../shared/pictures';
 import { ofGround } from '../../shared/page-ground';
-import { turnsOfPage, underPatch } from '../../shared/page-picture';
+import { changedBefore, turnsOfPage } from '../../shared/page-picture';
 import { turnedPage } from '../../shared/page-turn';
 import { editDocSchema, type EditDoc, type EditSlide } from '../../shared/slide-edit';
 import type { ContentRows } from '../db/content';
@@ -195,9 +195,10 @@ function withPagePicture(
       }));
     }
     // One that was changed before is what was put in its place: its patch lies there.
+    const changed = changedBefore(placed, ground);
     return {
       ...slide,
-      elements: [...placed.filter((each) => !underPatch(each, ground)), ...slide.elements],
+      elements: [...placed.filter((each) => !changed.has(each)), ...slide.elements],
     };
   }
   const picture = savedPagePicture(slide, doc);

@@ -156,6 +156,8 @@ const rect = (id: string, frame: Rect, fill: string): SlideElement => ({
 /** One of the page's shapes or pictures, cut to a place; null where nothing of it is there. */
 function pieceOf(element: SlideElement, place: Rect, id: string): SlideElement | null {
   const { frame, rotation } = element;
+  const both = common(turnedRect(frame, middle(frame), rotation), place);
+  if (!both) return null;
   if (element.kind === 'shape' && element.path && element.fill !== null) {
     const lines = outlines(element.path.commands, (p) =>
       turned({ x: frame.x + p.x * frame.width, y: frame.y + p.y * frame.height }, middle(frame), rotation),
@@ -189,8 +191,6 @@ function pieceOf(element: SlideElement, place: Rect, id: string): SlideElement |
     };
   }
   if (element.kind !== 'image') return null;
-  const both = common(turnedRect(frame, middle(frame), rotation), place);
-  if (!both) return null;
   // Its own share of the picture, in the picture's own turn; the piece turns round its own middle.
   const local = turnedRect(both, middle(frame), -(rotation ?? 0));
   const crop = element.crop ?? { x: 0, y: 0, width: 1, height: 1 };

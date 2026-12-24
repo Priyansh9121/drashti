@@ -68,28 +68,27 @@ async function dimensions(data: Uint8Array): Promise<{ width: number; height: nu
 }
 
 /** A page of the original as a picture of its own, sharp on paper: 300 dots to the inch, a poster's fewer. */
-async function pictureOf(data: Uint8Array, index: number): Promise<HTMLImageElement> {
-  const loading = load(data);
-  try {
-    const page = await (await loading.promise).getPage(index + 1);
-    const { width, height } = page.getViewport({ scale: 1 });
-    const viewport = page.getViewport({ scale: Math.min(300 / 72, Math.sqrt(16e6 / (width * height))) });
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.ceil(viewport.width);
-    canvas.height = Math.ceil(viewport.height);
-    await page.render({ canvas, viewport, intent: 'print' }).promise;
-    const blob = await new Promise<Blob | null>((made) => {
-      canvas.toBlob(made);
+async function pictureOf(source: PDFDocumentProxy, index: number): Promise<HTMLImageElement> {
+  const page = await source.getPage(index + 1);
+  const { width, height } = page.getViewport({ scale: 1 });
+  const viewport = page.getViewport({ scale: Math.min(300 / 72, Math.sqrt(16e6 / (width * height))) });
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.ceil(viewport.width);
+  canvas.height = Math.ceil(viewport.height);
+  await page.render({ canvas, viewport, intent: 'print' }).promise;
+  const blobOf = (type: string) =>
+    new Promise<Blob | null>((made) => {
+      canvas.toBlob(made, type, 0.92);
     });
-    canvas.width = 0;
-    if (!blob) throw new Error('A page could not be drawn.');
-    const image = new Image();
-    image.src = URL.createObjectURL(blob);
-    await image.decode();
-    return image;
-  } finally {
-    await loading.destroy();
-  }
+  // Letters stay as sharp as they are; a photo's page would fill the whole copy so.
+  let blob = await blobOf('image/png');
+  if (blob && blob.size > 4e6) blob = await blobOf('image/jpeg');
+  canvas.width = 0;
+  if (!blob) throw new Error('A page could not be drawn.');
+  const image = new Image();
+  image.src = URL.createObjectURL(blob);
+  await image.decode();
+  return image;
 }
 
 /** That picture as large as its page's paper, turned as the page was. */
@@ -153,6 +152,7 @@ async function draw(): Promise<void> {
   const sheet = document.createElement('style');
   document.head.append(sheet);
   const printed = new Map<number, Uint8Array>();
+  const read = new Map<Uint8Array, ReturnType<typeof load>>();
   try {
     await preloadFonts();
     for (const [index, page] of job.pages.entries()) {
@@ -165,7 +165,10 @@ async function draw(): Promise<void> {
         page.kind === 'original' && page.pictured
           ? job.sources.find(({ id }) => id === page.sourceId)?.data
           : undefined;
-      const paper = page.kind === 'original' && source ? await pictureOf(source, page.page) : null;
+      const opened = source && (read.get(source) ?? load(source));
+      if (opened) read.set(source, opened);
+      const paper =
+        page.kind === 'original' && opened ? await pictureOf(await opened.promise, page.page) : null;
       if (picture) {
         sheet.textContent = 'html,body,#root{margin:0;padding:0;overflow:hidden;background:#000}';
       }
@@ -243,6 +246,7 @@ async function draw(): Promise<void> {
       error: 'The PDF copy could not be generated safely. Its original is unchanged.',
     });
   } finally {
+    for (const opened of read.values()) await opened.destroy();
     root.unmount();
     sheet.remove();
   }

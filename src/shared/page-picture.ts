@@ -1,4 +1,4 @@
-import type { RenderSlide, SlideElement, TextElement } from './model';
+import type { Rect, RenderSlide, SlideElement, TextElement } from './model';
 import { common, groundUnder, isGround, ofGround, reachOf } from './page-ground';
 import type { Size } from './scaling';
 import { fitElements } from './slide-size';
@@ -34,13 +34,30 @@ export function takeGround(elements: SlideElement[]): Pick<EditSlide, 'elements'
   return isGround(ground) ? { ground, elements: elements.filter((e) => !ground.includes(e)) } : { elements };
 }
 
-/** Whether one of the page's own objects, read again from its PDF, lies under a patch: it was changed before. */
-export const underPatch = (own: SlideElement, ground: readonly SlideElement[]): boolean =>
-  ground.some((patch) => {
-    const both = patch.ofPage === 'patch' ? common(patch.frame, reachOf(own)) : null;
-    const { width, height } = reachOf(own);
-    return both !== null && both.width * both.height > 0.5 * width * height;
-  });
+/**
+ * Those of the page's own objects, read again from its PDF, that were changed before: the one each patch fits best. What
+ * lies behind it, a heading's band, is under the patch too, and still the page's own.
+ */
+export function changedBefore(
+  page: readonly SlideElement[],
+  ground: readonly SlideElement[],
+): Set<SlideElement> {
+  const size = (r: Rect) => r.width * r.height;
+  const changed = new Set<SlideElement>();
+  for (const patch of ground) {
+    if (patch.ofPage !== 'patch') continue;
+    let [best, most]: [SlideElement | null, number] = [null, 0];
+    for (const own of page) {
+      const reach = reachOf(own);
+      const both = common(patch.frame, reach);
+      if (!both || size(both) <= 0.5 * size(reach)) continue;
+      const fits = size(both) / (size(patch.frame) + size(reach) - size(both));
+      if (fits > most) [best, most] = [own, fits];
+    }
+    if (best) changed.add(best);
+  }
+  return changed;
+}
 
 /** A page with its picture as every screen shows it: on the presentation's own paper, black beside it, as before a mark. */
 export function pageOnScreens(slide: RenderSlide, paper: Size): RenderSlide {

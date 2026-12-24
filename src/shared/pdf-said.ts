@@ -59,7 +59,8 @@ export function saidIn(
     if (token === 'ID') {
       const end = /\sEI(?=\s|$)/gu;
       end.lastIndex = TOKEN.lastIndex;
-      if (end.exec(orders)) TOKEN.lastIndex = end.lastIndex;
+      if (!end.exec(orders)) break;
+      TOKEN.lastIndex = end.lastIndex;
     }
     before = [];
   }

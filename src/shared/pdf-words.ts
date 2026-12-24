@@ -136,7 +136,7 @@ function lettersOf({ fnArray, argsArray, ops, font: fontOf, page, said }: PdfOrd
       const place = (along: number) => at[0] * along + at[2] * (y + now.rise) + at[4];
       // Joined Latin letters are the letters they are read as.
       const read = unicode.replace(/[\uFB00-\uFB06]/gu, (joined) => joined.normalize('NFKC'));
-      const words = own === undefined ? read : told.has(own) ? '' : (said[own] ?? '');
+      const words = own === undefined ? read : told.has(own) ? '' : (said[own] ?? '').replace(/\s+/gu, ' ');
       if (own !== undefined) told.add(own);
       letters.push({
         text: words,
@@ -262,10 +262,10 @@ const HINDI: typeof GUJARATI = {
   alone: '\\u0904-\\u0914\\u093D\\u0950\\u0960\\u0961\\u0970-\\u0977',
   digit: '\\u0966-\\u096F',
 };
-/** A word as the script writes it: a sign only after its letter, letters joined by the sign for it. */
+/** A word as the script writes it: a sign only after its letter, letters joined by the sign for it. One way each to read it, so a long one that is not written right is told as soon. */
 const written = ({ letter, dot, join, sign, over, alone, digit }: typeof GUJARATI) =>
   new RegExp(
-    `^(?:[${letter}]${dot}?(?:${join}[\\u200C\\u200D]?[${letter}]${dot}?)*(?:${join}[\\u200C\\u200D]?|[${sign}]{0,2}[${over}]{0,2})|[${alone}][${over}]{0,2}|[${digit}]+)+$`,
+    `^(?:[${letter}]${dot}?(?:${join}[\\u200C\\u200D]?[${letter}]${dot}?)*(?:${join}[\\u200C\\u200D]?(?![${letter}])|[${sign}]{0,2}[${over}]{0,2})|[${alone}][${over}]{0,2}|[${digit}])+$`,
     'u',
   );
 const WRITTEN = [written(GUJARATI), written(HINDI)];

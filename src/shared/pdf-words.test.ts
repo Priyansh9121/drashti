@@ -249,6 +249,11 @@ it('knows what can be a word, in three scripts', () => {
     '\uE012',
   ])
     expect(likeAWord(word), word).toBe(false);
+  // However long a word is that is not written right, it is told at once.
+  const began = performance.now();
+  for (const long of ['ક્'.repeat(26) + 'ક#ક', '૧'.repeat(28) + '#ક', 'क्'.repeat(26) + 'क#क'])
+    expect(likeAWord(long)).toBe(false);
+  expect(performance.now() - began).toBeLessThan(500);
 });
 
 it('finds what a page says of its letters, and is not led astray by strings and pictures in it', () => {

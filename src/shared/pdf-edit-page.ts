@@ -929,6 +929,8 @@ export async function editablePdfPage(
   for (const index of [...painted].sort((a, b) => a - b)) {
     if (!native.has(index)) areas.set(index, rasterArea(paintBounds.get(index), wholePage));
   }
+  if (native.size + areas.size > 500)
+    throw new Error('This page has too many separately painted objects to edit safely.');
   const batches = hasEffects
     ? paintBatches(areas, wholePage)
     : Array.from(areas, ([index, area]) => ({ area, objects: new Map([[index, area]]) }));

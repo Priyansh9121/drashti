@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import type { Rect, SlideElement, TextElement } from './model';
 import { groundUnder } from './page-ground';
+import { changedBefore } from './page-picture';
 import { groundSchema } from './slide-edit';
 
 const words = (id: string, frame: Partial<Rect>, fontFamily = 'Noto Sans'): TextElement => ({
@@ -183,4 +184,15 @@ it('is one that can be saved where the words touch the edge of a picture, or its
     expect(pieces).toHaveLength(2);
     expect(faults(pieces)).toEqual([]);
   }
+});
+
+it('tells the words that were changed before from the band they stood on', () => {
+  const band = box('band', { x: 0, y: 60, width: 420, height: 110 }, '#1a3380');
+  const [heading, number] = [words('heading', {}), words('number', { x: 340, width: 16 })];
+  const patch = groundUnder(heading, [band, heading, number], '#ffffff');
+  expect(patch).toMatchObject([{ fill: '#1a3380' }]);
+  const read = [band, heading, number];
+  expect([...changedBefore(read, patch ?? [])]).toEqual([heading]);
+  // So the next words changed on it have the band behind them, not the paper.
+  expect(groundUnder(number, [band, number], '#ffffff')).toMatchObject([{ fill: '#1a3380' }]);
 });

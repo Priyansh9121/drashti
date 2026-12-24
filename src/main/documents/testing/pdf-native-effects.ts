@@ -189,6 +189,12 @@ export function rowInOneOrderPdf(second: string): Buffer {
   return placeholderPdf(`BT /F1 12 Tf 20 100 Td [(9:00 am) -3000 (${second})] TJ ET`);
 }
 
+/** A table of so many rows, each with seven places painted by one order. */
+export function tableInRowOrdersPdf(rows: number): Buffer {
+  const row = '[' + '(ab) -3000 '.repeat(7) + '] TJ 0 1.5 Td\n';
+  return placeholderPdf(`BT /F1 1 Tf 5 5 Td ${row.repeat(rows)}ET`);
+}
+
 export function manyShapesPdf(count: number): Buffer {
   return placeholderPdf('9 9 9 9 re f\n'.repeat(count));
 }
