@@ -2535,12 +2535,15 @@ test('the time bar: under LIVE in Pro Mode and in Simple Mode, Music’s own, an
     ratio: 1,
   });
   await part(win, 'time-bar', [win.getByTestId('live-preview'), room]);
-  await music.scrollIntoViewIfNeeded();
-  const cut = await cutOff(music);
-  const height = cut.height > 0 ? 1000 + Math.ceil(cut.height) + 1 : 1000;
-  console.log(`MUSIC_BAR_ROOM ${JSON.stringify({ platform: process.platform, at1000: cut, height })}`);
-  await sizeOperatorWindow(app, win, { width: 1280, height });
-  await music.scrollIntoViewIfNeeded();
+  // Measured until nothing is: a higher window also opens the player's own picture (alpha.31), and the panel with it.
+  for (let height = 1000, turn = 0; turn < 4; turn++) {
+    await music.scrollIntoViewIfNeeded();
+    const cut = await cutOff(music);
+    console.log(`MUSIC_BAR_ROOM ${JSON.stringify({ platform: process.platform, cut, height })}`);
+    if (cut.height <= 0) break;
+    height += Math.ceil(cut.height) + 1;
+    await sizeOperatorWindow(app, win, { width: 1280, height });
+  }
   await expect(music, 'the Music panel whole in its picture').toBeInViewport({ ratio: 1 });
   await part(win, 'music-bar', [music], [], 4);
   await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
