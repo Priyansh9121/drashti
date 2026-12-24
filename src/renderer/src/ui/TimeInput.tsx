@@ -274,7 +274,7 @@ export function TimeInput({
       aria-describedby={field?.describedBy}
       {...own}
       data-field-box=""
-      data-time=""
+      data-time-field=""
       className={cx(
         'inline-flex h-10 w-max items-stretch rounded-md border border-field bg-panel-2 text-fg hover:border-muted',
         className,
