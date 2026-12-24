@@ -105,14 +105,15 @@ it('uses bundled scene/tile/PCM filters through one idle queue and reuses a dura
   expect(result.waveform?.peaks.length).toBe(4096);
   expect(result.waveform?.peaks.some(([low, high]) => Math.abs(low) > 0.01 || high > 0.01)).toBe(true);
   expect(result.storyboard).toMatch(/^data:image\/jpeg;base64,/u);
-  expect(queued).toHaveBeenCalledTimes(3);
+  // Two readings: the pictures (cuts and storyboard together), then the sound.
+  expect(queued).toHaveBeenCalledTimes(2);
   for (const call of queued.mock.calls)
     expect(call[3]).toMatchObject({ waitForShow: true, strictPriority: true });
   expect((await sha256File(source)).sha256).toBe(digest);
   analysis.close();
   analysis = new VideoAnalysisService({ mediaDir: dir, conversions, row });
   expect(analysis.get('m')).toMatchObject({ ok: true, analysis: { state: 'ready', scenes: [1000] } });
-  expect(queued).toHaveBeenCalledTimes(3);
+  expect(queued).toHaveBeenCalledTimes(2);
   const cache = readdirSync(join(dir, 'video-analysis')).filter(
     (name) => name.endsWith('.json') && name !== 'requests.json',
   );
@@ -121,7 +122,7 @@ it('uses bundled scene/tile/PCM filters through one idle queue and reuses a dura
   const withoutSound = await ready(null);
   expect(withoutSound.waveform).toBeNull();
   expect(withoutSound.storyboard).toBe(result.storyboard);
-  expect(queued).toHaveBeenCalledTimes(3);
+  expect(queued).toHaveBeenCalledTimes(2);
   expect(readFileSync(join(dir, 'video-analysis', cache[0] ?? '')).length).toBeLessThan(2 * 1024 ** 2);
 }, 15_000);
 it('labels a silent source without an audio decode and never modifies its markers', async () => {
@@ -136,6 +137,6 @@ it('labels a silent source without an audio decode and never modifies its marker
   const queued = vi.spyOn(conversions, 'saveCopy');
   analysis.get('m');
   expect((await ready()).waveform).toBeNull();
-  expect(queued).toHaveBeenCalledTimes(2);
+  expect(queued).toHaveBeenCalledTimes(1);
   expect(repo.markersOf('m')).toEqual(points);
 }, 15_000);
