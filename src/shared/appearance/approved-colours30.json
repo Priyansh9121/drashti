@@ -1056,7 +1056,7 @@
         "hp": "0%",
         "mat": "glass",
         "rib": "var(--silk-copper)",
-        "ribq": "#4f240e",
+        "ribq": "#4e240e",
         "kt": "#fff6e6",
         "kl": "transparent"
       }
@@ -1431,7 +1431,7 @@
         "hp": "0%",
         "mat": "glass",
         "rib": "var(--silk-sapphire)",
-        "ribq": "#122c79",
+        "ribq": "#112c79",
         "kt": "#0b1433",
         "kl": "transparent"
       }
