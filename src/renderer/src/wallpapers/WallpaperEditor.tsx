@@ -85,7 +85,10 @@ export function WallpaperEditor() {
       }
     >
       <div className="flex flex-col gap-3">
-        <ol aria-label="Its pictures, in order" className="flex max-h-64 flex-col gap-1 overflow-y-auto">
+        <ol
+          aria-label="Its pictures, in order"
+          className="ring-room31 flex max-h-64 flex-col gap-1 overflow-y-auto"
+        >
           {wallpaper.pictures.map((p, i) => (
             <li
               key={`${String(i)}:${p.mediaId}`}

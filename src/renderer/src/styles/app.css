@@ -523,6 +523,14 @@ body.web {
     outline-offset: -2px;
   }
 
+  /* Any other scroller whose things stand at its own edge has room round them for the whole ring, the things where they
+     were: in the media picker and the lists of layouts its edge cut the ring on two or three sides. */
+  .ring-room31 {
+    box-sizing: content-box;
+    margin: -4px;
+    padding: 4px;
+  }
+
   /* Inside a primary/live fill, or an open or pressed key's, its word colour stays legible where the surface's accent
      ring may not. */
   :is([data-testid='live-scroll'], .arrangement-tool-body)
@@ -584,6 +592,8 @@ body.web {
   :is(
     :is([data-testid='live-scroll'], .arrangement-tool-body) *,
     .arrangement-playlist-queue *,
+    :is([data-testid='playlist-tree'], [data-testid='playlist-folders'], [data-testid='presentation-list']) *,
+    [data-testid='slide-thumb'],
     [class*=':-outline-offset-2'],
     [class*='outline-offset-[-2px]']
   ):focus-visible {

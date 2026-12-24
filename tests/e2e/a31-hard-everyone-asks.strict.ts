@@ -7,9 +7,11 @@ import type { VideoEditResult } from '../../src/shared/video-edit';
 import { nodeScreenReady, waitsFor } from './ci-virtual-mac';
 import {
   chooseMenuItem,
+  closeLibrary,
   importAndGetIds,
   launchApp,
   openLibrary,
+  openSection,
   operatorPage,
   operatorReady,
   outputPage,
@@ -19,8 +21,10 @@ import {
   slideEditorClosed,
   slideEditorWindow,
 } from './helpers';
+import { showUp } from './a31-walk';
 import { launchMain, launchNode, nodeCode, nodesStatus, nodeView, pairNode, typePairing } from './nodes';
 import { openGeneratedPdf, usePdfTools } from './pdf-tools-fixtures';
+import { KIRTAN, PLAYLIST } from './placeholder-show';
 import { makeTestVideo } from './test-media';
 
 /*
@@ -413,5 +417,75 @@ test('a node: asked before it is unpaired, removed or made the Main; Cancel and 
   } finally {
     if (!gone) await node.app.close();
     await main.app.close();
+  }
+});
+
+test('several rows with the live one among them, an audio playlist, a camera: asked first; Escape keeps all and gives the keyboard back, yes takes them, Undo brings the rows back', async () => {
+  const { app, win } = await showUp({ width: 1280, height: 800 });
+  try {
+    const inside = (dialog: ReturnType<Page['getByTestId']>) =>
+      expect.poll(
+        () => dialog.evaluate((el) => el.contains(document.activeElement)),
+        'the keyboard is in it',
+      );
+    const rows = win.getByTestId('playlist-items').getByTestId('playlist-item');
+    const names = () => rows.allInnerTexts();
+    const live = rows.filter({ hasText: KIRTAN }).last();
+    const film = rows.filter({ hasText: 'clip.webm' });
+    const all = await names();
+    expect(new Set(all).size, 'each row has words of its own').toBe(6);
+    for (const row of [film, live])
+      if ((await row.getAttribute('aria-pressed')) !== 'true') await row.click({ modifiers: [MOD] });
+    await live.focus();
+    await win.keyboard.press('Delete');
+    const ask = win.getByTestId('remove-items-confirm');
+    await expect(ask).toHaveAccessibleName(`Take 2 items out of “${PLAYLIST}”?`);
+    await inside(ask).toBe(true);
+    await win.keyboard.press('Escape');
+    await expect(ask).toHaveCount(0);
+    expect(await names(), 'Escape keeps every row').toEqual(all);
+    await expect(live, 'the keyboard is back on the row').toBeFocused();
+    await win.keyboard.press('Delete');
+    await button(ask, 'Take out').press('Enter');
+    await expect.poll(names, 'the two are out').toHaveLength(all.length - 2);
+    // Undo is a key of the menu, which a test's own keys do not come to on a Mac.
+    await chooseMenuItem(app, 'undo');
+    await expect.poll(names, 'one Undo brings both back').toEqual(all);
+
+    await openSection(win, 'audio');
+    const lists = win.getByTestId('music-playlist');
+    const before = await lists.allTextContents();
+    await win
+      .getByTestId('tool-slot-audio')
+      .getByRole('button', { name: /^Delete.*“Placeholder/u })
+      .first()
+      .press('Enter');
+    const deleting = win.getByRole('alertdialog', { name: /^Delete the audio playlist “Placeholder/u });
+    await inside(deleting).toBe(true);
+    await win.keyboard.press('Escape');
+    await expect(deleting).toHaveCount(0);
+    expect(await lists.allTextContents(), 'Escape keeps it').toEqual(before);
+
+    await openLibrary(win);
+    await win.getByTestId('library-tab-media').press('Enter');
+    const camera = win.getByTestId('video-input-show').filter({ hasText: 'Placeholder camera' });
+    await camera.focus();
+    const trash = win.getByRole('button', { name: 'Delete “Placeholder camera”', exact: true });
+    await trash.press('Enter');
+    const removing = win.getByTestId('video-input-remove');
+    await expect(removing).toHaveAccessibleName('Delete the video input “Placeholder camera”?');
+    await inside(removing).toBe(true);
+    await win.keyboard.press('Escape');
+    await expect(removing).toHaveCount(0);
+    await expect(camera, 'Escape keeps it').toHaveCount(1);
+    await expect(trash, 'the keyboard is back on its key').toBeFocused();
+    await win.keyboard.press('Enter');
+    await button(removing, 'Delete').press('Enter');
+    await expect(camera).toHaveCount(0);
+    await expect(win.locator('body'), 'the keyboard is somewhere').not.toBeFocused();
+    await closeLibrary(win);
+    expect(await names(), 'the rows are as they were all the while').toEqual(all);
+  } finally {
+    await app.close();
   }
 });

@@ -144,13 +144,13 @@ async function rings(
 ): Promise<string[]> {
   const kinds = (await kindsOn(page, root)).filter((k) => !k.off && !met.has(k.kind));
   if (kinds.length === 0) return [];
-  // None was looked at in a contrast theme yet: there each has the whole measure.
   const contrast = await page.evaluate(() => matchMedia('(forced-colors: active)').matches);
   const read = await ringsAtOnce(page, cdp, kinds, rest);
   for (const k of kinds) met.add(k.kind);
   const out: string[] = [];
   for (let ring of read) {
-    const enough = contrast ? 0.9 : ringLeast(ring.name.split(' ')[0] ?? '');
+    const testid = ring.name.split(' ')[0] ?? '';
+    const enough = contrast ? 0.9 : ringLeast(testid);
     // It had the keyboard already, or stands half out of its list's sight: the keyboard itself is put on it, and shown.
     if (ring.share < enough) ring = { ...ring, ...(await ringSeen(page, await thingOf(page, ring.n))) };
     const line = `${ring.share.toFixed(2)} at ${ring.best.toFixed(1)}  ${ring.name}`;
@@ -243,7 +243,8 @@ if (eyes.length > 0)
           writeFileSync(kept(`${way.name} ${key}.png`), shown);
           const { faint, words } = await faintWords(page, root, decodePng(shown));
           read += words;
-          say(faint.map((f) => `too faint: ${f}`));
+          // Zoom's window is one picture (what it is to be, a screen reader's walk below asks): no words, none faint.
+          if (words > 0 || !key.startsWith('window zoom')) say(faint.map((f) => `too faint: ${f}`));
           say(await wordsOnWords(page));
           say(await rings(page, cdp, root, met.get(way.name) ?? new Set(), decodePng(shown)));
           await see(way, page, cdp, false);
@@ -392,6 +393,11 @@ test('the colours, many at once', async () => {
  * One room, for a kind is drawn from the colour alone: Pro Mode, or with A31_ROOM=parts the list of the interface's parts,
  * which has every button in each size, and switched off.
  */
+/**
+ * By design: Audience and Stage stand still under a press, for they change the hall (SWITCH_STILL). Simple Mode takes two
+ * presses: the knob beside it leans, one press alone is answered in words, and it is never switched off.
+ */
+const STAND_STILL = /^(switch-audience|switch-stage|simple-mode-switch) /u;
 test('a button pressed, lit and switched off, in every colour', async () => {
   const ids = colours();
   test.setTimeout(900_000);
@@ -410,6 +416,7 @@ test('a button pressed, lit and switched off, in every colour', async () => {
         if (!seen) faults.push(`${id}: ${kind.name} is no longer there, or in no sight`);
         for (const [state, share] of Object.entries(seen ?? {}) as [string, number][]) {
           read.push(`${id} ${state} ${(share * 100).toFixed(1)}  ${kind.name}`);
+          if (STAND_STILL.test(kind.name) && state !== 'lit') continue;
           if (share < 0.03)
             faults.push(`${id}: ${kind.name} looks the same ${state} or not (${(share * 100).toFixed(1)} %)`);
         }

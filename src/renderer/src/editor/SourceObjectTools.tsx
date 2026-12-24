@@ -17,7 +17,11 @@ export function TableEditor({
     .sort((a, b) => a.row - b.row || a.column - b.column);
   if (!ordered.length) return null;
   return (
-    <div role="group" aria-label="Table cells" className="flex max-h-40 flex-col gap-1 overflow-y-auto">
+    <div
+      role="group"
+      aria-label="Table cells"
+      className="ring-room31 flex max-h-40 flex-col gap-1 overflow-y-auto"
+    >
       {ordered.map(({ element, row, column }) => (
         <Button
           key={element.id}
