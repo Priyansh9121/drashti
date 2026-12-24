@@ -226,9 +226,17 @@ const ground = (f: ShowFrame, lit: number): HTMLCanvasElement => {
   });
 };
 
+/** The light of all the steps in one: at zero it is laid once, not once for each. */
+const together = (): HTMLCanvasElement =>
+  picture('diyas together', 960, 320, (ctx, w, h) => {
+    ctx.globalCompositeOperation = 'lighter';
+    for (const light of LIGHTS) ctx.drawImage(ART[light], 0, 0, w, h);
+  });
+
 /** How much of the picture is there from its edge inwards: open at its sides and above, what is behind it seen there. */
-const mask = (tall: boolean): HTMLCanvasElement =>
-  picture(`diyas edges ${String(tall)}`, 192, 108, (ctx, w, h) => {
+const mask = (wide: number, high: number): HTMLCanvasElement =>
+  picture(`diyas edges ${String(wide)} ${String(high)}`, wide, high, (ctx, w, h) => {
+    const tall = h > w;
     ctx.fillRect(0, 0, w, h);
     ctx.globalCompositeOperation = 'destination-in';
     for (const [x, y] of [
@@ -422,13 +430,18 @@ export const diyas: DrawShow = (ctx, f) => {
   ctx.globalCompositeOperation = 'lighter';
   const [sx, sy] = [p.x, p.y + SCENE.from * p.k];
   const [sw, sh] = [SCENE.wide * p.k, (SCENE.foot - SCENE.from) * p.k];
-  LIGHTS.forEach((light, step) => {
-    const row = step < ROWS - LIGHTS.length ? 2 * step + 0.5 : step + ROWS - LIGHTS.length;
-    const a = 0.6 * swell(row) + 0.5 * rise;
-    if (a < 0.015) return;
-    ctx.globalAlpha = a;
-    ctx.drawImage(ART[light], sx, sy, sw, sh);
-  });
+  if (last)
+    LIGHTS.forEach((light, step) => {
+      const row = step < ROWS - LIGHTS.length ? 2 * step + 0.5 : step + ROWS - LIGHTS.length;
+      const a = 0.6 * swell(row);
+      if (a < 0.015) return;
+      ctx.globalAlpha = a;
+      ctx.drawImage(ART[light], sx, sy, sw, sh);
+    });
+  if (done) {
+    ctx.globalAlpha = 0.5 * rise;
+    ctx.drawImage(together(), sx, sy, sw, sh);
+  }
   const beat = last ? Math.exp(-(((since - 560) / 260) ** 2)) : 0;
   const shining = 0.16 + 0.24 * ten + 0.22 * beat * ten + 0.26 * rise;
   if (shining > 0.01) {
@@ -559,9 +572,9 @@ export const diyas: DrawShow = (ctx, f) => {
     }
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
-  const edges = mask(h > w);
+  const edges = mask(w, h);
   ctx.globalCompositeOperation = 'destination-in';
-  ctx.drawImage(edges, 0, 0, w, h);
+  ctx.drawImage(edges, 0, 0);
   ctx.globalCompositeOperation = 'source-over';
 
   // At zero a spark of every flame goes up and stays: stars, but few and dim where words stand.
