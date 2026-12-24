@@ -128,7 +128,7 @@ So give each Main the surest connection there is: **a wired connection** to the 
 
 A click on a column's heading sorts by it, a second the other way (it opens with the requests waiting first). **All**, **Requested**, **Approved**, **Revoked** and **Rejected**, each with how many, show one status at a time, and the search finds a Gmail, a name, a computer or a note (**Cmd+F** / **Ctrl+F**). **Export CSV…** saves the rows shown, in their order, as a file for a spreadsheet. While the window is open, the list is asked again every 5 seconds ("Updated just now", at the top right).
 
-![The Access List: each Gmail with its status, when its access ends, its computers, when it was last seen and how much it was used](screenshots/access-list.png)
+![The Access List: each Gmail with its status, when its access ends, its mode and its computers; when it was last seen and how much it was used are to the right](screenshots/access-list.png)
 
 **Changing the list.** Choose a Gmail's row, and the bar under the table offers what can be done with it:
 
@@ -308,7 +308,7 @@ Section 8 of `docs/parallel-run.md` has the steps: on the second computer choose
 
 **A video that keeps bringing something down.** If a screen, the operator window's **LIVE** or Drashti's sound player goes down twice within a minute with the same video up (or a screen's picture fails twice with it up), Drashti takes that video off with its sound, a notice names it and where, and the screen, the controls or the sound come back at once without it. A video on a slide is paused there first, and its slide comes off (as **Clear slide** takes it) if it still brings something down; music that keeps bringing the sound player down comes off as **Clear audio** takes it. **Back** or **Oops** brings either back. If the sound player keeps failing with nothing to blame, a red notice says **Drashti’s sound has stopped**, in Simple Mode too, with **Try again**; Drashti tries it again by itself after 2 minutes, then every 10. If either keeps happening, use **Help › Report a Problem…** after the sabha (section 12), and keep that file off the screens.
 
-![A stopped screen's notice, as it looked before alpha.31: it now stands over the slides alone](screenshots/screen-stopped-notice.png)
+![A stopped screen's notice, over the slides, with Try again](screenshots/screen-stopped-notice.png)
 
 **When a file Drashti keeps cannot be read** (a damaged drive, a file cut short). Drashti never takes it for a missing file and never writes over it: it tries once more, then keeps the file aside in its data folder with the date in its name (for example `identity.unreadable-2026-10-10 05-36.json`), and says what it did:
 
@@ -604,19 +604,19 @@ A **smart playlist** follows a folder on this computer: what Drashti imports as 
 **The look a presentation starts with.** A new presentation made in Drashti has Drashti's own look: each language's font, size, weight, colour and shadow, where its first text box sits, and what is behind the words. In a library from before alpha.14, each presentation keeps the look its theme gave it, and new ones start with the look of the theme that was the default.
 
 **Changing the look** is the slide editor’s (**Edit slides…**, in a presentation’s right-click menu), in its own window while the operator’s show controls remain available. **Words** has the bundled fonts (and the fonts installed on that computer, which a node needs installed too), lists, language-safe text styles, shadow, outline and glow, and Find/Replace includes the master. **Insert** adds text, shapes, lines, arrows, editable icons, video and sound cues, reusable timers and tables: their grouped cells are ordinary text and shapes, double-clicked to write and Ungrouped to rearrange. **Crop picture** changes only this slide’s picture element; **Whole picture** resets it. **Arrange** aligns and spaces selections, groups them, changes front/back, turns or flips them, and offers snapping, per-slide guides, rulers and the editor-only grid. A second click picks the object underneath, **Objects** lists every object (hidden ones too) to choose, hide, show or reorder, a right-click has an object's commands, and **Picture from computer…** adds a picture straight from the computer. Undo/Redo covers typing and gestures, and saving waits for pending media; close or a presentation switch protects words still being typed.
-![The words group at 1280 × 720 with generated placeholder content](screenshots/editor-words-1280x720.png)
+![The words group in the slide editor](screenshots/editor-words-1024x645.png)
 
-![The insert group at 1280 × 720 with generated placeholder content](screenshots/editor-insert-1280x720.png)
+![The insert group in the slide editor](screenshots/editor-insert-1024x645.png)
 
-![The arrange group at 1280 × 720 with generated placeholder content](screenshots/editor-arrange-1280x720.png)
+![The arrange group in the slide editor](screenshots/editor-arrange-1024x645.png)
 
 **Design and a master.** **Design** chooses colour, gradient or picture backgrounds and their fit, a wide/standard/custom presentation size, and layouts that keep existing words and other content. Fit scales and centres the content; turning it off keeps its pixel positions and sizes. Imported PDF and deck pages can keep different paper sizes; fitting starts from each page’s own size, and the master fits to each page (section 24). One visual master sits behind the presentation’s own elements: **Show it on this slide** and **Use its background** choose inheritance per slide, and a slide’s own background takes priority; sound, slide transitions and notes belong to the slides, not the master. **Give every slide this slide’s look** and Undo remain available.
-![The design group at 1280 × 720 with generated placeholder content](screenshots/editor-design-1280x720.png)
+![The design group in the slide editor](screenshots/editor-design-1024x645.png)
 
 **Motion and slides.** **Motion** sets a slide’s transition, duration and automatic advance, and an element’s **Comes in**, **Draws attention** and **Goes out**, each timed from the slide going up. Preview uses the same drawing as the hall, node, phone and Program; a designed or animated canvas stays whole in their layouts. **Slides** offers sections, a timer slide and hiding, **Slides across** to drag the order with one Undo, and **Notes…** even with a box selected. Notes go to stage/phone, never the audience picture. Clearing a crop, flip, group or effect remains cleared after saving and reopening; older presentations retain their playback.
-![The motion group at 1280 × 720 with generated placeholder content](screenshots/editor-motion-1280x720.png)
+![The motion group in the slide editor](screenshots/editor-motion-1024x645.png)
 
-![The slides group at 1280 × 720 with generated placeholder content](screenshots/editor-slides-1280x720.png)
+![The slides group in the slide editor](screenshots/editor-slides-1024x645.png)
 
 ## 17. Events out
 

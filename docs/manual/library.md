@@ -46,7 +46,7 @@ The library holds everything on this computer that can go on the screens: presen
 3. Choose what to bring in. It comes into the library only, never on the screens by itself. One presentation brought in with nothing live and no playlist open is opened in the middle.
 4. Or drop files and folders anywhere on the open library.
 
-![Skip for now's three steps, with Import… first](../screenshots/start-here.png)
+![Today in a new library: Import… is the first step](../screenshots/start-here.png)
 
 A link in a folder to a file somewhere else is left out, and a notice says so. To bring that file in, choose the file itself.
 
@@ -112,6 +112,8 @@ Good to know about it:
 - The new video has the first one's picture size. A video of another shape gets black bars and is never stretched. A video with no sound is silent for its length.
 - A transition overlaps the two videos, so the new video is that much shorter. A video too short for it is joined with a plain cut.
 - It waits while a video or a sound plays, the stream is on air or a recording goes on.
+
+![Combine videos: three videos in the order they will play](../screenshots/combine-videos.png)
 
 ![Media once its files have converted: each says what it became](../screenshots/convert-media-list-done.png)
 
@@ -218,7 +220,7 @@ For the waveform and scene suggestions, see **Waveforms and suggested scene mark
 3. With the keyboard, Tab to **Browse frames of …**, then use the arrow keys, Home or End.
 4. If it says **Retry preview**, check the video is available and that the drive has space, then press it while idle.
 
-![The library opens above the playlists; choose its Media tab](../screenshots/playlist-up-down.png)
+![A video’s frames, browsed in Media](../screenshots/media-frames.png)
 
 ## Waveforms and suggested scene markers
 
