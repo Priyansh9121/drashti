@@ -90,6 +90,15 @@
   .all-tools-key {
   translate: calc(var(--room-rail-free) - 100% - 2px) 0;
 }
+/* Its lamp stands in the corner and its number under that, so the sign stays whole; the number goes while the name says it. */
+.placed-tools[data-tool-placement='rail'] {
+  & [data-tool-status] {
+    flex-direction: column;
+  }
+  & [data-told] [data-tool-status-badge] {
+    visibility: hidden;
+  }
+}
 /* What goes on in the tool pointed at (ToolWords.tsx) stands in its name's place, in the same room; where there is room for
    both, under its name. Where nothing does the name stands as it is. */
 .placed-tools[data-tool-placement='rail'] .placed-tool-name {
