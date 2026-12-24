@@ -1,5 +1,10 @@
+import { leastTime } from './big-moments30';
+import { isDeckNativeTransition } from './deck-transition';
+import { isHallMove } from './hall-moves';
+import type { Transition } from './model';
 import {
   isPhase2Transition,
+  phase2Length,
   PHASE2_TRANSITIONS,
   PHASE2_TRANSITION_KINDS,
   PHASE2_TRANSITION_NAMES,
@@ -117,27 +122,21 @@ export const CATALOGUE_TRANSITIONS = [
 ];
 
 /**
- * Each throws a light of its own over the picture, a photo too, at every press (a white pulse over the whole screen, or
- * Soft flare's glow in the middle), so four quick presses of Next would flash four times in a second. WCAG 2.3.1 allows
- * three (chosen-plays31.test.ts measures them).
+ * The seven WebGL changes the hall's graphics chip draws (alpha.29's). LIVE in the operator window makes no such
+ * drawing: there the next slide comes with a plain Fade, as in a Big moment, while the hall plays the change itself and
+ * never waits for LIVE. Until 25 Dec they were held to that Fade in the hall too, so that LIVE showed what it showed.
  */
-export const FLASH_FADES31: readonly TransitionKind[] = ['crash-zoom', 'impact-cut', 'soft-flare'];
-
-/**
- * The WebGL and 3D changes (alpha.29's). LIVE in the operator window makes no such drawing, so it would show a Fade while
- * the hall played them, and LIVE shows what the hall shows (the lead, 23 Dec); the three longest of all are among them.
- */
-export const CHIP_FADES31: readonly TransitionKind[] = PHASE2_TRANSITIONS.filter(
-  (item) => 'shader' in item || 'scene' in item,
+export const CHIP_MOVES: readonly TransitionKind[] = PHASE2_TRANSITIONS.filter(
+  (item) => 'shader' in item,
 ).map((item) => item.kind);
 
 /**
- * Changes that stay a Fade on the hall's screens though they can be chosen (alpha.31). One taken out of these lists
- * plays wherever it is chosen.
+ * The changes that move a slide's words and shapes, never its picture. Until alpha.31 they played on Bold screens only,
+ * and every screen is Calm: now each plays where a volunteer chose it (render/catalogue-motion.ts playsAsChosen31). The
+ * Standard tier, the Big moments, "Water, glass and light" and Curved reveal have rules of their own, and none of these
+ * is ever a default.
  */
-export const HELD_FADES31: readonly TransitionKind[] = [...FLASH_FADES31, ...CHIP_FADES31];
-
-const MOVES: readonly TransitionKind[] = [
+export const WORD_MOVES31: readonly TransitionKind[] = [
   'wipe',
   'push',
   'zoom-dissolve',
@@ -147,12 +146,42 @@ const MOVES: readonly TransitionKind[] = [
   ),
 ];
 
-/**
- * The changes that move a slide's words and shapes, never its picture. Until alpha.31 they played on Bold screens only,
- * and every screen is Calm: now each plays where a volunteer chose it (render/catalogue-motion.ts playsAsChosen31). The
- * Standard tier, the Big moments and Curved reveal have rules of their own, and none of these is ever a default.
- */
-export const WORD_MOVES31: readonly TransitionKind[] = MOVES.filter((kind) => !HELD_FADES31.includes(kind));
-
 export const isAddedTransition = (kind: TransitionKind): kind is AddedTransitionKind =>
   (ADDED_TRANSITION_KINDS as readonly TransitionKind[]).includes(kind) || isPhase2Transition(kind);
+
+/** The longest a change runs that plays because it was chosen (the lead, 23 Dec: nothing over about a second). */
+export const LONGEST_CHOSEN_MS31 = 1100;
+/** How long such a change is drawn, whatever it was saved with. */
+export const chosenLength31 = (kind: TransitionKind, durationMs: number): number =>
+  Math.min(LONGEST_CHOSEN_MS31, isAddedTransition(kind) ? Math.max(300, durationMs) : durationMs);
+
+/** How long a hall draws a change: a Dawn saved with five seconds is over in one and a half. A deck's own is its own. */
+export function drawnLength(change: Transition): number {
+  const { kind, durationMs } = change;
+  if (isDeckNativeTransition(change)) return durationMs;
+  if (WORD_MOVES31.includes(kind)) return chosenLength31(kind, durationMs);
+  return isPhase2Transition(kind) ? phase2Length(kind, durationMs) : durationMs;
+}
+
+/** The changes that are the Fade where Next is pressed again while one still runs (asPressed). */
+export const fadesPressedAgain = (kind: TransitionKind): boolean =>
+  kind === 'universes' || isHallMove(kind) || CHIP_MOVES.includes(kind);
+
+/**
+ * How a slide put up at `at` comes on, over the one `before` it. Next pressed again while a change still runs, Through
+ * the universes, one of "Water, glass and light" or another the graphics chip draws is a plain Fade: a volunteer who
+ * presses quickly wants the slide, and dark space, glass, cloth or red letters passing four times a second would
+ * flicker. Each has its least time from here on. The engine says it, so every screen, node and stream shows the same.
+ */
+export function asPressed(
+  chosen: Transition | undefined,
+  at: number,
+  before: { shownAt: number; transition?: Transition } | null,
+): Transition | undefined {
+  if (!chosen || !fadesPressedAgain(chosen.kind)) return chosen;
+  const since = before?.transition ? at - before.shownAt : -1;
+  if (before?.transition && since >= 0 && since < drawnLength(before.transition))
+    return { kind: 'dissolve', durationMs: 500 };
+  const least = leastTime(chosen.kind, 0);
+  return chosen.durationMs >= least ? chosen : { ...chosen, durationMs: least };
+}

@@ -63,6 +63,7 @@ import {
   promises as fsPromises,
 } from 'node:fs';
 import { release as osRelease, tmpdir } from 'node:os';
+import { isDeepStrictEqual } from 'node:util';
 import { type ELDHistogram, monitorEventLoopDelay, PerformanceObserver } from 'node:perf_hooks';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import type { AppInfo, TaskProgress } from '../shared/app-info';
@@ -87,7 +88,6 @@ import {
   unreadPictureWords,
   VIDEO_EXTENSIONS,
 } from '../shared/media';
-import type { SlidePictureResult } from '../shared/slide-picture';
 import { NOT_USED } from '../shared/media-removal';
 import { mediaUpNow } from '../shared/node-media';
 import { MediaRemoval, sweepQuiet, trashedTrimsNotice, TrimCleanup } from './library/media-removal';
@@ -544,6 +544,8 @@ import {
   quickPinsSchema,
   readQuickBar,
 } from '../shared/quick-bar';
+import { LibraryPictures } from './library/library-pictures';
+import { registerMadeBackgrounds } from './library/made-backgrounds';
 import { QR_TEXT_MAX, qrSlideName, qrSlidePresentation, qrWords } from './library/qr-slide';
 import { pageSlidePresentation } from './library/page-slide';
 import type { MadeSlidePlace, MakeSlideResult, SlidePlace } from '../shared/page-part';
@@ -6032,6 +6034,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     edits.delete(c);
   // The slide editor's picture import joins the same queue, as does a lower third's logo (alpha.28).
   edits.delete(IPC.slideEditor.addPicture);
+  edits.delete(IPC.library.keepBackground);
   edits.delete(IPC.lowerThirds.pickLogo);
   // Its file reads and queued import finish before playlistFileWrite takes the library’s write lock.
   edits.delete(IPC.playlists.importM3u);
@@ -7069,21 +7072,20 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     (mode === 'pro'
       ? !simpleAccess()
       : presentationId === undefined || aPlaylistsPresentation(simpleScope(), presentationId));
-  /** One picture added to the library as Add files… adds it: its media id (a slide's picture, a lower third's logo). */
-  const importPicture = async (file: string): Promise<SlidePictureResult> => {
-    const done = await imports.start([file], mode === 'simple' ? SIMPLE_IMPORT : {});
-    if (!done.ok) return done;
-    const item = importRepo.report(done.run.id)?.items[0];
-    // A video whose copy stopped part-way would be a dark box on the slide: its own words are said instead.
-    const cut = item?.issues.find((problem) => problem.code === 'not-whole');
-    if (item?.target?.kind === 'media' && !(cut && media.kindAndName(item.target.id)?.kind === 'video'))
-      return { ok: true, mediaId: item.target.id };
-    const issue = cut ?? item?.issues.find((problem) => problem.severity === 'error');
-    return {
-      ok: false,
-      message: issue?.message ?? 'Drashti couldn’t add that file. Choose another.',
-    };
-  };
+  /** One picture added to the library as Add files… adds it: a slide's, a lower third's logo, or one Drashti made. */
+  const pictures = new LibraryPictures({
+    start: (file, signal) => imports.start([file], mode === 'simple' ? SIMPLE_IMPORT : {}, signal),
+    report: (runId) => importRepo.report(runId),
+    isVideo: (mediaId) => media.kindAndName(mediaId)?.kind === 'video',
+    takeBack: (mediaId) => {
+      if (!isDeepStrictEqual(mediaRemoval.usage([mediaId]), NOT_USED)) return;
+      mediaRemoval.remove([mediaId]);
+      mediaRemovalChanged();
+    },
+    log: (message) => {
+      log.warn(message);
+    },
+  });
   handleSlideEditor({
     editor: editorWindow,
     fromOperator,
@@ -7106,7 +7108,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
         });
         return picked.canceled ? null : (picked.filePaths[0] ?? null);
       },
-      importFile: importPicture,
+      importFile: (file) => pictures.take(file),
     },
     // The show's F-keys from the editor's window: pressed in the operator window's page, which acts on them.
     showKey: (key) => {
@@ -7317,29 +7319,15 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     if (done.ok) log.info('QR code: a code was saved where the operator chose');
     return done;
   });
-  /**
-   * A picture Drashti made (a QR code, a PDF page's part) kept in the library through an import as any picture is,
-   * from a temporary file: its media id, or null.
-   */
-  const keepMadePicture = async (
-    png: Uint8Array,
-    fileName: string,
-    prefix: string,
-  ): Promise<string | null> => {
-    const dir = await fsPromises.mkdtemp(join(tmpdir(), prefix));
-    try {
-      const file = join(dir, fileName);
-      await fsPromises.writeFile(file, png);
-      const done = await importPaths([file], {});
-      const made = done.ok
-        ? importRepo.report(done.run.id)?.items.find((i) => i.sourcePath === file)?.target
-        : undefined;
-      return made?.kind === 'media' ? made.id : null;
-    } finally {
-      // Gone once the import has its copy (Windows may hold it a moment: the system empties its temporary folder).
-      await fsPromises.rm(dir, { recursive: true, force: true }).catch(() => undefined);
-    }
-  };
+  registerMadeBackgrounds({
+    allowed: (e, presentationId) =>
+      presentationId === null
+        ? fromOperator(e)
+        : editorWindow.isPage(e.sender) &&
+          mayEditSlides(presentationId) &&
+          presentations.content(presentationId) !== null,
+    keep: (jpeg, fileName, signal) => pictures.keep(jpeg, fileName, 'drashti-background-', signal),
+  });
   // New › QR code… (Session 55, Part 8, G): the code made offline, since alpha.20 in the QR worker and read back first
   // (with the logo in the middle when the window asks, Q60-28), kept as a picture in the library through an import as
   // any picture is, and one slide holding it large, with the words under it unless the window leaves them off.
@@ -7357,8 +7345,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       typeof options === 'object' && options !== null ? options : {};
     const made = await qr.slidePicture(code, asked.logo === true);
     if (!made.ok) return { ok: false, message: made.message };
-    const mediaId = await keepMadePicture(made.png, 'QR code.png', 'drashti-qr-');
-    if (mediaId === null) return { ok: false, message: 'The code’s picture could not be kept: try again.' };
+    const kept = await pictures.keep(made.png, 'QR code.png', 'drashti-qr-');
+    if (!kept.ok) return kept;
     await libraryTurns.turn();
     const libraryId = presentations.ensureLibrary('Default');
     const look = themeLook(themes.themeOrDefault(null), 1920, 1080);
@@ -7367,7 +7355,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
         libraryId,
         presentations.uniqueName(libraryId, qrSlideName(words)),
         words,
-        mediaId,
+        kept.mediaId,
         look,
         asked.words !== false,
       ),
@@ -7922,12 +7910,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     fromOperator,
     operatorWindow: () => operatorWindow,
     pictureExtensions: () => IMPORTABLE_EXTENSIONS.filter((ext) => mediaKindOf(`x.${ext}`) === 'image'),
-    importPicture: async (file) => {
-      const done = await importPaths([file], {});
-      if (!done.ok) return null;
-      const made = importRepo.report(done.run.id)?.items.find((i) => i.sourcePath === file)?.target;
-      return made?.kind === 'media' ? made.id : null;
-    },
+    keepPicture: (png, name) => pictures.keep(png, `${name}.png`, 'drashti-quote-'),
     changed: (view) => {
       sendToOperator(IPC.wallpapers.changed, view);
       // The phones list them too (Session 55, Part 9).
@@ -8155,7 +8138,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
         message: unreadPictureWords(extOf(file)) ?? 'Choose a picture such as JPEG or PNG.',
       };
     if (!fromLowerThirds(e)) return notLowerThirdOperator;
-    return importPicture(file);
+    return pictures.take(file);
   });
   // The MIDI controller's settings: which device, and what its notes and controllers do.
   const midiNow = () => midiSettingsNow(settings.get('midi'));
@@ -8222,18 +8205,17 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     if (!canKeep()) return cancelled;
     // The picture's file is named as its slide is (Media lists it by that name).
     const file = `${cutText(name.replace(/[\\/:*?"<>|]/gu, ' ').trim(), 120) || 'Page'}.png`;
-    const pictures = Array.isArray(png) ? png : [png];
+    const pages = Array.isArray(png) ? png : [png];
     const mediaIds: string[] = [];
-    for (const [index, picture] of pictures.entries()) {
+    for (const [index, picture] of pages.entries()) {
       if (!canKeep()) return cancelled;
-      const mediaId = await keepMadePicture(
+      const kept = await pictures.keep(
         picture,
-        pictures.length === 1 ? file : `${String(index + 1)} ${file}`,
+        pages.length === 1 ? file : `${String(index + 1)} ${file}`,
         'drashti-page-slide-',
       );
-      if (mediaId === null)
-        return { ok: false, message: 'The slide’s picture could not be kept: try again.' };
-      mediaIds.push(mediaId);
+      if (!kept.ok) return kept;
+      mediaIds.push(kept.mediaId);
     }
     if (!canKeep()) return cancelled;
     const libraryId = presentations.ensureLibrary('Default');

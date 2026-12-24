@@ -18,7 +18,7 @@ const grid: ReworkWordMetric[] = Array.from({ length: 10 }, (_, index) => ({
   row: index < 5 ? 0 : 1,
   rows: 2,
 }));
-describe('owner-directed18 structure-specific word entries', () => {
+describe('owner-directed structure-specific word entries', () => {
   it.each(TRANSITION_REWORKS)(
     'has the authored overview window/curve for $kind, not the common old fade',
     ({ kind }) => {
@@ -31,7 +31,7 @@ describe('owner-directed18 structure-specific word entries', () => {
       });
     },
   );
-  it('routes18 distinct native word envelopes into the real catalogue frame', () => {
+  it('routes16 distinct native word envelopes into the real catalogue frame', () => {
     const traces = TRANSITION_REWORKS.map(({ kind }) =>
       JSON.stringify(
         Array.from(
@@ -40,15 +40,15 @@ describe('owner-directed18 structure-specific word entries', () => {
         ),
       ),
     );
-    expect(new Set(traces).size).toBe(18);
+    expect(new Set(traces).size).toBe(16);
   });
-  it('has18 different timed/ordered spatial signatures, rather than renaming a common cascade', () => {
+  it('has16 different timed/ordered spatial signatures, rather than renaming a common cascade', () => {
     const signatures = TRANSITION_REWORKS.map(({ kind }) =>
       JSON.stringify(grid.map((unit) => reworkWordCue(kind, unit))),
     );
-    expect(new Set(signatures).size).toBe(18);
+    expect(new Set(signatures).size).toBe(16);
   });
-  it('gives the reference native layout18 distinct ordered cohorts, including simultaneous structure-led groups', () => {
+  it('gives the reference native layout16 distinct ordered cohorts, including simultaneous structure-led groups', () => {
     const sequences = TRANSITION_REWORKS.map(({ kind }) => {
       const groups = new Map<number, number[]>();
       for (const metric of grid) {
@@ -60,9 +60,9 @@ describe('owner-directed18 structure-specific word entries', () => {
       }
       return JSON.stringify([...groups].sort((a, b) => a[0] - b[0]).map(([, indices]) => indices));
     });
-    expect(new Set(sequences).size).toBe(18);
+    expect(new Set(sequences).size).toBe(16);
   });
-  it('orders the actual structure: shelf bottom-up, roll top-down, shutter seam first and tabs before release', () => {
+  it('orders the actual structure: shelf bottom-up, roll top-down, bridge middle first and tabs before release', () => {
     const top = grid[0],
       bottom = grid[5],
       centre = grid[2],
@@ -71,8 +71,8 @@ describe('owner-directed18 structure-specific word entries', () => {
       throw new Error('The reference layout must contain all test positions');
     expect(reworkWordCue('dip-colour', bottom).start).toBeLessThan(reworkWordCue('dip-colour', top).start);
     expect(reworkWordCue('slide-up', top).start).toBeLessThan(reworkWordCue('slide-up', bottom).start);
-    expect(reworkWordCue('barn-doors-v', centre).start).toBeLessThan(
-      reworkWordCue('barn-doors-v', outer).start,
+    expect(reworkWordCue('slide-settle', centre).start).toBeLessThan(
+      reworkWordCue('slide-settle', outer).start,
     );
     expect(reworkWordCue('words-drift', outer).end).toBeLessThan(0.25);
   });

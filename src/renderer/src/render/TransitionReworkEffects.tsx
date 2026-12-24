@@ -1,8 +1,7 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import type { TransitionReworkKind } from '../../../shared/transition-reworks-29';
 import type { Size } from '../../../shared/scaling';
-import { leaveThenRelease } from './gpu-release';
 import { bindTransitionRework } from './transition-rework-binding';
 
 /** Native words/pictures remain siblings. This component owns only abstract decoration and no animation loop. */
@@ -13,7 +12,6 @@ export function TransitionReworkEffects({
   outgoing,
   size,
   scope,
-  gpu,
   onFailure,
 }: {
   kind: TransitionReworkKind;
@@ -22,15 +20,11 @@ export function TransitionReworkEffects({
   outgoing: RefObject<HTMLDivElement | null>;
   size: Size;
   scope: 'output' | 'operator';
-  gpu: boolean;
   onFailure: (kind: TransitionReworkKind) => void;
 }) {
   const svg = useRef<SVGSVGElement>(null),
-    canvas = useRef<HTMLCanvasElement>(null),
     root = useRef<HTMLDivElement>(null);
   const id = useId();
-  // Which canvas: a fresh one each time the binding gave its surface back and is asked to draw again.
-  const [canvasMount, setCanvasMount] = useState(0);
   const { width, height } = size;
   useLayoutEffect(() => {
     // The effects host is this layer's parent. Mounted with it in one commit, its ref is not attached yet when this
@@ -38,11 +32,9 @@ export function TransitionReworkEffects({
     // decoration and cut no reading holes. Its element is already in the page as this layer's parent.
     const hostElement =
       host.current ?? (root.current?.parentElement as HTMLDivElement | null | undefined) ?? null;
-    if (!hostElement || !svg.current || !canvas.current || scope === 'operator') return;
-    const style = getComputedStyle(hostElement);
+    if (!hostElement || !svg.current || scope === 'operator') return;
     const binding = bindTransitionRework({
       host: hostElement,
-      canvas: canvas.current,
       svg: svg.current,
       kind,
       idPrefix: id,
@@ -50,22 +42,13 @@ export function TransitionReworkEffects({
       scope,
       active: true,
       visible: true,
-      gpu,
       onFailure: () => onFailure(kind),
-      palette: {
-        accent: style.getPropertyValue('--slide-transition-accent').trim() || '#c2a26c',
-        ground: style.getPropertyValue('--slide-transition-ground').trim() || '#1e2530',
-      },
+      accent: getComputedStyle(hostElement).getPropertyValue('--slide-transition-accent').trim() || '#c2a26c',
       words: () =>
         [outgoing.current, incoming.current].filter((root): root is HTMLDivElement => root !== null),
-      onCanvasSpent: () => setCanvasMount((value) => value + 1),
     });
-    return () => {
-      // React takes the layer away; its GPU context goes once frames without it are on screen (a white frame otherwise,
-      // sc-orn12). A new binding on this host (a fresh canvas after our own release) still disposes this one at once.
-      if (binding) leaveThenRelease(null, () => binding.dispose());
-    };
-  }, [kind, id, host, incoming, outgoing, width, height, scope, gpu, onFailure, canvasMount]);
+    return () => binding?.dispose();
+  }, [kind, id, host, incoming, outgoing, width, height, scope, onFailure]);
   if (scope === 'operator') return null;
   return (
     <div
@@ -79,13 +62,6 @@ export function TransitionReworkEffects({
         width="100%"
         height="100%"
         style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}
-      />
-      <canvas
-        key={canvasMount}
-        ref={canvas}
-        width={width}
-        height={height}
-        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'none' }}
       />
     </div>
   );

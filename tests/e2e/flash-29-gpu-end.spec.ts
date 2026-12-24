@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { TransitionKind } from '../../src/shared/model';
-import { TRANSITION_REWORKS } from '../../src/shared/transition-reworks-29';
+import { HALL_DEPTHS } from '../../src/shared/hall-moves';
 import {
   failuresOf,
   flashTransitions,
@@ -13,11 +13,11 @@ import { judgeGpuEnd, STALL_MS } from './flash-gpu-end';
 import { chipOf } from './webgl-reading';
 
 /**
- * The Max transitions drawn as real volumes on the GPU (Depth shutters, Nested frame passage) end with no white frame.
+ * The Max transitions drawn with depth on the GPU (Depth shutters, Nested frame passage) end with no white frame.
  * When one ended, its layer left the page and its GPU context was let go at once; the next frame on screen was white
  * over the whole slide, the words' places cut out, on the hall or the stream (sc-orn12's flash sweep: up to 0.94 of
- * full light, from slides of 0.05 to 0.45). Each runs three times from each pair of slides, Bold (Calm draws these
- * kinds as the Fade), on both screens: no frame may be lighter than both slides by more than flash-pixels' 0.1.
+ * full light, from slides of 0.05 to 0.45). Each runs three times from each pair of slides, Bold, on both screens: no
+ * frame may be lighter than both slides by more than flash-pixels' 0.1.
  * Each Take waits until both screens have drawn the slide before in their own frames: a renderer stalled for seconds
  * (GA29f's Windows runner, software GPU) drew nothing, then black and the slide from two Takes back, then the slide
  * after, and the red slide before never at all (O7, 17 Dec). The lead's ruling there: only with no graphics chip, a
@@ -26,7 +26,7 @@ import { chipOf } from './webgl-reading';
  */
 test.use({ screenshot: 'off', trace: 'off', video: 'off' });
 
-const GPU_KINDS: TransitionKind[] = TRANSITION_REWORKS.filter((r) => 'scene' in r).map((r) => r.kind);
+const GPU_KINDS: TransitionKind[] = HALL_DEPTHS.map((item) => item.kind);
 const REPEATS = 3;
 
 test('a GPU transition ends with no white frame, on the hall or the stream', async () => {

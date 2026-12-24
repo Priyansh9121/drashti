@@ -58,13 +58,19 @@ const boxOf = (part: string) => document.querySelector(part)?.getBoundingClientR
 const px = (n: number) => `${String(n)}px`;
 
 type Needs = Parameters<typeof panelPlace>[3];
+/** Read once for so many tools: every reading lays the window out twice. */
+const read = new Map<number, Needs>();
 /** How tall it is with every tool in it: it keeps that size while one searches. */
-function needsOf(panel: HTMLElement): Needs {
+function needsOf(panel: HTMLElement, tools: number): Needs {
+  const known = read.get(tools);
+  if (known) return known;
   const tall = (room: string) => {
     panel.dataset['room'] = room;
     return panel.offsetHeight;
   };
-  return { roomy: tall('roomy'), close: tall('close') };
+  const needs = { roomy: tall('roomy'), close: tall('close') };
+  read.set(tools, needs);
+  return needs;
 }
 /** Lays the panel where it may stand now, and says what of its column it lies over, if it grows from there. */
 function lay(panel: HTMLElement, needs: Needs): Box31 | null {
@@ -125,21 +131,20 @@ function openOut(panel: HTMLElement, column: Box31 | null): void {
   const from = column
     ? { transform: from31(column, panel.getBoundingClientRect()), opacity: 1 }
     : { transform: 'translateX(24px)', opacity: 0 };
-  const pane = panel.querySelector('.tool-panel-pane');
-  if (pane) play31(pane, [from, { transform: 'none', opacity: 1 }], GROW);
-  panel.querySelectorAll('.tool-panel-find, .tool-panel-row, h3').forEach((row, i) => {
-    const { after, from: right } = i === 0 ? SEARCH : ROWS;
+  // Every place is read before the first movement begins: one read after it would lay the window out again.
+  const rows = [...panel.querySelectorAll('.tool-panel-find, .tool-panel-row, h3')].map((row) => {
     const sign = row.querySelector('[data-tool-icon]');
     const was = document
       .querySelector(`[${UNDER}] [data-tool-icon='${sign?.getAttribute('data-tool-icon') ?? ''}']`)
       ?.getBoundingClientRect();
-    if (sign && was)
-      play31(
-        sign,
-        [{ transform: fromPlace(was, sign.getBoundingClientRect()) }, { transform: 'none' }],
-        GROW,
-      );
-    const comes = was
+    return { row, sign, came: sign && was ? fromPlace(was, sign.getBoundingClientRect()) : null };
+  });
+  const pane = panel.querySelector('.tool-panel-pane');
+  if (pane) play31(pane, [from, { transform: 'none', opacity: 1 }], GROW);
+  rows.forEach(({ row, sign, came }, i) => {
+    const { after, from: right } = i === 0 ? SEARCH : ROWS;
+    if (sign && came) play31(sign, [{ transform: came }, { transform: 'none' }], GROW);
+    const comes = came
       ? row.querySelectorAll('.tool-panel-name, .tool-panel-now, .tool-panel-open ~ *')
       : [row];
     comes.forEach((part) => {
@@ -168,6 +173,8 @@ export function ToolPanel({
 }: Pick<ToolDockNavigationProps, 'eligible' | 'selected' | 'statuses' | 'onSelect'>) {
   const panel = useRef<HTMLElement>(null);
   const layAgain = useRef(() => undefined);
+  /** How many tools there were as it opened: what it is laid for, once. */
+  const toolsAtOpening = useRef(eligible.length);
   const [typed, setTyped] = useState('');
   const state = useEngine((s) => s.state);
   const running = useToolStatuses(eligible, statuses);
@@ -181,10 +188,14 @@ export function ToolPanel({
   );
   const first = groups[0]?.tools[0];
 
+  // A cue waits, a warning comes, music starts: the panel gives way to it. Before the opening, which lays it itself.
+  useLayoutEffect(() => {
+    layAgain.current();
+  }, [state]);
   useLayoutEffect(() => {
     const node = panel.current;
     if (!node) return;
-    const needs = needsOf(node);
+    const needs = needsOf(node, toolsAtOpening.current);
     openOut(node, lay(node, needs));
     // By mouse the keyboard stays with the show, whose keys go on.
     if (byKey31(document)) node.querySelector('input')?.focus({ preventScroll: true });
@@ -202,10 +213,6 @@ export function ToolPanel({
       leaveTransient(node, 'pop');
     };
   }, []);
-  // A cue waits, a warning comes, music starts: the panel gives way to it.
-  useLayoutEffect(() => {
-    layAgain.current();
-  }, [state]);
   useEffect(() => {
     const outside = (event: PointerEvent) => {
       if (event.target instanceof Element && !event.target.closest(`${KEY}, #all-tools`)) foldToolPanel();

@@ -22,7 +22,7 @@ When a button goes away while it has the keyboard, press **Tab** to go on from t
 
 **Today**, the middle's welcome, takes none of the show keys: they work at once while it shows. **Esc** leaves it when nothing else takes the key, as a pick on the left or opening a playlist does, and **Drashti**, at the top left, brings it back. The keys are the same in every colour.
 
-**What it is.** The keys for running a sabha, written as your computer writes them: a column for Windows, one for a Mac with Apple silicon and one for a Mac with Intel. They work while no field has the keyboard (click an empty part of the window first). A presentation clicker’s **Page Down** and **Page Up** work also while you type in a field of one line, have a menu open or drag a row.
+**What it is.** The keys for running a sabha, written as your computer writes them: a column for Windows, one for a Mac with Apple silicon and one for a Mac with Intel. They work while no field has the keyboard (click an empty part of the window first). A presentation clicker’s **Page Down** and **Page Up** work also while you type in a field of one line, have chosen something in a list, have a menu open or drag a row.
 
 **When you would use it.** All through the sabha.
 

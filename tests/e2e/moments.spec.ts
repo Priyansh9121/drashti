@@ -396,6 +396,17 @@ test('a clicker’s Next and Back go on while a dropdown is open, and one press 
     await expect.poll(up).toBe(3);
     await expect(row).toHaveCount(0);
 
+    // Closed, and reached with Tab: the speaker's press is no less the show's.
+    await size.focus();
+    await win.keyboard.press('Shift+Tab');
+    await win.keyboard.press('Tab');
+    await expect(size).toBeFocused();
+    await win.keyboard.press('PageUp');
+    await expect.poll(up, { message: 'PageUp on a closed dropdown' }).toBe(2);
+    await win.keyboard.press('PageDown');
+    await expect.poll(up, { message: 'PageDown on a closed dropdown' }).toBe(3);
+    await expect(size).toHaveValue(chosen);
+
     // A long one has the keyboard in its search line: a clicker's keys are still the show's.
     const look = await openTimerLook(win);
     const font = look.locator('select[aria-label="Font"]');
@@ -444,18 +455,21 @@ test('a press on a control that an open dropdown half covers only closes it, and
     expect(key.right - 3, 'and its end looks out').toBeGreaterThan(over.x + over.width);
     await colour.nth(at).evaluate((one) => {
       for (const type of ['mousedown', 'mouseup', 'click'])
-        one.addEventListener(type, () => one.toggleAttribute('data-pressed', true));
+        one.addEventListener(type, (event) => {
+          one.toggleAttribute('data-pressed', true);
+          // The computer's own panel of colours stays shut.
+          event.preventDefault();
+        });
     });
-    await win.mouse.click(key.right - 3, key.top + key.height / 2);
+    const press = () => win.mouse.click(key.right - 3, key.top + key.height / 2);
+    await press();
     await expect(row).toHaveCount(0);
     await letTimePass(win, 200, 'long enough for a press to be heard');
     await expect(colour.nth(at)).not.toHaveAttribute('data-pressed', '');
     await expect(left).toHaveValue('ring');
-    // The next press is whose it is again.
-    const warns = look.getByRole('checkbox', { name: 'A warning colour near the end' });
-    const was = await warns.isChecked();
-    await warns.click();
-    await expect(warns).toBeChecked({ checked: !was });
+    // The next one, at the same place, is the colour's own.
+    await press();
+    await expect(colour.nth(at)).toHaveAttribute('data-pressed', '');
   } finally {
     await app.close();
   }

@@ -56,7 +56,7 @@ test('alpha.31 data opened by alpha.30: it shows in the hall, and is whole here 
   await back.win.evaluate(() =>
     (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'hideAudienceTimer' }),
   );
-  for (const kind of ['whirlwind', 'curved-reveal']) {
+  for (const kind of ['whirlwind', 'universes', 'curved-reveal']) {
     for (const index of [0, 1])
       expect(await goLive(back.win, ids[kind] ?? '', index)).toMatchObject({ ok: true });
     await expect(hall.getByText(`Placeholder words after ${kind}`)).toBeVisible();

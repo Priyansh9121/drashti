@@ -1,10 +1,9 @@
-import type { TransitionReworkKind, TransitionReworkScene } from '../../../shared/transition-reworks-29';
-import type { OutputEffectFrame } from './output-effect-session';
+import type { TransitionReworkKind } from '../../../shared/transition-reworks-29';
 
 export type ReworkAttribute = number | string | readonly (readonly number[])[];
 export interface ReworkCommand {
   id: string;
-  primitive: 'rect' | 'ellipse' | 'path' | 'polygon' | 'polyline' | 'extruded-quad' | 'extruded-frame';
+  primitive: 'rect' | 'ellipse' | 'path' | 'polygon' | 'polyline';
   attributes: Readonly<Record<string, ReworkAttribute>>;
   opacity: number;
   paint: 'look-accent';
@@ -23,10 +22,6 @@ export interface TransitionReworkPaint {
   kind: TransitionReworkKind;
   commands: readonly ReworkCommand[];
   wordProgress: number;
-  scene?: TransitionReworkScene;
-}
-export interface ReworkGPUFrame extends OutputEffectFrame {
-  commands: readonly ReworkCommand[];
 }
 export interface ReworkReadingRect {
   x: number;

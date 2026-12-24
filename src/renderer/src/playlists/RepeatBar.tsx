@@ -1,4 +1,4 @@
-import { bigMomentRepeatSeconds30 } from '../../../shared/big-moments30';
+import { bigMomentRepeatSeconds30, leastTime } from '../../../shared/big-moments30';
 import { TransitionSelect31 } from '../ui/TransitionOptions30';
 import { useState } from 'react';
 import type { TransitionKind } from '../../../shared/model';
@@ -20,13 +20,14 @@ import { startRepeat, stopRepeat } from './repeat-actions';
  * more than half the seconds each (it is shortened to fit).
  */
 
-/** The settings with the transition's length fitted: 0.3 to 3 s, at most half the seconds each; none for a cut. */
+/** The settings with the transition's length fitted: 0.3 to 3 s (at least its own least time), at most half the seconds each; none for a cut. */
 export function fitted(settings: RepeatSettings): RepeatSettings {
   const { kind } = settings.transition;
   if (kind === 'cut') return { secondsEach: settings.secondsEach, transition: { kind, durationMs: 0 } };
   const half = Math.floor((settings.secondsEach * 1000) / 2);
   const wanted = settings.transition.durationMs > 0 ? settings.transition.durationMs : 1000;
-  const durationMs = Math.min(Math.max(wanted, REPEAT_TRANSITION_MS.min), REPEAT_TRANSITION_MS.max, half);
+  const least = leastTime(kind, REPEAT_TRANSITION_MS.min);
+  const durationMs = Math.min(Math.max(wanted, least), REPEAT_TRANSITION_MS.max, half);
   return { secondsEach: settings.secondsEach, transition: { kind, durationMs } };
 }
 
@@ -150,7 +151,7 @@ function RepeatSettingsBar({
           <NumberInput
             data-testid="repeat-transition-seconds"
             unit="s"
-            min={REPEAT_TRANSITION_MS.min / 1000}
+            min={Math.max(REPEAT_TRANSITION_MS.min / 1000, leastTime(kind, 0) / 1000)}
             max={Math.min(REPEAT_TRANSITION_MS.max, (settings.secondsEach * 1000) / 2) / 1000}
             step={0.1}
             value={length}

@@ -66,6 +66,23 @@ test('↗ lifts off under the mouse and its button stands; Help’s underline ta
       await expect(arrow).toHaveCSS('--arrow-turn', '0');
       await atRest(win);
     }
+    // The tools' round key, after the left side was folded and opened: by key and by mouse their panel opens, and the
+    // key's arrow goes over to the other side with it, and back as it folds.
+    const tools = win.getByTestId('all-tools-key'),
+      over = tools.locator('svg');
+    for (const open of ['false', 'true']) {
+      await win.getByTestId('left-fold').click();
+      await expect(win.getByTestId('left-fold')).toHaveAttribute('aria-expanded', open);
+    }
+    for (const how of ['key', 'mouse'])
+      for (const [open, turn] of [
+        ['true', '0'],
+        ['false', '1'],
+      ] as const) {
+        await (how === 'key' ? tools.press('Enter') : tools.click());
+        await expect(tools).toHaveAttribute('aria-expanded', open);
+        await expect(over).toHaveCSS('--arrow-turn', turn);
+      }
     await chooseMenuItem(app, 'manual');
     const dialog = win.getByRole('dialog', { name: 'Drashti Manual', exact: true });
     await expect(dialog).toBeVisible();
@@ -103,7 +120,7 @@ test('Up in a list: its arrow goes, for the mouse alone, and the rows stand; liv
     await win.evaluate(async (ids) => {
       const { music } = (globalThis as PageGlobals).drashti;
       const list = await music.create('Placeholder arrows');
-      if (!list.ok) throw new Error(list.message);
+      if (!list.ok || list.id === undefined) throw new Error(list.ok ? 'no list' : list.message);
       await music.addTracks(list.id, ids, null);
     }, tones);
     await openSection(win, 'audio');

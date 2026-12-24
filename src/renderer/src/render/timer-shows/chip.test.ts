@@ -103,7 +103,7 @@ describe('the graphics chip for timers', () => {
     did.lost = true;
     expect(Array.from({ length: 6 }, draws)).toEqual(Array(6).fill(false));
     expect([did.contexts, did.gone]).toEqual([4, 4]);
-    expect(ctx.drawImage).not.toHaveBeenCalled();
+    expect(ctx.drawImage.mock.calls).toEqual([]);
   });
 
   it('asks nothing of a chip that still puts its first program together, while a show is made ahead', async () => {

@@ -6,7 +6,7 @@ import { useNow } from '../render/useNow';
 import type { ToolId } from './tool-dock-state';
 import type { ToolDockStatus, ToolDockStatusTone } from './tool-dock-status';
 
-/** What is said of a tool in which nothing goes on: short enough to stand under its icon at every width. */
+/** What the whole panel says of a tool in which nothing goes on, beside its name. */
 const AT_REST: Record<ToolId, string> = {
   audio: 'silent',
   stage: 'none up',
@@ -60,7 +60,10 @@ function TimeWords({ timer }: { timer: TimerState }) {
   return <span className="tabular-nums">{timerWords(timer, now)}</span>;
 }
 
-/** What goes on in a tool now, beside or in place of its name: a running timer's own time first. */
+/**
+ * What goes on in a tool now, beside its name or, under its icon in a small window, in place of it: a running timer's own
+ * time first.
+ */
 export function ToolWords({ id, status }: { id: ToolId; status: ToolDockStatus | undefined }) {
   const timers = useEngine((s) => (id === 'timers' ? s.state?.timers : undefined));
   const timer = timers ? runningTimer(timers, engineNow()) : null;

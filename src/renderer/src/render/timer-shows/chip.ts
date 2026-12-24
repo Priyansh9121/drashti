@@ -139,7 +139,7 @@ function make(): Own | null {
             gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
             if (own?.drew !== false) return;
             own.drew = true;
-            if (first === null) first = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+            first ??= gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
             gl.flush();
           },
         };
@@ -152,7 +152,7 @@ function make(): Own | null {
         if (gl.getProgramParameter(on, gl.LINK_STATUS) !== true)
           throw new Error(
             [on, ...(gl.getAttachedShaders(on) ?? [])]
-              .map((of, i) => (i === 0 ? gl.getProgramInfoLog(on) : gl.getShaderInfoLog(of as WebGLShader)))
+              .map((of, i) => (i === 0 ? gl.getProgramInfoLog(on) : gl.getShaderInfoLog(of)))
               .join(' '),
           );
         own.ready = true;
@@ -232,7 +232,7 @@ export function onChip(
     if (chip.lost()) throw new Error('its context is lost');
   } catch (error) {
     if (isLater(error)) throw error;
-    tries = chip.lost() === true ? tries - 1 : 0;
+    tries = chip.lost() ? tries - 1 : 0;
     chips.delete('');
     chip.letGo();
     return false;

@@ -435,7 +435,8 @@ function liveEdges(win: Page) {
     const chips = toolbar
       ? [...toolbar.querySelectorAll('button')].map((b) => b.getBoundingClientRect())
       : [];
-    const bar = toolbar?.getBoundingClientRect();
+    // The rail itself: the pane the tools stand on is free of its edges (operator/tool-pill.css).
+    const bar = toolbar?.closest('.placed-tools')?.getBoundingClientRect();
     return {
       picture: picture
         ? [picture.x, picture.width, picture.height].map((v) => Math.round(v * 10) / 10)

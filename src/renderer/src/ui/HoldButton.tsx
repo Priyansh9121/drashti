@@ -72,8 +72,8 @@ export function HoldButton({
           </Words31>
         </span>
         <span data-hold-fill="" aria-hidden="true">
-          <span>
-            <span data-words={rest}>
+          <span data-hold-moves="">
+            <span data-hold-moves="" data-words={rest}>
               <Trash2 size={iconSizes[size]} />
             </span>
           </span>

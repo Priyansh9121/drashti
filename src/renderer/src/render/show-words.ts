@@ -9,10 +9,18 @@ import type { TimerShow } from '../../../shared/timer-look';
  * font with wider ones (AudienceTimer.tsx).
  */
 
-/** Shares of the picture's height: where a label begins, how large it is, how high its lines may be together. */
-export const LABEL = { top: 0.06, size: 0.075, line: 1.2, high: 0.18 } as const;
+/**
+ * Shares of the picture's height: where a label begins, how large it is, how high its lines may be together, and that
+ * for one in a glass of its own, whose edge has room above the show's.
+ */
+export const LABEL = { top: 0.06, size: 0.075, line: 1.2, high: 0.18, inGlass: 0.165 } as const;
 /** A message: how large it is, where its room begins without a label, and where it ends. */
 export const MESSAGE = { top: 0.045, size: 0.13, line: 1.15, foot: 0.62 } as const;
+/** The dark glass that a show has its time in (universes.ts), from top to foot, and the thin light on its edge. */
+export const SHOW_GLASS = {
+  dark: ['rgba(14, 20, 34, 0.94)', 'rgba(5, 7, 14, 0.94)'],
+  rim: ['#dfeaff', '#5d6f92', '#4a4038', '#d9a35e'],
+} as const;
 /** Between a label and a message, and the shares of the width they may have. */
 const [UNDER, LABEL_WIDE, MESSAGE_WIDE] = [0.01, 0.92, 0.84];
 

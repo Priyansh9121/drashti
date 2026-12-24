@@ -146,6 +146,7 @@ export function createLtVolumeLayer29(
       id: motion.id,
       volumes: band.volumes,
       reference: band.reference,
+      size: options.size,
       accent: options.accent,
       ...(options.colours?.text === undefined ? {} : { text: options.colours.text }),
       ...(options.colours?.ground === undefined ? {} : { ground: options.colours.ground }),

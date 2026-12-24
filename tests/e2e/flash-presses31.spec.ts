@@ -6,10 +6,16 @@ import { join } from 'node:path';
 import { WARMING_STALE_MS } from '../../src/main/outputs/heartbeat';
 import { type LightGrid, ninths, swings } from '../../src/shared/flash';
 import type { Movement } from '../../src/shared/looks';
-import type { TransitionKind } from '../../src/shared/model';
-import { CATALOGUE_TRANSITIONS, WORD_MOVES31 } from '../../src/shared/transition-registry';
+import { TRANSITION_KINDS, type TransitionKind } from '../../src/shared/model';
+import {
+  CATALOGUE_TRANSITIONS,
+  drawnLength,
+  fadesPressedAgain,
+  WORD_MOVES31,
+} from '../../src/shared/transition-registry';
 import { allowTestTime, vmCapTimed, waitsFor } from './ci-virtual-mac';
 import { chosen } from './flash-29';
+import { dispatch } from './hall-looks';
 import type { PageGlobals } from './helpers';
 import {
   importAndGetIds,
@@ -39,12 +45,16 @@ import {
  * with no frame of them.
  *
  * The first test sets the time itself: the hall's clock and the stream's are held, and one picture of each is taken for
- * every sixtieth of a second, however long the taking lasts, so nothing can be missed. Crash zoom and Impact cut, let play
- * on a Bold screen, are the controls: they must be seen to flash, or the test could not see a flash at all.
+ * every sixtieth of a second, however long the taking lasts, so nothing can be missed. The control is the Fade with a
+ * white pulse of the test's own laid over both screens, as strong as Impact cut's was until 25 Dec: it must be seen to
+ * flash, or the test could not see a flash at all.
  *
  * PRESSES31_ALL=1 takes every change that plays because it was chosen, about a minute and a half each.
  *
- * The second (only with PRESSES31_FRAMES=<file>: it times a real computer) asks whether the hall itself stood still: the
+ * The second presses Next and Back in turn, for the changes that are the Fade where Next is pressed again: Back puts the
+ * slide before up as it stood, so there every Next begins its change anew.
+ *
+ * The third (only with PRESSES31_FRAMES=<file>: it times a real computer) asks whether the hall itself stood still: the
  * hall page's own requestAnimationFrame times while the four presses come, with nothing recording it.
  */
 
@@ -75,8 +85,10 @@ const WITH_GAPS = [
   'diagonal-wipe',
   'circle-corner',
 ] as const satisfies readonly TransitionKind[];
-/** Held to the Fade in the hall for their white pulse (FLASH_FADES31). */
-const CONTROLS = ['crash-zoom', 'impact-cut'] as const satisfies readonly TransitionKind[];
+/** Held to the Fade in the hall for their light until 25 Dec, and softened since. */
+const SOFTENED = ['crash-zoom', 'impact-cut', 'soft-flare'] as const satisfies readonly TransitionKind[];
+/** The control's white: 36 % at once, gone in 160 ms, as Impact cut's was. */
+const pulse = (ms: number): number => (ms >= 160 ? 0 : 0.36 * (1 - Math.max(0, ms - 1) / 159) ** 2);
 /** The slides are no kirtan's, so no refrain is held. */
 const drawnAs = (kind: TransitionKind): TransitionKind => (kind === 'refrain-hold' ? 'focus-pull' : kind);
 
@@ -201,14 +213,36 @@ function measured(frames: readonly LightGrid[]): Flashes {
 const worst = (m: Flashes): number => Math.max(m.whole, m.ninth, m.red, ...m.quarters);
 
 /** One picture of both screens for each sixtieth of a second, from just before the first press to past the last's end. */
-async function pressed(u: Up, kind: TransitionKind, ms: number): Promise<{ hall: Flashes; stream: Flashes }> {
+async function pressed(
+  u: Up,
+  kind: TransitionKind,
+  ms: number,
+  /** The control: this much white over both screens, so long after each press. */
+  white?: (ms: number) => number,
+  /** Next and Back in turn, in place of Next alone. */
+  andBack = false,
+): Promise<{ hall: Flashes; stream: Flashes }> {
   const { app, win, hall, stream, id } = u;
   const pages = [hall, stream] as const;
   await holdClock(app, null);
   await rest(u);
   await setTransition(win, id, { kind, durationMs: ms });
   const taken: [LightGrid[], LightGrid[]] = [[], []];
-  const take = async () => {
+  const take = async (sincePress = Infinity) => {
+    if (white)
+      for (const page of pages)
+        await page.evaluate((opacity) => {
+          const over = document.getElementById('presses31-white') ?? document.createElement('div');
+          over.id = 'presses31-white';
+          Object.assign(over.style, {
+            position: 'fixed',
+            inset: '0',
+            zIndex: '2147483647',
+            background: '#fff',
+            opacity: String(opacity),
+          });
+          document.body.append(over);
+        }, white(sincePress));
     const [a, b] = await Promise.all([gridOf(hall), gridOf(stream)]);
     taken[0].push(a);
     taken[1].push(b);
@@ -216,75 +250,103 @@ async function pressed(u: Up, kind: TransitionKind, ms: number): Promise<{ hall:
   await take();
   // Held before the first press: each change waits at its very start until the test moves the time on.
   await holdClock(app, Date.now() - 60_000);
-  for (const [press, slide] of [1, 0, 1, 0].entries()) {
-    await goLive(win, id, slide);
+  const presses = andBack ? [1, 0, 1, 0, 1, 0] : [1, 0, 1, 0];
+  let from = 0;
+  for (const [press, slide] of presses.entries()) {
+    const back = andBack && slide === 0;
+    if (andBack) await dispatch(win, { type: back ? 'back' : 'next' });
+    else await goLive(win, id, slide);
     // Main gives a press its real time; the held time goes on from there, a quarter of a second of it to each press.
-    const shownAt = (await engineState(win)).layers.slide?.shownAt ?? 0;
-    for (const page of pages) {
+    const up = (await engineState(win)).layers.slide;
+    expect(up?.slideIndex).toBe(slide);
+    const shownAt = up?.shownAt ?? 0;
+    from = back ? from + EVERY_MS : shownAt;
+    // One the graphics chip draws, pressed again while it still runs, is the Fade by the engine's word (asPressed); the
+    // first press is always the change itself.
+    const faded = press > 0 && fadesPressedAgain(kind) && up?.transition?.kind === 'dissolve';
+    const lasts = back ? 0 : faded ? 500 : drawnLength({ kind, durationMs: ms });
+    for (const page of back ? [] : pages) {
       const layer = page.locator('[data-layer="slide"][data-fading="true"]');
       await expect(layer).toHaveAttribute('data-fade-start', String(shownAt));
-      await expect(layer).toHaveAttribute('data-transition', drawnAs(kind));
-      await expect(layer).toHaveAttribute('data-transition-ms', String(ms));
+      await expect(layer).toHaveAttribute('data-transition', faded ? 'dissolve' : drawnAs(kind));
+      await expect(layer).toHaveAttribute('data-transition-ms', String(lasts));
     }
-    const last = press === 3;
+    const last = press === presses.length - 1;
     // Three frames past the last one's end: from there on nothing moves.
-    const frames = last ? Math.ceil(ms / STEP) + 4 : Math.round(EVERY_MS / STEP);
+    const frames = last ? Math.ceil(lasts / STEP) + 4 : Math.round(EVERY_MS / STEP);
     for (let i = 0; i < frames; i++) {
       const at = Math.round(i * STEP);
-      await holdClock(app, shownAt + at);
+      await holdClock(app, from + at);
       for (const page of pages)
-        if (at >= ms) await expect(page.locator('[data-layer="slide"][data-fading="true"]')).toHaveCount(0);
+        if (at >= lasts)
+          await expect(page.locator('[data-layer="slide"][data-fading="true"]')).toHaveCount(0);
         else
           await expect(page.locator('[data-layer="slide"]')).toHaveAttribute(
             'data-fade',
-            (at / ms).toFixed(3),
+            (at / lasts).toFixed(3),
           );
-      await take();
+      // One the chip draws is judged by its own drawing, never by the fade that stands in until that is ready.
+      if (i === 1 && !back && !faded && fadesPressedAgain(kind))
+        for (const page of pages) await expect(page.locator('canvas[data-transition-shader]')).toBeVisible();
+      await take(at);
     }
   }
   await holdClock(app, null);
+  if (white)
+    for (const page of pages) await page.evaluate(() => document.getElementById('presses31-white')?.remove());
   return { hall: measured(taken[0]), stream: measured(taken[1]) };
 }
 
-test('Next pressed four times in a second, frame by frame: no chosen change flashes more than three times, and Crash zoom and Impact cut let play do', async () => {
+test('Next pressed four times in a second, frame by frame: no chosen change flashes more than three times, and a white pulse over the Fade does', async () => {
   const calm: readonly TransitionKind[] = chosen(
-    process.env['PRESSES31_ALL'] === '1' ? WORD_MOVES31 : WITH_GAPS,
+    process.env['PRESSES31_ALL'] === '1' ? WORD_MOVES31 : [...WITH_GAPS, ...SOFTENED],
     (k) => k,
   );
-  test.setTimeout(180_000 + (calm.length + 2) * 240_000);
+  test.setTimeout(180_000 + (calm.length + 1) * 240_000);
   const u = await up({ DRASHTI_TEST_CLOCK_HOLD: '1' });
   const results: Record<string, { hall: Flashes; stream: Flashes }> = {};
   const over: string[] = [];
   try {
-    for (const [movement, kinds] of [
-      // First the controls, which only a Bold screen draws as themselves.
-      ['bold', CONTROLS],
-      ['calm', calm],
-    ] as const) {
-      await move(u, movement);
-      for (const kind of kinds)
-        for (const ms of new Set([SHORTEST, usual(kind)])) {
-          const by = await pressed(u, kind, ms);
-          const label = `${movement} ${kind}, ${String(ms)} ms`;
-          results[label] = by;
-          for (const [name, m] of Object.entries(by)) {
-            const line = `${label} on the ${name}: frame ${String(m.whole)}, quarters ${m.quarters.join(' ')}, worst ninth ${String(m.ninth)}, red ${String(m.red)}; light ${m.low.toFixed(3)} to ${m.high.toFixed(3)}; ${String(m.frames)} frames`;
-            console.log(`PRESSES31 ${line}`);
-            if (movement === 'calm' && worst(m) > THREE_FLASHES) over.push(line);
-          }
+    await move(u, 'calm');
+    // First the control: the Fade, whose own light never flashes, with the pulse over it.
+    results['control'] = await pressed(u, 'dissolve', SHORTEST, pulse);
+    for (const kind of calm)
+      for (const ms of new Set([SHORTEST, usual(kind)])) {
+        const by = await pressed(u, kind, ms);
+        const label = `${kind}, ${String(ms)} ms`;
+        results[label] = by;
+        for (const [name, m] of Object.entries(by)) {
+          const line = `${label} on the ${name}: frame ${String(m.whole)}, quarters ${m.quarters.join(' ')}, worst ninth ${String(m.ninth)}, red ${String(m.red)}; light ${m.low.toFixed(3)} to ${m.high.toFixed(3)}; ${String(m.frames)} frames`;
+          console.log(`PRESSES31 ${line}`);
+          if (worst(m) > THREE_FLASHES) over.push(line);
         }
-    }
+      }
   } finally {
     const file = process.env['PRESSES31_OUT'];
     if (file) writeFileSync(file, JSON.stringify(results, null, 1));
     await u.app.close();
   }
-  for (const kind of CONTROLS) {
-    const control = results[`bold ${kind}, ${String(SHORTEST)} ms`];
-    expect(control && worst(control.hall), `${kind} let play, on the hall`).toBeGreaterThan(THREE_FLASHES);
-    expect(control && worst(control.stream), `${kind} let play, on the stream`).toBeGreaterThan(
-      THREE_FLASHES,
-    );
+  for (const [name, m] of Object.entries(results['control'] ?? {}))
+    expect(worst(m), `the white pulse over the Fade, on the ${name}`).toBeGreaterThan(THREE_FLASHES);
+  expect(over).toEqual([]);
+});
+
+test('Next, Back, Next, Back, four presses a second: each Next begins its change anew, and none that the chip draws flashes more than three times', async () => {
+  const kinds: readonly TransitionKind[] = chosen(TRANSITION_KINDS.filter(fadesPressedAgain), (k) => k);
+  test.setTimeout(180_000 + kinds.length * 240_000);
+  const u = await up({ DRASHTI_TEST_CLOCK_HOLD: '1' });
+  const over: string[] = [];
+  try {
+    await move(u, 'calm');
+    for (const kind of kinds)
+      for (const ms of new Set([SHORTEST, usual(kind)]))
+        for (const [name, m] of Object.entries(await pressed(u, kind, ms, undefined, true))) {
+          const line = `${kind}, ${String(ms)} ms on the ${name}: frame ${String(m.whole)}, quarters ${m.quarters.join(' ')}, worst ninth ${String(m.ninth)}, red ${String(m.red)}; light ${m.low.toFixed(3)} to ${m.high.toFixed(3)}; ${String(m.frames)} frames`;
+          console.log(`PRESSES31-BACK ${line}`);
+          if (worst(m) > THREE_FLASHES) over.push(line);
+        }
+  } finally {
+    await u.app.close();
   }
   expect(over).toEqual([]);
 });

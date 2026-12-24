@@ -1,3 +1,5 @@
+// eslint-disable-next-line no-restricted-imports -- only this test: a style sheet comes empty to a unit test any other way
+import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import { DateInput, monthSheet } from './DateInput';
@@ -31,6 +33,13 @@ it('a name of its own is the group’s, and the figures the drums draw are never
   const html = renderToStaticMarkup(<TimeInput aria-label="Time of day" value="07:30" onChange={nothing} />);
   expect(html).toContain('role="group" aria-label="Time of day"');
   expect(html.match(/<i aria-hidden="true"/gu)).toHaveLength(15);
+});
+
+// Its sheet comes late in the main window, and `data-time` is what a timer in the LIVE picture shows (AudienceTimer.tsx).
+it('its sheet touches nothing of a timer that stands on the page already', () => {
+  const sheet = readFileSync('src/renderer/src/ui/time-input.css', 'utf8');
+  expect(sheet).toContain('[data-time-field]');
+  expect(sheet).not.toContain('[data-time]');
 });
 
 it('a date says its day of the week, and the year only when it is another', () => {

@@ -19,7 +19,7 @@ import {
   TIMER_SHOWS,
   type TimerShow,
 } from '../../src/shared/timer-look';
-import { HELD_FADES31, TRANSITION_KINDS } from '../../src/shared/transition-registry';
+import { TRANSITION_KINDS } from '../../src/shared/transition-registry';
 import designs from './a31-lower-thirds.json';
 import { dispatch, streamWatched } from './hall-looks';
 import {
@@ -586,9 +586,7 @@ test('start: from the icon to a window that answers', async () => {
 });
 
 test('changes: every moving slide change plays to its end, and Next is never late behind one', async () => {
-  const kinds = TRANSITION_KINDS.filter(
-    (k) => k !== 'cut' && k !== 'dissolve' && !HELD_FADES31.includes(k) && only.test(k),
-  );
+  const kinds = TRANSITION_KINDS.filter((k) => k !== 'cut' && k !== 'dissolve' && only.test(k));
   await start(['Main Hall']);
   const id = await deck();
   await letTimePass(win, 4000, 'the opening’s own work is done');

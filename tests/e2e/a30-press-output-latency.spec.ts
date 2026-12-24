@@ -257,8 +257,17 @@ test('native rapid show controls: trusted press to command acknowledgement and o
         }, action.selector);
         const button = win.locator(action.selector).first();
         await expect(button).toBeEnabled();
-        // Two trusted clicks, without waiting for the first command or any visual animation to finish.
-        await button.dblclick({ delay: 10 });
+        // Two trusted clicks, without waiting for the first command or any visual animation to finish. A double click on
+        // Clear all is one press by design (operator/LayerBar.tsx): Put it back is pressed there as a click of its own.
+        if (action.name === 'Clear all then Put it back') {
+          const box = await button.boundingBox();
+          if (!box) throw new Error('Clear all must be on screen');
+          await win.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+          for (const _ of [1, 2]) {
+            await win.mouse.down();
+            await win.mouse.up();
+          }
+        } else await button.dblclick({ delay: 10 });
         await expect
           .poll(() =>
             operator.evaluate(() => (globalThis as unknown as InputGlobals).a30PressProbe?.acks.length ?? 0),

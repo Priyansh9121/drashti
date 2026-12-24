@@ -60,6 +60,36 @@ export function drawnWithin(ms: number, draw: () => boolean): boolean {
     until = Infinity;
   }
 }
+/** What the timer drawn last wants for its coming moments. */
+let coming: (() => void) | null = null;
+/**
+ * Within a drawing: `make` makes what a later moment of it is drawn from. It is done after the frame, a little each time
+ * (makeComing), so that the frame that is to have it finds it made; without a graphics chip making.ts has done it.
+ */
+export function soon(make: () => void): void {
+  const by = drawing;
+  if (by === null || until < Infinity || drawsWithoutChip()) return;
+  coming = () => {
+    drawnBy(by, make);
+  };
+}
+/** So long a frame works at that, ms. */
+const COMING_MS = 3;
+/** Makes a little of it, once the frame itself is drawn; whether nothing is left to make. */
+export function makeComing(): boolean {
+  const make = coming;
+  coming = null;
+  if (!make) return true;
+  try {
+    return drawnWithin(COMING_MS, () => {
+      make();
+      return true;
+    });
+  } catch (error) {
+    // What is broken fails again in the frame that is to have it, and is told there (paint.ts).
+    return !isLater(error);
+  }
+}
 /**
  * What `start` begins and `part` does, one of so many after another; it may tell the canvas it has drawn on. `name` says
  * all it is made from.

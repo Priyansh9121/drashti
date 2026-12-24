@@ -5,6 +5,8 @@ import {
   paintBoundTransitionShader,
   type ShaderBindingOptions,
 } from './transition-shader-binding';
+import { BIG_MOMENTS_30 } from '../../../shared/big-moments30';
+import { HALL_MOVES } from '../../../shared/hall-moves';
 import { PHASE2_TRANSITIONS } from '../../../shared/phase2-transition-registry';
 import { catalogueFrame, paintCatalogueLayers } from './catalogue-paint';
 import { nativeTextureResourceAllowed, nativeTextureImageAllowed } from './native-part-texture';
@@ -148,6 +150,19 @@ describe('production native-part shader binding', () => {
     expect(x.factory).toHaveBeenCalledOnce();
     expect(x.canvas.style.display).toBe('none');
     expect(Number(x.incoming[0]?.style.opacity)).toBeGreaterThan(0);
+    binding?.dispose();
+  });
+  it('gives its canvas the drawing size before what draws, and its graphics context, is made', async () => {
+    const x = fixture();
+    const sizes: number[][] = [];
+    const binding = bindTransitionShader(x.options, x.capture, (canvas) => {
+      sizes.push([canvas.width, canvas.height]);
+      return x.backend;
+    });
+    binding?.paint(0.3, 0.5, size);
+    await decoded();
+    binding?.paint(0.35, 0.6, size);
+    expect(sizes).toEqual([[1280, 720]]);
     binding?.dispose();
   });
   it('drops an interrupted asynchronous capture before it can hide words or create a backend', async () => {
@@ -375,7 +390,7 @@ describe('production native-part shader binding', () => {
   });
 });
 
-it.each(['gold-dust', 'photo-tunnel', 'letter-portal', 'line-drawing', 'whirlwind'] as const)(
+it.each([...BIG_MOMENTS_30, ...HALL_MOVES].map((item) => item.kind))(
   'lets %s own captured content for its full clock, restoring DOM at settlement',
   async (shader) => {
     const x = fixture({ kind: shader, shader });
@@ -543,6 +558,71 @@ it('recaptures changed document font density even when a monitor change keeps th
   binding?.dispose();
 });
 
+describe('the pictures taken of the slides are given back at once, not when the page is next tidied', () => {
+  /** Captures that take a canvas of the slide's size, as the real one does, and all that they took. */
+  const taking = () => {
+    const taken: HTMLCanvasElement[] = [];
+    const capture = vi.fn(() => {
+      const canvas = { ...size } as HTMLCanvasElement;
+      taken.push(canvas);
+      return Promise.resolve(canvas);
+    });
+    const sizes = () => taken.map((canvas) => canvas.width * canvas.height);
+    return { capture, sizes };
+  };
+  const whole = size.width * size.height;
+  it.each(['universes', 'whirlwind', 'gold-dust', 'letter-portal', 'photo-tunnel', 'line-drawing'] as const)(
+    '%s: whole while it runs, empty once it is over',
+    async (kind) => {
+      const x = fixture({ kind, shader: kind });
+      const { capture, sizes } = taking();
+      const binding = bindTransitionShader(x.options, capture, x.factory);
+      binding?.paint(0.3, 0.3, size);
+      await decoded();
+      expect(binding?.paint(0.6, 0.6, size)).toBe('painted');
+      expect(sizes()).toEqual([whole, whole]);
+      expect(binding?.paint(1, 1, size)).toBe('settled');
+      expect(sizes()).toEqual([0, 0]);
+      binding?.dispose();
+    },
+  );
+  it('a change cut short, a hall of another size and a screen that fails give theirs back too', async () => {
+    const cut = fixture({ kind: 'gold-dust', shader: 'gold-dust' }),
+      its = taking();
+    const binding = bindTransitionShader(cut.options, its.capture, cut.factory);
+    binding?.paint(0.3, 0.3, size);
+    await decoded();
+    cut.options.host.getBoundingClientRect = () => ({ width: 640, height: 360 }) as DOMRect;
+    binding?.paint(0.4, 0.4, size);
+    // The first two are gone; the next two are drawn from now on.
+    expect(its.sizes().slice(0, 2)).toEqual([0, 0]);
+    await decoded();
+    expect(its.sizes().slice(2)).toEqual([whole, whole]);
+    binding?.dispose();
+    expect(its.sizes()).toEqual([0, 0, 0, 0]);
+
+    const fails = fixture({ kind: 'gold-dust', shader: 'gold-dust' }),
+      theirs = taking();
+    fails.backend.draw = vi.fn(() => false);
+    const second = bindTransitionShader(fails.options, theirs.capture, fails.factory);
+    second?.paint(0.3, 0.3, size);
+    await decoded();
+    expect(second?.paint(0.4, 0.4, size)).toBe('fallback');
+    expect(theirs.sizes()).toEqual([0, 0]);
+    second?.dispose();
+  });
+  it('one that comes when nobody waits for it any more is given back as it comes', async () => {
+    const x = fixture({ kind: 'gold-dust', shader: 'gold-dust' });
+    const { capture, sizes } = taking();
+    const binding = bindTransitionShader(x.options, capture, x.factory);
+    binding?.paint(0.3, 0.3, size);
+    binding?.dispose();
+    await decoded();
+    expect(sizes()).toEqual([0, 0]);
+    expect(x.factory).not.toHaveBeenCalled();
+  });
+});
+
 describe('a slide whose Timer ticks while a change runs', () => {
   afterEach(() => vi.unstubAllGlobals());
   /** The digits change the page, once a second. */
@@ -562,7 +642,7 @@ describe('a slide whose Timer ticks while a change runs', () => {
       for (const tick of ticks) tick([{ type: 'characterData' } as MutationRecord], {} as MutationObserver);
     };
   };
-  it.each(['gold-dust', 'photo-tunnel', 'letter-portal', 'line-drawing', 'whirlwind'] as const)(
+  it.each([...BIG_MOMENTS_30, ...HALL_MOVES].map((item) => item.kind))(
     '%s flies on with the two pictures it took',
     async (shader) => {
       const tick = ticking(),
@@ -620,9 +700,12 @@ describe('a slide whose Timer ticks while a change runs', () => {
   });
 });
 
-describe('Whirlwind, its pictures not ready at once', () => {
+describe.each([
+  ['whirlwind', [0, 0.1, 0.2], 0.6],
+  ['universes', [0, 0.06, 0.12], 0.56],
+] as const)('%s, its pictures not ready at once', (kind, whole, middle) => {
   it('leaves the old slide whole meanwhile, then fades: the next never ghosts in and goes back', () => {
-    const x = fixture({ kind: 'whirlwind', shader: 'whirlwind' });
+    const x = fixture({ kind, shader: kind });
     const [next, wordsIn] = x.incoming,
       [old, wordsOut] = x.outgoing;
     const binding = bindTransitionShader(x.options, () => new Promise<never>(() => undefined), x.factory);
@@ -635,16 +718,73 @@ describe('Whirlwind, its pictures not ready at once', () => {
           wordsOut: wordsOut ?? null,
           effects: x.options.host,
         },
-        'whirlwind',
+        kind,
         progress,
         size,
       );
       return [next, wordsIn, old, wordsOut].map((part) => Number(part?.style.opacity));
     };
-    for (const progress of [0, 0.1, 0.2]) expect(at(progress)).toEqual([0, 0, 1, 1]);
-    const [half = 0] = at(0.6);
+    for (const progress of whole) expect(at(progress)).toEqual([0, 0, 1, 1]);
+    const [half = 0] = at(middle);
     expect(half).toBeCloseTo(0.5, 1);
     expect(at(1)).toEqual([1, 1, 0, 0]);
     binding?.dispose();
+  });
+});
+
+describe('"Water, glass and light", its pictures not ready at once', () => {
+  const late = (come: Promise<HTMLCanvasElement>) => {
+    const x = fixture({ kind: 'liquid', shader: 'liquid' });
+    const binding = bindTransitionShader(x.options, () => come, x.factory);
+    const layers = {
+      in: x.incoming[0] ?? null,
+      out: x.outgoing[0] ?? null,
+      wordsIn: x.incoming[1] ?? null,
+      wordsOut: x.outgoing[1] ?? null,
+      effects: x.options.host,
+    };
+    // 1200 ms: 0.1 is 120 ms.
+    const at = (progress: number) => {
+      paintCatalogueLayers(layers, 'liquid', progress, size, 1200);
+      return [layers.in, layers.wordsIn, layers.out, layers.wordsOut].map((part) =>
+        Number(part?.style.opacity),
+      );
+    };
+    return { ...x, binding, at };
+  };
+
+  it('leaves the old slide whole for 240 ms, then fades, words and picture alike, to be read by 600 ms', () => {
+    const { at, binding } = late(new Promise<never>(() => undefined));
+    for (const progress of [0, 0.1, 0.2]) expect(at(progress)).toEqual([0, 0, 1, 1]);
+    const [picture = 0, words = 0] = at(0.35);
+    expect(picture).toBeCloseTo(0.5, 1);
+    expect(words).toBeCloseTo(0.5, 1);
+    expect(at(0.5)).toEqual([1, 1, 0, 0]);
+    binding?.dispose();
+  });
+
+  it('plays when they come just after, but never takes back a fade that is seen', async () => {
+    for (const [seen, plays] of [
+      [0.24, true],
+      [0.34, false],
+    ] as const) {
+      let come: (canvas: HTMLCanvasElement) => void = () => undefined;
+      const x = late(
+        new Promise((done) => {
+          come = done;
+        }),
+      );
+      for (const progress of [0.1, 0.21, seen]) x.at(progress);
+      come({} as HTMLCanvasElement);
+      await decoded();
+      await decoded();
+      const [picture = 0] = x.at(seen + 0.01);
+      expect(x.backend.draw).toHaveBeenCalledTimes(plays ? 2 : 0);
+      if (!plays) expect(picture).toBeGreaterThan(0.3);
+      // Sought back to the press, as only a test does, it is itself again.
+      x.at(0.1);
+      expect(x.backend.draw).toHaveBeenLastCalledWith('liquid', expect.objectContaining({ progress: 0.1 }));
+      x.binding?.dispose();
+    }
   });
 });

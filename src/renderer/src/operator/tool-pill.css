@@ -85,11 +85,17 @@
   left: 0;
   translate: -50% 0;
 }
-/* It steps off the ring of the first tool while the keyboard is there. */
-[data-arrangement-slot='rail']:has(.placed-tool-trigger:first-child:focus-visible) .all-tools-key {
-  translate: calc(var(--room-rail-free) + var(--room-rail-padding) - 100%) 0;
+/* It steps clear of the first tool while that is lit or the keyboard is there: it would lie over the ring. */
+[data-arrangement-slot='rail']:has(.placed-tool-trigger:first-child:is([data-chosen], :focus-visible))
+  .all-tools-key {
+  translate: calc(var(--room-rail-free) - 100% - 2px) 0;
 }
-/* What goes on in the tool pointed at stands in its name's place, in the same room (ToolWords.tsx). */
+/* Its lamp stands in the corner and its number under that, so the sign stays whole. */
+.placed-tools[data-tool-placement='rail'] [data-tool-status] {
+  flex-direction: column;
+}
+/* What goes on in the tool pointed at (ToolWords.tsx) comes under its name where there is room for both. The name always
+   stands: in a smaller window it is as it was, and the lamp says that something does. */
 .placed-tools[data-tool-placement='rail'] .placed-tool-name {
   display: grid;
   justify-items: center;
@@ -98,23 +104,42 @@
     white-space: nowrap;
   }
 }
-.placed-tool-trigger[data-told] .placed-tool-name > :first-child {
-  opacity: 0;
+.placed-tool-now {
+  display: none;
 }
-/* In its place, as every icon under the light (ui/follow-light.css); pressed, icon and name give; the words roll. */
+@media (width >= 1200px) and (height >= 820px) {
+  .placed-tool-trigger[data-told] {
+    & > [data-tool-icon] {
+      translate: 0 -5px;
+    }
+    & .placed-tool-name > :first-child {
+      translate: 0 -6px;
+    }
+    & .placed-tool-now {
+      display: block;
+      translate: 0 6px;
+    }
+  }
+}
+/* In its place, as every icon under the light (ui/follow-light.css); pressed, icon and name go down as on a key
+   (styles/buttons31.css: not right after the show changed); the words roll. */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   html[data-console-motion30='on']
     body:not([data-by-key])
     .placed-tools[data-tool-placement='rail']
     .placed-tool-trigger {
     & > :is([data-tool-icon], .placed-tool-name) {
-      transition: scale var(--a30-hover) var(--a30-out);
+      transition:
+        scale var(--a30-hover) var(--a30-out),
+        translate var(--a30-hover) var(--a30-out),
+        transform var(--a30-hover) var(--a30-out);
     }
     &[data-followed31] > [data-tool-icon] {
       scale: 1.14;
     }
-    &:active > :is([data-tool-icon], .placed-tool-name) {
-      scale: var(--a30-press-scale);
+    &:is([data-hand31='yes']:active, [data-hand31='down']) > :is([data-tool-icon], .placed-tool-name) {
+      scale: 1;
+      transform: translateY(3px) scale(0.97);
       transition-duration: var(--a30-press);
     }
     & .placed-tool-word {
@@ -122,13 +147,10 @@
         opacity var(--a30-hover) var(--a30-out),
         translate var(--a30-hover) var(--a30-out);
     }
-    &[data-told] .placed-tool-name > :first-child {
-      translate: 0 -8px;
-    }
     & .placed-tool-now {
       @starting-style {
         opacity: 0;
-        translate: 0 8px;
+        translate: 0 12px;
       }
     }
   }

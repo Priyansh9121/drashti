@@ -31,7 +31,7 @@ import { OWN_DIRECTION } from './lang';
 import { NothingUp, nothingUpShows } from './NothingUp';
 import { usePageReducedMotion } from './page-reduced-motion';
 import { laterPiece } from './later-piece';
-import { LABEL, MESSAGE, messageRoom, showWords } from './show-words';
+import { LABEL, MESSAGE, messageRoom, SHOW_GLASS, showWords } from './show-words';
 import { type Board, boardOf, type Came, LAMP_FADE_MS, LAMPS_DOWN, launchCame } from './timer-dots';
 import { END_MS, type ShowFrame } from './timer-shows/frame';
 import { showMoment } from './timer-shows/moment';
@@ -544,19 +544,49 @@ const fadingOut = (way: string, over: string): string => {
   return `linear-gradient(${way}, ${[...stops, ...back.reverse()].join(', ')})`;
 };
 const CALM_MASK = `${fadingOut('90deg', SIDE)}, ${fadingOut('180deg', EDGE)}`;
-export function Calm({ color, children }: { color: string; children: string }) {
+/**
+ * The dark glass that a show has its time in (universes.ts), for the words over it: a pill close round them on one row,
+ * the same with round corners on two (`--words`: how wide they are, as measured), with the same thin light on its edge.
+ */
+const PILL: CSSProperties = {
+  top: '-0.2em',
+  bottom: '-0.24em',
+  left: '50%',
+  width: 'calc(var(--words, 100%) + 1.8em)',
+  transform: 'translateX(-50%)',
+  boxSizing: 'border-box',
+  border: 'max(1px, 0.035em) solid transparent',
+  borderRadius: '0.84em',
+  background: `linear-gradient(${SHOW_GLASS.dark.join()}) padding-box, linear-gradient(${SHOW_GLASS.rim.join()}) border-box`,
+  boxShadow: 'inset 0 0 0 max(1px, 0.05em) rgb(116 134 172 / 0.2), 0 0.1em 0.5em rgb(0 0 0 / 0.3)',
+};
+/** It has room beside its words, whose two rows are as long as one another. */
+const BESIDE_PILL: CSSProperties = { boxSizing: 'border-box', paddingInline: '0.9em', textWrap: 'balance' };
+export function Calm({
+  color,
+  glass = false,
+  children,
+}: {
+  color: string;
+  glass?: boolean;
+  children: string;
+}) {
   return (
     <span style={{ ...OWN_DIRECTION, position: 'relative', display: 'inline-block', maxWidth: '100%' }}>
       <span
         data-calm=""
         style={{
           position: 'absolute',
-          // Past the words by more than it fades over: a font's own box is taller than its line.
-          inset: `calc(-1.2 * ${EDGE}) calc(-1.1 * ${SIDE})`,
-          background: SHOW_CALM,
-          opacity: calmStrength(color),
-          maskImage: CALM_MASK,
-          maskComposite: 'intersect',
+          ...(glass
+            ? PILL
+            : {
+                // Past the words by more than it fades over: a font's own box is taller than its line.
+                inset: `calc(-1.2 * ${EDGE}) calc(-1.1 * ${SIDE})`,
+                background: SHOW_CALM,
+                opacity: calmStrength(color),
+                maskImage: CALM_MASK,
+                maskComposite: 'intersect',
+              }),
         }}
       />
       {/* Over every such calm of its timer: a long message's reaches up to the label. */}
@@ -605,6 +635,8 @@ function ShowBlock({
   const label = look.label.trim();
   const said = message?.text ?? '';
   const words = showWords(label, said, show, { width, height });
+  // Its time stands in dark glass, and so do the words above it: a soft dark is a smudge on its bright clouds.
+  const inGlass = show === 'universes';
   // Worked out from their letters; then measured, for a font with wider ones: smaller yet, never larger.
   const ofIts = useCallback<ArrivalFilter>((faces) => facesChange(familiesIn([family]), faces), [family]);
   const fonts = useFontArrivals(ofIts);
@@ -617,12 +649,16 @@ function ShowBlock({
       draw(fittedSize(size, draw));
     };
     const [over, room, box] = [labelRef.current, messageRef.current, wordsRef.current];
-    if (over) fit(over, words.label, height * LABEL.high);
+    if (over) {
+      fit(over, words.label, height * (inGlass ? LABEL.inGlass : LABEL.high));
+      const its = over.querySelector<HTMLElement>('[data-calm] + span');
+      if (inGlass && its) over.style.setProperty('--words', `${String(its.offsetWidth)}px`);
+    }
     if (!room || !box) return;
     const { top, high } = messageRoom(over && over.offsetTop + over.offsetHeight, show, height);
     room.style.paddingTop = `${String(top)}px`;
     fit(box, words.message, high);
-  }, [label, said, words.label, words.message, show, width, height, family, fonts]);
+  }, [label, said, words.label, words.message, show, inGlass, width, height, family, fonts]);
   const frameAt = useCallback(
     (now: number, w: number, h: number): ShowFrame => showMoment({ look, timer, shownAt, style }, now, w, h),
     [timer, look, shownAt, style],
@@ -659,9 +695,12 @@ function ShowBlock({
             lineHeight: LABEL.line,
             textAlign: 'center',
             textShadow: '0 0.05em 0.25em rgba(0, 0, 0, 0.9)',
+            ...(inGlass ? BESIDE_PILL : {}),
           }}
         >
-          <Calm color={look.labelColor}>{label}</Calm>
+          <Calm color={look.labelColor} glass={inGlass}>
+            {label}
+          </Calm>
         </div>
       )}
       {message !== null && (

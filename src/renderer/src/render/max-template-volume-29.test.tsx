@@ -115,6 +115,25 @@ describe('the Max volume host: the ONE shared output-effect session, with the au
     expect(factory).toHaveBeenCalledTimes(1);
   });
 
+  it('its canvas has its size before the drawing on it is made', () => {
+    let given: number[] = [];
+    createMaxVolumeHost29(
+      {
+        canvas: canvas(),
+        spec: specOf(first),
+        size: { width: 1280.4, height: 320.6 },
+        scope: 'output',
+        visible: true,
+        gpu: true,
+      },
+      (on) => {
+        given = [on.width, on.height];
+        return backend();
+      },
+    ).dispose();
+    expect(given).toEqual([1280, 321]);
+  });
+
   it('constructs nothing without a chip, on the operator, or hidden: Pro at once', () => {
     for (const gate of [{ gpu: false }, { scope: 'operator' as const }, { visible: false }]) {
       const factory = vi.fn(() => backend());
