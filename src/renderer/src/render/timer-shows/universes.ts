@@ -1,4 +1,5 @@
 import { drawsWithoutChip } from '../chipless';
+import { SHOW_GLASS } from '../show-words';
 import { art } from './art';
 import { type Box, CORNER_NUMBERS, type ShowFrame } from './frame';
 import {
@@ -221,10 +222,11 @@ function inStills(ctx: CanvasRenderingContext2D, f: ShowFrame, view: View, lens:
   const [half, tall] = [lens.half + lens.round, lens.round];
   const [top, foot] = [lens.y - tall, lens.y + tall];
   const dark = ctx.createLinearGradient(0, top, 0, foot);
-  dark.addColorStop(0, 'rgba(14, 20, 34, 0.94)');
-  dark.addColorStop(1, 'rgba(5, 7, 14, 0.94)');
+  SHOW_GLASS.dark.forEach((ink, i) => {
+    dark.addColorStop(i, ink);
+  });
   const rim = ctx.createLinearGradient(0, top, 0, foot);
-  ['#dfeaff', '#5d6f92', '#4a4038', '#d9a35e'].forEach((ink, i) => {
+  SHOW_GLASS.rim.forEach((ink, i) => {
     rim.addColorStop(i / 3, ink);
   });
   ctx.globalAlpha = here;
