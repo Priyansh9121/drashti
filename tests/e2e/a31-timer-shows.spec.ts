@@ -998,20 +998,28 @@ async function watchFiles(page: Page): Promise<void> {
     (globalThis as { a31Files?: Files }).a31Files = files;
     const rendered = 'webp';
     /* eslint-disable @typescript-eslint/unbound-method -- each is called on what it was called on */
+    const comes = async () => {
+      files.asked++;
+      // eslint-disable-next-line no-restricted-syntax -- in the page: the picture itself is held back until it may come
+      while (files.come === 'late') await new Promise((later) => setTimeout(later, 20));
+      if (files.come === 'never') throw new Error('Placeholder: it does not come');
+    };
+    // A file is fetched and decoded beside the page; one so small that it is in the script itself is an <img> (art.ts).
+    const get = globalThis.fetch.bind(globalThis);
+    globalThis.fetch = async (...what) => {
+      if (typeof what[0] === 'string' && what[0].includes(rendered)) await comes();
+      return get(...what);
+    };
     const { decode } = HTMLImageElement.prototype;
     HTMLImageElement.prototype.decode = async function (this: HTMLImageElement) {
-      if (this.src.includes(rendered)) {
-        files.asked++;
-        // eslint-disable-next-line no-restricted-syntax -- in the page: the picture itself is held back until it may come
-        while (files.come === 'late') await new Promise((later) => setTimeout(later, 20));
-        if (files.come === 'never') throw new Error('Placeholder: it does not come');
-      }
+      if (this.src.includes(rendered)) await comes();
       await decode.call(this);
     };
     const make = globalThis.createImageBitmap.bind(globalThis);
     globalThis.createImageBitmap = async (from: ImageBitmapSource) => {
       const made = await make(from);
-      if (from instanceof HTMLImageElement && from.src.includes(rendered)) {
+      const file = from instanceof HTMLImageElement ? from.src : from instanceof Blob ? from.type : '';
+      if (file.includes(rendered)) {
         files.alive++;
         const close = made.close.bind(made);
         made.close = () => {

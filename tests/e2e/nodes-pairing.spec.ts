@@ -65,6 +65,7 @@ test('a node and a phone paired with one Main: each has a port of its own, and b
       const { network } = (globalThis as PageGlobals).drashti;
       await network.setPort(port);
       await network.setOn(true);
+      // eslint-disable-next-line no-restricted-syntax -- in the page: a status asked for, not a time waited
       while ((await network.status()).state === 'starting') await new Promise((go) => setTimeout(go, 50));
       const offered = await network.startPairing('remote', 'Placeholder phone');
       return offered.ok ? offered.status.pairing?.url : offered.message;
