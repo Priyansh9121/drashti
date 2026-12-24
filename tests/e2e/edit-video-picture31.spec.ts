@@ -150,6 +150,11 @@ for (const display of ['srgb', 'display-p3-d65'])
         await press(dialog, 'Reset edits');
         await move(dialog);
         const here = await colours(win, box);
+        // The film is still, so the picture while it plays is held against the same one.
+        await preview.evaluate((v: HTMLVideoElement) => ((v.loop = true), v.play()));
+        await expect(dialog.getByRole('button', { name: 'Pause the preview' })).toBeVisible();
+        const playing = await colours(win, box);
+        await preview.evaluate((v: HTMLVideoElement) => v.pause());
         const held = dialog.getByRole('button', { name: 'Hold to see the original' });
         await held.dispatchEvent('pointerdown');
         const original = await colours(win, box);
@@ -166,17 +171,22 @@ for (const display of ['srgb', 'display-p3-d65'])
         const hall = await colours(win, box);
         await back.click();
         await ready(preview);
-        return { here, original, hall };
+        return { here, playing, original, hall };
       };
       const plain = await colours(win, box);
       for (const [name, move] of CONTROLS) {
         const seen = await measure(move);
         const { mean, most } = apart(seen.here, seen.hall);
-        console.log(`${display}, ${name}: ${mean.toFixed(1)} on average, ${String(most)} at most (of 255)`);
+        const played = apart(seen.playing, seen.hall);
+        console.log(
+          `${display}, ${name}: ${mean.toFixed(1)} on average, ${String(most)} at most; playing ${played.mean.toFixed(1)}, ${String(played.most)} (of 255)`,
+        );
         expect.soft(apart(seen.here, plain).mean, `${name}: it shows at once`).toBeGreaterThan(2);
         expect.soft(apart(seen.original, plain).mean, `${name}: the original, held`).toBeLessThan(0.5);
         expect.soft(mean, `${name}: as the hall’s, on average`).toBeLessThan(3);
         expect.soft(most, `${name}: as the hall’s, all but 1 in 50`).toBeLessThan(10);
+        expect.soft(played.mean, `${name}: playing, on average`).toBeLessThan(3);
+        expect.soft(played.most, `${name}: playing, all but 1 in 50`).toBeLessThan(10);
       }
     } finally {
       await app.close();

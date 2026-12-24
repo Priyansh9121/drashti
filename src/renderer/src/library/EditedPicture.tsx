@@ -17,8 +17,8 @@ type Picture = VideoEditRecipe['picture'];
 
 /** The blurred fill's own small picture, across: it is blurred, so no more of it is seen. */
 const BEHIND_WIDTH = 320;
-/** The standing picture's, at most: the widest this window shows it. */
-const STANDING_WIDTH = 1920;
+/** A wide display: a modern Mac's, or a new screen on a strong graphics chip. The old Intel's is plain. */
+const wideDisplay = () => window.matchMedia('(color-gamut: p3)').matches;
 
 /**
  * What the display is given for a video's value, 0 to 1. macOS shows a BT.709 video by a curve of 1.961, so the values a
@@ -68,9 +68,9 @@ function colourSteps(picture: Picture): string[] {
  * Edit Video…'s picture as the hall will show it, at once: `children` (the video playing) turned, flipped, cropped,
  * zoomed, moved, coloured and set in its frame by the numbers its file will be made with (shared/video-edit-picture.ts).
  * While it is cropped by hand it is whole, turned and flipped, with the crop's box over it.
- * It fills its box, which must be placed. Its colours are the hall's while it stands: a canvas is sRGB on any display.
- * While it plays nothing of it is drawn by the page but the blurred fill, and its colours are near: a filter on the page
- * reckons with a wide display's values (30 % brighter was 18 in 255 off there at the strongest colours).
+ * It fills its box, which must be placed. Its colours are made on a canvas, which is sRGB on any display: a filter on the
+ * page reckons with a wide display's own values (30 % brighter was 18 in 255 off there at the strongest colours). On a
+ * plain display that filter is right, and spares an old computer the drawing of each frame while it plays.
  */
 export function EditedPicture({
   picture: edited,
@@ -99,6 +99,7 @@ export function EditedPicture({
   const ratio = shapeRatio(picture.frame) ?? part.width / part.height;
   const steps = colourSteps(picture);
   const coloured = steps.length > 0 ? `url(#${id})` : '';
+  const drawn = !playing || wideDisplay();
   const layer = (fit: 'contain' | 'cover', drawn: ReactNode) => {
     const at = editLayout(picture, own, { width: ratio, height: 1 }, fit);
     return (
@@ -134,7 +135,7 @@ export function EditedPicture({
       >
         <div
           className="absolute inset-0 overflow-hidden bg-black"
-          style={{ filter: (playing && coloured) || undefined }}
+          style={{ filter: (!drawn && coloured) || undefined }}
         >
           {picture.fill &&
             layer(
@@ -143,7 +144,7 @@ export function EditedPicture({
                 video={video}
                 width={BEHIND_WIDTH}
                 blur={VIDEO_FILL.blur / Math.max(frame.width / part.width, frame.height / part.height)}
-                filter={`brightness(${String(shown(VIDEO_FILL.light))}) ${playing ? '' : coloured}`}
+                filter={`brightness(${String(shown(VIDEO_FILL.light))}) ${drawn ? coloured : ''}`}
                 steps={steps.join()}
               />,
             )}
@@ -152,14 +153,7 @@ export function EditedPicture({
               'contain',
               <>
                 {children}
-                {!playing && coloured && (
-                  <Drawn
-                    video={video}
-                    width={Math.min(own.width, STANDING_WIDTH)}
-                    filter={coloured}
-                    steps={steps.join()}
-                  />
-                )}
+                {drawn && coloured && <Drawn video={video} filter={coloured} steps={steps.join()} />}
               </>,
             )}
           </div>
@@ -180,18 +174,19 @@ export function EditedPicture({
 }
 
 /**
- * The video's picture drawn as each frame of it comes, `width` pixels across: the fill behind it, and the video itself
- * while it stands with other colours. `blur`: in its own pixels. `steps`: what the filter named does now, to draw it anew.
+ * The video's picture drawn as each frame of it comes: the fill behind it, and the video itself in other colours.
+ * `width`: its pixels across, as many as are shown where none are given. `blur`: in the video's own pixels. `steps`: what
+ * the filter named does now, to draw it anew.
  */
 function Drawn({
   video,
-  width,
+  width: fixed,
   blur = 0,
   filter,
   steps,
 }: {
   video: RefObject<HTMLVideoElement | null>;
-  width: number;
+  width?: number;
   blur?: number;
   filter: string;
   steps: string;
@@ -204,6 +199,8 @@ function Drawn({
     if (!from || !to || !ctx) return;
     const draw = () => {
       if (from.videoWidth === 0) return;
+      const width = fixed ?? Math.min(from.videoWidth, Math.round(to.clientWidth * window.devicePixelRatio));
+      if (to.width !== width) to.width = width;
       const height = Math.round((width * from.videoHeight) / from.videoWidth);
       if (to.height !== height) to.height = height;
       // One that is seen through is not drawn over what was there.
@@ -221,6 +218,6 @@ function Drawn({
       next = from.requestVideoFrameCallback(frame);
     });
     return () => from.cancelVideoFrameCallback(next);
-  }, [video, width, blur, filter, steps]);
-  return <canvas ref={canvas} width={width} aria-hidden="true" className="absolute inset-0 h-full w-full" />;
+  }, [video, fixed, blur, filter, steps]);
+  return <canvas ref={canvas} aria-hidden="true" className="absolute inset-0 h-full w-full" />;
 }
