@@ -123,6 +123,9 @@ test('the thing in the middle of a slide: its own tools', async () => {
   const said = await chosen().textContent();
   const [was, headingWas] = [await sizeOf(points), await sizeOf(heading)];
   // Shift+Tab goes back through the slide's things one by one, and would choose the heading: this key goes to the tools.
+  await expect(canvas(), 'and a screen reader says so').toHaveAccessibleName(
+    /Alt plus F10 goes to its tools/u,
+  );
   await press('Alt+F10');
   await expect(editor.getByTestId('quick-tools').locator(':focus')).toHaveCount(1);
   await expect(chosen(), 'what was chosen still is').toHaveText(said ?? '');
