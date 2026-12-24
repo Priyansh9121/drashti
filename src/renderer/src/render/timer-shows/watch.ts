@@ -102,7 +102,9 @@ function sceneOf(f: ShowFrame): Scene {
 
 /** Where a row of the time stands: a little above the middle, so that the cage is seen under it. */
 function rowOf(s: Scene, text: string, alone: boolean): Box {
-  const h = s.r * (alone ? (text.length > 1 ? 0.92 : 1.06) : 0.72);
+  // As large as the operator asks, within what leaves the cage and the hands in sight.
+  const asked = Math.min(alone ? 1 : 1.12, Math.max(0.6, s.f.numbers.h / s.f.h / 0.46));
+  const h = s.r * asked * (alone ? (text.length > 1 ? 0.92 : 1.06) : 0.72);
   const w = s.f.w * 0.8;
   return { x: s.x - w / 2, y: s.y - s.r * 0.07 - h / 2, w, h };
 }
