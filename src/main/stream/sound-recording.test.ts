@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fileStamp } from '../../shared/format';
-import { SPEECH_RATE, type Heard } from '../../shared/speech';
+import { SPEECH_RATE } from '../../shared/speech';
 import { SoundRecording } from './sound-recording';
 
 const START = Date.UTC(2026, 10, 4, 12, 0, 0);
@@ -11,20 +11,6 @@ const KEEP_FREE = 2 * 1024 ** 3;
 const TONE = Int16Array.from({ length: SPEECH_RATE / 10 }, (_, i) =>
   Math.round(12_000 * Math.sin((i * 2 * Math.PI * 440) / SPEECH_RATE)),
 );
-
-function phrase(text: string, startAt: number, endAt: number, final = true): Heard {
-  return {
-    id: 's1',
-    text,
-    startAt,
-    endAt,
-    final,
-    heardAt: endAt + 100,
-    language: 'en',
-    languageConfidence: null,
-    words: [{ text, startAt, endAt, confidence: null }],
-  };
-}
 
 describe('Record sound from generated input', () => {
   let dir: string;
@@ -57,13 +43,13 @@ describe('Record sound from generated input', () => {
     return { rec, notice };
   }
 
-  it('saves only the selected input while recording, as playable PCM, without a caption draft', async () => {
+  it('saves only the selected input while recording, as playable PCM, with nothing beside it', async () => {
     const { rec } = setup();
-    rec.chunk(TONE, START - 100, START - 200);
-    rec.chunk(TONE, START + 50, START - 50);
-    rec.chunk(TONE, START + 150, START + 50);
+    rec.chunk(TONE, START - 200);
+    rec.chunk(TONE, START - 50);
+    rec.chunk(TONE, START + 50);
     const stopping = rec.stop();
-    rec.chunk(TONE, START + 250, START + 150);
+    rec.chunk(TONE, START + 150);
     await stopping;
 
     const [file, ...extra] = await readdir(dir);
@@ -82,72 +68,29 @@ describe('Record sound from generated input', () => {
     expect(wave.readInt16LE(44 + 2)).toBe(TONE[TONE.length / 2 + 1]);
   });
 
-  it('writes settled phrases as a timed draft against recorded samples, including after a capture gap', async () => {
-    const { rec } = setup();
-    rec.chunk(TONE, START + 100, START);
-    rec.chunk(TONE, START + 900, START + 800);
-    rec.caption(phrase('Before', START - 90, START - 40));
-    rec.caption(phrase('Partial', START + 810, START + 830, false));
-    rec.caption(phrase('Test & <tone>', START + 810, START + 850));
-    rec.caption(phrase('Outside', START + 910, START + 930));
-    await rec.stop();
-
-    const files = await readdir(dir);
-    expect(files).toHaveLength(2);
-    const draft = files.find((f) => f.endsWith('.draft.vtt'));
-    expect(files).toContain(draft?.replace(/\.draft\.vtt$/u, '.wav'));
-    expect(await readFile(join(dir, draft ?? ''), 'utf8')).toBe(
-      'WEBVTT\n\nNOTE Draft from Live captions\n\n00:00:00.110 --> 00:00:00.150\nTest &amp; &lt;tone&gt;\n\n',
-    );
-  });
-
-  it('keeps the first word of a long phrase that settles late', async () => {
-    const { rec } = setup();
-    rec.chunk(TONE, START + 100, START);
-    rec.chunk(TONE, START + 12_000, START + 11_900);
-    rec.chunk(TONE, START + 19_800, START + 19_700);
-    const first = phrase('First', START + 20, START + 60);
-    const last = phrase('last', START + 11_930, START + 11_980);
-    rec.caption({
-      ...phrase('First last', first.startAt, last.endAt),
-      heardAt: START + 19_800,
-      words: [...first.words, ...last.words],
-    });
-    await rec.stop();
-
-    const draft = (await readdir(dir)).find((file) => file.endsWith('.draft.vtt'));
-    expect(await readFile(join(dir, draft ?? ''), 'utf8')).toContain(
-      '00:00:00.020 --> 00:00:00.180\nFirst last',
-    );
-  });
-
-  it('rolls over at the part limit, with a valid file and its own caption times for each part', async () => {
+  it('rolls over at the part limit, with a valid file for each part', async () => {
     const { rec } = setup({ partBytes: TONE.byteLength + 44 });
-    rec.chunk(TONE, START + 100, START);
-    rec.chunk(TONE, START + 200, START + 100);
-    rec.caption(phrase('First tone', START + 20, START + 40));
-    rec.caption(phrase('Second tone', START + 120, START + 140));
+    rec.chunk(TONE, START);
+    rec.chunk(TONE, START + 100);
     await rec.stop();
 
-    const files = await readdir(dir);
-    const waves = files.filter((file) => file.endsWith('.wav'));
+    const waves = await readdir(dir);
     expect(waves).toHaveLength(2);
+    expect(waves.every((file) => file.endsWith('.wav'))).toBe(true);
     for (const file of waves) {
       const wave = await readFile(join(dir, file));
       expect(wave.readUInt32LE(40)).toBe(TONE.byteLength);
-      const draft = await readFile(join(dir, file.replace(/\.wav$/u, '.draft.vtt')), 'utf8');
-      expect(draft).toContain('00:00:00.020 --> 00:00:00.040');
     }
   });
 
-  it('keeps an existing draft and creates a new recording on retry', async () => {
+  it('keeps a caption draft an earlier version wrote and creates a new recording on retry', async () => {
     const stem = `Drashti sound ${fileStamp(new Date(START))}`;
     await writeFile(join(dir, `${stem}.draft.vtt`), 'Existing draft\n', 'utf8');
     const { rec } = setup();
-    rec.chunk(TONE, START + 100, START);
+    rec.chunk(TONE, START);
     await rec.stop();
     rec.start(dir);
-    rec.chunk(TONE, START + 100, START);
+    rec.chunk(TONE, START);
     await rec.stop();
     expect(await readdir(dir)).toEqual(
       expect.arrayContaining([`${stem}.draft.vtt`, `${stem} (2).wav`, `${stem} (3).wav`]),
@@ -157,7 +100,7 @@ describe('Record sound from generated input', () => {
 
   it('refuses to write under the reserved disk space and tells the operator', async () => {
     const { rec, notice } = setup({ freeBytes: () => Promise.resolve(KEEP_FREE - 1) });
-    rec.chunk(TONE, START + 100, START);
+    rec.chunk(TONE, START);
     await rec.stop();
     expect(await readdir(dir)).toEqual([]);
     expect(rec.view(dir).state).toBe('off');
@@ -169,7 +112,7 @@ describe('Record sound from generated input', () => {
     let free = KEEP_FREE + 58 * 1024 ** 2;
     // Not even asked whether the drive is FAT32 (the stream service's test gives one that is: record-sound.test.ts).
     const { rec, notice } = setup({ freeBytes: () => Promise.resolve(free) });
-    rec.chunk(TONE, START + 100, START);
+    rec.chunk(TONE, START);
     await vi.waitFor(() => expect(rec.view(dir).state).toBe('recording'));
     expect(rec.view(dir).warning).toContain('minutes of recording');
     // A WAV part of 3.5 GB holds about 32 hours of 16 kHz mono: a FAT32 drive's 4 GB limit never matters to it.
@@ -237,7 +180,7 @@ describe('Record sound’s sound input (Session 58, X2: the alpha.16 review’s 
 
   /** 100 ms of sound ending now, as the stream's page sends it. */
   const heard = (rec: SoundRecording, samples = TONE) => {
-    rec.chunk(samples, clock + set, clock + set - 100);
+    rec.chunk(samples, clock + set - 100);
   };
 
   it('warns after 5 s with nothing from the sound input, and waits 30 s in all before it stops', async () => {
@@ -400,7 +343,7 @@ describe('Record sound’s sound input (Session 58, X2: the alpha.16 review’s 
       for (let i = 0; i < 45; i++) {
         clock += 100;
         const page = clock + (i < 30 ? 0 : by);
-        rec.chunk(TONE, page, page - 100);
+        rec.chunk(TONE, page - 100);
         if (i % 10 !== 9) continue;
         await vi.advanceTimersByTimeAsync(1000);
         await onDisk(i + 1);

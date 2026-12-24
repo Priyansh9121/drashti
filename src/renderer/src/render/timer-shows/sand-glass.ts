@@ -1,4 +1,5 @@
 import { chance, glow, METALS, type Metal, mix, picture, smooth, tone, unit } from './kit';
+import { inParts } from './store';
 
 /*
  * The hourglass of the sand timer (sand.ts), worked out once and kept as pictures: every part is turned on a lathe, each
@@ -116,17 +117,16 @@ function turned(
   top?: Paint,
 ): void {
   const { width, height } = ctx.canvas;
-  const img = ctx.createImageData(width, height);
   const [cx, cy] = [width / 2, height / 2];
-  const lowest = new Int16Array(width).fill(-1);
+  const start = () => ({ img: ctx.createImageData(width, height), lowest: new Int16Array(width).fill(-1) });
   const ink: Ink = [0, 0, 0, 0];
-  const set = (x: number, y: number) => {
+  const set = ({ data }: ImageData, x: number, y: number) => {
     const i = (y * width + x) * 4;
-    for (let c = 0; c < 3; c++) img.data[i + c] = ink[c] ?? 0;
-    img.data[i + 3] = ink[3] * 255;
+    for (let c = 0; c < 3; c++) data[i + c] = ink[c] ?? 0;
+    data[i + 3] = ink[3] * 255;
   };
   const steps = Math.ceil((high - low) * px * 1.6);
-  for (let n = 0; n <= steps; n++) {
+  const { img } = inParts(ctx.canvas.id, start, steps + 1, ({ img, lowest }, n) => {
     const y = mix(low, high, n / steps);
     const wide = r(y) * px;
     const lean = -(r(y + 0.001) - r(y - 0.001)) / 0.002;
@@ -148,16 +148,16 @@ function turned(
         // Softer at its side edge, where a picture has stairs.
         ink[3] *= unit((wide - Math.abs(x - cx)) * 0.6 + 0.1);
         const [a, b] = from < 0 ? [row, row] : row < from ? [row, from] : [from, row];
-        for (let line = a; line <= b; line++) set(x, line);
+        for (let line = a; line <= b; line++) set(img, x, line);
       }
       if (last && top)
         for (let line = Math.round(cy - y * px - TILT * wide * front); line < row; line++) {
           const deep = (line - (cy - y * px)) / (TILT * wide);
           top(ink, side, 0, deep, Math.hypot(side, deep), y);
-          set(x, line);
+          set(img, x, line);
         }
     }
-  }
+  });
   ctx.putImageData(img, 0, 0);
 }
 
@@ -376,8 +376,8 @@ export const sandTile = (): HTMLCanvasElement =>
 /** What two round bulbs gather of a light on the ground: rays bent by a lens, counted where they fall. */
 const caustic = (): HTMLCanvasElement =>
   picture('sand caustic', 280, 110, (ctx, w, h) => {
-    const sum = new Float32Array(w * h);
-    for (let i = 0; i < 5000; i++) {
+    const start = () => new Float32Array(w * h);
+    const sum = inParts('sand rays', start, 5000, (sum, i) => {
       const v = 2 * chance(i, 130) - 1;
       const bend = -v * (0.42 + 0.5 * v * v) * (i % 2 ? 0.62 : 1.1);
       for (let p = 0.012 * chance(i, 131); p < 1; p += 0.012) {
@@ -386,7 +386,7 @@ const caustic = (): HTMLCanvasElement =>
         const n = Math.floor(y) * w + Math.floor(x);
         if (x < w && y > 0 && y < h) sum[n] = (sum[n] ?? 0) + (1 - p) ** 1.5 * smooth(unit(p * 3));
       }
-    }
+    });
     const img = ctx.createImageData(w, h);
     sum.forEach((light, n) => {
       const strong = 1 - Math.exp(-((light * 0.045) ** 1.6));

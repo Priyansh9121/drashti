@@ -6,6 +6,8 @@ import { FollowPreview } from './AppearanceDialog';
 import { AppearancePreview } from './AppearancePreview';
 import { DepthPreview } from './DepthPreview';
 import type { Appearance } from '../../../shared/appearance/appearances';
+import { APPROVED_APPEARANCES_30 } from '../../../shared/appearance/approved-appearance30';
+import { OWN_SAMPLES } from '../../../shared/appearance/own-samples.fixture';
 import { plainZones } from '../../../shared/appearance/zones';
 import { deriveAppearance } from '../../../shared/appearance/derive';
 import { contrastRatio, over } from '../../../shared/contrast';
@@ -107,9 +109,9 @@ describe('the Appearance window: Follow the computer’s picture', () => {
   });
 
   it('keeps each Depth column an edge in forced colours, where the system drops its fill and its shadow', () => {
-    // Follow's two pictures and every built-in choice's card (AppearanceDialog draws each in Depth): in a Windows
+    // Follow's two pictures and every choice's card (AppearanceDialog draws each in Depth): in a Windows
     // contrast theme a column's panel colour becomes the Canvas and its shadow none, so an edge is all that draws it.
-    const cards = BUILT_IN.map((appearance) =>
+    const cards = [...BUILT_IN, ...OWN_SAMPLES, ...APPROVED_APPEARANCES_30].map((appearance) =>
       tags(renderToStaticMarkup(createElement(AppearancePreview, { appearance, depth: true }))),
     );
     for (const [n, picture] of [...pictures(), ...cards].entries())
@@ -194,6 +196,7 @@ const PURE_WHITE: Appearance = {
 };
 const PALETTE_PREVIEWS: readonly Appearance[] = [
   ...BUILT_IN,
+  ...OWN_SAMPLES,
   deriveAppearance({
     id: 'own-placeholder-dark',
     name: 'Placeholder own dark',
@@ -211,13 +214,6 @@ const PALETTE_PREVIEWS: readonly Appearance[] = [
   PURE_WHITE,
 ];
 
-const COMBO_CORNER: Readonly<Record<string, string>> = {
-  parijat: 'rounded-[7px]',
-  'raat-rani': 'rounded-[7px]',
-  diya: 'rounded-none',
-  jyot: 'rounded-none',
-};
-
 describe('prepared Depth previews: existing depth field can activate every palette only with matching CSS', () => {
   it.each(PALETTE_PREVIEWS)(
     '$name ($id): retains native ground, zones, header, primary and measured LIVE frame/ring',
@@ -233,8 +229,7 @@ describe('prepared Depth previews: existing depth field can activate every palet
         expect(styleOf(part(picture, zone))['background']).toBe(
           zone === 'middle' ? a.zones[zone].panel : a.zones[zone]['panel-2'],
         );
-        // alpha.28 UI P6 (AP1): the four combos whose one detail is their corners draw them (looks-combos.css).
-        expect(classes(part(picture, zone))).toContain(COMBO_CORNER[a.id] ?? 'rounded-[4px]');
+        expect(classes(part(picture, zone))).toContain('rounded-[4px]');
         expect(styleOf(part(picture, zone))['box-shadow'], `${a.name}: ${zone} native edge`).toBe(
           a.base === 'light' ? `inset 0 0 0 1px ${a.zones[zone].line}` : 'inset 0 1px 0 #ffffff17',
         );
@@ -263,7 +258,7 @@ describe('prepared Depth previews: existing depth field can activate every palet
     },
   );
 
-  it.each([BLACK, BUILT_IN.find((a) => a.id === 'dhaja') ?? BLACK, PURE_WHITE])(
+  it.each([BLACK, OWN_SAMPLES[0] ?? BLACK, PURE_WHITE])(
     '$name: prepared Follow rendering uses the same palette structure',
     (appearance) => {
       const props = { appearance };

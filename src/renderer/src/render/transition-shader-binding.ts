@@ -6,7 +6,6 @@ import { createPhotoTunnelBackend30 } from './photo-tunnel30';
 import { createGoldDustBackend30 } from './gold-dust30';
 import { createWhirlwindBackend31 } from './whirlwind31';
 import type { Size } from '../../../shared/scaling';
-import { inSight31 } from '../ui/in-sight31';
 import type {
   Phase2TransitionKind,
   TransitionTextureEffect,
@@ -17,6 +16,7 @@ import {
   type OutputEffectOptions,
   type OutputEffectSession,
 } from './output-effect-session';
+import { watchNativeParts } from './native-parts-watch';
 import { loadThreeBackends, threeBackendsNow } from './three-effects';
 import type { nativePartTexture as NativePartTextureCapture } from './native-part-texture';
 const nativePartTexture: typeof NativePartTextureCapture = async (...args) =>
@@ -49,14 +49,6 @@ export interface TransitionShaderBinding {
   dispose(): void;
 }
 const bindings = new WeakMap<HTMLDivElement, TransitionShaderBinding>();
-const withoutPaint = (value: string) =>
-  value
-    .split(';')
-    .map((part) => part.trim())
-    .filter(
-      (part) => part && !/^(?:opacity|transform|transform-origin|clip-path|mask|z-index)\s*:/u.test(part),
-    )
-    .join(';');
 
 /**
  * A native pair becomes two textures. The existing output clock is the only source of motion time. With no `factory`,
@@ -70,22 +62,13 @@ export function bindTransitionShader(
 ): TransitionShaderBinding | null {
   const nativeMoment = isBigMoment30(options.shader);
   const doc = options.host.ownerDocument;
-  if (
-    options.scope === 'operator' ||
-    !options.active ||
-    !options.visible ||
-    !options.gpu ||
-    (options.scope === 'preview' && options.reducedPreview)
-  )
-    return null;
+  if (options.scope === 'operator' || !options.active || !options.visible || !options.gpu) return null;
   bindings.get(options.host)?.dispose();
   let disposed = false,
     failed = false,
-    superseded = false,
     dirty = true,
     spent = false,
     asked = false;
-  let intersecting = options.scope !== 'preview' || typeof IntersectionObserver === 'undefined';
   let controller: AbortController | null = null;
   let generation = 0;
   let pending = false;
@@ -144,7 +127,7 @@ export function bindTransitionShader(
     images = null;
   };
   const failure = (reason: 'capture' | 'gpu' = 'gpu') => {
-    if (disposed || failed || superseded) return;
+    if (disposed || failed) return;
     failed = true;
     stopCapture();
     release();
@@ -157,7 +140,7 @@ export function bindTransitionShader(
     if (nativeMoment && images) return;
     dirty = true;
   };
-  const visible = () => !doc.hidden && options.visible && intersecting;
+  const visible = () => !doc.hidden && options.visible;
   const visibility = () => {
     if (!visible()) {
       stopCapture();
@@ -197,7 +180,7 @@ export function bindTransitionShader(
         : Promise.resolve(undefined),
     ]).then(
       ([outgoing, incoming, shape, incomingBackground, outgoingBackground]) => {
-        if (disposed || signal.aborted || requested !== generation || failed || superseded) return;
+        if (disposed || signal.aborted || requested !== generation || failed) return;
         pending = false;
         images = {
           outgoing,
@@ -217,46 +200,12 @@ export function bindTransitionShader(
       },
     );
   };
-  const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(invalidate);
-  resize?.observe(options.host);
-  const mutations =
-    typeof MutationObserver === 'undefined'
-      ? null
-      : new MutationObserver((records) => {
-          if (
-            records.some(
-              (record) =>
-                record.type !== 'attributes' ||
-                record.attributeName !== 'style' ||
-                withoutPaint(record.oldValue ?? '') !==
-                  withoutPaint((record.target as Element).getAttribute('style') ?? ''),
-            )
-          )
-            invalidate();
-        });
-  for (const root of roots())
-    mutations?.observe(root, {
-      childList: true,
-      characterData: true,
-      subtree: true,
-      attributes: true,
-      attributeOldValue: true,
-      attributeFilter: ['style', 'class', 'data-fit'],
-    });
-  const intersection =
-    options.scope === 'preview' && typeof IntersectionObserver !== 'undefined'
-      ? new IntersectionObserver((said) => {
-          intersecting = inSight31(said);
-          visibility();
-        })
-      : null;
-  intersection?.observe(options.host);
+  const unwatch = watchNativeParts(options.host, roots(), invalidate);
   doc.addEventListener('visibilitychange', visibility);
-  doc.fonts.addEventListener('loadingdone', invalidate);
   const binding: TransitionShaderBinding = {
     paint(progress, wordProgress, size) {
       last = { progress, wordProgress, size };
-      if (disposed || superseded || !visible()) return 'inactive';
+      if (disposed || !visible()) return 'inactive';
       if (failed) return 'fallback';
       if ((nativeMoment ? progress : wordProgress) >= 1) {
         if (pending || progress >= 1) stopCapture();
@@ -305,14 +254,6 @@ export function bindTransitionShader(
           ...options,
           visible: true,
           onFailure: failure,
-          onStop(reason) {
-            if (reason === 'superseded') {
-              superseded = true;
-              stopCapture();
-              restore();
-              options.onStop?.(reason);
-            }
-          },
         },
         make,
       );
@@ -374,11 +315,8 @@ export function bindTransitionShader(
       disposed = true;
       stopCapture();
       release();
-      resize?.disconnect();
-      mutations?.disconnect();
-      intersection?.disconnect();
+      unwatch();
       doc.removeEventListener('visibilitychange', visibility);
-      doc.fonts.removeEventListener('loadingdone', invalidate);
       options.canvas.removeEventListener('contextrestored', restored);
       if (bindings.get(options.host) === binding) bindings.delete(options.host);
     },

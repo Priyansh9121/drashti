@@ -25,7 +25,6 @@ import {
   LT_MAXC_MATERIAL_29,
   LT_MAXC_SEGMENTS_MAX_29,
   clamp01,
-  lerp,
   ltCalmFade29,
   ltDepthK29,
   ltFromPanel29,
@@ -38,6 +37,7 @@ import {
   type LtPoint29,
 } from './maxc-shared';
 import { ltOutFromLoop29 } from './out-from-loop';
+import { lerp } from '../lerp';
 
 export const BEAM_GL_ID_29 = 'beam-gl';
 export const BEAM_GL_SHA256_29 = '09c6591c3551edb4128f6744ed0f929f2c22db535e7ff6bc3b9ed5777b6279cb';

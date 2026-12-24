@@ -28,6 +28,7 @@ import {
   underLabel,
   unit,
 } from './kit';
+import { inParts } from './store';
 
 /*
  * Golden sparks: the numbers are gold dust. Thousands of grains lie in each digit's own shape and shimmer; when it
@@ -183,13 +184,16 @@ const galaxyOf = (metal: Metal): HTMLCanvasElement[] =>
   kept(galaxies, metal[1], 3, () => {
     const dots = dotsOf(metal);
     return [0, 1].map((stars) => {
-      const [c, ctx] = sheet(GALAXY, GALAXY);
-      if (!ctx) return c;
-      const dot = dotter(ctx, dots);
-      ctx.translate(GALAXY / 2, GALAXY / 2);
-      ctx.globalCompositeOperation = 'lighter';
+      const start = () => {
+        const [c, ctx] = sheet(GALAXY, GALAXY);
+        ctx?.translate(GALAXY / 2, GALAXY / 2);
+        if (ctx) ctx.globalCompositeOperation = 'lighter';
+        return { c, ctx };
+      };
       const n = stars === 1 ? 1500 : 6000;
-      for (let i = 0; i < n; i++) {
+      const { c } = inParts(`galaxy ${metal[1]} ${String(stars)}`, start, n, ({ ctx }, i) => {
+        if (!ctx) return null;
+        const dot = dotter(ctx, dots);
         const r = mix(0.12, 1, chance(i, 10 + stars) ** 0.8);
         const off = (chance(i, 12 + stars) + chance(i, 14) + chance(i, 16) - 1.5) * mix(0.9, 0.5, r);
         const a = (i % 3) * (TURN / 3) + 3.1 * Math.log(r) + off;
@@ -209,7 +213,8 @@ const galaxyOf = (metal: Metal): HTMLCanvasElement[] =>
             dot(r > 0.55 && c2 < 0.5 ? 4 : 3, x, y, mix(50, 120, c2));
           }
         }
-      }
+        return i % 250 === 0 ? ctx : null;
+      });
       return c;
     });
   });

@@ -1,4 +1,5 @@
 import type { TimerShow } from '../../../../shared/timer-look';
+import { drawsWithoutChip } from '../chipless';
 
 /*
  * What the animated timers' drawings leave on a page (alpha.31): the stores of pictures they make once and keep, and
@@ -16,6 +17,62 @@ export function drawnBy(show: TimerShow, draw: () => void): void {
   } finally {
     drawing = before;
   }
+}
+
+/**
+ * A drawing nobody sees yet (ShowsAhead.tsx) is made a while at a time: once its time is over it stops at the picture it
+ * has just made, and drawn again it goes on from there. A long picture stops between its parts, which wait here.
+ */
+const LATER = Symbol('later');
+let until = Infinity;
+const waiting = new Map<string, { on: unknown; next: number }>();
+// eslint-disable-next-line no-restricted-properties -- how long the drawing takes: a length of time, not the time
+const pageNow = (): number => performance.now();
+/** Whether only the pictures of a drawing are wanted: with a graphics chip it is to have drawn the frame itself too. */
+export const forPictures = (): boolean => until < Infinity && drawsWithoutChip();
+/** What a picture is drawn with: the browser is told of one that will be read each time a drawing may stop. */
+export const inkOf = (picture: HTMLCanvasElement): CanvasRenderingContext2D | null =>
+  picture.getContext('2d', forPictures() ? { willReadFrequently: true } : undefined);
+/**
+ * Here a drawing may stop, for what it has made is kept. Without a chip what was drawn `on` a canvas is only written
+ * down until it is read: done now, it is in this turn's time.
+ */
+export function mayStop(on?: CanvasRenderingContext2D | null): void {
+  if (on && forPictures()) on.getImageData(0, 0, 1, 1);
+  // eslint-disable-next-line @typescript-eslint/only-throw-error -- no error: drawnWithin's caller knows it by isLater
+  if (until < Infinity && pageNow() >= until) throw LATER;
+}
+/** Whether a drawing stopped only because its time was over. */
+export const isLater = (error: unknown): boolean => error === LATER;
+/** Draws for about `ms`, or as long as one part takes; whether nothing was left to make. */
+export function drawnWithin(ms: number, draw: () => boolean): boolean {
+  until = pageNow() + ms;
+  try {
+    const whole = draw();
+    if (whole) waiting.clear();
+    return whole;
+  } finally {
+    until = Infinity;
+  }
+}
+/**
+ * What `start` begins and `part` does, one of so many after another; it may tell the canvas it has drawn on. `name` says
+ * all it is made from.
+ */
+export function inParts<T>(
+  name: string,
+  start: () => T,
+  many = 0,
+  part: (on: T, i: number) => CanvasRenderingContext2D | null | undefined = () => undefined,
+): T {
+  let go = waiting.get(name) as { on: T; next: number } | undefined;
+  if (!go) {
+    go = { on: start(), next: 0 };
+    if (until < Infinity) waiting.set(name, go);
+    mayStop();
+  }
+  while (go.next < many) mayStop(part(go.on, go.next++) ?? null);
+  return go.on;
 }
 
 /** Every store there is, and what is to be done as something goes from it. */
@@ -46,6 +103,7 @@ export const pixelsIn = (made: unknown, deep = 3): number => {
 /** Lets go of what no show that `stays` has had, up to `most` canvas pixels of it; whether there may be more. */
 export function letGoDrawings(stays: (show: TimerShow) => boolean, most: number): boolean {
   let pixels = 0;
+  waiting.clear();
   for (const [store, gone] of stores)
     for (const [key, made] of store) {
       const by = typeof made === 'object' && made !== null ? users.get(made) : undefined;

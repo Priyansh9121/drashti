@@ -3,10 +3,11 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { APPROVED_APPEARANCES_30 } from '../../shared/appearance/approved-appearance30';
 import { ARRANGEMENT_IDS } from '../../shared/appearance/arrangements';
 import { arrangementChoiceCommand } from '../../shared/appearance/combination-selection';
 import { APPEARANCE_FILE, readAppearance, writeAppearance } from './appearance-file';
-import { AppearanceService, type ComputerTheme } from './appearance-service';
+import { type ComputerTheme, createConsoleAppearanceService } from './appearance-service';
 import legacy from './legacy-appearance-ids.v1.json';
 
 const folder = () => mkdtempSync(join(tmpdir(), 'ui29-arrangement-'));
@@ -28,6 +29,9 @@ class Computer extends EventEmitter implements ComputerTheme {
     super();
   }
 }
+/** What Follow the computer shows, dark and light: the first approved colour of each. */
+const plain = (dark: boolean): string =>
+  APPROVED_APPEARANCES_30.find((a) => a.base === (dark ? 'dark' : 'light'))?.id ?? '';
 
 describe('existing appearance file arrangement and migration state', () => {
   it('starts at console with a versioned system colour choice and unchanged defaults', () => {
@@ -144,16 +148,15 @@ describe('the existing choose-string Main path', () => {
     for (const dark of [false, true])
       for (const choice of legacy.ids) {
         store(dir, { ...old(choice, 'rekha'), own: [], seconds: {} });
-        const service = new AppearanceService({ userData: dir, say: () => undefined });
-        const computer = new Computer(dark);
-        service.start(computer);
-        expect(service.choice).toBe(choice === 'black' || choice === 'white' ? choice : 'follow');
-        expect(service.shown().id).toBe(
-          choice === 'black' || choice === 'white' ? choice : dark ? 'black' : 'white',
-        );
+        const service = createConsoleAppearanceService({ userData: dir, say: () => undefined });
+        service.start(new Computer(dark));
+        // Black's and White's nearest of the approved ones; every other follows the computer.
+        const now = choice === 'black' ? 's55' : choice === 'white' ? 's59' : 'follow';
+        expect(service.choice).toBe(now);
+        expect(service.shown().id).toBe(now === 'follow' ? plain(dark) : now);
         expect(service.view()).toMatchObject({
           arrangement: 'console',
-          layout: 'rekha',
+          layout: 'saral',
           motion: 'off',
           moving: false,
         });
@@ -165,59 +168,61 @@ describe('the existing choose-string Main path', () => {
       ...old('unknown'),
       colourState: {
         version: 1,
-        selections: { console: { mode: 'chosen', id: 'unknown' }, night: { mode: 'chosen', id: 'white' } },
+        selections: { console: { mode: 'system' }, night: { mode: 'chosen', id: 'white' } },
       },
     });
-    const service = new AppearanceService({ userData: dir, say: () => undefined });
+    const service = createConsoleAppearanceService({ userData: dir, say: () => undefined });
     const computer = new Computer(false);
     service.start(computer);
     expect(service.choice).toBe('follow');
     expect(computer.themeSource).toBe('system');
+    expect(service.shown().id).toBe(plain(false));
     computer.shouldUseDarkColors = true;
     computer.emit('updated');
-    expect(service.shown().id).toBe('black');
-    expect(service.choose(arrangementChoiceCommand('night'))).toBe(true);
-    expect(service.choice).toBe('white');
-  });
-  it('remembers explicit Black/White by arrangement through switches and restart, and uses system mode otherwise', () => {
-    const dir = folder();
-    const service = new AppearanceService({ userData: dir, say: () => undefined });
-    service.start(new Computer(false));
-    expect(service.choose('black')).toBe(true);
-    expect(service.choose(arrangementChoiceCommand('night'))).toBe(true);
+    expect(service.shown().id).toBe(plain(true));
+    // What another arrangement remembered is never taken up: there is none to go to.
+    expect(service.choose(arrangementChoiceCommand('night'))).toBe(false);
     expect(service.choice).toBe('follow');
-    expect(service.shown().id).toBe('white');
-    expect(service.choose('white')).toBe(true);
-    expect(service.choose(arrangementChoiceCommand('console'))).toBe(true);
-    expect(service.choice).toBe('black');
-    const again = new AppearanceService({ userData: dir, say: () => undefined });
-    again.start(new Computer(true));
-    expect(again.choice).toBe('black');
-    expect(again.choose(arrangementChoiceCommand('night'))).toBe(true);
-    expect(again.choice).toBe('white');
-    expect(again.setLayout('ek')).toBe(true);
-    expect(again.choose(arrangementChoiceCommand('mirror'))).toBe(true);
-    expect(again.choice).toBe('follow');
-    expect(again.now().layout).toBe('ek');
   });
-  it('persists only valid arrangement commands and exposes changes through existing snapshots', () => {
+  it('remembers an explicit choice through a restart, whatever arrangement is asked for between, and uses system mode otherwise', () => {
     const dir = folder();
-    const service = new AppearanceService({ userData: dir, say: () => undefined });
+    const service = createConsoleAppearanceService({ userData: dir, say: () => undefined });
     service.start(new Computer(false));
-    for (const id of ARRANGEMENT_IDS) {
-      expect(service.choose(arrangementChoiceCommand(id))).toBe(true);
-      expect(service.view().arrangement).toBe(id);
-      expect(service.now().arrangement).toBe(id);
-      expect(readAppearance(dir, () => undefined).arrangement).toBe(id);
-      expect(new AppearanceService({ userData: dir, say: () => undefined }).view().arrangement).toBe(id);
+    expect(service.choice).toBe('follow');
+    expect(service.choose(plain(true))).toBe(true);
+    for (const id of ARRANGEMENT_IDS)
+      expect(service.choose(arrangementChoiceCommand(id)), id).toBe(id === 'console');
+    expect(service.choice).toBe(plain(true));
+    const again = createConsoleAppearanceService({ userData: dir, say: () => undefined });
+    again.start(new Computer(false));
+    expect(again.choice).toBe(plain(true));
+    expect(again.setLayout('ek')).toBe(false);
+    expect(again.now()).toMatchObject({ layout: 'saral', arrangement: 'console' });
+    expect(again.choose('follow')).toBe(true);
+    expect(
+      createConsoleAppearanceService({ userData: dir, say: () => undefined }).choice,
+      'follow, kept as well',
+    ).toBe('follow');
+  });
+  it('takes the Console’s command alone, and writes nothing for it or for any other', () => {
+    for (const kept of ARRANGEMENT_IDS) {
+      const dir = folder();
+      store(dir, { ...old('follow', 'rekha'), arrangement: kept });
+      const before = readFileSync(join(dir, APPEARANCE_FILE), 'utf8');
+      const service = createConsoleAppearanceService({ userData: dir, say: () => undefined });
+      service.start(new Computer(false));
+      for (const id of ARRANGEMENT_IDS)
+        expect(service.choose(arrangementChoiceCommand(id)), id).toBe(id === 'console');
+      for (const command of [
+        'arrangement:saral',
+        'arrangement:../console',
+        'arrangement:night-studio',
+        'arrangement:console ',
+      ])
+        expect(service.choose(command)).toBe(false);
+      expect(service.view().arrangement).toBe('console');
+      expect(service.now().arrangement).toBe('console');
+      expect(readFileSync(join(dir, APPEARANCE_FILE), 'utf8')).toBe(before);
     }
-    for (const command of [
-      'arrangement:saral',
-      'arrangement:../console',
-      'arrangement:night-studio',
-      'arrangement:console ',
-    ])
-      expect(service.choose(command)).toBe(false);
-    expect(service.view().arrangement).toBe('paired-bays');
   });
 });

@@ -5,6 +5,7 @@ import { BLACK, BUILT_IN, WHITE } from './appearances';
 import { madeAppearance } from './derive';
 import { FLAME_APART, FLAME_GROUNDS, FLAME_SHADES, flameProblems, nextFlame } from './flame';
 import { hexToOklch } from './oklch';
+import { OWN_SAMPLES } from './own-samples.fixture';
 import { BHAGWA_HUES, inHues, SIGNAL_CHROMA, SIGNAL_MIN } from './signals';
 import { appearanceVars } from './vars';
 
@@ -31,7 +32,7 @@ describe('Next’s flame (alpha.28, Signature 3)', () => {
     expect(nextFlame(WHITE)).toBe('#f9901f');
   });
 
-  it.each(BUILT_IN.map((a) => [a.name, a] as const))(
+  it.each([...BUILT_IN, ...OWN_SAMPLES].map((a) => [a.name, a] as const))(
     '%s: inside Next a bhagwa at 3:1 on its fills and 10 from LIVE, its frame, ON AIR and a warning; or under it in its own next',
     (_name, a: Appearance) => {
       const flame = nextFlame(a);

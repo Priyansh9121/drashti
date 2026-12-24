@@ -5,7 +5,8 @@ import {
   PHASE2_WORDS_READABLE_MS,
   type TransitionTextureEffect,
 } from '../../../shared/phase2-transition-registry';
-import { cubicBezier, EASE, lerp } from './easing';
+import { cubicBezier, EASE } from './easing';
+import { lerp } from '../../../shared/lerp';
 import type { PartFrame, TransitionPartsFrame } from './transition-parts';
 import { isTransitionRework } from '../../../shared/transition-reworks-29';
 import { transitionReworkFrame } from './transition-reworks';

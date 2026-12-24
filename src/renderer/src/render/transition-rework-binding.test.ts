@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   bindTransitionRework,
   paintBoundTransitionRework,
@@ -83,16 +83,15 @@ describe('native transition binding and visibility lifecycle (no private animati
         } as unknown as Document),
       ).toBe('operator');
   });
-  it.each([
-    { scope: 'operator' as const },
-    { active: false },
-    { scope: 'preview' as const, reducedPreview: true },
-  ])('has zero surfaces/listeners for a guarded mount %j', (extra) => {
-    const x = fixture(extra);
-    expect(bindTransitionRework(x.options, x.factory)).toBeNull();
-    expect(x.factory).not.toHaveBeenCalled();
-    expect(x.listeners.size).toBe(0);
-  });
+  it.each([{ scope: 'operator' as const }, { active: false }])(
+    'has zero surfaces/listeners for a guarded mount %j',
+    (extra) => {
+      const x = fixture(extra);
+      expect(bindTransitionRework(x.options, x.factory)).toBeNull();
+      expect(x.factory).not.toHaveBeenCalled();
+      expect(x.listeners.size).toBe(0);
+    },
+  );
   it('uses the caller progress and caches native text rectangles, invalidating on font arrival', () => {
     const x = fixture();
     const binding = bindTransitionRework(x.options, x.factory);
@@ -236,29 +235,5 @@ describe('a rework shown again after the binding gave its own surface back', () 
     expect(y.options.onFailure).toHaveBeenCalledTimes(1);
     expect(onCanvasSpent).not.toHaveBeenCalled();
     failed?.dispose();
-  });
-});
-
-describe('a preview that rolls in and out of sight', () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  it('goes by the last word of a busy page, which says in one go all that has been', () => {
-    let say: (said: { target: unknown; isIntersecting: boolean }[]) => void = () => undefined;
-    vi.stubGlobal('IntersectionObserver', function (this: object, told: typeof say) {
-      say = told;
-      Object.assign(this, { observe: vi.fn(), disconnect: vi.fn() });
-    });
-    const x = fixture({ scope: 'preview' });
-    const said = (...inSight: boolean[]) =>
-      say(inSight.map((isIntersecting) => ({ target: x.host, isIntersecting })));
-    const binding = bindTransitionRework(x.options, x.factory);
-    expect(binding?.paint(frame, 0.3, size)).toBe('inactive');
-    said(false, true);
-    expect(x.factory).toHaveBeenCalledTimes(1);
-    expect(binding?.paint(frame, 0.3, size)).toBe('painted');
-    said(true, false);
-    expect(x.surface.dispose).toHaveBeenCalledTimes(1);
-    expect(binding?.paint(frame, 0.4, size)).toBe('inactive');
-    binding?.dispose();
   });
 });

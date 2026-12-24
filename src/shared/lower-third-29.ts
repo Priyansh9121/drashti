@@ -1,5 +1,6 @@
 import type { AnimationUnit } from './lower-third-animations';
 import type { LowerThirdTier } from './lower-third-choreographies';
+import { lerp } from './lerp';
 
 /** Owner-approved48 poses, ported from the frozen p2-fx source746cc935. No page or runtime dependency. */
 export const LOWER_THIRD_29_IDS = [
@@ -142,7 +143,6 @@ function lt(
 }
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const seg = (p: number, a: number, b: number) => clamp((p - a) / (b - a));
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const bez = (x1: number, y1: number, x2: number, y2: number) => {
   const cx = 3 * x1,
     bx = 3 * (x2 - x1) - cx,

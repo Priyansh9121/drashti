@@ -19,6 +19,7 @@ import {
   type LtNodePaint29,
   type LtRect29,
 } from './contract';
+import { lerp } from '../lerp';
 
 /** Bold lengths (the JSON's out / takeover durations and loop period). */
 export const LCA_OUT_MS = 420;
@@ -76,7 +77,6 @@ export const keys = (pairs: readonly (readonly [number, number])[]): readonly Lt
   pairs.map(([atMs, value]) => ({ atMs, value }));
 const fin = (n: number, fallback = 0) => (Number.isFinite(n) ? n : fallback);
 export const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
-export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** Band-pixel geometry of one measured band, derived only from LtBox29. */
 export interface LcaGeo {

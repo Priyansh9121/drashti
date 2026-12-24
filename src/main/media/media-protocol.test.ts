@@ -25,11 +25,11 @@ import {
   openingPhotoUrl,
   openingSoundUrl,
 } from '../../shared/opening';
+import { isInside, isInsideOrSame } from './contained';
 import type { MediaFileRow, MediaProtocolDeps } from './media-protocol';
 import {
   contentTypeOf,
   handleMediaRequest,
-  isInside,
   mediaRequestOf,
   openingSoundBytes,
   parseRange,
@@ -443,6 +443,11 @@ describe('media URLs and ranges', () => {
     const dir = join(root, 'Media');
     expect(isInside(dir, join(dir, 'ab', 'x.png'))).toBe(true);
     expect(isInside(dir, dir)).toBe(false);
+    // A folder chosen for backups or for dropped files is asked with the folder itself, and by its first part whole.
+    expect(isInsideOrSame(dir, dir)).toBe(true);
+    expect(isInsideOrSame(dir, join(dir, '..kept', 'x'))).toBe(true);
+    expect(isInsideOrSame(dir, join(dir, '..', 'kept'))).toBe(false);
+    expect(isInsideOrSame(dir, `${dir}-2`)).toBe(false);
     expect(isInside(dir, `${dir}-other`)).toBe(false);
     expect(isInside(dir, join(dir, '..', 'outside'))).toBe(false);
     expect(isInside(dir, join(root, 'outside', 'secret.txt'))).toBe(false);

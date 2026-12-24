@@ -1,5 +1,6 @@
 import type { FileHandle } from 'node:fs/promises';
 import type { Wholeness } from './whole-file';
+import { readAt } from './read-bytes';
 
 /*
  * The kinds whose own bytes tell they are whole only on a longer read (Q60-46 (2), the owner's answer A of 20 Nov 2026,
@@ -12,12 +13,6 @@ import type { Wholeness } from './whole-file';
 const MAX_PARTS = 100_000;
 /** A file read whole to find its end (a run-length Targa): larger ones are not told. */
 const MAX_READ = 64 * 1024 * 1024;
-
-export async function readAt(fh: FileHandle, position: number, length: number): Promise<Buffer> {
-  const buf = Buffer.alloc(Math.max(0, length));
-  const { bytesRead } = await fh.read(buf, 0, buf.length, Math.max(0, position));
-  return buf.subarray(0, bytesRead);
-}
 
 /**
  * Where a file's own data ends, before the tags a program may add after it (an ID3v1 tag's 128 bytes, an APEv2 tag):

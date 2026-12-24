@@ -17,12 +17,12 @@ import {
   lcaFromAt,
   lcaLineMorph,
   lcaPoseAt,
-  lerp,
   registerLca,
   LCA_GROUND_IN_KEYS,
   type LcaGeo,
   type LcaItem,
 } from './lca-common';
+import { lerp } from '../lerp';
 
 export const HAIRLINE_CENTRE_SHA256 = 'cace46a15acdf9c906472f7db9412164fce386619dc4c770487c0898793c7d4e';
 export const HAIRLINE_CENTRE_OUT = keys([
