@@ -30,9 +30,16 @@ export function readPages(file: string, options: { readonly?: boolean } = {}): P
   let db: Database.Database | undefined;
   try {
     db = new Database(file, { fileMustExist: true, ...options });
-    const wrong = (db.pragma('quick_check(100)') as { quick_check: string }[])
-      .flatMap((row) => row.quick_check.split('\n'))
-      .filter((line) => !HARMLESS.test(line));
+    const look = (check: string) =>
+      (db?.pragma(check) as Record<string, string>[])
+        .flatMap((row) => Object.values(row).join('\n').split('\n'))
+        .filter((line) => !HARMLESS.test(line));
+    const wrong = look('quick_check(100)');
+    // It passes over an index of some rows only (the song list's): its table is looked at row by row (alpha.31).
+    const some = "SELECT DISTINCT tbl_name FROM sqlite_master WHERE type = 'index' AND sql LIKE '%) WHERE %'";
+    if (wrong.length === 0)
+      for (const table of db.prepare(some).pluck().all())
+        wrong.push(...look(`integrity_check("${String(table)}")`));
     if (wrong.length === 0) return 'whole';
     return wrong.every((line) => INDEXES.test(line)) ? 'indexes' : 'damaged';
   } catch (error) {
