@@ -16,6 +16,7 @@ import {
 import { engineNow, onClockJump } from './clock';
 import { ReadingPlane } from './ReadingPlane';
 import { wakeAt } from './wake-at';
+import { whenStill } from './when-still';
 import './lt30-keyframes.css';
 
 const escapeText = (s: string) =>
@@ -122,6 +123,38 @@ function CssBox({
     </div>
   );
 }
+function piecesOf(lib: ReturnType<typeof buildAuthored30>, id: string, phase: LowerThirdPhase30): Piece30[] {
+  for (const [list, draw] of [
+    [lib.more, lib.draw],
+    [lib.fresh, lib.draw3],
+    [lib.odd, lib.draw3],
+  ] as const) {
+    const found = list.find((entry) => entry[0] === id);
+    if (found) return draw(true, found[3], { ph: phase, cur: 0, t: 0 });
+  }
+  for (const tier of ['std', 'pro', 'max']) {
+    const found = (phase === 'rest' ? lib.off : lib.on)[tier]?.find((entry) => entry[0] === id);
+    if (found) return found[3];
+  }
+  return [];
+}
+/** Makes one of them for nobody to see. */
+export function readyAuthored30(): 'none' {
+  const names = nameRecord(['Placeholder name', 'Placeholder role']);
+  const s = { acc: 'own', met: 'own', nameSlots: 1, tileWidths: [], now: timeOfDay(), fitWidths: {} };
+  for (const piece of growAuthoredPlates30(piecesOf(buildAuthored30(s, [names, names]), 'MX-01', 'in'), 1))
+    for (const face of piece.faces) {
+      recolour30(face.f, DEFAULT_LOWER_THIRD_LOOK);
+      for (const markup of [face.t, face.t2, ...face.words.map((word) => word.t)])
+        if (markup) markupTree(markup, DEFAULT_LOWER_THIRD_LOOK);
+    }
+  return 'none';
+}
+/**
+ * The first drawing of any of them held a page 17 ms, a slow computer's four times as long, most of it to read the code
+ * above: so it is read before one is wanted, while the show stands still.
+ */
+export const authoredAhead30 = (): (() => void) => whenStill({ turn: readyAuthored30 });
 export function AuthoredLowerThird30({
   id,
   lines,
@@ -200,19 +233,7 @@ export function AuthoredLowerThird30({
           nameRecord(lines, includeThird),
         ],
       );
-      for (const [list, draw] of [
-        [lib.more, lib.draw],
-        [lib.fresh, lib.draw3],
-        [lib.odd, lib.draw3],
-      ] as const) {
-        const found = list.find((entry) => entry[0] === id);
-        if (found) return draw(true, found[3], { ph: geometryPhase, cur: 0, t: 0 });
-      }
-      for (const tier of ['std', 'pro', 'max']) {
-        const found = (geometryPhase === 'rest' ? lib.off : lib.on)[tier]?.find((entry) => entry[0] === id);
-        if (found) return found[3];
-      }
-      return [];
+      return piecesOf(lib, id, geometryPhase);
     };
     const result = generate(false);
     const third = escapeText(lines[2] ?? '');

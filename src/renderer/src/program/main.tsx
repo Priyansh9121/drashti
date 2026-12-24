@@ -16,7 +16,7 @@ import { preloadStudioFontsOnceDrawn } from '../render/studio-fonts';
 import { preloadTemplateDesignsOnceDrawn29 } from '../render/template-designs-29';
 import { onceDrawnAndIdle } from '../render/once-drawn-idle';
 import { loadThreeBackends } from '../render/three-effects';
-import { readyFilms } from '../render/films-load';
+import { readyAuthored, readyFilms } from '../render/films-load';
 import { PlacedInParent } from '../render/Placed';
 import { SceneBoundary } from '../render/SceneBoundary';
 import { WarmUp } from '../render/LazyWarmUp';
@@ -191,6 +191,11 @@ function Program() {
     if (!ready || !drawsPicture || chipless) return;
     return onceDrawnAndIdle(readyFilms);
   }, [ready, drawsPicture, chipless]);
+  // The older ones need no chip, and a slow computer's page the longest to read their code.
+  useEffect(() => {
+    if (!ready || !drawsPicture) return;
+    return onceDrawnAndIdle(readyAuthored);
+  }, [ready, drawsPicture]);
   // Tests only: the clock held at one moment, as the outputs' are, so the stream's picture can be compared
   // with the hall's part-way through a transition (Session 27).
   useEffect(() => window.drashti.output.onTestClock(holdClock), []);

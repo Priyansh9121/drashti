@@ -1,5 +1,6 @@
 import type * as FilmLowerThird from './films/FilmLowerThird';
 import { laterPiece } from './later-piece';
+import { loadLowerThirdDrawing } from './lower-third-drawing-load';
 
 type FilmPiece = typeof FilmLowerThird;
 
@@ -18,6 +19,15 @@ export const readyFilms = (): void => {
   void loadFilms()
     .then((piece) => {
       piece.drawFilmsAhead();
+    })
+    .catch(() => undefined);
+};
+
+/** Has the older ones' code read before one is wanted (authored-lower-third-30.tsx). */
+export const readyAuthored = (): void => {
+  void loadLowerThirdDrawing()
+    .then((piece) => {
+      piece.authoredAhead30();
     })
     .catch(() => undefined);
 };
