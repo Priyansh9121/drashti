@@ -190,7 +190,8 @@ function keepingOver(next: AudioLayer, was: AudioLayer | null): AudioLayer {
  */
 function withItsOver(music: AudioLayer, was: AudioLayer | null): AudioLayer {
   const { over: now, ...alone } = music;
-  const over = operatorSound(was)?.over;
+  // Alone then, the music started since: it is that sound itself.
+  const over = operatorSound(was)?.over ?? (was?.cue || was?.across ? was : undefined);
   if (now?.mediaId === over?.mediaId && now?.startedAt === over?.startedAt) return music;
   return over ? { ...alone, over } : alone;
 }
@@ -718,6 +719,7 @@ export class ShowEngine {
     this.lookAtClock();
     this.at = this.clock();
     try {
+      this.trackOver();
       return change();
     } finally {
       this.at = null;
@@ -793,10 +795,19 @@ export class ShowEngine {
     return this.pageTime.of(this.state, this.clockSet);
   }
 
-  /** The slide the show is at, also once it is cleared or deleted: kept with its place for a start after a crash. */
-  slideAt(): string | undefined {
-    const was = this.state.live.presentationId === null ? null : this.seen.get(this.state.live)?.slide;
-    return was?.in[was.at]?.id;
+  /**
+   * For a start after a crash, what the place alone does not say: the slide the show is at, also once it is cleared or
+   * deleted; or, a sound's row live over the slide up and that slide deleted, the place it left.
+   */
+  slideAt(): { slideId?: string; goneAt?: number } {
+    const { live, layers } = this.state;
+    const was = this.seen.get(live)?.slide;
+    const id = was?.in[was.at]?.id;
+    if (!was || id === undefined) return {};
+    if (live.presentationId !== null) return { slideId: id };
+    const under = layers.slide?.slide.id === id ? this.source.order(layers.slide.presentationId, null) : null;
+    const now = under && placeNow(was, under.slides);
+    return now && 'goneAt' in now ? now : {};
   }
 
   /** How far the computer's clock has been set in all, looked at now: the one count of it, said with every message. */
@@ -2465,6 +2476,9 @@ export class ShowEngine {
     const playing = this.state.layers.audio;
     if (playing?.music && layers.audio !== playing)
       layers = { ...layers, audio: withItsOver(playing, layers.audio) };
+    // At its next track by now already here: Back after Back knows the layers it left by these very ones.
+    const caught = this.caughtUp(layers.audio);
+    if (caught !== layers.audio) layers = { ...layers, audio: caught };
     layers = this.withJumps(layers);
     // The slide's videos' points (Session 52), and the box's (Session 53): ones saved since they went off are not lost.
     const slide = layers.slide && this.slideClips(layers.slide);
@@ -4492,11 +4506,7 @@ export class ShowEngine {
     if (item && item.itemId !== prev.live.playlist?.itemId && cause !== null && !BACKWARDS.has(cause))
       next = this.timerCueActions(item, next).reduce(reduce, next);
     // An audio playlist's track that has ended by now (put back, recovered, or just ended) moves on.
-    const audio = this.meanwhile(
-      'the music’s next track',
-      () => this.caughtUp(next.layers.audio),
-      next.layers.audio,
-    );
+    const audio = this.caughtUp(next.layers.audio);
     if (audio !== next.layers.audio)
       next = reduce(next, audio ? { type: 'audio/set', audio } : { type: 'layer/clear', layer: 'audio' });
     // What the time bar shows of the slide's and the box's videos (Session 54).
@@ -4675,18 +4685,24 @@ export class ShowEngine {
    */
   private caughtUp(audio: AudioLayer | null): AudioLayer | null {
     if (!audio?.music || audio.pausedAtMs !== undefined) return audio;
-    const now = this.now();
-    let a = audio as MusicLayer;
-    for (let i = 0; i < 1000; i++) {
-      const ends = this.endsAt(a);
-      if (ends === null || ends > now) break;
-      const step = this.musicStep(a, 1, ends);
-      if (step.type !== 'audio/set') return null;
-      // The playlist's end under a slide's or a deck's own sound: that is up alone now, and has no next track.
-      if (!step.audio.music) return step.audio;
-      a = step.audio as MusicLayer;
-    }
-    return a;
+    return this.meanwhile(
+      'the music’s next track',
+      () => {
+        const now = this.now();
+        let a = audio as MusicLayer;
+        for (let i = 0; i < 1000; i++) {
+          const ends = this.endsAt(a);
+          if (ends === null || ends > now) break;
+          const step = this.musicStep(a, 1, ends);
+          if (step.type !== 'audio/set') return null;
+          // The playlist's end under a slide's or a deck's own sound: that is up alone now, and has no next track.
+          if (!step.audio.music) return step.audio;
+          a = step.audio as MusicLayer;
+        }
+        return a;
+      },
+      audio,
+    );
   }
 
   /**
@@ -4705,6 +4721,20 @@ export class ShowEngine {
         this.bookkeeping = false;
       }
     });
+  }
+
+  /** A track over by now ends first, by itself: it is no part of the change that comes in the same moment (alpha.31). */
+  private trackOver(): void {
+    if (this.bookkeeping) return;
+    this.meanwhile(
+      'the music’s next track',
+      () => {
+        const a = this.musicNow();
+        const key = this.musicKey(a);
+        if (a && key !== null && (this.endsAt(a) ?? Infinity) <= this.now()) this.musicEnded(key);
+      },
+      undefined,
+    );
   }
 
   /**

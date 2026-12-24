@@ -3,6 +3,7 @@ import { BLACK, MOTION_KINDS, WHITE } from './appearances';
 import { isSlow, movingNow, SLOW_CORES, type MovingFacts } from './moving';
 import { APPROVED_APPEARANCES_30 } from './approved-appearance30';
 import { APPROVED_COLOURS_30 } from './approved-look30';
+import { GLASS_COUNT } from './colour-count.fixture';
 
 /*
  * Live appearances (Session 60, the owner's Q60-36 (3), his motion safety rule "Yes, A" and Q60-45): a live look's
@@ -69,7 +70,10 @@ describe('the owner’s shiny colours move (23 Dec 2026: "rich movable colours")
     expect(kinds('Master')).toEqual(Array(17).fill(['sweep']));
     expect(kinds('Shiny')).toEqual(Array(17).fill(['sweep']));
     expect(kinds('Simple')).toEqual([[], []]);
-    expect(APPROVED_APPEARANCES_30).toHaveLength(6 + 13 + 17 + 17 + 2);
+    // And of glass every one is still (the owner, 25 Dec 2026).
+    for (const { id, t } of APPROVED_COLOURS_30)
+      if ('mat' in t) expect(APPROVED_APPEARANCES_30.find((a) => a.id === id)?.moving, id).toBeUndefined();
+    expect(APPROVED_APPEARANCES_30).toHaveLength(GLASS_COUNT + 6 + 13 + 17 + 17 + 2);
   });
 
   it('says in words what moves in each, as the Appearance window tells it', () => {
