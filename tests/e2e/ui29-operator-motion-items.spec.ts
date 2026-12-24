@@ -699,10 +699,20 @@ function paintAlone(evidence: NativeEvidence): void {
   }
 }
 
+/** With Moving off: the light over the top bar passes by itself every 26 s, and would be counted as a case's own. */
+async function launchStill(env?: Record<string, string>): ReturnType<typeof launchMotionApp> {
+  const started = await launchMotionApp(env);
+  expect(
+    await started.win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMoving(false)),
+  ).toEqual({ ok: true });
+  await expect(started.win.locator('html')).toHaveAttribute('data-moving', 'off');
+  return started;
+}
+
 for (const c of CASES)
   test(`${c.item}: ${c.title} (Bold, Calm, saved Reduced, system Reduced)`, async () => {
     test.setTimeout(c.timeout ?? 150_000);
-    const { app, win } = await launchMotionApp(c.env);
+    const { app, win } = await launchStill(c.env);
     const report: Record<string, unknown>[] = [];
     try {
       const ctx: Ctx = { app, win, page: win, key: OPERATOR_OWNER, state: {} };
@@ -988,7 +998,7 @@ const watchPill = (editor: Locator) =>
 
 test('M1-09: the words editor’s own refusal opens out of the pill round its icon, its words and the buttons where they end from its first frame; by key and in Reduced it is simply there (Bold, Calm, saved Reduced, system Reduced)', async () => {
   test.setTimeout(150_000);
-  const { app, win } = await launchMotionApp();
+  const { app, win } = await launchStill();
   const report: Record<string, unknown>[] = [];
   try {
     await openLibrary(win);
@@ -1622,7 +1632,7 @@ function startsNothing(r: CloseRun): void {
 
 test('M1-09: a phone’s chat leaves by the pointer as a wordless ghost at its card; Off and reduced motion keep chat and tooltips still (supersedes transient-motion :356)', async () => {
   test.setTimeout(180_000);
-  const { app, win } = await launchMotionApp(NETWORK_ENV);
+  const { app, win } = await launchStill(NETWORK_ENV);
   try {
     await expect(win.locator('html')).toHaveAttribute('data-opened', '');
     const { port } = await networkOn(win);
@@ -1740,7 +1750,7 @@ test('M1-09: a phone’s chat leaves by the pointer as a wordless ghost at its c
 
 test('M1-08: a dialog’s pointer close leaves a wordless ghost drawn as its panel was, its edge on the panel’s edge, that goes within a frame of Off; Escape makes none', async () => {
   test.setTimeout(180_000);
-  const { app, win } = await launchMotionApp(SLOW);
+  const { app, win } = await launchStill(SLOW);
   try {
     await openLibrary(win);
     const newWords = win.getByTestId('library-tools').getByRole('button', { name: 'New…' });
@@ -1865,7 +1875,7 @@ test('M1-08: a dialog’s pointer close leaves a wordless ghost drawn as its pan
 for (const mode of ['pro', 'simple'] as const)
   test(`a show control pressed on its icon is a show press, as one pressed on its words is (Next’s chevron, ${mode})`, async () => {
     test.setTimeout(90_000);
-    const { app, win } = await launchMotionApp();
+    const { app, win } = await launchStill();
     try {
       await win.evaluate((mode) => (globalThis as PageGlobals).drashti.app.setMode(mode), mode);
       if (mode === 'simple') await expect(win.getByTestId('simple-mode')).toBeVisible();
@@ -2009,7 +2019,7 @@ test('M1-07: a runner that draws one frame in 1.6 s from the press is waited for
   const m107 = CASES.find((c) => c.item === 'M1-07');
   const bold = MOTION_RUNS[0];
   if (!m107 || !bold) throw new Error('no M1-07 case or Bold run');
-  const { app, win } = await launchMotionApp(m107.env);
+  const { app, win } = await launchStill(m107.env);
   try {
     const ctx: Ctx = { app, win, page: win, key: OPERATOR_OWNER, state: {} };
     await m107.setup?.(ctx);
@@ -2061,7 +2071,7 @@ test('M1-07: a runner that draws one frame in 1.6 s from the press is waited for
  */
 test('M1-08: a close whose runner draws no frame through its ghost is played again, and the replay is judged', async () => {
   test.setTimeout(120_000);
-  const { app, win } = await launchMotionApp(SLOW);
+  const { app, win } = await launchStill(SLOW);
   try {
     await openLibrary(win);
     // The words editor's own close, as M1-08's case above: Console's menus leave no ghost of the owner's (alpha.31).
