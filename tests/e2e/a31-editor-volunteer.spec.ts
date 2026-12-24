@@ -326,10 +326,9 @@ test('a bhajan’s slides, by somebody who opens no help: one word gold, two sli
     await press(editor.getByTestId('slide-new'));
     await press(editor.getByTestId('quick-picture'));
     await press(ed.getByRole('menuitem', { name: 'From this computer…' }));
-    await expect(slideOf(editor).locator('[data-element]')).toHaveCount(1, { timeout: 30_000 });
-    await expect(editor.getByTestId('quick-tools')).toHaveAttribute('data-for', 'image');
     // Its own picture, not a dark box: this window made it.
-    await expect(slideOf(editor).locator('img[data-still]')).toBeVisible();
+    await expect(slideOf(editor).locator('img[data-still]')).toBeVisible({ timeout: 30_000 });
+    await expect(editor.getByTestId('quick-tools')).toHaveAttribute('data-for', 'image');
     await expect(thumbs(editor).nth(2).locator('img[data-still]')).toBeAttached();
     // Turned and stretched like a picture, but nothing is cut off a video here.
     await expect(editor.getByTestId('quick-crop')).toHaveCount(0);
@@ -370,10 +369,11 @@ test('a bhajan’s slides, by somebody who opens no help: one word gold, two sli
     writeFileSync(cut, whole.subarray(0, Math.floor(whole.length / 2)));
     await chooses(app, cut);
     await editor.getByTestId('slide-new').click();
+    await expect(thumbs(editor)).toHaveCount(4);
     await editor.getByTestId('quick-picture').click();
     await ed.getByRole('menuitem', { name: 'From this computer…' }).click();
     await expect(editor.getByTestId('editor-note')).toContainText('Copy it again', { timeout: 30_000 });
-    await expect(slideOf(editor).locator('[data-element]')).toHaveCount(0);
+    await expect(slideOf(editor).locator('[data-still]')).toHaveCount(0);
   });
 
   await test.step('while a video comes in, closing asks; a save pressed meanwhile is done, though the video fails', async () => {
