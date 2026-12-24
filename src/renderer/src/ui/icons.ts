@@ -47,6 +47,8 @@ export { ArrowUpRight } from 'lucide-react';
 export { ArrowUpDown, UserPlus, Users } from 'lucide-react';
 // Shastra texts, the arti, the calendar and the idle rotation (Session 12).
 export { BookOpen, CalendarDays, GalleryHorizontalEnd } from 'lucide-react';
+// Asked for access, the answer on its way by email (alpha.31).
+export { Mail } from 'lucide-react';
 // Leaving the first start's practice show (Session 26g).
 export { LogOut } from 'lucide-react';
 // Scheduled backups, updates, music and markers (Session 14).
