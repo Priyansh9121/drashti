@@ -9,6 +9,10 @@ import { cssPaint30 } from './css-paint30';
  * draws each panel in one glass over the ground the light is on, as clear as its own list says (`pa`), and never one
  * glass on another, which would hide the light and change the words' contrast; the middle is glass only over the five
  * strong lights, else a thin veil of the ground's own colour (VEIL31). A colour with no light has solid panels.
+ *
+ * A colour of glass (the owner's recordings, 25 Dec 2026; styles/glass-material.css) has still silk on that ground: its
+ * bar, its columns and the show bar are panes over it, the list's of the ground's own colour, and the middle is the silk
+ * itself, with a thin veil over it while something is open.
  */
 
 /** The parts read: each column, and the show bar. */
@@ -81,10 +85,17 @@ export const keyFace = (win: Page) =>
 /**
  * A colour's top bar as the page says it: plain (the two simple ones), one picture of brushed metal
  * (`bar-gold-….webp`), with the colour's own band of light over it where it has one, exactly; or a still colour's own
- * three shades, exactly.
+ * three shades, exactly. One of glass is a pane whose shades are seen through, or solid ones, or its own small picture.
  */
 export function barDrawn(id: string): RegExp {
-  const { hdi } = activePaint(id);
+  const paint = activePaint(id);
+  const { hdi } = paint;
+  if ('mat' in paint) {
+    if (hdi.startsWith('var(--silk-'))
+      return /^url\("(?:[^"]*\/amber-bar-[^"]+\.webp|data:image\/webp;base64,[^"]+)"\)$/u;
+    const drawn = hdi.replace(/#\w{6}|rgba\([^)]*\)/gu, cssPaint30).replace(/,(?! )/gu, ', ');
+    return new RegExp(`^${drawn.replace(/[().]/gu, '\\$&')}$`, 'u');
+  }
   if (hdi === 'none') return /^none$/u;
   const metal = /--metal31-([a-z]+)/u.exec(hdi)?.[1];
   if (metal !== undefined) {
@@ -101,6 +112,12 @@ export function barDrawn(id: string): RegExp {
   return new RegExp(`^linear-gradient\\(${top ?? ''} 0%, ${middle ?? ''} 46%, ${foot ?? ''} 100%\\)$`, 'u');
 }
 
+/** What lies under a top bar's picture: the bar's own colour, or nothing in a colour of glass, whose bar is a pane. */
+export const barGround = (id: string) => {
+  const paint = activePaint(id);
+  return 'mat' in paint ? 'rgba(0, 0, 0, 0)' : cssPaint30(paint.hd);
+};
+
 /** Every panel's paints, as paintsBehind reads them. */
 export async function panelsDrawn(win: Page): Promise<Record<keyof typeof PANELS, string[]>> {
   const [left, middle, right, bar] = await Promise.all(
@@ -114,12 +131,23 @@ export async function panelsOf(win: Page, id: string) {
   const paint = activePaint(id);
   const looks = (await win.locator('html').getAttribute('data-look-motion'))?.split(' ') ?? [];
   const light = looks.includes('light');
-  expect(light, `${id}: the light and the glass go together`).toBe(paint.pa !== '100%');
+  const glass = 'mat' in paint;
+  expect(light, `${id}: the light and the smoked glass go together`).toBe(!glass && paint.pa !== '100%');
   const ground = cssPaint30(paint.bg);
-  const panel = light
-    ? [await filledAs(win, `color-mix(in srgb, ${paint.s1} ${paint.pa}, transparent)`), ground]
-    : [cssPaint30(paint.s1)];
+  const pane = async (colour: string, share: string) => [
+    await filledAs(win, `color-mix(in srgb, ${colour} ${share}, transparent)`),
+    ground,
+  ];
+  const panel = light || glass ? await pane(paint.s1, paint.pa) : [cssPaint30(paint.s1)];
+  if (glass) {
+    const open = await win
+      .locator('[data-testid="column-middle"] > main > [data-today-under]:not(.hidden)')
+      .count();
+    const middle = open > 0 ? await pane(paint.bg, `max(0%, ${String(VEIL31)}% - ${paint.hp})`) : [ground];
+    const left = await pane(paint.bg, paint.pa);
+    return { light, glass, panel, zones: { left, middle, right: panel, bar: panel } };
+  }
   const veil = await filledAs(win, `color-mix(in srgb, ${paint.bg} ${String(VEIL31)}%, transparent)`);
   const middle = !light ? [ground] : looks.includes('blaze') ? panel : [veil, ground];
-  return { light, panel, zones: { left: panel, middle, right: panel, bar: panel } };
+  return { light, glass, panel, zones: { left: panel, middle, right: panel, bar: panel } };
 }

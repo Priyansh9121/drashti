@@ -60,6 +60,26 @@ describe('drawAppearance', () => {
     expect(root.dataset['windowLook']).toBe('flat');
   });
 
+  it('says what the colour is made of: glass where it names it, and metal again after it', () => {
+    const root = aRoot();
+    drawAppearance(root, { ...now(true), vars: { '--console-mat': 'glass' } });
+    expect(root.dataset['material']).toBe('glass');
+    drawAppearance(root, { ...now(true), vars: { '--console-mat': 'initial' } });
+    expect(root.dataset['material']).toBe('metal');
+    drawAppearance(root, now(true));
+    expect(root.dataset['material']).toBe('metal');
+  });
+
+  it('says whether the keys are of the window’s own tone, by the words on them', () => {
+    const root = aRoot();
+    drawAppearance(root, { ...now(true), vars: { '--console-tx': '#111111', '--console-kt': '#fefefe' } });
+    expect(root.dataset['keyTone']).toBe('own');
+    drawAppearance(root, { ...now(true), vars: { '--console-tx': '#111111', '--console-kt': '#111111' } });
+    expect(root.dataset['keyTone']).toBe('window');
+    drawAppearance(root, now(true));
+    expect(root.dataset['keyTone']).toBe('window');
+  });
+
   it('says the Layout (alpha.28 UI pass): data-layout, which every Layout rule keys on, changed in place', () => {
     const root = aRoot();
     drawAppearance(root, now(true));

@@ -3,6 +3,7 @@ import { arrangementGrid } from '../../src/renderer/src/operator/arrangement-gri
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { settled } from './a11y';
+import { DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
 import {
   chooseMenuItem,
   closeLibrary,
@@ -91,7 +92,7 @@ async function look(app: ElectronApplication, win: Page, id: string, source: 'li
   if (source) await app.evaluate(({ nativeTheme }, value) => (nativeTheme.themeSource = value), source);
   await expect(win.locator('html')).toHaveAttribute(
     'data-appearance',
-    source === 'light' ? 's79' : source === 'dark' ? 's76' : id,
+    source === 'light' ? DEFAULT_LIGHT.id : source === 'dark' ? DEFAULT_DARK.id : id,
   );
 }
 
