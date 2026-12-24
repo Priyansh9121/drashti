@@ -118,7 +118,7 @@
     }
   }
 }
-/* In its place, as every icon under the light (ui/follow-light.css); pressed, icon and name give; the words roll. */
+/* In its place, as every icon under the light (ui/follow-light.css); pressed, icon and name go down as on a key; the words roll. */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   html[data-console-motion30='on']
     body:not([data-by-key])
@@ -127,13 +127,15 @@
     & > :is([data-tool-icon], .placed-tool-name) {
       transition:
         scale var(--a30-hover) var(--a30-out),
-        translate var(--a30-hover) var(--a30-out);
+        translate var(--a30-hover) var(--a30-out),
+        transform var(--a30-hover) var(--a30-out);
     }
     &[data-followed31] > [data-tool-icon] {
       scale: 1.14;
     }
     &:active > :is([data-tool-icon], .placed-tool-name) {
-      scale: var(--a30-press-scale);
+      scale: 1;
+      transform: translateY(3px) scale(0.97);
       transition-duration: var(--a30-press);
     }
     & .placed-tool-word {
