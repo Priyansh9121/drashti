@@ -99,7 +99,10 @@ export async function fillLibrary(win: Page): Promise<Filled> {
           allowsOverrun: true,
         }),
       );
-      await step('countdown to the start', () => d.timers.startCountdown('23:59'));
+      // Until six in the morning 23:59 is the night's before, and refused.
+      await step('countdown to the start', () =>
+        d.timers.startCountdown(new Date().getHours() < 6 ? '12:00' : '23:59'),
+      );
       await step('message', () =>
         d.messages.create({
           name: 'Shoes',

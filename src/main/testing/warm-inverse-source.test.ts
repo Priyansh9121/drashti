@@ -82,7 +82,11 @@ it('only strengthens the two existing Mac warm-membership lists, preserving ever
     'const firstKindsHeld = cold ? null : await withoutFirstKinds(app);',
     'await firstKindsHeld?.(win);',
   ]);
-  const source = whole.replace(held, '');
+  // And the compact window is the window's own size (`true`), not a viewport laid over it: that one says one pixel to a
+  // pixel and is drawn at two, so whenever it came before the warm-up, the soft kinds were made at another softness.
+  const real = 'await sizeOperatorWindow(app, win, scene.size, true);';
+  expect(whole.split(real)).toHaveLength(2);
+  const source = whole.replace(held, '').replace(real, 'await sizeOperatorWindow(app, win, scene.size);');
   const added =
     "'RP((BGRA8+D24_S8 x4->1).rgba) + CoverBoundsRenderStep[InverseCover] + SolidColor SrcOver ',";
   const lines = source.split('\n');

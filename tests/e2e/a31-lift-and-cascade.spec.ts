@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
+import { settled } from './a11y';
 import { chooseMenuItem, closeLibrary, importAndGetIds, openLibrary, type PageGlobals } from './helpers';
 import { inLibrarySheet, libraryAside } from './mouse-drag';
 import { launchMotionApp } from './ui29-operator-motion-native';
@@ -314,7 +315,8 @@ test('a light runs along the edge of the card pointed at, and is gone with the m
     await chooseMenuItem(app, 'appearance-window');
     const choice = win.getByTestId('appearance-dialog').getByTestId('appearance-choice').first();
     // At rest first: the panel comes in from the right, and its cards with it.
-    await choice.scrollIntoViewIfNeeded();
+    await expect(choice).toBeVisible();
+    await settled(win);
     const box = await boxOf(choice);
     await win.mouse.move(box.x + 12, box.y + 12, { steps: 2 });
     const light = choice.locator('[data-card-edge31] > i');

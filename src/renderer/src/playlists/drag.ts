@@ -83,12 +83,14 @@ export function startDrag(e: DragEvent, kind: DragKind, ids: readonly string[]):
   const carried = carries31();
   const stopFeedback = beginDragFeedback(source, carried ? e : undefined);
   useDragging.setState({ on: true });
-  // From the library: its sheet stands aside once the drag has started (see `aside`).
+  // From the library: its sheet stands aside once the drag has started (see `aside`). A carried row's first move is told
+  // as `dragenter`, and on a busy computer it is the only one before the button is let go of.
+  const first = carried ? 'dragenter' : 'dragover';
   const aside = () => {
-    window.removeEventListener('dragover', aside, true);
+    window.removeEventListener(first, aside, true);
     if (useDragging.getState().on) useDragging.setState({ aside: true });
   };
-  if (!within) window.addEventListener('dragover', aside, true);
+  if (!within) window.addEventListener(first, aside, true);
   // Over when it ends (after the drop has been placed: a reset at the drop itself would bring the
   // buttons back, and move the rows, before the list reads where it landed), or, should the row it
   // came from be gone, at the next mouse move.
@@ -96,7 +98,7 @@ export function startDrag(e: DragEvent, kind: DragKind, ids: readonly string[]):
     stopFeedback();
     useDragging.setState({ on: false, aside: false });
     slideRow = null;
-    window.removeEventListener('dragover', aside, true);
+    window.removeEventListener(first, aside, true);
     for (const type of ends) window.removeEventListener(type, over, true);
   };
   const ends = carried ? (['dragend'] as const) : (['dragend', 'mousemove'] as const);

@@ -279,14 +279,15 @@ test('in Simple Mode each chosen tool is its own section under Audio, folded to 
   await setMode(win, 'simple');
   await expect(toggleOf('timers')).toBeVisible();
   const ran = await countdown();
-  // It ran: up on the screens, or (in the day's last minute only) its own words that the time has come.
+  // It ran: up on the screens, or its own words that the time has come: in the day's last minute, and until six in the
+  // morning, when 23:59 is the night's before (shared/timers.ts timeAt).
   expect(ran).not.toEqual({ ok: false, message: SIMPLE_MODE_REFUSAL });
   if (ran.ok) {
     await expect.poll(async () => (await engineState(win)).layers.timer?.timerId ?? null).toBe(ran.id);
     await win.evaluate(() =>
       (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'hideAudienceTimer' }),
     );
-  } else expect(ran.message).toContain('already come today');
+  } else expect(ran.message).toBe('That time has already come: write one still to come.');
   await setMode(win, 'pro');
   expect(await set(win, 'timers', false)).toEqual({ ok: true, chosen: ['messages'] });
   await setMode(win, 'simple');
