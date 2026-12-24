@@ -12,7 +12,6 @@ import { Notice } from '../ui/Notice';
 import { SectionTitle } from '../ui/Panel';
 import { Progress } from '../ui/Progress';
 import { Loading } from '../ui/States';
-import { Waiting } from '../ui/Waiting';
 import { ControllerView } from './ControllerView';
 
 /*
@@ -417,7 +416,6 @@ function Media({ view }: { view: NodeView }) {
       {m.wanted > 0 && <Progress value={fraction} label="Media copied" />}
       {m.copying && (
         <p className="text-xs text-muted">
-          <Waiting kind="files" size={14} className="mr-1.5" done={fraction} />
           Copying a file: {formatBytes(m.copying.done)} of {formatBytes(m.copying.bytes)}.
         </p>
       )}

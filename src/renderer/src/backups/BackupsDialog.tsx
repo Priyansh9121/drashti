@@ -12,11 +12,11 @@ import { Field, NumberInput, TextInput } from '../ui/Field';
 import { AlertTriangle, FolderOpen } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { Progress } from '../ui/Progress';
+import { TimeLeft } from '../ui/TimeLeft';
+import { Waiting } from '../ui/Waiting';
 import { Checkbox, Toggle } from '../ui/Toggle';
 import { closeBackups, connectBackups, useBackups } from './backups-store';
 import { MoreAbout } from '../ui/MoreAbout';
-import { TimeLeft } from '../ui/TimeLeft';
-import { Waiting } from '../ui/Waiting';
 
 /*
  * File > Scheduled Backups… (Session 14): where they go, on which days and
