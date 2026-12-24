@@ -19,8 +19,9 @@ import './top-cards.css';
  *
  * It stands over the middle and nowhere else, so never over LIVE, Up next, Back, Next, Oops or Black-out: the keys stand
  * to the right of the middle in a small window, and there a line of light along the bar's lower edge goes from the card
- * to its key. A press on the card only puts it away; nothing under it is pressed. By keyboard each key has its few words
- * as it always had (Tooltip.tsx), and the card never comes. While something is live it comes later and only fades.
+ * to its key. It lets every press through to what lies under it, goes as the pointer leaves the keys, and never comes
+ * while something is dragged. By keyboard each key has its few words as it always had (Tooltip.tsx), and the card never
+ * comes. While something is live it comes later and only fades.
  */
 const body = chunk31(() => import('./TopCard'));
 const TopCard = body.part((m) => m.TopCard);
@@ -31,7 +32,7 @@ const noCode = () => undefined;
 const WIDEST = 304;
 /** Free of the bar, and of the middle's edges. */
 const FREE = 8;
-const REST = { quiet: 350, live: 600 } as const;
+const REST = { quiet: 400, live: 600 } as const;
 const FADE = { duration: 120, easing: CONSOLE_OUT30 } as const;
 const MOVE = { duration: CONSOLE_MOTION30.handoff, easing: CONSOLE_OUT30 } as const;
 
@@ -46,6 +47,7 @@ const CARDS: PointedRules = {
   rows: '[data-card]',
   rest: () => (showAsked31() ? REST.live : REST.quiet),
   byKey: false,
+  stay: false,
   leaves: (card, next) => {
     stood = card && next ? partsOf(card).map((part) => part?.getBoundingClientRect()) : null;
   },

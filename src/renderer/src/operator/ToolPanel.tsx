@@ -51,6 +51,8 @@ const TOOL = "[data-arrangement-slot='tool']";
 const LEVELS = "[data-testid='time-bar-row'], [data-testid='sound-levels']";
 const MIDDLE = "[data-arrangement-slot='middle']";
 const KEY = '.all-tools-key';
+/** On a tool's place in the column that the panel lies over, also in part: it is not seen there (tool-panel.css). */
+const UNDER = 'data-under-panel';
 const boxOf = (part: string) => document.querySelector(part)?.getBoundingClientRect();
 const px = (n: number) => `${String(n)}px`;
 
@@ -63,7 +65,7 @@ function needsOf(panel: HTMLElement): Needs {
   };
   return { roomy: tall('roomy'), close: tall('close') };
 }
-/** Lays the panel where it may stand now, and says where its column was, if it grew from there. */
+/** Lays the panel where it may stand now, and says what of its column it lies over, if it grows from there. */
 function lay(panel: HTMLElement, needs: Needs): Box31 | null {
   const column = boxOf("[data-tool-placement='rail'] [role='toolbar']");
   const middle = boxOf(MIDDLE);
@@ -76,17 +78,38 @@ function lay(panel: HTMLElement, needs: Needs): Box31 | null {
   );
   panel.dataset['room'] = place.room;
   Object.assign(panel.style, { left: px(place.left), top: px(place.top), height: px(place.height) });
-  return place.joined
-    ? { left: column.left, top: place.top, width: column.width, height: place.height }
-    : null;
+  panel.toggleAttribute('data-joined', place.joined);
+  document.querySelectorAll("[data-tool-placement='rail'] .placed-tool-trigger").forEach((tool) => {
+    tool.toggleAttribute(UNDER, place.joined && tool.getBoundingClientRect().bottom > place.top);
+  });
+  // The column ends where its last tool does, or lower than the panel will.
+  const height = Math.max(1, Math.min(column.bottom - place.top, place.height));
+  return place.joined ? { left: column.left, top: place.top, width: column.width, height } : null;
+}
+/** The column has its places back. */
+function uncover(): void {
+  document.querySelectorAll(`[${UNDER}]`).forEach((tool) => {
+    tool.removeAttribute(UNDER);
+  });
 }
 
 const FADE = { duration: 120, easing: CONSOLE_OUT30 } as const;
+const GROW = { duration: CONSOLE_MOTION30.handoff, easing: CONSOLE_OUT30 } as const;
 /** A row begins as the pane has come to where it stands. */
 const ROW_AFTER = 45;
 const ROW = { duration: 140, easing: CONSOLE_OUT30, fill: 'backwards' } as const;
 
-/** The column's pane grows to the panel's, and the rows come out of a blur, each just behind the one above it. */
+/** From where a sign stood to where it stands, as large as it was. */
+function fromPlace(was: DOMRect, now: DOMRect): string {
+  const x = was.left + was.width / 2 - now.left - now.width / 2;
+  const y = was.top + was.height / 2 - now.top - now.height / 2;
+  return `translate(${px(x)}, ${px(y)}) scale(${String(was.width / now.width)})`;
+}
+
+/**
+ * The column's pane grows to the panel's. The signs it lies over go from their places to their rows, in sight all the
+ * way, and their names come beside them; every other row comes out of a blur, each just behind the one above it.
+ */
 function openOut(panel: HTMLElement, column: Box31 | null): void {
   if (!answering31()) return;
   if (!flourish31()) {
@@ -97,20 +120,25 @@ function openOut(panel: HTMLElement, column: Box31 | null): void {
     ? { transform: from31(column, panel.getBoundingClientRect()), opacity: 1 }
     : { transform: 'translateX(24px)', opacity: 0 };
   const pane = panel.querySelector('.tool-panel-pane');
-  if (pane)
-    play31(pane, [from, { transform: 'none', opacity: 1 }], {
-      duration: CONSOLE_MOTION30.handoff,
-      easing: CONSOLE_OUT30,
-    });
+  if (pane) play31(pane, [from, { transform: 'none', opacity: 1 }], GROW);
   panel.querySelectorAll('.tool-panel-find, .tool-panel-row, h3').forEach((row, i) => {
-    play31(
-      row,
-      [
-        { opacity: 0, filter: 'blur(6px)', transform: 'translateX(18px)' },
-        { opacity: 1, filter: 'blur(0px)', transform: 'none' },
-      ],
-      { ...ROW, delay: ROW_AFTER + i * 4 },
-    );
+    const sign = row.querySelector('[data-tool-icon]');
+    const was = document
+      .querySelector(`[${UNDER}] [data-tool-icon='${sign?.getAttribute('data-tool-icon') ?? ''}']`)
+      ?.getBoundingClientRect();
+    if (sign && was)
+      play31(sign, [{ transform: fromPlace(was, sign.getBoundingClientRect()) }, { transform: 'none' }], GROW);
+    const comes = was ? row.querySelectorAll('.tool-panel-name, .tool-panel-now, .tool-panel-open ~ *') : [row];
+    comes.forEach((part) => {
+      play31(
+        part,
+        [
+          { opacity: 0, filter: 'blur(6px)', transform: 'translateX(18px)' },
+          { opacity: 1, filter: 'blur(0px)', transform: 'none' },
+        ],
+        { ...ROW, delay: ROW_AFTER + i * 4 },
+      );
+    });
   });
 }
 
@@ -155,6 +183,7 @@ export function ToolPanel({
     }
     return () => {
       sizes.disconnect();
+      uncover();
       if (node.contains(document.activeElement))
         document.querySelector<HTMLElement>(`${KEY} button`)?.focus({ preventScroll: true });
       leaveTransient(node, 'pop');
@@ -186,8 +215,10 @@ export function ToolPanel({
     const byKeyboard = panel.current?.contains(document.activeElement) && byKey31(document);
     if (selected !== id) onSelect(id);
     // Its place in the column has the keyboard next, as a press there would leave it.
-    if (byKeyboard)
+    if (byKeyboard) {
+      uncover();
       document.querySelector<HTMLElement>(`[data-testid='tool-rail-${id}']`)?.focus({ preventScroll: true });
+    }
     foldToolPanel();
   };
   const keys = (event: KeyboardEvent<HTMLElement>) => {

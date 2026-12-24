@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { dispatch } from './hall-looks';
-import { launchApp, operatorPage, operatorReady, setUpScreen, type PageGlobals } from './helpers';
+import { launchApp, letTimePass, operatorPage, operatorReady, setUpScreen, type PageGlobals } from './helpers';
 import { PLAYLIST, setUpPlaceholderShow, type PlaceholderShow } from './placeholder-show';
 import { sizeOperatorWindow } from './window-size';
 
@@ -91,6 +91,22 @@ test('one card goes along the bar’s keys, over the middle alone, and a press d
   await win.keyboard.press('Escape');
   await expect(card).toHaveCount(0);
 
+  // What lies under it takes every press, it goes as the mouse leaves the keys, and none comes in the middle of a drag.
+  await win.getByTestId('open-stream').hover();
+  await expect(card).toBeVisible();
+  expect(await card.evaluate((node) => getComputedStyle(node).pointerEvents)).toBe('none');
+  await win.mouse.move(box.x + 20, box.y + 20);
+  await expect(card).toHaveCount(0);
+  const [stream, below] = [await win.getByTestId('open-stream').boundingBox(), { x: box.x + 20, y: 500 }];
+  if (!stream) throw new Error('not drawn');
+  await win.mouse.move(below.x, below.y);
+  await win.mouse.down();
+  await win.mouse.move(stream.x + 20, stream.y + 10);
+  await letTimePass(win, 800, 'longer than any card waits');
+  await expect(card).toHaveCount(0);
+  await win.mouse.move(below.x, below.y);
+  await win.mouse.up();
+
   await win.getByTestId('open-network').hover();
   await expect(card).toContainText('Phones');
   await win.getByTestId('open-network').click();
@@ -108,6 +124,20 @@ test('the tools’ whole panel never covers the show, at any size, and has every
     [1920, 1080, true],
   ] as const) {
     await sizeOperatorWindow(app, win, { width, height });
+    // The round key is whole, and 32 px to press.
+    expect(
+      await win.getByTestId('all-tools-key').evaluate((key) => {
+        const { left, right, top, bottom, width: wide } = key.getBoundingClientRect();
+        const [x, y] = [left + wide / 2, (top + bottom) / 2];
+        return [
+          [left + 1, y],
+          [right - 1, y],
+          [right - 31, y],
+          [x, top - 4],
+          [x, bottom + 3],
+        ].map(([atX = 0, atY = 0]) => key.contains(document.elementFromPoint(atX, atY)));
+      }),
+    ).toEqual([true, true, true, true, true]);
     await win.getByTestId('all-tools-key').click();
     await expect(win.locator(PANEL)).toBeVisible();
     expect(await covered(PANEL), `${String(width)} x ${String(height)}`).toEqual([]);

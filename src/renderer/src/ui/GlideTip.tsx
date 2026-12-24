@@ -13,6 +13,7 @@ const TIPS: PointedRules = {
   rows: '[data-tip]',
   rest: () => DELAY_MS,
   byKey: true,
+  stay: true,
   leaves: (tip, next) => {
     if (!next) leaveTransient(tip, 'pop');
   },

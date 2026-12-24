@@ -16,6 +16,8 @@ export interface PointedRules {
   readonly rest: () => number;
   /** Whether the keyboard brings them too. */
   readonly byKey: boolean;
+  /** Whether the pointer may go on to the words and rest there; else they go as it leaves the rows. */
+  readonly stay: boolean;
   /** As they go elsewhere, or away (null), before anything is drawn anew. */
   readonly leaves: (words: HTMLElement | null, next: PointedRow | null) => void;
 }
@@ -23,13 +25,14 @@ export interface PointedRules {
 /**
  * Which of a list's rows has the one tip or card that they share (alpha.31, the owner's film of a glass side panel, 25
  * Dec), or null. As every tip (Tooltip.tsx): a moment after the pointer rests, at once for the keyboard; gone with
- * Escape, a press, a scroll and leaving; its words can be rested on. From one row to the next it goes at once, and a row
- * that was pressed says nothing more until the pointer has been elsewhere. Words that take the pointer go with a click.
+ * Escape, a press, a scroll and leaving. From one row to the next it goes at once, a row that was pressed says nothing
+ * more until the pointer has been elsewhere, and none does while something is dragged. The words let the pointer through,
+ * so a press on what lies under them is that thing's.
  */
 export function usePointedRow(
   list: RefObject<HTMLElement | null>,
   words: RefObject<HTMLElement | null>,
-  { rows, rest, byKey, leaves }: PointedRules,
+  { rows, rest, byKey, stay, leaves }: PointedRules,
 ): PointedRow | null {
   const [pointed, setPointed] = useState<PointedRow | null>(null);
   useEffect(() => {
@@ -41,8 +44,6 @@ export function usePointedRow(
     let pressed: HTMLElement | null = null;
     const rowOf = (target: EventTarget | null) =>
       target instanceof Element ? target.closest<HTMLElement>(rows) : null;
-    const inWords = (target: EventTarget | null) =>
-      target instanceof Node && words.current?.contains(target) === true;
     const wait = () => {
       window.clearTimeout(timer);
       goes = false;
@@ -55,7 +56,7 @@ export function usePointedRow(
     };
     const over = (event: PointerEvent) => {
       const row = rowOf(event.target);
-      if (!row || row === pressed || event.pointerType === 'touch') return;
+      if (!row || row === pressed || event.pointerType === 'touch' || event.buttons !== 0) return;
       pressed = null;
       if (at?.row === row) wait();
       else if (at) to({ row, keys: false });
@@ -73,11 +74,12 @@ export function usePointedRow(
     };
     const move = (event: PointerEvent) => {
       if (!at || at.keys) return;
-      const box = boxOf(words.current);
+      const box = stay ? boxOf(words.current) : null;
       const on =
         (event.target instanceof Node && column.contains(event.target)) ||
         (box !== null && within(box, event.clientX, event.clientY));
       if (on) wait();
+      else if (!stay) gone();
       else if (!goes) {
         goes = true;
         timer = window.setTimeout(gone, GRACE_MS);
@@ -87,12 +89,8 @@ export function usePointedRow(
       to(null);
     };
     const down = (event: PointerEvent) => {
-      if (inWords(event.target)) return;
       pressed = rowOf(event.target);
       gone();
-    };
-    const click = (event: MouseEvent) => {
-      if (inWords(event.target)) gone();
     };
     const key = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && at) gone();
@@ -109,7 +107,7 @@ export function usePointedRow(
     column.addEventListener('scroll', gone, quiet);
     window.addEventListener('pointermove', move, quiet);
     window.addEventListener('pointerdown', down, quiet);
-    window.addEventListener('click', click, true);
+    window.addEventListener('dragstart', gone, true);
     window.addEventListener('keydown', key, true);
     window.addEventListener('resize', gone);
     return () => {
@@ -121,10 +119,10 @@ export function usePointedRow(
       column.removeEventListener('scroll', gone, true);
       window.removeEventListener('pointermove', move, true);
       window.removeEventListener('pointerdown', down, true);
-      window.removeEventListener('click', click, true);
+      window.removeEventListener('dragstart', gone, true);
       window.removeEventListener('keydown', key, true);
       window.removeEventListener('resize', gone);
     };
-  }, [list, words, rows, rest, byKey, leaves]);
+  }, [list, words, rows, rest, byKey, stay, leaves]);
   return pointed;
 }
