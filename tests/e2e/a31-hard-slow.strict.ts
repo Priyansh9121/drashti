@@ -1230,8 +1230,10 @@ test('up: Next comes at once as an animated timer that waited goes up', async ()
     }
 });
 
-/** A frame of a show in the hall: when, how much of its canvas has something on it, and how much more red than green its middle is. */
-type Ink = [at: number, ink: number, red: number];
+/** A colour that none of the shows has in it. */
+const PINK = '#ff3df0';
+/** A frame of a show in the hall: when, how much of its canvas has something on it, and how much of that is pink. */
+type Ink = [at: number, ink: number, pink: number];
 /** Its own canvas, frame by frame from now: the one before it is still fading out. */
 const watchInk = (digits: TimerShow) =>
   hall().evaluate((show) => {
@@ -1249,13 +1251,13 @@ const watchInk = (digits: TimerShow) =>
         ctx.drawImage(timer, 0, 0, 96, 54);
         const { data } = ctx.getImageData(0, 0, 96, 54);
         let ink = 0;
-        let red = 0;
+        let pink = 0;
         for (let i = 3; i < data.length; i += 4) {
           ink += data[i] ?? 0;
-          const [x, y] = [((i - 3) / 4) % 96, Math.floor(i / 384)];
-          if (x >= 24 && x < 72 && y >= 14 && y < 34) red += (data[i - 3] ?? 0) - (data[i - 2] ?? 0);
+          const [red = 0, green = 0, blue = 0] = data.subarray(i - 3, i);
+          if (red > 60 && blue > 0.6 * red && green < 0.75 * Math.min(red, blue)) pink++;
         }
-        mine.push([at, ink / 255, red / 960]);
+        mine.push([at, ink / 255, pink]);
       }
       requestAnimationFrame(look);
     };
@@ -1301,18 +1303,41 @@ async function judgeInk(name: string): Promise<void> {
   console.log(
     `FIRST ${build} ${name}: ${String(its.length)} frames, empty before ${String(from)}, ink ${String(Math.round(first[1]))} at first, ${String(Math.round(least[1]))} at the least, ${String(Math.round(last))} at last, whole after ${String(Math.round(there - first[0]))} ms, longest between two frames ${String(Math.round(gap))} ms`,
   );
-  // Where its colour jumped, and how much of it was there in the frames on both sides.
-  for (const [i, [at, ink, red]] of its.entries()) {
-    const [, was, before] = its[i - 1] ?? [0, ink, red];
-    if (Math.abs(red - before) > 12)
-      console.log(
-        `INK ${build} ${name}: ${String(Math.round(at - first[0]))} ms, red over green ${before.toFixed(0)} to ${red.toFixed(0)}, ink ${was.toFixed(0)} to ${ink.toFixed(0)}`,
-      );
-  }
-  expect(from, `${name}: its time comes up`).toBeGreaterThanOrEqual(0);
-  expect(least[1], `${name}: it was gone for a frame`).toBeGreaterThan(0.8 * first[1]);
+  expect.soft(from, `${name}: its time comes up`).toBeGreaterThanOrEqual(0);
+  expect.soft(least[1], `${name}: it was gone for a frame`).toBeGreaterThan(0.8 * first[1]);
   if (process.env['A31_SLOW_PICTURES'] === undefined)
-    expect(gap, `${name}: the hall stood still`).toBeLessThanOrEqual(LIMIT.hall());
+    expect.soft(gap, `${name}: the hall stood still`).toBeLessThanOrEqual(LIMIT.hall());
+}
+
+/** The new colour comes, soon and in one step: no frame after it has the old one again. */
+async function judgePink(name: string): Promise<void> {
+  const soon = pc.times > 1 ? 5000 : 1000;
+  // Until it has been there for a second, or is not to come any more.
+  const its = await hall().evaluate(
+    (most) =>
+      new Promise<Ink[]>((done) => {
+        const { seen31 } = globalThis as unknown as { seen31: Ink[] };
+        const look = () => {
+          const [first, last] = [seen31[0]?.[0] ?? Infinity, seen31.at(-1)?.[0] ?? 0];
+          const came = seen31.find(([, , pink]) => pink > 20)?.[0] ?? Infinity;
+          if (last - came > 1000 || last - first > most) done(seen31);
+          else requestAnimationFrame(look);
+        };
+        look();
+      }),
+    soon + 3000,
+  );
+  const [first, last] = [its[0]?.[2] ?? 0, its.at(-1)?.[2] ?? 0];
+  const half = Math.max(20, (first + last) / 2);
+  const at = its.findIndex(([, , pink]) => pink >= half);
+  const came = (its[at]?.[0] ?? Infinity) - (its[0]?.[0] ?? 0);
+  const back = at < 0 ? 0 : its.slice(at).filter(([, , pink]) => pink < half).length;
+  console.log(
+    `PINK ${build} ${name}: ${String(first)} at first, ${String(its[at - 1]?.[2])} to ${String(its[at]?.[2])} after ${came.toFixed(0)} ms, ${String(last)} at last, ${String(back)} frames in the old colour after that`,
+  );
+  expect.soft(first, `${name}: nothing of it is pink before`).toBeLessThan(20);
+  expect.soft(came, `${name}: the new colour is there (ms)`).toBeLessThanOrEqual(soon);
+  expect.soft(back, `${name}: it went back to the old colour`).toBe(0);
 }
 
 test('first: an animated timer put up as soon as it is made has its time in every frame, and stays whole while another colour is chosen', async () => {
@@ -1340,7 +1365,7 @@ test('first: an animated timer put up as soon as it is made has its time in ever
       return made.id;
     }, timer);
     await inkPictures(digits);
-    await letTimePass(win, 8000, 'its pictures are made and its animation is in');
+    await letTimePass(win, pc.times > 1 ? 5000 : 2500, 'its pictures are made and its animation is in');
     await judgeInk(digits);
     await watchInk(digits);
     await win.evaluate(
@@ -1348,10 +1373,10 @@ test('first: an animated timer put up as soon as it is made has its time in ever
         const saved = await (globalThis as PageGlobals).drashti.timers.update(timerId, timer);
         if (!saved.ok) throw new Error(saved.message);
       },
-      { timerId, timer: { ...timer, look: { ...timer.look, color: '#ff5a4f' } } },
+      { timerId, timer: { ...timer, look: { ...timer.look, color: PINK } } },
     );
-    await inkPictures(`${digits}-red`);
-    await letTimePass(win, 8000, 'its pictures are made again in that colour');
+    await inkPictures(`${digits}-pink`);
+    await judgePink(digits);
     // The whole of it stays: in its old colour until all is there in the new one.
     await judgeInk(`${digits} in another colour`);
     await dispatch(win, { type: 'hideAudienceTimer' });

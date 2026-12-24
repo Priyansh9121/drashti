@@ -581,7 +581,10 @@ function pour(gold: CanvasRenderingContext2D, glass: Glass, metal: Metal): void 
   }
   line(gold, glass, 0.045, clear(metal[1], 0.8), 0.215);
 }
-/** The tubes as they stand, glass and gold: 18 broad strokes that change only with the time, so laid down once for each. */
+/**
+ * The tubes as they stand, glass and gold: 18 broad strokes that change only with the time, so laid down once for each, and
+ * in each colour by itself: the old one is still drawn while the pictures of the next are made.
+ */
 interface Stood {
   as: string;
   back: CanvasRenderingContext2D | null;
@@ -590,17 +593,16 @@ interface Stood {
 const stood = new Map<string, Stood>();
 function stoodAs(f: ShowFrame, metal: Metal, glass: Glass): Stood {
   const { w, h } = f;
-  const one = kept(stood, `${String(w)} ${String(h)}`, 4, () => {
+  const one = kept(stood, `${String(w)} ${String(h)} ${metal.join('')}`, 2, () => {
     const [[, back], [, gold]] = [sheet(w, h), sheet(w, h)];
     return { as: '', back, gold };
   });
-  const as = `${metal.join('')} ${glass.as}`;
-  if (one.as !== as && one.back && one.gold) {
+  if (one.as !== glass.as && one.back && one.gold) {
     one.back.clearRect(0, 0, w, h);
     one.gold.clearRect(0, 0, w, h);
     glaze(one.back, glass);
     pour(one.gold, glass, metal);
-    one.as = as;
+    one.as = glass.as;
   }
   return one;
 }
