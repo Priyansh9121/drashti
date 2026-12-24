@@ -11,6 +11,7 @@ import {
   operatorReady,
   relaunchApp,
 } from './helpers';
+import { COLOUR_GROUPS as FAMILIES } from '../../src/shared/appearance/colour-count.fixture';
 
 /*
  * The Appearance window (Session 60, the owner's Q60-36 (4) and Q60-45: 64 appearances): every one in its family,
@@ -25,8 +26,6 @@ import {
 
 /** What the window lists in Console, the first-run arrangement (68105b6ba): its catalogue, as the app presents it. */
 const CATALOGUE = ACTIVE_APPEARANCES;
-/** The families in the window's order: the owner's (22 to 23 Dec 2026), the newest first. */
-const FAMILIES = ['Ultra Pro Max', 'Extreme master', 'Master', 'Shiny', 'Simple'];
 
 const sheet = (win: Page) => win.getByTestId('appearance-dialog');
 const choices = (win: Page) => sheet(win).locator('[data-testid="appearance-choice"]:visible');

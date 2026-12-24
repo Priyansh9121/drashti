@@ -9,6 +9,7 @@ import {
   trimDown31,
 } from './approved-look30';
 import { oklabMix } from './oklab';
+import { COLOUR_COUNT } from './colour-count.fixture';
 
 /** `from` to `to`, as the colours' own ids are written. */
 const ids = (from: number, to: number) =>
@@ -20,17 +21,21 @@ const ids = (from: number, to: number) =>
  */
 /** Black Platinum (s77) went the same day: "Remove black platinum, blend with other master appearances." */
 const FIVE = ids(76, 81).filter((id) => id !== 's77');
+/** The owner, 25 Dec 2026: the black and white of their recordings first, then pairs, a light one and a dark one: still glass. */
+const DAY_AND_NIGHT = ['s82', 's92', 's83', ...ids(84, 91)];
 
-describe('the owner’s colours: 53 shiny ones and two simple (alpha.31)', () => {
-  it('keeps exactly these 55, a family together, Ultra Pro Max first and the two simple ones last', () => {
+describe('the owner’s colours: eleven of glass, 53 shiny ones and two simple (alpha.31)', () => {
+  it('keeps exactly these, a family together, Day and night first and the two simple ones last', () => {
     const family = (group: string) => APPROVED_COLOURS_30.filter((c) => c.group === group).map((c) => c.id);
     // 23 Dec, later: "Keep only palace sunrise", and "white and black with ultra pro max combinations … non distracting".
+    expect(family('Day and night')).toEqual(DAY_AND_NIGHT);
     expect(family('Ultra Pro Max')).toEqual([...FIVE, 's75']);
     expect(family('Extreme master')).toEqual(ids(51, 63));
     expect(family('Master')).toEqual(ids(31, 47));
     expect(family('Shiny')).toEqual(ids(11, 27));
     expect(family('Simple')).toEqual(ids(1, 2));
     expect(APPROVED_COLOURS_30.map((colour) => colour.id)).toEqual([
+      ...DAY_AND_NIGHT,
       ...FIVE,
       's75',
       ...ids(51, 63),
@@ -38,7 +43,7 @@ describe('the owner’s colours: 53 shiny ones and two simple (alpha.31)', () =>
       ...ids(11, 27),
       ...ids(1, 2),
     ]);
-    expect(new Set(APPROVED_COLOURS_30.map((colour) => colour.name)).size).toBe(55);
+    expect(new Set(APPROVED_COLOURS_30.map((colour) => colour.name)).size).toBe(COLOUR_COUNT);
   });
   it('is shiny, a metal bar and metal edges, in all but the two simple ones, which are plain black and plain white', () => {
     for (const { id, group, t } of APPROVED_COLOURS_30) {
@@ -48,7 +53,10 @@ describe('the owner’s colours: 53 shiny ones and two simple (alpha.31)', () =>
       expect(/#[0-9a-f]{6} 0%/u.test(t.eds), `${id}: the chosen row's metal edge`).toBe(shiny);
       // The five black and white Ultra Pro Max too, since the owner's "bring the … shiny and other required animations in
       // all appearances" (23 Dec, evening): it rests while anything is live, and five minutes after (light-pace31.ts).
-      expect(Number(t.shn) > 0, `${id}: a light passes over the bar`).toBe(shiny);
+      // Those of glass keep still, always (the owner, 25 Dec).
+      expect(Number(t.shn) > 0, `${id}: a light passes over the bar`).toBe(
+        shiny && group !== 'Day and night',
+      );
     }
     const simple = APPROVED_COLOURS_30.filter((c) => c.group === 'Simple');
     expect(simple.map((c) => [c.name, c.dark])).toEqual([

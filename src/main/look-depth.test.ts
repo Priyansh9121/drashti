@@ -13,6 +13,7 @@ import { oklchToHex } from '../shared/appearance/oklch';
 import { appearanceProblems, gradientPoints } from '../shared/appearance/rules';
 import { appearanceVars } from '../shared/appearance/vars';
 import { ZONES, type Zone } from '../shared/appearance/zones';
+import { COLOUR_COUNT } from '../shared/appearance/colour-count.fixture';
 
 /*
  * B · Depth (alpha.24, the owner's QA24-UI-4): src/renderer/src/styles/look-depth.css, read from the source (here, as
@@ -859,9 +860,9 @@ describe('B · Depth: styles/look-depth.css', () => {
   /*
    * As the window draws them (alpha.31), with the paints Main sends (appearance-service.ts now()): outside the columns, in
    * dialogs and menus, the state paints are this file's own over the Console's surfaces, and the live row is its tint on the
-   * column's own (console-look30.css). Every one of the 55 and every sample of one's own, by the words' same limit.
+   * column's own (console-look30.css). Every colour and every sample of one's own, by the words' same limit.
    */
-  it('as drawn, words at 4.5:1 on every state outside the columns and on the live row: the 55 and one’s own', () => {
+  it('as drawn, words at 4.5:1 on every state outside the columns and on the live row: every colour and one’s own', () => {
     const console30 = readFileSync(join(FILE, '..', 'console-look30.css'), 'utf8')
       .replaceAll(/\/\*[\s\S]*?\*\//gu, '')
       .replaceAll(/\s+/gu, ' ');
@@ -926,7 +927,7 @@ describe('B · Depth: styles/look-depth.css', () => {
       expect(places.press, `${a.name}: press`).not.toBe(places.rest);
       expect(places.press, `${a.name}: press`).not.toBe(places.hover);
     }
-    expect(measured).toBe((55 + OWN_SAMPLES.length) * 5 * 6);
+    expect(measured).toBe((COLOUR_COUNT + OWN_SAMPLES.length) * 5 * 6);
     expect(low).toEqual([]);
   });
 

@@ -9,6 +9,7 @@ import { inWindowOrder } from '../shared/appearance/window-order';
 import { APPEARANCE_FILE } from './appearance/appearance-file';
 import { type AppearanceService, createConsoleAppearanceService } from './appearance/appearance-service';
 import { appearanceChoices, installMenu, type MenuActions } from './menu';
+import { COLOUR_GROUPS } from '../shared/appearance/colour-count.fixture';
 
 /*
  * View › Appearance as Main builds it (alpha.29, sc-specs2's finding: the menu listed the colour sets in the
@@ -132,7 +133,7 @@ describe('View › Appearance lists the colour sets in the Appearance window’s
     (arrangement) => {
       const service = createConsoleAppearanceService({ userData: userData(arrangement), say: nothing });
       const headings = checkMenu(service);
-      expect(headings).toEqual(['Ultra Pro Max', 'Extreme master', 'Master', 'Shiny', 'Simple', OWN_FAMILY]);
+      expect(headings).toEqual([...COLOUR_GROUPS, OWN_FAMILY]);
     },
   );
 });

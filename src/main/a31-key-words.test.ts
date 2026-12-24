@@ -13,6 +13,7 @@ import { appearanceProblems } from '../shared/appearance/rules';
 import { oklabMix } from '../shared/appearance/oklab';
 import { contrastRatio, over } from '../shared/contrast';
 import { declarationsOf, styleRulesOf } from './testing/window-style-rules';
+import { COLOUR_COUNT } from '../shared/appearance/colour-count.fixture';
 
 /*
  * The words on every key read, 4.5:1 or more, in every approved colour and every state (alpha.31): at rest, pointed at,
@@ -382,8 +383,8 @@ describe('the words on every key', () => {
     expect(short).toEqual([]);
   });
 
-  it('read at 4.5:1 or more in all 55 colours, in every state, under every light', () => {
-    expect(APPROVED_COLOURS_30).toHaveLength(55);
+  it('read at 4.5:1 or more in every colour, in every state, under every light', () => {
+    expect(APPROVED_COLOURS_30).toHaveLength(COLOUR_COUNT);
     const short = APPROVED_COLOURS_30.flatMap((colour) =>
       Object.entries(every(colour))
         .filter(([, ratio]) => ratio < 4.5)
@@ -408,7 +409,7 @@ describe('the words on every key', () => {
 });
 
 describe('the ring of what is chosen, and the keyboard’s on a tool', () => {
-  it('is 3:1 or more on every ground it crosses, to the edges of the key, in all 55', () => {
+  it('is 3:1 or more on every ground it crosses, to the edges of the key, in every colour', () => {
     const short = APPROVED_COLOURS_30.flatMap((colour) => {
       const { id, t, dark } = colour;
       const base = roomOf(colour);
