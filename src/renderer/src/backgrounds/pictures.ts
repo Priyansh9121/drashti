@@ -256,6 +256,8 @@ const hills: Painter = (s) => {
   const noise = softNoise(s.seed);
   const rough = layered(noise, 5, 0.52);
   const sun = turned(s.seed) ? 0.1 + s.next() * 0.08 : 0.82 + s.next() * 0.08;
+  // The sun is round on a screen of any shape: how far it is, both ways, is in one unit.
+  const unit = 1080 * k;
   const count = 7;
   const ridges = Array.from({ length: count }, (_, i) => {
     const near = i / (count - 1);
@@ -297,9 +299,8 @@ const hills: Painter = (s) => {
     const g = (y & (grain.side - 1)) * grain.side;
     const v = y / height;
     for (let x = 0; x < width; x++) {
-      const u = x / width;
-      const dx = (u - sun) * 1.78;
-      const dy = v - 0.27;
+      const dx = (x - sun * width) / unit;
+      const dy = (y - 0.27 * height) / unit;
       const away = Math.sqrt(dx * dx + dy * dy);
       const halo = Math.exp(-away * 2.6);
       const disc = ease(0.05, 0.043, away);
