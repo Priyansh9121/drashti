@@ -51,7 +51,7 @@ export class WorldScene {
     });
     if (!gl) throw new Error('No WebGL 2 for the access page');
     this.gl = gl;
-    this.quick = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null;
+    this.quick = gl.getExtension('KHR_parallel_shader_compile');
     this.program = this.start(WORLD(fine));
   }
 

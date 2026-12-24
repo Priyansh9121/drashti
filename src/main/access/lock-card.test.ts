@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { APPROVED_APPEARANCES_30 } from '../../../shared/appearance/approved-appearance30';
-import { APPROVED_COLOURS_30, approvedConsoleVars30 } from '../../../shared/appearance/approved-look30';
-import { appearanceVars } from '../../../shared/appearance/vars';
-import { contrastRatio, over } from '../../../shared/contrast';
+import { APPROVED_APPEARANCES_30 } from '../../shared/appearance/approved-appearance30';
+import { APPROVED_COLOURS_30, approvedConsoleVars30 } from '../../shared/appearance/approved-look30';
+import { appearanceVars } from '../../shared/appearance/vars';
+import { contrastRatio, over } from '../../shared/contrast';
 
 /** The card is nearly solid, so what the sky does behind it never takes its words (lock-card.css, access-world.css). */
 it('in every colour the card’s words are 7 : 1 at least, before the brightest sky and the darkest', () => {
-  const css = readFileSync(new URL('./lock-card.css', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../../renderer/src/access/lock-card.css', import.meta.url), 'utf8');
   const solid = [...css.matchAll(/var\(--color-panel\) (\d+)%/gu)].map(([, share]) => Number(share) / 100);
   expect(solid.length).toBeGreaterThan(0);
   expect(APPROVED_APPEARANCES_30.length).toBeGreaterThan(1);
