@@ -264,10 +264,16 @@ test('the show goes on while a row is in the hand: a clicker’s Next reaches it
   await addSongs(win);
   await node('Placeholder Empty').click();
   await expect.poll(() => labels(items)).toEqual([one, two, three]);
-  const slides = win.getByTestId('open-playlist').getByTestId('slide-thumb');
+  // By its song: a click on a song's name folds its slide away, or shows it again.
+  const slide = (song: string) =>
+    win
+      .getByTestId('open-playlist')
+      .locator('[data-item-row]')
+      .filter({ has: win.locator('[data-label]', { hasText: song }) })
+      .getByTestId('slide-thumb');
   const live = win.getByTestId('live-text');
-  await slides.first().click();
-  await expect(live).toContainText('Placeholder Alpha words');
+  await slide('Song One').click();
+  await expect(live).toContainText('Placeholder Song One');
   /** Its middle pressed and taken `by` px along, still held. */
   const hold = async (row: Locator, by: number) => {
     const box = await row.boundingBox();
@@ -277,29 +283,29 @@ test('the show goes on while a row is in the hand: a clicker’s Next reaches it
     await win.mouse.down();
     await win.mouse.move(x + 5, y + 5, { steps: 2 });
     await win.mouse.move(x + 10, y + by, { steps: 3 });
-    return row;
   };
 
   // The operator holds the last row; whoever speaks presses the clicker.
   await hold(items.nth(2), -12);
   await win.keyboard.press('PageDown');
-  await expect(live, 'Next, pressed while a row was held, was lost').toContainText('Placeholder Bravo words');
-  await win.keyboard.press('PageUp');
-  await expect(live, 'Back, pressed while a row was held, was lost').toContainText('Placeholder Alpha words');
+  await expect(live, 'Next, pressed while a row was held, was lost').toContainText('Placeholder Song Two');
   // A key that is not the show's waits: the row in the hand is not taken out.
   await win.keyboard.press('Delete');
   const first = await items.first().boundingBox();
   await win.mouse.move((first?.x ?? 0) + 40, (first?.y ?? 0) + 3, { steps: 4 });
   await win.mouse.up();
+  // It lands where it was let go of, and the press counted once.
   await expect.poll(() => labels(items)).toEqual([three, one, two]);
-  await expect(live).toContainText('Placeholder Alpha words');
+  await expect(live).toContainText('Placeholder Song Two');
 
   // Esc puts it back, clears nothing in the hall, and the button let go after it presses nothing.
   await hold(items.nth(2), -30);
+  await win.keyboard.press('PageUp');
+  await expect(live, 'Back, pressed while a row was held, was lost').toContainText('Placeholder Song One');
   await win.keyboard.press('Escape');
   await win.mouse.up();
   await expect(win.locator('[data-console-drag-ghost30]')).toHaveCount(0);
-  await expect(live).toContainText('Placeholder Alpha words');
+  await expect(live).toContainText('Placeholder Song One');
   expect(await labels(items)).toEqual([three, one, two]);
 
   // Let go of outside the window, with the window no longer in front, or with the row taken out by another hand
@@ -323,6 +329,8 @@ test('the show goes on while a row is in the hand: a clicker’s Next reaches it
   await win.mouse.up();
   await keysAreBack();
 
+  await slide('Song One').click();
+  await expect(live).toContainText('Placeholder Song One');
   await hold(items.nth(2), -30);
   const last = await items
     .nth(2)
@@ -337,26 +345,28 @@ test('the show goes on while a row is in the hand: a clicker’s Next reaches it
     );
   await taken('removeItems');
   await expect.poll(() => labels(items)).toEqual([three, one]);
-  await win.keyboard.press('PageDown');
-  await expect(live).toContainText('Placeholder Bravo words');
   await win.keyboard.press('PageUp');
-  await expect(live).toContainText('Placeholder Alpha words');
+  await expect(live).toContainText('Placeholder Song Three');
+  await win.keyboard.press('PageDown');
+  await expect(live).toContainText('Placeholder Song One');
   await win.mouse.move(300, 300, { steps: 2 });
   await win.mouse.up();
   expect(await labels(items)).toEqual([three, one]);
   await taken('restoreItems');
+  await expect.poll(() => labels(items)).toEqual([three, one, two]);
   await keysAreBack();
-  await expect(live).toContainText('Placeholder Alpha words');
 
   // A slide's row taken up and let go where it is does not go to the hall.
-  await hold(slides.nth(2), 4);
+  await slide('Song One').click();
+  await expect(live).toContainText('Placeholder Song One');
+  await hold(slide('Song Two'), 4);
   await win.mouse.up();
   await expect(win.locator('[data-console-drag-ghost30]')).toHaveCount(0);
-  await expect(live).toContainText('Placeholder Alpha words');
+  await expect(live).toContainText('Placeholder Song One');
   expect(await labels(items)).toEqual([three, one, two]);
   // And the next click is a click again.
-  await slides.nth(2).click();
-  await expect(live).toContainText('Placeholder Bravo words');
+  await slide('Song Two').click();
+  await expect(live).toContainText('Placeholder Song Two');
   await app.close();
 });
 
