@@ -93,8 +93,15 @@ describe('the moving light at its strongest', () => {
     expect(five.map((c) => c.id)).toEqual(['s75']);
     expect(lit.filter((c) => !five.includes(c)).every((c) => c.group === 'Extreme master')).toBe(true);
     expect(lit).toHaveLength(14);
-    for (const c of APPROVED_COLOURS_30)
-      if (!lit.includes(c)) expect([c.t.pa, c.t.w1, c.t.wbg], c.id).toEqual(['100%', c.t.s1, c.t.bg]);
+    // Nor behind the ones of glass, whose silk is still: `w1` is a pane where that silk is hardest on its words.
+    for (const c of APPROVED_COLOURS_30.filter((other) => !lit.includes(other))) {
+      if (!('mat' in c.t)) expect([c.t.pa, c.t.w1, c.t.wbg], c.id).toEqual(['100%', c.t.s1, c.t.bg]);
+      else {
+        expect(c.t.run, c.id).toBe('transparent,transparent');
+        for (const ground of [c.t.w1, c.t.wbg])
+          expect(contrast(channels(c.t.tx), channels(ground)), c.id).toBeGreaterThanOrEqual(WORDS);
+      }
+    }
   });
 
   it.each(lit.map((c) => [`${c.id} ${c.name}`, c] as const))('%s: every word still reads', (_, c) => {
