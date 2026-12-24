@@ -126,6 +126,24 @@ describe('editing the words', () => {
     expect(sorted(change.rows)).toEqual(sorted(before));
   });
 
+  it('words in square brackets on a slide stay on it, and names no typed header could have stay names', () => {
+    const { content, newId } = setup();
+    const before = content();
+    const names = ['Verse [slow]', `Placeholder ${'long '.repeat(30)}name`];
+    before.groups.forEach((g, i) => (g.name = names[i] ?? g.name));
+    const box = must(before.elements.find((e) => textOf(before, e.slide_id).text === 'Placeholder chorus'));
+    box.props = JSON.stringify({ ...JSON.parse(box.props), text: '[Repeat ×2]\nPlaceholder chorus' });
+    const words = wordsOf(before);
+    expect(sorted(must(applyWords(before, words, look, newId)).rows)).toEqual(sorted(before));
+    // One word changed elsewhere: they stay all the same. A header typed anew starts a group.
+    const change = must(
+      applyWords(before, `${words.replace('second', 'other')}\n[Bridge]\nPlaceholder bridge\n`, look, newId),
+    );
+    expect([change.kept, change.changed, change.added, change.removed]).toEqual([2, 1, 1, 0]);
+    expect(change.rows.groups.map((g) => g.name)).toEqual([...names, 'Bridge']);
+    expect(textOf(change.rows, box.slide_id).text).toBe('[Repeat ×2]\nPlaceholder chorus');
+  });
+
   it('fixing a word keeps the slide: its id, background, cue and the look of each language', () => {
     const { db, content, newId } = setup();
     const before = content();

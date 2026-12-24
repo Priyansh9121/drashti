@@ -46,6 +46,11 @@ export interface ParsedLyrics {
 /** A group's name as a key: case does not matter ("verse 1" is "Verse 1"). */
 export const groupKey = (name: string): string => name.trim().toLocaleLowerCase('en');
 
+/** The line that starts a group. A name of several lines is written on one. */
+export const headerLine = (name: string): string => `[${name.replace(/\s+/gu, ' ').trim() || ' '}]`;
+/** The name of the group a line starts; null for a line of words. */
+export const headerOf = (line: string): string | null => HEADER.exec(line)?.[1]?.trim() ?? null;
+
 /** Up to the last sentence's end, where one is in the last tenth of a text box. */
 const SENTENCES = /^.{18000,}[.!?।॥][”’"')]* /su;
 
@@ -86,8 +91,16 @@ function slidesThatFit(lines: readonly string[]): string[][] {
   return slides;
 }
 
-/** `fit`: words too many for one slide go on in the next. Without, a slide's words stay together, however many. */
-export function parseLyrics(text: string, maxSlides = SLIDES_MOST, fit = false): ParsedLyrics {
+/**
+ * `fit`: words too many for one slide go on in the next. Without, a slide's words stay together, however many.
+ * `header` tells which lines start a group, for words that are a presentation's already.
+ */
+export function parseLyrics(
+  text: string,
+  maxSlides = SLIDES_MOST,
+  fit = false,
+  header: (line: string) => string | null = headerOf,
+): ParsedLyrics {
   const lines = text
     .replace(/\r\n?/gu, '\n')
     .split('\n')
@@ -119,10 +132,10 @@ export function parseLyrics(text: string, maxSlides = SLIDES_MOST, fit = false):
     pending = [];
   };
   for (const line of lines) {
-    const header = HEADER.exec(line);
-    if (header) {
+    const name = header(line);
+    if (name !== null) {
       flush();
-      current = { name: (header[1] ?? '').trim(), slides: [] };
+      current = { name, slides: [] };
       written.push(current);
     } else if (line === '') {
       flush();
@@ -164,7 +177,7 @@ export function lyricsText(groups: readonly LyricsGroup[]): string {
   groups.forEach((g, i) => {
     const slides = g.slides.map((lines) => lines.join('\n')).join('\n\n');
     // Only a nameless group at the very start can go without a header.
-    const header = g.name === '' && i === 0 ? '' : `[${g.name === '' ? ' ' : g.name}]\n`;
+    const header = g.name === '' && i === 0 ? '' : `${headerLine(g.name)}\n`;
     blocks.push(`${header}${slides}`);
   });
   return `${blocks.join('\n\n')}\n`;
