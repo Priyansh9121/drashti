@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import type { BrowserWindow } from 'electron';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { closeOnceShown, LOCK_GOES_AFTER_MS } from './lock-goes';
+import { closeOnceShown, LIGHT_COMES_MS, LOCK_GOES_AFTER_MS, onceTheLightIsUp } from './lock-goes';
 
 /** A window as far as lock-goes.ts knows it: `close` ends it, as Electron's does, unless its page hangs. */
 class FakeWindow extends EventEmitter {
@@ -9,6 +9,7 @@ class FakeWindow extends EventEmitter {
   shown = false;
   hangs = false;
   closes = 0;
+  webContents = new EventEmitter();
   isDestroyed = () => this.gone;
   isVisible = () => this.shown;
   show() {
@@ -130,5 +131,82 @@ describe('the lock window, once this computer is let in', () => {
       expect(lock.closes).toBe(1);
       expect(waiting()).toBe(0);
     }
+  });
+});
+
+describe('the operator window’s first show, as a token is taken', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Let in now; the operator window is ready `readyAfter` ms later. */
+  function taken(readyAfter: number) {
+    const lock = new FakeWindow();
+    const show = vi.fn();
+    const firstShow = onceTheLightIsUp(asWindow(lock));
+    vi.advanceTimersByTime(readyAfter);
+    firstShow(show);
+    return { lock, show };
+  }
+
+  it('comes once the light is up, 1.2 s after the yes, however early the window was ready', () => {
+    expect(LIGHT_COMES_MS).toBe(1200);
+    for (const ready of [0, 400, LIGHT_COMES_MS - 1]) {
+      const { lock, show } = taken(ready);
+      vi.advanceTimersByTime(LIGHT_COMES_MS - 1 - ready);
+      expect(show, String(ready)).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(show, String(ready)).toHaveBeenCalledTimes(1);
+      lock.close();
+      vi.advanceTimersByTime(LOCK_GOES_AFTER_MS);
+      expect(show, String(ready)).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('is at once for a slow operator window, ready only after the light', () => {
+    for (const ready of [LIGHT_COMES_MS, LIGHT_COMES_MS + 1, 30_000])
+      expect(taken(ready).show, String(ready)).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { type: 'rawKeyDown', modifiers: [] },
+    { type: 'keyDown' },
+    { type: 'mouseDown', modifiers: ['leftbuttondown'] },
+    { type: 'touchStart' },
+  ])('is at once by a key or a press on the lock window: %o', (input) => {
+    const { lock, show } = taken(400);
+    lock.webContents.emit('input-event', {}, input);
+    expect(show).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(LIGHT_COMES_MS);
+    expect(show).toHaveBeenCalledTimes(1);
+    // Pressed before that window was ready: it does not wait then either.
+    const early = new FakeWindow();
+    const firstShow = onceTheLightIsUp(asWindow(early));
+    early.webContents.emit('input-event', {}, input);
+    const later = vi.fn();
+    firstShow(later);
+    expect(later).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not hurried by the pointer passing, a key let go or the key still held that sent the token', () => {
+    const { lock, show } = taken(400);
+    for (const input of [
+      { type: 'mouseMove' },
+      { type: 'mouseUp', modifiers: [] },
+      { type: 'mouseWheel' },
+      { type: 'keyUp', modifiers: [] },
+      { type: 'rawKeyDown', modifiers: ['isautorepeat'] },
+    ])
+      lock.webContents.emit('input-event', {}, input);
+    expect(show).not.toHaveBeenCalled();
+  });
+
+  it('is at once as the lock window goes, by hand or by Drashti, so there is always a window', () => {
+    const { lock, show } = taken(400);
+    lock.close();
+    expect(show).toHaveBeenCalledTimes(1);
   });
 });

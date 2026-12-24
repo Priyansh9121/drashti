@@ -1931,6 +1931,8 @@ async function startMain(selfTest: boolean): Promise<void> {
       background: () => appearance.background(ACCESS_PAGE_COLOUR),
       fromOperator,
       operatorWindow: () => operatorWindow,
+      still: () =>
+        appearance.view().motion === 'off' || systemPreferences.getAnimationSettings().prefersReducedMotion,
       open: () => {
         openInOrder({
           file: libraryFile(),
@@ -11260,6 +11262,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     operatorOnField ? openingLightFor(appearance.shown().base).field : undefined,
     // The photo it plays, painted from the window's first frame (the owner, 11 Dec ~23:54: "coulnt see the photo").
     operatorOnField ? opening.comingPhoto() : null,
+    // The opening plays from this window's first frame, so it is never kept waiting out of sight.
+    operatorOnField ? undefined : behind?.firstShow,
   );
   appearance.track(operatorWindow);
   // Its page asks for the network's settings as it opens: this computer's name is asked for meanwhile.

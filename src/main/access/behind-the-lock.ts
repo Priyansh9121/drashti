@@ -9,7 +9,7 @@ import { createLockWindow, registerAccessIpc } from './access-ipc';
 import { AccessClient, accessSwitches, accessTarget } from './client';
 import { electronTransport } from './electron-transport';
 import { isLetIn, onAccessChange } from './gate';
-import { closeOnceShown } from './lock-goes';
+import { closeOnceShown, onceTheLightIsUp } from './lock-goes';
 import { mayRunWhileLocked } from './locked-requests';
 import { accessComputer, computerId, type ComputerIdResult, earlyOrNow } from './identity';
 import { networkAddresses, networkFromFile, type NetworkNow, watchNetwork } from './network-watch';
@@ -36,6 +36,8 @@ export interface BehindTheLock {
   shut(): boolean;
   /** Check, and open once let in (a self-test opens at once, its controls locked). */
   begin(): void;
+  /** The operator window is ready: `show` it now, or once the light of a token just taken is up (lock-goes.ts). */
+  firstShow: (show: () => void) => void;
 }
 
 /** This computer's id, worked out (never the keychain, E6). */
@@ -69,6 +71,8 @@ export async function prepareTheLock(o: {
   fromOperator: (event: IpcMainInvokeEvent) => boolean;
   /** The operator window, once Drashti has opened: it shows the stop and the countdown. */
   operatorWindow: () => BrowserWindow | null;
+  /** Nothing is to move: by Drashti's own choice, or this computer's. */
+  still: () => boolean;
   /** Drashti opens (index.ts's start). */
   open: () => void;
   /** Opening stopped in the middle (index.ts's startFailed): nothing else would say so. */
@@ -156,6 +160,9 @@ export async function prepareTheLock(o: {
 
   let lockWindow: BrowserWindow | null = null;
   let opened = false;
+  let firstShow = (show: () => void) => {
+    show();
+  };
   registerAccessIpc({
     service,
     quit: () => {
@@ -260,12 +267,19 @@ export async function prepareTheLock(o: {
       lockWindow.focus();
     });
     const lockAfter = setTimeout(showLock, LOCK_WINDOW_AFTER_MS);
+    // Never at an ordinary start, however long the list takes to answer it: only a token typed now has a light to see.
+    let byToken = false;
+    const stopHearing = service.onView(({ busy, message }) => {
+      byToken = busy === 'redeeming' || (byToken && message === null);
+    });
     onAccessChange((state) => {
       if (opened) return;
       if (state.phase === 'in' || state.phase === 'warning') {
         opened = true;
         clearTimeout(lockAfter);
         log.info('Access: let in: Drashti opens');
+        stopHearing();
+        if (byToken && lockWindow && !o.still()) firstShow = onceTheLightIsUp(lockWindow);
         open();
         // Once the operator window is there: closing the last window would quit.
         if (lockWindow)
@@ -288,7 +302,15 @@ export async function prepareTheLock(o: {
     });
     service.start();
   };
-  return { service, client: calls, shut: () => !selfTest && !isLetIn(), begin };
+  return {
+    service,
+    client: calls,
+    shut: () => !selfTest && !isLetIn(),
+    begin,
+    firstShow: (show) => {
+      firstShow(show);
+    },
+  };
 }
 
 /** Tests only (never a packaged Drashti): each call's time limit, shorter. */

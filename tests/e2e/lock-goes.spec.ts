@@ -1,7 +1,9 @@
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { BrowserWindow } from 'electron';
-import { approvedToken, closedWatch, PLACEHOLDER_PERSON, revoke } from './access';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { answerAgain, approvedToken, closedWatch, newStandIn, PLACEHOLDER_PERSON, revoke } from './access';
 import { launchApp, lockPage, operatorPage, operatorReady, type PageGlobals } from './helpers';
 
 /*
@@ -127,8 +129,107 @@ test('a token taken: the card says so, its boxes are a tick, and nothing is aske
     await expect(lock.locator('[data-code-row]')).toHaveAttribute('data-state', 'taken');
     await expect(lock.getByTestId('access-redeem')).toHaveCount(0);
     await expect(lock.getByTestId('access-gmail')).not.toBeEditable();
-    // With no button left on it, the page still follows how it may move: the card opens out into the light.
+    // With no button left on it, the page still follows how it may move: its boxes run together into their tick.
     await expect(lock.locator('html')).toHaveAttribute('data-console-motion30', /^(?:on|off)$/u);
+  } finally {
+    await app.close();
+  }
+});
+
+// ---- the operator window's first show, as a token is taken (lock-goes.ts, onceTheLightIsUp) ----
+
+/** As lock-goes.ts has it: from the yes until the light is up. */
+const LIGHT_COMES_MS = 1200;
+
+interface Shows {
+  /** When the operator window was ready, whether it stood in sight in that same turn, and when it came. */
+  ready?: number;
+  atOnce?: boolean;
+  shown?: number;
+}
+type Watched = typeof globalThis & { shows: Shows };
+
+/** Watch the next window made, the operator's; and whether this computer asks for less movement, whatever it is set to. */
+const watchShow = (app: ElectronApplication, o: { reduced: boolean; pressAsReady?: 'key' | 'mouse' }) =>
+  app.evaluate(({ app, BrowserWindow: windows, systemPreferences }, { reduced, pressAsReady }) => {
+    const settings = systemPreferences.getAnimationSettings();
+    systemPreferences.getAnimationSettings = () => ({ ...settings, prefersReducedMotion: reduced });
+    const shows: Shows = {};
+    (globalThis as Watched).shows = shows;
+    const lock = windows.getAllWindows()[0];
+    app.once('browser-window-created', (_event, win) => {
+      win.once('show', () => {
+        shows.shown = Date.now();
+      });
+      win.once('ready-to-show', () => {
+        shows.ready = Date.now();
+        setImmediate(() => {
+          shows.atOnce = win.isVisible();
+          const at = { x: 5, y: 5, button: 'left', clickCount: 1 } as const;
+          if (pressAsReady === 'key') lock?.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'a' });
+          if (pressAsReady === 'mouse') lock?.webContents.sendInputEvent({ type: 'mouseDown', ...at });
+        });
+      });
+    });
+  }, o);
+
+/** Once the operator window is there and the lock's gone: when it came, and the yes, from Drashti's own log. */
+async function shown(app: ElectronApplication, lock: Page, userData: string) {
+  await expect.poll(() => lock.isClosed(), { timeout: 30_000 }).toBe(true);
+  await operatorReady(await operatorPage(app));
+  const { ready = NaN, atOnce, shown: came = NaN } = await app.evaluate(() => (globalThis as Watched).shows);
+  const yes = readFileSync(join(userData, 'logs', 'drashti.log'), 'utf8')
+    .split('\n')
+    .findLast((line) => line.includes('Access: let in: Drashti opens'));
+  return { yes: Date.parse(yes?.split(' ')[0] ?? ''), ready, atOnce, came };
+}
+
+/** Let in with a token typed now. */
+async function byToken(o: Parameters<typeof watchShow>[1]) {
+  const { app, access: list, userData } = await launchApp({}, undefined, { as: 'locked' });
+  try {
+    const lock = await lockPage(app);
+    await lock.getByTestId('access-have-token').click();
+    await lock.getByTestId('access-gmail').fill(PLACEHOLDER_PERSON);
+    await lock.getByTestId('access-token').fill(approvedToken(list, PLACEHOLDER_PERSON));
+    await watchShow(app, o);
+    await lock.getByTestId('access-redeem').click();
+    return await shown(app, lock, userData);
+  } finally {
+    await app.close();
+  }
+}
+
+test('a token taken: the operator window, ready meanwhile, comes once the light is up; one ready later comes at once', async () => {
+  const { yes, ready, atOnce, came } = await byToken({ reduced: false });
+  expect(atOnce).toBe(ready - yes >= LIGHT_COMES_MS);
+  // A timer counts from a moment before the log's line, and to the whole millisecond.
+  expect(came).toBeGreaterThanOrEqual(Math.max(ready, yes + LIGHT_COMES_MS - 5));
+  expect(came - Math.max(ready, yes + LIGHT_COMES_MS)).toBeLessThan(500);
+});
+
+for (const press of ['key', 'mouse'] as const)
+  test(`a token taken: a press on the lock window (${press}) brings the operator window at once`, async () => {
+    const { ready, came } = await byToken({ reduced: false, pressAsReady: press });
+    expect(came - ready).toBeLessThan(250);
+  });
+
+test('a token taken where nothing is to move: the operator window comes the moment it is ready', async () => {
+  expect((await byToken({ reduced: true })).atOnce).toBe(true);
+});
+
+test('an ordinary start is not kept waiting, though the lock window stood while its list did not answer', async () => {
+  // A computer let in before, its list there but answering with an error page: the lock window, and Try Again.
+  const list = await newStandIn();
+  list.mode = 'error';
+  const { app, userData } = await launchApp({}, undefined, { standIn: list });
+  try {
+    const lock = await lockPage(app);
+    await expect(lock.getByTestId('access-retry')).toBeEnabled();
+    answerAgain(list);
+    await watchShow(app, { reduced: false });
+    await lock.getByTestId('access-retry').click();
+    expect((await shown(app, lock, userData)).atOnce).toBe(true);
   } finally {
     await app.close();
   }

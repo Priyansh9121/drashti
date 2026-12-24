@@ -3,11 +3,42 @@ import type { BrowserWindow } from 'electron';
 /*
  * How the lock window goes once this computer is let in (alpha.31): it stands, only looked at, until the operator window
  * first shows, so there is never a moment with nothing on the screen. The answer is given by then and Drashti is opening:
- * this waits for that window and holds nothing up, and behind-the-lock.ts refuses whatever the lock's page still asks.
+ * this waits for that window, and behind-the-lock.ts refuses whatever the lock's page still asks. Nothing holds Drashti
+ * up; only as a token is taken does its window, loading meanwhile, let the lock's light come up before it shows.
  */
 
 /** An operator window that never shows does not keep the lock's longer than this, nor does a page that hangs. */
 export const LOCK_GOES_AFTER_MS = 4000;
+
+/** From the yes until the light behind the lock's card has come up: its page's own times (access/world/world-shot.ts). */
+export const LIGHT_COMES_MS = 1200;
+
+/**
+ * A token was taken: its tick and the light on the lock window are seen out before the operator window comes in front of
+ * them. That window is made and loads as ever; what this returns is given its first `show`, and runs it LIGHT_COMES_MS
+ * from now, or at any key or press on the lock window, or as that window goes; at once when it asks later than that.
+ */
+export function onceTheLightIsUp(lock: BrowserWindow): (show: () => void) => void {
+  let waits: (() => void) | null = null;
+  let up = false;
+  const now = () => {
+    if (up) return;
+    up = true;
+    clearTimeout(latest);
+    waits?.();
+  };
+  const latest = setTimeout(now, LIGHT_COMES_MS);
+  lock.once('closed', now);
+  lock.webContents.on('input-event', (_event, { type, modifiers }) => {
+    // Not the key still held from the press that sent the token.
+    if (type === 'mouseDown' || type === 'touchStart') now();
+    else if ((type === 'rawKeyDown' || type === 'keyDown') && !modifiers?.includes('isautorepeat')) now();
+  });
+  return (show) => {
+    if (up) show();
+    else waits = show;
+  };
+}
 
 /** Has `run` called at each of something's moments; what it returns ends that. */
 type Follow = (run: () => void) => () => void;
