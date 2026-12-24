@@ -15,7 +15,7 @@ import {
 } from '../youtube-standin';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { expectFits } from './fit';
-import { launchApp, letTimePass, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { launchApp, letTimePass, operatorPage, operatorReady, type PageGlobals, typeTime } from './helpers';
 import { logText } from './log-lines';
 import { filesUnder, findSecrets } from './secrets';
 import { freePort, readFlv, rtmpListener, streamPage, testFfmpeg } from './stream-helpers';
@@ -147,8 +147,18 @@ test('schedule on YouTube, the key in the profile by itself, go live on that bro
   await expect(dialog.getByTestId('youtube-for-kids')).toHaveValue('no');
   await dialog.getByTestId('youtube-title').fill('Placeholder sabha');
   await dialog.getByTestId('youtube-description').fill('Placeholder words.');
-  await dialog.getByTestId('youtube-date').fill(tomorrow());
-  await dialog.getByTestId('youtube-time').fill('18:30');
+  // The day, on the month's sheet: Escape closes the sheet alone, and the keyboard is back on the date.
+  const day = dialog.getByTestId('youtube-date');
+  await day.click();
+  const month = dialog.getByRole('dialog', { name: 'Choose the date', exact: true });
+  await expect(month).toBeVisible();
+  await win.keyboard.press('Escape');
+  await expect(month).toBeHidden();
+  await expect(day).toBeFocused();
+  await day.press('Enter');
+  await month.locator(`[data-day="${tomorrow()}"]`).click();
+  await expect(month).toBeHidden();
+  await typeTime(dialog.getByTestId('youtube-time'), '18:30');
   await expectNoSeriousA11yIssues(win, 'Schedule a stream');
   await expectFits(dialog, 'Schedule a stream at 1280 x 720');
   await dialog.getByTestId('youtube-schedule-save').click();

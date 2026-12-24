@@ -62,7 +62,7 @@ function render() {
   hooks.at = 0;
   hooks.effects = [];
   hooks.layouts = [];
-  return Art({ slot: 'about', width: 480, height: 270, children: createElement('svg') });
+  return Art({ slot: 'empty', width: 480, height: 270, children: createElement('svg') });
 }
 function run(effect: EffectCallback | undefined) {
   expect(effect).toBeTypeOf('function');

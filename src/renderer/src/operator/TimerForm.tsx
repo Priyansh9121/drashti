@@ -3,6 +3,7 @@ import type { TimerFields, TimerKind, TimerState } from '../../../shared/timers'
 import { parseDuration, TIMER_KIND_NAMES, TIMER_KINDS, timerDuration } from '../../../shared/timers';
 import { Button } from '../ui/Button';
 import { Field, Select, TextInput } from '../ui/Field';
+import { TimeInput } from '../ui/TimeInput';
 import { Checkbox } from '../ui/Toggle';
 
 /**
@@ -76,9 +77,7 @@ export function TimerForm({
       placeholder="5:00"
     />
   );
-  const timeInput = (
-    <TextInput aria-label="Time of day" type="time" value={at} onChange={(e) => setAt(e.target.value)} />
-  );
+  const timeInput = <TimeInput aria-label="Time of day" value={at} onChange={setAt} />;
   const counts = kind === 'countdown' || kind === 'countdown_to_time';
   const overrunBox = (
     <Checkbox

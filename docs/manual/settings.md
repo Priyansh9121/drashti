@@ -14,6 +14,10 @@ The top bar has the date, what is live, **Stream**, **Phones**, **Picture in Pic
 
 1. Point at the gap between two columns.
 2. Drag it to the side, and let go. Drashti keeps the width.
+3. For more room, press the small round key on the edge of the playlists, **Fold the playlists**. They become a slim rail: the **Library**, **Sabha flow**, **New**, and each playlist as its first letters. Rest the mouse on one to read its name.
+4. Press the round key again, **Open the playlists**, for the whole list. Drashti remembers it.
+
+The rail opens by itself for the **Library**, for **Sabha flow**, while you name a new playlist, and when you hold a dragged file over it. **Clear all**, **Black-out**, **Back**, **Next** and **Oops** stay in their place.
 
 ![The window’s three columns: point at the gap between two to make one wider](../screenshots/operator-1280x720.png)
 
@@ -80,6 +84,24 @@ If the colour you had is no longer in the list, Drashti has opened in the new on
 5. Drashti holds it still by itself on a computer without a graphics chip, while streaming or recording on a computer with four cores or fewer, and when the computer is set to reduce motion. It moves again by itself afterwards.
 
 ![The Appearance window: Moving and Motion](../screenshots/appearance-motion.png)
+
+## Switches
+
+**What it is.** How the on and off switches in Drashti's own windows are drawn. There are 13: **Plain**, **Glass**, **Ink**, **Snow globe**, **Mercury**, **Dot lamps**, **Rolling stone**, **Tide**, **Neon**, **Power core** and **Daybreak**, and two for a children's sabha, **Paper crane** and **Sleepy ball**.
+
+In every one, off has the knob at the left, in the shade, and on has it at the right, lit. With **Motion** set to **Bold**, a drawn one moves once when you press it with the mouse, then stands still. By key, and while anything is live, it changes at once. **Black-out**, **LIVE**, **Pro** and **Simple** and the show's other controls never change with them.
+
+**When you would use it.** For the pleasure of it. Until you choose, Drashti uses the ones that suit the colour.
+
+**How:**
+
+1. Choose **View**, **Appearance**, then **Appearance…**
+2. Under **Switches**, press one to try it. It is now every switch in Drashti's own windows.
+3. Press it again, as often as you like, to see it go off and on.
+4. Press **All 13 switches** to see the others.
+5. Choose **Plain** to have the simple ones.
+
+![The Appearance window: the switches, each as large as it is to try](../screenshots/appearance-switches.png)
 
 ## Motion
 

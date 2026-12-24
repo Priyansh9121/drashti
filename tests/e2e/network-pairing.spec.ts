@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { device, type Engine, networkOn, NETWORK_ENV, pairByQr, pairingCode, TABLET } from './devices';
 import { expectFits } from './fit';
-import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { holdTo, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -94,7 +94,7 @@ test('the Network panel turns it on, pairs a phone by QR code and another by typ
   // Remove asks first, then the device is gone (and cut off: network.spec checks its feed and token).
   const row = panel.getByTestId('device-row').filter({ hasText: 'Placeholder phone' });
   await row.getByTestId('remove-device').click();
-  await win.getByTestId('remove-device-confirm').getByRole('button', { name: 'Remove' }).click();
+  await holdTo(win.getByTestId('remove-device-confirm'), 'remove');
   await expect(panel.getByTestId('device-row')).toHaveCount(1);
   await app.close();
 });

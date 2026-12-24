@@ -3,7 +3,7 @@ import { versionMismatch } from '../../src/shared/nodes';
 import type { PageGlobals } from './helpers';
 import { launchMain, launchNode, nodesStatus, nodeView, pairNode, typePairing, nodeCode } from './nodes';
 import { freePort } from './stream-helpers';
-
+import { holdTo } from './helpers';
 /*
  * Output nodes, pairing and trust (Session 13): Main and a node as two
  * Drashti instances on this computer. The node pairs with the code Main
@@ -38,7 +38,7 @@ test('a node pairs with the code Main shows, and is cut off at once when removed
 
     // Removed on Main: cut off at once; the node forgets its pairing and says why.
     await card.getByRole('button', { name: 'Remove' }).click();
-    await main.win.getByTestId('node-remove-confirm').getByRole('button', { name: 'Remove' }).click();
+    await holdTo(main.win.getByTestId('node-remove-confirm'), 'remove');
     await expect(main.win.getByTestId('node-card')).toHaveCount(0);
     await expect(node.page.getByTestId('node-pair-form')).toBeVisible({ timeout: 10_000 });
     await expect(

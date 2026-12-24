@@ -9,6 +9,8 @@ import {
   WHITE,
   type Appearance,
 } from '../../../shared/appearance/appearances';
+import { switchStyleOf } from '../../../shared/appearance/switches';
+import { SwitchesChoice } from './SwitchesChoice';
 import { Button } from '../ui/Button';
 import { listCard } from '../ui/cards';
 import { ChosenMark, choiceCard } from '../ui/choice';
@@ -350,6 +352,7 @@ export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
         {/* The short settings first (AP2): they sat under all the cards. */}
         <MotionChoice motion={view?.motion ?? 'calm'} />
         <MovingChoice on={view?.moving ?? true} shown={shown} />
+        <SwitchesChoice chosen={switchStyleOf(view?.switches)} />
         <SectionTitle id="appearance-choose">Colours</SectionTitle>
         {/* The favourite heart beside the search, naming the one shown (AP2): it sat far below the card it stars. */}
         <div className="flex items-center gap-2">
@@ -465,6 +468,7 @@ export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
         <ConfirmDialog
           title={`Delete “${deleting.name}”?`}
           confirmLabel="Delete"
+          forGood
           testId="appearance-delete-confirm"
           onCancel={() => {
             setDeleting(null);

@@ -1,0 +1,144 @@
+/*
+ * The slip that Ready? prints (operator/ReadySlip.tsx): warm paper with dark ink in every colour, a shade dimmer in a
+ * dark one, out of the slot of a small dark printer. Its words are 7:1 on it, its marks and edges 3:1.
+ */
+[data-slip] {
+  --slip-paper: light-dark(#fffdf7, #efe8da);
+  --slip-edge: rgb(60 40 20 / 24%);
+  --slip-ink: #211c16;
+  --slip-line: #6e6455;
+  --slip-look: #8a4b00;
+}
+[data-slip-printer] {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: none;
+  padding: 9px 16px 21px;
+  border-radius: 12px;
+  background: light-dark(#26282d, #17181b);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 18%),
+    inset 0 -4px 0 rgb(0 0 0 / 34%),
+    0 0 0 1px light-dark(#16171a, #3a3d43);
+  color: #c9c6bf;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+[data-slip-printer] > :first-child {
+  color: #f7c871;
+  font-weight: 600;
+}
+[data-slip-printer][data-ready] > :first-child {
+  color: #8fd9a8;
+}
+/* The slit; the paper starts in it. */
+[data-slip-printer]::after {
+  content: '';
+  position: absolute;
+  inset: auto 14px 8px;
+  height: 5px;
+  border-radius: 2.5px;
+  background: #000;
+}
+[data-slip-under] {
+  position: relative;
+  margin: -11px 20px 0;
+  overflow: clip;
+}
+[data-slip-paper] {
+  position: relative;
+  padding: 12px 8px;
+  color: var(--slip-paper);
+  isolation: isolate;
+}
+[data-slip-paper]::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 6px;
+  background: var(--slip-paper);
+  /* Its own edge, for a panel as light as it is. */
+  box-shadow:
+    inset 1px 0 0 var(--slip-edge),
+    inset -1px 0 0 var(--slip-edge);
+}
+[data-slip-torn] {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: block;
+  fill: currentColor;
+  stroke: var(--slip-edge);
+}
+/* The slot's shade on it. */
+[data-slip-under]::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: rgb(0 0 0 / 30%);
+}
+
+/* The paper's own ink, on its words and marks alone: a key on it keeps the window's colours. */
+[data-slip-ink] {
+  --color-fg: var(--slip-ink);
+  --color-success: #1c6b3c;
+  color: var(--slip-ink);
+}
+[data-slip-look] {
+  border-color: var(--slip-look);
+  border-style: solid;
+  border-width: 1px 1px 1px 4px;
+  border-radius: 6px;
+  background: #fbe9c6;
+}
+[data-slip-look] [data-slip-ink] {
+  color: #4a2a00;
+}
+/* A key on it is printed on it too: a line and words of ink, nothing of the window's own metal or glass. */
+[data-slip-paper] [data-variant] {
+  background: none !important;
+  box-shadow: inset 0 0 0 1px var(--slip-line) !important;
+  color: var(--slip-ink) !important;
+
+  &:hover {
+    background: rgb(60 40 20 / 9%) !important;
+  }
+  &:active {
+    background: rgb(60 40 20 / 18%) !important;
+  }
+  &:focus-visible {
+    outline-color: var(--slip-ink);
+  }
+}
+[data-slip-foot] {
+  display: flex;
+  justify-content: flex-end;
+  margin: 6px 4px 0;
+  padding: 10px 6px 8px;
+  border-top: 1px dashed rgb(0 0 0 / 34%);
+}
+/* A rubber stamp, put down by hand: not quite straight. */
+[data-slip-stamp] {
+  padding: 2px 12px 3px;
+  border: 2px solid #1f3f8f;
+  border-radius: 5px;
+  outline: 1px solid #1f3f8f;
+  outline-offset: 2px;
+  color: #1f3f8f;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  rotate: -5deg;
+  /* It comes down from over the paper, which cuts what is past its edge. */
+  transform-origin: 100% 100%;
+}
+@media (forced-colors: active) {
+  [data-slip-torn],
+  [data-slip-printer]::after,
+  [data-slip-under]::after {
+    display: none;
+  }
+}

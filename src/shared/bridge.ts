@@ -32,6 +32,7 @@ import type { PdfJob, PdfPage, PdfPageReceipt, PdfDone } from './editable-source
 import type { PdfCopyFinished, PdfCopyJob, PdfCopyResult, PdfPrintPage } from './pdf-copy';
 import type { QuickBarResult, QuickPin } from './quick-bar';
 import type { AppearanceView, InterfaceMotion, Layout, OwnAppearance } from './appearance/appearances';
+import type { SwitchStyle } from './appearance/switches';
 import type {
   LowerThird,
   LowerThirdDone,
@@ -800,6 +801,8 @@ export interface DrashtiBridge {
     setMoving(on: boolean): Promise<{ ok: true } | { ok: false; message: string }>;
     /** Star or unstar an appearance (Session 60). */
     setFavourite(id: string, on: boolean): Promise<{ ok: true } | { ok: false; message: string }>;
+    /** How the on/off switches are drawn (alpha.31). */
+    setSwitches(style: SwitchStyle): Promise<{ ok: true } | { ok: false; message: string }>;
     /** View › Appearance… was chosen. */
     onOpen(listener: () => void): () => void;
     /** The appearance or the motion changed (every window draws it by itself; the Appearance window shows it). */

@@ -23,8 +23,9 @@ import { type MiddleRow, presentationRows } from '../playlists/rows';
 import { SlideRow } from '../playlists/SlideRow';
 import { Button } from '../ui/Button';
 import { Field, Select } from '../ui/Field';
-import { MoreHorizontal, Presentation, RotateCcw, SquarePen, Timer, Trash2 } from '../ui/icons';
+import { MoreHorizontal, RotateCcw, SquarePen, Timer, Trash2 } from '../ui/icons';
 import { MenuButton } from '../ui/Menu';
+import { LineFigure } from '../ui/LineFigure';
 import { CentredPlace, EmptyState, ErrorState, Loading } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import { useRowsDrawn } from '../ui/rows-drawn';
@@ -360,7 +361,7 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
       {rows.length === 0 ? (
         <CentredPlace>
           <EmptyState
-            icon={Presentation}
+            figure={<LineFigure name="slides" />}
             title="No slides yet"
             first
             // Edit slides at hand, as in the strip above (audit middle C2).

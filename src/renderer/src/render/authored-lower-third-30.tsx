@@ -146,7 +146,7 @@ export function readyAuthored30(): 'none' {
     for (const face of piece.faces) {
       recolour30(face.f, DEFAULT_LOWER_THIRD_LOOK);
       for (const markup of [face.t, face.t2, ...face.words.map((word) => word.t)])
-        if (markup) markupTree(markup, DEFAULT_LOWER_THIRD_LOOK);
+        if (markup) void markupTree(markup, DEFAULT_LOWER_THIRD_LOOK);
     }
   return 'none';
 }

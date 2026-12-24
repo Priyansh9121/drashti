@@ -8,28 +8,25 @@ import { Badge } from '../ui/Badge';
 import { Button, IconButton } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { DROP_AREA } from '../ui/drop-area';
+import { FolderIcon } from '../ui/FolderIcon';
 import { GOLD_TICK } from '../ui/signature';
 import {
   BookTemplate,
-  CopyPlus,
-  Folder,
-  FolderPlus,
   FolderSync,
   ListMusic,
   ListPlus,
   MoreHorizontal,
-  Pencil,
   Play,
   Plus,
   Repeat2,
   Square,
-  Trash2,
 } from '../ui/icons';
-import type { MenuEntry, MenuPlace } from '../ui/Menu';
+import type { MenuPlace } from '../ui/Menu';
 import { isMenuKey, Menu, MenuButton, menuBelow, menuPlace } from '../ui/Menu';
 import { Notice } from '../ui/Notice';
 import { rowClass } from '../ui/ListRow';
 import { glideHighlight } from '../ui/motion';
+import { LineFigure } from '../ui/LineFigure';
 import { EmptyState } from '../ui/States';
 import { useRowsDrawn } from '../ui/rows-drawn';
 import { useScrolls } from '../ui/scrolls';
@@ -37,11 +34,10 @@ import { Tooltip } from '../ui/Tooltip';
 import { TabPanel, Tabs } from '../ui/Tabs';
 import { Truncate } from '../ui/Truncate';
 import { captureRows30, playRows30 } from '../library/filter-motion30';
+import { TreeLines } from '../ui/TreeLines';
 import { TurningChevron } from '../ui/TurningChevron';
 import { RowDelete, RowRename } from '../ui/RowDelete';
 import { useExtras } from '../library/extras-store';
-import { importWithDialog } from '../library/import-store';
-import { takeOff31 } from '../motion/fly31';
 import { useWhatIsThis } from '../help/WhatIsThis';
 import { plural } from '../ui/text';
 import { BoxOverlay, boxChoice, ChosenBar, isSelectAll, rowsTouching, useBoxSelect } from '../ui/select-many';
@@ -51,7 +47,7 @@ import './playlist-empty.css';
 import { libraryRowsDropped, libraryRowsOver } from './DropNewDialog';
 import { startRepeat, stopRepeat } from './repeat-actions';
 import { PlaylistsUnread } from './PlaylistsUnread';
-import { practisePlaylist } from '../practice/practice-store';
+import { newPlaylistEntries, nodeMenu, rowsOfTree, WHAT_EACH_IS } from './playlist-rows';
 import { useEngine } from '../engine/engine-store';
 import { showQuiet } from '../engine/show-quiet';
 import { droppedItems, fromLibrary, isRemoveKey, RenameField } from './playlist-shared';
@@ -66,12 +62,8 @@ import {
   addFromLibrary,
   addToLibraryFolder,
   importIntoLibraryFolder,
-  libraryFolderDestination,
   clickPlaylist,
   createNode,
-  duplicatePlaylist,
-  createRepeatPlaylist,
-  createSmartPlaylist,
   dismissProblem,
   dropFolders,
   importIntoPlaylist,
@@ -91,81 +83,6 @@ import {
 
 // ---- the tree of playlists and folders ------------------------------------------------
 
-/**
- * What each is, in one short line (Session 56, the owner's words of 11 Nov 2026, item 4: "Playlists and folders: keep
- * both, and make the difference clear. A short line explains each"): under New's entries, and in the empty list.
- */
-export const WHAT_EACH_IS = {
-  playlist: {
-    note: 'The running order: Next puts its rows up one after another.',
-    line: 'A playlist is the running order: Next puts its rows up one after another.',
-  },
-  folder: {
-    note: 'Holds playlists, to keep them together.',
-    line: 'A folder holds playlists, to keep them together.',
-  },
-  smart: {
-    note: 'Follows a folder on this computer: what goes in it joins by itself.',
-    line: 'A smart playlist follows a folder on this computer: what goes in it joins by itself.',
-  },
-} as const;
-
-/**
- * A playlist's or folder's menu. `simple` (Session 56: Simple Mode has the playlists and folders): Open, Rename… and
- * Delete…, and a folder's New playlist here and New folder here; Practise and Duplicate stay Pro Mode's (as the main
- * process keeps them), and Simple Mode shows no template.
- */
-function nodeMenu(node: PlaylistNode, simple: boolean): MenuEntry[] {
-  const rename = { label: 'Rename…', icon: Pencil, onSelect: () => startRenaming(node.id) };
-  if (node.template)
-    return [
-      { label: 'Open', icon: BookTemplate, onSelect: () => void openPlaylist(node.id) },
-      { label: 'New playlist from this', icon: ListPlus, onSelect: () => void newFromTemplate(node.id) },
-      rename,
-      {
-        label: 'Delete…',
-        icon: Trash2,
-        danger: true,
-        separatorBefore: true,
-        onSelect: () => requestRemoveNode(node.id),
-      },
-    ];
-  const remove = {
-    label: 'Delete…',
-    icon: Trash2,
-    danger: true,
-    separatorBefore: true,
-    onSelect: () => requestRemoveNode(node.id),
-  };
-  if (!node.isFolder && simple)
-    return [{ label: 'Open', icon: ListMusic, onSelect: () => void openPlaylist(node.id) }, rename, remove];
-  if (!node.isFolder)
-    return [
-      { label: 'Open', icon: ListMusic, onSelect: () => void openPlaylist(node.id) },
-      // Session 55, Part 4: practised in this window only, and duplicated (the owner's ideas T and P).
-      { label: 'Practise this playlist', icon: Play, onSelect: () => void practisePlaylist(node.id) },
-      { label: 'Duplicate', icon: CopyPlus, onSelect: () => void duplicatePlaylist(node.id) },
-      rename,
-      remove,
-    ];
-  return [
-    {
-      label: 'Import files here…',
-      icon: ListPlus,
-      onSelect: () => void importWithDialog('files', libraryFolderDestination(node.id, takeOff31())),
-    },
-    {
-      label: 'Import a folder here…',
-      icon: FolderPlus,
-      onSelect: () => void importWithDialog('folder', libraryFolderDestination(node.id, takeOff31())),
-    },
-    { label: 'New playlist here', icon: ListPlus, onSelect: () => void createNode(false, node.id) },
-    { label: 'New folder here', icon: FolderPlus, onSelect: () => void createNode(true, node.id) },
-    rename,
-    remove,
-  ];
-}
-
 function PlaylistTree({ platform, simple }: { platform: string; simple: boolean }) {
   const tree = usePlaylists((s) => s.tree);
   const unread = usePlaylists((s) => s.unread.playlists);
@@ -178,6 +95,8 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
   const many = markedNodes.length > 1;
   const [menu, setMenu] = useState<{ at: MenuPlace; node: PlaylistNode } | null>(null);
   const [dropOn, setDropOn] = useState<string | null>(null);
+  /** The folder that took what was let go of last, whose front closes over it. */
+  const [took, setTook] = useState<string | null>(null);
   // The library's rows over the list itself (not a playlist in it), which takes them as a new playlist or folder: shown
   // as the column's drop area (alpha.28 UI P2, left audit B4: it took them with no visible target).
   const [listOver, setListOver] = useState(false);
@@ -233,7 +152,6 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
     playRows30(listRef.current, 'data-select-id', true);
   }, [closed]);
 
-  // The rows to show: everything not inside a shut folder, with how deep it is.
   /** Folders' names, for a screen reader: a playlist in a folder says which. */
   const nameOf = useMemo(() => new Map(tree.map((n) => [n.id, n.name])), [tree]);
   /**
@@ -246,22 +164,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
     () => new Set(tree.flatMap((n) => (n.parentId === null ? [] : [n.parentId]))),
     [tree],
   );
-  const rows = useMemo(() => {
-    const depth = new Map<string, number>();
-    const hidden = new Set<string>();
-    const out: { node: PlaylistNode; depth: number }[] = [];
-    for (const node of tree) {
-      const parent = node.parentId;
-      const d = parent === null ? 0 : (depth.get(parent) ?? -1) + 1;
-      depth.set(node.id, d);
-      if (parent !== null && (hidden.has(parent) || closed.includes(parent))) {
-        hidden.add(node.id);
-        continue;
-      }
-      out.push({ node, depth: d });
-    }
-    return out;
-  }, [tree, closed]);
+  const rows = useMemo(() => rowsOfTree(tree, closed), [tree, closed]);
   // Up to the open or chosen one, or one being named, at once; the rest a few a turn (alpha.31).
   const drawn = useRowsDrawn(
     'tree',
@@ -299,34 +202,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
             icon={Plus}
             goo
             variant="secondary"
-            entries={[
-              {
-                label: 'New playlist',
-                icon: ListPlus,
-                note: WHAT_EACH_IS.playlist.note,
-                onSelect: () => void createNode(false),
-              },
-              {
-                label: 'New folder',
-                icon: FolderPlus,
-                note: WHAT_EACH_IS.folder.note,
-                onSelect: () => void createNode(true),
-              },
-              ...(!simple
-                ? [{ label: 'Import a Playlist File (M3U)…', onSelect: () => void importPlaylistFile() }]
-                : []),
-              {
-                label: 'Smart Playlist from a Folder…',
-                icon: FolderSync,
-                note: WHAT_EACH_IS.smart.note,
-                separatorBefore: true,
-                onSelect: () => void createSmartPlaylist(),
-              },
-              // Session 26d: its slides go round by themselves.
-              ...(simple
-                ? []
-                : [{ label: 'Repeat Slides', icon: Repeat2, onSelect: () => void createRepeatPlaylist() }]),
-            ]}
+            entries={newPlaylistEntries(simple)}
           >
             New
           </MenuButton>
@@ -358,7 +234,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
               {/* Three beats (welcome audit E1, left audit E2): what is empty, what a playlist is, and New playlist,
                   New's own first entry, here; what each kind is, behind "What’s the difference?". */}
               <EmptyState
-                icon={ListMusic}
+                figure={<LineFigure name="shelf" />}
                 title="No playlists yet"
                 compact
                 lamp
@@ -424,6 +300,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
           ref={listRef}
           aria-label="Playlists and folders"
           data-testid={tree.length > 0 ? 'playlist-tree' : undefined}
+          data-follow31=""
           hidden={tree.length === 0}
           tabIndex={-1}
           // Outside a playlist's name (which takes them itself), the library's rows dropped with no playlist open: a
@@ -446,7 +323,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
           )}
         >
           <BoxOverlay box={box.box} as="li" />
-          {rows.slice(0, drawn).map(({ node, depth }) => {
+          {rows.slice(0, drawn).map(({ node, depth, lines }) => {
             const open = node.isFolder && !closed.includes(node.id);
             // 7 px and the row's 1 px edge: its icon 8 px in, on the headings' icon line (left audit A4).
             const indent = { paddingLeft: 7 + depth * 14 };
@@ -458,7 +335,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
             const icon = (
               <span aria-hidden="true" data-row-icon31="" className="shrink-0 text-muted">
                 {node.isFolder ? (
-                  <Folder size={16} />
+                  <FolderIcon over={dropOn === node.id} took={took === node.id} />
                 ) : node.kind === 'smart' ? (
                   <FolderSync size={16} />
                 ) : node.kind === 'repeat' ? (
@@ -468,6 +345,8 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                 )}
               </span>
             );
+            // From the middle of its folder's own chevron.
+            const hangs = <TreeLines lines={lines} left={16} step={14} />;
             // The row's words: its name, its marks and its count.
             const words = (
               <>
@@ -509,10 +388,11 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
               return (
                 <li
                   key={node.id}
-                  className="flex min-h-8 items-center gap-1.5 border border-transparent text-sm"
+                  className="relative flex min-h-8 items-center gap-1.5 border border-transparent text-sm"
                   style={indent}
                   data-testid="playlist-rename-row"
                 >
+                  {hangs}
                   {chevron}
                   {icon}
                   <RenameField
@@ -553,6 +433,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                     : undefined
                 }
               >
+                {hangs}
                 {/* Its whole name to the keyboard where it ends in "…" (alpha.27, ui-top11's A pass, the lead's M1: the
                     owner's "show only ⋯" leaves the chosen row's name 44 px at 1024 × 645, "Sab…"). The pointer has its
                     name's title, and a screen reader its whole name: no row is wide enough for every name. */}
@@ -633,6 +514,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                         if (!hasFiles(e) && !fromLibrary(e)) return;
                         e.preventDefault();
                         e.stopPropagation();
+                        setTook(node.id);
                         if (hasFiles(e)) void importIntoLibraryFolder(node.id, droppedPaths(e));
                         else void addToLibraryFolder(node.id, droppedItems(e)).catch(() => undefined);
                         return;
@@ -980,11 +862,11 @@ function TemplateList() {
           itself never goes on the screens.
         </p>
         {templates.length === 0 ? (
-          <EmptyState icon={BookTemplate} title="No templates yet" compact first>
+          <EmptyState figure={<LineFigure name="shelf" />} title="No templates yet" compact first>
             Open a playlist and choose Save as template in its menu.
           </EmptyState>
         ) : (
-          <ul className="space-y-1" aria-label="Templates" data-testid="template-list">
+          <ul className="space-y-1" aria-label="Templates" data-testid="template-list" data-follow31="">
             {templates.map((t) => (
               <li key={t.id} className="flex items-center gap-1">
                 <button

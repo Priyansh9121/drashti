@@ -64,9 +64,7 @@ export const ramp = (x: number, a: number, b: number): number => {
   return t * t * (3 - 2 * t);
 };
 export const out3 = (x: number): number => 1 - (1 - clamp(x)) ** 3;
-export const out4 = (x: number): number => 1 - (1 - clamp(x)) ** 4;
 export const in2 = (x: number): number => clamp(x) ** 2;
-export const in3 = (x: number): number => clamp(x) ** 3;
 export const inOut3 = (x: number): number => {
   const t = clamp(x);
   return t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;

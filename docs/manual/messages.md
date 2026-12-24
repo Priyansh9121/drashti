@@ -14,6 +14,7 @@
 2. Press **Show** (or Enter in the field).
 3. Change the words and press **Update** to put them up.
 4. Press **Take off** to remove it. In the main Drashti window, **F6** removes every message.
+5. Press the pin beside a message to put it on the quick bar and at the top of this list. Press it again to take it off (Pro Mode).
 
 ![The Messages panel: a message up on the screens, with its field, Update and Take off](../screenshots/messages-panel.png)
 
@@ -128,7 +129,7 @@ Good to know:
 **How:**
 
 1. In **Timers**, press **Countdown to the start…**
-2. Set **The sabha’s time**.
+2. Set **The sabha’s time**: click it and type, for example `730p` for 7:30 in the evening. You can also turn its figures with the mouse wheel or drag them, and the two small arrows go a quarter of an hour at a time.
 3. Press **Show the countdown**.
 4. **Hide the countdown** takes it off sooner.
 

@@ -1,11 +1,15 @@
 import { openToolEditor } from './tool-windows';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CALENDAR_LANG_NAMES } from '../../../shared/calendar';
 import type { MessageItem } from '../../../shared/engine/state';
 import type { MessageTemplate } from '../../../shared/messages';
 import { fieldOf, fillMessage, messageItemId, templateFields } from '../../../shared/messages';
 import { placeWords } from '../../../shared/message-look';
 import { pushRemoval } from '../library/undo';
+import { MORPH31, play31 } from '../motion/answers31';
+import { CONSOLE_MOTION30 } from '../motion/console-motion30';
+import { ITS_PRESS_MS, useFliesUp } from '../motion/send-off';
+import { flourish31 } from '../motion/showpiece31';
 import type { TimerState } from '../../../shared/timers';
 import { useEngine } from '../engine/engine-store';
 import { Badge } from '../ui/Badge';
@@ -13,13 +17,15 @@ import { TOOL_ROW } from './tool-row';
 import { cx } from '../ui/cx';
 import { Button, IconButton } from '../ui/Button';
 import { TextInput } from '../ui/Field';
-import { MessageSquare, Pin, PinOff } from '../ui/icons';
+import { Pin, PinIn } from '../ui/icons';
 import { pinIt, unpin, useQuickBar } from '../quick-bar/quick-bar-store';
-import { pinKey, type QuickPin } from '../../../shared/quick-bar';
+import { pinKey, pinnedFirst, type QuickPin } from '../../../shared/quick-bar';
+import { LineFigure } from '../ui/LineFigure';
 import { EmptyState, Loading } from '../ui/States';
 import { TrashButton } from '../ui/TrashButton';
 import { Truncate } from '../ui/Truncate';
 import { useRowsDrawn } from '../ui/rows-drawn';
+import './message-rows.css';
 import { dispatch } from './actions';
 import { useOperateOnly } from '../simple/simple-features-store';
 
@@ -30,15 +36,19 @@ function TemplateRow({
   t,
   timers,
   shown,
+  onPin,
 }: {
   t: MessageTemplate;
   timers: readonly TimerState[];
   shown: boolean;
+  /** It is pinned or unpinned by a press: it goes over the others to its place. */
+  onPin: (row: HTMLElement | null) => void;
 }) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<string | null>(null);
   // In Simple Mode (alpha.22, a tool chosen for it): Show, Update and Take off; pinning and Edit stay Pro Mode's.
   const operateOnly = useOperateOnly();
+  const fliesUp = useFliesUp(shown);
   const names = templateFields(t.template);
   // On the quick bar (Session 55, Part 8): one press shows it, as Show does.
   const pin: QuickPin = { kind: 'message', templateId: t.id, label: t.name };
@@ -50,6 +60,7 @@ function TemplateRow({
       return;
     }
     setProblem(null);
+    fliesUp();
     void dispatch({ type: 'showMessage', message: filled.message });
   };
   return (
@@ -62,14 +73,21 @@ function TemplateRow({
     >
       <div data-tool-keys31="" className="flex items-center gap-2">
         <Truncate text={t.name} className="flex-1 text-sm font-medium" />
-        {shown && <Badge tone="live">On the screens</Badge>}
+        {shown && (
+          <Badge tone="live" data-lands="">
+            On the screens
+          </Badge>
+        )}
         {!operateOnly && (
           <IconButton
-            icon={pinned ? PinOff : Pin}
+            icon={pinned ? PinIn : Pin}
             size="sm"
             label={pinned ? `Unpin “${t.name}” from the quick bar` : `Pin “${t.name}” to the quick bar`}
             data-testid="message-pin"
-            onClick={() => void (pinned ? unpin(pinKey(pin)) : pinIt(pin))}
+            onClick={(event) => {
+              onPin(event.currentTarget.closest('li'));
+              void (pinned ? unpin(pinKey(pin)) : pinIt(pin));
+            }}
           />
         )}
       </div>
@@ -182,17 +200,46 @@ export function MessagesPanel() {
     });
   }, []);
   const isShown = (t: MessageTemplate) => messages.some((m) => m.id === messageItemId(t.id));
-  const drawn = useRowsDrawn('messages', templates?.length ?? 0, templates?.findLastIndex(isShown));
+  // Those on the quick bar stand first, in its order (alpha.31): no list is kept for it, the bar's own pins are.
+  const pins = useQuickBar((s) => s.pins);
+  const rows = pinnedFirst(templates ?? [], pins);
+  const drawn = useRowsDrawn('messages', rows.length, rows.findLastIndex(isShown));
+  // The others stand in their new places at once; the pressed one alone goes over them, while nothing is live.
+  const pressed = useRef<{ row: HTMLElement; top: number; at: number } | null>(null);
+  useLayoutEffect(() => {
+    const from = pressed.current;
+    pressed.current = null;
+    if (!from || performance.now() - from.at > ITS_PRESS_MS || !flourish31()) return;
+    const { row, top } = from;
+    const move = { duration: CONSOLE_MOTION30.move, easing: MORPH31 };
+    row.setAttribute('data-pin-moves', '');
+    play31(
+      row,
+      [{ transform: `translateY(${String(top - row.offsetTop)}px)` }, { transform: 'none' }],
+      move,
+      () => row.removeAttribute('data-pin-moves'),
+    );
+    const goesIn = row.querySelector('[data-testid="message-pin"] svg[fill="currentColor"]');
+    if (goesIn) play31(goesIn, [{ translate: '3px -5px', rotate: '24deg' }, {}], move);
+  }, [pins]);
   return (
     <>
       {templates === null && <Loading label="Loading the messages…" />}
       <ul className="space-y-1.5">
-        {templates?.slice(0, drawn).map((t) => (
-          <TemplateRow key={t.id} t={t} timers={timers} shown={isShown(t)} />
+        {rows.slice(0, drawn).map((t) => (
+          <TemplateRow
+            key={t.id}
+            t={t}
+            timers={timers}
+            shown={isShown(t)}
+            onPin={(row) => {
+              pressed.current = row && { row, top: row.offsetTop, at: performance.now() };
+            }}
+          />
         ))}
       </ul>
       {templates?.length === 0 && (
-        <EmptyState icon={MessageSquare} title="No messages yet" compact first>
+        <EmptyState figure={<LineFigure name="message" />} title="No messages yet" compact first>
           {/* Its way on is New message, in the panel's own heading (welcome audit E9): never a second. */}
           {operateOnly
             ? 'Messages are made in Pro Mode.'
