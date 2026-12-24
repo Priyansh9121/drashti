@@ -1,4 +1,5 @@
 import {
+  clamp,
   part,
   smooth,
   type Film,
@@ -177,11 +178,21 @@ void main() {
 }
 `;
 
+/** The chances of one petal or head, told by where it belongs: it keeps them while the plate glides to another width. */
+function chancesOf(part: number, n: number): () => number {
+  let s = Math.imul(part * 4099 + n + 1, 0x9e3779b1);
+  s = Math.imul(s ^ (s >>> 15), 0x85ebca6b);
+  return chances(s ^ (s >>> 13));
+}
+/** What `chancesOf` calls a part: the red petals of the four sides (0 to 3), their marigolds (4 to 7), and these. */
+const CORNERS = 8;
+const GROUND = 9;
+
 /** Every petal's home, shape and chances for a plate of this size: 12 numbers each, the pale ground first. */
 export function petalsFor(plate: { x: number; y: number; w: number; h: number }): Float32Array {
-  const random = chances(20261225);
   const out: number[] = [];
   const put = (
+    random: () => number,
     x: number,
     y: number,
     z: number,
@@ -193,11 +204,13 @@ export function petalsFor(plate: { x: number; y: number; w: number; h: number })
   ) => out.push(x, y, z, turned, long, wide, cup, kind, random(), random(), random(), random());
   // The ground: pale petals on a loose grid, each over its neighbour's foot.
   const step = 25;
-  for (let y = plate.y + 32; y < plate.y + plate.h - 22; y += step)
-    for (let x = plate.x + 32 + ((y / step) % 2) * 9; x < plate.x + plate.w - 26; x += step + 5)
+  for (let row = 0; row * step < plate.h - 54; row++)
+    for (let n = 0; n * (step + 5) < plate.w - 58; n++) {
+      const random = chancesOf(GROUND + row, n);
       put(
-        x + (random() - 0.5) * 16,
-        y + (random() - 0.5) * 14,
+        random,
+        plate.x + 32 + (row % 2) * 9 + n * (step + 5) + (random() - 0.5) * 16,
+        plate.y + 32 + row * step + (random() - 0.5) * 14,
         -14 + random() * 8,
         random() * 6.283,
         46 + random() * 16,
@@ -205,37 +218,19 @@ export function petalsFor(plate: { x: number; y: number; w: number; h: number })
         0.16 + random() * 0.2,
         0,
       );
-  // Round it, red petals half under the garland, then the marigolds, each head three rings of petals.
+    }
+  // Round it, red petals half under the garland, then the marigolds, each head three rings of petals. Every side is laid
+  // from its start, so a plate that grows only gets more at the end.
   const inset = 3;
-  const w = plate.w - inset * 2,
-    h = plate.h - inset * 2;
-  const round = 2 * (w + h);
-  const on = (d: number): [number, number, number] => {
-    const at = ((d % round) + round) % round;
-    if (at < w) return [plate.x + inset + at, plate.y + inset, -Math.PI / 2];
-    if (at < w + h) return [plate.x + inset + w, plate.y + inset + at - w, 0];
-    if (at < 2 * w + h) return [plate.x + inset + w - (at - w - h), plate.y + inset + h, Math.PI / 2];
-    return [plate.x + inset, plate.y + inset + h - (at - 2 * w - h), Math.PI];
-  };
-  const reds = Math.round(round / 15);
-  for (let i = 0; i < reds; i++) {
-    const [x, y, out_] = on((i + random() * 0.8) * (round / reds));
-    const way = out_ + (random() - 0.5) * 1.5 + (random() < 0.3 ? Math.PI : 0);
-    put(
-      x + Math.cos(way) * 9,
-      y + Math.sin(way) * 9,
-      2 + random() * 5,
-      way - Math.PI / 2,
-      31 + random() * 11,
-      25 + random() * 9,
-      0.35 + random() * 0.4,
-      2,
-    );
-  }
-  const heads = Math.round(round / 40);
-  for (let i = 0; i < heads; i++) {
-    const [x, y] = on((i + 0.5 + (random() - 0.5) * 0.12) * (round / heads));
-    const size = 0.86 + random() * 0.3;
+  const [left, top, w, h] = [plate.x + inset, plate.y + inset, plate.w - inset * 2, plate.h - inset * 2];
+  const sides = [
+    { long: w, out_: -Math.PI / 2, at: (d: number) => [left + d, top] },
+    { long: h, out_: 0, at: (d: number) => [left + w, top + d] },
+    { long: w, out_: Math.PI / 2, at: (d: number) => [left + d, top + h] },
+    { long: h, out_: Math.PI, at: (d: number) => [left, top + d] },
+  ] as const;
+  const head = (random: () => number, x: number, y: number, grown: number, over: number) => {
+    const size = (0.86 + random() * 0.3) * grown;
     for (const [n, far, long, wide, lift, cup] of [
       [11, 10.5, 13, 11, 8, 0.3],
       [9, 5.8, 11.5, 9.5, 12, 0.65],
@@ -245,9 +240,10 @@ export function petalsFor(plate: { x: number; y: number; w: number; h: number })
       for (let k = 0; k < n; k++) {
         const a = start + (k / n) * 6.283 + (random() - 0.5) * 0.25;
         put(
+          random,
           x + Math.cos(a) * far * size,
           y + Math.sin(a) * far * size,
-          lift + random() * 2,
+          over + lift + random() * 2,
           a - Math.PI / 2,
           long * size * (0.9 + random() * 0.25),
           wide * size,
@@ -256,7 +252,37 @@ export function petalsFor(plate: { x: number; y: number; w: number; h: number })
         );
       }
     }
-  }
+  };
+  const pitch = 40;
+  sides.forEach(({ long, out_, at }, side) => {
+    for (let n = 0; (n + 0.4) * 15 < long; n++) {
+      const random = chancesOf(side, n);
+      const [x = 0, y = 0] = at((n + random() * 0.8) * 15);
+      const way = out_ + (random() - 0.5) * 1.5 + (random() < 0.3 ? Math.PI : 0);
+      put(
+        random,
+        x + Math.cos(way) * 9,
+        y + Math.sin(way) * 9,
+        2 + random() * 5,
+        way - Math.PI / 2,
+        31 + random() * 11,
+        25 + random() * 9,
+        0.35 + random() * 0.4,
+        2,
+      );
+    }
+    // The last one before the corner is small where there is little room for it.
+    for (let n = 1; n * pitch < long - 20; n++) {
+      const random = chancesOf(side + sides.length, n);
+      const [x = 0, y = 0] = at(n * pitch + (random() - 0.5) * 5);
+      head(random, x, y, smooth(clamp((long - n * pitch - 20) / 16)), 0);
+    }
+  });
+  [left, left + w].forEach((x, k) => {
+    [top, top + h].forEach((y, j) => {
+      head(chancesOf(CORNERS, k * 2 + j), x, y, 1.08, 5);
+    });
+  });
   return new Float32Array(out);
 }
 
