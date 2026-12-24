@@ -13,6 +13,7 @@ import { AFTER_START_MS, type ConvertService } from './convert-service';
 import { ClipExports, type ExportSourceResult } from './clip-export-service';
 import { copyInto, placeCombined, type CombineIntoDeps } from './combine-into';
 import { CombineVideos } from './combine-service';
+import { PIECES_FOLDER } from './pieced-video';
 import { DECODE_PROFILE_NAMES, decodeHardware } from './decode-hardware';
 import { judgeComputer, type ProxyComputer } from './proxy-plan';
 import { ProxyService } from './proxy-service';
@@ -130,6 +131,7 @@ export function registerVideoCopies(deps: VideoCopyIpcDeps) {
   };
   const clips = new ClipExports({
     conversions: deps.conversions,
+    workDir: join(deps.mediaDir, PIECES_FOLDER),
     kept: copyRequests(join(deps.mediaDir, 'video-clip-clips.json')),
     resolve: (request) => {
       if (request.frame === 'edited')
@@ -187,7 +189,7 @@ export function registerVideoCopies(deps: VideoCopyIpcDeps) {
   const combines = new CombineVideos({
     pickCopy: (name) => deps.exportDialog?.(name) ?? Promise.resolve(null),
     mediaDir: deps.mediaDir,
-    workDir: join(deps.mediaDir, 'video-combine-work'),
+    workDir: join(deps.mediaDir, PIECES_FOLDER),
     row: (id) => deps.media.about(id),
     conversions: deps.conversions,
     // The save gate (alpha.22): only what plays, the stream or a recording holds a combine the operator asked for.

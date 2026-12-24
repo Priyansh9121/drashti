@@ -151,15 +151,12 @@ describe('a keyframe about every 2 s in Drashti’s own x264 encodes (a28-seek)'
       info: info(Number(rate)),
       words: words(rate),
     });
-    expect(interval(combinePlan([input('/a.mp4', '25'), input('/b.mp4', '25')]).args('/out.mp4'))).toEqual({
-      most: '50',
-      least: '25',
-    });
-    expect(interval(combinePlan([input('/a.mp4', '29.97'), input('/b.mp4', '25')]).args('/out.mp4'))).toEqual(
-      {
-        most: '60',
-        least: '30',
-      },
-    );
+    const made = (rate: string) =>
+      combinePlan([input('/a.mp4', rate), input('/b.mp4', '25')])
+        .pieces.filter((piece) => piece.kind === 'make')
+        .map((piece) => interval(piece.args('/out.mp4', 'libx264', 1)));
+    expect(made('25').length).toBeGreaterThan(0);
+    for (const each of made('25')) expect(each).toEqual({ most: '50', least: '25' });
+    for (const each of made('29.97')) expect(each).toEqual({ most: '60', least: '30' });
   });
 });

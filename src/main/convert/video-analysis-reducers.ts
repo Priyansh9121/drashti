@@ -17,24 +17,22 @@ export class WaveformReducer {
     this.highs = new Float32Array(count).fill(Number.NEGATIVE_INFINITY);
   }
   push(chunk: Buffer): void {
-    for (const byte of chunk) {
-      if (this.lowByte === null) {
-        this.lowByte = byte;
-        continue;
-      }
-      const raw = this.lowByte | (byte << 8);
+    let at = 0;
+    if (this.lowByte !== null && chunk.length > 0) {
+      this.take(Buffer.from([this.lowByte, chunk[at++] ?? 0]).readInt16LE(0));
       this.lowByte = null;
-      const sample = (raw >= 32768 ? raw - 65536 : raw) / 32768;
-      if (this.offset < this.samples) {
-        const at = Math.min(
-          this.lows.length - 1,
-          Math.floor((this.offset * this.lows.length) / this.samples),
-        );
-        this.lows[at] = Math.min(this.lows[at] ?? sample, sample);
-        this.highs[at] = Math.max(this.highs[at] ?? sample, sample);
-      }
-      this.offset++;
     }
+    for (; at + 1 < chunk.length; at += 2) this.take(chunk.readInt16LE(at));
+    if (at < chunk.length) this.lowByte = chunk[at] ?? null;
+  }
+  private take(raw: number): void {
+    if (this.offset < this.samples) {
+      const sample = raw / 32768;
+      const at = Math.min(this.lows.length - 1, Math.floor((this.offset * this.lows.length) / this.samples));
+      if (sample < (this.lows[at] ?? 0)) this.lows[at] = sample;
+      if (sample > (this.highs[at] ?? 0)) this.highs[at] = sample;
+    }
+    this.offset++;
   }
   finish(): WaveformData {
     if (this.offset === 0 || this.lowByte !== null) throw new Error('No complete audio samples were read.');

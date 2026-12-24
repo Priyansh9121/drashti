@@ -63,6 +63,7 @@ const bridge: DrashtiBridge = {
       on(IPC.app.redo, () => {
         listener();
       }),
+    undoTyping: (how) => invoke(IPC.app.undoTyping, how),
     onNotice: (listener) =>
       on(IPC.app.notice, ({ text, mediaId }) => {
         listener(text, mediaId);
