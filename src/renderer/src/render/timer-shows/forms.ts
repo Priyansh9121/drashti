@@ -1,6 +1,6 @@
 import type { ShowFrame } from './frame';
 import { fontOf, remembered, sheet, wideOf } from './kit';
-import { inParts } from './store';
+import { wholeOf } from './store';
 
 /*
  * The forms of characters as numbers (alpha.31), for the shows whose light is worked out for every point: how far in
@@ -81,7 +81,7 @@ function depths(cover: Float32Array, w: number, h: number): Float32Array {
 }
 
 /** The square of the height a liquid stands at, in points: twice as much is held as leaks out through the edge. */
-function pool(cover: Float32Array, w: number, h: number): Float32Array {
+function* pool(cover: Float32Array, w: number, h: number): Generator<undefined, Float32Array> {
   let small = new Float32Array(0);
   let [sw, sh] = [0, 0];
   // From coarse to fine, so that what is in the middle is there at once.
@@ -98,12 +98,14 @@ function pool(cover: Float32Array, w: number, h: number): Float32Array {
         holds[y * cw + x] = 1 / (4 + 6 * by * by * (1 - c) ** 2);
         if (sw > 0) u[y * cw + x] = small[Math.min(sh - 1, y >> 1) * sw + Math.min(sw - 1, x >> 1)] ?? 0;
       }
-    for (let turn = 0; turn < 44; turn++)
+    for (let turn = 0; turn < 44; turn++) {
+      if (by === 1 && turn % 11 === 0) yield;
       for (let y = 1; y < ch - 1; y++)
         for (let at = y * cw + 1; at < y * cw + cw - 1; at++) {
           const all = (u[at - 1] ?? 0) + (u[at + 1] ?? 0) + (u[at - cw] ?? 0) + (u[at + cw] ?? 0);
           u[at] = (u[at] ?? 0) + 1.72 * ((all + 2 * by * by) * (holds[at] ?? 0) - (u[at] ?? 0));
         }
+    }
     [small, sw, sh] = [u, cw, ch];
   }
   return small;
@@ -153,48 +155,54 @@ function beadsOf(deep: Float32Array, w: number, h: number): Float32Array {
   return beads;
 }
 
+/** A character's form, a few milliseconds of the work at a time: a page that makes it ahead goes on between them. */
+function* made(f: ShowFrame, ch: string): Generator<undefined, Form> {
+  const w = Math.round(wideOf(ch) * FINE) + 2 * ROOM_AT;
+  const h = FORM_H;
+  const [, ctx] = sheet(w, h);
+  const cover = new Float32Array(w * h);
+  if (ctx) {
+    ctx.font = fontOf(f, FINE);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#fff';
+    ctx.fillText(ch, w / 2, h / 2 + FINE * 1.12 * 0.357);
+    const { data } = ctx.getImageData(0, 0, w, h);
+    for (let i = 0; i < cover.length; i++) cover[i] = (data[4 * i + 3] ?? 0) / 255;
+  }
+  yield;
+  const deep = depths(cover, w, h);
+  yield;
+  // As a liquid takes it: its corners drawn round.
+  const round = softer(cover, w, h, Math.round(0.024 * FINE)).map((v) =>
+    Math.min(1, Math.max(0, (v - 0.5) * 9 + 0.5)),
+  );
+  const far = depths(round, w, h);
+  yield;
+  // Outside it goes on falling as it fell at the edge of a stroke of the usual width.
+  const falls = (yield* pool(round, w, h)).map((v, i) => {
+    const d = far[i] ?? 0;
+    return (d > 0 ? v : v + 0.16 * FINE * d) / FINE ** 2;
+  });
+  yield;
+  // Smooth from point to point, or its edge is seen to be made of them.
+  const [u, cut] = [softer(falls, w, h, 1), softer(deep, w, h, 1)];
+  yield;
+  const at = new Float32Array(4 * w * h);
+  const slope = (i: number, by: number): number => (((u[i + by] ?? 0) - (u[i - by] ?? 0)) / 2) * FINE;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = Math.min(h - 2, Math.max(1, y)) * w + Math.min(w - 2, Math.max(1, x));
+      at.set([slope(i, 1), slope(i, w), u[i] ?? 0, (cut[i] ?? 0) / FINE], 4 * (y * w + x));
+    }
+  return { w, at, beads: beadsOf(deep, w, h) };
+}
+
 const forms = remembered<Form>(48);
 /** A character's form in the look's font. */
 export function formOf(f: ShowFrame, ch: string): Form {
   const name = `form ${f.font} ${ch}`;
-  return forms(name, () =>
-    inParts(name, () => {
-      const w = Math.round(wideOf(ch) * FINE) + 2 * ROOM_AT;
-      const h = FORM_H;
-      const [, ctx] = sheet(w, h);
-      const cover = new Float32Array(w * h);
-      if (ctx) {
-        ctx.font = fontOf(f, FINE);
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'alphabetic';
-        ctx.fillStyle = '#fff';
-        ctx.fillText(ch, w / 2, h / 2 + FINE * 1.12 * 0.357);
-        const { data } = ctx.getImageData(0, 0, w, h);
-        for (let i = 0; i < cover.length; i++) cover[i] = (data[4 * i + 3] ?? 0) / 255;
-      }
-      const deep = depths(cover, w, h);
-      // As a liquid takes it: its corners drawn round.
-      const round = softer(cover, w, h, Math.round(0.024 * FINE)).map((v) =>
-        Math.min(1, Math.max(0, (v - 0.5) * 9 + 0.5)),
-      );
-      const far = depths(round, w, h);
-      // Outside it goes on falling as it fell at the edge of a stroke of the usual width.
-      const falls = pool(round, w, h).map((v, i) => {
-        const d = far[i] ?? 0;
-        return (d > 0 ? v : v + 0.16 * FINE * d) / FINE ** 2;
-      });
-      // Smooth from point to point, or its edge is seen to be made of them.
-      const [u, cut] = [softer(falls, w, h, 1), softer(deep, w, h, 1)];
-      const at = new Float32Array(4 * w * h);
-      const slope = (i: number, by: number): number => (((u[i + by] ?? 0) - (u[i - by] ?? 0)) / 2) * FINE;
-      for (let y = 0; y < h; y++)
-        for (let x = 0; x < w; x++) {
-          const i = Math.min(h - 2, Math.max(1, y)) * w + Math.min(w - 2, Math.max(1, x));
-          at.set([slope(i, 1), slope(i, w), u[i] ?? 0, (cut[i] ?? 0) / FINE], 4 * (y * w + x));
-        }
-      return { w, at, beads: beadsOf(deep, w, h) };
-    }),
-  );
+  return forms(name, () => wholeOf(name, () => made(f, ch)));
 }
 
 const pairs = remembered<Float32Array>(120);

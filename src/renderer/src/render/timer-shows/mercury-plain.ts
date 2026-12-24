@@ -8,6 +8,7 @@ import {
   fontOf,
   greatBox,
   lastSecond,
+  stoodFor,
   mix,
   picture,
   resting,
@@ -358,7 +359,7 @@ export function mercuryPlain(ctx: CanvasRenderingContext2D, f: ShowFrame): void 
     return;
   }
   const n = lastSecond(f);
-  const since = n === null ? f.since : 1000 * n - (f.left ?? 0);
+  const since = stoodFor(f, n);
   const now = n === null ? cells(f) : alone(ctx, f, n, since);
   const foot = Math.max(...now.map(footOf));
   ctx.drawImage(glass(f, foot), 0, 0, f.w, f.h);

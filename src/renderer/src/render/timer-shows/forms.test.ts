@@ -52,7 +52,9 @@ describe('a character as numbers', () => {
     for (const from of [0, 4, 8]) {
       const [right = 0, down = 0, square = 0, deep = 0] = numbers(form, middle + from, y);
       const x = (from + 0.5) / FINE;
-      expect(square, `${String(from)} points out`).toBeCloseTo(r * r - x * x, 3);
+      // Half a point leaks out through the edge at either side (forms.ts, pool): as a rod so much wider, no more.
+      expect(square, `${String(from)} points out`).toBeGreaterThan(r * r - x * x);
+      expect(square, `${String(from)} points out`).toBeLessThan((r + 1 / FINE) ** 2 - x * x);
       expect(right).toBeCloseTo(-2 * x, 1);
       expect(down).toBeCloseTo(0, 2);
       expect(deep).toBeCloseTo(r - x, 1);

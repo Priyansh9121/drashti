@@ -1,7 +1,7 @@
 import { type Chip, onChip, type Paint } from './chip';
 import { BEADS, formOf, runsTo } from './forms';
 import { type Box, type DrawShow, END_MS, type ShowFrame } from './frame';
-import { between, type Cell, cells, chance, labelled, lastSecond, mix, smooth, unit } from './kit';
+import { between, type Cell, cells, chance, labelled, lastSecond, mix, smooth, stoodFor, unit } from './kit';
 import { throwsBack } from './matter';
 import { DROPS, FOOT, GLASS, METAL, studioPicture } from './mercury-metal';
 import {
@@ -240,7 +240,7 @@ const end = (ctx: CanvasRenderingContext2D, f: ShowFrame, past: number, own: End
 const metalWay = (ctx: CanvasRenderingContext2D, f: ShowFrame): boolean => {
   if (f.past !== null) return end(ctx, f, f.past, endOf(ctx, f, f.past));
   const n = lastSecond(f);
-  const since = n === null ? f.since : 1000 * n - (f.left ?? 0);
+  const since = stoodFor(f, n);
   const row = n === null ? cells(f) : alone(ctx, f, n, since);
   const sent = sentBy(row, since);
   const now = row.map((cell): Part => ({ cell, was: cell.changed ? cell.was : '', since, sent }));
@@ -249,7 +249,7 @@ const metalWay = (ctx: CanvasRenderingContext2D, f: ShowFrame): boolean => {
     ground(chip, f, foot);
     const on = studio(chip, f);
     around(on, f, foot, row);
-    if (n !== null) {
+    if (n !== null && since < 1000) {
       const q = since / 1000;
       on.set('uRing', 0.31, 0.5, 1.1 * q ** 0.8, 0.9 * (1 - unit(q * 1.15)) ** 1.5);
     }

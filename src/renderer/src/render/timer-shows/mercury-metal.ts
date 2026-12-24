@@ -1,4 +1,5 @@
 import { BEADS, FORM_AT } from './forms';
+import { wholeOf } from './store';
 import { smooth, unit } from './kit';
 
 /*
@@ -57,20 +58,27 @@ function studioLight(x: number, y: number): [number, number, number] {
   add(0.55 * unit((-front - 0.72) / 0.28), 0.9, 0.96, 1.08);
   return [r, g, b];
 }
-let studio: Float32Array | null = null;
-/** The studio as a picture, by where a surface looks: made once. */
-export function studioPicture(): { w: number; at: Float32Array } {
-  if (studio) return { w: STUDIO, at: studio };
+/** So many rows of it in one step. */
+const ROWS = 32;
+function* painted(): Generator<undefined, Float32Array> {
   const at = new Float32Array(4 * STUDIO * STUDIO);
-  for (let j = 0; j < STUDIO; j++)
+  for (let j = 0; j < STUDIO; j++) {
+    if (j % ROWS === 0) yield;
     for (let i = 0; i < STUDIO; i++) {
       let [x, y] = [(2 * (i + 0.5)) / STUDIO - 1, (2 * (j + 0.5)) / STUDIO - 1];
       const far = Math.hypot(x, y);
       if (far > 0.998) [x, y] = [(x / far) * 0.998, (y / far) * 0.998];
       at.set([...studioLight(x, y), 1], 4 * (j * STUDIO + i));
     }
-  return { w: STUDIO, at: (studio = at) };
+  }
+  return at;
 }
+let studio: Float32Array | null = null;
+/** The studio as a picture, by where a surface looks: made once. */
+export const studioPicture = (): { w: number; at: Float32Array } => ({
+  w: STUDIO,
+  at: (studio ??= wholeOf('studio', painted)),
+});
 
 /**
  * uCell: where the place of a digit begins, in the picture's pixels, and its height. uGlass: how far down the glass

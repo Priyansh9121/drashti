@@ -11,6 +11,7 @@ import {
   LABEL_FOOT,
   labelled,
   lastSecond,
+  stoodFor,
   mix,
   picture,
   resting,
@@ -150,7 +151,7 @@ function endOf(f: ShowFrame, past: number): Scene {
 export function sceneOf(f: ShowFrame): Scene {
   if (f.past !== null) return endOf(f, f.past);
   const n = lastSecond(f);
-  const since = n === null ? f.since : 1000 * n - (f.left ?? 0);
+  const since = stoodFor(f, n);
   const all = n === null ? crystalRow(f) : alone(f, n, since);
   const own = blockOf(f, all);
   // It draws together round the number that stands alone, and again as that has one digit.

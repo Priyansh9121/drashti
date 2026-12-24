@@ -152,6 +152,10 @@ export function glow(
 export const lastSecond = (f: ShowFrame): number | null =>
   f.left !== null && f.left > 0 && f.left <= 10_000 && f.text !== '' ? Math.ceil(f.left / 1000) : null;
 
+/** How long the time, or the second `n` that stands alone, has been there; Infinity where none went before it. */
+export const stoodFor = (f: ShowFrame, n: number | null): number =>
+  n === null || !Number.isFinite(f.since) ? f.since : 1000 * n - (f.left ?? 0);
+
 /** The box a second standing alone fills: the numbers' and more, clear of a label above. */
 export function greatBox(f: ShowFrame): Box {
   const n = f.numbers;

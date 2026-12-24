@@ -80,6 +80,19 @@ export function inParts<T>(
   return go.on;
 }
 
+/** What these steps come to, one after another: as inParts, for what is worked out and not drawn. */
+export function wholeOf<T>(name: string, steps: () => Generator<undefined, T>): T {
+  const go = (waiting.get(name)?.on as Generator<undefined, T> | undefined) ?? steps();
+  for (;;) {
+    // One that ends, or fails, is not gone on with.
+    waiting.delete(name);
+    const step = go.next();
+    if (step.done === true) return step.value;
+    if (until < Infinity) waiting.set(name, { on: go, next: 0, by: drawing });
+    mayStop();
+  }
+}
+
 /** Every store there is, and what is to be done as something goes from it. */
 const stores = new Map<Map<string, unknown>, (made: unknown) => void>();
 const users = new WeakMap<object, Set<TimerShow>>();
