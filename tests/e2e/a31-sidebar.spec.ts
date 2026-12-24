@@ -14,6 +14,7 @@ import {
   operatorReady,
   type PageGlobals,
 } from './helpers';
+import { PLAYLIST } from './placeholder-show';
 import { makeTestImage } from './test-media';
 import { launchMotionApp } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
@@ -458,6 +459,82 @@ test('a chat’s popup waits while it is pointed at and goes once it is left; a 
     await post(CHAT_API.send, { text: 'Placeholder second' });
     await expect(pop).toBeVisible();
     await expect(pop, 'the mouse lies still under it').toHaveCount(0, { timeout: 15_000 });
+  } finally {
+    await app.close();
+  }
+});
+
+test('a long playlist’s end can be scrolled clear of a chat’s popup, so Add a video… takes its press; nothing moves as the popup comes and goes, and a short playlist has no scroll bar for it', async () => {
+  test.setTimeout(150_000);
+  const { app, win } = await launchMotionApp({ ...NETWORK_ENV, DRASHTI_TEST_MOTION_AT_START: '' });
+  try {
+    await cardsShow(win);
+    const { port } = await networkOn(win);
+    const token = await pairToken(win, port, 'remote', 'Placeholder phone');
+    const post = async (path: string, body: object) => {
+      expect((await apiCall(port, path, { method: 'POST', token, body })).status).toBe(200);
+    };
+    await post(CHAT_API.name, { name: 'Placeholder Sender' });
+    await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
+    const key = win.getByTestId('playlist-add-video');
+    const list = win.getByTestId('playlist-items');
+    const pop = win.getByTestId('chat-pop');
+    /** The room past the list's end, how far it is scrolled, where the key stands, and whether a press on it is its own. */
+    const read = () =>
+      list.evaluate((el) => {
+        const video = el.querySelector('[data-testid="playlist-add-video"]');
+        const at = video?.getBoundingClientRect();
+        const hit = at && document.elementFromPoint(at.x + at.width / 2, at.bottom - 2);
+        return {
+          over: el.scrollHeight - el.clientHeight,
+          top: el.scrollTop,
+          y: at?.y,
+          own: Boolean(hit && video?.contains(hit)),
+        };
+      });
+    const zoomTo = (factor: number) =>
+      app.evaluate(({ BrowserWindow }, f) => {
+        for (const w of BrowserWindow.getAllWindows())
+          if (w.webContents.getURL().includes('index.html')) w.webContents.setZoomFactor(f);
+      }, factor);
+
+    await sizeOperatorWindow(app, win, { width: 1024, height: 645 });
+    for (const zoom of [1, 2]) {
+      await zoomTo(zoom);
+      await expect.poll(() => win.evaluate(() => innerWidth)).toBeLessThanOrEqual(1024 / zoom + 8);
+      await settled(win);
+      // To its end, and at 200 % the window's page too, which is taller than the window then.
+      await list.evaluate((el) => {
+        el.scrollTo({ top: el.scrollHeight, behavior: 'instant' });
+        el.scrollIntoView({ block: 'end', behavior: 'instant' });
+      });
+      const before = await read();
+      expect(before.over, `at ${String(zoom * 100)} %: a list longer than its place`).toBeGreaterThan(8);
+      // The tallest it can be: a name, two lines, and that there are more.
+      for (const n of [1, 2])
+        await post(CHAT_API.send, { text: `Placeholder ${String(n)}\nsecond line\nthird` });
+      await expect(pop).toBeVisible();
+      await settled(win);
+      expect(await read(), `at ${String(zoom * 100)} %, the popup up`).toEqual({ ...before, own: true });
+      await key.click();
+      const dialog = win.getByRole('dialog');
+      await expect(dialog).toBeVisible();
+      await win.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await expect(pop).toHaveCount(0, { timeout: 20_000 });
+      expect(await read(), `at ${String(zoom * 100)} %, the popup gone`).toEqual({ ...before, own: true });
+    }
+
+    await zoomTo(1);
+    await win.evaluate(async (name) => {
+      const d = (globalThis as PageGlobals).drashti;
+      const made = await d.playlists.create(name, null, false);
+      if (!made.ok) throw new Error(made.message);
+    }, 'Placeholder short');
+    await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder short' }).click();
+    await expect(key).toBeVisible();
+    await settled(win);
+    expect((await read()).over, 'a short list').toBe(0);
   } finally {
     await app.close();
   }

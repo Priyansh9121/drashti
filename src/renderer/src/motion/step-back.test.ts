@@ -3,17 +3,18 @@ import { noteShowChange } from '../engine/show-changed';
 
 const may = vi.hoisted(() => ({ play: true }));
 vi.mock('./showpiece31', () => ({ showpiece31: () => may.play }));
-import { layerOver, originIn, standAllForward, STEP_BACK, stepBack } from './step-back';
+import { boxForward, layerOver, originIn, standAllForward, STEP_BACK, stepBack } from './step-back';
 
 /** A part of the window that is drawn at once as large as it was asked to be, and whose movements end when told. */
 class Part {
   style = { scale: '', transformOrigin: '' };
   moves: { to: unknown; end: () => void }[] = [];
   constructor(
-    readonly box = { left: 0, top: 0, width: 0, height: 0 },
+    public box = { left: 0, top: 0, width: 0, height: 0 },
     readonly holds: unknown = null,
   ) {}
   querySelector = () => this.holds;
+  contains = (node: unknown) => node === this.holds;
   getBoundingClientRect = () => this.box;
   animate = (frames: { scale: string }[]) => {
     const heard: (() => void)[] = [];
@@ -35,7 +36,10 @@ beforeEach(() => {
   may.play = true;
   vi.stubGlobal('innerWidth', 1000);
   vi.stubGlobal('innerHeight', 600);
-  vi.stubGlobal('getComputedStyle', (part: Part) => ({ scale: part.style.scale || 'none' }));
+  vi.stubGlobal('getComputedStyle', (part: Part) => ({
+    scale: part.style.scale || 'none',
+    transformOrigin: part.style.transformOrigin,
+  }));
   vi.stubGlobal('document', { querySelectorAll: () => [left, middle, holdsLive] });
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -95,5 +99,32 @@ describe('what lies behind a dialog steps back, and comes forward as the last on
     expect(line.moves).toHaveLength(2);
     standAllForward();
     expect(line.style).toEqual({ scale: '', transformOrigin: '' });
+  });
+
+  it('a key in it is known by the place it has once all stands forward again, wherever it is drawn now', () => {
+    const drawn = (px: number, about: number) => about + (px - about) * STEP_BACK;
+    const whole = { left: 0, top: 60, width: 200, height: 500 };
+    const key = { left: 40, top: 100, width: 80, height: 32 };
+    // As the browser says them while the window stands back about its middle, 500 across and 300 down.
+    const small = (box: typeof key) => ({
+      left: drawn(box.left, 500),
+      top: drawn(box.top, 300),
+      width: box.width * STEP_BACK,
+      height: box.height * STEP_BACK,
+    });
+    const button = { getBoundingClientRect: () => small(key) };
+    const part = new Part(whole);
+    vi.stubGlobal('document', { querySelectorAll: () => [part] });
+    const over = layerOver();
+    part.box = small(whole);
+    part.contains = (node) => node === button;
+    const at = boxForward(button as unknown as Element);
+    for (const side of ['left', 'top', 'width', 'height'] as const)
+      expect(at[side]).toBeCloseTo(key[side], 6);
+    over();
+    part.finish();
+    expect(boxForward(button as unknown as Element), 'and as it is drawn once nothing stands back').toEqual(
+      small(key),
+    );
   });
 });
