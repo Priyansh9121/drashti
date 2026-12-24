@@ -1,4 +1,5 @@
 import { AuthoredLowerThird30 } from './authored-lower-third-30';
+export { authoredAhead30 } from './authored-lower-third-30';
 import { useFilms } from './films-load';
 import { designForStyle30, fallbackNameChangeClock30 } from '../../../shared/lower-third-clock-30';
 import { NativeVectorOrnament29 } from './native-vector-ornament-29';

@@ -15,7 +15,7 @@ import { preloadStudioFontsOnceDrawn } from '../render/studio-fonts';
 import { preloadTemplateDesignsOnceDrawn29 } from '../render/template-designs-29';
 import { onceDrawnAndIdle } from '../render/once-drawn-idle';
 import { loadThreeBackends } from '../render/three-effects';
-import { readyFilms } from '../render/films-load';
+import { readyAuthored, readyFilms } from '../render/films-load';
 import { PlacedInParent } from '../render/Placed';
 import { SceneBoundary } from '../render/SceneBoundary';
 import { StageScreen } from '../render/StageScreen';
@@ -380,6 +380,11 @@ function Output() {
     if (!ready || stage || chipless) return;
     return onceDrawnAndIdle(readyFilms);
   }, [ready, stage, chipless]);
+  // The older ones need no chip, and a slow computer's page the longest to read their code.
+  useEffect(() => {
+    if (!ready || stage) return;
+    return onceDrawnAndIdle(readyAuthored);
+  }, [ready, stage]);
   useEffect(() => {
     connectOutput();
     // Fonts first, so the first live slide never shows a fallback font.
