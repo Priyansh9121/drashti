@@ -74,20 +74,20 @@ describe('reduce', () => {
         ...show(index, undefined, at),
         transition: { kind, durationMs },
       });
-      let s = reduce(initialEngineState(), by(0, 0, 'liquid') as EngineAction);
+      let s = reduce(initialEngineState(), by(0, 0, 'liquid'));
       expect(s.layers.slide?.transition?.kind).toBe('liquid');
-      s = reduce(s, by(1, 250, 'liquid') as EngineAction);
+      s = reduce(s, by(1, 250, 'liquid'));
       expect(s.layers.slide?.transition).toEqual({ kind: 'dissolve', durationMs: 500 });
       // Still running, that Fade too: then at rest.
-      s = reduce(s, by(2, 600, 'lens') as EngineAction);
+      s = reduce(s, by(2, 600, 'lens'));
       expect(s.layers.slide?.transition?.kind).toBe('dissolve');
-      s = reduce(s, by(0, 1100, 'lens') as EngineAction);
+      s = reduce(s, by(0, 1100, 'lens'));
       expect(s.layers.slide?.transition).toEqual({ kind: 'lens', durationMs: 1000 });
       // The others the graphics chip draws, the same.
-      s = reduce(s, by(1, 1500, 'gl-swirl') as EngineAction);
+      s = reduce(s, by(1, 1500, 'gl-swirl'));
       expect(s.layers.slide?.transition?.kind).toBe('dissolve');
       // Every other change plays as it was chosen, however quickly it is pressed.
-      s = reduce(s, by(2, 1700, 'gold-dust') as EngineAction);
+      s = reduce(s, by(2, 1700, 'gold-dust'));
       expect(s.layers.slide?.transition?.kind).toBe('gold-dust');
     });
 
