@@ -34,6 +34,7 @@ export function EdgeKey({
       <Tooltip content={label} kbd={kbd} side="bottom" describes={false}>
         <button
           type="button"
+          className="edge-key-face"
           aria-label={label}
           aria-expanded={open}
           aria-controls={controls}
