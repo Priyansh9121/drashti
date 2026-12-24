@@ -14,13 +14,13 @@ import { lowerThirdInputSchema } from './lower-thirds';
 import { templateDesign29 } from './lower-third-template-data-29';
 
 /** alpha.31's own designs (render/films/; their ids are pinned in lower-third-catalogue-30.test.ts). */
-const FILMS_31 = 12;
+const FILMS = 12;
 
 describe('the reviewed200 in the actual native catalogue and gallery paths', () => {
   it('keeps the original108 first, then every reviewed200 exactly once', () => {
     expect(LOWER_THIRD_TEMPLATES.slice(0, 108).map(({ id, input }) => ({ id, input }))).toEqual(legacy);
     expect(LOWER_THIRD_TEMPLATES.slice(0, 308)).toHaveLength(308);
-    expect(LOWER_THIRD_TEMPLATES).toHaveLength(402 + FILMS_31);
+    expect(LOWER_THIRD_TEMPLATES).toHaveLength(402 + FILMS);
     expect(LOWER_THIRD_TEMPLATES.slice(308).map((t) => t.id)).toEqual(
       LOWER_THIRD_DESIGNS_30.map((d) => `lt30-${d.id}`),
     );
@@ -34,7 +34,7 @@ describe('the reviewed200 in the actual native catalogue and gallery paths', () 
     // after them. All retains the original 308 unchanged, followed by the exact approved 94.
     const legacyIds = new Set(LEGACY_LOWER_THIRD_TEMPLATES.map(({ id }) => id));
     expect(BEST_LOWER_THIRD_TEMPLATES).toHaveLength(20);
-    expect(RECOMMENDED_LOWER_THIRD_TEMPLATES).toHaveLength(114 + FILMS_31);
+    expect(RECOMMENDED_LOWER_THIRD_TEMPLATES).toHaveLength(114 + FILMS);
     expect(BEST_LOWER_THIRD_TEMPLATES.filter(({ id }) => !legacyIds.has(id))).toEqual([]);
   });
 
@@ -89,12 +89,12 @@ describe('the reviewed200 in the actual native catalogue and gallery paths', () 
     expect(templatesOfTier('pro').filter((t) => !t.id.startsWith('lt30-'))).toHaveLength(191);
     expect(templatesOfTier('pro').filter((t) => t.id.startsWith('lt30-'))).toHaveLength(12);
     expect(templatesOfTier('max').filter((t) => !t.id.startsWith('lt30-'))).toHaveLength(86);
-    expect(templatesOfTier('max').filter((t) => t.id.startsWith('lt30-'))).toHaveLength(70 + FILMS_31);
+    expect(templatesOfTier('max').filter((t) => t.id.startsWith('lt30-'))).toHaveLength(70 + FILMS);
     expect(
       ['standard', 'pro', 'max'].flatMap((tier) =>
         LOWER_THIRD_TEMPLATES.filter((template) => template.tier === tier),
       ),
-    ).toHaveLength(402 + FILMS_31);
+    ).toHaveLength(402 + FILMS);
   });
 
   it.each(['lt29-unregistered', 'lt29-__proto__', 'constructor', 'toString'])(
