@@ -488,7 +488,13 @@ export const eclipse: DrawShow = (ctx, f) => {
   const high = Math.max(h * 0.4, w * 0.2);
   ctx.globalAlpha = unit(0.3 + 0.7 * s.dark - 0.45 * day);
   ctx.drawImage(ART.horizon, 0, foot + 0.13 * high - high, w, high);
+  // While it is day still, and the sky pale, the light low down is warm: or it would be grey.
+  const warm = ctx.createLinearGradient(0, foot - 0.16 * h, 0, foot);
+  warm.addColorStop(0, clear('#a04a08', 0));
+  warm.addColorStop(1, clear('#a04a08', 0.85 * (1 - s.dark ** 2) * (1 - 0.7 * day)));
   ctx.globalAlpha = 1;
+  ctx.fillStyle = warm;
+  ctx.fillRect(0, foot - 0.16 * h, w, 0.16 * h + 1);
   // Held back while the beads are there; whole as the ring is.
   const held =
     f.left === null

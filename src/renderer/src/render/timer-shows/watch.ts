@@ -107,7 +107,7 @@ function rowOf(s: Scene, text: string, alone: boolean): Box {
   return { x: s.x - w / 2, y: s.y - s.r * 0.07 - h / 2, w, h };
 }
 /** Between two numerals, a share of their height: each stands in a well of its own. */
-export const GAP = 0.05;
+export const GAP = 0.07;
 /** Where its time stands: on its bridge. */
 export const watchTime = (f: ShowFrame): Box => rowOf(sceneOf(f), f.text, false);
 
@@ -488,7 +488,7 @@ function numerals(ctx: CanvasRenderingContext2D, s: Scene, now: Row, come: numbe
   const y = now.plate.y + (now.plate.h - h) / 2;
   ctx.globalAlpha = a;
   for (const cell of now.cells) {
-    const box = { x: cell.x - cell.h * 0.012, y, w: cell.w + cell.h * 0.024, h };
+    const box = { x: cell.x - cell.h * 0.024, y, w: cell.w + cell.h * 0.048, h };
     if (/\d/u.test(cell.ch)) ctx.drawImage(well(box.w, h), Math.round(box.x), Math.round(y));
     roll(ctx, s, box, cell.changed ? come : 1, [cell], cell.was ? [{ ...cell, ch: cell.was }] : []);
   }
