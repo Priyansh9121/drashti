@@ -979,6 +979,8 @@ function night(seed: number, count: number, music = false): void {
   readRows();
   let clock = 1000;
   let transport = new RecordingTransport();
+  /** With music, no track ends in the middle of an order: time goes by between them (pass). */
+  const tick = () => (music ? clock : (clock += 1));
   /** What is waited for: it comes as time goes by, and a crash forgets it. */
   let waiting: { at: number; run: () => void }[] = [];
   const options: EngineOptions = music
@@ -993,7 +995,7 @@ function night(seed: number, count: number, music = false): void {
         },
       }
     : {};
-  let engine = new ShowEngine(source, transport, () => (clock += 1), playlists, options);
+  let engine = new ShowEngine(source, transport, tick, playlists, options);
   let mirror = new EngineMirror();
   mirror.apply(engine.snapshot());
   let heard = 0;
@@ -1129,6 +1131,21 @@ function night(seed: number, count: number, music = false): void {
     for (const id of [heard.sound, heard.over, ...(heard.from === 'music' ? TRACKS : [])]) everHeard.add(id);
     const { sound, from, over } = model.up;
     expect(heard, 'what is heard').toEqual({ sound, from, over });
+  };
+
+  /** Time goes by, and what was waited for comes. */
+  const pass = (ms: number) => {
+    const till = clock + ms;
+    const { layers } = engine.current;
+    for (;;) {
+      const [due] = waiting.filter((w) => w.at <= till).sort((x, y) => x.at - y.at);
+      if (!due) break;
+      waiting = waiting.filter((w) => w !== due);
+      clock = Math.max(clock, due.at);
+      due.run();
+    }
+    clock = till;
+    model.up = { ...model.up, ...heardAt(layers, till) };
   };
 
   const turns: [number, string, () => void][] = [
@@ -1523,7 +1540,7 @@ function night(seed: number, count: number, music = false): void {
         const saved = stopped(engine);
         transport = new RecordingTransport();
         waiting = [];
-        engine = new ShowEngine(source, transport, () => (clock += 1), playlists, options);
+        engine = new ShowEngine(source, transport, tick, playlists, options);
         engine.restore(JSON.parse(JSON.stringify(saved)) as typeof saved);
         mirror = new EngineMirror();
         mirror.apply(engine.snapshot());
@@ -1566,17 +1583,7 @@ function night(seed: number, count: number, music = false): void {
       music ? 9 : 0,
       'time goes by',
       () => {
-        const till = clock + 1000 + upTo(random() < 0.3 ? 200_000 : 40_000);
-        const { layers } = engine.current;
-        for (;;) {
-          const [due] = waiting.filter((w) => w.at <= till).sort((x, y) => x.at - y.at);
-          if (!due) break;
-          waiting = waiting.filter((w) => w !== due);
-          clock = Math.max(clock, due.at);
-          due.run();
-        }
-        clock = Math.max(clock, till);
-        model.up = { ...model.up, ...heardAt(layers, till) };
+        pass(1000 + upTo(random() < 0.3 ? 200_000 : 40_000));
       },
     ],
   ];
@@ -1588,6 +1595,7 @@ function night(seed: number, count: number, music = false): void {
     log.push(turn[1]);
     const where = () => `seed ${String(seed)}, order ${String(i)}: ${log.slice(-8).join(' > ')}`;
     try {
+      if (music) pass(50);
       turn[2]();
       hear();
       const { slide } = engine.current.layers;
