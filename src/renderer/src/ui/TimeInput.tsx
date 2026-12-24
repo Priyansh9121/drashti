@@ -49,6 +49,19 @@ const handsAt = ({ h, m }: TimeOfDay, off: Turned) => {
 };
 const STILL: Turned = { hour: 0, minute: 0, half: 0 };
 
+/** A movement that begins now: `draw` has what is left of it, 1 to 0, slow as it comes to rest. What it returns stops it. */
+function runOut(draw: (left: number) => void): () => void {
+  const began = performance.now();
+  let frame = 0;
+  const step = (now: number) => {
+    const left = (1 - Math.min(1, Math.max(0, now - began) / CONSOLE_MOTION30.move)) ** 3;
+    draw(left);
+    if (left > 0) frame = requestAnimationFrame(step);
+  };
+  step(began);
+  return () => cancelAnimationFrame(frame);
+}
+
 /**
  * Whether this computer says 1 PM or 13: asked of the browser's own time field, which goes by the computer's settings, a
  * Mac's "24-hour time" too, where the language alone does not. Its AM and PM, if it has them, are made very wide.
@@ -96,7 +109,7 @@ export function TimeInput({
   /** The time the drums stand at or turn to, and how many rows each still has to go. */
   const goal = useRef(time);
   const off = useRef<Turned>({ ...STILL });
-  const frame = useRef(0);
+  const stop = useRef<() => void>(undefined);
   const typed = useRef<{ from: TimeOfDay; keys: string; part: TimePart; whole: boolean } | null>(null);
   const held = useRef<{ part: TimePart; y: number; from: number; turned: boolean } | null>(null);
   const wheeled = useRef({ sum: 0, at: 0 });
@@ -127,16 +140,13 @@ export function TimeInput({
   };
   /** The rows that are left run out, and slow as they come to rest. */
   const settle = () => {
-    cancelAnimationFrame(frame.current);
+    stop.current?.();
     const from = { ...off.current };
-    const began = performance.now();
-    const step = (now: number) => {
-      const left = (1 - Math.min(1, Math.max(0, now - began) / CONSOLE_MOTION30.move)) ** 3;
-      for (const part of parts) off.current[part] = from[part] * left;
-      draw();
-      if (left > 0) frame.current = requestAnimationFrame(step);
-    };
-    if (consolePointerMotion30()) step(began);
+    if (consolePointerMotion30())
+      stop.current = runOut((left) => {
+        for (const part of parts) off.current[part] = from[part] * left;
+        draw();
+      });
     else {
       off.current = { ...STILL };
       draw();
@@ -147,7 +157,7 @@ export function TimeInput({
     // Drawn over what this render wrote, while they turn.
     if (root.current?.hasAttribute('data-turning')) draw();
   });
-  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  useEffect(() => () => stop.current?.(), []);
 
   const say = (next: TimeOfDay) => {
     goal.current = next;
@@ -202,7 +212,7 @@ export function TimeInput({
       typed.current = null;
       take(parts[parts.indexOf(part) + to] ?? part);
     } else if (e.key === 'Backspace' || e.key === 'Delete') {
-      if (typed.current) read(typed.current, typed.current.keys.slice(0, -1));
+      if (typed.current) read(typed.current, typed.current.keys.replace(/.$/u, ''));
     } else if (e.key.length === 1) type(e.key, part);
     else return;
     e.preventDefault();
@@ -216,7 +226,7 @@ export function TimeInput({
   const onPointerDown = (e: PointerEvent<HTMLElement>, part: TimePart) => {
     if (e.button !== 0) return;
     typed.current = null;
-    cancelAnimationFrame(frame.current);
+    stop.current?.();
     const { top, height } = e.currentTarget.getBoundingClientRect();
     const y = (e.clientY - top) / height;
     // Beside the one that is chosen, a press takes the next one there. Only once the field is in use: the first press
