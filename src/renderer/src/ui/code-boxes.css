@@ -82,6 +82,10 @@ body.web [data-code-row] {
 [data-code-cell]::before {
   content: attr(data-letter) / '';
 }
+/* A new code's, on their way (motion/figures-run.ts). */
+[data-code-cell][data-runs]::before {
+  content: attr(data-runs) / '';
+}
 [data-code-cell='empty']::before {
   content: '';
   width: 5px;

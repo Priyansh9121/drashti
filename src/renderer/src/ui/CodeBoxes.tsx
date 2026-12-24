@@ -1,8 +1,9 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import type { InputHTMLAttributes, KeyboardEvent, MouseEvent, Ref } from 'react';
-import { ANSWERS31, byKey31, moving31, play31, shakeFrames31 } from '../motion/answers31';
+import { answering31, ANSWERS31, byKey31, moving31, play31, shakeFrames31 } from '../motion/answers31';
 import { CONSOLE_LINEAR30 } from '../motion/console-motion30';
 import type * as Drops from '../motion/code-drops';
+import { runFigures } from '../motion/figures-run';
 import type { Reads } from './code-figures';
 import { placeOf, readTyped, TICK_WIDE, tickPath } from './code-figures';
 import './code-boxes.css';
@@ -73,8 +74,12 @@ export function CodeShown({
   className,
   ...data
 }: { code: string; className?: string } & DataAttributes) {
+  const row = useRef<HTMLParagraphElement>(null);
+  // Its figures run through others as it comes.
+  useLayoutEffect(() => (row.current && answering31() ? runFigures(row.current) : undefined), [code]);
   return (
     <p
+      ref={row}
       role="img"
       aria-label={code.split('').join(' ')}
       data-code-row="shown"

@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { cardsShow, catchAt, letGo } from './a31-cards';
+import { NETWORK_ENV, networkOn } from './devices';
 import { chooseMenuItem, letTimePass, openSection, type PageGlobals } from './helpers';
 import { launchMotionApp } from './ui29-operator-motion-native';
 
@@ -14,7 +15,7 @@ import { launchMotionApp } from './ui29-operator-motion-native';
 const PLANE = "[data-answer-layer31='plane']";
 
 async function start() {
-  const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
+  const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively', ...NETWORK_ENV });
   await cardsShow(win);
   await quiet(win);
   return { app, win };
@@ -333,6 +334,48 @@ test('a message pinned to the quick bar rises over the others to the top of Mess
     await expect(row).toHaveCSS('z-index', 'auto');
     await row.getByTestId('message-pin').click();
     await expect.poll(names).toBe('ABC');
+  } finally {
+    await app.close();
+  }
+});
+
+test('a new pairing code’s figures run and stop from left to right, and the code is there to be read from the first moment', async () => {
+  test.setTimeout(150_000);
+  const { app, win } = await start();
+  try {
+    await networkOn(win);
+    await win.getByTestId('open-network').click();
+    const panel = win.getByTestId('network-panel');
+    await expect(panel.getByTestId('pair-remote')).toBeVisible();
+    await letGo(win);
+    // What the page says at each frame, from the code's first.
+    await win.evaluate(() => {
+      const at = globalThis as { codes?: { text: string; runs: number[] }[] };
+      at.codes = [];
+      const look = () => {
+        const code = document.querySelector('[data-testid="pairing-code"]');
+        if (code)
+          at.codes?.push({
+            text: `${code.getAttribute('aria-label') ?? ''}|${code.textContent}`,
+            runs: [...code.querySelectorAll('[data-code-cell]')].flatMap((cell, i) =>
+              cell.hasAttribute('data-runs') ? [i] : [],
+            ),
+          });
+        if ((at.codes?.length ?? 0) < 60) requestAnimationFrame(look);
+      };
+      look();
+    });
+    await panel.getByTestId('pair-remote').click();
+    const seen = () =>
+      win.evaluate(() => (globalThis as { codes?: { text: string; runs: number[] }[] }).codes ?? []);
+    await expect.poll(async () => (await seen()).length).toBe(60);
+    const codes = await seen();
+    expect(new Set(codes.map(({ text }) => text)).size).toBe(1);
+    expect(codes[0]?.text).toMatch(/^(?:\d ){5}\d\|\d{6}$/u);
+    expect(codes[0]?.runs.length).toBeGreaterThan(0);
+    // Those still running are always the last ones.
+    for (const { runs } of codes) expect(runs).toEqual(runs.map((_, i) => 6 - runs.length + i));
+    expect(codes.at(-1)?.runs).toEqual([]);
   } finally {
     await app.close();
   }
