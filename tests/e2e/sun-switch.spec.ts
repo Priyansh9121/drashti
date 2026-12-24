@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { chooseMenuItem, type PageGlobals } from './helpers';
+import { expectLiveWords } from './live-words';
 import { launchMotionApp, owner } from './ui29-operator-motion-native';
 import { cutOff, sizeOperatorWindow } from './window-size';
 
@@ -208,6 +209,54 @@ test('at 1024 a round key opens it over the bar: nothing else there moves or is 
     await win.locator('[data-header-states]').click();
     await expect(pill).toHaveCount(0);
     await expect(win.locator('html')).toHaveAttribute('data-appearance', 's92');
+  } finally {
+    await app.close();
+  }
+});
+
+/** At 1024 in the night's look, the first of three slides live, and the crossings counted from here on. */
+async function liveAt1024(app: Parameters<typeof sizeOperatorWindow>[0], win: Page) {
+  await sizeOperatorWindow(app, win, { width: 1024, height: 645 });
+  await choose(win, 's83');
+  await dispatch(win, { type: 'clearAll' });
+  await win.getByTestId('slide-thumb').first().click();
+  await expectLiveWords(win, 'Language test slides · slide 1 of 3');
+  await watch(win);
+  return { key: win.getByTestId('day-key'), pill: win.getByTestId('day-switch') };
+}
+
+test('no press for the show is lost: opened by the mouse, the round key’s pill leaves the arrows to the slides', async () => {
+  const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
+  try {
+    const { key, pill } = await liveAt1024(app, win);
+    await key.click();
+    await expect(pill).toBeVisible();
+    await win.keyboard.press('ArrowRight');
+    await expectLiveWords(win, 'Language test slides · slide 2 of 3');
+    await expect(pill).toBeVisible();
+    expect((await counted(win)).chosen).toEqual([]);
+    await win.keyboard.press('Escape');
+    await expect(pill).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});
+
+test('opened by the keyboard it has the arrows, and one held down is one choice and no slide', async () => {
+  const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
+  try {
+    const { key, pill } = await liveAt1024(app, win);
+    await key.press('Enter');
+    await expect(stop(pill, 'Night')).toBeFocused();
+    for (let i = 0; i < 6; i++) await win.keyboard.down('ArrowLeft');
+    await win.keyboard.up('ArrowLeft');
+    await rests(win, pill, 'Dusk');
+    await expect(stop(pill, 'Dusk')).toBeFocused();
+    // The next one, pressed anew, goes on from there.
+    await win.keyboard.press('ArrowLeft');
+    await rests(win, pill, 'Day');
+    expect((await counted(win)).chosen).toEqual(['s92', 's82']);
+    await expectLiveWords(win, 'Language test slides · slide 1 of 3');
   } finally {
     await app.close();
   }

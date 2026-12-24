@@ -33,9 +33,11 @@ describe('alpha.30 approved lower-third clocks', () => {
       expect(lowerThirdFrame30(design, 'next', 0).durationMs, design.id).toBeLessThanOrEqual(2500);
     }
   });
-  it('contains exactly the 94 approved unique designs', () => {
-    expect(LOWER_THIRD_DESIGNS_30).toHaveLength(94);
-    expect(new Set(LOWER_THIRD_DESIGNS_30.map((d) => d.id)).size).toBe(94);
+  it('contains exactly the 94 approved unique designs, then alpha.31’s own', () => {
+    const own = LOWER_THIRD_DESIGNS_30.filter((d) => d.group === 'film');
+    expect(LOWER_THIRD_DESIGNS_30).toHaveLength(94 + own.length);
+    expect(LOWER_THIRD_DESIGNS_30.slice(94)).toEqual(own);
+    expect(new Set(LOWER_THIRD_DESIGNS_30.map((d) => d.id)).size).toBe(94 + own.length);
     expect(lowerThirdDesign30('OB-18')?.name).toBe('Camera shutter');
     expect(lowerThirdDesign30('unknown')).toBeUndefined();
   });

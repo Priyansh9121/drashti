@@ -12,6 +12,7 @@ import { cx } from '../ui/cx';
 import { useMode } from '../operator/mode-store';
 import { closeOsc, openOsc, saveOsc, useOsc } from './osc-store';
 import { MoreAbout } from '../ui/MoreAbout';
+import { Waiting } from '../ui/Waiting';
 
 /**
  * Keep the enabled door visible even with OSC control's section folded away, in either mode. Drawn as the states
@@ -126,6 +127,7 @@ function OscDialog({ status, error, pro }: { status: OscStatus; error: string | 
       {error && <Notice tone="danger">{error}</Notice>}
       {status.message && <Notice tone="warning">{status.message}</Notice>}
       <p role="status" className="text-sm" data-testid="osc-state">
+        {status.state === 'starting' && <Waiting kind="joining" className="mr-1.5" />}
         <Words31>
           {status.state === 'listening'
             ? 'Listening for listed senders'

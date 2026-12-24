@@ -306,7 +306,7 @@ async function everyRow(): Promise<Played[]> {
     ...alpha29.NEW_LOWER_THIRD_TEMPLATES_29.flatMap((d, i, all) =>
       template(d.id, i < Math.ceil(all.length / 2) ? 'lower-thirds-29' : 'lower-thirds-29-more'),
     ),
-    // All 94 alpha.30 designs once, with their actual authored clocks, in two bounded sets.
+    // All 94 alpha.30 designs once, with their actual authored clocks, in two bounded sets; alpha.31's own after them.
     ...clock30.LOWER_THIRD_DESIGNS_30.flatMap((d, i) =>
       template(`lt30-${d.id}`, i < 47 ? 'lower-thirds-30' : 'lower-thirds-30-more'),
     ),

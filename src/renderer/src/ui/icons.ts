@@ -5,17 +5,22 @@
  * buttons have text, or an aria-label and a tooltip (IconButton).
  */
 import { createElement, forwardRef } from 'react';
+import {
+  MessageCircle as PlainMessageCircle,
+  MessageSquare as PlainMessageSquare,
+  Smartphone as PlainSmartphone,
+} from 'lucide-react';
 import type { LucideIcon, LucideProps } from 'lucide-react';
 import { RectangleHorizontal } from 'lucide-react';
 
 export type { LucideIcon as Icon } from 'lucide-react';
 export { Camera, CircleDot, HardDrive, KeyRound, Mic, Radio, Video, Wifi, WifiOff } from 'lucide-react';
 // The local network: phones and tablets, pairing by QR code; printing.
-export { Printer, QrCode, Smartphone, TabletSmartphone } from 'lucide-react';
+export { Printer, QrCode, TabletSmartphone } from 'lucide-react';
 // Sending (the chat, a report, an object to the back).
 export { Send } from 'lucide-react';
 // The chat with paired phones (alpha.23, QA23-CHAT-1): the operator's section and the phone's page.
-export { MessageCircle, MessagesSquare } from 'lucide-react';
+export { MessagesSquare } from 'lucide-react';
 // Looks (what each screen group shows), stage layouts, masks, key and fill, and MIDI.
 export { Blend, KeyboardMusic, LayoutTemplate } from 'lucide-react';
 // Lower Thirds (Session 44).
@@ -132,11 +137,9 @@ export {
   ListFilter,
   ListMusic,
   ListPlus,
-  Loader,
   Lock,
   Maximize2,
   Minus,
-  MessageSquare,
   Monitor,
   MonitorOff,
   MoreHorizontal,
@@ -184,3 +187,15 @@ export {
 export const BlackOut = forwardRef<SVGSVGElement, LucideProps>(function BlackOut(props, ref) {
   return createElement(RectangleHorizontal, { ...props, ref, fill: 'currentColor' });
 }) as LucideIcon;
+
+/** With lines more, seen only while the icon moves (styles/icon-moves.css): at rest it is Lucide's own drawing. */
+const withMore = (Shape: LucideIcon, ...lines: string[]): LucideIcon =>
+  forwardRef<SVGSVGElement, LucideProps>(function Drawn(props, ref) {
+    const more = lines.map((d) => createElement('path', { key: d, d, opacity: 0 }));
+    return createElement(Shape, { 'aria-hidden': true, ...props, ref }, more);
+  }) as LucideIcon;
+/** A phone, and its call going out on both sides. */
+export const Smartphone = withMore(PlainSmartphone, 'M2 9a4 4 0 0 0 0 6', 'M22 9a4 4 0 0 1 0 6');
+/** A message, and the three dots of one being written. */
+export const MessageCircle = withMore(PlainMessageCircle, 'M8 12h.01', 'M12 12h.01', 'M16 12h.01');
+export const MessageSquare = withMore(PlainMessageSquare, 'M8 11h.01', 'M12 11h.01', 'M16 11h.01');

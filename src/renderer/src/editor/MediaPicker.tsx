@@ -10,9 +10,10 @@ import { MediaStill } from '../render/MediaStill';
 import { MissingBadge, UnplayableBadge } from '../ui/Badge';
 import { Dialog } from '../ui/Dialog';
 import { TextInput } from '../ui/Field';
-import { Image, Music, Search } from '../ui/icons';
+import { Music, Search } from '../ui/icons';
 import { nearing31 } from '../ui/in-sight31';
 import { Near31 } from '../ui/Near31';
+import { LineFigure } from '../ui/LineFigure';
 import { EmptyState, Loading } from '../ui/States';
 import { nothingHas } from '../ui/text';
 import { Truncate } from '../ui/Truncate';
@@ -233,7 +234,7 @@ export function MediaPicker({
             <EmptyState icon={Search} title={nothingHas(query)} />
           ) : (
             <EmptyState
-              icon={sounds ? Music : Image}
+              figure={<LineFigure name={sounds ? 'stand' : 'reels'} />}
               title={`No ${sounds ? 'sounds' : picturesOnly ? 'pictures' : 'pictures or videos'} in Media yet`}
               action={importButton}
             >
