@@ -34,7 +34,18 @@ import {
 } from '../../../shared/clip-parts';
 import { insetCard } from '../ui/cards';
 import { Button } from '../ui/Button';
-import { Camera, FlipAcross, FlipDown, Pause, Play, Plus, RotateCw, SlidersHorizontal, X } from '../ui/icons';
+import {
+  Camera,
+  Crop,
+  FlipAcross,
+  FlipDown,
+  Pause,
+  Play,
+  Plus,
+  RotateCw,
+  SlidersHorizontal,
+  X,
+} from '../ui/icons';
 import { saveWaitEndsAt, saveWaitsFor } from '../../../shared/save-waits';
 import { useEngine } from '../engine/engine-store';
 import { useStream } from '../stream/stream-store';
@@ -186,6 +197,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
   const [duration, setDuration] = useState<number | null>(null);
   const [size, setSize] = useState<PixelSize | null>(null);
   const [original, setOriginal] = useState(false);
+  const [cropping, setCropping] = useState(false);
   const [position, setPosition] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [jump, setJump] = useState('0:00');
@@ -508,6 +520,11 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                   picture={original ? PLAIN_VIDEO_EDIT.picture : draft.picture}
                   size={size}
                   video={video}
+                  cropping={
+                    cropping && section === 'Picture' && !original
+                      ? (update) => reshape((p) => ({ ...p, crop: update(p.crop) }))
+                      : null
+                  }
                 >
                   <video
                     ref={video}
@@ -809,6 +826,14 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                     </Button>
                     <Button icon={FlipDown} onClick={() => reshape(flipUpDown)}>
                       Flip up and down
+                    </Button>
+                    <Button
+                      icon={Crop}
+                      aria-pressed={cropping}
+                      disabled={!size || showSaved}
+                      onClick={() => setCropping((on) => !on)}
+                    >
+                      {cropping ? 'Done cropping' : 'Crop'}
                     </Button>
                   </div>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">

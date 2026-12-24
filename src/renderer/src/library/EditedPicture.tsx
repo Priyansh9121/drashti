@@ -1,8 +1,17 @@
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react';
-import { editLayout, shapeRatio, shownSize, type PixelSize } from '../../../shared/picture-look';
+import {
+  editLayout,
+  FULL_CROP,
+  shapeRatio,
+  shownSize,
+  turnedSize,
+  type PixelSize,
+} from '../../../shared/picture-look';
 import type { VideoEditRecipe } from '../../../shared/video-edit';
 import { VIDEO_FILL, videoColour, videoFrameSize, videoTone } from '../../../shared/video-edit-picture';
+import { CropBox, type CropChange } from '../pictures/CropBox';
 import { frameTransform, placed } from '../render/picture-looks';
+import { cx } from '../ui/cx';
 
 type Picture = VideoEditRecipe['picture'];
 
@@ -25,22 +34,30 @@ function colourSteps(picture: Picture): string[] {
 /**
  * Edit Video…'s picture as the hall will show it, at once: `children` (the video playing) turned, flipped, cropped,
  * zoomed, moved, coloured and set in its frame by the numbers its file will be made with (shared/video-edit-picture.ts).
+ * While it is cropped by hand it is whole, turned and flipped, with the crop's box over it.
  * It fills its box, which must be placed. Nothing of it is drawn by the page while the video plays, but the blurred fill.
  */
 export function EditedPicture({
-  picture,
+  picture: edited,
   size,
   video,
+  cropping,
   children,
 }: {
   picture: Picture;
   /** The video's own size; null until it is read. */
   size: PixelSize | null;
   video: RefObject<HTMLVideoElement | null>;
+  /** Cropped by hand now: what a drag of the box changes. */
+  cropping: CropChange | null;
   children: ReactNode;
 }) {
   const id = useId();
+  const box = useRef<HTMLDivElement>(null);
   const own = size ?? { width: 16, height: 9 };
+  const picture: Picture = cropping
+    ? { ...edited, crop: FULL_CROP, zoom: 1, x: 0, y: 0, frame: 'source', fill: false }
+    : edited;
   const part = shownSize(picture, own);
   const ratio = shapeRatio(picture.frame) ?? part.width / part.height;
   const steps = colourSteps(picture);
@@ -54,7 +71,13 @@ export function EditedPicture({
   };
   const frame = videoFrameSize(picture.frame, own) ?? part;
   return (
-    <div className="absolute inset-0 grid place-items-center [container-type:size]">
+    // While it is cropped, room for the box's handles at its edges.
+    <div
+      className={cx(
+        'absolute inset-0 grid place-items-center [container-type:size]',
+        cropping !== null && 'p-2.5',
+      )}
+    >
       {steps.length > 0 && (
         <svg aria-hidden="true" className="absolute h-0 w-0">
           <filter id={id} x="0" y="0" width="1" height="1" colorInterpolationFilters="sRGB">
@@ -65,25 +88,36 @@ export function EditedPicture({
         </svg>
       )}
       <div
-        data-testid="edited-picture"
-        className="relative overflow-hidden bg-black"
-        style={{
-          width: `min(100cqw, ${String(100 * ratio)}cqh)`,
-          aspectRatio: String(ratio),
-          filter: steps.length > 0 ? `url(#${id})` : undefined,
-        }}
+        ref={box}
+        className="relative"
+        style={{ width: `min(100cqw, ${String(100 * ratio)}cqh)`, aspectRatio: String(ratio) }}
       >
-        {picture.fill &&
-          layer(
-            'cover',
-            <Behind
-              video={video}
-              blur={VIDEO_FILL.blur / Math.max(frame.width / part.width, frame.height / part.height)}
-            />,
-          )}
-        <div className="absolute inset-0" style={{ transform: frameTransform(picture) || undefined }}>
-          {layer('contain', children)}
+        <div
+          className="absolute inset-0 overflow-hidden bg-black"
+          style={{ filter: steps.length > 0 ? `url(#${id})` : undefined }}
+        >
+          {picture.fill &&
+            layer(
+              'cover',
+              <Behind
+                video={video}
+                blur={VIDEO_FILL.blur / Math.max(frame.width / part.width, frame.height / part.height)}
+              />,
+            )}
+          <div className="absolute inset-0" style={{ transform: frameTransform(picture) || undefined }}>
+            {layer('contain', children)}
+          </div>
         </div>
+        {cropping && (
+          <CropBox
+            frame={box}
+            picture={{ left: 0, top: 0, width: 100, height: 100 }}
+            crop={edited.crop}
+            change={cropping}
+            shape="free"
+            turned={turnedSize(own, edited.turn)}
+          />
+        )}
       </div>
     </div>
   );

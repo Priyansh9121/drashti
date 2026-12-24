@@ -147,7 +147,7 @@ A video also shows its **Lighter playing copy** status; see **Lighter playing co
 1. In **Media** or a playlist, right-click the video and choose **Edit Video…**
 2. Press **Play**, drag **Move along the video**, or type a time, such as **0:03.500**, in **Go to time** and press **Jump**. In **Trim**, **Start here** and **End here** take the time shown.
 3. In **Trim**, set **Start (seconds)** and **End (seconds)**, as seconds such as **600** or as a time such as **10:00**. **Use this frame as library thumbnail** keeps the chosen frame when you Save.
-4. In **Picture**, crop, turn, flip, zoom or move the picture, adjust **Brightness**, **Contrast** or **Colour**, and choose **Frame shape** and **Blurred fill behind the video**.
+4. In **Picture**, press **Crop** and drag the box's sides or corners, turn, flip, zoom or move the picture, adjust **Brightness**, **Contrast** or **Colour**, and choose **Frame shape** and **Blurred fill behind the video**.
 5. In **Sound**, choose **Audio track** or **Reduce steady background noise in a talk**. In **Speed and fades**, choose **Speed** and the picture and sound fades.
 6. Press **Save**. **Preparing** waits only while a video or a sound plays, or the stream is on air or recording, and says which. A still slide, a picture, the Wallpaper or a video that has ended never holds it. Wait for **Ready for next showing**.
 7. Choose **Preview saved edits** to check the saved copy privately. **Preview these changes** goes back. If the saved copy cannot play, **Prepare again** rebuilds it.

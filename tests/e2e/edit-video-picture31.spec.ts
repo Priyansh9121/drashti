@@ -64,6 +64,24 @@ const level = (name: string) => `${name}, in percent`;
 const CONTROLS: [string, (dialog: Locator) => Promise<unknown>][] = [
   // Its width makes room for the left typed: Save takes it as it stands.
   ['crop', (d) => type(d, { 'Crop left (%)': 40, 'Crop height (%)': 60 })],
+  [
+    'crop, by hand',
+    async (d) => {
+      await press(d, 'Crop');
+      const side = await d.locator('[data-testid="pe-crop-box"] [data-edge="e"]').boundingBox();
+      const whole = await d.getByTestId('pe-crop-box').boundingBox();
+      if (!side || !whole) throw new Error('No box to crop with');
+      const { mouse } = d.page();
+      const y = side.y + side.height / 2;
+      await mouse.move(side.x + side.width / 2, y);
+      await mouse.down();
+      await mouse.move(whole.x + whole.width * 0.8, y, { steps: 4 });
+      await mouse.move(whole.x + whole.width / 2, y, { steps: 4 });
+      await mouse.up();
+      expect(Number(await d.getByLabel('Crop width (%)', { exact: true }).inputValue())).toBeCloseTo(50, -1);
+      await press(d, 'Done cropping');
+    },
+  ],
   ['turn', (d) => press(d, 'Rotate 90°')],
   ['flip across', (d) => press(d, 'Flip across')],
   ['flip up and down', (d) => press(d, 'Flip up and down')],
