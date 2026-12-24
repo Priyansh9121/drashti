@@ -33,6 +33,7 @@ import {
 } from './setup-store';
 import { burst31 } from '../motion/burst31';
 import { MoreAbout } from '../ui/MoreAbout';
+import { Truncate } from '../ui/Truncate';
 
 const useStreamStatus = () => useStream((s) => s.status);
 
@@ -119,9 +120,10 @@ function ScreensStep() {
                   {i + 1}
                 </span>
                 <Monitor size={16} aria-hidden="true" className="text-muted" />
-                <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                  Display {i + 1}: {describeDisplay(d)}
-                </span>
+                <Truncate
+                  text={`Display ${i + 1}: ${describeDisplay(d)}`}
+                  className="flex-1 text-sm font-medium"
+                />
                 {controls && (
                   <span id={markId} data-testid="setup-controls-here">
                     <Badge tone="warning">{CONTROLS_HERE}</Badge>
