@@ -329,6 +329,23 @@ test('the show goes on while a row is in the hand: a clicker’s Next reaches it
   await win.mouse.up();
   await keysAreBack();
 
+  // Let go of where nobody heard it: every move from then on has no button, and by the second the row goes back. One alone
+  // is a stray, which macOS sends while the button is held: the row stays in the hand.
+  const mouse = await win.context().newCDPSession(win);
+  const noButton = (x: number) =>
+    mouse.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y: 300, button: 'none', buttons: 0 });
+  await hold(items.nth(2), -30);
+  await noButton(300);
+  await win.mouse.move(300, 302);
+  await noButton(300);
+  await expect(held).not.toHaveCount(0);
+  await noButton(301);
+  await expect(held).toHaveCount(0);
+  await win.mouse.up();
+  await mouse.detach();
+  expect(await labels(items)).toEqual([three, one, two]);
+  await keysAreBack();
+
   await slide('Song One').click();
   await expect(live).toContainText('Placeholder Song One');
   await hold(items.nth(2), -30);
