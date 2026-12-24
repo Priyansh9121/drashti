@@ -6,13 +6,13 @@ import { useNow } from '../render/useNow';
 import type { ToolId } from './tool-dock-state';
 import type { ToolDockStatus, ToolDockStatusTone } from './tool-dock-status';
 
-/** What is said of a tool in which nothing goes on: short enough to stand under its icon. */
+/** What is said of a tool in which nothing goes on: short enough to stand under its icon at every width. */
 const AT_REST: Record<ToolId, string> = {
-  audio: 'not playing',
-  stage: 'no message',
+  audio: 'silent',
+  stage: 'none up',
   messages: 'none up',
-  chat: 'nothing new',
-  timers: 'not running',
+  chat: 'none new',
+  timers: 'none on',
   'lower-thirds': 'none up',
   'video-inputs': 'none up',
   'qr-code': 'make one',
@@ -22,7 +22,7 @@ const AT_REST: Record<ToolId, string> = {
 /** And in which something does, by what its mark says (tool-dock-status.ts); a number is put before it. */
 const GOING: Record<ToolId, Partial<Record<ToolDockStatusTone, string>>> = {
   audio: { running: 'playing', paused: 'paused' },
-  stage: { running: 'message up' },
+  stage: { running: 'up' },
   messages: { running: 'up' },
   chat: { attention: 'new' },
   timers: { running: 'on screen', paused: 'paused' },
@@ -37,7 +37,7 @@ const COUNTED: ReadonlySet<ToolId> = new Set(['messages', 'chat', 'timers']);
 /** What goes on in a tool, in two words or three. */
 export function toolWords(id: ToolId, status: ToolDockStatus | undefined): string {
   if (!status) return AT_REST[id];
-  const going = GOING[id][status.tone] ?? 'needs a look';
+  const going = GOING[id][status.tone] ?? 'look here';
   const count = COUNTED.has(id) && going !== 'on screen' ? /\d+/u.exec(status.label)?.[0] : undefined;
   return count ? `${count} ${going}` : going;
 }

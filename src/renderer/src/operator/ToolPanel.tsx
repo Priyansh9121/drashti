@@ -45,11 +45,11 @@ export function toolAnswers(id: ToolId, typed: string): boolean {
     .every((part) => words.some((word) => word.startsWith(part)));
 }
 
-const LIVE = "[data-arrangement-slot='live']";
-const LEVELS = "[data-arrangement-slot='desk']";
+/** The open tool's own place: LIVE's part ends over it, with Next, a waiting cue, the warnings and what is under them. */
+const TOOL = "[data-arrangement-slot='tool']";
+/** What sounds now, with its time bar, and the levels under it. */
+const LEVELS = "[data-testid='time-bar-row'], [data-testid='sound-levels']";
 const MIDDLE = "[data-arrangement-slot='middle']";
-/** The rows under Next, a waiting cue and the warnings. */
-const UNDER = '[data-live-lower]';
 const KEY = '.all-tools-key';
 const boxOf = (part: string) => document.querySelector(part)?.getBoundingClientRect();
 const px = (n: number) => `${String(n)}px`;
@@ -70,7 +70,7 @@ function lay(panel: HTMLElement, needs: Needs): Box31 | null {
   if (!column || !middle) return null;
   const place = panelPlace(
     column,
-    { top: boxOf(UNDER)?.top ?? Infinity, bottom: boxOf(LEVELS)?.top ?? 0 },
+    { top: boxOf(TOOL)?.top ?? Infinity, bottom: boxOf(LEVELS)?.top ?? 0 },
     middle,
     needs,
   );
@@ -124,6 +124,7 @@ export function ToolPanel({
   onSelect,
 }: Pick<ToolDockNavigationProps, 'eligible' | 'selected' | 'statuses' | 'onSelect'>) {
   const panel = useRef<HTMLElement>(null);
+  const layAgain = useRef(() => undefined);
   const [typed, setTyped] = useState('');
   const state = useEngine((s) => s.state);
   const running = useToolStatuses(eligible, statuses);
@@ -144,21 +145,23 @@ export function ToolPanel({
     openOut(node, lay(node, needs));
     // By mouse the keyboard stays with the show, whose keys go on.
     if (byKey31(document)) node.querySelector('input')?.focus({ preventScroll: true });
-    // Where what stands under Next grows (a cue waits, a warning), the panel gives way.
-    const again = new ResizeObserver(() => {
-      lay(node, needs);
-    });
-    for (const part of [LIVE, UNDER, LEVELS, MIDDLE]) {
+    layAgain.current = () => void lay(node, needs);
+    const sizes = new ResizeObserver(layAgain.current);
+    for (const part of [TOOL, MIDDLE]) {
       const seen = document.querySelector(part);
-      if (seen) again.observe(seen);
+      if (seen) sizes.observe(seen);
     }
     return () => {
-      again.disconnect();
+      sizes.disconnect();
       if (node.contains(document.activeElement))
         document.querySelector<HTMLElement>(`${KEY} button`)?.focus({ preventScroll: true });
       leaveTransient(node, 'pop');
     };
   }, []);
+  // A cue waits, a warning comes, music starts: the panel gives way to it.
+  useLayoutEffect(() => {
+    layAgain.current();
+  }, [state]);
   useEffect(() => {
     const outside = (event: PointerEvent) => {
       if (event.target instanceof Element && !event.target.closest(`${KEY}, #all-tools`)) foldToolPanel();

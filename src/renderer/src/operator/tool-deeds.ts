@@ -17,12 +17,11 @@ const counts = (timer: TimerState) => timer.kind === 'countdown' || timer.kind =
 
 function timerDeed(timers: readonly TimerState[], now: number): ToolDeed | null {
   const runs = runningTimer(timers, now);
+  // As its own keys in the tool (TimerKeys.tsx): one that goes to a time of day is stopped, not paused.
   if (runs)
-    return {
-      label: 'Pause',
-      says: `Pause ${runs.name}`,
-      command: { type: 'pauseTimer', timerId: runs.id },
-    };
+    return counts(runs)
+      ? { label: 'Pause', says: `Pause ${runs.name}`, command: { type: 'pauseTimer', timerId: runs.id } }
+      : { label: 'Stop', says: `Stop ${runs.name}`, command: { type: 'resetTimer', timerId: runs.id } };
   // Which one to start is plain only where one was paused, or there is but one.
   const still = timers.filter((timer) => counts(timer) && !isRunning(timer));
   const paused = still.filter((timer) => timer.elapsedMs > 0);
