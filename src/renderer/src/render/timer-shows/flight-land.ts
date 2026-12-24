@@ -109,7 +109,7 @@ export function layFloor(ctx: Ctx, way: Way, hour: number, flood: number, a: num
     );
   }
   // The dark on it, less with the dawn; the sun's light comes over it from the horizon to the eye.
-  const dark = mix(0.8, 0.56, smooth(unit(hour)));
+  const dark = mix(0.72, 0.56, smooth(unit(hour)));
   const down = on.createLinearGradient(0, top, 0, h);
   for (let i = 0; i <= 8; i++) {
     const lit = smooth(unit(flood * 1.8 - 0.8 * (i / 8)));
@@ -197,15 +197,15 @@ const BROAD = 15;
 const FOOT = 0.03;
 /** The mountains' lights and shades. */
 const LIGHTS = [
-  [0, '#8088a0'],
-  [0.4, '#7a8096'],
+  [0, '#b4bfdc'],
+  [0.4, '#a3a9bf'],
   [0.7, '#a08066'],
   [1, '#e08f52'],
   [2, '#ffe2b0'],
 ] as const;
 const SHADES = [
-  [0, '#070f2a'],
-  [0.5, '#0f1b40'],
+  [0, '#040a1e'],
+  [0.5, '#0e1838'],
   [1, '#18253e'],
   [2, '#2c2a30'],
 ] as const;

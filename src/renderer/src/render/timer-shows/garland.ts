@@ -111,9 +111,9 @@ export const garland: DrawShow = (ctx, f) => {
 function lights({ ctx, f: { w, h, t } }: Hall, warm: number): void {
   const [wide, deep] = [0.75 * w, 1.15 * h];
   if (warm > 0) {
-    // Blue silk in warm light is bronze, not mauve: first its own blue goes.
+    // Blue silk in warm light is bronze, not mauve: its own blue goes before the light is there.
     ctx.globalCompositeOperation = 'multiply';
-    ctx.globalAlpha = 0.86 * warm;
+    ctx.globalAlpha = 0.86 * unit(2.2 * warm);
     ctx.drawImage(pool('#8a4c10'), w / 2 - 1.35 * wide, -1.45 * deep, 2.7 * wide, 2.9 * deep);
   }
   ctx.globalCompositeOperation = 'screen';
