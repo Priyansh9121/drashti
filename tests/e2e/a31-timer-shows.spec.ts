@@ -744,8 +744,10 @@ test('Where the time stands in dark glass, so does its label: a pill close round
         return {
           pill: rect(its?.previousElementSibling),
           words: rect(its),
+          // In the page's own pixels, as the boxes are: the hall's picture is drawn smaller here.
           letter:
-            (parseFloat(getComputedStyle(e).fontSize) * e.getBoundingClientRect().width) / e.offsetWidth,
+            (parseFloat(getComputedStyle(e).fontSize) * e.getBoundingClientRect().width) /
+            (e as HTMLElement).offsetWidth,
           lines: new Set([...(its?.getClientRects() ?? [])].map(({ top }) => Math.round(top))).size,
           page: { width: innerWidth, height: innerHeight },
         };
