@@ -258,4 +258,29 @@ describe('LIVE’s, drawn while a person may be at work in the window (alpha.31)
     }
     expect(dragged).not.toHaveBeenCalled();
   });
+
+  it('in the first minute waits as long as it is asked to, and after that as ever', async () => {
+    vi.resetModules();
+    vi.useFakeTimers();
+    const window = new EventTarget();
+    vi.stubGlobal('window', window);
+    vi.stubGlobal('requestIdleCallback', (run: () => void) => {
+      run();
+    });
+    const { handsOff } = await import('./hands-off');
+    const turns = vi.fn();
+    void handsOff(10_000).then(turns);
+    await vi.advanceTimersByTimeAsync(9900);
+    expect(turns).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event('keydown'));
+    await vi.advanceTimersByTimeAsync(9900);
+    expect(turns).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(turns).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(40_000);
+    window.dispatchEvent(new Event('keydown'));
+    void handsOff(10_000).then(turns);
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(turns).toHaveBeenCalledTimes(2);
+  });
 });
