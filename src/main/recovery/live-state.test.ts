@@ -1034,7 +1034,7 @@ describe('restart recovery', () => {
     const cleared = live({ slideIndex: null, withBackground: false });
     const state = { ...cleared, live: { ...cleared.live, goneAt: 2 } };
     const place = { presentationId: 'p1', slideIndex: 2, slideId: 's', arrangementId: null, goneAt: 2 };
-    const writer = new LiveStateWriter(files, { throttleMs: 10, slideId: () => 's' });
+    const writer = new LiveStateWriter(files, { throttleMs: 10, slideAt: () => ({ slideId: 's' }) });
     await saved(writer, state);
     expect(toRestore(files)).toMatchObject({ slide: null, place });
     const raw = JSON.parse(readFileSync(files.state, 'utf8')) as object;
