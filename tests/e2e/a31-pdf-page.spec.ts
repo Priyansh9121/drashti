@@ -308,13 +308,14 @@ test('one changed line is written in its place, in English and in Gujarati; ever
   const { ed, editor } = await edit();
   const page = editor.getByTestId('editor-slide');
   const dark = (rgb: readonly [number, number, number]) => rgb.every((c) => c < 110);
-  /** Retypes a line, saves it, and gives where it is in the hall. */
+  /** Retypes a line, saves it, and gives where it was and is in the hall. */
   const change = async (having: string, to: (words: string) => string, name: string): Promise<Box> => {
     const line = page.locator('[data-page-words] [data-element]').filter({ hasText: having }).first();
     const words = (await line.textContent()) ?? '';
     const id = await line.getAttribute('data-element');
-    const box = await line.boundingBox();
-    if (!box || !id) throw new Error('no line');
+    const [box, sheet] = [await line.boundingBox(), await page.boundingBox()];
+    if (!box || !sheet || !id) throw new Error('no line');
+    const end = paper.x + ((box.x + box.width - sheet.x) * paper.width) / sheet.width;
     await ed.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
     await expect(page.locator('[data-editing]')).toHaveCount(1);
     keep(`${name}-typing`, await ed.screenshot());
@@ -339,7 +340,8 @@ test('one changed line is written in its place, in English and in Gujarati; ever
     if (!css) throw new Error('not in the hall');
     // In the points of the hall's pictures: two to a CSS pixel on some displays.
     const dots = await out.evaluate(() => devicePixelRatio);
-    const place = { x: css.x * dots, y: css.y * dots, width: css.width * dots, height: css.height * dots };
+    const [x, y, height] = [css.x * dots, css.y * dots, css.height * dots];
+    const place = { x, y, width: Math.max(css.width * dots, end - x), height };
     // Its letters may stand out of its line by a little over a third of their size, as the lines round it do not.
     return round(place, place.height * 0.32);
   };

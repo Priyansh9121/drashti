@@ -188,6 +188,7 @@ export function pdfLineAnew(
   return {
     ...box,
     frame: { x, y: y + (fontSize - line) / 2, width, height: line * 1.2 },
-    style: { ...box.style, fontSize, noWrap: true },
+    // As wide as its words, however long they are (page-picture.ts).
+    style: { ...box.style, fontSize, noWrap: true, stretch: 1 },
   };
 }

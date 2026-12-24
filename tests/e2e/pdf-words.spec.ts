@@ -152,7 +152,9 @@ test('printed letters that Drashti cannot type over say so, and one press writes
       await s.ed.mouse.click(at.x + at.width * 2.5, at.y + at.height * 5);
       await expect(anew).toHaveCount(0);
       await s.ed.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
-      await expect(s.editor.getByTestId('editor-line')).toContainText('cannot read these printed letters');
+      await expect(s.editor.getByTestId('editor-line')).toContainText(
+        'These letters cannot be changed, only written anew.',
+      );
       await expect(anew).toBeInViewport({ ratio: 1 });
       const [key, bar] = [await anew.boundingBox(), await s.editor.getByTestId('editor-line').boundingBox()];
       expect(key?.height).toBeGreaterThanOrEqual(32);
@@ -173,6 +175,8 @@ test('printed letters that Drashti cannot type over say so, and one press writes
     expect(Math.abs((now?.y ?? 0) + (now?.height ?? 0) / 2 - place.y - place.height / 2)).toBeLessThan(
       place.height / 2,
     );
+    // Longer than the printed line, it is still no box too small for its words.
+    await expect(s.editor.getByTestId('thumb-overset')).toHaveCount(0);
     if (shots) writeFileSync(join(shots, 'anew-done.png'), await s.ed.screenshot());
     s.unchanged();
   } finally {

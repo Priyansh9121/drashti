@@ -219,13 +219,13 @@ test('deleting PDF text, turning and reordering its page exports exact page size
       expect(occurrences(exportedSecond.words, marker)).toBe(1);
       expect(occurrences(allWords, marker)).toBe(1);
     }
+    writeFileSync(info.outputPath('deleted-turned-export.png'), exportedFirst.png);
+    writeFileSync(info.outputPath('deleted-turned-reference.png'), referenceFirst.png);
     expect(
       maximumDifference(pixelsIn(exportedFirst, rotatedRoi), pixelsIn(referenceFirst, rotatedRoi)),
       'deleted glyphs stay gone after rotation, with the correct rotated strip pattern',
     ).toBeLessThanOrEqual(8);
     expect(whiteInk(pixelsIn(exportedFirst, rotatedRoi))).toBe(0);
-    writeFileSync(info.outputPath('deleted-turned-export.png'), exportedFirst.png);
-    writeFileSync(info.outputPath('deleted-turned-reference.png'), referenceFirst.png);
     s.unchanged();
   } finally {
     try {
