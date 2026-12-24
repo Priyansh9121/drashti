@@ -31,7 +31,7 @@ The top bar has the date, what is live, **Stream**, **Phones**, **Picture in Pic
 
 In all but the two Simple ones, each job has a colour of its own: Next, the other buttons, what the mouse is on, the switches and the sliders. The buttons are three-dimensional in every colour: one goes down when it is pressed, and comes back up when you let go. **Next**, **Back**, **Oops**, **Black-out** and **Clear all** stay in their place.
 
-**Follow the computer**, the first choice, is **Black Royale** when the computer is set to dark and **White Royale** when it is set to light. It changes when the computer does. Your **Favourites** stand above the families, and **Your own** below them. Words stay easy to read in every colour.
+**Follow the computer**, the first choice, is **Eclipse Night** when the computer is set to dark and **Pearl Day** when it is set to light. It changes when the computer does. Your **Favourites** stand above the families, and **Your own** below them. Words stay easy to read in every colour.
 
 If the colour you had is no longer in the list, Drashti has opened in the new one nearest to it, or on **Follow the computer**. Choose any other as below. Colours of your own are kept.
 

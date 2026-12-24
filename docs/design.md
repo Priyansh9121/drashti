@@ -8,7 +8,7 @@ Write our own code. Design ideas may come from outside the workspace (the owner'
 
 Volunteers run a sabha with it in a dim hall, often under pressure. So:
 
-- **In the appearance the computer has.** Follow the computer is the default: Black Royale in a dark hall when the computer is set dark, White Royale when it is set light (Black and White until alpha.29, plain surfaces with no decoration). An appearance carries its colours in a few places that only mark and decorate too (a header, the chosen tab and row, headings: section 42), never where a state is read. Nothing bright is on screen unless it means something or is that decoration.
+- **In the appearance the computer has.** Follow the computer is the default: Eclipse Night in a dark hall when the computer is set dark, Pearl Day when it is set light. An appearance carries its colours in a few places that only mark and decorate too (a header, the chosen tab and row, headings: section 42), never where a state is read. Nothing bright is on screen unless it means something or is that decoration.
 - **What is on the screens is never in doubt.** "Live" always looks the same, in every appearance (section 3).
 - **Calm.** One primary colour on the one next thing to do, a few sizes. Movement only where something arrives or leaves (a dialog, a notice, the Library, a row added or moved), each with its token, never on a show control (§3, "Motion"; Lively and Off, section 43). Reduced motion turns it all off.
 - **Familiar to operators moving from the old presentation program.** The library, playlists and media are on the left, the slides in the middle, and what's live and what's next on the right, with the layer clears along the bottom. The old program is not named in the UI or these guides.
