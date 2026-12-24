@@ -3893,7 +3893,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       });
     };
   let eventsScreensWas: ScreenState[] | null = [];
-  const manager = new OutputManager({
+  const manager: OutputManager = new OutputManager({
     listDisplays,
     screens: () => screenRepo.screens(),
     saveDisplayKey: (id, key) => {

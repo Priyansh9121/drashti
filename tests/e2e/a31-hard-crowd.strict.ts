@@ -1152,6 +1152,45 @@ test(`${String(ACTS)} times the projector is unplugged, plugged in, swapped, cha
   }
 });
 
+test('two projectors of one name, the hall’s in the other one’s socket: dark and said so at once, and one press has LIVE’s slide on it', async () => {
+  const show = await sabha(SCREEN_ENV, 1);
+  const { app, win } = show;
+  try {
+    await begin(show);
+    const { ids } = await wordsUp(show, 0);
+    const projector: Projector = {
+      id: PRETEND,
+      label: 'Extra display 1',
+      x: 60,
+      width: 1280,
+      height: 720,
+      scale: 1,
+    };
+    const twin: Projector = { ...projector, id: PRETEND + 1, x: 1500 };
+    await plugged(app, [projector, twin]);
+    const given = await win.evaluate(
+      (id) => (globalThis as PageGlobals).drashti.screens.setJob(id, 'none'),
+      twin.id,
+    );
+    expect(given.ok, 'the other one is Not used').toBe(true);
+    await expect.poll(() => hallWindows(app)).toEqual([true]);
+    const dark = win.getByTestId('hall-dark-notice');
+    await expect(dark, 'nothing is said while the hall has its picture').toHaveCount(0);
+    await plugged(app, [{ ...twin, x: projector.x }]);
+    await expect(dark, 'the hall is dark, and the window says so').toBeVisible({ timeout: 3000 });
+    expect(await hallWindows(app), 'no picture on a display it cannot tell').toEqual([false]);
+    await win.screenshot({ path: test.info().outputPath('hall-dark.png') });
+    await win.keyboard.press('Space');
+    await dark.getByTestId('hall-dark-show-there').click();
+    await win.getByTestId('keep-screens-keep').click();
+    await expect.poll(() => hallWindows(app)).toEqual([true]);
+    await slideIs(win, await outputPage(app), ids[1] ?? '', 'the hall again');
+    await expect(dark).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});
+
 test('Clear all double-clicked, as an icon is: the hall stays clear, and one press on Put it back after that brings it back', async () => {
   const show = await sabha();
   const { win, hall } = show;

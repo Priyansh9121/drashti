@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { matchDisplays } from '../../shared/display-match';
+import { alike, matchDisplays } from '../../shared/display-match';
 import type { GroupLook } from '../../shared/looks';
 import { DEFAULT_GROUP_LOOK } from '../../shared/looks';
 import type { Lang } from '../../shared/model';
@@ -277,7 +277,19 @@ export class ScreensService {
     const consent = this.needsCoverConsent(display.id, rawOptions);
     if (consent) return consent;
     const groupId = this.groupForJob(job.data);
+    // One like the display a screen with this job had, which is not connected now: that screen, as it was set up.
+    const away = this.outputs.status().filter((st) => st.state === 'missing-display');
+    const own = this.repo
+      .screens()
+      .find(
+        (sc) =>
+          this.repo.groupRole(sc.groupId) === job.data &&
+          away.some((st) => st.screenId === sc.id) &&
+          sc.displayKey !== null &&
+          alike(sc.displayKey, display),
+      );
     if (screen) this.repo.moveScreen(screen.id, groupId);
+    else if (own) this.repo.setDisplayKey(own.id, display.key);
     else this.repo.addScreen(groupId, this.nameFor(display), display.key);
     this.notUsed.forget(display);
     this.looks.groupsChanged();

@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { NO_GEOMETRY } from '../../shared/screen-geometry';
 import type { DisplayInfo, ScreensResult } from '../../shared/screens';
+import { hallMayBeOn } from '../../shared/screens-summary';
 import { type Db, openDatabase } from '../db/database';
 import { NodeRepo } from '../db/nodes';
 import { ScreenRepo } from '../db/screens';
 import { AutoScreens, NotUsedDisplays } from './auto-screens';
-import { DISPLAY_DROP_MS, OutputManager, type OutputWindow } from './output-manager';
+import { OutputManager, type OutputWindow } from './output-manager';
 import { type NodeScreens, ScreensService } from './screens-service';
 
 /*
@@ -282,6 +283,41 @@ describe('Main’s other displays', () => {
     ok(service.setDisplayJob(office.id, 'none'));
     plugged([laptop, projector, display(9, 'PLACEHOLDER DOCK', 3840)]);
     expect(shown()['PLACEHOLDER DOCK 9']).toBe('');
+  });
+
+  it('two of one name, the projector in the socket the other one had: dark, said, and one press has the hall’s screen on it', () => {
+    const twin = display(3, projector.label, 3840);
+    hall([twin]);
+    ok(service.setDisplayJob(twin.id, 'none'));
+    expect(hallMayBeOn(service.snapshot(), LAPTOP).size).toBe(0);
+    // The computer says the same as when the projector is pulled out and the other one moves up: never a guess.
+    plugged([laptop, movedTo(twin, projector)]);
+    expect(shown()).toEqual({ 'Built-in 1': '', 'PLACEHOLDER PJ 3': '' });
+    const said = [...hallMayBeOn(service.snapshot(), LAPTOP)];
+    expect(said.map(([id, d]) => [id, d.id])).toEqual([[repo.screens()[0]?.id, twin.id]]);
+    ok(service.setDisplayJob(said[0]?.[1].id, 'audience'));
+    expect(shown()).toEqual({ 'Built-in 1': '', 'PLACEHOLDER PJ 3': 'audience, corners' });
+    expect(repo.screens()).toHaveLength(1);
+    expect(hallMayBeOn(service.snapshot(), LAPTOP).size).toBe(0);
+  });
+
+  it('another display given the audience picture while the hall’s is away: a screen of its own, without its corners', () => {
+    const office = display(3, 'PLACEHOLDER OFFICE', 3840);
+    hall([office]);
+    ok(service.setDisplayJob(office.id, 'none'));
+    plugged([laptop, movedTo(office, projector)]);
+    expect(hallMayBeOn(service.snapshot(), LAPTOP).size).toBe(0);
+    ok(service.setDisplayJob(office.id, 'audience'));
+    expect(shown()['PLACEHOLDER OFFICE 3']).toBe('audience');
+    expect(repo.screens()).toHaveLength(2);
+  });
+
+  it('the controls on a monitor of the projector’s name: never offered for the hall', () => {
+    const monitor = display(LAPTOP, projector.label, 0);
+    start([monitor]);
+    plugged([monitor, projector]);
+    plugged([monitor]);
+    expect(hallMayBeOn(service.snapshot(), LAPTOP).size).toBe(0);
   });
 
   it('a start without the projector, the controls’ own monitor in its place: the controls are never covered', () => {

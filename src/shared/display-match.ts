@@ -109,6 +109,13 @@ export function keyToSave(saved: DisplayKey, display: DisplayInfo): DisplayKey {
 export const surely = (saved: DisplayKey, d: DisplayInfo): boolean =>
   saved.id === d.id || saved.label === d.label || sameHardware(saved, d);
 
+/**
+ * Whether a display could be the one given, by all the computer says of it: two of one name and size with no serial
+ * number, the one in the socket the other had. Never taken by itself: a person says so.
+ */
+export const alike = (saved: DisplayKey, d: DisplayInfo): boolean =>
+  saved.label === d.label && sameSize(saved, d) && saved.internal === d.internal && !otherHardware(saved, d);
+
 /** Whether two keys are the same in every field (a key saved before Session 55 has no identity: null). */
 export function sameKey(a: DisplayKey, b: DisplayKey): boolean {
   return (
