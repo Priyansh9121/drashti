@@ -1,7 +1,7 @@
-import type { IpcMainInvokeEvent } from 'electron';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { IPC } from '../../shared/ipc';
 import { ipcChannelAllowed, PAGE_METHODS, type IpcPage } from '../../shared/ipc-policy';
+import type { KeptPicture } from './library-pictures';
 import { registerMadeBackgrounds } from './made-backgrounds';
 
 const handlers = vi.hoisted(() => new Map<string, (...args: unknown[]) => unknown>());
@@ -17,16 +17,18 @@ const jpeg = (size = 200) => {
   return bytes;
 };
 const made = { kind: 'felt', colours: 'red', jpeg: jpeg() };
-const keep = vi.fn((_jpeg: Uint8Array, _fileName: string) => Promise.resolve<string | null>('media-1'));
+const keep = vi.fn((_jpeg: Uint8Array, _fileName: string, _signal: AbortSignal) =>
+  Promise.resolve<KeptPicture>({ ok: true, mediaId: 'media-1' }),
+);
 /** The operator window for a wallpaper; the editor's for its own presentation. */
-let allowed = (event: unknown, presentationId: string | null) =>
-  presentationId === null ? event === 'operator' : event === 'editor' && presentationId === 'deck';
-const ask = (event: string, ...args: unknown[]) =>
-  handlers.get(IPC.library.keepBackground)?.(event as unknown as IpcMainInvokeEvent, ...args);
+let allowed = (page: unknown, presentationId: string | null) =>
+  presentationId === null ? page === 'operator' : page === 'editor' && presentationId === 'deck';
+const ask = (page: string, ...args: unknown[]) =>
+  handlers.get(IPC.library.keepBackground)?.({ sender: page }, ...args);
 
 beforeEach(() => {
   keep.mockClear();
-  registerMadeBackgrounds({ allowed: (e, id) => allowed(e, id), keep });
+  registerMadeBackgrounds({ allowed: (e, id) => allowed(e.sender, id), keep });
 });
 
 it('keeps a painted one under a name of its own list, for a wallpaper or the editor’s slides', async () => {
@@ -51,7 +53,7 @@ it('refuses another window, another presentation and a place that is no name', a
 it('refuses what is not one of the list, or no JPEG, or too large, or says more than asked', async () => {
   const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   for (const wrong of [
-    null,
+    undefined,
     'felt',
     { ...made, kind: '../../felt' },
     { ...made, kind: 'toString' },
@@ -66,16 +68,42 @@ it('refuses what is not one of the list, or no JPEG, or too large, or says more 
   expect(keep).not.toHaveBeenCalled();
 });
 
-it('says so when the import kept nothing, and gives nothing to a window let go meanwhile', async () => {
-  keep.mockResolvedValueOnce(null);
-  await expect(ask('operator', made, null)).resolves.toMatchObject({ ok: false });
+it('says the import’s own reason when it kept nothing, and gives nothing to a window let go meanwhile', async () => {
+  const full = {
+    ok: false,
+    message: 'Not enough free space on the drive to copy Felt, Warm red.jpg (4 MB).',
+  } as const;
+  keep.mockResolvedValueOnce(full);
+  await expect(ask('operator', made, null)).resolves.toEqual(full);
   const before = allowed;
   keep.mockImplementationOnce(() => {
     allowed = () => false;
-    return Promise.resolve('media-1');
+    return Promise.resolve({ ok: true, mediaId: 'media-1' });
   });
   await expect(ask('editor', made, 'deck')).resolves.toMatchObject({ ok: false });
   allowed = before;
+});
+
+it('lets go of what this page is having kept when it no longer wants it, and of no other’s', async () => {
+  const signals: AbortSignal[] = [];
+  const ends: (() => void)[] = [];
+  const slow = (_jpeg: Uint8Array, _name: string, signal: AbortSignal) => {
+    signals.push(signal);
+    return new Promise<KeptPicture>((resolve) => {
+      ends.push(() => {
+        resolve({ ok: !signal.aborted, mediaId: 'media-1', message: 'It was not kept.' });
+      });
+    });
+  };
+  keep.mockImplementationOnce(slow).mockImplementationOnce(slow);
+  const [wall, slide] = [ask('operator', made, null), ask('editor', made, 'deck')];
+  await expect(ask('operator', null, null)).resolves.toEqual({ ok: true, mediaId: null });
+  expect(signals.map((s) => s.aborted)).toEqual([true, false]);
+  for (const end of ends) end();
+  await expect(wall).resolves.toMatchObject({ ok: false });
+  await expect(slide).resolves.toMatchObject({ ok: true });
+  // With nothing on its way there is nothing to let go of.
+  await expect(ask('editor', null, 'deck')).resolves.toEqual({ ok: true, mediaId: null });
 });
 
 it('is asked by the operator window and the slide editor, by no other page', () => {

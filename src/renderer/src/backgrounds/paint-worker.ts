@@ -1,8 +1,21 @@
 import { paint } from './paint';
 import type { PaintAnswer, PaintOrder } from './painter';
 import { sourceOf } from './pictures';
+import { restWith } from './rest';
 
 /* Paints a background off the window's own thread (painter.ts asks, one at a time): to be shown, or as a JPEG to keep. */
+
+/** At work about this long (ms, less than a frame of the hall's), then at rest. */
+const WORK_MS = 10;
+const REST_MS = 3;
+/** What the thread sleeps on: WebAssembly's memory, as a page is given no SharedArrayBuffer by name. */
+const cell = new Int32Array(new WebAssembly.Memory({ initial: 1, maximum: 1, shared: true }).buffer);
+let since = 0;
+restWith(() => {
+  if (performance.now() - since < WORK_MS) return;
+  Atomics.wait(cell, 0, 0, REST_MS);
+  since = performance.now();
+});
 
 const answer = (message: PaintAnswer, hand: Transferable[] = []): void => {
   self.postMessage(message, { transfer: hand });

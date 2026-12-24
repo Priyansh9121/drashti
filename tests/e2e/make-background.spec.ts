@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expectNoSeriousA11yIssues } from './a11y';
@@ -105,6 +105,56 @@ test('a wallpaper made: 22 kinds seen, one chosen with its colours, another one,
     await expect.poll(() => wallpapers(win)).toEqual([]);
     // The picture stays in the library, as any other does.
     expect(await pictures(win)).toHaveLength(1);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Cancel behind another import takes the picture back: it never comes into the library', async () => {
+  test.setTimeout(180_000);
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await win.locator('[data-arrangement-slot="wallpaper"]').getByTestId('wallpaper-choose').click();
+    await win.getByTestId('wallpapers-make').click();
+    const made = await painted(win);
+    await made.getByRole('radio', { name: 'Square dots', exact: true }).click();
+
+    // Songs enough to be at it long after the painting is done.
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-made-'));
+    const songs = join(dir, 'songs');
+    mkdirSync(songs);
+    for (let i = 0; i < 5000; i++)
+      writeFileSync(join(songs, `Placeholder ${String(i)}.txt`), `Placeholder ${String(i)}\n`);
+    await win.evaluate((folder) => {
+      const { library } = (globalThis as PageGlobals).drashti;
+      void library.importPaths([folder]);
+      return new Promise<void>((resolve) => {
+        const off = library.onImportProgress((p) => {
+          if (p.phase !== 'importing') return;
+          off();
+          (globalThis as { songs?: string }).songs = p.runId;
+          resolve();
+        });
+      });
+    }, songs);
+    await made.getByTestId('background-use').click();
+    await expect(made.getByText('Putting it into the library…')).toBeVisible({ timeout: 60_000 });
+    await expect(made.getByRole('progressbar')).toHaveCount(0);
+    await made.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(made).toHaveCount(0);
+
+    // The songs stopped, and the next import done: the painted one's turn has gone by.
+    await win.evaluate(() => {
+      const g = globalThis as PageGlobals & { songs?: string };
+      return g.drashti.library.cancelImport(g.songs ?? '');
+    });
+    const last = join(dir, 'Placeholder last.txt');
+    writeFileSync(last, 'Placeholder last\n');
+    await importAndGetIds(win, [last]);
+    expect(await pictures(win)).toEqual([]);
+    expect(await wallpapers(win)).toEqual([]);
   } finally {
     await app.close();
   }

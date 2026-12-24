@@ -158,18 +158,21 @@ export function MakeBackground({
   const [size, setSize] = useState(() => madeSize(null, shape));
   // The last two samples: the new one comes up over the one before it.
   const [samples, setSamples] = useState<{ id: number; bitmap: ImageBitmap }[]>([]);
-  /** How far the hall's picture is, 0 to 1; null while none is being painted. */
-  const [part, setPart] = useState<number | null>(null);
+  /** How far the hall's picture is painted, 0 to 1, or that it goes into the library; null while none is made. */
+  const [making, setMaking] = useState<number | 'keeping' | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
   const open = useRef(true);
+  const keeping = useRef(false);
   useEffect(() => {
     open.current = true;
     return () => {
       open.current = false;
       painter.stop();
+      // Not wanted any more: it leaves the library again, or never comes there while another import is before it.
+      if (keeping.current) void window.drashti.library.keepBackground(null, presentationId);
     };
-  }, [painter]);
+  }, [painter, presentationId]);
   useEffect(() => {
     void window.drashti.screens.get().then(
       (screens) => {
@@ -208,14 +211,17 @@ export function MakeBackground({
   };
   const use = async () => {
     setProblem(null);
-    setPart(0);
+    setMaking(0);
     try {
-      const jpeg = await painter.keep({ ask: { ...ask, ...size }, from: data }, setPart);
+      const jpeg = await painter.keep({ ask: { ...ask, ...size }, from: data }, setMaking);
       if (!jpeg) return;
+      setMaking('keeping');
+      keeping.current = true;
       const kept = await window.drashti.library.keepBackground(
         { kind, colours, jpeg: new Uint8Array(jpeg) },
         presentationId,
       );
+      keeping.current = false;
       if (!open.current) return;
       if (!kept.ok) setProblem(kept.message);
       else if (kept.mediaId) {
@@ -225,12 +231,13 @@ export function MakeBackground({
     } catch {
       setProblem('The background could not be made. Try again.');
     } finally {
-      setPart(null);
+      keeping.current = false;
+      setMaking(null);
     }
   };
 
   const families = coloursOf(kind);
-  const busy = part !== null;
+  const busy = making !== null;
   const words = wordsOn(colours);
   return (
     <>
@@ -241,7 +248,13 @@ export function MakeBackground({
         testId="make-background"
         onClose={onClose}
         bodyClassName="made-body"
-        note={problem ? <span role="alert">{problem}</span> : undefined}
+        note={
+          problem ? (
+            <span role="alert">{problem}</span>
+          ) : making === 'keeping' ? (
+            <span role="status">Putting it into the library…</span>
+          ) : undefined
+        }
         footer={
           <>
             <Button onClick={onClose}>Cancel</Button>
@@ -287,9 +300,9 @@ export function MakeBackground({
               Words stand here
               <span>and are easy to read from the last row</span>
             </p>
-            {busy && (
+            {typeof making === 'number' && (
               <Progress
-                value={part}
+                value={making}
                 label={`Painting it at ${String(size.width)} by ${String(size.height)}`}
                 className="made-progress"
               />

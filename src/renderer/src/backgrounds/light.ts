@@ -1,6 +1,7 @@
 import { daylight } from './cloth';
 import type { Painter, Stage } from './paint';
 import { between, clamp, ease, far, Field, grainOf, layered, mix, softNoise, turned } from './noise';
+import { rest } from './rest';
 
 /* The backgrounds made of light: through fluted glass, on water, in silk, under a lens, or only itself. */
 
@@ -162,6 +163,7 @@ const water: Painter = (s) => {
   const glint = new Field(width, height, cell);
   for (let j = 0, i = 0; j < mark.rows; j++) {
     if ((j & 31) === 0) s.tell(j / mark.rows);
+    rest();
     const y = mark.down(j) / k;
     for (let c = 0; c < mark.columns; c++, i++) {
       const x = mark.across(c) / k;

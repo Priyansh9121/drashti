@@ -1780,7 +1780,7 @@ export interface InvokeContract {
   [IPC.library.setQrChoices]: { args: [change: QrChoicesChange]; result: QrChoicesResult };
   [IPC.library.downloadQr]: { args: [text: string, options: { logo: boolean }]; result: QrDownloadResult };
   [IPC.library.keepBackground]: {
-    args: [background: MadeBackground, presentationId: string | null];
+    args: [background: MadeBackground | null, presentationId: string | null];
     result: SlidePictureResult;
   };
   [IPC.library.restoreRevision]: { args: [revisionId: string]; result: RevisionResult };

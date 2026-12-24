@@ -4,6 +4,8 @@
  * the same in a test, in its small tile and at the hall's size.
  */
 
+import { rest } from './rest';
+
 /** Numbers from 0 to 1, the same row of them for the same seed. */
 export function randomFrom(seed: number): () => number {
   let a = seed | 0;
@@ -121,8 +123,10 @@ export class Field {
     this.values = new Float32Array(this.columns * this.rows);
     this.line = new Float32Array(this.columns);
     if (!at) return;
-    for (let j = 0, i = 0; j < this.rows; j++)
+    for (let j = 0, i = 0; j < this.rows; j++) {
+      rest();
       for (let c = 0; c < this.columns; c++, i++) this.values[i] = at(this.across(c), this.down(j));
+    }
   }
 
   /** The picture's place a column and a row of values stand at. */
@@ -191,7 +195,8 @@ export function grainOf(seed: number, size: number): { side: number; values: Flo
       whole += s * s;
     }
     const even = 1 / Math.sqrt(whole);
-    for (let y = 0; y < side; y++)
+    for (let y = 0; y < side; y++) {
+      rest();
       for (let x = 0; x < side; x++) {
         let sum = 0;
         for (let i = -near; i <= near; i++)
@@ -200,6 +205,7 @@ export function grainOf(seed: number, size: number): { side: number; values: Flo
             (share[i + near] ?? 0);
         to[y * side + x] = sum * even;
       }
+    }
     return to;
   };
   return { side, values: reach < 0.51 ? raw : soft(soft(raw, 1, 0), 0, 1) };

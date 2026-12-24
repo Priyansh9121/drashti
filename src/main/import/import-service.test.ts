@@ -91,6 +91,24 @@ describe('ImportService', () => {
     expect(workers[1]?.sent[0]).toMatchObject({ type: 'start', baker: true });
   });
 
+  it('lets go of an import by its signal: one that waits never starts, one at work is told to stop', async () => {
+    const { service, workers } = setup();
+    const [first, second] = [new AbortController(), new AbortController()];
+    const running = service.start(['/one.jpg'], {}, first.signal);
+    const waiting = service.start(['/two.jpg'], {}, second.signal);
+    second.abort();
+    const cancelled = { ok: false, message: 'Cancelled before it started.' };
+    await expect(waiting).resolves.toEqual(cancelled);
+    first.abort();
+    const w = workers[0];
+    expect(w?.sent.at(-1)).toEqual({ type: 'cancel', runId: w?.runId });
+    w?.emit({ type: 'finished', run: summary(w.runId) });
+    await expect(running).resolves.toMatchObject({ ok: true });
+    await expect(service.start(['/three.jpg'], {}, second.signal)).resolves.toEqual(cancelled);
+    expect(workers).toHaveLength(1);
+    expect(service.busy).toBe(false);
+  });
+
   it('runs an import in a worker and passes its messages on', async () => {
     const { service, mocks, workers } = setup();
     const done = service.start(['/lyrics'], { onConflict: 'skip' });

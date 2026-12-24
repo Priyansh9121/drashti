@@ -13,6 +13,7 @@ import {
   softNoise,
   turned,
 } from './noise';
+import { rest } from './rest';
 
 /*
  * The backgrounds that show something (hills, clouds, lamps in the evening), and those made from a picture: one of the
@@ -28,6 +29,7 @@ export function sourceOf(rgba: Uint8ClampedArray, width: number, height: number)
   let low = 1;
   let high = 0;
   for (let i = 0; i < light.length; i++) {
+    if ((i & 8191) === 0) rest();
     const r = (rgba[i * 4] ?? 0) / 255;
     const g = (rgba[i * 4 + 1] ?? 0) / 255;
     const b = (rgba[i * 4 + 2] ?? 0) / 255;
@@ -52,6 +54,7 @@ function drawnBy(
   const light = new Float32Array(width * height);
   const warm = new Float32Array(width * height);
   for (let i = 0; i < light.length; i++) {
+    if (i % width === 0) rest();
     const [t, w] = at(((i % width) + 0.5) / width, (Math.floor(i / width) + 0.5) / height);
     light[i] = t;
     warm[i] = w;
@@ -343,6 +346,7 @@ const clouds: Painter = (s) => {
   const thick = new Field(width, height, cell);
   for (let j = 0, i = 0; j < thick.rows; j++) {
     if ((j & 31) === 0) s.tell((j / thick.rows) * 0.9);
+    rest();
     const py = thick.down(j);
     const v = py / height;
     for (let c = 0; c < thick.columns; c++, i++) {
@@ -364,12 +368,14 @@ const clouds: Painter = (s) => {
   const off = Math.max(1, Math.round((15 * k) / cell));
   const { columns, rows, values } = thick;
   const sunlit = new Field(width, height, cell);
-  for (let j = 0, i = 0; j < rows; j++)
+  for (let j = 0, i = 0; j < rows; j++) {
+    rest();
     for (let c = 0; c < columns; c++, i++) {
       const one = values[Math.max(0, j - off) * columns + Math.max(0, c - (off >> 1))] ?? 0;
       const two = values[Math.max(0, j - off * 5) * columns + Math.max(0, c - off * 2)] ?? 0;
       sunlit.values[i] = clamp(0.66 + ((values[i] ?? 0) - one) * 1.5 - Math.max(0, two) * 0.62);
     }
+  }
   const a = new Float32Array(width);
   const b = new Float32Array(width);
   const grain = grainOf(s.seed, k * 1.2);
@@ -601,6 +607,7 @@ const blurred: Painter = (s) => {
   const lamps = 110;
   for (let n = 0; n < lamps; n++) {
     s.tell(n / lamps);
+    rest();
     // In two loose strings, one low across the picture and one high in a corner; a few stand alone.
     const kind = s.next();
     const along = s.next();
@@ -653,6 +660,7 @@ const painting: Painter = (s) => {
   const light = new Field(width, height, Math.max(1, Math.round(4 * k)), (x, y) => look.light(x, y) * 0.85);
   const warmth = new Field(width, height, light.cell, look.warm);
   for (let y = 0; y < height; y++) {
+    rest();
     light.row(y, own1.subarray(y * width, (y + 1) * width));
     warmth.row(y, second1.subarray(y * width, (y + 1) * width));
   }
@@ -669,6 +677,7 @@ const painting: Painter = (s) => {
     const count = Math.round((area * times) / (long * wide * 2.6));
     for (let i = 0; i < count; i++) {
       if ((i & 1023) === 0) s.tell((n + i / count) / layers.length);
+      rest();
       const cx = s.next() * width;
       const cy = s.next() * height;
       const near = 9 * k;

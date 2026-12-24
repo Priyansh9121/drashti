@@ -12,6 +12,7 @@ import {
   softNoise,
   turned,
 } from './noise';
+import { rest } from './rest';
 
 /* The backgrounds with a surface you could touch: felt, handmade paper, speckled graphite, grass. */
 
@@ -43,6 +44,7 @@ function strand(
   thick: number,
   gain: number,
 ): void {
+  rest();
   const { values, columns, rows } = f;
   const steps = Math.ceil(long);
   for (let i = 0; i < steps; i++) {
@@ -75,7 +77,8 @@ function lit(f: Field, reach: number, body = 0): void {
   const off = Math.max(1, Math.round(reach));
   const back = off * columns + off;
   let [sum, heights, squares, count] = [0, 0, 0, 0];
-  for (let i = back; i < values.length; i += 13) {
+  for (let i = back, n = 0; i < values.length; i += 13, n++) {
+    if ((n & 8191) === 0) rest();
     const slope = (values[i] ?? 0) - (values[i - back] ?? 0);
     sum += slope * slope;
     heights += values[i] ?? 0;
@@ -86,6 +89,7 @@ function lit(f: Field, reach: number, body = 0): void {
   const level = heights / count;
   const tall = body / (Math.sqrt(squares / count - level * level) || 1);
   for (let i = values.length - 1; i >= 0; i--) {
+    if ((i & 8191) === 0) rest();
     const slope = i >= back ? (values[i] ?? 0) - (values[i - back] ?? 0) : 0;
     values[i] = slope * even + ((values[i] ?? 0) - level) * tall;
   }
@@ -202,6 +206,7 @@ const paper: Painter = (s) => {
   const other = softNoise(s.seed + 7);
   for (let j = 0, i = 0; j < rows; j++) {
     if ((j & 127) === 0) s.tell((j / rows) * 0.8);
+    rest();
     for (let c = 0; c < columns; c++, i++) {
       // On a slant, so its grain never lines up with the screen's rows.
       const x = (c * 0.83 + j * 0.56) / q;
@@ -230,6 +235,7 @@ const paper: Painter = (s) => {
   const flecks = new Field(s.width, s.height, field.cell);
   const next = randomFrom(s.seed + 21);
   for (let i = 0; i < Math.round((s.width * s.height) / (s.k * s.k) / 9000); i++) {
+    rest();
     const [cx, cy, turn] = [next() * columns, next() * rows, next() * 6.283];
     const out = Math.max(Math.abs((cx / columns) * 2 - 1), Math.abs((cy / rows) * 2 - 1));
     if (next() > 0.12 + out ** 3) continue;
@@ -410,6 +416,7 @@ const grass: Painter = (s) => {
   });
   const glow = new Field(width, height, back.cell, (px, py) => sun(px / width, py / height) * 0.9);
   for (let y = 0; y < height; y++) {
+    rest();
     back.row(y, own.subarray(y * width, (y + 1) * width));
     glow.row(y, second.subarray(y * width, (y + 1) * width));
   }
@@ -423,6 +430,7 @@ const grass: Painter = (s) => {
   layers.forEach(({ count, high, thick, low, tip, lit: gain, gold }, n) => {
     for (let i = 0; i < count; i++) {
       if ((i & 63) === 0) s.tell((n + i / count) / layers.length);
+      rest();
       const u = -0.04 + s.next() * 1.08;
       const out = Math.min(1, Math.abs(u * 2 - 1));
       // Low under the words, high at the sides.

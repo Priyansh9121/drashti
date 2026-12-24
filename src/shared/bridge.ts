@@ -585,8 +585,14 @@ export interface DrashtiBridge {
     setQrChoices(change: QrChoicesChange): Promise<QrChoicesResult>;
     /** Download…: the system's save dialog, then the code as a PNG of about 2048 pixels and an SVG there. */
     downloadQr(text: string, options: { logo: boolean }): Promise<QrDownloadResult>;
-    /** Make a background: the painted picture kept in the library, for a wallpaper (null) or a presentation's slides. */
-    keepBackground(background: MadeBackground, presentationId: string | null): Promise<SlidePictureResult>;
+    /**
+     * Make a background: the painted picture kept in the library, for a wallpaper (null) or a presentation's slides. No
+     * picture: the one this page is having kept is not wanted any more.
+     */
+    keepBackground(
+      background: MadeBackground | null,
+      presentationId: string | null,
+    ): Promise<SlidePictureResult>;
     /** Undo a change to a presentation's content: write back the copy kept before it. */
     restoreRevision(revisionId: string): Promise<RevisionResult>;
     /** Presentations with slide text in legacy fonts, which search cannot read yet. */

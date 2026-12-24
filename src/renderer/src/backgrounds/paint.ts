@@ -5,6 +5,7 @@ import { drawn } from './drawn';
 import { light } from './light';
 import { clamp, ease, randomFrom } from './noise';
 import { pictures } from './pictures';
+import { rest } from './rest';
 
 /*
  * The backgrounds Drashti paints (alpha.31): a pure function of which one, its colours and its number, so the small tile,
@@ -110,6 +111,7 @@ export function paint(
   const { own: a, ownMiddle: am, second: b, secondMiddle: bm } = tables;
   for (let y = 0, o = 0; y < height; y++) {
     if ((y & 63) === 0) tell(0.5 + (y / height) * 0.5);
+    rest();
     second.fill(0);
     row(y, own, second);
     const down = downs[y] ?? 0;

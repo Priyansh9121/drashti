@@ -1,6 +1,7 @@
 import { daylight } from './cloth';
 import type { Painter } from './paint';
 import { chance, clamp, ease, far, Field, grainOf, layered, softNoise, turned } from './noise';
+import { rest } from './rest';
 
 /* The backgrounds that are drawn: a blueprint, map lines, square dots, ink dots. */
 
@@ -24,6 +25,7 @@ const blueprint: Painter = (s) => {
     }
   };
   const dot = (x: number, y: number, strong: number) => {
+    rest();
     const x0 = Math.floor(x - thin - 0.5);
     const y0 = Math.floor(y - thin - 0.5);
     const more = Math.ceil(thin * 2 + 1);
@@ -317,6 +319,7 @@ const stippled: Painter = (s) => {
   const columns = Math.ceil(wide / cell);
   for (let j = 0; j < rows; j++) {
     if ((j & 15) === 0) s.tell(j / rows);
+    rest();
     for (let i = 0; i < columns; i++) {
       const x = (i + chance(i, j, s.seed)) * cell;
       const y = (j + chance(i, j, s.seed + 1)) * cell;

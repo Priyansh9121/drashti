@@ -14,6 +14,7 @@ import {
 import type { Db } from '../db/database';
 import { WallpaperRepo } from '../db/wallpapers';
 import { handle } from '../ipc/handle';
+import type { KeptPicture } from '../library/library-pictures';
 import { sortWallpaperFiles } from './wallpaper-files';
 import { WallpaperService } from './wallpaper-service';
 
@@ -35,7 +36,7 @@ export interface WallpaperIpcDeps {
   /** The picture types Import… offers (every one Drashti imports as a picture). */
   pictureExtensions: () => string[];
   /** Keep a quote's picture in the library, as any picture Drashti makes: its media id, or null. */
-  keepPicture: (png: Uint8Array, name: string) => Promise<string | null>;
+  keepPicture: (png: Uint8Array, name: string) => Promise<KeptPicture>;
   /** The wallpapers changed: the operator window hears, and nodes copy their pictures. */
   changed: (view: WallpapersView) => void;
   /** What the idle rotation was set to show (Part 12 took it out): made into a wallpaper once. */
