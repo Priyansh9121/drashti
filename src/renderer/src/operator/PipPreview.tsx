@@ -305,3 +305,23 @@ export function PipPreview({
     />
   );
 }
+
+/** What the audience's screens show now, small and in stills: the background and the slide, the wallpaper, or black. */
+export function HallStill() {
+  const { state, look, canvas, scaling, languages } = useShown();
+  const behind = previewBehind(state, look, false);
+  return (
+    <div
+      aria-hidden="true"
+      data-a11y-picture
+      className="relative w-full overflow-hidden rounded-md border border-line bg-black"
+      style={{
+        aspectRatio: `${String(canvas.width)} / ${String(canvas.height)}`,
+        containerType: 'inline-size',
+      }}
+    >
+      {behind.covered === null && <Behind behind={behind} scaling={scaling} languages={languages} />}
+      {behind.covered === 'wallpaper' && <WallpaperStill behind={behind} />}
+    </div>
+  );
+}

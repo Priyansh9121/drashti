@@ -22,13 +22,6 @@
     & :is([role='dialog'], [role='alertdialog']) header {
       border-image: var(--sh-across) 1;
     }
-    & [data-arrangement-slot='rail'] {
-      box-shadow: none;
-      background-image: var(--sh-down);
-      background-repeat: no-repeat;
-      background-size: 1px 100%;
-      background-position: left top;
-    }
 
     /* 2. The window's name in the same metal, where the bar is dark enough to show it. The words that give under a press
        (ui/smooth31.css) wear it themselves: on what is round them, they would leave their metal as they move. */
@@ -40,7 +33,7 @@
     }
 
     /* 3. The tools' icons in metal; the open tool's words stay the words' own colour. */
-    & .placed-tools [data-variant] :is([data-tool-icon], svg:not([data-tool-status] > *)) {
+    & .placed-tools [data-tool-icon] {
       color: var(--console-ic);
     }
     /* What runs: a lamp in the key's corner on a dark ground of its own, as the lit Picture in Picture key's is. */

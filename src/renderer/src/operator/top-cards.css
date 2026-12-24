@@ -1,0 +1,70 @@
+/* The tray (Header.tsx): it goes 3 px past its keys, which stay where they stood. */
+[data-top-keys] {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+  margin: -3px;
+  padding: 3px;
+  border-radius: 11px;
+}
+/* Audience and Stage change the hall's screens: under the light nothing in them moves (ScreenSwitches.tsx, SWITCH_STILL). */
+html[data-console-motion30='on'] [data-top-keys] [role='switch'][data-followed31] > * {
+  scale: none;
+}
+/*
+ * The one glass card under the top bar's keys (TopCards.tsx). Its pane is a part of its own under its words, so that it can
+ * take another key's shape by transform alone. Painted once: one gradient, and lines without a blur.
+ */
+.top-card {
+  position: fixed;
+  z-index: 60;
+  transform-origin: 50% 0;
+  cursor: default;
+  user-select: none;
+}
+.top-card-pane {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  border-radius: 14px;
+  border: 1px solid var(--color-line-strong);
+  background: var(--color-panel-3);
+  box-shadow: var(--shadow-overlay);
+}
+.top-card-words {
+  position: relative;
+}
+/* The light along the bar's lower edge, from the card to its key. */
+.top-card-tie {
+  position: absolute;
+  top: -10px;
+  height: 2px;
+  transform-origin: 0 0;
+  border-radius: 1px;
+  background: var(--color-accent);
+}
+/* Its edge is every tip's (styles/buttons31.css), in a fine line of what glass is made of here. */
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
+    body:is(.operator, .editor, [data-console-private30]):not(#k3) {
+    & .top-card-tie {
+      background: linear-gradient(
+        to right,
+        rgb(from var(--console-hdt) r g b / 12%),
+        var(--console-hdt) 70%
+      );
+    }
+    & .top-card-pane {
+      border-color: var(
+        --glass-line,
+        color-mix(in oklab, var(--console-set-ring, var(--console-ln)) 46%, var(--console-s1))
+      );
+      background: linear-gradient(
+        180deg,
+        light-dark(#ffffff, color-mix(in oklab, var(--console-s3), #ffffff 6%)),
+        light-dark(var(--console-s1), var(--console-s2)) 40%,
+        light-dark(var(--console-s2), var(--console-s1))
+      );
+    }
+  }
+}

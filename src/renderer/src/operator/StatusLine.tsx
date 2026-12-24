@@ -361,7 +361,7 @@ export function LiveStatus() {
  * it opens the screens dashboard, as there, and is the window's way to it. As tall as the group's buttons (32 px), its
  * pill 24 px inside it.
  */
-export function ScreensSummary({ onOpen }: { onOpen: () => void }) {
+export function ScreensSummary({ onOpen, card = false }: { onOpen: () => void; card?: boolean }) {
   const simple = useMode((state) => state.mode === 'simple');
   const status = useScreens((s) => s.snapshot?.status) ?? NO_STATUS;
   const { text, tone: own } = screensSummary(status);
@@ -369,7 +369,12 @@ export function ScreensSummary({ onOpen }: { onOpen: () => void }) {
   const tone = own === 'muted' && noStage ? 'warning' : own;
   const showing = status.filter((s) => s.state === 'showing' && s.restarts === undefined).length;
   return (
-    <Tooltip content={`${text} · Open the screens dashboard`} describes={false} side="bottom">
+    <Tooltip
+      content={`${text} · Open the screens dashboard`}
+      describes={false}
+      side="bottom"
+      pointer={!card}
+    >
       <button
         type="button"
         onClick={onOpen}
@@ -378,6 +383,8 @@ export function ScreensSummary({ onOpen }: { onOpen: () => void }) {
         // It answers the pointer and a press (alpha.28 UI pass, P1: audit topbar S4, S5; layout-topbar.css).
         data-bar-answer={tone === 'muted' ? 'quiet' : tone}
         data-tone={tone}
+        data-follow-row31=""
+        data-card={card ? 'count' : undefined}
         className={cx(
           'inline-flex h-8',
           // Reserve the plural count's room too:1 screen must not move the control compared with0/2 screens.

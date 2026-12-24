@@ -30,6 +30,7 @@ import { Tooltip } from '../ui/Tooltip';
 import { cx } from '../ui/cx';
 import { LiveStatus, ScreensSummary } from './StatusLine';
 import { ScreenSwitchButtons } from './ScreenSwitches';
+import { TopCards } from './TopCards';
 import {
   COMPACT_HEADER_GAP,
   CROWDED_STATES_GAP,
@@ -64,7 +65,7 @@ function Words({
 const PIP_LIT = 'bg-[#1b1519]! text-white! hover:bg-[#33262b]! [--color-live-edge:#ff453a]';
 
 /** Picture in Picture ↗ in the top bar, Pro Mode's and (alpha.31) Simple Mode's: it opens the tool's own window. */
-export function TopPip({ crowded = false }: { crowded?: boolean }) {
+export function TopPip({ crowded = false, card = false }: { crowded?: boolean; card?: boolean }) {
   // The box on the screens now (the show's): lit, red with a dot (alpha.28 P6).
   // Lit for the show's box alone: the practice show never has one (it leaves the hall's alone), as the bottom
   // strip's Take off was unlit there until alpha.28.
@@ -79,6 +80,7 @@ export function TopPip({ crowded = false }: { crowded?: boolean }) {
             : 'Picture in Picture: opens its own window, to show something small in a corner of the screens'
         }
         side="bottom"
+        pointer={!card}
       >
         <Button
           variant="ghost"
@@ -87,6 +89,8 @@ export function TopPip({ crowded = false }: { crowded?: boolean }) {
             openPip();
           }}
           data-testid="open-pip"
+          data-follow-row31=""
+          data-card={card ? 'pip' : undefined}
           data-tool-icon-owner="picture-in-picture"
           style={toolIdentityStyle('picture-in-picture')}
           data-live={pipOn ? 'true' : undefined}
@@ -149,6 +153,7 @@ export function Header({
   // with Phones off (top-bar.ts).
   // A side rail has no header chips to fold, but its states still need the same measured give-way order.
   const header = useRef<HTMLElement>(null);
+  const keys = useRef<HTMLDivElement>(null);
   useTopBarFolds(arranged && toolPlacement !== 'topbar', header, 0, 0);
   const crowded = useNetwork((s) => s.status?.on ?? false);
   // To Simple Mode: a double-click (or Enter twice), nothing else (the owner, 11 Nov 2026); one click says so.
@@ -170,12 +175,14 @@ export function Header({
   );
   const auxiliaryControls = (
     <>
-      <Tooltip content="Stream: to YouTube, and recording" side="bottom">
+      <Tooltip content="Stream: to YouTube, and recording" side="bottom" pointer={!arranged}>
         <Button
           variant="ghost"
           icon={Radio}
           onClick={openStreamPanel}
           data-testid="open-stream"
+          data-follow-row31=""
+          data-card="stream"
           className={iconClass('stream', crowded)}
         >
           <Words button="stream" crowded={crowded}>
@@ -183,12 +190,18 @@ export function Header({
           </Words>
         </Button>
       </Tooltip>
-      <Tooltip content="Phones and tablets on this Wi-Fi: a remote, a stage screen" side="bottom">
+      <Tooltip
+        content="Phones and tablets on this Wi-Fi: a remote, a stage screen"
+        side="bottom"
+        pointer={!arranged}
+      >
         <Button
           variant="ghost"
           icon={Smartphone}
           onClick={openNetwork}
           data-testid="open-network"
+          data-follow-row31=""
+          data-card="phones"
           className={iconClass('phones', crowded)}
         >
           <Words button="phones" crowded={crowded}>
@@ -198,7 +211,7 @@ export function Header({
       </Tooltip>
     </>
   );
-  const pip = <TopPip crowded={crowded} />;
+  const pip = <TopPip crowded={crowded} card={arranged} />;
   const pipInTools = arranged && toolPlacement === 'topbar';
   return (
     <header
@@ -252,7 +265,10 @@ export function Header({
         data-top-group=""
         data-crowded={crowded ? 'true' : undefined}
       >
-        {/* Its tooltip names it, as it may show its icon alone (top-bar.ts). */}
+        {/* The keys that open something and say how it stands lie in one tray of the bar's own glass (alpha.31), a light
+              going with the mouse from one to the next (ui/follow-light31.ts) and one card under them (TopCards.tsx),
+              which names what stands as its icon alone (top-bar.ts). */}
+        <div ref={keys} data-top-keys="" data-follow31="" data-follow31-live="">
         {auxiliaryControls}
         <Divider />
         {/* Picture in Picture (alpha.27, the owner's review of 8 Dec, item 9: "add Picture in Picture to the TOP
@@ -267,11 +283,13 @@ export function Header({
         {/* Screens and the switches always keep their words (top-bar.ts); since alpha.24 a ghost too, no box. Since
               alpha.28.1 (the status bar went) how many screens show is in its icon's place, a pill of its own that opens
               the screens dashboard, in the warning colours while a screen is in trouble. */}
-        <ScreensSummary onOpen={openDashboard} />
-        <Tooltip content="Screens and sound" kbd={shortcutText('openScreens', platform)} side="bottom">
+        <ScreensSummary onOpen={openDashboard} card={arranged} />
+        <Tooltip content="Screens and sound" kbd={shortcutText('openScreens', platform)} side="bottom" pointer={!arranged}>
           <Button
             variant="ghost"
             onClick={onOpenScreens}
+            data-follow-row31=""
+            data-card="screens"
             className={`${GROUP_BUTTON} px-1.25! min-[1200px]:pr-2! min-[1200px]:pl-2.5!`}
           >
             Screens
@@ -279,6 +297,8 @@ export function Header({
         </Tooltip>
         {/* Audience and Stage (Session 50): this computer's screens of each kind, off and on. */}
         <ScreenSwitchButtons platform={platform} iconWords={arranged} />
+        </div>
+        {arranged && <TopCards keys={keys} platform={platform} />}
         <Divider />
         {/* Its tooltip names it, as it may show its icon alone (top-bar.ts). */}
         <ConsoleModeGroup mode="pro" toggle={toSimple}>

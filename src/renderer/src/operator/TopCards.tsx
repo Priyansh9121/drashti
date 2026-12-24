@@ -1,0 +1,149 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import type { RefObject } from 'react';
+import { createPortal } from 'react-dom';
+import { answering31, play31 } from '../motion/answers31';
+import { CONSOLE_MOTION30, CONSOLE_OUT30 } from '../motion/console-motion30';
+import { showAsked31 } from '../motion/show-asked31';
+import { flourish31 } from '../motion/showpiece31';
+import { chunk31 } from '../ui/chunk31';
+import { type Box31, from31 } from '../ui/follow-light31';
+import { type PointedRow, type PointedRules, usePointedRow } from '../ui/pointed-row';
+import type { TopCardId } from './TopCard';
+import './top-cards.css';
+
+/*
+ * The one glass card under the top bar's keys (alpha.31, the owner: "also the right side features and the top features …
+ * the hover looks super premium", 25 Dec): rest the mouse on Stream, Phones, Picture in Picture, Screens, Audience or
+ * Stage, and it says how that stands now (TopCard.tsx); on to the next key, and the same card goes there and takes its
+ * shape. A press of a key does what it always did, at once, card or no card.
+ *
+ * It stands over the middle and nowhere else, so never over LIVE, Up next, Back, Next, Oops or Black-out: the keys stand
+ * to the right of the middle in a small window, and there a line of light along the bar's lower edge goes from the card
+ * to its key. A press on the card only puts it away; nothing under it is pressed. By keyboard each key has its few words
+ * as it always had (Tooltip.tsx), and the card never comes. While something is live it comes later and only fades.
+ */
+const body = chunk31(() => import('./TopCard'));
+const TopCard = body.part((m) => m.TopCard);
+/** Without its code there is no card, and nothing else is missing. */
+const noCode = () => undefined;
+
+const WIDTH: Record<TopCardId, number> = {
+  stream: 272,
+  phones: 272,
+  pip: 272,
+  count: 320,
+  screens: 320,
+  audience: 304,
+  stage: 304,
+};
+/** Free of the bar, and of the middle's edges. */
+const FREE = 8;
+const REST = { quiet: 350, live: 600 } as const;
+const FADE = { duration: 120, easing: CONSOLE_OUT30 } as const;
+const MOVE = { duration: CONSOLE_MOTION30.handoff, easing: CONSOLE_OUT30 } as const;
+
+/** What draws the card, and where each part stood as the pointer went on. */
+const PARTS = ['.top-card-pane', '.top-card-tie'] as const;
+type Stood = readonly (Box31 | undefined)[];
+let stood: Stood | null = null;
+const partsOf = (card: HTMLElement): readonly (HTMLElement | null)[] =>
+  PARTS.map((part) => card.querySelector<HTMLElement>(part));
+
+const CARDS: PointedRules = {
+  rows: '[data-card]',
+  rest: () => (showAsked31() ? REST.live : REST.quiet),
+  byKey: false,
+  leaves: (card, next) => {
+    stood = card && next ? partsOf(card).map((part) => part?.getBoundingClientRect()) : null;
+  },
+};
+
+/** Where the card of a key stands, and its line of light: null where the window has no middle, or no room in it. */
+export function cardPlace(
+  key: Box31,
+  bar: Box31,
+  middle: Box31,
+  wide: number,
+): { left: number; top: number; width: number; tie: { left: number; width: number } } | null {
+  const width = Math.min(wide, middle.width - 2 * FREE);
+  if (width < 200) return null;
+  const least = middle.left + FREE;
+  const left = Math.round(
+    Math.max(least, Math.min(key.left + key.width / 2 - width / 2, middle.left + middle.width - FREE - width)),
+  );
+  const from = Math.min(key.left, left + 12);
+  const to = Math.max(key.left + key.width, left + width - 12);
+  return { left, top: bar.top + bar.height + FREE, width, tie: { left: from - left, width: to - from } };
+}
+
+export function TopCards({ keys, platform }: { keys: RefObject<HTMLElement | null>; platform: string }) {
+  const card = useRef<HTMLDivElement>(null);
+  const pointed = usePointedRow(keys, card, CARDS);
+  // As it goes it is there a moment longer, fading; what it was of is kept for that.
+  const [last, setLast] = useState<PointedRow | null>(null);
+  if (pointed && pointed !== last) setLast(pointed);
+  const code = body.useCode(pointed !== null, noCode);
+  const of = pointed ?? (last && answering31() ? last : null);
+  const id = of?.row.dataset['card'] as TopCardId | undefined;
+  const goes = of !== null && pointed === null;
+
+  useLayoutEffect(() => {
+    const node = card.current;
+    if (!node || !answering31()) return;
+    if (goes) {
+      play31(node, [{ opacity: 1 }, { opacity: 0 }], { ...FADE, fill: 'forwards' }, () => {
+        setLast(null);
+      });
+      return;
+    }
+    const [was, moves] = [stood, flourish31()];
+    stood = null;
+    if (!was) {
+      const from = moves ? { opacity: 0, transform: 'translateY(-8px) scale(0.97)' } : { opacity: 0 };
+      const to = moves ? { opacity: 1, transform: 'none' } : { opacity: 1 };
+      play31(node, [from, to], moves ? { duration: CONSOLE_MOTION30.hover, easing: CONSOLE_OUT30 } : FADE);
+      return;
+    }
+    if (moves)
+      partsOf(node).forEach((part, i) => {
+        const [here, there] = [part?.getBoundingClientRect(), was[i]];
+        if (part && here && there)
+          play31(part, [{ transform: from31(there, here) }, { transform: 'none' }], MOVE);
+      });
+    const words = node.querySelector('.top-card-words');
+    if (words) play31(words, [{ opacity: 0 }, { opacity: 1 }], FADE);
+  }, [id, goes, code]);
+
+  const [bar, middle] = [
+    of?.row.closest('[data-header]'),
+    document.querySelector("[data-arrangement-slot='middle']"),
+  ];
+  if (!of?.row.isConnected || !id || !code || !bar || !middle) return null;
+  const place = cardPlace(
+    of.row.getBoundingClientRect(),
+    bar.getBoundingClientRect(),
+    middle.getBoundingClientRect(),
+    WIDTH[id],
+  );
+  if (!place) return null;
+  return createPortal(
+    <div
+      ref={card}
+      role={goes ? undefined : 'tooltip'}
+      aria-hidden="true"
+      data-testid={goes ? undefined : 'top-card'}
+      data-opened-by="pointer"
+      // Its way in is its own: none of the plain tips'.
+      data-tooltip-instant30=""
+      className="top-card text-fg"
+      style={{ left: place.left, top: place.top, width: place.width }}
+    >
+      <i className="top-card-tie" style={place.tie} />
+      <i className="top-card-pane" />
+      <div key={id} className="top-card-words">
+        <TopCard id={id} platform={platform} />
+      </div>
+    </div>,
+    document.body,
+  );
+}
