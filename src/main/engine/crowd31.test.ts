@@ -783,6 +783,30 @@ describe('a start after a crash', () => {
     }
   });
 
+  it('with that sound’s row taken out, and the slide under it: Next and Back go on from where the slide was', () => {
+    for (const [index, edits, next, back] of [
+      // The last one, deleted before the sound; and one deleted under it, after another was put in before it.
+      [4, ['ABCD', null], null, 'D'],
+      [3, [null, 'NABCDE', 'NABCE'], 'E', 'C'],
+    ] as const) {
+      const start = () => {
+        const s = show([deck('i-p', 'p'), sound('i-s'), deck('i-q', 'q')]);
+        s.press(PRESS_ROW(index));
+        for (const edit of edits)
+          if (edit === null) s.press('nextItem');
+          else s.edit(edit);
+        s.rows([deck('i-p', 'p'), deck('i-q', 'q')]);
+        expect([s.hall(), s.engine.current.live.playlist?.itemId]).toEqual(['ABCDE'[index], 'i-s']);
+        return again(s, edits.findLast((edit) => edit !== null) ?? '');
+      };
+      const one = start();
+      expect(one).toMatchObject({ put: { slide: false }, hall: null });
+      expect(one.next?.kind === 'slide' ? one.next.slide.id : one.next, 'Up next').toBe(next);
+      expect(one.then('next')).toEqual([next]);
+      expect(start().then('back')).toEqual([back]);
+    }
+  });
+
   it('a chorus whose place was taken out while it was up: its words are back, and the verse after it is next', () => {
     const s = show([{ ...deck('i-p', 'p'), arrangementId: 'x' } as PlayItem, deck('i-q', 'q')]);
     // A B C B D, the second B up; and then A B C D.
