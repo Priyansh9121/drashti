@@ -24,7 +24,7 @@
         background-image: linear-gradient(
           180deg,
           light-dark(#ffffff, color-mix(in oklab, var(--console-s3), #ffffff 5%)),
-          light-dark(var(--console-s1), var(--console-s2)) 38%,
+          light-dark(var(--console-s1), var(--console-s2)) 46%,
           light-dark(var(--console-s2), var(--console-s1))
         );
         box-shadow:

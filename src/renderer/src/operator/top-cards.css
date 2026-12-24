@@ -59,7 +59,7 @@ html[data-console-motion30='on'] [data-top-keys] [role='switch'][data-followed31
       background: linear-gradient(
         180deg,
         light-dark(#ffffff, color-mix(in oklab, var(--console-s3), #ffffff 6%)),
-        light-dark(var(--console-s1), var(--console-s2)) 40%,
+        light-dark(var(--console-s1), var(--console-s2)) 46%,
         light-dark(var(--console-s2), var(--console-s1))
       );
     }

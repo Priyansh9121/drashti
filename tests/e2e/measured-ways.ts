@@ -123,6 +123,13 @@ const WAYS: readonly (readonly [why: string, ways: readonly string[]])[] = [
       'a blur round a 7 px corner (C 0px 6px 12px -6px)',
     ],
   ],
+  [
+    // With the light on the tools and the bar's keys and the tools' panel, all at once against the same build with each in
+    // one plain colour, on 25 Dec 2026 in s83, two fresh starts each: the light first on a tool 21, 19 / 19, 19, the card
+    // going to the next key 19, 21 / 22, 21, and again 22, 21 / 19, 20, the panel first open 19, 31 / 23, 23.
+    'the line of light from the top bar’s card to its key (top-cards.css): the card first 19, 19 / 21, 19',
+    ['linear-gradient(to right, C, C 70%)'],
+  ],
 ];
 /** Ways allowed in one place alone, by where the readers say it is. */
 const PLACED: readonly RegExp[] = [
