@@ -88,8 +88,9 @@
   color: var(--slip-ink);
 }
 [data-slip-look] {
-  border: 1px solid var(--slip-look);
-  border-left-width: 4px;
+  border-color: var(--slip-look);
+  border-style: solid;
+  border-width: 1px 1px 1px 4px;
   border-radius: 6px;
   background: #fbe9c6;
 }
