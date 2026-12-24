@@ -188,8 +188,15 @@ async function framesOf(
   // back to the start, as it is drawn when it is ready in time.
   const ready = async () => {
     if (!isBigMoment30(drawn)) return;
+    const moment = hall.locator(`[data-transition-shader="${drawn}"]`);
+    // The worlds of this one are made while Next shows the slide. The clock leaps here, and a change whose worlds come
+    // after it has begun is left to its fade to the end: so they are waited for at its own first frame.
+    if (drawn === 'universes') {
+      await at(0);
+      await expect(moment).toBeVisible();
+    }
     await at(Math.round(ms * 0.3));
-    await expect(hall.locator(`[data-transition-shader="${drawn}"]`)).toBeVisible();
+    await expect(moment).toBeVisible();
     await at(0);
   };
   await ready();
