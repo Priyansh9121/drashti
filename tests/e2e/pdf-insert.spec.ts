@@ -45,7 +45,8 @@ test('inserting retained PDF pages keeps their order, paper, words and originals
     await action.click();
     const dialog = s.ed.getByTestId('pdf-insert-dialog');
     await dialog.getByTestId('pdf-insert-source').filter({ hasText: 'Placeholder insertion source' }).click();
-    await dialog.getByRole('button', { name: 'Insert pages', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Tick all 2', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Put 2 pages in', exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await expect(thumbs).toHaveCount(5);
     const ids = await thumbs.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-slide-id')));

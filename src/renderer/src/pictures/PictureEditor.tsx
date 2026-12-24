@@ -28,16 +28,7 @@ import { Tooltip } from '../ui/Tooltip';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field, Slider } from '../ui/Field';
-import {
-  Crop,
-  FlipHorizontal2,
-  FlipVertical2,
-  Maximize2,
-  Minimize2,
-  RotateCcw,
-  RotateCw,
-  Wand2,
-} from '../ui/icons';
+import { Crop, FlipAcross, FlipDown, Maximize2, Minimize2, RotateCcw, RotateCw, Wand2 } from '../ui/icons';
 import { Toggle } from '../ui/Toggle';
 import { CropBox, cropForShape, CropShapes } from './CropBox';
 import { savePictureItems } from './save-picture';
@@ -376,7 +367,7 @@ export function EditorForm({
             </Tooltip>
             <Button
               size="sm"
-              icon={FlipHorizontal2}
+              icon={FlipAcross}
               data-testid="pe-flip-across"
               aria-pressed={look.flipX === true}
               onClick={() => setLook((l) => flipAcross(l))}
@@ -385,7 +376,7 @@ export function EditorForm({
             </Button>
             <Button
               size="sm"
-              icon={FlipVertical2}
+              icon={FlipDown}
               data-testid="pe-flip-down"
               aria-pressed={look.flipY === true}
               onClick={() => setLook((l) => flipUpDown(l))}

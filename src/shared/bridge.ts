@@ -142,6 +142,7 @@ import type {
   EditSourceRequest,
   EditSourceUpdate,
   SaveSlidesResult,
+  SentDoc,
   SlidesSaved,
 } from './slide-edit';
 import type { RecoveryNotice } from './recovery';
@@ -618,11 +619,12 @@ export interface DrashtiBridge {
     pdfWorkAllowed(): Promise<boolean>;
     /**
      * Put edited slides back as one change (Undo brings back the copy kept
-     * before it). Refused when the presentation changed since `stamp`, unless forced.
+     * before it). Only the slides changed since then need be whole. Refused when the
+     * presentation changed since `stamp`, unless forced.
      */
     saveSlides(
       presentationId: string,
-      doc: EditDoc,
+      doc: SentDoc,
       stamp: string,
       force?: boolean,
     ): Promise<SaveSlidesResult>;

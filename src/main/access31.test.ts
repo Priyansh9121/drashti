@@ -201,6 +201,17 @@ describe('small targets grown to their half of the gap (ui/hit-areas30.css)', ()
       /data-testid="lower-thirds"\s+data-targets-box31=""/u,
     );
   });
+  it('gives a switch, a tick box and a choice in a dialog 32 px to press, and moves nothing for it', () => {
+    // A line of their words is 20 px high: 6 px above and below it, by what is not laid out.
+    expect(sheet).toMatch(
+      /\[role='dialog'\] :is\(\[data-console-choice-toggle\], \[data-tick31\]\) \{ position: relative; &::before \{ content: ''; position: absolute; inset: -6px 0; \} \}/u,
+    );
+    const toggles = read('ui/Toggle.tsx');
+    expect(toggles).toContain('data-console-choice-toggle=""');
+    expect(toggles).toMatch(/<label\s+data-tick31=""/u);
+    for (const path of ['screens/LanguagePicker.tsx', 'stage/StageTemplateDialog.tsx'])
+      expect(read(path).match(/<label data-tick31="" className="inline-flex/gu), path).toHaveLength(2);
+  });
   it('leaves the Screens key its own edge, 2 px beside the count of screens', () => {
     expect(css('operator/header-arrangement.css')).toMatch(/\[data-top-group\] \{[^}]*gap: 2px;/u);
     expect(sheet).toMatch(/\[data-testid='screens-summary'\] \{ --compact-right-cap30: 2px; \}/u);

@@ -7,7 +7,7 @@ import { startDrag } from '../playlists/drag';
 import { importWithDialog } from '../library/import-store';
 import { Button } from '../ui/Button';
 import { TextInput } from '../ui/Field';
-import { ArrowLeft, BookOpen, Search, Upload } from '../ui/icons';
+import { ArrowLeft, BookOpen, Import, Search } from '../ui/icons';
 import { rowClass } from '../ui/ListRow';
 import { EmptyState } from '../ui/States';
 import { nothingHas, plural } from '../ui/text';
@@ -275,7 +275,7 @@ export function ShastraPanel({ help }: { help?: ReactNode }) {
             first
             className="flex-1"
             action={
-              <Button size="sm" icon={Upload} onClick={() => void importWithDialog('files')}>
+              <Button size="sm" icon={Import} onClick={() => void importWithDialog('files')}>
                 Load a book…
               </Button>
             }

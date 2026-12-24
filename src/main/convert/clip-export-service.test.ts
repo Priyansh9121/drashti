@@ -42,22 +42,23 @@ const cleanup: (() => void)[] = [];
 afterEach(() => {
   for (const close of cleanup.splice(0).reverse()) close();
 });
-function service(destination: string) {
+function service(destination: string, film = { path: fixture.source, info: fixture.info }) {
   let kept: unknown = [];
   // What is left to remove across a restart (a22-exportclip: video-clip-left.json).
   let left: unknown = [];
   hooks = { current: true, publish: true, discard: true, discards: [], importing: false, held: false };
   const deps = {
     conversions: fixture.conversions,
+    workDir: join(fixture.dir, 'work'),
     resolve: (request: ClipExportRequest) => ({
       ok: true as const,
       source: {
         mediaId: 'source',
         sha256: fixture.sha,
-        path: fixture.source,
+        path: film.path,
         name: 'Placeholder source',
         identity: fixture.sha,
-        durationMs: fixture.info.durationMs,
+        durationMs: film.info.durationMs,
         startMs: request.startMs,
         endMs: request.endMs,
       },
@@ -684,6 +685,49 @@ it('joins two parts of one video into one new clip, each part’s first frame it
   expect((await sha256File(fixture.source)).sha256).toBe(fixture.sha);
   expect(fixture.maxActive()).toBe(1);
 }, 20_000);
+it.each([
+  ['one part', [{ startMs: 3400, endMs: 29_640 }]],
+  [
+    'two parts, joined',
+    [
+      { startMs: 1200, endMs: 24_000 },
+      { startMs: 27_360, endMs: 38_000 },
+    ],
+  ],
+] as const)(
+  'keeps %s of a long video as it is, and encodes only its ends (alpha.31)',
+  async (_what, parts) => {
+    fixture = await copyFixture();
+    cleanup.push(() => fixture.cleanup());
+    const path = join(fixture.dir, 'long.mp4');
+    copyFf([
+      ...['-f', 'lavfi', '-i', 'testsrc2=s=160x90:r=25:d=40', '-f', 'lavfi', '-i', 'sine=f=440:r=48000:d=40'],
+      ...['-c:v', 'libx264', '-preset', 'ultrafast', '-g', '25', '-pix_fmt', 'yuv420p', '-ac', '2'],
+      ...['-c:a', 'aac', path],
+    ]);
+    const dest = join(fixture.dir, 'kept.mp4');
+    service(dest, { path, info: await readTrimInfo(copyFfmpeg, path) });
+    const [{ startMs }, { endMs }] = [parts[0], parts[parts.length - 1] ?? parts[0]];
+    const cut = parts.length > 1 ? { parts: parts.map((part) => ({ ...part })) } : {};
+    expect(await clips.start({ ...request, startMs, endMs, ...cut })).toMatchObject({ ok: true });
+    expect((await done()).path).toBe(dest);
+    const lasts = parts.reduce((sum, part) => sum + part.endMs - part.startMs, 0);
+    const made = await readTrimInfo(copyFfmpeg, dest);
+    expect(Math.abs((made.durationMs ?? 0) - lasts)).toBeLessThanOrEqual(40);
+    const pictures = (file: string) =>
+      copyFf(['-i', file, '-map', '0:V:0', '-c', 'copy', '-f', 'framemd5', 'pipe:1'])
+        .toString()
+        .split('\n')
+        .flatMap((line) => (line.startsWith('0,') ? [line.split(',').at(-1)?.trim() ?? ''] : []));
+    const own = new Set(pictures(path));
+    const all = pictures(dest);
+    expect(all).toHaveLength(Math.round((lasts / 1000) * 25));
+    expect(all.filter((picture) => own.has(picture)).length).toBeGreaterThan(0.8 * all.length);
+    // Nothing is left where its pieces were made.
+    expect(existsSync(join(fixture.dir, 'work')) ? readdirSync(join(fixture.dir, 'work')) : []).toEqual([]);
+  },
+  40_000,
+);
 it('refuses Saved edits with two or more parts in plain words, before asking where to save', async () => {
   fixture = await copyFixture();
   cleanup.push(() => fixture.cleanup());

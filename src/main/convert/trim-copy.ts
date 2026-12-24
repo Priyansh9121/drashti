@@ -75,7 +75,7 @@ function trimCopyArgs(input: TrimCopyInput, target: VideoTarget, output: string,
 export function queueTrimCopy(
   conversions: Pick<ConvertService, 'saveCopy'>,
   input: TrimCopyInput,
-  work?: string,
+  work: string,
 ) {
   if (input.kind === 'audio') {
     const dest = join(dirname(input.path), `${trimmedTitle(safeName(input.name, 'Audio'), 'audio')}.m4a`);
@@ -105,7 +105,7 @@ export function queueTrimCopy(
   const whole = (tmp: string) => trimCopyArgs(input, target, tmp, id);
   const parts = [{ startMs: input.startMs, endMs: input.endMs }];
   const kept =
-    work !== undefined && target === 'mp4' && worthKeeping(input.info, parts)
+    target === 'mp4' && worthKeeping(input.info, parts)
       ? keptParts(input.path, parts, join(work, id), whole, ['-metadata', `drashti_trim_id=${id}`])
       : null;
   const copy: CopyOptions = {

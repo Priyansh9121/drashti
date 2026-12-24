@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Words31 } from '../ui/Answers31';
 import { OperatorSkeleton30 } from '../operator/OperatorSkeleton30';
 import { mediaUrl } from '../../../shared/media';
@@ -9,10 +10,11 @@ import { MediaStill } from '../render/MediaStill';
 import { MissingBadge, UnplayableBadge } from '../ui/Badge';
 import { Dialog } from '../ui/Dialog';
 import { TextInput } from '../ui/Field';
-import { Image, Music } from '../ui/icons';
+import { Image, Music, Search } from '../ui/icons';
 import { nearing31 } from '../ui/in-sight31';
 import { Near31 } from '../ui/Near31';
 import { EmptyState, Loading } from '../ui/States';
+import { nothingHas } from '../ui/text';
 import { Truncate } from '../ui/Truncate';
 import { InputPicture, useSmallPicture } from '../video-inputs/InputPicture';
 import { NO_INPUTS, useVideoInputs } from '../video-inputs/video-inputs-store';
@@ -140,6 +142,7 @@ export function MediaPicker({
   busy = false,
   picturesOnly = false,
   playableOnly = false,
+  importButton,
 }: {
   title: string;
   onChoose: (media: MediaSummary) => void;
@@ -153,6 +156,8 @@ export function MediaPicker({
   picturesOnly?: boolean;
   /** Only existing files the screens can play, for a stage background chosen from Media. */
   playableOnly?: boolean;
+  /** The way to bring files in, for a window that can (the slide editor's cannot), shown while Media has none. */
+  importButton?: ReactNode;
 }) {
   const inputs = useVideoInputs((s) => s.inputs) ?? NO_INPUTS;
   const media = useMedia((s) => s.media);
@@ -214,12 +219,20 @@ export function MediaPicker({
       )}
       <div className="relative flex min-h-52 flex-col">
         {shown.length === 0 ? (
-          loaded && (
-            <EmptyState icon={sounds ? Music : Image} title={sounds ? 'No sounds' : 'No pictures or videos'}>
-              Drag {sounds ? 'sound files' : 'pictures and videos'} onto the library to import them, then
-              choose one here.
+          loaded &&
+          (query.trim() !== '' ? (
+            <EmptyState icon={Search} title={nothingHas(query)} />
+          ) : (
+            <EmptyState
+              icon={sounds ? Music : Image}
+              title={`No ${sounds ? 'sounds' : picturesOnly ? 'pictures' : 'pictures or videos'} in Media yet`}
+              action={importButton}
+            >
+              {importButton
+                ? 'Bring some in, then choose one here.'
+                : 'Import some in Drashti’s main window, under Library. Then choose one here.'}
             </EmptyState>
-          )
+          ))
         ) : (
           <ul
             className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3 overflow-y-auto"
