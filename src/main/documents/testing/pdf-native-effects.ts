@@ -184,6 +184,28 @@ export function unusedBlendModePdf(): Buffer {
   );
 }
 
+/** Two places of a table's row, painted by one order. */
+export function rowInOneOrderPdf(second: string): Buffer {
+  return placeholderPdf(`BT /F1 12 Tf 20 100 Td [(9:00 am) -3000 (${second})] TJ ET`);
+}
+
+/** A table of so many rows, each with seven places painted by one order. */
+export function tableInRowOrdersPdf(rows: number): Buffer {
+  const row = '[' + '(ab) -3000 '.repeat(7) + '] TJ 0 1.5 Td\n';
+  return placeholderPdf(`BT /F1 1 Tf 5 5 Td ${row.repeat(rows)}ET`);
+}
+
+/** So many drawings under a line of words, and as many over it. */
+export function manyShapesPdf(count: number, between = 'BT /F1 12 Tf 60 100 Td (Placeholder) Tj ET'): Buffer {
+  const dots = '9 9 9 9 re f\n'.repeat(count);
+  return placeholderPdf(`${dots}${between}\n${dots}`);
+}
+
+/** Letters made bold by their own outline, as macOS makes them in a font that has no bold; or outlined in another colour. */
+export function thickenedWordsPdf(outline: string): Buffer {
+  return placeholderPdf(`0 0 0 rg ${outline} RG 0.4 w BT 2 Tr /F1 12 Tf 20 100 Td (Placeholder) Tj ET`);
+}
+
 export function longTextEffectPdf(count: number): Buffer {
   return placeholderPdf(`q 0 0 240 160 re W n BT /F1 2 Tf 3 24 Td ${'(x) Tj\n'.repeat(count)}ET Q`);
 }

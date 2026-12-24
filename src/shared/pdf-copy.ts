@@ -2,6 +2,9 @@ import type { CropRect } from './picture-look';
 import type { RenderSlide } from './model';
 import type { PictureLook } from './picture-look';
 
+/** The largest PDF that is saved: as large as all it is made from may be together (a scanned book is over 64 MB). */
+export const MAX_PDF_COPY_BYTES = 256 * 1024 * 1024;
+
 export type PdfCopyPage = (
   | {
       kind: 'original';
@@ -11,6 +14,11 @@ export type PdfCopyPage = (
       turns?: number;
       /** What was put on the page, without the page. */
       over?: RenderSlide;
+      /**
+       * Some of its own words were changed or taken off: the page goes in as a large picture of itself under what was
+       * put on it, so nothing that lies under a patch can be found or copied in the new PDF.
+       */
+      pictured?: boolean;
     }
   | { kind: 'native'; slide: RenderSlide }
 ) & { crop?: CropRect };

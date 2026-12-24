@@ -222,8 +222,12 @@ test('a click then double-click edits the PDF words over the page picture', asyn
   writeFileSync(file, generatedPdf([{ width: 140, height: 150, marker: 'Placeholder', oldWords: words }]));
   const { app, ed, editor } = await openSource(file, title, { DRASHTI_TEST_NO_CONVERTER: '1' });
   try {
-    const picture = canvasOf(editor).locator('[data-element][data-media-id]');
+    // The page is the PDF's own picture, cut to its paper (alpha.31); its words lie over that, to be chosen.
+    const picture = canvasOf(editor).locator('[data-slide-crop]');
     await expect(picture).toHaveCount(1);
+    await expect
+      .poll(() => picture.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
     const frame = await picture.boundingBox();
     if (!frame) throw new Error('The generated PDF picture did not render');
     const bounds = await objectBounds(editor, words);

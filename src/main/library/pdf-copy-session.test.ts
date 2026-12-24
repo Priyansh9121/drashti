@@ -324,6 +324,16 @@ describe('the exact hidden PDF copy window protocol', () => {
     expect(s.win.destroyed).toBe(true);
   });
 
+  it('takes the copy of a scanned book, which is over 64 MB (alpha.31)', async () => {
+    const s = setup();
+    await s.session.print(s.own, s.job.id, 0);
+    await s.session.normalized(s.own, s.job.id, 0, metadata);
+    const data = new Uint8Array(65 * 1024 * 1024);
+    data.set(bytes());
+    expect(s.session.done(s.own, { id: s.job.id, data, pages: [{ width: 480, height: 320 }] })).toBe(true);
+    expect(await s.result).toHaveProperty('length', data.length);
+  });
+
   it('cancels without accepting a late completed print after access is withdrawn', async () => {
     const s = setup();
     let complete: (data: ReturnType<typeof bytes>) => void = () => undefined;

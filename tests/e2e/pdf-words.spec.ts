@@ -1,44 +1,47 @@
 import { expect, test } from '@playwright/test';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { thickenedWordsPdf } from '../../src/main/documents/testing/pdf-native-effects';
 import { generatedWordSubsetPdf } from '../fixtures/pdf-word-subset';
 import { inspectPdf, occurrences } from './pdf-export-oracle';
+import { sizeSlideEditor } from './helpers';
 import { openGeneratedPdf, savePdfCopy, usePdfTools } from './pdf-tools-fixtures';
 
 // Generated placeholder words only. First run after alpha.21 is published.
-test('PDF lines share one paragraph box and edited words wrap inside its width', async () => {
+test('each printed line of a paragraph is a line of its own, and one made longer than the page has room for stays on it', async () => {
+  const lines = ['Placeholder paragraph first line', 'Placeholder paragraph next line', 'Last words'];
   const s = await openGeneratedPdf([
-    {
-      width: 480,
-      height: 320,
-      marker: 'Placeholder footer',
-      paragraphLines: ['Placeholder paragraph first line', 'Placeholder paragraph next line', 'Last words'],
-    },
+    { width: 480, height: 320, marker: 'Placeholder footer', paragraphLines: lines },
   ]);
   try {
-    const paragraph = s.editor
-      .getByTestId('editor-slide')
-      .locator('[data-element]')
-      .filter({ hasText: 'Placeholder paragraph first line Placeholder paragraph next line Last words' });
-    await expect(paragraph).toHaveCount(1);
-    await paragraph.dblclick();
+    const slide = s.editor.getByTestId('editor-slide');
+    const line = (words: string) => slide.locator('[data-element]').filter({ hasText: words });
+    for (const words of lines) await expect(line(words)).toHaveCount(1);
+    await line('first line').dblclick();
     const typing = s.editor.getByTestId('text-editing');
     await expect(typing).toBeFocused();
     await typing.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
     const revised =
-      'Placeholder changed paragraph with enough extra words to wrap across several lines inside the original paragraph width.';
+      'Placeholder changed paragraph with enough extra words to reach past the right edge of the original page.';
     await s.ed.keyboard.insertText(revised);
-    await expect(typing).toHaveText(revised);
-    const layout = await typing.evaluate((el) => {
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      const rects = [...range.getClientRects()];
+    await typing.press('Escape');
+    await expect(line(revised)).toHaveCount(1);
+    const drawn = await line(revised).evaluate((el) => {
+      const letters = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const rects: DOMRect[] = [];
+      while (letters.nextNode()) {
+        const range = document.createRange();
+        range.selectNodeContents(letters.currentNode);
+        rects.push(...range.getClientRects());
+      }
+      const page = el.closest('[data-testid="editor-slide"]')?.getBoundingClientRect().right ?? 0;
       return {
-        lines: new Set(rects.map((rect) => Math.round(rect.top))).size,
-        inside: rects.every((rect) => rect.right <= el.getBoundingClientRect().right + 1),
+        tops: new Set(rects.map((rect) => Math.round(rect.top))).size,
+        inside: rects.every((r) => r.right <= page),
       };
     });
-    expect(layout.lines).toBeGreaterThan(1);
-    expect(layout.inside).toBe(true);
+    expect(drawn).toEqual({ tops: 1, inside: true });
+    for (const words of lines.slice(1)) await expect(line(words)).toHaveCount(1);
     s.unchanged();
   } finally {
     await s.app.close();
@@ -62,7 +65,7 @@ test('a newly typed Gujarati letter uses bundled Noto on the page and stays sear
     await s.ed.keyboard.insertText(letters);
     await expect(typing).toHaveText(letters);
     await typing.press('Escape');
-    await expect(s.editor.getByTestId('editor-said')).toContainText('written in Drashti’s own letters');
+    await expect(s.editor.getByTestId('editor-said')).toContainText('in Drashti’s own letters');
     const rendered = s.editor
       .getByTestId('editor-slide')
       .locator('[data-element]')
@@ -74,8 +77,16 @@ test('a newly typed Gujarati letter uses bundled Noto on the page and stays sear
     expect(fonts.some((family) => family.includes('Noto Sans Gujarati'))).toBe(true);
     // Independent shaped-glyph reference from the bundled font, not the source subset or PDF text map.
     const fontSize = await rendered.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
+    // The line is as wide as the page shows it: narrower or wider letters than the font's own where the print was so.
+    const drawnWide = await rendered.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const slide = el.closest('[data-testid="editor-slide"]');
+      if (!(slide instanceof HTMLElement)) throw new Error('No page');
+      return (range.getBoundingClientRect().width / slide.getBoundingClientRect().width) * slide.offsetWidth;
+    });
     const reference = await s.ed.evaluate(
-      ({ text, fontSize }) => {
+      ({ text, fontSize, drawnWide }) => {
         const canvas = document.createElement('canvas');
         canvas.width = 240;
         canvas.height = 60;
@@ -85,14 +96,16 @@ test('a newly typed Gujarati letter uses bundled Noto on the page and stays sear
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.fillStyle = '#000000';
         ctx.font = `400 ${fontSize}px "Noto Sans Gujarati"`;
-        ctx.fillText(text, 20, 30);
+        ctx.translate(20, 30);
+        ctx.scale(drawnWide / ctx.measureText(text).width, 1);
+        ctx.fillText(text, 0, 0);
         return {
           pixels: [...ctx.getImageData(0, 0, canvas.width, canvas.height).data],
           width: canvas.width,
           height: canvas.height,
         };
       },
-      { text: letters, fontSize },
+      { text: letters, fontSize, drawnWide },
     );
     await usePdfTools(s.ed);
     const output = join(s.folder, 'Placeholder Gujarati copy.pdf');
@@ -111,6 +124,60 @@ test('a newly typed Gujarati letter uses bundled Noto on the page and stays sear
     // Allow one raster pixel for PDF.js/Chromium antialiasing; tofu and missing conjuncts fail both directions.
     expect(inkCoverage(expectedInk, printedInk)).toBeGreaterThan(0.95);
     expect(inkCoverage(printedInk, expectedInk)).toBeGreaterThan(0.95);
+    s.unchanged();
+  } finally {
+    await s.app.close();
+  }
+});
+
+test('printed letters that Drashti cannot type over say so, and one press writes them anew in their place', async () => {
+  test.setTimeout(180_000);
+  const s = await openGeneratedPdf([], () => thickenedWordsPdf('1 0 0'));
+  try {
+    const page = s.editor.getByTestId('editor-slide');
+    /** Where the page has its one printed line: 20 to 85 of 240 across, 48 to 63 of 160 down. */
+    const printed = async () => {
+      const box = await page.boundingBox();
+      if (!box) throw new Error('no page');
+      const [across, down] = [box.width / 240, box.height / 160];
+      return { x: box.x + 20 * across, y: box.y + 48 * down, width: 65 * across, height: 15 * down };
+    };
+    const anew = s.editor.getByTestId('write-anew');
+    await expect(anew).toHaveCount(0);
+    const shots = process.env['A31_PDF_OUT'];
+    for (const width of [1024, 1280, 1440, 1920]) {
+      await sizeSlideEditor(s.app, s.ed, { width, height: Math.round(width * 0.63) });
+      const at = await printed();
+      // Beside it first: nothing is chosen.
+      await s.ed.mouse.click(at.x + at.width * 2.5, at.y + at.height * 5);
+      await expect(anew).toHaveCount(0);
+      await s.ed.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+      await expect(s.editor.getByTestId('editor-line')).toContainText(
+        'These letters cannot be changed, only written anew.',
+      );
+      await expect(anew).toBeInViewport({ ratio: 1 });
+      const [key, bar] = [await anew.boundingBox(), await s.editor.getByTestId('editor-line').boundingBox()];
+      expect(key?.height).toBeGreaterThanOrEqual(32);
+      expect((key?.y ?? 0) + (key?.height ?? 0)).toBeLessThanOrEqual((bar?.y ?? 0) + (bar?.height ?? 0));
+      if (shots) writeFileSync(join(shots, `anew-${width}.png`), await s.ed.screenshot());
+    }
+    await sizeSlideEditor(s.app, s.ed, { width: 1280, height: 720 });
+    await anew.click();
+    const typing = s.editor.getByTestId('text-editing');
+    await expect(typing).toBeFocused();
+    await s.ed.keyboard.insertText('Placeholder anew');
+    if (shots) writeFileSync(join(shots, 'anew-typing.png'), await s.ed.screenshot());
+    await typing.press('Escape');
+    const written = page.locator('[data-element]').filter({ hasText: 'Placeholder anew' });
+    await expect(written).toHaveCount(1);
+    const [now, place] = [await written.boundingBox(), await printed()];
+    expect(Math.abs((now?.x ?? 0) - place.x)).toBeLessThan(place.height / 2);
+    expect(Math.abs((now?.y ?? 0) + (now?.height ?? 0) / 2 - place.y - place.height / 2)).toBeLessThan(
+      place.height / 2,
+    );
+    // Longer than the printed line, it is still no box too small for its words.
+    await expect(s.editor.getByTestId('thumb-overset')).toHaveCount(0);
+    if (shots) writeFileSync(join(shots, 'anew-done.png'), await s.ed.screenshot());
     s.unchanged();
   } finally {
     await s.app.close();

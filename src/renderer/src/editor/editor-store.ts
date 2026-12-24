@@ -17,8 +17,9 @@ import type { Point } from './geometry';
 import { groupedSelection } from '../../../shared/element-groups';
 import { sizeLook } from '../../../shared/slide-size';
 import { slideCanvas } from '../../../shared/document-page';
-import { PAGE_WRITTEN_ANEW, writeChangedPages } from '../../../shared/page-picture';
+import { LINE_WRITTEN_ANEW, PAGE_WRITTEN_ANEW, writeChangedPages } from '../../../shared/page-picture';
 import { WORDS_AS_PRINTED, WORDS_STAY } from '../../../shared/pdf-word-font';
+import { widthOfWords } from '../render/words-width';
 import { convertSourceContent, SourceConversionGate, sourceContentChanges } from './source-conversion';
 
 /*
@@ -68,6 +69,8 @@ export interface EditorView {
   doc: EditDoc | null;
   /** The document as it was opened: anything else has changes to save. */
   opened: EditDoc | null;
+  /** The document of the last save, with the words of its pages that were read since it was sent. */
+  sent: EditDoc | null;
   stamp: string;
   look: SlideLook | null;
   unreadable: number;
@@ -134,6 +137,7 @@ const closed: EditorView = {
   problem: null,
   doc: null,
   opened: null,
+  sent: null,
   stamp: '',
   look: null,
   unreadable: 0,
@@ -269,7 +273,7 @@ function touchesPreparing(
   const preparing = s.preparingSource;
   if (preparing.size === 0) return false;
   // On a page already of marks more marks can go: its own words come in under them.
-  if (changed.some((id) => preparing.has(id) && !findSlide(before, id)?.pagePicture)) return true;
+  if (changed.some((id) => preparing.has(id) && !findSlide(before, id)?.ground)) return true;
   const had = new Set(slidesOf(before).map((slide) => slide.id));
   return slidesOf(next).some(
     (slide) =>
@@ -315,8 +319,11 @@ function applySourceUpdate(update: EditSourceUpdate): void {
     return;
   }
   const pages = new Map(update.pages.map((page) => [page.id, page]));
+  // Undo may still have a page that was deleted before the last save.
+  const docs = [...s.past.flatMap((entry) => (isOutside(entry) ? [] : entry)), s.opened];
   const before = new Map(
-    slidesOf(s.opened)
+    docs
+      .flatMap(slidesOf)
       .filter((slide) => pages.has(slide.id))
       .map((slide) => [slide.id, slide]),
   );
@@ -337,8 +344,8 @@ function applySourceUpdate(update: EditSourceUpdate): void {
           !previous ||
           !page ||
           // A page of marks takes its own words in under them; any other keeps the operator's picture edits.
-          (slide.pagePicture
-            ? !page.pagePicture || slide.pagePicture !== previous.pagePicture
+          (slide.ground
+            ? !page.ground || slide.ground !== previous.ground
             : slide.elements !== previous.elements) ||
           slide.background !== previous.background ||
           slide.pageSize !== previous.pageSize
@@ -346,10 +353,10 @@ function applySourceUpdate(update: EditSourceUpdate): void {
           return slide;
         const next = {
           ...slide,
-          elements: slide.pagePicture
+          elements: slide.ground
             ? [...page.elements.filter((element) => element.ofPage), ...slide.elements]
             : page.elements,
-          pagePicture: page.pagePicture,
+          ground: page.ground,
           background: page.background,
           documentPage: page.documentPage,
           pageSize: page.pageSize,
@@ -370,6 +377,7 @@ function applySourceUpdate(update: EditSourceUpdate): void {
   useEditor.setState({
     doc,
     opened: withPages(s.opened),
+    sent: s.sent && withPages(s.sent),
     gesture: s.gesture ? withPages(s.gesture) : null,
     past: s.past.map(step),
     future: s.future.map(step),
@@ -502,10 +510,11 @@ function validSelection(doc: EditDoc, slideId: string | null, ids: readonly stri
 }
 
 /** The page's own words were changed: its line says so, and goes on saying it while they are typed. */
-const sayWrittenAnew = (s: EditorView, doc: EditDoc, anew: boolean): Partial<EditorView> =>
-  anew || (s.said?.words === PAGE_WRITTEN_ANEW && s.said.doc === s.doc)
-    ? { said: { words: PAGE_WRITTEN_ANEW, doc } }
-    : {};
+function sayWrittenAnew(s: EditorView, doc: EditDoc, says: string | null): Partial<EditorView> {
+  const said = s.said?.doc === s.doc ? s.said.words : null;
+  const words = says ?? [PAGE_WRITTEN_ANEW, LINE_WRITTEN_ANEW].find((each) => each === said);
+  return words ? { said: { words, doc } } : {};
+}
 
 /**
  * A step for Undo: the new document, the old one remembered. `coalesce` joins steps with the same key, `withLast` this
@@ -523,7 +532,7 @@ export function commit(
     return;
   }
   if (!requestSourceConversion(changedSources, () => commit(next, options), next)) return;
-  const written = writeChangedPages(s.doc, convertSourceContent(next, changedSources));
+  const written = writeChangedPages(s.doc, convertSourceContent(next, changedSources), widthOfWords);
   next = written.doc;
   sourceGate.consume(changedSources);
   const now = Date.now();
@@ -540,7 +549,7 @@ export function commit(
     future: [],
     coalesce: options.coalesce !== undefined ? { key: options.coalesce, at: now } : null,
     selection: validSelection(next, s.slideId, options.select ?? s.selection),
-    ...sayWrittenAnew(s, next, written.anew),
+    ...sayWrittenAnew(s, next, written.says),
   });
 }
 
@@ -573,8 +582,12 @@ export function updateGesture(next: EditDoc): void {
     useEditor.setState({ gesture: null });
     return;
   }
-  const { doc, anew } = writeChangedPages(s.gesture, convertSourceContent(next, changedSources));
-  useEditor.setState({ doc, ...sayWrittenAnew(s, doc, anew) });
+  const { doc, says } = writeChangedPages(
+    s.gesture,
+    convertSourceContent(next, changedSources),
+    widthOfWords,
+  );
+  useEditor.setState({ doc, ...sayWrittenAnew(s, doc, says) });
   sourceGate.consume(changedSources);
 }
 
