@@ -206,7 +206,7 @@ export function MediaPicker({
         placeholder="Find by name"
         data-search31=""
         value={query}
-        autoFocus
+        data-autofocus=""
         onChange={(e) => {
           setQuery(e.target.value);
         }}

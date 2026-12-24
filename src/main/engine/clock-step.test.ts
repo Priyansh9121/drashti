@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { EngineCommand } from '../../shared/engine/commands';
 import { EngineMirror } from '../../shared/engine/mirror';
 import { momentsMovedBy, PageTime } from '../../shared/engine/moments';
-import { type EngineMessage, isClockWord } from '../../shared/engine/protocol';
+import { isClockWord } from '../../shared/engine/protocol';
 import type { EngineState } from '../../shared/engine/state';
 import { NEW_LOWER_THIRD } from '../../shared/lower-thirds';
 import { playbackAtMs, type PlaybackClock } from '../../shared/media';
@@ -452,7 +452,7 @@ describe('the computer’s clock set to another time while the show runs', () =>
     s.engine.sayClock();
     expect(s.transport.last).toMatchObject({ kind: 'patch', ops: [], clockSet: 2 * HOUR });
     // Said alone, it is no change of the show: a press by the revision before it is not late.
-    expect(isClockWord(s.transport.last as EngineMessage)).toBe(true);
+    expect(s.transport.last && isClockWord(s.transport.last)).toBe(true);
     expect(s.engine.rev).toBe(rev);
     // Set, and not looked at since: every page has the moved moments first, and only then the time.
     s.setClock(HOUR);

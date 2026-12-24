@@ -7,26 +7,88 @@ import { Button, IconButton } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field, NumberInput, Select } from '../ui/Field';
 import { Checkbox } from '../ui/Toggle';
-import { ImagePlus, Layers, LayoutTemplate, Trash2 } from '../ui/icons';
+import { Ban, ImagePlus, Layers, LayoutTemplate, Trash2 } from '../ui/icons';
 import { commit, currentLook, noteMade, showSlide, useEditor } from './editor-store';
 import { applyLayout, ensureMaster } from './design-ops';
 import { changeSlide, findSlide } from './ops';
 import { finishTextEditing } from './TextBoxEditor';
+import { ColourTool } from './ColourTool';
 import { MediaPicker } from './MediaPicker';
 import { Cluster, Divider } from './RibbonParts';
 
 const GRADIENT: Extract<SlideBackdrop, { kind: 'gradient' }> = {
   kind: 'gradient',
-  from: '#172554',
-  to: '#4c1d95',
+  from: '#14295c',
+  to: '#1d5fd1',
   angle: 90,
 };
+
+/** What is behind the slide shown: a colour, a gradient or a picture; none of them, what the presentation has. */
+function background(value: SlideBackdrop | null, color: string | null = null, coalesce?: string): void {
+  finishTextEditing();
+  const s = useEditor.getState();
+  const at = s.doc ? findSlide(s.doc, s.slideId) : undefined;
+  if (!s.doc || !at || at.deck) return;
+  const { backdrop: _old, ...design } = at.design ?? {};
+  commit(
+    changeSlide(s.doc, at.id, {
+      background: color,
+      design: { ...design, ...(value ? { backdrop: value } : {}) },
+      cues: at.cues.filter((c) => c.kind !== 'background'),
+    }),
+    coalesce ? { coalesce } : {},
+  );
+}
+
+/** The picture behind the slide that was shown when it was asked for, from the library. */
+function BackgroundPicker({ onClose }: { onClose: () => void }) {
+  const [slideId] = useState(() => useEditor.getState().slideId);
+  return (
+    <MediaPicker
+      title="Choose this slide’s background picture"
+      picturesOnly
+      onClose={onClose}
+      onChoose={(media) => {
+        if (media.kind === 'image' && useEditor.getState().slideId === slideId)
+          background({ kind: 'picture', mediaId: media.id, fit: 'fill' });
+        onClose();
+      }}
+    />
+  );
+}
+
+/** What is behind the slide, in one press: a colour by its name, a picture, or what the presentation has. */
+export function BackgroundTool() {
+  const slide = useEditor((s) => (s.doc ? findSlide(s.doc, s.slideId) : undefined));
+  const [picking, setPicking] = useState(false);
+  return (
+    <>
+      <ColourTool
+        label="Background of this slide"
+        value={slide?.background ?? null}
+        testId="quick-background"
+        disabled={!slide || Boolean(slide.deck)}
+        title={slide?.deck ? 'This slide’s background is the PowerPoint’s own' : undefined}
+        before={[
+          { label: 'A picture…', icon: ImagePlus, onSelect: () => setPicking(true) },
+          { label: 'None of its own', icon: Ban, onSelect: () => background(null) },
+        ]}
+        onChoose={(colour, dragging) => {
+          background(null, colour, dragging ? `background:${slide?.id ?? ''}` : undefined);
+        }}
+      >
+        Background
+      </ColourTool>
+      {picking && <BackgroundPicker onClose={() => setPicking(false)} />}
+    </>
+  );
+}
 
 export function DesignTools() {
   const doc = useEditor((s) => s.doc);
   const slideId = useEditor((s) => s.slideId);
   const slide = doc ? findSlide(doc, slideId) : undefined;
-  const [picking, setPicking] = useState<{ presentationId: string; slideId: string } | null>(null);
+  const [picking, setPicking] = useState(false);
   const [sizing, setSizing] = useState(false);
   const backdrop = slide?.design?.backdrop;
   const master = doc?.master;
@@ -34,20 +96,6 @@ export function DesignTools() {
   const locked = !slide || Boolean(slide.deck);
   const cue = slide?.cues.some((c) => c.kind === 'background');
   const kind = backdrop?.kind ?? (cue ? 'cue' : slide?.background != null ? 'solid' : 'none');
-  const background = (value: SlideBackdrop | null, color: string | null = null) => {
-    finishTextEditing();
-    const s = useEditor.getState();
-    const at = s.doc ? findSlide(s.doc, s.slideId) : undefined;
-    if (!s.doc || !at || at.deck) return;
-    const { backdrop: _old, ...design } = at.design ?? {};
-    commit(
-      changeSlide(s.doc, at.id, {
-        background: color,
-        design: { ...design, ...(value ? { backdrop: value } : {}) },
-        cues: at.cues.filter((c) => c.kind !== 'background'),
-      }),
-    );
-  };
   const gradient = (patch: Partial<typeof GRADIENT>) => {
     const s = useEditor.getState();
     const old = s.doc ? findSlide(s.doc, s.slideId)?.design?.backdrop : undefined;
@@ -70,19 +118,17 @@ export function DesignTools() {
               const choice = e.target.value;
               if (choice === 'picture') {
                 finishTextEditing();
-                const s = useEditor.getState();
-                if (s.doc && s.slideId)
-                  setPicking({ presentationId: s.doc.presentationId, slideId: s.slideId });
+                setPicking(true);
               } else if (choice === 'gradient') background(GRADIENT);
               else if (choice === 'solid') background(null, slide?.background ?? '#000000');
               else if (choice === 'none') background(null);
             }}
           >
-            <option value="none">Transparent / master</option>
+            <option value="none">As the presentation</option>
             <option value="solid">Colour</option>
             <option value="gradient">Gradient</option>
             <option value="picture">Picture</option>
-            {cue && <option value="cue">Existing background</option>}
+            {cue && <option value="cue">The picture it has</option>}
           </Select>
           {backdrop?.kind === 'gradient' && (
             <div className="flex items-center gap-1">
@@ -123,7 +169,7 @@ export function DesignTools() {
                 icon={ImagePlus}
                 label="Choose another background picture"
                 onClick={() => {
-                  if (doc && slide) setPicking({ presentationId: doc.presentationId, slideId: slide.id });
+                  setPicking(true);
                 }}
               />
               <Select
@@ -189,7 +235,7 @@ export function DesignTools() {
         </div>
       </Cluster>
       <Divider />
-      <Cluster name="Shared master">
+      <Cluster name="On every slide">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-1">
             <Button
@@ -208,12 +254,12 @@ export function DesignTools() {
                 if (next.master) showSlide(next.master.id);
               }}
             >
-              Edit master
+              What is on every slide…
             </Button>
             <IconButton
               size="sm"
               icon={Trash2}
-              label="Remove the master"
+              label="Take it off every slide"
               disabled={!master}
               onClick={() => {
                 finishTextEditing();
@@ -227,7 +273,7 @@ export function DesignTools() {
           </div>
           {master && !isMaster && (
             <Checkbox
-              label="Use master"
+              label="Show it on this slide"
               checked={!slide?.design?.skipMaster}
               disabled={locked}
               onChange={(e) => {
@@ -249,33 +295,12 @@ export function DesignTools() {
               disabled={locked}
               onClick={() => background(null)}
             >
-              Use master background
+              Use its background
             </Button>
           )}
         </div>
       </Cluster>
-      {picking && (
-        <MediaPicker
-          title="Choose this slide’s background picture"
-          picturesOnly
-          onClose={() => setPicking(null)}
-          onChoose={(media) => {
-            if (media.kind !== 'image') return;
-            const s = useEditor.getState();
-            const at = s.doc ? findSlide(s.doc, picking.slideId) : undefined;
-            if (s.doc?.presentationId === picking.presentationId && at) {
-              commit(
-                changeSlide(s.doc, at.id, {
-                  background: null,
-                  design: { ...at.design, backdrop: { kind: 'picture', mediaId: media.id, fit: 'fill' } },
-                  cues: at.cues.filter((c) => c.kind !== 'background'),
-                }),
-              );
-            }
-            setPicking(null);
-          }}
-        />
-      )}
+      {picking && <BackgroundPicker onClose={() => setPicking(false)} />}
       {sizing && doc && <SizeDialog onClose={() => setSizing(false)} />}
     </>
   );
