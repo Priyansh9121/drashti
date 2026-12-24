@@ -3,14 +3,23 @@ import type { DisplayInfo, DisplayKey } from './screens';
 export interface MatchCandidate {
   screenId: string;
   key: DisplayKey;
+  /**
+   * Displays known to be other ones (alpha.31): there beside its own when that was last there, or with another job.
+   * Never taken for it by name, size or place: the projector pulled out, the computer moves the one beside it up.
+   */
+  not?: ReadonlySet<string>;
 }
+
+/** A display in MatchCandidate.not: its id with its name, as another one can come in the same socket. */
+export const seenAs = ({ id, label }: { id: number; label: string }): string => `${String(id)} ${label}`;
 
 const sameSize = (k: DisplayKey, d: DisplayInfo) =>
   k.pixelWidth === d.pixelWidth && k.pixelHeight === d.pixelHeight;
 const sameLabel = (k: DisplayKey, d: DisplayInfo) => k.label !== '' && k.label === d.label;
-/** Never one with another name: the projector pulled out, the computer moves the display beside it up to its place. */
-const samePlace = (k: DisplayKey, d: DisplayInfo) =>
-  k.x === d.key.x && k.y === d.key.y && (k.label === '' || d.label === '' || k.label === d.label);
+const samePlace = (k: DisplayKey, d: DisplayInfo) => k.x === d.key.x && k.y === d.key.y;
+/** Known to be another display than the screen's (MatchCandidate.not), or built in where that one was not. */
+const another = ({ key, not }: MatchCandidate, d: DisplayInfo) =>
+  not?.has(seenAs(d)) === true || key.internal !== d.internal;
 /**
  * The same display id and the same name, an empty one too, at any size (x53; the owner's Q60-31 bug hunt, x52's D2): a
  * display that gives no name and no serial number (some cheap projectors, HDMI converters, extenders) changing its
@@ -39,7 +48,7 @@ const otherHardware = (k: DisplayKey, d: DisplayInfo) =>
  *      plugged in and whatever its id is now;
  *   1. same display id and pixel size;
  *   2. same label and pixel size (id changed, e.g. after a reboot on Windows);
- *   3. same position and pixel size (a display with no name, or two of one name);
+ *   3. same position and pixel size (a display with no name, or another one there now: a converter, a new projector);
  *   4. same display id and label, at any size (x53: a display with no name, or two of one model with one name, whose
  *      resolution changed);
  *   5. same label (the monitor is back but its resolution changed).
@@ -64,11 +73,15 @@ export function matchDisplays(
   for (const pass of passes) {
     for (const c of candidates) {
       if (result.get(c.screenId) !== null) continue;
-      const hits = displays.filter(
-        (d) => !taken.has(d.id) && (pass === sameHardware || !otherHardware(c.key, d)) && pass(c.key, d),
-      );
       // In the weaker passes an ambiguous match is no match: never guess between two displays.
       const strong = pass === passes[0] || pass === passes[1];
+      const hits = displays.filter(
+        (d) =>
+          !taken.has(d.id) &&
+          (pass === sameHardware || !otherHardware(c.key, d)) &&
+          (strong || !another(c, d)) &&
+          pass(c.key, d),
+      );
       const pick = strong ? hits[0] : hits.length === 1 ? hits[0] : undefined;
       if (pick) {
         result.set(c.screenId, pick.id);
@@ -88,6 +101,13 @@ export function keyToSave(saved: DisplayKey, display: DisplayInfo): DisplayKey {
   const hardwareId = display.key.hardwareId ?? saved.hardwareId;
   return hardwareId === undefined ? { ...display.key } : { ...display.key, hardwareId };
 }
+
+/**
+ * Whether a display found for a screen is surely the one it was given. One found by its place alone, under another
+ * id and name, may be new there, or the one beside it moved up.
+ */
+export const surely = (saved: DisplayKey, d: DisplayInfo): boolean =>
+  saved.id === d.id || saved.label === d.label || sameHardware(saved, d);
 
 /** Whether two keys are the same in every field (a key saved before Session 55 has no identity: null). */
 export function sameKey(a: DisplayKey, b: DisplayKey): boolean {

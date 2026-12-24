@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeDisplay, matchDisplays } from './display-match';
+import { describeDisplay, matchDisplays, seenAs } from './display-match';
 import type { DisplayInfo, DisplayKey } from './screens';
 
 function display(id: number, label: string, w: number, h: number, x = 0, y = 0): DisplayInfo {
@@ -53,13 +53,15 @@ describe('matchDisplays', () => {
     expect(m.get('l')).toBe(10);
   });
 
-  it('never by the place alone when both have a name and it is not the same: another display moved there', () => {
+  it('never one known to be another by its name, size or place: moved up to the screen’s, it is not the screen’s', () => {
     // The hall's projector is pulled out, and the computer moves the display beside it up to where it was.
-    const beside = display(3, 'Stage TV', 1920, 1080, 1440, 0);
-    expect(matchDisplays([saved('a', hall)], [laptop, beside]).get('a')).toBeNull();
-    // Two of one name: by the place still.
-    const twins = [display(10, 'TV', 1920, 1080, 0, 0), display(11, 'TV', 1920, 1080, 1920, 0)] as const;
-    expect(matchDisplays([saved('r', twins[1], { id: 99 })], twins).get('r')).toBe(11);
+    for (const label of ['Stage TV', '', hall.label]) {
+      const beside = display(3, label, 1920, 1080, 1440, 0);
+      const known = { ...saved('a', hall), not: new Set([seenAs(beside)]) };
+      expect(matchDisplays([known], [laptop, beside]).get('a')).toBeNull();
+      // Not known, it is a new one there: a converter, a new projector.
+      expect(matchDisplays([saved('a', hall)], [laptop, beside]).get('a')).toBe(3);
+    }
   });
 
   it('finds a monitor whose resolution changed by its label', () => {
