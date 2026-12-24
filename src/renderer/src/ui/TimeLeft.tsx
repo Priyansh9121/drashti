@@ -1,5 +1,6 @@
 import { useEffect, useReducer } from 'react';
 import { timeLeft } from '../../../shared/format';
+import { cx } from './cx';
 
 /** It is said once this much time has gone by and this much of the work is done: before, it would be a guess. */
 const AFTER_MS = 8000;
@@ -34,13 +35,13 @@ export function reckon(
  * The time left of work now `done` (0 to 1; null while unknown). Not read out: the bar beside it says how far the work
  * is, and these words change by themselves.
  */
-export function TimeLeft({ done }: { done: number | null }) {
+export function TimeLeft({ done, className }: { done: number | null; className?: string }) {
   const [{ left }, see] = useReducer(reckon, NOT_SEEN);
   useEffect(() => {
     see({ now: performance.now(), done });
   }, [done]);
   return left === null ? null : (
-    <span aria-hidden="true" className="shrink-0 text-xs text-muted" data-testid="time-left">
+    <span aria-hidden="true" className={cx('shrink-0 text-xs text-muted', className)} data-testid="time-left">
       {timeLeft(left)}
     </span>
   );

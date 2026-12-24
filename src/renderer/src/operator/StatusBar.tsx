@@ -110,6 +110,16 @@ function WarningWords({ label, children }: { label: string; children: ReactNode 
   );
 }
 
+/** How far a card's work is, the time left over its bar once that can be told: the room is the words'. */
+function HowFar({ value, label, left = false }: { value: number; label: string; left?: boolean }) {
+  return (
+    <div className="flex min-w-16 shrink-0 flex-col">
+      {left && <TimeLeft done={value} className="text-2xs" />}
+      <Progress value={value} label={label} />
+    </div>
+  );
+}
+
 /** An import under way with Cancel, or a brief summary of the latest import. */
 function ImportStatus() {
   const runs = useImports((s) => s.runs);
@@ -144,11 +154,7 @@ function ImportStatus() {
         ) : (
           <Truncate text={`${text}${waiting > 0 ? ` · ${plural(waiting, 'more import')} waiting` : ''}`} />
         )}
-        <Progress
-          value={active.total > 0 ? active.done / active.total : 0}
-          label="Import"
-          className="w-24 shrink-0"
-        />
+        <HowFar value={active.total > 0 ? active.done / active.total : 0} label="Import" />
         <Button variant="ghost" size="sm" className="h-6!" onClick={() => void cancelImport(active.runId)}>
           Cancel
         </Button>
@@ -269,9 +275,8 @@ function WorkGoing({
     <div data-testid={`${name}-progress`} data-state={state} className="flex min-w-0 items-center gap-2">
       {progress !== null && <Waiting kind="making" />}
       <Truncate text={text} />
-      {progress !== null && <Progress value={progress} label={label} className="w-24 shrink-0" />}
-      {/* A combine's own words say it already. */}
-      {name === 'save' && <TimeLeft done={progress} />}
+      {/* How much time is left a combine's own words say already. */}
+      {progress !== null && <HowFar value={progress} label={label} left={name === 'save'} />}
       {onStop && (
         <Button variant="ghost" size="sm" className="h-6!" data-testid={`${name}-stop`} onClick={onStop}>
           Stop
@@ -326,10 +331,7 @@ function TaskStatus() {
     <div role="status" data-testid="task-progress" className="flex min-w-0 items-center gap-2">
       <Waiting kind="long" done={progress.fraction} />
       <Truncate text={progress.label} />
-      {progress.fraction !== undefined && (
-        <Progress value={progress.fraction} label={progress.label} className="w-24 shrink-0" />
-      )}
-      <TimeLeft done={progress.fraction ?? null} />
+      {progress.fraction !== undefined && <HowFar value={progress.fraction} label={progress.label} left />}
     </div>
   );
 }
