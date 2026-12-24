@@ -1104,7 +1104,7 @@ export const IPC = {
     adjusting: 'screens:adjusting',
     /** A display's job in one click (Session 55): the audience picture, the stage, or Not used. */
     setJob: 'screens:set-job',
-    /** What the screens did by themselves (Session 55), last said: for a window that opened after. */
+    /** What the screens did by themselves (Session 55), said now: for a window that opened after. */
     lastSaid: 'screens:last-said',
     /** The window closed what the screens said (or followed its Change…): not said again as it opens again. */
     saidClosed: 'screens:said-closed',
@@ -2140,7 +2140,7 @@ export interface InvokeContract {
     args: [displayId: number, job: DisplayJob, options?: CoverOptions];
     result: ScreensResult;
   };
-  [IPC.screens.lastSaid]: { args: []; result: ScreensSaid | null };
+  [IPC.screens.lastSaid]: { args: []; result: readonly ScreensSaid[] };
   [IPC.screens.saidClosed]: { args: [id: number]; result: null };
   [IPC.screens.openStagePreview]: { args: []; result: null };
   [IPC.screens.identify]: { args: []; result: null };
