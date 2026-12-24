@@ -91,7 +91,11 @@ describe('a piece a page asks for later', () => {
 
   it('is built with none of its own scripts asked for beside it: they have no second address', () => {
     const config = /LATER_PIECE =\s+\/\(\?:([^)]+)\)/u.exec(buildSettings)?.[1];
-    const here = import.meta.glob<string>('./*.{ts,tsx}', { query: '?raw', import: 'default', eager: true });
+    const here = import.meta.glob<string>(['./*.ts', './*.tsx'], {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    });
     // Every use of it, all of them in this folder.
     const pieces = Object.entries(here)
       .filter(([file]) => /^\.\/(?!later-piece).*(?<!\.test)\.tsx?$/u.test(file))
