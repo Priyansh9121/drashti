@@ -262,9 +262,9 @@ export class CombineVideos {
       if (at >= 0) this.entries.splice(at, 1);
     }
     this.entries.push(entry);
-    const asked = this.told(entry);
     void this.run(entry, choice, known.lengthMs);
-    return { ok: true, job: asked };
+    // Only asked for as yet, and what it waits for, if anything; media.combineList() says how it goes from now on.
+    return { ok: true, job: { ...this.told(entry), state: 'waiting' } };
   }
   private async run(entry: Entry, choice: CombineChoice, knownMs: number): Promise<void> {
     const { job, sources } = entry;

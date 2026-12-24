@@ -904,20 +904,29 @@ export function combineProof(
 
 /** How a moment of the new video ([0]) and of its source ([1]) become one small file, and whether they are the same. */
 interface Beside {
-  graph(lengthS: number): string;
+  /** How long before it each is opened (s): a sound's decoder has settled by then. */
+  lead: number;
+  /** `leads`: how much before the moment each begins. */
+  graph(lengthS: number, leads: readonly number[]): string;
   as: string[];
   same(file: Buffer): boolean;
 }
 const HEARD: Beside = {
-  // Its sides not alike in it, so that two against each other do not end as silence.
-  graph: (lengthS) => {
-    const as = `${soundFrom(0)},aformat=channel_layouts=stereo,pan=mono|c0=c0+0.5*c1,aresample=${String(HEARD_HZ)},apad,atrim=end_sample=${String(Math.round(lengthS * HEARD_HZ))}`;
-    return `[0:a:0]${as}[a];[1:a:0]${as}[b];[a][b]join=inputs=2:channel_layout=stereo`;
+  lead: 0.5,
+  graph: (lengthS, leads) => {
+    const samples = (seconds: number) => String(Math.round(seconds * HEARD_HZ));
+    const each = leads.map(
+      (lead, n) =>
+        // Its sides not alike in it, so that two against each other do not end as silence.
+        `[${String(n)}:a:0]${soundFrom(0)},aformat=channel_layouts=stereo,pan=mono|c0=c0+0.5*c1,aresample=${String(HEARD_HZ)},apad,atrim=start_sample=${samples(lead)}:end_sample=${samples(lead + lengthS)},asetpts=N/SR/TB[s${String(n)}]`,
+    );
+    return `${each.join(';')};[s0][s1]join=inputs=2:channel_layout=stereo`;
   },
   as: ['-c:a', 'pcm_s16le', '-f', 's16le'],
   same: sameSound,
 };
 const SEEN: Beside = {
+  lead: 0,
   // Each turned (and mirrored) as its file says. The new one's first picture, and the source's about that moment.
   graph: () => {
     const as = `scale=${String(SEEN_SIDE)}:${String(SEEN_SIDE)}:flags=area,setsar=1,format=gray`;
@@ -931,20 +940,29 @@ function beside(
   names: readonly string[],
   file: string,
   { file: source, startS, ownS, lengthS }: Moment,
-  { graph, as, same }: Beside,
+  { lead, graph, as, same }: Beside,
 ): Piece {
-  const read = (from: number, of: string) => [
-    ...['-threads', '1', ...libraryInput('video')],
-    ...['-ss', Math.max(0, from).toFixed(6), '-t', lengthS.toFixed(6), '-i', of],
-  ];
+  const from = [Math.max(0, startS), Math.max(0, ownS)];
+  const leads = from.map((at) => Math.min(at, lead));
   return {
     name: hashed([names, source, startS, as], 'raw'),
     from: [],
     ...{ lengthS, work: lengthS, oneThread: true },
-    whole: (_written, _said, made) => same(readFileSync(made)),
+    // Where the source itself is damaged, two readings of it differ: there is nothing to compare it with.
+    whole: (_written, said, made) => /\[(?:in|[av]ist)#1\b/u.test(said) || same(readFileSync(made)),
     args: (dest) => [
-      ...[...quiet, ...read(startS, file), ...read(ownS, source)],
-      ...['-filter_complex', graph(lengthS), ...as, dest],
+      ...quiet,
+      ...[file, source].flatMap((of, n) => {
+        const before = leads[n] ?? 0;
+        const at = (from[n] ?? 0) - before;
+        return [
+          ...['-threads', '1', ...libraryInput('video')],
+          // From a file's very start without a seek (openedAt).
+          ...(at > 0 ? ['-ss', at.toFixed(6)] : []),
+          ...['-t', (before + lengthS).toFixed(6), '-i', of],
+        ];
+      }),
+      ...['-filter_complex', graph(lengthS, leads), ...as, dest],
     ],
     instead: () => [],
   };

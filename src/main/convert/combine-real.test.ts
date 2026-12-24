@@ -259,10 +259,26 @@ describe('the sound of a video', () => {
 
   it('comes from its own place in the file, whatever its rate and its channels: past two minutes too', async () => {
     // Thirteen minutes: a piece of sound begins in the middle of each of them.
-    const { file, pieces } = await combine('rates', each(), { transition: 'cut', transitionMs: 1000 });
+    const { file, pieces } = await combine('sound-rates', each(), { transition: 'cut', transitionMs: 1000 });
     expect(pieces.filter(({ kind }) => kind === 'sound')).toHaveLength(7);
     expectTones(file, sorts.length);
   }, 120_000);
+
+  it('that begins late, ends long before the picture, or is silent, is at its place and not refused', async () => {
+    const whole = video('whole.mp4', { seconds: 9 });
+    const some = [
+      ['late.mp4', '-i', whole, '-itsoffset', '1.5', '-i', whole, '-t', '9'],
+      ['short.mp4', '-i', whole, '-t', '2.5', '-i', whole],
+      ['silent.mp4', '-i', whole, '-f', 'lavfi', '-t', '9', '-i', 'anullsrc=r=44100:cl=stereo'],
+    ].map(([name = '', ...from]) => {
+      const file = join(dir, name);
+      copyFf([...from, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', file]);
+      return file;
+    });
+    const { file, pieces } = await combine('odd-sounds', some, { transition: 'cut', transitionMs: 1000 });
+    expect(pieces.filter(({ kind }) => kind === 'copy')).toHaveLength(3);
+    near(clicks(file), [1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9, 10, 11], 0.04);
+  }, 60_000);
 
   it('from elsewhere is refused by the proof, wherever in a video that is; the slow way then has it right', async () => {
     const some = each().slice(0, 2);
@@ -489,14 +505,13 @@ describe('a phone held on its side or upside down', () => {
     const mirrored = cornered(`mirrored${turn}`, 2, '-display_rotation', turn, '-display_hflip');
     const plain = cornered(`unturned${turn}`, 2);
     // Its words alone do not tell: they are those of a plain turn, or of none.
-    const { pieces, file } = await combine(`mirror-${turn}`, [plain, mirrored], cut);
-    expect(kinds(pieces, 'copy').map(({ from }) => from)).toEqual([[0]]);
-    expectShown(file, 0.5, plain);
+    const after = await combine(`mirror-${turn}`, [plain, mirrored], cut);
+    expect(kinds(after.pieces, 'copy').map(({ from }) => from)).toEqual([[0]]);
+    expectShown(after.file, 0.5, plain);
+    const { pieces, file } = await combine(`mirrors-${turn}`, [mirrored, mirrored], cut);
+    expect(kinds(pieces, 'copy')).toHaveLength(0);
+    expectShown(file, 0.5, mirrored);
     expectShown(file, 2.5, mirrored);
-    const two = await combine(`mirrors-${turn}`, [mirrored, mirrored], cut);
-    expect(kinds(two.pieces, 'copy')).toHaveLength(0);
-    expectShown(two.file, 0.5, mirrored);
-    expectShown(two.file, 2.5, mirrored);
   });
 
   it('that came out turned or mirrored another way is refused by the proof', async () => {

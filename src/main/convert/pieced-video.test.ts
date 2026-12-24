@@ -159,7 +159,7 @@ describe('a part known to be good to copy', () => {
     const made = await done;
     if (!made.ok || !made.copy) throw new Error('The part was not saved.');
     // The picture: 3.4 to 4 s and 166 to 167.64 s are encoded, all between them copied.
-    expect(asked.filter((args) => args.some((arg) => arg.includes('[0:V:0]')))).toHaveLength(2);
+    expect(asked.filter((args) => args.includes('libx264'))).toHaveLength(2);
     expect(asked.filter((args) => args.includes('-bsf:a'))).toHaveLength(2);
     expectParts(made.copy, path, [part]);
     const { said } = run(['-hide_banner', '-i', made.copy]);
