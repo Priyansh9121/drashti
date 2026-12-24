@@ -218,7 +218,7 @@ describe('preparing a PDF for Edit slides in the hidden window (Session 57)', ()
   });
 
   it('leaves the pages as their saved pictures when PDF.js goes round for ever in a damaged one', async () => {
-    let tick = () => undefined as void;
+    let tick: () => void = () => undefined;
     vi.stubGlobal('setInterval', (act: () => void) => {
       tick = act;
       return 0;

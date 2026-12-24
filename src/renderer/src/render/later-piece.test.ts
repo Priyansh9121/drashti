@@ -1,6 +1,5 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
+import buildSettings from '../../../../electron.vite.config.ts?raw';
 import { laterPiece } from './later-piece';
 
 /* A piece the page's start does without (later-piece.ts); its page-by-page use is lower-third-drawing-load.test.ts's. */
@@ -91,13 +90,13 @@ describe('a piece a page asks for later', () => {
   });
 
   it('is built with none of its own scripts asked for beside it: they have no second address', () => {
-    const read = (file: string) => readFileSync(join(__dirname, file), 'utf8');
-    const config = /LATER_PIECE =\s+\/\(\?:([^)]+)\)/u.exec(read('../../../../electron.vite.config.ts'))?.[1];
+    const config = /LATER_PIECE =\s+\/\(\?:([^)]+)\)/u.exec(buildSettings)?.[1];
+    const here = import.meta.glob<string>('./*.{ts,tsx}', { query: '?raw', import: 'default', eager: true });
     // Every use of it, all of them in this folder.
-    const pieces = readdirSync(__dirname)
-      .filter((file) => /^(?!later-piece).*(?<!\.test)\.tsx?$/u.test(file))
-      .flatMap((file) => [
-        ...read(file).matchAll(/= laterPiece(?:<\w+>)?\(\s*\(\) =>\s+import\('.*\/([\w-]+)'\)/gu),
+    const pieces = Object.entries(here)
+      .filter(([file]) => /^\.\/(?!later-piece).*(?<!\.test)\.tsx?$/u.test(file))
+      .flatMap(([, words]) => [
+        ...words.matchAll(/= laterPiece(?:<\w+>)?\(\s*\(\) =>\s+import\('.*\/([\w-]+)'\)/gu),
       ])
       .map((use) => use[1]);
     expect(config?.split('|').sort()).toEqual(pieces.sort());

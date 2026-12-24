@@ -305,7 +305,13 @@ export function Canvas({
   /** When Paste in place's keys went down: the paste event that same press can also make is not a second paste. */
   const pastedInPlaceAt = useRef<number | null>(null);
   const slide = doc ? findSlide(doc, slideId) : undefined;
-  if (!doc || !slide) return <div ref={area} className="min-w-0 flex-1 bg-ink" />;
+  // A PDF's page lies on its own picture. Its words are there to be chosen and read out; the one typed in is seen, over
+  // a patch.
+  const opened = useMemo(
+    () => (slide && editing ? openedForTyping(slide, editing, widthOfWords) : slide),
+    [slide, editing],
+  );
+  if (!doc || !slide || !opened) return <div ref={area} className="min-w-0 flex-1 bg-ink" />;
   const pageSize = slide.pageSize ?? editingCanvas(slide.documentPage, doc);
 
   // Fitted to the area, as the editor always opened; zoomed, a size of its own (Session 55, Part 17a). The room round
@@ -322,12 +328,7 @@ export function Canvas({
   const left = Math.max(pad, (size.width - width) / 2);
   const top = Math.max(pad, (size.height - height) / 2);
   const elements = slide.elements;
-  // A PDF's page lies on its own picture. Its words are there to be chosen and read out; the one typed in is seen, over
-  // a patch.
-  const { ground, elements: over } = useMemo(
-    () => (editing ? openedForTyping(slide, editing, widthOfWords) : slide),
-    [slide, editing],
-  );
+  const { ground, elements: over } = opened;
   const visible = over.filter((el) => !el.hidden);
   const drawn = ground ? visible.filter((el) => !el.ofPage) : visible;
   const rendered = renderEditedSlide(doc, slide, true);
