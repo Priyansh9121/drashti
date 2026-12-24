@@ -460,13 +460,13 @@ async function expectSettled(page: Page, logo: string, label: string) {
 // Keep the original22 with Curved reveal, and all five additions, as required proofs, independently runnable while repairing their renderers.
 for (const proof of [
   { name: '23 non-rework transitions', rows: chosenOf(NEW22.filter((item) => !('nativeEffect' in item))) },
-  { name: 'five native big moments', rows: chosenOf(NEW22.filter((item) => 'nativeEffect' in item)) },
+  { name: 'six native big moments', rows: chosenOf(NEW22.filter((item) => 'nativeEffect' in item)) },
 ])
   test(`the ${proof.name} play frame by frame on audience and program and end clear`, async ({
     browserName: _browserName,
   }, info) => {
     test.setTimeout(420_000);
-    expect(NEW22).toHaveLength(28);
+    expect(NEW22).toHaveLength(29);
     expect(NEW22.filter((item) => 'nativeEffect' in item).map((item) => item.kind)).toEqual([
       'gold-dust',
       'photo-tunnel',
@@ -927,7 +927,7 @@ test('Calm plays every chosen change but one that is held, and each screen’s o
   }
 });
 
-test('without a graphics chip the 7 GL and 5 native transitions and Curved reveal take the Fade and the 15 others still play', async ({
+test('without a graphics chip the 7 GL and 6 native transitions and Curved reveal take the Fade and the 15 others still play', async ({
   browserName: _browserName,
 }, info) => {
   test.setTimeout(300_000);
