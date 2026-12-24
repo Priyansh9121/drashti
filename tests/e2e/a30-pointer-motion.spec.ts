@@ -154,6 +154,17 @@ for (const id of ['s58', 's37'])
           { once: true, capture: true },
         ),
       );
+      // Each picture taken below brings a move of the Mac's own mouse too, wherever it lies, with no button: one is a stray
+      // to the list, but two in a row (somebody at the Mac) mean let go of. The hand here is this test's alone.
+      await win.evaluate(() => {
+        window.addEventListener(
+          'pointermove',
+          (event) => {
+            if (event.buttons === 0) event.stopImmediatePropagation();
+          },
+          true,
+        );
+      });
       await win.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
       await win.mouse.down();
       await win.mouse.move(from.x + from.width / 2 + 12, from.y + from.height / 2 + 12, { steps: 4 });
