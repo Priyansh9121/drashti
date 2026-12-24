@@ -48,7 +48,7 @@ The library holds everything on this computer that can go on the screens: presen
 
 ![Skip for now's three steps, with Import… first](../screenshots/start-here.png)
 
-Folder imports skip file links that point outside the chosen folder and name each skipped link in the import report. Links within the folder still import; to import an outside file, choose that file itself.
+A link in a folder to a file somewhere else is skipped, and the import report names it. To bring that file in, choose the file itself.
 
 While files come in, a line says how many are done. **Cancel** beside it stops the import at once, even with a slow USB stick. What came in before that stays in the library. You can go on with the show and with your edits meanwhile: an import never changes what is on the screens. When a presentation that is up comes in again, **Up next** shows its new slides, and the next press brings them.
 
@@ -167,7 +167,7 @@ A video also shows its **Lighter playing copy** status; see **Lighter playing co
 
 **Original shape** follows the crop and rotation; **16:9**, **4:3**, **Square (1:1)** and **Vertical (9:16)** make a fixed frame. The picture beside the controls shows your changes at once, as the screens will, but for the fades, speed and sound; only you see it. **Hold to see the original** shows the video as it was filmed, while held. For a file marked with the wrong shape, see **Audio and the levels › Sound and picture…**; its **Shape** changes the drawing at once.
 
-If the end is before the start, Drashti says so and saves nothing until you put it right. **Reset edits** changes only the draft until Save. **Cancel**, or closing the window, lets you discard unsaved changes or keep editing. A failed save keeps the draft; read its reason and try Save again. If another editor saved first, reopen the video before saving again. The original, its usual thumbnail, playlist row trims and existing markers stay; tone and delays stay in **Sound and picture…**
+If the end is before the start, Drashti says so and saves nothing until you put it right. **Reset edits** changes only the draft until Save. **Cancel**, or closing the window, asks **Keep these video edits?** when something is not saved. A failed save keeps the draft; read its reason and try Save again. If another editor saved first, reopen the video before saving again. The original, its usual thumbnail, playlist row trims and existing markers stay; tone and delays stay in **Sound and picture…**
 
 For the waveform and scene suggestions, see **Waveforms and suggested scene markers** below. For lighter copies and clips, choose **Export** and follow the features below.
 
@@ -264,7 +264,7 @@ For the waveform and scene suggestions, see **Waveforms and suggested scene mark
 3. Choose **Export**. Under **Picture and sound**, choose **Saved edits** or **Original**; joined parts use **Original**. Under **Clip shape**, choose **As the video** or **Vertical 9:16**. Save edits and wait for them to be ready before exporting Saved edits.
 4. Choose MP4, or WebM to keep transparency. Tick **Also add the clip to Media** if wanted.
 5. Press **Export clip…** and choose a new file with Save as… The original is never replaced, even when you choose its name.
-6. The export waits only while a video or a sound plays, or the stream is on air or recording. You may close the editor; it keeps the accepted request across a restart too.
-7. Open the editor again for progress, **Stop export**, or **Show the file** when done. If it failed, check the source, chosen folder and free space, then export again.
+6. The export waits only while a video or a sound plays, or the stream is on air or recording. You may close the editor; the export goes on, after a restart of Drashti too.
+7. Open the editor again for progress, **Stop export**, or **Show the file** when done. If it failed, check that the video still plays, that the folder is there and that the drive has room, then export again.
 
 ![Export: Original, Vertical 9:16 and a new clip file](../screenshots/manual-edit-video-export.png)

@@ -18,7 +18,7 @@ Every show action has a key, so the show can be run from the keyboard alone. The
 
 ## Keys for the show
 
-When a control disappears or becomes disabled while it has the keyboard, focus stays in its part of the operator window; press Tab to continue from there. Esc closes a dialog and returns to what opened it, or to that part of the window if its button has gone.
+When a button goes away while it has the keyboard, press **Tab** to go on from the same part of the window. Esc closes a dialog and returns to what opened it, or to that part of the window if its button has gone.
 
 **Today**, the middle's welcome, takes none of the show keys: they work at once while it shows. **Esc** leaves it when nothing else takes the key, as a pick on the left or opening a playlist does, and **Drashti**, at the top left, brings it back. The keys are the same in every colour.
 

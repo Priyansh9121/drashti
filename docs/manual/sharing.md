@@ -72,7 +72,7 @@ Check the words, the tables and the clicks before the sabha, on the screens you 
 
 ## Files Drashti converts
 
-**What it is.** A file the screens can't play as it is (some AVI, WMA or HEVC files, say) is converted by itself: Drashti makes a copy that plays and keeps the original. An H.264 video above 4K gets a 4K copy; an interlaced video, such as 1080i, gets a smooth picture. The file says **Converting…** until its copy is ready.
+**What it is.** A file the screens can't play as it is (some AVI, WMA or HEVC files, say) is converted by itself: Drashti makes a copy that plays and keeps the original. A video larger than 4K gets a 4K copy; an older camera's or television's video, such as 1080i, gets a smooth picture. The file says **Converting…** until its copy is ready.
 
 **When you would use it.** It happens by itself: bring such files in before the sabha.
 

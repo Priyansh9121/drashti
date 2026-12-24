@@ -74,7 +74,7 @@ When the slide or row that is live is taken out, by you or by another helper, it
 
 **What it is.** **Clear all** (**F1**) takes everything off the hall's screens. The clear buttons take one layer off each: **Slide** (**F2**), **Background** (**F3**), **Audio** (**F5**) and **Messages** (**F6**). A clear button with nothing of its own up shows its icon and its word, in the same place, and is dimmed: rest the mouse on it to see its key. So the lit clears along the bottom are what is on the screens.
 
-A lit clear shows its word and its key, with no icon, at any width. From 1280 px wide, **Clear all**, the **Wallpaper** and **Black-out** show their icons too.
+A lit clear shows its word and its key. In a wide window, **Clear all**, the **Wallpaper** and **Black-out** show their icons too.
 
 **Lower Thirds** beside the clears opens its studio. **Picture in Picture ↗** is in the top bar and opens its own window; its **Go off** takes only the box off. See **Tools › Picture in Picture**. There is no Picture in Picture button along the bottom.
 

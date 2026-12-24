@@ -73,7 +73,7 @@ In Pro Mode, the open playlist’s **⋯** has **Shuffle** and **Repeat all**, b
 
 **While you drag a row, the show goes on.** The show's keys and a clicker work as always, and **Space** is only **Next**: it never presses the row you hold. Let go to drop the row, or press **Esc** to leave it where it was.
 
-**Deleted by mistake?** Almost everything you delete comes back with **Undo**, in its old place: rows, playlists and folders, presentations, pictures, videos and sounds, audio playlists, messages, timers, lower thirds and wallpapers. A line at the foot of the left column says what went, with **Undo** beside it. It stays 10 seconds, longer while the mouse or the keyboard is on it. After that, **Cmd+Z** (Ctrl+Z on Windows) or **Edit**, then **Undo**, still brings it back, one change a press. A playlist or a folder asks first. So does a thing that is on the screens or used somewhere, and it says where.
+**Deleted by mistake?** Almost everything you delete comes back with **Undo**, in its old place: rows, playlists and folders, presentations, pictures, videos and sounds, audio playlists, messages, timers, lower thirds and wallpapers. A line at the foot of the left column says what went, with **Undo** beside it. It stays 10 seconds, longer while the mouse or the keyboard is on it. After that, **Cmd+Z** (Ctrl+Z on Windows) or **Edit**, then **Undo**, still brings it back, one change a press. Before it deletes a playlist, a folder or an audio playlist, Drashti asks. It asks too when something is on the screens or used somewhere, and says where.
 
 **Add a video…** adds to the playlist open now, after the chosen item, else at the end. A smart playlist takes the video as a row of its own: it is not copied into the folder it follows. Repeat Slides and templates have no **Add a video…**
 
@@ -219,7 +219,7 @@ In Pro Mode the wallpapers are in a picker: the **Wallpaper** button shows the o
 3. **Read list** shows each item as "1 · Program · Details · Duration · Presenter", the total at the bottom; **PDF page** shows the page, with **Zoom in** and **Zoom out**.
 4. Click a row, or press **Next**, to mark where the sabha is. **Back** goes one item back.
 5. In Pro Mode, change the list, never the PDF. Point at a row (or **Tab** to it) for its **⋯**: its menu, as a right-click on the row, has **Edit…**, **Add item above…**, **Add item below…** and **Remove**.
-6. With the left column widened (the list wider than about 320 px), a row shows its pencil, **+** and trash instead of the **⋯**: edit, add an item below, remove.
+6. In a wide left column, a row shows its pencil, **+** and trash instead of the **⋯**: edit, add an item below, remove.
 7. **Add item** under the list adds one at the end. On a row, **F2** edits it and **Delete** or **Backspace** removes it. **Undo** takes back each change.
 8. **Replace…** beside its name chooses another PDF; **Remove** takes Drashti's copy away, asking first.
 
