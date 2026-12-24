@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { contrastRatio, luminance, over } from '../contrast';
-import { APPROVED_COLOURS_30, type ApprovedColour30 } from './approved-look30';
+import { APPROVED_COLOURS_30, approvedConsoleVars30, type ApprovedColour30 } from './approved-look30';
 
 /*
  * Made for a purpose (the owner, 25 Dec 2026: "60/30/10, use multiple premium colours to create some useful colour
@@ -132,9 +132,9 @@ describe('the eight made for a purpose', () => {
       expect(luminance(ground), ground).toBeLessThanOrEqual(0.03);
     // No white, and no paint of its own with more blue in it than red: that is what keeps eyes awake at night.
     expect(luminance(t.tx)).toBeLessThanOrEqual(0.76);
-    for (const [key, paint] of Object.entries(t)) {
+    for (const [key, paint] of Object.entries<string | undefined>(t)) {
       if (['lvp', 'lvpt', 'live', 'lvs', 'kg', 'ln'].includes(key)) continue;
-      for (const hex of paint.match(/#[0-9a-f]{6}/gu) ?? []) {
+      for (const hex of paint?.match(/#[0-9a-f]{6}/gu) ?? []) {
         const [red, , blue] = linear(hex);
         expect(blue, `${key} ${hex}`).toBeLessThan(red);
         // Nothing but LIVE, Next and the words themselves is brighter than a third of white.
@@ -188,5 +188,41 @@ describe('the eight made for a purpose', () => {
       expect(contrastRatio(one, other), `${one} beside ${other}`).toBeLessThanOrEqual(2);
     // Neither night nor day: its ground is between them.
     expect(luminance(t.bg)).toBeGreaterThan(0.03);
+  });
+
+  it('point with a clear light: never a warm one on a cool pane, which is mud', () => {
+    /** White is of either family. */
+    const cool = (hex: string) => {
+      const [red, , blue] = linear(hex);
+      return blue >= red;
+    };
+    for (const { name, dark, t } of [...dayAndNight, ...eight]) {
+      const vars = approvedConsoleVars30(t);
+      const [chosen = '', pane, ground] = [
+        vars['--console-selected'],
+        vars['--console-hv'],
+        vars['--console-hg'],
+      ];
+      // Half of a warm light on a cool pane came out beige in Clear Noon and brown in Denim and Copper.
+      if (cool(t.s1) && !cool(chosen)) expect(ground, name).not.toBe('initial');
+      /** How much of it lies on a pane at most (ui/follow-light.css), and flat on a row, resting and pressed (glass-material.css). */
+      for (const [light = '', shares, on] of [
+        [pane, [0.28], [t.s1, t.s2]],
+        [ground, [0.24, 0.36], [t.bg, t.s1, t.s2]],
+      ] as const) {
+        if (light === 'initial') continue;
+        for (const under of on) {
+          expect(cool(light), `${name}: ${light} is of the family of ${under}`).toBe(cool(under));
+          for (const share of shares) {
+            const seen = over(light, share, under);
+            const at = `${name}: ${light} on ${under}`;
+            expect(contrastRatio(t.tx, seen), `${at}: words`).toBeGreaterThanOrEqual(7);
+            expect(contrastRatio(t.mu, seen), `${at}: quiet words`).toBeGreaterThanOrEqual(4.5);
+            expect(contrastRatio(dark ? t.ch : t.fr, seen), `${at}: signs`).toBeGreaterThanOrEqual(3);
+            expect(contrastRatio(seen, under), `${at}: seen`).toBeGreaterThanOrEqual(1.2);
+          }
+        }
+      }
+    }
   });
 });
