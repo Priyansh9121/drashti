@@ -1,7 +1,9 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import Database from 'better-sqlite3';
+import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import {
+  constants,
   cpSync,
   existsSync,
   mkdirSync,
@@ -119,6 +121,9 @@ const filesUnder = (dir: string): string[] =>
         .map((e) => join(e.parentPath, e.name).slice(dir.length + 1))
     : [];
 
+/** A copy that shares its bytes until one side changes, where the disk can do that. */
+const CLONED = { recursive: true, mode: constants.COPYFILE_FICLONE };
+
 /** What is wrong with the files a kill left, read before anything mends them. */
 const known = new Map<string, string>();
 function wrongOnDisk(dir: string, backups: string): string[] {
@@ -133,7 +138,7 @@ function wrongOnDisk(dir: string, backups: string): string[] {
   const look = mkdtempSync(join(tmpdir(), 'drashti-look-'));
   for (const s of ['', '-wal', '-shm'])
     if (existsSync(join(dir, `drashti.sqlite${s}`)))
-      cpSync(join(dir, `drashti.sqlite${s}`), join(look, `drashti.sqlite${s}`));
+      cpSync(join(dir, `drashti.sqlite${s}`), join(look, `drashti.sqlite${s}`), CLONED);
   const db = new Database(join(look, 'drashti.sqlite'));
   const whole = db.pragma('integrity_check(1)', { simple: true });
   if (whole !== 'ok') wrong.push(`the library: ${String(whole)}`);
@@ -496,6 +501,212 @@ test(`${String(ROUNDS)} kills at moments by chance (seed ${String(SEED)}): nothi
   await closeQuietly(app);
   rmSync(work, { recursive: true, force: true });
   expect(wrong, wrong.join('\n')).toEqual([]);
+});
+
+/*
+ * The first starts of a library alpha.30 left, after a crash with a slide live. The first start makes a list of the
+ * slides whose import was cut short (the index slides_preparing), and for that reads every deck there is, before its
+ * window comes; one library in three is also put in order first, in a process of its own (library/in-order.ts). The
+ * kills come by chance in the first 3 s of a start, or just after it opened the library, which is where the list is made.
+ */
+test(`the first starts of an old library killed at moments by chance (seed ${String(SEED)}): it is whole after each, and the start that is let be has all of it and the show`, async () => {
+  test.setTimeout(ROUNDS * 60_000 + 180_000);
+  const DECKS = Number(process.env['A31_DECKS'] ?? '9900');
+  const random = chance(SEED);
+  const to = (n: number) => Math.floor(random() * n);
+  const outputs = { DRASHTI_WINDOWED_OUTPUTS: '1' };
+  const work = mkdtempSync(join(tmpdir(), 'drashti-first-'));
+  const old = join(work, 'old');
+  const clone = (from: string, name: string) => {
+    const dir = join(work, name);
+    // Never its log (each start's own is read here), nor the lock of a Drashti that is gone.
+    cpSync(from, dir, { ...CLONED, filter: (f) => !/[/\\](?:logs|Singleton\w+)$/u.test(f) });
+    return dir;
+  };
+
+  // ---- the old library ------------------------------------------------------
+  const first = await launchApp(outputs);
+  const win = await operatorPage(first.app);
+  await operatorReady(win);
+  await setUpScreen(win);
+  await outputReady(await outputPage(first.app));
+  const show = await setUpPlaceholderShow(win);
+  await win.evaluate(
+    (id) =>
+      (globalThis as PageGlobals).drashti.engine.dispatch({
+        type: 'goLive',
+        presentationId: id,
+        slideIndex: 2,
+      }),
+    show.kirtanId,
+  );
+  const live = join(first.userData, 'live-state.json');
+  await expect
+    .poll(() => (existsSync(live) ? (JSON.parse(readFileSync(live, 'utf8')) as SavedLive) : {}).slide?.slideIndex)
+    .toBe(2);
+  const { env, exe } = await first.app.evaluate(() => ({ env: { ...process.env }, exe: process.execPath }));
+  // Every copy of its folder is still this computer's: the list would refuse another's.
+  const access = { standIn: first.access, hardwareId: env['DRASHTI_TEST_HARDWARE_ID'] ?? '' };
+  await killApp(first.app);
+  const db = new Database(join(first.userData, 'drashti.sqlite'));
+  db.exec('DROP INDEX IF EXISTS slides_preparing');
+  const deck = JSON.stringify({
+    steps: [{ clipId: 'placeholder', clipMs: 1900, lastId: 'placeholder-last' }],
+    media: [],
+    words: 'placeholder '.repeat(2500),
+  });
+  const libraryId = db.prepare('SELECT id FROM libraries LIMIT 1').pluck().get();
+  db.transaction(() => {
+    const p = db.prepare('INSERT INTO presentations (id, library_id, name) VALUES (?, ?, ?)');
+    const g = db.prepare(`INSERT INTO slide_groups (id, presentation_id, name, position) VALUES (?, ?, '', 0)`);
+    const s = db.prepare('INSERT INTO slides (id, group_id, position, deck) VALUES (?, ?, ?, ?)');
+    for (let i = 0; i < DECKS; i++) {
+      const talk = `talk ${String(Math.floor(i / 100))}`;
+      if (i % 100 === 0) {
+        p.run(talk, libraryId, `Placeholder ${talk}`);
+        g.run(`${talk} group`, talk);
+      }
+      s.run(`${talk} slide ${String(i % 100)}`, `${talk} group`, i % 100, deck);
+    }
+  })();
+  db.pragma('wal_checkpoint(TRUNCATE)');
+  // Its newest change is in the journal alone, as after a crash: an import cut short.
+  db.prepare(`UPDATE slides SET deck = json_set(deck, '$.preparing', json('true')) WHERE id = 'talk 0 slide 50'`).run();
+  clone(first.userData, 'old');
+  db.close();
+
+  /** What the library in `dir` holds, and whether the list is made; read from a copy. */
+  const holds = (dir: string) => {
+    const look = mkdtempSync(join(tmpdir(), 'drashti-look-'));
+    for (const s of ['', '-wal'])
+      if (existsSync(join(dir, `drashti.sqlite${s}`)))
+        cpSync(join(dir, `drashti.sqlite${s}`), join(look, `drashti.sqlite${s}`), CLONED);
+    const db = new Database(join(look, 'drashti.sqlite'));
+    const one = (sql: string) => db.prepare(sql).pluck().get() as number;
+    const has = {
+      made: one(`SELECT count(*) FROM sqlite_master WHERE name = 'slides_preparing'`) === 1,
+      cutShort: one(`SELECT count(*) FROM slides WHERE id = 'talk 0 slide 50' AND deck IS NOT NULL`) === 1,
+      all: {
+        presentations: one('SELECT count(*) FROM presentations WHERE deleted_at IS NULL'),
+        slides: one('SELECT count(*) FROM slides'),
+        // All but the one cut short, which is a picture alone once a start has seen it.
+        decks: one(`SELECT count(*) FROM slides WHERE deck = (SELECT deck FROM slides WHERE id = 'talk 0 slide 1')`),
+      },
+    };
+    db.close();
+    rmSync(look, { recursive: true, force: true });
+    return has;
+  };
+  const before = holds(old);
+  expect(before, 'the old library has no list yet, and an import cut short').toMatchObject({
+    made: false,
+    cutShort: true,
+    all: { decks: DECKS - 1 },
+  });
+
+  const wrong: string[] = [];
+  const said = new Map<string, number>();
+  const cameTo = { 'before the library': 0, 'while the list was made': 0, 'after the list': 0 };
+  let kills = 0;
+  let inOrder = 0;
+  let slowest = 0;
+  let round = 0;
+  const begun = Date.now();
+  while (++round <= ROUNDS && Date.now() - begun < MINUTES * 60_000) {
+    const dir = clone(old, `round ${String(round)}`);
+    const say = (what: string) => {
+      wrong.push(`round ${String(round)}: ${what}`);
+      console.log(`round ${String(round)}: WRONG: ${what}`);
+    };
+    const mend = random() < 1 / 3;
+    if (mend) {
+      const db = new Database(join(dir, 'drashti.sqlite'));
+      db.prepare(`INSERT INTO app_meta (key, value) VALUES ('indexes.anew', 1)`).run();
+      db.close();
+      inOrder++;
+    }
+    const at: string[] = [];
+    for (let k = 1 + to(4); k > 0; k--) {
+      rmSync(join(dir, 'logs'), { recursive: true, force: true });
+      const opened = () =>
+        existsSync(join(dir, 'logs')) &&
+        instanceLines(dir).some((l) => l.includes('Start: library open at '));
+      // Started by itself, never by Playwright, which first has it for itself after a second or so.
+      const child = spawn(exe, [process.env['DRASHTI_E2E_APP_DIR'] ?? '.'], {
+        env: { ...env, DRASHTI_USER_DATA_DIR: dir },
+        detached: true,
+        stdio: 'ignore',
+      });
+      const gone = new Promise((resolve) => child.once('exit', resolve));
+      let from = Date.now();
+      if (random() < 0.6) {
+        await expect.poll(opened, { timeout: 60_000, intervals: [5] }).toBe(true);
+        from = Date.now();
+      }
+      const when = opened() ? to(1200) : to(3000);
+      await expect
+        .poll(() => Date.now() - from, { timeout: 10_000, intervals: [5] })
+        .toBeGreaterThanOrEqual(when);
+      const alone = random() < 0.5;
+      if (child.exitCode !== null) say(`a start ended by itself (${String(child.exitCode)})`);
+      else process.kill(alone ? (child.pid ?? 0) : -(child.pid ?? 0), 'SIGKILL');
+      await gone;
+      kills++;
+      const has = holds(dir);
+      const place = has.made ? 'after the list' : opened() ? 'while the list was made' : 'before the library';
+      cameTo[place]++;
+      at.push(place);
+      for (const w of wrongOnDisk(dir, work)) say(`after a killed start (${place}): ${w}`);
+      if (JSON.stringify(has.all) !== JSON.stringify(before.all))
+        say(`after a killed start (${place}): ${JSON.stringify(has.all)} instead of ${JSON.stringify(before.all)}`);
+    }
+
+    // ---- the start that is let be ---------------------------------------------
+    const began = Date.now();
+    const { app } = await relaunchApp(dir, outputs, access);
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const took = Date.now() - began;
+    slowest = Math.max(slowest, took);
+    const back = await win.evaluate(async () => {
+      const d = (globalThis as PageGlobals).drashti;
+      return {
+        slide: (await d.engine.snapshot()).state.layers.slide?.slideIndex ?? null,
+        talks: (await d.library.listPresentations()).filter((p) => p.name.startsWith('Placeholder talk')).length,
+      };
+    });
+    if (back.slide !== 2) say(`the show came back at slide ${String(back.slide)}, not the third`);
+    if (back.talks !== Math.ceil(DECKS / 100)) say(`${String(back.talks)} talks in the list`);
+    await outputReady(await outputPage(app)).catch((error: unknown) => {
+      say(`no picture on the screen: ${String(error).slice(0, 200)}`);
+    });
+    const errors = instanceLines(dir).filter((l) => l.includes('[error]'));
+    if (errors.length > 0) say(`errors in the start's log: ${errors.map((l) => l.slice(0, 200)).join(' | ')}`);
+    for (const text of await win.evaluate(() =>
+      [...document.querySelectorAll('[role="alert"],[role="status"],[role="alertdialog"],[role="dialog"]')]
+        .map((e) => e.textContent.replace(/\d+/gu, '#').trim().slice(0, 240))
+        .filter(Boolean),
+    ))
+      said.set(text, (said.get(text) ?? 0) + 1);
+    await closeQuietly(app);
+    const has = holds(dir);
+    if (!has.made) say('the start that was let be made no list');
+    if (has.cutShort) say('the slide of the import cut short still waits for its animations');
+    if (JSON.stringify(has.all) !== JSON.stringify(before.all))
+      say(`in the end: ${JSON.stringify(has.all)} instead of ${JSON.stringify(before.all)}`);
+    for (const w of wrongOnDisk(dir, work)) say(`in the end: ${w}`);
+    rmSync(dir, { recursive: true, force: true });
+    console.log(
+      `round ${String(round)}${mend ? ', put in order first' : ''}: killed ${at.join(', ')}; open in ${String(took)} ms`,
+    );
+  }
+  console.log(
+    `seed ${String(SEED)}: ${String(kills)} killed starts of ${String(round - 1)} old libraries (${String(inOrder)} put in order first), ${JSON.stringify(cameTo)}, ${String(wrong.length)} things wrong, slowest start ${String(slowest)} ms`,
+  );
+  for (const [text, times] of said) console.log(`said ${String(times)} times: ${text}`);
+  rmSync(work, { recursive: true, force: true });
+  expect(wrong, wrong.join('\n')).toEqual([]);
+  expect(cameTo['while the list was made'], 'some kills came while the list was made').toBeGreaterThan(0);
 });
 
 const closeQuietly = (app: ElectronApplication) => app.close();
