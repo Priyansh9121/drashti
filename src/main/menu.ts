@@ -9,6 +9,7 @@ import type { ScreenSwitch, ScreenSwitches } from '../shared/screen-switches';
 import { SETUP_TOOLS, TOOLS_MENU, type ToolsMenuItem } from '../shared/setup-tools';
 import { type LogPeriod, periodChoices } from '../shared/log-period';
 import { familyOf, FOLLOW, type Appearance } from '../shared/appearance/appearances';
+import { STOP_NAMES, SWITCH_STOPS } from '../shared/appearance/switch-stops';
 import { inWindowOrder } from '../shared/appearance/window-order';
 
 /** The main process's priority on Windows (Session 16): ticked is above normal, the default. */
@@ -413,6 +414,20 @@ export function installMenu(actions: MenuActions): void {
                 id: 'appearance',
                 label: 'Appearance',
                 submenu: [
+                  // The sun switch's four stops, for the keyboard (alpha.31); none is ticked in another colour.
+                  {
+                    id: 'time-of-day',
+                    label: 'Time of Day',
+                    submenu: SWITCH_STOPS.map((id, i) => ({
+                      id: `time-of-day-${id}`,
+                      label: STOP_NAMES[i],
+                      type: 'checkbox',
+                      checked: id === actions.appearance.chosen,
+                      click: () => {
+                        actions.appearance.choose(id);
+                      },
+                    })),
+                  },
                   ...actions.appearance.choices.flatMap((c, i, all): MenuItemConstructorOptions[] => [
                     // A family's name before its first one (Session 60): a heading, never chosen.
                     ...(c.family !== undefined && c.family !== all[i - 1]?.family
