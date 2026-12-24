@@ -91,7 +91,7 @@ export function EditorLine({
         </p>
       )}
       {printed && (
-        <Button size="sm" data-testid="write-anew" onClick={() => writeAnew(printed)}>
+        <Button className="shrink-0" data-testid="write-anew" onClick={() => writeAnew(printed)}>
           Write it anew
         </Button>
       )}
