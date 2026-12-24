@@ -1,5 +1,5 @@
 import { end31, play31 } from './answers31';
-import { CONSOLE_OUT30 } from './console-motion30';
+import { CONSOLE_MOTION30, CONSOLE_OUT30 } from './console-motion30';
 import { showAsked31 } from './show-asked31';
 
 /*
@@ -49,7 +49,7 @@ function go(arrow: SVGElement): void {
   const run = play31(
     arrow,
     back ? RUN_BACK : RUN,
-    { duration: 320, easing: back ? 'linear' : CONSOLE_OUT30 },
+    { duration: CONSOLE_MOTION30.arrow, easing: back ? 'linear' : CONSOLE_OUT30 },
     () => {
       going.delete(arrow);
       next.remove();
@@ -92,7 +92,7 @@ export function arrowSteps(
     return;
   arrowGoes(currentTarget);
   what?.animate([{ translate: `${String(to * 24)}px 0` }, { translate: '0 0' }], {
-    duration: 200,
+    duration: CONSOLE_MOTION30.page,
     easing: CONSOLE_OUT30,
   });
 }
