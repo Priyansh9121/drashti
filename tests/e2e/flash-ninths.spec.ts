@@ -165,10 +165,8 @@ async function framesOf(
   pictures?: string,
 ): Promise<{ frames: LightGrid[]; ms: number; drawn: string }> {
   const layer = hall.locator('[data-layer="slide"]');
-  // The slide before is put up four seconds earlier, which `settled` then lets pass: the clock never goes back, and to
-  // the engine the change measured is not pressed in the middle of the one before (asPressed).
-  const go = async (slide: number, earlier = 0) => {
-    await holdClock(app, Date.now() - 60_000 - earlier);
+  const go = async (slide: number) => {
+    await holdClock(app, Date.now() - 60_000);
     expect(await goLive(win, id, slide)).toMatchObject({ ok: true });
     return (await engineState(win)).layers.slide?.shownAt ?? 0;
   };
@@ -178,8 +176,12 @@ async function framesOf(
     await expect(layer).toHaveAttribute('data-fade', '0.000');
     await holdClock(app, at + 4000);
     await expect(hall.locator('[data-layer="slide"][data-fading="true"]')).toHaveCount(0);
+    // The held clock is the hall's alone. By the engine's, which goes on, the slide before must be over too, or the
+    // change measured is one pressed in the middle of another (asPressed).
+    const comes = (await engineState(win)).layers.slide?.transition?.durationMs ?? 0;
+    await expect.poll(() => Date.now() > at + comes, { intervals: [50] }).toBe(true);
   };
-  await settled(await go(pair.from, 4000));
+  await settled(await go(pair.from));
   let shownAt = await go(pair.to);
   await expect(layer).toHaveAttribute('data-transition-ms', /^\d+$/);
   const ms = Number(await layer.getAttribute('data-transition-ms'));
@@ -215,7 +217,7 @@ async function framesOf(
   }
   if (pictures) {
     await holdClock(app, null);
-    await settled(await go(pair.from, 4000));
+    await settled(await go(pair.from));
     shownAt = await go(pair.to);
     await ready();
     for (let i = 1; i <= 9; i++) {
