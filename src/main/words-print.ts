@@ -18,7 +18,7 @@ import { fileProblem } from './plain-errors';
  * A singers' sheet (alpha.22, scout2's candidate 3; the owner's "Yes, build them", 24 Nov 2026): Print words… and Save
  * words as PDF… of a presentation in the library's right-click menu (Pro Mode). The page shows every slide that plays,
  * group by group (Verse, Chorus…), each slide's lines in the presentation's language tracks in its own order (as the
- * words editor reads them: library/tracks.ts), and a kirtan's kavi and raag under its name. It is printed from the
+ * slides have them: library/tracks.ts), and a kirtan's kavi and raag under its name. It is printed from the
  * Manual's hidden window (manual-print.ts): no script, nothing loaded, every word escaped. Words typed in an old
  * (legacy) font are in no track: the sheet says how many slides have them instead of printing letters that would not
  * read. Gujarati and Devanagari are drawn by the system's own fonts there.

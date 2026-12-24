@@ -11,7 +11,7 @@ import { nfc, sameText } from '../../shared/nfc';
  * Gujarati lines (or, on a slide without them, its Hindi ones). Lines
  * Drashti makes are remembered as made (kirtan_auto_lines). A line counts
  * as made by Drashti while the slide still says exactly that, whoever
- * edited what (Edit words, the slide editor): once changed it is the
+ * edited what (the slide editor, an import): once changed it is the
  * operator's own, and making the track again keeps it unless the operator
  * agrees to replace it. A line that already says what would be made is
  * left as it is, and counts as made.

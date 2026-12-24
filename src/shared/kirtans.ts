@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { Lang } from './model';
-import { idSchema, langSchema } from './model-schema';
+import { idSchema } from './model-schema';
 import { cleanNameSchema } from './rename-name';
 
 /** A kirtans' category's name as the operator adds it (X14). */
@@ -81,9 +81,9 @@ export function occasionsFrom(json: string | null | undefined): string[] {
   }
 }
 
-// ---- tracks in the words editor ----------------------------------------------------------
+// ---- words by language ----------------------------------------------------------
 
-/** A slide's words by language, for the words editor's "By language" view. */
+/** A slide's words by language, as the singers' sheet prints them. */
 export interface TrackSlide {
   slideId: string;
   /** Its number in the presentation (1 for the first slide, hidden ones not counted). */
@@ -99,35 +99,12 @@ export interface TrackSlide {
   made: Lang[];
 }
 
-export type TracksResult =
-  | {
-      ok: true;
-      name: string;
-      /** Null when the presentation is not a kirtan. */
-      kirtan: KirtanInfo | null;
-      /** Languages in the order its slides put them (then any it has none in). */
-      order: Lang[];
-      slides: TrackSlide[];
-    }
-  | { ok: false; message: string };
-
 /** New lines for one slide in one language (none: the slide has none in it). */
 export interface TrackEdit {
   slideId: string;
   lang: Lang;
   lines: string[];
 }
-
-export const trackEditsSchema = z
-  .array(
-    z.object({
-      slideId: idSchema,
-      lang: langSchema,
-      lines: z.array(z.string().max(2000)).max(50),
-    }),
-  )
-  .min(1)
-  .max(10_000);
 
 /** What to do with transliteration lines the operator changed, when making the track again. */
 export type ManualLines = 'ask' | 'keep' | 'replace';

@@ -39,10 +39,11 @@ function edited() {
     groups: [{ name: 'Verse', slides: [{ elements: textSlide('s1', 'Placeholder before').elements }] }],
   });
   const changed = vi.fn();
+  const revisions = new Revisions();
   registerWordsIpc({
     db,
     presentations,
-    revisions: new Revisions(),
+    revisions,
     fromOperator: () => true,
     lookFor: (_theme, size) => themeLook({ ...DEFAULT_THEME }, size.width, size.height),
     changed,
@@ -50,10 +51,17 @@ function edited() {
   });
   const call = (channel: string, ...args: unknown[]) => handlers.get(channel)?.({}, ...args);
   const before = presentations.content(id);
-  const saved = call(IPC.library.saveWords, id, 'Placeholder after') as { ok: boolean; revisionId: string };
-  expect(saved.ok).toBe(true);
-  changed.mockClear();
-  return { presentations, id, call, changed, before, revisionId: saved.revisionId };
+  if (!before) throw new Error('not in the library');
+  // Its words changed and the copy from before kept, as every save of a presentation does.
+  presentations.setContent({
+    ...before,
+    elements: before.elements.map((row) => ({
+      ...row,
+      props: row.props.replaceAll('Placeholder before', 'Placeholder after'),
+    })),
+  });
+  expect(presentations.content(id)).not.toEqual(before);
+  return { presentations, id, call, changed, before, revisionId: revisions.keep([before]) };
 }
 
 /** The answer, or 'threw' (today's refusal: the window is told nothing). */

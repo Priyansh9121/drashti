@@ -12,8 +12,8 @@ import { rowOf } from './slides';
 import { sameText } from '../../shared/nfc';
 
 /*
- * A kirtan's words by language, for the words editor's "By language" view,
- * and edits from it put back into the slides (src/shared/tracks.ts says
+ * A kirtan's words by language, for the singers' sheet, and lines put back
+ * into the slides, as Make transliteration does (src/shared/tracks.ts says
  * why the slides' runs are the only copy). Only the lines that changed are
  * rewritten; everything else on a slide keeps its stored row exactly.
  */

@@ -1,36 +1,24 @@
 import type { IpcMainInvokeEvent } from 'electron';
 import { IPC } from '../../shared/ipc';
-import {
-  kirtanCategorySchema,
-  type KirtanResult,
-  type MakeTranslitResult,
-  type TracksResult,
-} from '../../shared/kirtans';
-import {
-  cleanDetails,
-  DEFAULT_CATEGORIES,
-  kirtanDetailsSchema,
-  trackEditsSchema,
-} from '../../shared/kirtans';
+import { kirtanCategorySchema, type KirtanResult, type MakeTranslitResult } from '../../shared/kirtans';
+import { cleanDetails, DEFAULT_CATEGORIES, kirtanDetailsSchema } from '../../shared/kirtans';
 import { idSchema } from '../../shared/model-schema';
 import type { SlideLook } from '../../shared/slide-edit';
 import { TRANSLIT_STYLES, type TranslitStyle } from '../../shared/translit';
 import { z } from 'zod';
 import type { SettingsRepo } from '../db/settings';
-import { kirtanLangs } from '../db/content';
 import type { PresentationRepo } from '../db/presentations';
 import { handle } from '../ipc/handle';
 import type { Revisions } from './revisions';
-import { applyTrackEdits, detailsOf, trackSlidesOf, withDetails } from './tracks';
+import { applyTrackEdits, withDetails } from './tracks';
 import { tooManyWords } from './words';
 import { planTransliteration } from './make-translit';
 import { nfc, nfcDeep } from '../../shared/nfc';
 
 /*
- * The kirtan requests: anyone of Drashti's pages may read a kirtan's words
- * by language; only the operator window may change them or its details.
- * Each change is kept for Undo, and the screens show the live slide's new
- * words at once.
+ * The kirtan requests: only the operator window may change a kirtan's
+ * details or make its transliteration. Each change is kept for Undo, and
+ * the screens show the live slide's new words at once.
  */
 
 export interface KirtansIpcDeps {
@@ -68,41 +56,6 @@ export function registerKirtansIpc({
   mediaExists,
   settings,
 }: KirtansIpcDeps): void {
-  handle(IPC.kirtans.tracks, (_e, presentationId): TracksResult => {
-    const id = idSchema.safeParse(presentationId);
-    const rows = id.success ? presentations.content(id.data) : null;
-    const name = id.success ? presentations.get(id.data)?.name : undefined;
-    if (!rows || name === undefined) return gone;
-    const details = detailsOf(rows);
-    const { slides, order } = trackSlidesOf(rows);
-    return {
-      ok: true,
-      name,
-      kirtan: details ? { ...details, tracks: kirtanLangs(rows) } : null,
-      order,
-      slides,
-    };
-  });
-
-  handle(IPC.kirtans.saveTracks, (e, presentationId, edits): KirtanResult => {
-    if (!fromOperator(e)) return onlyOperator;
-    const id = idSchema.safeParse(presentationId);
-    const list = trackEditsSchema.safeParse(edits);
-    if (!id.success || !list.success) return { ok: false, message: 'Those words cannot be saved.' };
-    const before = presentations.content(id.data);
-    if (!before) return gone;
-    // In one form, NFC (Sessions 31–36, I18N-6): text enters the library here.
-    const typed = list.data.map((edit) => ({ ...edit, lines: edit.lines.map(nfc) }));
-    const { rows, changed: count } = applyTrackEdits(before, typed, lookFor(before.themeId, before));
-    if (count === 0) return { ok: true, revisionId: null, changed: 0 };
-    const tooMany = tooManyWords(before, rows);
-    if (tooMany) return tooMany;
-    presentations.setContent(rows);
-    const revisionId = revisions.keep([before]);
-    changed([id.data]);
-    return { ok: true, revisionId, changed: count };
-  });
-
   handle(IPC.kirtans.setDetails, (e, presentationId, details): KirtanResult => {
     if (!fromOperator(e)) return onlyOperator;
     const id = idSchema.safeParse(presentationId);

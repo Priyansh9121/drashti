@@ -97,17 +97,8 @@ import type {
   PresentationSummary,
   RemoveResult,
   RevisionResult,
-  SaveWordsResult,
-  WordsResult,
 } from './library';
-import type {
-  KirtanDetails,
-  KirtanResult,
-  MakeTranslitResult,
-  ManualLines,
-  TrackEdit,
-  TracksResult,
-} from './kirtans';
+import type { KirtanDetails, KirtanResult, MakeTranslitResult, ManualLines } from './kirtans';
 import type { TranslitStyle } from './translit';
 import type { ModeResult, OperatorMode } from './mode';
 import type { LinkDownloadOptions, LinkKind, LinkResult, LinkView, YouTubeChoice } from './links';
@@ -561,10 +552,6 @@ export interface DrashtiBridge {
     listMedia(): Promise<MediaSummary[]>;
     /** Presentations by title and slide text, best first. */
     search(query: string): Promise<SearchResult>;
-    /** A presentation's words as plain text, for the words editor. */
-    words(presentationId: string): Promise<WordsResult>;
-    /** Put edited words back; slides that are still there keep their look and cues. */
-    saveWords(presentationId: string, text: string): Promise<SaveWordsResult>;
     /** A new presentation from pasted words, in the default look. */
     newFromWords(name: string, text: string): Promise<NewFromWordsResult>;
     /** Book OCR (alpha.21): choose pictures or a PDF to read the words of (the system's dialog). */
@@ -682,13 +669,9 @@ export interface DrashtiBridge {
     renamePresentation(id: string, name: string): Promise<RemoveResult>;
     revealPresentation(id: string): Promise<RevealResult>;
   };
-  /** Kirtans: words by language and details; changing them is for the operator window only. */
+  /** Kirtans: their details and how their transliteration is made; changing them is for the operator window only. */
   kirtans: {
     exportBundle(request: KirtanBundleExportRequest): Promise<KirtanBundleExportResult>;
-    /** Every slide's words by language. */
-    tracks(presentationId: string): Promise<TracksResult>;
-    /** Put changed lines back, slide by slide and language by language (one change for Undo). */
-    saveTracks(presentationId: string, edits: TrackEdit[]): Promise<KirtanResult>;
     /** Make it a kirtan with these details, or (null) not a kirtan; its words stay as they are. */
     setDetails(presentationId: string, details: KirtanDetails | null): Promise<KirtanResult>;
     /**

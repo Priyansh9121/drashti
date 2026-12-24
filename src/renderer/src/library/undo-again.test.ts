@@ -124,7 +124,6 @@ describe('the steps that Undo a kept change (pairsafe27 PS7)', () => {
     expect(marked.map((f) => f.split(/[/\\]/u).at(-1)).sort()).toEqual([
       'NewTimerSlide.tsx',
       'open-editor.ts',
-      'words-store.ts',
     ]);
   });
 });

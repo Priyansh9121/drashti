@@ -45,8 +45,7 @@ export const ACCESS_LIST_EDITS: readonly InvokeChannel[] = [
 ];
 
 export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
-  // Writing and saving slides from words are Pro Mode's.
-  IPC.library.saveWords,
+  // Making slides from words is Pro Mode's.
   IPC.library.newFromWords,
   // New › QR code… (Session 55, Part 8): Pro Mode's; so are its window's logo and Download… (Q60-28).
   IPC.library.newQrSlide,
@@ -87,7 +86,6 @@ export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
   IPC.library.removePresentations,
   IPC.library.restorePresentations,
   IPC.kirtans.exportBundle,
-  IPC.kirtans.saveTracks,
   IPC.kirtans.setDetails,
   IPC.kirtans.makeTransliteration,
   IPC.kirtans.setTranslitStyle,

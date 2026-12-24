@@ -11,7 +11,7 @@ import { themeLook } from './themes';
 
 /*
  * The slide editor's guard (Sessions 31–36, TST-11's races): the editor saves only over the presentation it
- * opened. Whichever comes first, the editor's save or another change (an import, Edit words, a theme), the
+ * opened. Whichever comes first, the editor's save or another change (an import, a theme), the
  * later one never quietly undoes the earlier: a save over a presentation changed since the editor opened it
  * is refused (changedElsewhere), even when the other change landed in the same millisecond as the opening.
  * Placeholder words only.
@@ -61,7 +61,7 @@ function setup() {
   };
   const save = (r: EditSlidesResult & { ok: true }, text: string) =>
     call('library:save-slides', id, words(r, text), r.stamp) as SaveSlidesResult;
-  /** Another change to the presentation (an import, Edit words, a theme): its content written again. */
+  /** Another change to the presentation (an import, a theme): its content written again. */
   const elsewhere = () => {
     const rows = presentations.content(id);
     if (!rows) throw new Error('gone');

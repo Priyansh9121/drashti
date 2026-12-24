@@ -4,9 +4,10 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { importAndGetIds, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { wordsByLanguage } from './words-by-language';
 
 /*
- * Text in one form, NFC (Sessions 31–36, I18N-6), where it enters: an import, an Edit words save and a slide
+ * Text in one form, NFC (Sessions 31–36, I18N-6), where it enters: an import, New…'s words and a slide
  * editor save each store क़ the same whether it came as U+0958 or as U+0915 U+093C. Through the bridge, as
  * the window does. Placeholder words only.
  */
@@ -15,15 +16,11 @@ const QA = '\u0958';
 const KA_NUKTA = '\u0915\u093c';
 const LINE = (qa: string) => `नमूना ${qa}`;
 
-/** A presentation's words as Edit words reads them. */
-const wordsOf = (win: Page, id: string) =>
-  win.evaluate(async (pid) => {
-    const r = await (globalThis as PageGlobals).drashti.library.words(pid);
-    if (!r.ok) throw new Error(r.message);
-    return r.text;
-  }, id);
+/** A presentation's words, line by line. */
+const wordsOf = async (win: Page, id: string) =>
+  (await wordsByLanguage(win, id)).flatMap((s) => Object.values(s.lines).flat());
 
-test('क़ is stored one way, whether it came as U+0958 or U+0915 U+093C: an import, Edit words and the slide editor', async () => {
+test('क़ is stored one way, whether it came as U+0958 or U+0915 U+093C: an import, New…’s words and the slide editor', async () => {
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
@@ -36,14 +33,16 @@ test('क़ is stored one way, whether it came as U+0958 or U+0915 U+093C: an i
   // An import.
   expect(await wordsOf(win, first)).toContain(LINE(KA_NUKTA));
   expect(await wordsOf(win, second)).toContain(LINE(KA_NUKTA));
-  // An Edit words save.
-  const saved = await win.evaluate(
-    ({ id, text }) => (globalThis as PageGlobals).drashti.library.saveWords(id, text),
-    { id: second, text: `[Verse]\n${LINE(QA)} ${QA}\n` },
+  // A new presentation from words.
+  const third = await win.evaluate(
+    async (text) => {
+      const made = await (globalThis as PageGlobals).drashti.library.newFromWords('Placeholder three', text);
+      if (!made.ok) throw new Error(made.message);
+      return made.id;
+    },
+    `[Verse]\n${LINE(QA)} ${QA}\n`,
   );
-  expect(saved.ok).toBe(true);
-  expect(await wordsOf(win, second)).toContain(`${LINE(KA_NUKTA)} ${KA_NUKTA}`);
-  expect(await wordsOf(win, second)).not.toContain(QA);
+  expect(await wordsOf(win, third)).toEqual([`${LINE(KA_NUKTA)} ${KA_NUKTA}`]);
   // A slide editor save.
   await win.evaluate(
     async ({ id, qa }) => {

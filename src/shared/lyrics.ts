@@ -1,6 +1,6 @@
 /*
  * Lyrics as plain text, the one format for importing .txt files and for
- * editing a presentation's words:
+ * making a presentation from pasted words (New…):
  *
  *   [Verse 1]            a line in square brackets starts a group
  *   first line
@@ -44,7 +44,7 @@ export interface ParsedLyrics {
 }
 
 /** A group's name as a key: case does not matter ("verse 1" is "Verse 1"). */
-export const groupKey = (name: string): string => name.trim().toLocaleLowerCase('en');
+const groupKey = (name: string): string => name.trim().toLocaleLowerCase('en');
 
 /** Up to the last sentence's end, where one is in the last tenth of a text box. */
 const SENTENCES = /^.{18000,}[.!?।॥][”’"')]* /su;
@@ -156,16 +156,4 @@ export function parseLyrics(text: string, maxSlides = SLIDES_MOST, fit = false):
     }
   }
   return { groups, order, repeats, emptyGroups, droppedSlides, goOn };
-}
-
-/** Groups and their slides as plain text, in the format parseLyrics reads. */
-export function lyricsText(groups: readonly LyricsGroup[]): string {
-  const blocks: string[] = [];
-  groups.forEach((g, i) => {
-    const slides = g.slides.map((lines) => lines.join('\n')).join('\n\n');
-    // Only a nameless group at the very start can go without a header.
-    const header = g.name === '' && i === 0 ? '' : `[${g.name === '' ? ' ' : g.name}]\n`;
-    blocks.push(`${header}${slides}`);
-  });
-  return `${blocks.join('\n\n')}\n`;
 }

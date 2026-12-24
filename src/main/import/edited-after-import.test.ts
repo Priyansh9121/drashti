@@ -342,9 +342,6 @@ it('words too many for their slide are not saved, wherever they are typed: the s
   const [id = ''] = made.ids;
   const before = made.shown(id);
   const refusal = { ok: false, message: expect.stringMatching(/^Slide 2 .*20,000 letters/u) as string };
-  // Edit words.
-  const words = `[Verse]\nનમૂનાની લીટી\n\n${talk(HINDI, 25_000)}\n`;
-  expect(await handlers.get('library:save-words')?.({}, id, words)).toMatchObject(refusal);
   // Edit slides: as typed it is under the limit, as it is kept over it.
   const { doc, stamp } = await made.open(id);
   const box = slidesOf(doc)[1]?.elements[0];

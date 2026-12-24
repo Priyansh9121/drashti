@@ -115,7 +115,7 @@ function themedText(p: TextProps, theme: ThemeFields, scale: number): TextProps 
  */
 const newTextLineHeight = (theme: ThemeFields) => Math.max(theme.box.lineHeight, NEW_TEXT_LINE_HEIGHT);
 
-/** A new presentation's rows styled by a theme (the words editor's): as applyTheme, its new text at least 1.35. */
+/** A new presentation's rows styled by a theme (New…'s): as applyTheme, its new text at least 1.35. */
 export function styleNewText(rows: ContentRows, theme: Theme, newId: () => string = randomUUID): ContentRows {
   return applyTheme(rows, { ...theme, box: { ...theme.box, lineHeight: newTextLineHeight(theme) } }, newId);
 }
@@ -194,7 +194,7 @@ export function applyTheme(rows: ContentRows, theme: Theme, newId: () => string 
   return { ...rows, themeId: theme.id, elements: out, slides, cues };
 }
 
-/** How a new slide looks under the theme (for the words editor and new presentations). */
+/** How a new slide looks under the theme (for new presentations). */
 export function themeLook(theme: ThemeFields, width: number, height: number): NewSlideLook {
   const scale = height / 1080;
   const en = theme.langs.en;

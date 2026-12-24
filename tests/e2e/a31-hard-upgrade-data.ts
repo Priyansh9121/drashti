@@ -451,7 +451,6 @@ export async function readEverything(win: Page): Promise<Record<string, unknown>
         const r = await d.library.slidesForEdit(p.id);
         return r.ok ? { doc: r.doc, unreadable: r.unreadable } : r;
       });
-      await read(`tracks ${p.name}`, () => d.kirtans.tracks(p.id));
     }
     await read('playlists', () => d.playlists.tree());
     const all = (

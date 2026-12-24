@@ -220,15 +220,15 @@ A time can also be typed straight in: `730p` is 7:30 in the evening, and `1930` 
 | A list’s line further in, or back out | **Tab**, **Shift+Tab**                   | **Tab**, **⇧Tab**       | **Tab**, **⇧Tab**       |
 | Bold, italic, underline               | **Ctrl+B**, **Ctrl+I**, **Ctrl+U**       | **⌘B**, **⌘I**, **⌘U**  | **⌘B**, **⌘I**, **⌘U**  |
 
-### The words editor: New… and Words of …
+### The words window: New…
 
 | What it does             | Every computer |
 | ------------------------ | -------------- |
 | Close it (it asks first) | **Esc**        |
 
-| What it does   | Windows        | Mac with Apple silicon | Mac with Intel |
-| -------------- | -------------- | ---------------------- | -------------- |
-| Save the words | **Ctrl+Enter** | **⌘↩**                 | **⌘↩**         |
+| What it does    | Windows        | Mac with Apple silicon | Mac with Intel |
+| --------------- | -------------- | ---------------------- | -------------- |
+| Make the slides | **Ctrl+Enter** | **⌘↩**                 | **⌘↩**         |
 
 ### Start, end and markers, and Trim
 

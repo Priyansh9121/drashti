@@ -246,11 +246,9 @@ The slide editor (`src/renderer/src/editor/`) has a window of its own (Session 5
 
 ## 12. Kirtans and their languages
 
-- **Missing is a state, not a blank.** In Edit words, By language, a slide with nothing in a language shows that field with a dashed `warning` border, a `warning` tint and a **Missing** badge by the language's name (the field's own label says "(missing)" for screen readers). An empty field is never shown as if it were a line with no words.
 - **A kirtan's languages are named, never flagged by colour alone.** Track names are the words Gujarati, Hindi, English and Transliteration (`LANG_NAMES`); short tags (GU, HI, EN, TR) appear only as badges on library rows.
 - **Choosing a screen's languages** (`screens/LanguagePicker.tsx`): two radio buttons, "All, in each slide's order" and "Only these, in this order"; then one row per language with a tick box and, when ticked, Up and Down arrows (icon buttons with those words as labels). The last language ticked cannot be unticked. The same picker goes in Screens and the setup wizard.
 - **Previews say whose languages they show.** The live and next previews draw a kirtan's slide in the first audience group's languages, and under the live picture a line says so ("As “Hall” shows it: Gujarati, Transliteration"); thumbnails always show every language.
-- Both the Kirtan dialog and Edit words, By language, fit at 1280 × 720, with each field at least 180 px wide when all four languages are side by side (`tests/e2e/kirtans.spec.ts`).
 
 ## 13. Templates and the setup wizard
 
@@ -355,7 +353,7 @@ The stream's sound runs in a hidden renderer of its own (`stream-sound.html`), i
 ## 22. Books
 
 - **A tab of the library, not a mode.** The Books tab sits beside Presentations and Media in the library's sheet (in the left column until Session 44): the reference box first (with **Show**), then search, then the books to browse, and **Books…** at the foot. A reference that names nothing says why in a `warning-fg` line under the box (`role="status"`), never a dialog; the box keeps what was typed, to fix.
-- **A passage is shown like a presentation.** It fills the slide grid with a group per item, named by its reference ("Placeholder Granth 14"), and a line in the header says it is a passage from a book. Edit words, Kirtan and Edit slides are not offered: its slides are made from the text. Rows in the Books tab, search results and browsed items alike, can be dragged onto a playlist.
+- **A passage is shown like a presentation.** It fills the slide grid with a group per item, named by its reference ("Placeholder Granth 14"), and a line in the header says it is a passage from a book. Edit slides is not offered: its slides are made from the text. Rows in the Books tab, search results and browsed items alike, can be dragged onto a playlist.
 - **Books… is setup** (Pro Mode): a table of the loaded books with their abbreviation ("Type “PG” and a number", or "Type “PV”, a section and a number"), items, languages as badges, a theme select, and **Remove** (`ghost`, asking first in an `alertdialog`). The subtitle says that only authorised books are loaded.
 - **Sanskrit's two scripts are named in full** everywhere a language is chosen: "Sanskrit (Devanagari)" and "Sanskrit (Gujarati script)"; badges are `SA` and `SA·GU`.
 

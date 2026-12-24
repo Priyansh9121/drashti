@@ -126,17 +126,8 @@ import type {
   PresentationListing,
   RemoveResult,
   RevisionResult,
-  SaveWordsResult,
-  WordsResult,
 } from './library';
-import type {
-  KirtanDetails,
-  KirtanResult,
-  MakeTranslitResult,
-  ManualLines,
-  TrackEdit,
-  TracksResult,
-} from './kirtans';
+import type { KirtanDetails, KirtanResult, MakeTranslitResult, ManualLines } from './kirtans';
 import type { TranslitStyle } from './translit';
 import type { ModeResult, OperatorMode } from './mode';
 import type { Lang, RenderSlide, Transition } from './model';
@@ -583,9 +574,7 @@ export const IPC = {
     listPresentations: 'library:list-presentations',
     listMedia: 'library:list-media',
     search: 'library:search',
-    words: 'library:words',
     /** The rest change presentations (operator window only). */
-    saveWords: 'library:save-words',
     newFromWords: 'library:new-from-words',
     /** New › QR code… (Session 55, Part 8, G): a link or words as one slide, the code large and the words under it. */
     newQrSlide: 'library:new-qr-slide',
@@ -665,8 +654,6 @@ export const IPC = {
   /** Kirtans: their words by language and their details; changing them is for the operator window only. */
   kirtans: {
     exportBundle: 'kirtans:export-bundle',
-    tracks: 'kirtans:tracks',
-    saveTracks: 'kirtans:save-tracks',
     /** Make a presentation a kirtan with these details, or (null) not a kirtan; its words stay. */
     setDetails: 'kirtans:set-details',
     /** Fill a kirtan's transliteration track from its Gujarati (or Hindi) lines. */
@@ -1778,8 +1765,6 @@ export interface InvokeContract {
   [IPC.library.listPresentations]: { args: []; result: PresentationListing[] };
   [IPC.library.listMedia]: { args: []; result: MediaSummary[] };
   [IPC.library.search]: { args: [query: string]; result: SearchResult };
-  [IPC.library.words]: { args: [presentationId: string]; result: WordsResult };
-  [IPC.library.saveWords]: { args: [presentationId: string, text: string]; result: SaveWordsResult };
   [IPC.library.newFromWords]: { args: [name: string, text: string]; result: NewFromWordsResult };
   [IPC.library.newQrSlide]: { args: [text: string, options?: QrSlideOptions]; result: NewFromWordsResult };
   [IPC.library.qrChoices]: { args: []; result: QrChoices };
@@ -1944,8 +1929,6 @@ export interface InvokeContract {
     args: [request: KirtanBundleExportRequest];
     result: KirtanBundleExportResult;
   };
-  [IPC.kirtans.tracks]: { args: [presentationId: string]; result: TracksResult };
-  [IPC.kirtans.saveTracks]: { args: [presentationId: string, edits: TrackEdit[]]; result: KirtanResult };
   [IPC.kirtans.setDetails]: {
     args: [presentationId: string, details: KirtanDetails | null];
     result: KirtanResult;

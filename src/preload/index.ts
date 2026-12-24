@@ -327,8 +327,6 @@ const bridge: DrashtiBridge = {
     listPresentations: async () => summariesOf(await invoke(IPC.library.listPresentations)),
     listMedia: () => invoke(IPC.library.listMedia),
     search: (query) => invoke(IPC.library.search, query),
-    words: (presentationId) => invoke(IPC.library.words, presentationId),
-    saveWords: (presentationId, text) => invoke(IPC.library.saveWords, presentationId, text),
     newFromWords: (name, text) => invoke(IPC.library.newFromWords, name, text),
 
     newQrSlide: (text, options) => invoke(IPC.library.newQrSlide, text, options),
@@ -393,8 +391,6 @@ const bridge: DrashtiBridge = {
   },
   kirtans: {
     exportBundle: (request) => invoke(IPC.kirtans.exportBundle, request),
-    tracks: (presentationId) => invoke(IPC.kirtans.tracks, presentationId),
-    saveTracks: (presentationId, edits) => invoke(IPC.kirtans.saveTracks, presentationId, edits),
     setDetails: (presentationId, details) => invoke(IPC.kirtans.setDetails, presentationId, details),
     makeTransliteration: (presentationId, style, manual) =>
       invoke(IPC.kirtans.makeTransliteration, presentationId, style, manual),
