@@ -44,7 +44,9 @@ const LAST: readonly World[] = [
 ];
 const worldOf = (leg: number, legs: number): World => {
   const way = WAYS[Math.min(legs, WAYS.length) - 1] ?? ON;
-  return way[leg] ?? ON[(leg - way.length) % ON.length] ?? 'land';
+  const world = way[leg] ?? ON[(leg - way.length) % ON.length] ?? 'land';
+  // The last ten seconds begin with another.
+  return leg === legs - 1 && world === LAST[0] ? 'drop' : world;
 };
 
 const ease = (p: number): number => smooth(unit(p));

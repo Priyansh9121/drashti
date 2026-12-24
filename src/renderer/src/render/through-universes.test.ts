@@ -52,7 +52,7 @@ describe('Through the universes', () => {
     const throws = (ms: number) =>
       new Set(frames(ms).flatMap(({ view }) => (view?.to ? [view.to.world] : []))).size;
     expect([600, 1200, USUAL, 3000].map(throws)).toEqual([1, 1, 3, 3]);
-    expect(throws(2300)).toBe(2);
+    expect(throws(2500)).toBe(2);
   });
 
   it('takes the old slide away before the first throw is over, and brings the new one only after the last', () => {

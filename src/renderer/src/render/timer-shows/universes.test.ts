@@ -99,7 +99,7 @@ describe('the time in its glass', () => {
   });
 
   it('is whole and white in every frame: as a digit changes, as the glass draws together, in the last ten seconds', () => {
-    for (const from of [242_300, 180_100, 11_100, 5_050, 1_050])
+    for (const from of [242_300, 180_100, 11_100, 5_050, 1_085])
       for (let i = 0; i < 66; i++) {
         const f = at(from - (i * 1000) / 60);
         const { digits, glass } = seen(f);

@@ -8,7 +8,11 @@ import { forever, journey, mostly, STILL, throwAt } from './universes-journey';
  */
 
 const HD = 16 / 9;
-const TOTALS = [3_000, 10_000, 15_000, 60_000, 90_000, 300_000, 600_000, 3_900_000, 86_400_000];
+/** Every whole number of minutes up to twenty, for each ends in a world of its own, and the shortest and the longest. */
+const TOTALS = [
+  ...[3_000, 10_000, 15_000, 90_000, 3_900_000, 86_400_000],
+  ...Array.from({ length: 20 }, (_, i) => (i + 1) * 60_000),
+];
 /** The view on every frame of a hall's screen from `left` ms before the end, for `ms`. */
 const frames = (left: number, ms: number, total: number): View[] =>
   Array.from({ length: Math.floor((ms * 60) / 1000) }, (_, i) => journey(left - (i * 1000) / 60, total, HD));
@@ -44,7 +48,7 @@ describe('the journey through universes', () => {
       let open = 0;
       for (let left = total; left > -1000; left -= 20) {
         const now = journey(left, total, HD).through?.open ?? 0;
-        if (now > 0 && open === 0) all.push(Math.round(left / 1000));
+        if (now > 0 && open === 0) all.push(Math.round(Math.max(0, left) / 1000));
         open = now;
       }
       return all;

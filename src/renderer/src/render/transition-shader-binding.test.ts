@@ -621,9 +621,9 @@ describe('a slide whose Timer ticks while a change runs', () => {
 });
 
 describe.each([
-  ['whirlwind', [0, 0.1, 0.2]],
-  ['universes', [0, 0.06, 0.12]],
-] as const)('%s, its pictures not ready at once', (kind, whole) => {
+  ['whirlwind', [0, 0.1, 0.2], 0.6],
+  ['universes', [0, 0.06, 0.12], 0.56],
+] as const)('%s, its pictures not ready at once', (kind, whole, middle) => {
   it('leaves the old slide whole meanwhile, then fades: the next never ghosts in and goes back', () => {
     const x = fixture({ kind, shader: kind });
     const [next, wordsIn] = x.incoming,
@@ -645,7 +645,7 @@ describe.each([
       return [next, wordsIn, old, wordsOut].map((part) => Number(part?.style.opacity));
     };
     for (const progress of whole) expect(at(progress)).toEqual([0, 0, 1, 1]);
-    const [half = 0] = at(0.6);
+    const [half = 0] = at(middle);
     expect(half).toBeCloseTo(0.5, 1);
     expect(at(1)).toEqual([1, 1, 0, 0]);
     binding?.dispose();

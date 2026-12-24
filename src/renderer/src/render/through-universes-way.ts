@@ -60,6 +60,8 @@ export function throughUniverses(progress: number, ms: number, aspect: number): 
   const starts = UNIVERSES_WAIT * ms;
   const lands = ms - Math.min(READ_MS, READ_SHARE * ms);
   const way = lands - starts;
+  /** The slide stands by itself again: the worlds have gone from behind it. */
+  const bare = lands + Math.min(150, 0.4 * (ms - lands));
   if (t <= starts) return alone('old', 1);
   // The old slide's way out and the new one's way in, and between them as many throws as there is time for.
   const away = Math.min(570, way * 0.4);
@@ -74,7 +76,7 @@ export function throughUniverses(progress: number, ms: number, aspect: number): 
   const w = (Math.PI / 2) * (past > 0 ? 1 + (1.8 * past) / (lands - last) : s ** 1.8);
   const spring = -POINT * Math.exp(-HOLDS * w) * Math.cos(w);
   const size = Math.exp(spring * (1 - rise(t, lands, ms - 90)));
-  if (t >= lands + 150) return alone('new', size);
+  if (t >= bare) return alone('new', size);
 
   const gone = unit((t - starts) / (away * 1.02));
   const sheet: Sheet = {
@@ -112,7 +114,7 @@ export function throughUniverses(progress: number, ms: number, aspect: number): 
       // Not before we are thrown: the old slide keeps its own light and colours on its way.
       calm: held(aspect) * rise(t, gives(0) - 0.38 * every, gives(0)),
     },
-    seen: rise(t, starts, starts + 60) * (1 - rise(t, lands - 20, lands + 150)),
+    seen: rise(t, starts, starts + 60) * (1 - rise(t, lands - 20, bare)),
     slide: first ? 'old' : 'new',
     sharp: first ? 1 - rise(t, starts + 50, starts + 120) : rise(s, 0.02, 0.12),
     size: first ? 1 / (1 + sheet.away) : size,
