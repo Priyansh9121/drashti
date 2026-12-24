@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { APPROVED_COLOURS_30 } from '../shared/appearance/approved-look30';
 import { GLASS_COUNT } from '../shared/appearance/colour-count.fixture';
+import { contrastRatio } from '../shared/contrast';
 
 /* The silk behind the colours of glass (styles/glass-material.css, 25 Dec 2026): one small still picture each. */
 const FOLDER = join(__dirname, '..', 'renderer', 'src', 'assets', 'silk');
@@ -35,6 +36,14 @@ describe('the silk of the colours of glass', () => {
   it('is one sheet to a colour, its own', () => {
     const sheets = GLASS.map(({ t }) => ('rib' in t ? t.rib : ''));
     expect(new Set(sheets).size).toBe(GLASS.length);
+  });
+
+  it('has a quiet shade of its own, for the plate under words that stand on it, and every word reads 7:1 there', () => {
+    for (const { id, t } of GLASS) {
+      const plate = 'ribq' in t ? t.ribq : '';
+      expect(plate, id).toMatch(/^#[0-9a-f]{6}$/u);
+      for (const ink of [t.tx, t.mu]) expect(contrastRatio(ink, plate), id).toBeGreaterThanOrEqual(7);
+    }
   });
 
   it('holds those files and no others, each under 40 KB and none larger than a window needs', () => {
