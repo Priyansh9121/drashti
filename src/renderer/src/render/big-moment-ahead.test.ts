@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { UpNext } from '../../../shared/engine/state';
 
 /*
  * The worlds of Through the universes are made while Next shows a slide that comes with them (alpha.31): never while
@@ -19,7 +20,7 @@ vi.mock('./once-drawn-idle', () => ({
     };
   },
 }));
-const { worldsAhead } = await import('./big-moment-ahead');
+const { comesThroughUniverses, worldsAhead } = await import('./big-moment-ahead');
 
 let changes = false;
 beforeEach(() => {
@@ -75,4 +76,20 @@ it('makes none when Next has moved on before they were begun, and gives back non
   await vi.advanceTimersByTimeAsync(60_000);
   expect(code.holdUniverses).not.toHaveBeenCalled();
   expect(code.letGoUniverses).not.toHaveBeenCalled();
+});
+
+it('knows it from the engine, and of a deck’s slide or its step from the deck itself', () => {
+  const own = (kind: string) => ({ transition: { kind, durationMs: 2800 }, mode: 'instead' });
+  const next = (slide: object, more: object = {}) =>
+    ({ kind: 'slide', presentationId: 'p', slideIndex: 1, slide, ...more }) as unknown as UpNext;
+  expect(comesThroughUniverses(null)).toBe(false);
+  expect(comesThroughUniverses(next({}))).toBe(false);
+  expect(comesThroughUniverses(next({}, { universes: true }))).toBe(true);
+  const deck = { drashti: own('universes'), stepTransitions: { 2: own('universes'), 3: own('whirlwind') } };
+  expect([0, 1, 2, 3].map((step) => comesThroughUniverses(next({ deck }, { step })))).toEqual([
+    true,
+    false,
+    true,
+    false,
+  ]);
 });

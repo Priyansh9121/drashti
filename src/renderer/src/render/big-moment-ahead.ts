@@ -48,9 +48,17 @@ export function worldsAhead(): () => void {
   };
 }
 
+/** Whether what Next shows comes with it: as the engine says, or a deck's slide or its step by a change of its own. */
+export function comesThroughUniverses(next: UpNext | null): boolean {
+  if (next?.kind !== 'slide') return false;
+  const { deck } = next.slide;
+  const own = next.step ? deck?.stepTransitions?.[next.step] : deck?.drashti;
+  return next.universes === true || own?.transition.kind === 'universes';
+}
+
 export function useWorldsAhead(next: UpNext | null): void {
   const reduced = usePageReducedMotion();
   const chip = useEffectsChip();
-  const wanted = next?.kind === 'slide' && next.universes === true && chip && !reduced;
+  const wanted = comesThroughUniverses(next) && chip && !reduced;
   useEffect(() => (wanted ? worldsAhead() : undefined), [wanted]);
 }
