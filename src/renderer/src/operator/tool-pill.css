@@ -85,9 +85,10 @@
   left: 0;
   translate: -50% 0;
 }
-/* It steps off the ring of the first tool while the keyboard is there. */
-[data-arrangement-slot='rail']:has(.placed-tool-trigger:first-child:focus-visible) .all-tools-key {
-  translate: calc(var(--room-rail-free) + var(--room-rail-padding) - 100%) 0;
+/* It steps clear of the first tool while that is lit or the keyboard is there: it would lie over the ring. */
+[data-arrangement-slot='rail']:has(.placed-tool-trigger:first-child:is([data-chosen], :focus-visible))
+  .all-tools-key {
+  translate: calc(var(--room-rail-free) - 100% - 2px) 0;
 }
 /* What goes on in the tool pointed at (ToolWords.tsx) stands in its name's place, in the same room; where there is room for
    both, under its name. Where nothing does the name stands as it is. */

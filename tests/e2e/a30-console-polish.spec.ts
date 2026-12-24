@@ -381,20 +381,35 @@ for (const id of ['s58', 's76', 's75', 's37']) {
               nextBox.y - (box.y + box.height),
               'real spacing between complete tool targets',
             ).toBeGreaterThanOrEqual(expectedGap);
-            // alpha.31's keys (the owner, 23 Dec 2026): in the room between two tiles stands the side of the metal the
-            // upper one is set in, clear of the rail's own ground, and it ends before the next tile begins.
-            const depth = await tools.first().evaluate((el) => {
-              return parseFloat(getComputedStyle(el).getPropertyValue('--k3-down'));
+            // One pane of glass in place of ten boxes (the owner, 25 Dec 2026): no tool has a wall of its own, so nothing
+            // stands in the room between two, and the pane they lie on is clear of the window by its own line.
+            for (const tool of await tools.all())
+              expect(
+                await tool.evaluate((el) => {
+                  const s = getComputedStyle(el);
+                  return [s.backgroundImage, s.backgroundColor, s.boxShadow];
+                }),
+                'a tool that is not open lies on the pane without a box',
+              ).toEqual(['none', 'rgba(0, 0, 0, 0)', 'none']);
+            const centre = box.x + box.width / 2;
+            const between = Array.from({ length: Math.floor(nextBox.y - (box.y + box.height)) }, (_, at) =>
+              pixel(centre, box.y + box.height + at + 0.5),
+            );
+            for (const c of [0, 1, 2]) {
+              const one = between.map((colour) => colour[c] ?? 0);
+              expect(
+                Math.max(...one) - Math.min(...one),
+                'real pixels: nothing stands between the tiles',
+              ).toBeLessThanOrEqual(4);
+            }
+            const pane = await tools.first().evaluate((el) => {
+              const r = el.closest('[role=toolbar]')?.getBoundingClientRect();
+              return { x: r?.x ?? 0, y: (r?.y ?? 0) + (r?.height ?? 0) / 2 };
             });
-            expect(depth, 'the key’s own depth').toBe(width < 1200 ? 2 : 4);
+            const line = hex(pixel(pane.x + 0.5, pane.y));
             expect(
-              depth + 2,
-              'its wall, tray and lit lip stand in the room between the tiles',
-            ).toBeLessThanOrEqual(nextBox.y - (box.y + box.height));
-            const side = hex(pixel(box.x + box.width / 2, box.y + box.height + depth - 0.5));
-            expect(
-              contrastRatio(side, hex(ground)),
-              'real pixels: the metal side under a tile stands out from the rail’s ground',
+              contrastRatio(line, hex(ground)),
+              'real pixels: the pane’s line stands out from the rail’s ground',
             ).toBeGreaterThanOrEqual(1.5);
           }
           await win.screenshot({ path: testInfo.outputPath(`${id}-${mode}-${width}-polish.png`) });
