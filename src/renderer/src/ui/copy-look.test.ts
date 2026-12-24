@@ -19,8 +19,12 @@ describe('a leaving copy’s host carries what the window’s looks key on', () 
       'data-appearance',
       'data-arrangement',
       'data-base',
+      // Keys of the window's own tone, or of another (alpha.31, styles/glass-material.css).
+      'data-key-tone',
       'data-keys-hidden',
       'data-layout',
+      // Glass, or metal as before (alpha.31, styles/glass-material.css).
+      'data-material',
       'data-window-look',
     ]);
   });
