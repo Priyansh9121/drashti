@@ -367,7 +367,7 @@ test('a dialog grows out of its button and goes back into it, its dim comes once
     expect(await win.evaluate(overLive)).toBe('in the light');
 
     await forget(win);
-    await leaveSlideEditor(editor);
+    await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(editor).toHaveCount(0);
     const back = (await moves(win)).find((m) => m.frames[1]?.['transform'] === first);
     if (!back) throw new Error('it does not go back to where it came from');
