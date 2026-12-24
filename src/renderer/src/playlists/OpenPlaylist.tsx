@@ -352,6 +352,10 @@ export function ItemBody({
         </span>
         <span className="block text-xs text-muted [overflow-wrap:anywhere]" data-testid="item-what">
           {kindWord(item)}
+          {/* Its kind of kirtan, where its name does not say it already. */}
+          {item.kind === 'placeholder' && item.category && slotCategoryName(item.category) !== item.label
+            ? ` · ${slotCategoryName(item.category)}`
+            : ''}
           {size ? ` · ${size}` : ''}
           {/* Added from a phone (Session 54): the device's name. */}
           {(item.kind === 'media' || item.kind === 'presentation') && item.fromDevice !== undefined
@@ -395,7 +399,7 @@ export function ItemBody({
             className={cx('block truncate text-xs', item.hint === null ? 'text-muted' : 'text-warning-fg')}
           >
             {item.hint === null
-              ? `A slot${item.category ? ` · ${slotCategoryName(item.category)}` : ''} · choose what goes here`
+              ? 'Press to choose what goes here'
               : 'Not found at import · drag a presentation here'}
           </span>
         )}
