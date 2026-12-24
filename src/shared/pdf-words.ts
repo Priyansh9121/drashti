@@ -328,16 +328,16 @@ function asRead(letters: readonly Letter[]): Letter[] {
   return waits ? [...read, waits.sign] : read;
 }
 
+/** A sign that stands with the letters before it, or what is left of joined letters that are named already. */
+const stands = ({ text, said }: Letter) => SIGN.test(text) || (said && !text);
+
 /**
  * Whether a letter goes on in a line: as large, on its baseline, and no wider a gap than between words. A sign over or
  * under letters, and what is left of joined ones that are named already, may stand higher, lower or further back.
  */
-function goesOn(
-  line: PdfLine,
-  before: Letter,
-  { text, said, size, start, baseline, under }: Letter,
-): boolean {
-  const [away, back] = SIGN.test(text) || (said && !text) ? [1, 3] : [0.05, 0.2];
+function goesOn(line: PdfLine, before: Letter, letter: Letter): boolean {
+  const { size, start, baseline, under } = letter;
+  const [away, back] = stands(letter) ? [1, 3] : [0.05, 0.2];
   return (
     under === before.under &&
     Math.abs(size - line.size) <= line.size * 0.02 &&
@@ -378,7 +378,6 @@ export function pdfLinesOf(orders: PdfOrders): PdfLine[] {
       piece.text += words;
     }
     if (!line.shows.includes(show)) line.shows.push(show);
-    if (!blank) line.end = Math.max(line.end, end);
     if (!upright) line.sure = false;
     if (bare && text !== ' ') piece.bare = true;
     if (code !== undefined && INDIAN_LETTER.test(text)) {
@@ -386,7 +385,10 @@ export function pdfLinesOf(orders: PdfOrders): PdfLine[] {
       const place = places.get(key) ?? { codes: new Set(), lines: new Set() };
       places.set(key, { codes: place.codes.add(code), lines: place.lines.add(line) });
     }
-    before = { ...letter, end: Math.max(before.end, end) };
+    // A sign put under or over the letters before it takes no room of its own, whatever width its font gives it.
+    const back = stands(letter) && start < before.end - size * 0.05;
+    before = { ...letter, end: back ? before.end : Math.max(before.end, end) };
+    if (!blank || !text) line.end = Math.max(line.end, before.end);
   }
   // Two shapes said to be one letter: one of them is joined ones, of which the PDF names only the first.
   for (const { codes, lines: own } of places.values())
