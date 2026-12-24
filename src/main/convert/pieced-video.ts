@@ -70,7 +70,7 @@ export class PiecedVideo {
     this.written.push(chunk);
   };
   readonly proof = (file: string): ReturnType<typeof combineProof> =>
-    this.plan ? combineProof(this.plan, this.pieces, this.done.moments, this.written, file) : { off: [] };
+    this.plan ? combineProof(this.plan, this.pieces, this.done, this.written, file) : { off: [] };
   /** The copied ones where it went wrong are made anew; were none copied there, all of it, the slow way. */
   readonly again = (off: readonly number[]): boolean => {
     const wrong = this.pieces.flatMap(({ kind, from }) =>

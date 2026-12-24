@@ -6,9 +6,10 @@ import { shownMirrored } from './mp4-mirror';
 import { HEARD_HZ, samePicture, sameSound, SEEN_SIDE } from './same-as-source';
 
 /** Two seconds of the new video's sound beside its source's, `apartMs` of it later, `loud` as it is. */
-function pcm(apartMs: number, loud = 8000): Buffer {
+function pcm(apartMs: number, loud = 8000, hz = 150): Buffer {
   // Something like a voice: tones that change, never the same twice.
-  const voice = (t: number) => Math.sin(900 * t + 30 * Math.sin(5 * t)) * (0.6 + 0.4 * Math.sin(11 * t * t));
+  const voice = (t: number) =>
+    Math.sin(2 * Math.PI * hz * t + 30 * Math.sin(5 * t)) * (0.6 + 0.4 * Math.sin(11 * t * t));
   const out = Buffer.alloc(HEARD_HZ * 2 * 4);
   for (let n = 0; n < HEARD_HZ * 2; n++) {
     out.writeInt16LE(Math.round(loud * voice(n / HEARD_HZ)), n * 4);
@@ -20,6 +21,11 @@ it('a sound is its source’s own when it is at most 40 ms from it; silence on b
   for (const apart of [0, 5, -35, 38]) expect(sameSound(pcm(apart))).toBe(true);
   for (const apart of [60, -90, 440, 2600]) expect(sameSound(pcm(apart))).toBe(false);
   expect(sameSound(pcm(2600, 20))).toBe(true);
+  // Half a sample apart, at any pitch: a bell of 1 kHz and more too.
+  for (const hz of [200, 1000, 1500, 1800])
+    for (const apart of [0, 0.03, 0.125, 0.25, 10.1])
+      expect(sameSound(pcm(apart, 8000, hz)), `${String(hz)} Hz, ${String(apart)} ms`).toBe(true);
+  for (const hz of [200, 1000, 1500]) expect(sameSound(pcm(300, 8000, hz))).toBe(false);
   // One side silent, and nothing at all.
   const half = pcm(0);
   for (let n = 0; n < half.length; n += 4) half.writeInt16LE(0, n);

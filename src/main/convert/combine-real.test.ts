@@ -130,7 +130,7 @@ async function combine(
   });
   /** Where a file with these pictures and sound goes wrong (null: nowhere). */
   const wrong = async (as: string, listed = written) => {
-    const proof = combineProof(plan, pieces, job.done.moments, listed, as);
+    const proof = combineProof(plan, pieces, job.done, listed, as);
     if ('off' in proof) return proof.off;
     const done = { moments: new Map<string, Float64Array>(), damaged: new Set<number>(), slow: false };
     const { failed } = await makePieces(proof.seams, { ...job, done });

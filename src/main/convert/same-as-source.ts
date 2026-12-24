@@ -10,6 +10,8 @@ export const HEARD_HZ = 4000;
 const APART = 0.04 * HEARD_HZ;
 /** How alike they are at least (1: the same). Making a sound anew leaves 0.95 and more. */
 const ALIKE = 0.8;
+/** How many steps to each side tell how alike they are between two: a step is half a wave of the highest tone. */
+const REACH = 8;
 /** Quieter than this (of 32,768: about -50 dB) is nothing to compare. */
 const QUIET = 100;
 
@@ -20,7 +22,9 @@ export function sameSound(pcm: Buffer): boolean {
   const own = Float64Array.from({ length: count }, (_, n) => pcm.readInt16LE(n * 4 + 2));
   const loud = (sound: Float64Array) => Math.sqrt(sound.reduce((sum, x) => sum + x * x, 0) / (count || 1));
   if (loud(made) < QUIET && loud(own) < QUIET) return count > 0;
-  for (let by = -APART; by <= APART; by++) {
+  // How alike they are at each whole step apart, and a little past the last: enough to know it between two steps.
+  const alike = Array.from({ length: 2 * (APART + REACH) + 1 }, (_, step) => {
+    const by = step - APART - REACH;
     let [both, a, b] = [0, 0, 0];
     for (let n = Math.max(0, -by); n < Math.min(count, count - by); n++) {
       const [x, y] = [made[n] ?? 0, own[n + by] ?? 0];
@@ -28,7 +32,16 @@ export function sameSound(pcm: Buffer): boolean {
       a += x * x;
       b += y * y;
     }
-    if (both > ALIKE * Math.sqrt(a * b)) return true;
+    return both / (Math.sqrt(a * b) || 1);
+  });
+  for (let at = REACH; at < alike.length - REACH; at += 0.25) {
+    let between = 0;
+    for (let step = Math.ceil(at - REACH); step <= at + REACH; step++) {
+      const far = Math.PI * (step - at);
+      const weight = far === 0 ? 1 : (Math.sin(far) / far) * Math.cos(far / (2 * REACH)) ** 2;
+      between += weight * (alike[step] ?? 0);
+    }
+    if (between > ALIKE) return true;
   }
   return false;
 }

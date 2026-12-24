@@ -112,6 +112,8 @@ const expectParts = (file: string, path: string, parts: readonly ClipPart[]) => 
 };
 const part = { startMs: 3400, endMs: 29_640 };
 const work = () => join(fixture.dir, 'work');
+/** The commands that encoded pictures. */
+const encodes = () => asked.filter((args) => args.includes('-c:v'));
 
 describe('a part known to be good to copy', () => {
   // The first: which chip works is asked once in a run, at the first save that may use one.
@@ -130,11 +132,8 @@ describe('a part known to be good to copy', () => {
     } finally {
       fixture.activity.show = false;
     }
-    const pictures = asked.filter(
-      (args) => args.some((arg) => arg.includes('[0:V:0]')) && args.includes('-c:v'),
-    );
-    expect(pictures).toHaveLength(2);
-    for (const args of pictures) expect(args[args.lastIndexOf('-c:v') + 1]).toBe('libx264');
+    expect(encodes()).toHaveLength(2);
+    for (const args of encodes()) expect(args[args.lastIndexOf('-c:v') + 1]).toBe('libx264');
     expect(chips).toEqual([]);
   }, 60_000);
 
@@ -159,7 +158,7 @@ describe('a part known to be good to copy', () => {
     const made = await done;
     if (!made.ok || !made.copy) throw new Error('The part was not saved.');
     // The picture: 3.4 to 4 s and 166 to 167.64 s are encoded, all between them copied.
-    expect(asked.filter((args) => args.includes('libx264'))).toHaveLength(2);
+    expect(encodes()).toHaveLength(2);
     expect(asked.filter((args) => args.includes('-bsf:a'))).toHaveLength(2);
     expectParts(made.copy, path, [part]);
     const { said } = run(['-hide_banner', '-i', made.copy]);

@@ -7,7 +7,7 @@ import { libraryInput, ownPieces } from '../media/ffmpeg-input';
 import { pictureLine, turnOf } from '../media/ffmpeg-words';
 import { fileVideoArgs } from './file-encoder';
 import { shownMirrored } from './mp4-mirror';
-import type { Piece } from './pieces';
+import type { Piece, PiecesDone } from './pieces';
 import { hasAlpha, PLAYER, type MediaInfo } from './plan';
 import { HEARD_HZ, samePicture, sameSound, SEEN_SIDE } from './same-as-source';
 import { LISTED, LISTED_ENCODES, type Listed, type Packet, type Written } from './written';
@@ -77,8 +77,9 @@ export interface CombinePlan {
   /** The videos (by their place in the order) whose picture stops long before their file ends. */
   stops: number[];
 }
-/** The same moment of a video in its own file and in the new video (s). */
+/** The same moment of a video (by its place in the order) in its own file and in the new video (s). */
 interface Moment {
+  n: number;
   file: string;
   ownS: number;
   startS: number;
@@ -679,7 +680,7 @@ function heardAt({ inputs, at, long, own, into, overlap, fps }: Frame): Moment[]
     const lengthS = Math.min(HEARD_S.most, to - from);
     if (!info.audio || lengthS < HEARD_S.least) return [];
     return [...new Set([from, (from + to - lengthS) / 2, to - lengthS])].map((startS) => ({
-      ...{ file, startS, lengthS },
+      ...{ n, file, startS, lengthS },
       ownS: (own[n] ?? 0) + startS - begins,
     }));
   });
@@ -766,7 +767,7 @@ export function combinePlan(
     doneFrame = stretch.to === null ? end : Math.round(doneS * fps);
     pictures.push(copy(frame, n, stretch, pictures.length === 0 ? 0 : startS, doneS));
     const middle = (startS + Math.min(doneS, startS + stretch.shown)) / 2;
-    seen.push({ file: inputs[n]?.file ?? '', startS: middle, ownS: middle - start, lengthS: 4 / fps });
+    seen.push({ n, file: inputs[n]?.file ?? '', startS: middle, ownS: middle - start, lengthS: 4 / fps });
   }
   if (doneFrame < total) pictures.push(...makeAll(frame, doneFrame, total, doneS, total / fps));
   return {
@@ -836,7 +837,7 @@ const PROVED_S = 2;
 export function combineProof(
   { lengthMs, rate, heard: sounds, seen }: Pick<CombinePlan, 'lengthMs' | 'rate' | 'heard' | 'seen'>,
   pieces: readonly CombinePiece[],
-  moments: ReadonlyMap<string, Float64Array>,
+  { moments, damaged }: Pick<PiecesDone, 'moments' | 'damaged'>,
   { streams: [pictures, frames] }: Written,
   file: string,
 ): { off: readonly number[] } | { seams: Piece[] } {
@@ -896,7 +897,8 @@ export function combineProof(
   return {
     seams: [
       ...decoded,
-      ...sounds.map((moment) => beside(names, file, moment, HEARD)),
+      // Of a damaged one two readings differ: there is nothing to compare it with.
+      ...sounds.flatMap((moment) => (damaged.has(moment.n) ? [] : [beside(names, file, moment, HEARD)])),
       ...seen.map((moment) => beside(names, file, { ...moment, ownS: moment.ownS - 1.5 / fps }, SEEN)),
     ],
   };
@@ -948,8 +950,7 @@ function beside(
     name: hashed([names, source, startS, as], 'raw'),
     from: [],
     ...{ lengthS, work: lengthS, oneThread: true },
-    // Where the source itself is damaged, two readings of it differ: there is nothing to compare it with.
-    whole: (_written, said, made) => /\[(?:in|[av]ist)#1\b/u.test(said) || same(readFileSync(made)),
+    whole: (_written, _said, made) => same(readFileSync(made)),
     args: (dest) => [
       ...quiet,
       ...[file, source].flatMap((of, n) => {
