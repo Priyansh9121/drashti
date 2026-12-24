@@ -624,6 +624,7 @@ function NoticeCard({ notice, canShowMedia }: { notice: string; canShowMedia: bo
   const Mark = endedWell31(notice) ? CircleCheck : Info;
   // A new video in Media (alpha.22: a row's trimmed video): Show in Media, in Pro Mode, whose library has Media.
   const media = useNotice((s) => (s.media?.text === notice ? s.media.mediaId : null));
+  const undo = useNotice((s) => (s.undo?.text === notice ? s.undo.run : null));
   // Its words on the Layout's own whole text-xs line (Saral's 16 px, Ek's 18, Rekha's 17), never leading-snug: 1.375
   // times the font size gave Rekha 17.1875 px lines (P4, 13 Dec: operator-fit's notices at their most, a Dismiss cut a
   // sixteenth of a pixel by Windows' whole-pixel scrolling), and Saral 16.5 and Ek 17.875 (GA28b: a25-ui3-followups
@@ -664,6 +665,18 @@ function NoticeCard({ notice, canShowMedia }: { notice: string; canShowMedia: bo
         >
           Export…
         </Button>
+      )}
+      {undo && (
+        <button
+          type="button"
+          onClick={() => {
+            useNotice.setState({ text: null, undo: null });
+            undo();
+          }}
+          className="pointer-events-auto -my-1 inline-flex min-h-6 shrink-0 items-center rounded-sm px-1 text-xs text-fg underline hover:bg-panel-3"
+        >
+          Undo
+        </button>
       )}
       {/* Report a Problem with this notice's words and the feature they name (x49, Q60-38). */}
       <button
