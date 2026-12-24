@@ -34,7 +34,7 @@ export function worldsAhead(): () => void {
       ({ holdUniverses, letGoUniverses }) => {
         if (gone) return;
         letGo = letGoUniverses;
-        void holdUniverses();
+        void holdUniverses(innerWidth * devicePixelRatio, innerHeight * devicePixelRatio);
       },
       () => undefined,
     );

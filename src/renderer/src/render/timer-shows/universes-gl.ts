@@ -175,8 +175,9 @@ class Engine {
   private slide: WebGLTexture | null = null;
   lost = false;
 
-  constructor() {
-    this.canvas.width = this.canvas.height = 2;
+  constructor(wide: number, high: number) {
+    this.canvas.width = Math.max(2, Math.round(wide));
+    this.canvas.height = Math.max(2, Math.round(high));
     const gl = this.canvas.getContext('webgl2', {
       alpha: false,
       antialias: false,
@@ -554,8 +555,11 @@ let holders = 0;
 /** Which making of the engine is the last asked for: an older one that comes later is let go at once. */
 let asked = 0;
 
-/** Makes the worlds ready to be drawn; whether they can be. Every call is ended with `letGoUniverses`. */
-export function holdUniverses(): Promise<boolean> {
+/**
+ * Makes the worlds ready to be drawn; whether they can be. Every call is ended with `letGoUniverses`. `wide` and `high`
+ * are what a hall draws them at: a canvas that grows once it has its context holds the page up, at its first frame.
+ */
+export function holdUniverses(wide = 2, high = 2): Promise<boolean> {
   holders++;
   if (engine?.lost) engine = coming = null;
   coming ??= (async (mine) => {
@@ -563,7 +567,7 @@ export function holdUniverses(): Promise<boolean> {
     if (typeof WebGL2RenderingContext === 'undefined') return false;
     let made: Engine | null = null;
     try {
-      made = new Engine();
+      made = new Engine(wide, high);
       await made.ready();
       if (mine === asked) {
         engine = made;
