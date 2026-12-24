@@ -4,6 +4,7 @@ import { videoEditNeedsCopy, type VideoEditSnapshot } from '../../shared/video-e
 import type { VideoEditsRepo } from '../db/video-edits';
 import type { SourceWrite } from '../documents/source-write';
 import { log } from '../log';
+import { errorLine } from '../plain-errors';
 import type { ConvertService, CopyOptions, ReadWords } from './convert-service';
 import { editPlan, type EditPlan } from './edit-plan';
 import { keptParts } from './pieced-video';
@@ -75,7 +76,7 @@ export class EditService {
   }
   /** Whatever breaks on its way ends that edited copy, in plain words and in the log: the next one goes on. */
   private broke({ mediaId, revision }: Pending, error: unknown): void {
-    log.warn('An edited video could not be prepared', error);
+    log.warn(`An edited video could not be prepared: ${errorLine(error)}`);
     this.fail(
       mediaId,
       revision,

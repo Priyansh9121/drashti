@@ -8,9 +8,9 @@ import { resolveLowerThirdTier } from '../../src/shared/lower-third-tier-29';
 import {
   DEFAULT_LOWER_THIRD_LOOK,
   lowerThirdInputSchema,
-  shownLines,
   type LowerThirdInput,
 } from '../../src/shared/lower-thirds';
+import { shownLines } from '../../src/shared/lower-third-words';
 import type { Movement } from '../../src/shared/looks';
 import { ltMotion29, ltMotionIds29 } from '../../src/shared/lt-motion-29';
 import type { LtMotion29 } from '../../src/shared/lt-motion-29/contract';

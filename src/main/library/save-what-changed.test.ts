@@ -396,7 +396,7 @@ it('the pages still being read when it is saved are read on, and can be changed 
       ...page,
       ...slide,
       elements: page?.elements ?? [],
-      pagePicture: page?.pagePicture,
+      ground: page?.ground,
       pageSize: page?.pageSize,
     }));
     Object.assign(s.now, { doc: withPage, opened: withPage });
@@ -405,7 +405,7 @@ it('the pages still being read when it is saved are read on, and can be changed 
     const marks = (slide?: EditSlide) => slide?.elements.filter((e) => !e.ofPage).length;
     expect([marks(pages[0]), marks(pages[at])]).toEqual([1, 1]);
     expect(pages[at]?.notes).toBe('Early');
-    expect(pages.map((slide) => Boolean(slide.pagePicture))).toEqual([true, true, true, true, true]);
+    expect(pages.map((slide) => Boolean(slide.ground))).toEqual([true, true, true, true, true]);
   } finally {
     go();
     s.w.clean();

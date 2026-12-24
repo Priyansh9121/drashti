@@ -8,11 +8,11 @@ import {
   DIVIDER_COLUMNS,
   DIVIDER_SIDES,
   LAYOUT_SIDES,
-  oklabMix,
   PIP_LIT_TINT,
   SET_ZONES,
   type SetZone,
 } from '../shared/appearance/set-words';
+import { oklabMix } from '../shared/appearance/oklab';
 import { appearanceVars } from '../shared/appearance/vars';
 import { contrastRatio, over } from '../shared/contrast';
 

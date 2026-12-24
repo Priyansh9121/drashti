@@ -1,3 +1,4 @@
+import { WHIRLWIND_WAITS31 } from '../../../shared/big-moments30';
 import { MAX_EFFECT_POWER_PREFERENCE } from '../../../shared/capability-profile';
 import { leaveThenRelease } from './gpu-release';
 import type { OutputEffectBackend } from './output-effect-session';
@@ -18,11 +19,6 @@ export const WHIRLWIND_PIECES31 = 240;
 export const WHIRLWIND_SPARKS31 = 1200;
 /** Drawn at most this large (1080p) and shown at the screen's size; the slide itself is sharp again before it ends. */
 export const WHIRLWIND_PIXELS31 = 1920 * 1080;
-/**
- * The first part of the change, the old slide still whole: its pictures are taken and its pieces cut meanwhile, and its
- * crack is not missed. Always, and by the clock: a key and its fill, or two halls, never play it out of step.
- */
-export const WHIRLWIND_WAITS31 = 0.1;
 /** Floats of each piece's pose: offset + away, turn (a quaternion), next/heat/landed/blur, home centre. */
 export const WHIRLWIND_POSE31 = 16;
 /** Floats of each spark: where it was, how wide, where it is, how bright. */

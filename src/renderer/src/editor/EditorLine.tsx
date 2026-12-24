@@ -5,6 +5,7 @@ import { cx } from '../ui/cx';
 import { ZoomIn, ZoomOut } from '../ui/icons';
 import type { SlideElement } from '../../../shared/model';
 import { WORDS_AS_PRINTED, WORDS_STAY } from '../../../shared/pdf-word-font';
+import { writeAnew } from './AddTools';
 import { useEditor } from './editor-store';
 import { BESIDE_WHEN_NARROW } from './editor-fold';
 import { findSlide } from './ops';
@@ -60,6 +61,7 @@ export function EditorLine({
   const typing = useEditor((s) => s.editing !== null);
   const pdfTool = useEditor((s) => s.pdfTool);
   const word = useEditor((s) => slideWord(s.doc));
+  const printed = !pdfTool && chosen.length === 1 && chosen.find((one) => one.name === WORDS_AS_PRINTED);
   const zoom = useEditor((s) => s.zoom);
   const onScreens = useEngine((e) => e.state?.layers.slide?.slide.id.split('/')[0]);
   const live = useEditor((s) => {
@@ -96,6 +98,11 @@ export function EditorLine({
           {letGo && <span className="hidden @[32rem]/editor-line:inline-block">{letGo}</span>}
         </p>
       )}
+      {printed && (
+        <Button className="shrink-0" data-testid="write-anew" onClick={() => writeAnew(printed)}>
+          Write it anew
+        </Button>
+      )}
       {live && (
         <p className="ml-auto line-clamp-2 min-w-0 font-medium text-warning-fg" data-testid="editor-live">
           {live} is on the screens: saving changes it there.
@@ -118,7 +125,7 @@ export function EditorLine({
           variant="ghost"
           aria-pressed={zoom === 'fit'}
           aria-label={`Fit to the window (now ${zoomLabel(zoom, fit)})`}
-          title="Fit the slide to the window"
+          title={`Fit the ${word} to the window`}
           data-testid="zoom-fit"
           className="w-14 tabular-nums"
           onClick={() => {

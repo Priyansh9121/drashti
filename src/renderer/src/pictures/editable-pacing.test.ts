@@ -24,6 +24,7 @@ const clock = vi.hoisted(() => ({
 const core = vi.hoisted(() => ({
   steps: 10,
   stepMs: (_page: number): number => 0,
+  waits: (_page: number): Promise<void> | undefined => undefined,
   assetBytes: 0,
   budgets: [] as number[],
 }));
@@ -47,6 +48,7 @@ vi.mock('../../../shared/pdf-edit-page', () => ({
     control: { checkpoint?: () => Promise<void>; maxAssetBytes: number },
   ) => {
     core.budgets.push(control.maxAssetBytes);
+    await core.waits(page.index);
     for (let step = 0; step < core.steps; step++) {
       const ms = core.stepMs(page.index);
       clock.now += ms;
@@ -96,6 +98,7 @@ beforeEach(() => {
   core.budgets = [];
   skipped = null;
   core.stepMs = () => 0;
+  core.waits = () => undefined;
   sent = [];
   finished = null;
   vi.spyOn(performance, 'now').mockImplementation(() => clock.now);
@@ -212,6 +215,25 @@ describe('preparing a PDF for Edit slides in the hidden window (Session 57)', ()
     await drawEditablePdf(job(1), Assets);
     expect(pages()).toEqual([0]);
     expect(finished).toMatchObject({ total: 100, failed: [] });
+  });
+
+  it('leaves the pages as their saved pictures when PDF.js goes round for ever in a damaged one', async () => {
+    let tick = () => undefined as void;
+    vi.stubGlobal('setInterval', (act: () => void) => {
+      tick = act;
+      return 0;
+    });
+    const quiet = new Promise<void>(() => undefined);
+    core.waits = (page) => (page === 1 ? quiet : undefined);
+    const drawn = drawEditablePdf(job(4), Assets);
+    await vi.waitFor(() => expect(core.budgets).toHaveLength(2));
+    clock.now += 19_000;
+    tick();
+    clock.now += 2_000;
+    tick();
+    await drawn;
+    expect(pages()).toEqual([0]);
+    expect(finished).toMatchObject({ total: 100, failed: [1, 2, 3] });
   });
 
   it('still leaves a page past its fair share as its saved picture when only a few pages are asked', async () => {

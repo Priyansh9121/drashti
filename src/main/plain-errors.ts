@@ -4,6 +4,7 @@
  */
 
 import { formatBytes } from '../shared/format';
+import { placeOf } from './uncaught';
 
 /**
  * What Drashti was doing with the file: reading one it was given (an import, a backup to restore),
@@ -22,6 +23,10 @@ export const errorCode = (error: unknown): string | null =>
   typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
     ? error.code
     : null;
+
+/** An error for the log: its code where it has one, as the system's own words may name the file; else its words and place. */
+export const errorLine = (error: unknown): string =>
+  errorCode(error) ?? `${String(error)} (${placeOf(error)})`;
 
 /** The drive is full: the system says so, or a quota, or the library. */
 export const isFull = (error: unknown): boolean =>

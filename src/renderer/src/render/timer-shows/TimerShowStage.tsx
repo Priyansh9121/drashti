@@ -32,10 +32,22 @@ const digitsStand = (since: number): boolean =>
   !Number.isFinite(since) || (since % 1000 >= 450 && since % 1000 < 800);
 
 const NOTHING = { drawing: 0, making: 0 };
+/** Without a graphics chip it rests this long after a press in its window (LIVE's): what answers the press comes first. */
+const ANSWER_MS = 100;
 /** Once its pictures are here, its next ones are made in one frame of so many. */
 const TURNS_EVERY = 4;
-/** Its pictures, whether its time was seen alone, and when it came in over that (null: not yet). */
-const NONE = { its: NONE_MADE, alone: false, from: null as number | null };
+/**
+ * Its pictures, the size, font and colour they are made in, and the colour it had before, which it keeps until they are
+ * made (undefined: none); whether its time was seen alone, and when it came in over that (null: not yet).
+ */
+const NONE = {
+  its: NONE_MADE,
+  size: '',
+  color: null as string | null,
+  before: undefined as string | null | undefined,
+  alone: false,
+  from: null as number | null,
+};
 
 /** How many of the screen's own pixels wide a canvas is seen, whatever it is scaled by. */
 const seenOf = (canvas: HTMLCanvasElement): number =>
@@ -103,6 +115,16 @@ export function TimerShowStage({
       was.font = font;
       const rests = still || pace.current.every === 0;
       const key = `${font}|${drawnFor(frame, rests)}`;
+      // Another colour, font or size chosen while it is up: its pictures are made anew, a few at a time.
+      const { w, h, color, numbers } = frame;
+      const size = [w, h, font, numbers.w, numbers.h].join('|');
+      const had = made.current;
+      if (asked && (size !== had.size || color !== had.color)) {
+        const before = had.from === null ? had.before : had.color;
+        const waited = had.from === null && had.alone;
+        made.current = { ...NONE, alone: waited, before: size === had.size ? before : undefined };
+      }
+      Object.assign(made.current, { size, color });
       const waits = made.current.from === null && !clockHeld();
       if (rests && !whole && key === was.last && !waits) return NOTHING;
       was.last = key;
@@ -120,9 +142,11 @@ export function TimerShowStage({
         );
       // eslint-disable-next-line no-restricted-properties -- as above
       const making = performance.now() - from;
-      const { its, alone } = made.current;
+      const { its, alone, before } = made.current;
       if (waits && its.to >= now) made.current.from = alone && !rests ? now : -Infinity;
-      if (font === '' || (waits && its.to < now)) {
+      const late = font === '' || (waits && its.to < now);
+      if (late && before !== undefined) drawShow(ctx, show, { ...here, color: before });
+      else if (late) {
         made.current.alone = true;
         drawTime(ctx, show, here);
       } else {
@@ -156,11 +180,21 @@ export function TimerShowStage({
     const next = () => {
       if (!clockHeld()) frame = requestAnimationFrame(tick);
     };
+    let pressed = -Infinity;
+    const press = (event: Event) => {
+      // Not again at once: while a key is held down it moves on between two rests.
+      if (event.timeStamp - pressed > 2 * ANSWER_MS) pressed = event.timeStamp;
+    };
+    window.addEventListener('pointerdown', press, true);
+    window.addEventListener('keydown', press, true);
     const tick = (at: number) => {
       n++;
       const waits = made.current.from === null;
       // What was asked for since the last frame is in this one already.
-      const rests = drawn.current.asked || ((waits || pace.current.every === 2) && n % 2 === 1);
+      const rests =
+        drawn.current.asked ||
+        (drawsWithoutChip() && at - pressed < ANSWER_MS) ||
+        ((waits || pace.current.every === 2) && n % 2 === 1);
       const took = rests ? NOTHING : paint(false, n % TURNS_EVERY === 0);
       drawn.current.asked = false;
       // Not judged while it is covered or the computer asks for less movement: nothing of it is in those frames. Nor
@@ -193,6 +227,8 @@ export function TimerShowStage({
       down();
       off();
       sized.disconnect();
+      window.removeEventListener('pointerdown', press, true);
+      window.removeEventListener('keydown', press, true);
       cancelAnimationFrame(frame);
     };
   }, [show, paint, frameAt, still, covered]);

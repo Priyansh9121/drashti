@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { isLowerThirdStyle30 } from '../../../../shared/lower-third-identity-30';
 import { resolveLowerThirdTier } from '../../../../shared/lower-third-tier-29';
-import { lowerThirdName, shownLines, WHERE_NAMES } from '../../../../shared/lower-thirds';
+import { lowerThirdName, shownLines, WHERE_NAMES } from '../../../../shared/lower-third-words';
 import { connectEngine, useEngine } from '../../engine/engine-store';
 import { Button } from '../../ui/Button';
 import { answerUndo } from '../../ui/edit-undo';
@@ -407,7 +407,7 @@ export function StudioApp() {
                 </Notice>
               ) : deleted ? (
                 <Notice
-                  tone="info"
+                  tone={deleted.why ? 'danger' : 'info'}
                   compact
                   data-testid="studio-deleted"
                   actions={
@@ -421,7 +421,9 @@ export function StudioApp() {
                     </Button>
                   }
                 >
-                  <span className="block truncate">Deleted “{deleted.name}”</span>
+                  <span className={cx('block', !deleted.why && 'truncate')}>
+                    {deleted.why ?? `Deleted “${deleted.name}”`}
+                  </span>
                 </Notice>
               ) : null}
               {/* Beside the keys it speaks for, in the room that is always there, so nothing moves as it comes and

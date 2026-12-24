@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
 import { DEFAULT_TIMER_LOOK } from '../../../shared/timer-look';
-import { AudienceTimerView, shows } from './AudienceTimer';
+import { AudienceTimerView, loadShows } from './AudienceTimer';
 import { holdClock } from './clock';
 import { fontFamilyFor } from './fonts';
 
@@ -23,7 +23,7 @@ afterEach(() => {
 
 it('an animated timer whose code does not come has its time in the font every page has, whatever its own is', async () => {
   holdClock(T0 + 1000);
-  await shows.load();
+  await expect(loadShows()).rejects.toThrow();
   const html = renderToStaticMarkup(
     createElement(AudienceTimerView, {
       layer: { timerId: 't1', shownAt: T0 - 10_000 },

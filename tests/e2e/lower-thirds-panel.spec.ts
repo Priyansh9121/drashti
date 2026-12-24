@@ -4,7 +4,8 @@ import { cutIntoUnits, LOWER_THIRD_ANIMATIONS } from '../../src/shared/lower-thi
 import { lowerThirdLiveLength } from '../../src/shared/lower-third-live';
 import { resolveLowerThirdTier } from '../../src/shared/lower-third-tier-29';
 import type { LowerThird, LowerThirdInput } from '../../src/shared/lower-thirds';
-import { DEFAULT_LOWER_THIRD_LOOK, shownLines } from '../../src/shared/lower-thirds';
+import { DEFAULT_LOWER_THIRD_LOOK } from '../../src/shared/lower-thirds';
+import { shownLines } from '../../src/shared/lower-third-words';
 import { expectNoSeriousA11yIssues } from './a11y';
 import type { PageGlobals } from './helpers';
 import { setMovement } from './placeholder-slides';

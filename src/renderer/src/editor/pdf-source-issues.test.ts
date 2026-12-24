@@ -5,12 +5,15 @@ import type {
   EditSourceRequest,
   EditSourceUpdate,
   EditSlide,
+  SaveSlidesResult,
 } from '../../../shared/slide-edit';
-import { commit, isDirty, openSlideEditor, startEditing, undo, useEditor } from './editor-store';
-import { PAGE_WRITTEN_ANEW } from '../../../shared/page-picture';
+import { commit, isDirty, openSlideEditor, startEditing, stopEditing, undo, useEditor } from './editor-store';
+import { LINE_WRITTEN_ANEW, PAGE_WRITTEN_ANEW } from '../../../shared/page-picture';
 import { WORDS_AS_PRINTED, WORDS_STAY } from '../../../shared/pdf-word-font';
 import type { SlideElement, TextElement } from '../../../shared/model';
-import { addSlideAfter, changeSlide, copySlide, newSlide } from './ops';
+import { writeAnew } from './AddTools';
+import { addSlideAfter, changeSlide, copySlide, newSlide, removeSlides } from './ops';
+import { saveSlides } from './save-slides';
 
 const doc: EditDoc = {
   presentationId: 'placeholder-pdf',
@@ -212,14 +215,16 @@ describe('a page still being read from its PDF (Session 57, C2 part 1)', () => {
   const page: EditSlide = {
     ...imported,
     background: '#ffffff',
-    pagePicture: {
-      id: 'picture',
-      kind: 'image',
-      mediaId: 'placeholder-picture',
-      fit: 'stretch',
-      frame: { x: 0, y: 0, width: 480, height: 320 },
-      ofPage: 'picture',
-    },
+    ground: [
+      {
+        id: 'picture',
+        kind: 'image',
+        mediaId: 'placeholder-picture',
+        fit: 'stretch',
+        frame: { x: 0, y: 0, width: 480, height: 320 },
+        ofPage: 'picture',
+      },
+    ],
     elements: [own],
   };
   const now = () => {
@@ -231,24 +236,34 @@ describe('a page still being read from its PDF (Session 57, C2 part 1)', () => {
     commit(changeSlide(now(), imported.id, part), { coalesce });
   };
 
-  it('stays its own picture under a mark, and is written anew when its own words are changed, which is said until it is undone', async () => {
+  it('stays its own picture under a mark and a changed line, and is written anew when its paper is changed, which is said until it is undone', async () => {
     const deliver = await openPreparing(importedDoc);
     deliver({ pages: [page], settled: [imported.id] });
     change({ elements: [own, mark] });
-    expect(shown()[0]).toMatchObject({ pagePicture: { id: 'picture' }, documentPage: { edited: true } });
+    expect(shown()[0]).toMatchObject({ ground: [{ id: 'picture' }], documentPage: { edited: true } });
     expect(useEditor.getState().said).toBeNull();
     // The same words put on it once more are one's own, and leave the page as it is.
     change({ elements: [own, mark, { ...own, id: 'again' }] });
-    expect(shown()[0]?.pagePicture).toBeDefined();
+    expect(shown()[0]?.ground).toBeDefined();
     expect(shown()[0]?.elements.map((element) => element.ofPage)).toEqual(['object', undefined, undefined]);
 
+    // A changed line is written over a patch, and the rest of the page stays its picture.
     change({ elements: [{ ...own, text: 'Placeholder w' }, mark] }, 'typing');
-    expect(shown()[0]?.pagePicture).toBeUndefined();
+    expect(shown()[0]?.ground?.map((element) => element.ofPage)).toEqual(['picture', 'patch']);
     expect(shown()[0]?.elements.some((element) => element.ofPage)).toBe(false);
+    expect(useEditor.getState().said).toEqual({ words: LINE_WRITTEN_ANEW, doc: now() });
+    // Said on while the line is typed on.
     change({ elements: [{ ...own, ofPage: undefined, text: 'Placeholder wo' }, mark] }, 'typing');
+    expect(useEditor.getState().said).toEqual({ words: LINE_WRITTEN_ANEW, doc: now() });
+    undo();
+
+    change({ background: '#fff3d6' }, 'paper');
+    expect(shown()[0]?.ground).toBeUndefined();
+    expect(shown()[0]?.elements.some((element) => element.ofPage)).toBe(false);
+    change({ background: '#fff3d7' }, 'paper');
     expect(useEditor.getState().said).toEqual({ words: PAGE_WRITTEN_ANEW, doc: now() });
     undo();
-    expect(shown()[0]?.pagePicture).toBeDefined();
+    expect(shown()[0]?.ground).toBeDefined();
   });
 
   it('says of letters that cannot be typed over what can be done with them, and types nothing', async () => {
@@ -266,6 +281,75 @@ describe('a page still being read from its PDF (Session 57, C2 part 1)', () => {
     expect(useEditor.getState()).toMatchObject({ editing: null, note: WORDS_STAY });
   });
 
+  it('has a line for new words in the place of letters that cannot be read, in one step for Undo', async () => {
+    const picture: SlideElement = {
+      ...mark,
+      id: 'printed',
+      kind: 'image',
+      mediaId: 'm',
+      fit: 'stretch',
+      name: WORDS_AS_PRINTED,
+      frame: { x: 40, y: 60, width: 200, height: 20 },
+      ofPage: 'object',
+    };
+    const deliver = await openPreparing(importedDoc);
+    deliver({ pages: [{ ...page, elements: [picture, own] } as EditSlide], settled: [imported.id] });
+    writeAnew(picture);
+    const [kept, line] = shown()[0]?.elements ?? [];
+    expect(kept?.id).toBe(own.id);
+    expect(line).toMatchObject({
+      kind: 'text',
+      text: '',
+      frame: { x: 40, width: 200 },
+      style: { fontSize: 20 },
+    });
+    expect(useEditor.getState()).toMatchObject({ editing: line?.id, selection: [line?.id] });
+    // The printed letters are covered, and one Undo has them back.
+    expect(shown()[0]?.ground?.map((element) => element.ofPage)).toEqual(['picture', 'patch']);
+    stopEditing();
+    undo();
+    expect(shown()[0]?.elements.map((element) => element.id)).toEqual(['printed', own.id]);
+  });
+
+  it('is saved, with nothing left to save, when its words arrive while another page is saved', async () => {
+    const other = { ...newSlide(null), id: 'other-page' };
+    const deliver = await openPreparing({
+      ...importedDoc,
+      groups: [{ ...group, slides: [imported, other] }],
+    });
+    let answer: ((result: SaveSlidesResult) => void) | undefined;
+    window.drashti.library.saveSlides = () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      });
+    commit(changeSlide(now(), other.id, { notes: 'Placeholder notes' }));
+    const saving = saveSlides({ stay: true });
+    deliver({ pages: [page], settled: [imported.id] });
+    const { look } = useEditor.getState();
+    if (!answer || !look) throw new Error('Nothing was sent.');
+    answer({ ok: true, revisionId: 'revision', now: { stamp: 'next', look, ids: [], own: [] } });
+    await saving;
+    expect(shown()[0]?.elements).toEqual([own]);
+    expect(isDirty(useEditor.getState())).toBe(false);
+  });
+
+  it('has its words when Undo brings it back, though it was deleted and that was saved before they came', async () => {
+    const other = { ...newSlide(null), id: 'other-page' };
+    const deliver = await openPreparing({
+      ...importedDoc,
+      groups: [{ ...group, slides: [imported, other] }],
+    });
+    const { look } = useEditor.getState();
+    if (!look) throw new Error('The editor did not open.');
+    window.drashti.library.saveSlides = () =>
+      Promise.resolve({ ok: true, revisionId: 'revision', now: { stamp: 'next', look, ids: [], own: [] } });
+    commit(removeSlides(now(), [imported.id]));
+    await saveSlides({ stay: true });
+    deliver({ pages: [page], settled: [imported.id] });
+    undo();
+    expect(shown()[0]?.elements).toEqual([own]);
+  });
+
   it('takes marks while its own words are still read, and puts those in under them', async () => {
     const marked = { ...page, documentPage: { ...imported.documentPage, edited: true }, elements: [mark] };
     const deliver = await openPreparing({
@@ -276,7 +360,7 @@ describe('a page still being read from its PDF (Session 57, C2 part 1)', () => {
     expect(useEditor.getState().note).toBeNull();
     // Nothing takes the picture of a page away whose words are not there.
     change({ background: '#000000' });
-    expect(shown()[0]?.pagePicture).toBeDefined();
+    expect(shown()[0]?.ground).toBeDefined();
     undo();
     deliver({ pages: [{ ...marked, elements: [own, mark] } as EditSlide], settled: [imported.id] });
     expect(shown()[0]?.elements.map((element) => element.id)).toEqual(['own', 'mark', 'second']);
@@ -287,8 +371,8 @@ describe('a page still being read from its PDF (Session 57, C2 part 1)', () => {
 
   it('is copied with a picture of its own', () => {
     const copy = copySlide(page);
-    expect(copy.pagePicture).toMatchObject({ mediaId: 'placeholder-picture', ofPage: 'picture' });
-    expect(copy.pagePicture?.id).not.toBe('picture');
+    expect(copy.ground).toMatchObject([{ mediaId: 'placeholder-picture', ofPage: 'picture' }]);
+    expect(copy.ground?.[0]?.id).not.toBe('picture');
   });
 
   it('takes a prepared page’s deck with it, keeping the editor’s own transitions', async () => {

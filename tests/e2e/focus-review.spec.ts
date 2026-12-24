@@ -59,7 +59,7 @@ for (const finish of ['Enter', 'Escape'])
     }
   });
 
-test('a row move keeps its local focus; removing its non-live item then keeps focus in the playlist while its list remains', async () => {
+test('a row move keeps its local focus; removing its non-live item then gives it to the row in its place, where Enter does nothing', async () => {
   const { app } = await launchApp();
   try {
     const win = await operatorPage(app);
@@ -82,10 +82,12 @@ test('a row move keeps its local focus; removing its non-live item then keeps fo
     await expect(first).toHaveCount(0);
     await expect(region.getByTestId('playlist-item')).toHaveCount(1);
     expect(await list.evaluate((el) => el.isConnected)).toBe(true);
-    await expect(region).toBeFocused();
-    await expect(region).toHaveAttribute('data-focus-kept', '');
+    const left = region.locator('[data-item-row]');
+    await expect(left).toBeFocused();
+    await expect(left).toHaveAttribute('data-focus-kept', '');
     await win.keyboard.press('Enter');
     await expect(region.getByTestId('playlist-item')).toHaveCount(1);
+    expect(await region.getByTestId('playlist-item').getAttribute('data-live')).not.toBe('true');
   } finally {
     await app.close();
   }

@@ -4,6 +4,7 @@ import type {
   AutomaticImportNotice,
   ImportOptions,
   ImportProgress,
+  ImportReport,
   ImportResult,
   ImportRunSummary,
 } from '../../../shared/import';
@@ -11,11 +12,14 @@ import { itemsMadeBy } from '../../../shared/import-items';
 import type { NewItem } from '../../../shared/playlists';
 import type { UsedIn } from '../../../shared/media-removal';
 import { getCurrentEngineState } from '../engine/engine-store';
+import { somethingLive } from '../engine/something-live';
+import { leaveToday } from '../operator/today-store';
 import { openImportDestination, usePlaylists } from '../playlists/playlist-store';
 import { showImportFailures, showImportNotice, showRefusedImports } from './import-notices';
 import type { ShownItem } from './library-store';
 import {
   chooseNothing,
+  clickPresentation,
   leaveItem,
   loadLibrary,
   selectPresentation,
@@ -129,6 +133,22 @@ function finishedRun(run: ImportRunSummary): void {
   useImports.setState((s) => ({ finished: run, runs: withoutRun(s.runs, run.id) }));
 }
 
+/**
+ * The one presentation an import brought is opened, as a finished New… is, so its first press is not on the slides
+ * that were there before. Never with anything live, a playlist open, or something else chosen since (`before`).
+ */
+async function openBrought(items: ImportReport['items'], before: string | null): Promise<void> {
+  const made = new Set(items.flatMap(({ target }) => (target?.kind === 'presentation' ? [target.id] : [])));
+  const [id] = made;
+  const state = getCurrentEngineState();
+  if (!id || made.size > 1 || !state || somethingLive(state.layers)) return;
+  const { selectedId } = useLibrary.getState();
+  if (usePlaylists.getState().openId !== null || (selectedId !== before && selectedId !== id)) return;
+  await loadLibrary();
+  leaveToday();
+  clickPresentation(id, { toggle: false, range: false });
+}
+
 /** Import dropped or picked files and add their playlist items at the destination captured at the start. */
 export function importPaths(
   paths: string[],
@@ -137,6 +157,7 @@ export function importPaths(
   share?: ImportShare,
 ): Promise<ImportResult | null> {
   const delivered = new Set<string>();
+  const before = useLibrary.getState().selectedId;
   const placeFiles = async (run: ImportRunSummary, files: string[]) => {
     const report = await window.drashti.library.getImportReport(run.id).catch(() => null);
     if (!report) {
@@ -163,7 +184,7 @@ export function importPaths(
           showImportNotice(message, place);
         }
       }
-    }
+    } else await openBrought(report.items, before);
     showImportFailures(report, importAgain, relinkMedia);
   };
   const importAgain = async (files: string[]): Promise<ImportResult | null> => {

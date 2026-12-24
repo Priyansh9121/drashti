@@ -1,5 +1,5 @@
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { Rect, ShapeElement, SlideElement, TextElement, TextRun } from '../../../shared/model';
 import { groupedSelection } from '../../../shared/element-groups';
@@ -12,7 +12,9 @@ import { useMedia } from '../library/library-store';
 import { shortcutKey } from '../operator/useKeymap';
 import { MediaStill } from '../render/MediaStill';
 import { darkensBehind, ElementView, SlideBackdropView } from '../render/SlideView';
+import { openedForTyping } from '../../../shared/page-picture';
 import { renderEditedSlide } from '../../../shared/slide-design';
+import { widthOfWords } from '../render/words-width';
 import { TranslitSourceContext } from '../render/lang';
 import { translitSource } from '../../../shared/tracks';
 import { MeasureContext, type MeasureReport } from '../render/measure';
@@ -67,6 +69,7 @@ import { finishTextEditing, TextBoxEditor } from './TextBoxEditor';
 import { writes } from './typed-key';
 import { SafeAreas } from './SafeAreas';
 import { connectSafeAreas } from './safe-areas-store';
+import { slideWord } from './slide-actions';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { dragsOver } from '../ui/drags-over';
@@ -319,10 +322,14 @@ export function Canvas({
   const left = Math.max(pad, (size.width - width) / 2);
   const top = Math.max(pad, (size.height - height) / 2);
   const elements = slide.elements;
-  const visible = elements.filter((el) => !el.hidden);
-  // A PDF's page is its own picture; its words, there to be chosen and read out, are seen only while one is typed in.
-  const pagePicture = elements.some((el) => el.id === editing && el.ofPage) ? undefined : slide.pagePicture;
-  const drawn = pagePicture ? visible.filter((el) => !el.ofPage) : visible;
+  // A PDF's page lies on its own picture. Its words are there to be chosen and read out; the one typed in is seen, over
+  // a patch.
+  const { ground, elements: over } = useMemo(
+    () => (editing ? openedForTyping(slide, editing, widthOfWords) : slide),
+    [slide, editing],
+  );
+  const visible = over.filter((el) => !el.hidden);
+  const drawn = ground ? visible.filter((el) => !el.ofPage) : visible;
   const rendered = renderEditedSlide(doc, slide, true);
   const kept = cropRenderedPage(
     rendered,
@@ -976,8 +983,8 @@ export function Canvas({
         <div
           ref={stage}
           role="application"
-          aria-roledescription="slide"
-          aria-label="The slide. Tab chooses the next element, the arrow keys move it (Shift for ten pixels), Enter types in a text box, Delete removes. Shift plus F10 opens the object menu, Alt plus F10 goes to its tools. Copy, Cut and Paste work on elements; Shift with Paste puts them exactly where they were."
+          aria-roledescription={slideWord(doc)}
+          aria-label={`The ${slideWord(doc)}. Tab chooses the next element, the arrow keys move it (Shift for ten pixels), Enter types in a text box, Delete removes. Shift plus F10 opens the object menu, Alt plus F10 goes to its tools. Copy, Cut and Paste work on elements; Shift with Paste puts them exactly where they were.`}
           aria-describedby="editor-canvas-status"
           tabIndex={0}
           data-testid="editor-canvas"
@@ -1047,7 +1054,9 @@ export function Canvas({
             >
               {background?.mediaId && <CueStill mediaId={background.mediaId} props={background.props} />}
               <SlideBackdropView slide={rendered} />
-              {pagePicture && <ElementView el={pagePicture} media="still" />}
+              {ground?.map((el) => (
+                <ElementView key={el.id} el={el} media="still" />
+              ))}
               {fixed.length > 0 && (
                 <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} data-master-content="">
                   {fixed.map((el) => [
@@ -1068,7 +1077,7 @@ export function Canvas({
                 slide's transliteration is of, for its words' lang (Sessions 31–36, I18N-4). */}
               <TranslitSourceContext.Provider value={translitSource(visible)}>
                 <MeasureContext.Provider value={keepMeasure}>
-                  {pagePicture && (
+                  {ground && (
                     <div data-page-words="" style={{ opacity: 0 }}>
                       {visible.map(
                         (el) =>

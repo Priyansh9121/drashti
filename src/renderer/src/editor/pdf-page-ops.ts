@@ -31,7 +31,7 @@ export function turnPdfPageRight(doc: EditDoc, slideId: string): EditDoc {
         : {}),
     },
     elements: page.elements.map((element) => turnedElement(element, size.height)),
-    ...(page.pagePicture ? { pagePicture: turnedElement(page.pagePicture, size.height) } : {}),
+    ...(page.ground ? { ground: page.ground.map((element) => turnedElement(element, size.height)) } : {}),
     ...(page.guides
       ? {
           guides: {

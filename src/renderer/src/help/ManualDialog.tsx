@@ -23,7 +23,7 @@ import { TextInput } from '../ui/Field';
 import { Loading } from '../ui/States';
 import { whenFree } from '../ui/when-free';
 import { GuideText, type PictureOf } from './GuideText';
-import { closeManual, manualIndex, readManual, useManual } from './manual-store';
+import { chapterIndex, closeManual, readManual, useManual } from './manual-store';
 
 /*
  * The Drashti Manual (x37, Session 60; the owner's "A, new Manual", 19 Nov 2026): Help › Drashti Manual…, in Pro Mode
@@ -84,14 +84,25 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
       live = false;
     };
   }, []);
-  // The one shown, and the search's words of all of them as the window is free.
   const blocks = useMemo(
     () => parseMarkdown(doc?.chapters.find((c) => c.id === chapter)?.text ?? ''),
     [doc, chapter],
   );
-  useEffect(() => (doc ? whenFree(() => manualIndex(doc)) : undefined), [doc]);
+  // The search's words of every chapter, each as the window is free.
+  useEffect(() => {
+    const waiting = (doc?.chapters ?? []).map(({ id, text }) => whenFree(() => chapterIndex(id, text)));
+    return () => {
+      for (const forget of waiting) forget();
+    };
+  }, [doc]);
   const results = useMemo(
-    () => (doc && query !== '' ? searchManual(manualIndex(doc), query) : []),
+    () =>
+      doc && query !== ''
+        ? searchManual(
+            doc.chapters.map(({ id, text }) => chapterIndex(id, text)),
+            query,
+          )
+        : [],
     [doc, query],
   );
   const title = manualChapter(chapter).title;

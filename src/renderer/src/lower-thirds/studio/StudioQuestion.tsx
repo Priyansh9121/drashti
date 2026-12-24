@@ -1,4 +1,4 @@
-import { lowerThirdName } from '../../../../shared/lower-thirds';
+import { lowerThirdName } from '../../../../shared/lower-third-words';
 import { KeepChangesDialog, settingsChanged } from '../../ui/KeepChanges';
 import { askWords, keepEditing, saveThenGo, throwAway, useStudio } from './studio-store';
 

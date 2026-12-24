@@ -1,15 +1,5 @@
 import { z } from 'zod';
-import type {
-  Darken,
-  Lang,
-  MediaElement,
-  Rect,
-  SlideDesign,
-  SlideElement,
-  TextRun,
-  TextStyle,
-  Transition,
-} from './model';
+import type { Darken, Lang, Rect, SlideDesign, SlideElement, TextRun, TextStyle, Transition } from './model';
 import { SLIDES_MOST } from './model';
 import {
   autoAdvanceSchema,
@@ -23,6 +13,7 @@ import {
 import { VIDEO_INPUT_NAME_MAX } from './video-inputs';
 import type { DeckSlide } from './deck';
 import { deckSlideSchema } from './deck-schema';
+import { isGround } from './page-ground';
 import { editorGuidesSchema, type EditorGuides } from './editor-guides';
 import { documentPageSchema, pageSizeSchema, type DocumentPageRef, type PageSize } from './document-page';
 
@@ -95,8 +86,11 @@ export interface EditSlide {
   macroId: string | null;
   /** Bottom to top. */
   elements: SlideElement[];
-  /** A PDF's page as the PDF prints it, under what was put on it, until its own words are changed (page-picture.ts). */
-  pagePicture?: MediaElement;
+  /**
+   * What a PDF's page lies on, under what is put on it: its picture as the PDF prints it, then a patch at each of its
+   * own words that was changed (page-picture.ts).
+   */
+  ground?: SlideElement[];
   cues: EditCue[];
   /** Guides belong to this slide's editor view, never its rendered picture. */
   guides?: EditorGuides;
@@ -286,6 +280,9 @@ const cueSchema: z.ZodType<EditCue> = z
     );
   }, 'a video input as the background needs its name, and no file');
 
+/** What lies under a PDF page's words: its picture and the patches on it. */
+export const groundSchema = z.array(slideElementSchema).max(2000).refine(isGround);
+
 const slideSchema: z.ZodType<EditSlide> = z.object({
   documentPage: documentPageSchema.optional(),
   pageSize: pageSizeSchema.optional(),
@@ -305,9 +302,7 @@ const slideSchema: z.ZodType<EditSlide> = z.object({
   macroId: idSchema.nullable().default(null),
   // Up to 500 read from a PDF's page, and what is put on it.
   elements: z.array(slideElementSchema).max(1000),
-  pagePicture: slideElementSchema
-    .refine((element): element is MediaElement => element.kind === 'image' && element.ofPage === 'picture')
-    .optional(),
+  ground: groundSchema.optional(),
   cues: z.array(cueSchema).max(100),
   // A deck's slide (Session 54, C2); documents saved before have none.
   deck: deckSlideSchema.optional(),
@@ -330,11 +325,7 @@ export function masterFromJson(text: string | null | undefined): EditSlide | und
 export const idsIn = (s: EditSlide | SameSlide): string[] => [
   s.id,
   ...(isWhole(s)
-    ? [
-        ...(s.pagePicture ? [s.pagePicture.id] : []),
-        ...s.elements.map((e) => e.id),
-        ...s.cues.map((c) => c.id),
-      ]
+    ? [...(s.ground ?? []).map((e) => e.id), ...s.elements.map((e) => e.id), ...s.cues.map((c) => c.id)]
     : []),
 ];
 

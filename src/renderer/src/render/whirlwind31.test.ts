@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { bigMomentRepeatSeconds30 } from '../../../shared/big-moments30';
+import { bigMomentRepeatSeconds30, WHIRLWIND_WAITS31 } from '../../../shared/big-moments30';
 import { luminance, saturatedRedW3c } from '../../../shared/flash';
 import { PHASE2_TRANSITIONS, phase2TransitionPace } from '../../../shared/phase2-transition-registry';
 import { resolveTransitionKind } from './catalogue-motion';
@@ -11,7 +11,6 @@ import {
   WHIRLWIND_POSE31,
   WHIRLWIND_SPARK31,
   WHIRLWIND_SPARKS31,
-  WHIRLWIND_WAITS31,
   whirlwindLight31,
   whirlwindPieces31,
   whirlwindPose31,

@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ManualRead } from '../../../shared/manual';
-import { manualIndex, readManual, useManual } from './manual-store';
+import { chapterIndex, readManual, useManual } from './manual-store';
 
 const read = vi.fn<() => Promise<ManualRead>>();
 vi.stubGlobal('window', { drashti: { manual: { read } } });
@@ -22,9 +22,13 @@ it('asks Main for the manual once, for its window, every ? and Report a Problem,
   await Promise.all([readManual(), readManual()]);
   await readManual();
   expect(read).toHaveBeenCalledTimes(3);
-  // Its window opens with the words there, and the search goes through them once.
-  const text = useManual.getState().text;
-  if (!text) throw new Error('The manual was not kept.');
-  expect(text.chapters).toHaveLength(1);
-  expect(manualIndex(text)).toBe(manualIndex(text));
+  // Its window opens with the words there.
+  expect(useManual.getState().text?.chapters).toHaveLength(1);
+});
+
+it('goes through a chapter for the search by itself, and once: all twenty in one go held the window 0.17 s', () => {
+  const start = chapterIndex('start', '# Start\n\nPlaceholder words');
+  expect(start.passages.map((p) => p.text)).toEqual(['Start', 'Placeholder words']);
+  expect(chapterIndex('start', 'Asked for again')).toBe(start);
+  expect(chapterIndex('library', '# Library').passages).toHaveLength(1);
 });

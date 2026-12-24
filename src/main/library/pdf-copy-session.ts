@@ -4,7 +4,13 @@ import { readFile } from 'node:fs/promises';
 import { constants, setPriority } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import type { CapturedPicture, PdfCopyJob, PdfCopyPage, PdfPrintPage } from '../../shared/pdf-copy';
+import {
+  MAX_PDF_COPY_BYTES,
+  type CapturedPicture,
+  type PdfCopyJob,
+  type PdfCopyPage,
+  type PdfPrintPage,
+} from '../../shared/pdf-copy';
 import type { RenderSlide } from '../../shared/model';
 import { PICTURE_ASSET_NAME, type PictureAssetKind } from '../../shared/pictures';
 import type { Size } from '../../shared/scaling';
@@ -24,7 +30,7 @@ const finishedSchema = z.object({
   id: z.uuid(),
   data: z
     .instanceof(Uint8Array)
-    .refine((data) => data.length > 8 && data.length <= LIMIT)
+    .refine((data) => data.length > 8 && data.length <= MAX_PDF_COPY_BYTES)
     .optional(),
   pages: z
     .array(
@@ -113,7 +119,7 @@ export class PdfCopySession {
     signal: AbortSignal,
   ): Promise<Uint8Array | CapturedPicture | null> {
     if (!plan.pages.length || plan.pages.length > MAX_PAGES) return null;
-    if (plan.sources.reduce((total, source) => total + source.data.length, 0) > 256 * 1024 * 1024)
+    if (plan.sources.reduce((total, source) => total + source.data.length, 0) > MAX_PDF_COPY_BYTES)
       return null;
     const ids = new Set(plan.sources.map((source) => source.id));
     for (const page of plan.pages) {
@@ -204,6 +210,11 @@ export class PdfCopySession {
       return null;
     }
     return active;
+  }
+
+  /** Whether this is the hidden page now printing. */
+  prints(sender: WebContents): boolean {
+    return this.own(sender) !== null;
   }
 
   job(sender: WebContents): PdfCopyJob | null {

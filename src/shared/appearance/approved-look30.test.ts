@@ -8,7 +8,7 @@ import {
   nearestApprovedColour30,
   trimDown31,
 } from './approved-look30';
-import { oklabMix } from './set-words';
+import { oklabMix } from './oklab';
 
 /** `from` to `to`, as the colours' own ids are written. */
 const ids = (from: number, to: number) =>

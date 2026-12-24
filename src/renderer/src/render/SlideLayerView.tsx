@@ -43,6 +43,7 @@ import { notCutHere31 } from './curved-reveal31';
 import { sharedRefrainLines } from './slide-parts';
 import { TransitionSweep } from './transition-effects';
 import { TransitionReworkEffects } from './TransitionReworkEffects';
+import { bigMoments } from './big-moments-load';
 import { TransitionShaderEffects } from './TransitionShaderEffects';
 import { reworkRevealMode } from './transition-rework-word-entry';
 import { transitionEffectPageScope } from './transition-rework-binding';
@@ -898,6 +899,10 @@ export function SlideLayerView({
   // once, its transitions' GPU effects and its moves without a chip (X11) following, not only at its next render.
   const chipless = useDrawsWithoutChip();
   const chip = useEffectsChip();
+  // What draws the Big moments, ahead, on a page that would draw them.
+  useEffect(() => {
+    if (surfaceScope === 'output' && chip) bigMoments.preload();
+  }, [surfaceScope, chip]);
   const hidden = useWasCovered(covered);
   if (seen !== layer) {
     setSeen(layer);

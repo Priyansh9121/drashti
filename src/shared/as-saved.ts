@@ -34,10 +34,10 @@ export function asSaved({ ids, own }: Pick<SlidesNow, 'ids' | 'own'>): (doc: Edi
     if (before) return before;
     const elements = all(was.elements, one);
     const cues = all(was.cues, one);
-    const picture = was.pagePicture && one(was.pagePicture);
+    const ground = was.ground && all(was.ground, one);
     let now = one(was);
-    if (elements !== was.elements || cues !== was.cues || picture !== was.pagePicture)
-      now = { ...now, elements, cues, ...(picture ? { pagePicture: picture } : {}) };
+    if (elements !== was.elements || cues !== was.cues || ground !== was.ground)
+      now = { ...now, elements, cues, ...(ground ? { ground } : {}) };
     if (now.documentPage) {
       const page = pages.get(now.id);
       const { deck, ...rest } = now;

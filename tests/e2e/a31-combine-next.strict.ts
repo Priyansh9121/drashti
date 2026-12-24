@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { combinedVideo } from './combine-helper';
 import {
   importAndGetIds,
   launchApp,
@@ -279,19 +280,8 @@ test('Phone films held upright, and a front camera’s mirrored ones, stand in t
       return [file, other];
     });
     const ids = await importAndGetIds(win, twice);
-    const joined = async (mediaIds: string[]) =>
-      win.evaluate(async (mediaIds) => {
-        const { media } = (globalThis as PageGlobals).drashti;
-        const how = { transition: 'cut', transitionMs: 1000, saveCopy: false } as const;
-        const asked = await media.combineVideos({ mediaIds, ...how });
-        if (!asked.ok) throw new Error(asked.message);
-        for (;;) {
-          const job = (await media.combineList()).find((one) => one.id === asked.job?.id);
-          if (!job || job.state === 'failed') throw new Error(job?.message ?? 'No combine.');
-          if (job.state === 'done') return job.mediaId ?? '';
-          await new Promise((ok) => setTimeout(ok, 100));
-        }
-      }, mediaIds);
+    const joined = (mediaIds: string[]) =>
+      combinedVideo(win, { mediaIds, transition: 'cut', transitionMs: 1000, saveCopy: false });
     // Both before anything is up: a combine waits while a video plays.
     const made = [await joined(ids.slice(0, 2)), await joined(ids.slice(2))];
     for (const [n, { name }] of films.entries()) {
