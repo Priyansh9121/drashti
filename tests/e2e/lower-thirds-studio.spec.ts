@@ -1495,7 +1495,7 @@ test('the studio’s question, a file of its own since alpha.31, is never skippe
       })
       .then(() => settledWithMain(studio));
   type Held = typeof globalThis & { question?: { refuse: boolean; asked: number; held: (() => void)[] } };
-  // The question's own file only (StudioQuestion.tsx, lower-thirds/studio/later-part.ts): refused, then held back.
+  // The question's own file only (StudioQuestion.tsx, ui/chunk31.ts): refused, then held back.
   await app.evaluate(({ session }) => {
     const question = { refuse: true, asked: 0, held: [] as (() => void)[] };
     (globalThis as Held).question = question;

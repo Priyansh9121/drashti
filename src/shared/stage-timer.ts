@@ -87,6 +87,13 @@ export function flashDimmed(timer: TimerState | undefined, now: number): boolean
   return now >= from && now < from + FLASH_FOR_MS && Math.floor(now / FLASH_STEP_MS) % 2 === 0;
 }
 
+/** When a flash's words next change (its end too), from its 0:00 on; null with none under way. */
+export function flashStepAt(timer: TimerState | undefined, now: number): number | null {
+  const zero = timer ? zeroAt(timer, now) : null;
+  if (zero === null || now < zero || now >= zero + FLASH_FOR_MS + FLASH_STEP_MS) return null;
+  return (Math.floor(now / FLASH_STEP_MS) + 1) * FLASH_STEP_MS;
+}
+
 /** Each clock style's formatter for each way a clock box writes the time, made once (as format.ts's clocks are). */
 const clockFormats = new Map<string, Intl.DateTimeFormat>();
 

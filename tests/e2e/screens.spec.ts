@@ -61,7 +61,8 @@ test('screen groups: assign a display, open an output, restore it after a restar
   expect(facts?.focusable).toBe(false);
 
   // Set a custom canvas size.
-  const width = win.getByLabel('Canvas width');
+  await win.getByText(/^Picture size: /u).click();
+  const width = win.getByLabel('Width', { exact: true });
   await width.fill('1536');
   await width.press('Enter');
   await expect(width).toHaveValue('1536');
@@ -75,7 +76,7 @@ test('screen groups: assign a display, open an output, restore it after a restar
   await expect(out2.getByTestId('output-root')).toHaveAttribute('data-screen', /.+/);
   const win2 = await operatorPage(app);
   await win2.getByRole('button', { name: 'Screens', exact: true }).click();
-  await expect(win2.getByLabel('Canvas width')).toHaveValue('1536');
+  await expect(win2.getByText(/^Picture size: 1536 × /u)).toBeVisible();
   await expect(win2.getByTestId('screen-state')).toContainText('Showing');
   await app.close();
 
@@ -149,6 +150,13 @@ test('a screen, and a group with one, ask before the hall goes dark; an empty gr
     await add('Placeholder Hall', 1);
     await useDisplay(win, win.getByTestId('display-row').first());
     await expect(win.getByTestId('screen-row')).toHaveCount(1);
+
+    // Its picture's size, folded: the line says it, and the fields under it change it.
+    await win.getByText(/^Picture size: 1920 × 1080$/u).click();
+    const width = win.getByLabel('Width', { exact: true });
+    await width.fill('1536');
+    await width.press('Enter');
+    await expect(win.getByText(/^Picture size: 1536 × 1080$/u)).toBeVisible();
 
     // The group: Cancel has the keyboard and keeps all of it.
     await groups.first().getByRole('button', { name: 'Delete group' }).click();

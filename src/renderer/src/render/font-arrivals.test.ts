@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { FontHeights } from '../../../shared/first-line';
 import { LOWER_THIRD_FONT_CHOICES } from '../../../shared/lower-third-fonts';
 import type { Lang, TextElement, TextRun } from '../../../shared/model';
@@ -248,5 +248,127 @@ describe('a stage layout’s box showing a slide’s words: their own fonts too 
     expect(takes([face('Placeholder Unknown Face')])).toBe(true);
     expect(takes(undefined)).toBe(true);
     expect(takes([])).toBe(true);
+  });
+});
+
+/*
+ * alpha.31: every text of a page had a listener of its own on its fonts, and the browser looks through all of them for
+ * each that comes or goes: with 2,400 in a playlist of 300 rows, a third of a second as it opened. One for all of a page.
+ */
+describe('one listener on a page’s fonts, however many drawings hear', () => {
+  /** A page's fonts, and how often the browser was asked to add or to take away a listener, and its most at once. */
+  const page = () => {
+    const fonts = new EventTarget();
+    const asked = { times: 0, now: 0, most: 0 };
+    const add = fonts.addEventListener.bind(fonts);
+    const remove = fonts.removeEventListener.bind(fonts);
+    fonts.addEventListener = (type: string, heard: EventListenerOrEventListenerObject | null) => {
+      asked.times++;
+      asked.most = Math.max(asked.most, ++asked.now);
+      add(type, heard);
+    };
+    fonts.removeEventListener = (type: string, heard: EventListenerOrEventListenerObject | null) => {
+      asked.times++;
+      asked.now--;
+      remove(type, heard);
+    };
+    const arrive = (...faces: { family: string }[]) =>
+      fonts.dispatchEvent(Object.assign(new Event('loadingdone'), { fontfaces: faces }));
+    return { fonts, asked, arrive };
+  };
+  const any = () => true;
+
+  it('2,400 texts come and go: the browser is asked twice, and each text heard what came while it was there', () => {
+    const { fonts, asked, arrive } = page();
+    const heard = Array.from({ length: 2400 }, () => 0);
+    const gone = heard.map((_, i) =>
+      onFontArrival(
+        any,
+        () => {
+          heard[i] = (heard[i] ?? 0) + 1;
+        },
+        fonts,
+      ),
+    );
+    arrive(face('Noto Sans'));
+    for (const remove of gone.slice(0, 1200)) remove();
+    arrive(face('Noto Sans'));
+    for (const remove of gone) remove();
+    arrive(face('Noto Sans'));
+    expect(asked).toEqual({ times: 2, now: 0, most: 1 });
+    expect(heard).toEqual(heard.map((_, i) => (i < 1200 ? 1 : 2)));
+  });
+
+  it('a font that came before a text did is not told to it; one after is, also when every text had gone', () => {
+    const { fonts, asked, arrive } = page();
+    const told: string[] = [];
+    arrive(face('Noto Sans'));
+    const first = onFontArrival(any, () => told.push('first'), fonts);
+    expect(told).toEqual([]);
+    arrive(face('Noto Sans'));
+    first();
+    first();
+    arrive(face('Noto Sans'));
+    onFontArrival(any, () => told.push('second'), fonts);
+    arrive(face('Noto Sans'));
+    expect(told).toEqual(['first', 'second']);
+    expect(asked.now).toBe(1);
+  });
+
+  it('in the order they came; one gone in the middle of it hears no more, one come in the middle waits for the next', () => {
+    const { fonts, arrive } = page();
+    const told: string[] = [];
+    let last: () => void = () => undefined;
+    onFontArrival(
+      any,
+      () => {
+        told.push('one');
+        last();
+        if (told.length === 1) onFontArrival(any, () => told.push('new'), fonts);
+      },
+      fonts,
+    );
+    onFontArrival(any, () => told.push('two'), fonts);
+    last = onFontArrival(any, () => told.push('three'), fonts);
+    arrive(face('Noto Sans'));
+    expect(told).toEqual(['one', 'two']);
+    arrive(face('Noto Sans'));
+    expect(told).toEqual(['one', 'two', 'one', 'two', 'new']);
+  });
+
+  it('each asks by its own fonts, and one that fails keeps it from none of the others', () => {
+    const { fonts, arrive } = page();
+    const failed = vi.fn();
+    vi.stubGlobal('reportError', failed);
+    const told: string[] = [];
+    const wrong = new Error('placeholder');
+    onFontArrival(
+      any,
+      () => {
+        throw wrong;
+      },
+      fonts,
+    );
+    onFontArrival(boxArrivals(deck([{ font: 'Placeholder First Font' }])), () => told.push('its own'), fonts);
+    onFontArrival(exceptStudioFaces, () => told.push('all but the studio’s'), fonts);
+    arrive(face('Placeholder First Font'));
+    arrive(STUDIO_FACES[0] ?? face(''));
+    vi.unstubAllGlobals();
+    expect(told).toEqual(['its own', 'all but the studio’s']);
+    expect(failed.mock.calls).toEqual([[wrong], [wrong]]);
+  });
+
+  it('another page’s fonts (an output’s, the stream’s) are its own: neither hears the other’s', () => {
+    const operator = page();
+    const hall = page();
+    const told: string[] = [];
+    const remove = onFontArrival(any, () => told.push('operator'), operator.fonts);
+    onFontArrival(any, () => told.push('hall'), hall.fonts);
+    hall.arrive(face('Noto Sans'));
+    remove();
+    operator.arrive(face('Noto Sans'));
+    hall.arrive(face('Noto Sans'));
+    expect(told).toEqual(['hall', 'hall']);
+    expect(hall.asked.now).toBe(1);
   });
 });

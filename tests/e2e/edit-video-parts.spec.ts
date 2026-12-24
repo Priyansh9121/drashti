@@ -209,7 +209,7 @@ test('Edit Video…: two parts of one video, typed as seconds and as m:ss, expor
     await expectFits(dialog, 'Edit Video with a second part at the CI operator size');
     await expectNoSeriousA11yIssues(win, 'Edit Video’s Trim with a second part');
 
-    await dialog.getByRole('button', { name: 'Preparation and export', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Export', exact: true }).click();
     const exportButton = dialog.getByRole('button', { name: 'Export clip…', exact: true });
     // Saved edits cover Start and End only: joined parts take the original picture and sound.
     await expect(dialog.getByLabel('Picture and sound')).toHaveValue('edited');

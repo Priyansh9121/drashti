@@ -42,6 +42,7 @@ export function PlaylistCrossfadeDialog({
   return (
     <Dialog
       title="Playlist crossfade"
+      subtitle="One video melts into the next, with no gap between them."
       size="sm"
       onClose={onClose}
       footer={
@@ -61,7 +62,7 @@ export function PlaylistCrossfadeDialog({
       <div className="space-y-3">
         <Field
           label="Crossfade seconds"
-          hint="0 is off. A video set to Next item blends into the next video."
+          hint="0 is off. For videos set to go on to the next item."
           error={!valid ? 'Enter 0 to 10 seconds.' : problem}
         >
           <NumberInput

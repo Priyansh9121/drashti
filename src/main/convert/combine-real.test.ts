@@ -171,7 +171,7 @@ const md5s = (file: string) =>
   ])
     .out.toString()
     .split('\n')
-    .flatMap((line) => (/^0,/u.test(line) ? [line.split(',').at(-1)?.trim() ?? ''] : []));
+    .flatMap((line) => (line.startsWith('0,') ? [line.split(',').at(-1)?.trim() ?? ''] : []));
 /** When each click is heard (s), the one on a video's very first moment too. */
 function clicks(file: string): number[] {
   const { out } = run([

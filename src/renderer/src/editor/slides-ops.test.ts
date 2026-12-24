@@ -7,8 +7,10 @@ import {
   addSlideAfter,
   applyLookToAll,
   copySlide,
+  canJoinSlides,
   copySlides,
   cueSettings,
+  joinSlides,
   lookOn,
   moveSlidesBy,
   moveSlidesTo,
@@ -75,6 +77,54 @@ describe('slides and groups', () => {
     expect(copy.elements[0]).toMatchObject({ text: 'Placeholder' });
     d = removeSlide(d, 'new');
     expect(order(d)).toEqual(['Verse: a b', 'Chorus: c1']);
+  });
+
+  it('joins slides on the first: words that would lie over words go under them, the rest keeps its place', () => {
+    const shape: ShapeElement = {
+      id: 'shape',
+      kind: 'shape',
+      frame: { x: 0, y: 0, width: 1920, height: 1080 },
+      shape: 'rectangle',
+      cornerRadius: 0,
+      fill: '#000000',
+      outline: null,
+      opacity: 1,
+    };
+    const sung = [{ text: 'Placeholder ' }, { text: 'gold', color: '#ffcc00' }];
+    const start = doc();
+    start.groups[0]?.slides.splice(
+      0,
+      2,
+      { ...slide('a', [text('a1', 'Placeholder first')]), notes: 'Placeholder note' },
+      slide('b', [
+        shape,
+        text('b1', 'Placeholder gold', { runs: sung }),
+        text('b2', 'Placeholder left over', { frame: { x: 0, y: 900, width: 100, height: 100 } }),
+      ]),
+    );
+    expect(canJoinSlides(start, ['a', 'b'])).toBe(true);
+    const joined = joinSlides(start, ['a', 'b']);
+    expect(order(joined)).toEqual(['Verse: a', 'Chorus: c1']);
+    const [made] = slidesOf(joined);
+    expect(made?.notes).toBe('Placeholder note');
+    expect(made?.elements.map((el) => el.id)).toEqual(['shape', 'a1', 'b2']);
+    expect(made?.elements[1]).toMatchObject({
+      text: 'Placeholder first\nPlaceholder gold',
+      // Two slides' words in the room of one: smaller where they must be, never past the box.
+      style: { fontSize: 60, shrinkToFit: true },
+    });
+    const [, words] = made?.elements ?? [];
+    expect(words?.kind === 'text' && words.runs?.at(-1)).toMatchObject({ text: 'gold', color: '#ffcc00' });
+    expect(slidesOf(start)).toHaveLength(3);
+  });
+
+  it('joins no page of a PDF or a document, and not one slide alone', () => {
+    const start = doc();
+    const page = start.groups[0]?.slides[1];
+    if (page) page.documentPage = { sha256: '0'.repeat(64), ext: 'pdf', page: 0 };
+    expect(canJoinSlides(start, ['a', 'b'])).toBe(false);
+    expect(canJoinSlides(start, ['a'])).toBe(false);
+    expect(canJoinSlides(start, ['a', 'c1'])).toBe(true);
   });
 
   it('moves a slide up and down, on into the group before or after', () => {

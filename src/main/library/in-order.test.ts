@@ -175,6 +175,12 @@ it('a restore asked for: the library is not touched before it, its window does n
   expect(x.kill).not.toHaveBeenCalled();
   const outcome = { restored: false, code: 'put-back', message: 'placeholder' } as const;
   await x.answers({ type: 'restore-done', outcome });
+  // The library that is there now asks to be put in order (a backup taken though damaged can too): never in Main.
+  expect(x.posted[1]).toEqual({ type: 'mend', file: x.file });
+  expect(x.start).not.toHaveBeenCalled();
+  expect(x.said.close(), 'the same window, to its end').toBe(false);
+  await x.answers({ type: 'failed', code: 'SQLITE_FULL', message: 'placeholder' });
+  expect(x.notInOrder).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ code: 'SQLITE_FULL' }));
   expect(x.start.mock.lastCall?.[0]?.()).toBe(outcome);
   expect(x.said.close(), 'over: a quit as Drashti opens is not held').toBe(true);
 });

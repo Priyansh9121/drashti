@@ -30,6 +30,8 @@ test('a PDF chosen from a file inserts native pages without a separate library p
       'page insertion can choose an actual file without importing a separate presentation',
     ).toBeVisible();
     await choose.click();
+    await picker.getByRole('button', { name: 'Tick all 2', exact: true }).click();
+    await picker.getByRole('button', { name: 'Put 2 pages in', exact: true }).click();
     await expect(picker).toHaveCount(0);
     await expect(s.editor.getByTestId('editor-slide-thumb')).toHaveCount(5);
     await expect(s.editor.getByTestId('editor-slide')).toContainText(
@@ -64,7 +66,7 @@ test('a PDF chosen from a file inserts native pages without a separate library p
       dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath: path });
     }, source);
     await reopened.ed.getByRole('button', { name: PDF_LABELS.export, exact: true }).click();
-    await expect(reopened.ed.getByTestId('editor-note')).toContainText('could not be saved safely');
+    await expect(reopened.ed.getByTestId('editor-note')).toContainText('could not be saved there');
     expect(readFileSync(source)).toEqual(bytes);
     s.unchanged();
   } finally {

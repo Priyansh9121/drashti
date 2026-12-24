@@ -20,16 +20,14 @@ import { Written } from './written';
 const asked = vi.hoisted((): string[][] => []);
 /** The tries of the computer's own video chip (file-encoder.ts). */
 const chips = vi.hoisted((): string[][] => []);
-vi.mock('node:child_process', async (importOriginal) => {
-  const real = await importOriginal<typeof import('node:child_process')>();
-  return {
-    ...real,
-    spawn: (file: string, args: string[], options: object) => {
-      if (args.includes('-progress')) asked.push(args);
-      if (args.some((arg) => arg.startsWith('testsrc2='))) chips.push(args);
-      return real.spawn(file, args, options);
-    },
+vi.mock(import('node:child_process'), async (importOriginal) => {
+  const real = await importOriginal();
+  const spawn = (file: string, args: string[], options: object) => {
+    if (args.includes('-progress')) asked.push(args);
+    if (args.some((arg) => arg.startsWith('testsrc2='))) chips.push(args);
+    return real.spawn(file, args, options);
   };
+  return { ...real, spawn: spawn as typeof real.spawn };
 });
 
 let fixture: Awaited<ReturnType<typeof copyFixture>>;
@@ -112,6 +110,12 @@ const expectParts = (file: string, path: string, parts: readonly ClipPart[]) => 
 };
 const part = { startMs: 3400, endMs: 29_640 };
 const work = () => join(fixture.dir, 'work');
+/** What keptParts gives where a part is long enough for it. */
+const keeps = (...given: Parameters<typeof keptParts>) => {
+  const kept = keptParts(...given);
+  if (!kept) throw new Error('No part is long enough.');
+  return kept;
+};
 /** The commands that encoded pictures. */
 const encodes = () => asked.filter((args) => args.includes('-c:v'));
 
@@ -119,7 +123,7 @@ describe('a part known to be good to copy', () => {
   // The first: which chip works is asked once in a run, at the first save that may use one.
   it('beside a slide, is made on one thread, and the computer’s video chip is not even tried', async () => {
     const path = video('beside.mp4');
-    const kept = keptParts(path, [part], join(work(), 'beside'), () => []);
+    const kept = keeps(path, [part], join(work(), 'beside'), () => []);
     const copy: CopyOptions = { ...kept, lengthMs: 26_240, waitForPlaying: true, strictPriority: true };
     fixture.activity.show = true;
     asked.length = 0;
@@ -150,7 +154,7 @@ describe('a part known to be good to copy', () => {
       {
         ...{ path, name: 'long.mp4', info: first.info, ...part },
         progress: (fraction) => {
-          if (fraction !== null) seen.push(fraction);
+          seen.push(fraction);
         },
       },
       work(),
@@ -181,7 +185,7 @@ describe('a part known to be good to copy', () => {
       const path = video(`${name}.mp4`, { hz });
       const parts = times.map(([startMs = 0, endMs = 0]) => ({ startMs, endMs }));
       const whole = vi.fn(() => []);
-      const kept = keptParts(path, parts, join(work(), 'clip'), whole);
+      const kept = keeps(path, parts, join(work(), 'clip'), whole);
       const copy: CopyOptions = { ...kept, lengthMs: 28_600, waitForPlaying: true, strictPriority: true };
       const made = await fixture.conversions.saveCopy(
         ...([path, join(fixture.dir, `${name} clip.mp4`), fixture.info, copy] as const),
@@ -204,8 +208,10 @@ describe('any other is made whole, by the one command as before', () => {
     const kept = keptParts(file, parts, work(), whole);
     const [first, ...more] = read(file, parts);
     if (!first) throw new Error('Not read.');
-    kept.inspect(first.info, { ...first, more });
-    return { kept, whole: kept.pieces?.list().length === 0 && kept.args('x')[0] === 'the one command' };
+    kept?.inspect(first.info, { ...first, more });
+    // Null: not even read for it.
+    const asBefore = !kept || (kept.pieces?.list().length === 0 && kept.args('x')[0] === 'the one command');
+    return { kept, whole: asBefore };
   };
   it('a short part, a keyframe that leans on the one before, mono sound, pictures left out, chapters', () => {
     const path = video('good.mp4');
@@ -234,12 +240,12 @@ describe('any other is made whole, by the one command as before', () => {
   it('and so is one whose pieces cannot be made, or do not pass their proof', () => {
     for (const goes of ['failed', 'again'] as const) {
       const { kept } = asIs(join(fixture.dir, 'good.mp4'));
-      const { pieces } = kept;
+      const pieces = kept?.pieces;
       expect(pieces?.list().length).toBeGreaterThan(0);
       if (goes === 'failed') expect(pieces?.failed([0])).toBeNull();
       else expect(pieces?.again([0])).toBe(true);
       expect(pieces?.list()).toEqual([]);
-      expect(kept.args('x')).toEqual(['the one command']);
+      expect(kept?.args('x')).toEqual(['the one command']);
     }
   });
 });

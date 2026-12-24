@@ -9,7 +9,7 @@ import { Dialog } from '../ui/Dialog';
 import { TextInput } from '../ui/Field';
 import { Notice } from '../ui/Notice';
 import { Checkbox } from '../ui/Toggle';
-import { Download } from '../ui/icons';
+import { Upload } from '../ui/icons';
 import { useLibrary } from './library-store';
 
 interface BundleExportView {
@@ -70,7 +70,7 @@ export function KirtanBundleButton() {
   return (
     <>
       <IconButton
-        icon={Download}
+        icon={Upload}
         label="Export kirtan bundle…"
         size="sm"
         {...work}
@@ -120,6 +120,7 @@ function KirtanBundleForm() {
   const busy = useBundleExport((s) => s.busy);
   const notice = useBundleExport((s) => s.notice);
   const kirtans = useMemo(() => presentations.filter((p) => p.kirtanTracks !== null), [presentations]);
+  const libraries = useMemo(() => new Set(kirtans.map((p) => p.libraryName)).size, [kirtans]);
   const [selected, setSelected] = useState(() => {
     const view = useBundleExport.getState();
     const wanted = view.busy ? view.chosen : useLibrary.getState().marked;
@@ -193,7 +194,7 @@ function KirtanBundleForm() {
                 disabled={busy}
                 onChange={(e) => choose(p.id, e.target.checked)}
               />
-              <span className="pl-6 text-xs text-muted">{p.libraryName}</span>
+              {libraries > 1 && <span className="pl-6 text-xs text-muted">{p.libraryName}</span>}
             </div>
           ))}
           {shown.length === 0 && (

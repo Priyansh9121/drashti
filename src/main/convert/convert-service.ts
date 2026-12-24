@@ -241,7 +241,7 @@ interface Running {
 export interface FitOptions {
   maxHeight: number;
   /** How far it has got (0 to 1), when it can be told. */
-  progress?(fraction: number | null): void;
+  progress?(fraction: number): void;
   /** Why it waits, or null when it goes on. */
   waiting?(note: string | null): void;
 }
@@ -321,7 +321,7 @@ export interface CopyOptions {
   /** Bounded artifacts reserve their actual upper bound, rather than a whole source-sized video. */
   estimatedBytes?: number;
   kind?: 'analysis' | 'proxy' | 'clip';
-  progress?(fraction: number | null): void;
+  progress?(fraction: number): void;
   waiting?(note: string | null): void;
 }
 
@@ -910,7 +910,7 @@ export class ConvertService {
     const free = this.deps.freeBytes(this.deps.mediaDir);
     if (free - size < KEEP_FREE_BYTES)
       return fail(
-        `Only ${gb(free)} is free on the disk, and Drashti keeps 2 GB free. Free up some space, then convert again.`,
+        `Only ${gb(free)} is free on the drive, and Drashti keeps 2 GB free. Free up some space, then convert again.`,
         true,
       );
     const running: Running = { job, child: null, tmp: null, stop: null, limitMs: 0 };
@@ -1065,7 +1065,7 @@ export class ConvertService {
     } else {
       job.state = 'failed';
       job.retryable = true;
-      job.message = `Stopped: the disk has less than 2 GB free (${gb(this.deps.freeBytes(this.deps.mediaDir))}). Free up some space, then convert again.`;
+      job.message = `Stopped: the drive has less than 2 GB free (${gb(this.deps.freeBytes(this.deps.mediaDir))}). Free up some space, then convert again.`;
       this.deps.log('warn', 'A conversion stopped: less than 2 GB free');
     }
     this.changed();
@@ -1268,7 +1268,26 @@ export class ConvertService {
     }
     if (ready < 0) return;
     const [job] = this.files.splice(ready, 1);
-    if (job) void this.runFile(job);
+    if (job)
+      void this.runFile(job).catch((error: unknown) => {
+        this.broke(job, error);
+      });
+  }
+
+  /** Whatever breaks as a file is prepared ends that one, in plain words and in the log: the next goes on. */
+  private broke(job: FileJob, error: unknown): void {
+    this.deps.log('warn', `A file could not be prepared: ${String(error)}`);
+    const running = this.runningFile;
+    if (running?.job === job) {
+      endAll(running);
+      removeQuietly(running.tmp);
+      this.runningFile = null;
+    }
+    job.resolve({
+      ok: false,
+      message: 'Drashti could not prepare this file. Check it and the choices, then try again.',
+    });
+    this.watch();
   }
 
   /** Reserve the estimated output size, with 50% headroom for a part with a higher bitrate. */
@@ -1297,8 +1316,8 @@ export class ConvertService {
     if (!needsSpace) return null;
     const advice = `Free up some space, then ${action} again.`;
     return action === 'save it'
-      ? `This cut needs about ${formatBytes(estimate)}, and only ${gb(free)} is free on this disk (Drashti keeps 2 GB free). ${advice}`
-      : `Only ${gb(free)} is free on this disk, and Drashti keeps 2 GB free. ${advice}`;
+      ? `This cut needs about ${formatBytes(estimate)}, and only ${gb(free)} is free on this drive (Drashti keeps 2 GB free). ${advice}`
+      : `Only ${gb(free)} is free on this drive, and Drashti keeps 2 GB free. ${advice}`;
   }
 
   /** Header/index reads stay in the same idle worker and wait for all stderr before parsing. */
@@ -1383,7 +1402,7 @@ export class ConvertService {
     limitMs: number,
     told: (ms: number) => void,
     takes?: (chunk: Buffer) => void,
-  ): { stop(): void; ended: Promise<FfmpegEnd> } {
+  ): { stop: () => void; ended: Promise<FfmpegEnd> } {
     const { copy, waitForShow } = running.job;
     const { child, guarded, priorityFailed } = this.preparationProcess(
       ffmpeg,
@@ -1406,15 +1425,16 @@ export class ConvertService {
         /* Existing conversions may keep their priority. */
       }
     }
-    child.stdout.on('data', (chunk: Buffer) => {
-      if (running.stop || end.priorityFailed || end.outputFailed) return;
-      try {
-        takes?.(chunk);
-      } catch {
-        end.outputFailed = true;
-        letGo(child);
-      }
-    });
+    if (takes)
+      child.stdout.on('data', (chunk: Buffer) => {
+        if (running.stop || end.priorityFailed || end.outputFailed) return;
+        try {
+          takes(chunk);
+        } catch {
+          end.outputFailed = true;
+          letGo(child);
+        }
+      });
     this.pauseForActivity(running, waitForShow);
     const reader = new ProgressReader(
       ({ outTimeMs }) => {
@@ -1709,57 +1729,40 @@ export class ConvertService {
         return;
       }
       const { info } = probe;
-      try {
-        const issue = job.copy.inspect(info, { words: probe.words, packets: probe.packets, more });
-        if (issue === false) {
-          done({ ok: true, copy: null });
-          return;
-        }
-        if (typeof issue === 'string') {
-          done({ ok: false, message: issue });
-          return;
-        }
-        // Combine videos… (alpha.22): its length as planned once every file was read (all of them together).
-        if (job.copy.alsoRead && job.copy.lengthMs > (lengthMs ?? 0)) {
-          lengthMs = job.copy.lengthMs;
-          running.limitMs = this.workMs(lengthMs);
-        }
-        if (!lengthMs && info.durationMs) {
-          lengthMs = info.durationMs;
-          running.limitMs = this.workMs(lengthMs);
-        }
-      } catch {
-        done({
-          ok: false,
-          message: 'This video cannot be prepared with these choices. Check its information, then try again.',
-        });
+      const issue = job.copy.inspect(info, { words: probe.words, packets: probe.packets, more });
+      if (issue === false) {
+        done({ ok: true, copy: null });
         return;
       }
+      if (typeof issue === 'string') {
+        done({ ok: false, message: issue });
+        return;
+      }
+      // Combine videos… (alpha.22): its length as planned once every file was read (all of them together).
+      if (job.copy.alsoRead && job.copy.lengthMs > (lengthMs ?? 0)) {
+        lengthMs = job.copy.lengthMs;
+        running.limitMs = this.workMs(lengthMs);
+      }
+      if (!lengthMs && info.durationMs) {
+        lengthMs = info.durationMs;
+        running.limitMs = this.workMs(lengthMs);
+      }
     }
-    let end: FfmpegEnd & { message?: string };
-    try {
-      const args = () =>
-        job.copy
-          ? job.copy.args(tmp)
-          : convertArgs('mp4', job.source, tmp, job.info, { maxHeight: job.options.maxHeight });
-      const whole = () =>
-        this.wholeFor(
-          ...([running, ffmpeg, args] as const),
-          (ms) => {
-            if (lengthMs) job.options.progress?.(Math.max(0, Math.min(1, ms / lengthMs)));
-          },
-          job.copy?.stdout?.bind(job.copy),
-        );
-      end = job.copy?.pieces
-        ? await this.piecesFor(running, ffmpeg, job.copy, job.copy.pieces, whole)
-        : await whole();
-    } catch {
-      done({
-        ok: false,
-        message: 'Drashti could not prepare these choices. Check the video, then try again.',
-      });
-      return;
-    }
+    const args = () =>
+      job.copy
+        ? job.copy.args(tmp)
+        : convertArgs('mp4', job.source, tmp, job.info, { maxHeight: job.options.maxHeight });
+    const whole = () =>
+      this.wholeFor(
+        ...([running, ffmpeg, args] as const),
+        (ms) => {
+          if (lengthMs) job.options.progress?.(Math.max(0, Math.min(1, ms / lengthMs)));
+        },
+        job.copy?.stdout?.bind(job.copy),
+      );
+    const end: FfmpegEnd & { message?: string } = job.copy?.pieces
+      ? await this.piecesFor(running, ffmpeg, job.copy, job.copy.pieces, whole)
+      : await whole();
     const { code, said, priorityFailed, outputFailed } = end;
     const stop = this.pauseForActivity(running, job.waitForShow);
     if (code !== 0 || stop || priorityFailed || outputFailed) {
@@ -1811,10 +1814,9 @@ export class ConvertService {
         ok: false,
         message:
           stop === 'space'
-            ? `Stopped: this disk has less than 2 GB free. Free up some space, then ${saving ? 'save it' : 'import it'} again.`
-            : end.message !== undefined
-              ? end.message
-              : unheld
+            ? `Stopped: this drive has less than 2 GB free. Free up some space, then ${saving ? 'save it' : 'import it'} again.`
+            : (end.message ??
+              (unheld
                 ? 'One of its streams is of a kind an MP4 cannot hold, so it cannot be saved as an MP4 without converting it.'
                 : job.copy?.kind
                   ? 'Drashti could not prepare this video. Check its file and choices, then try again.'
@@ -1822,7 +1824,7 @@ export class ConvertService {
                     ? job.copy?.mediaKind === 'audio'
                       ? 'FFmpeg could not save it as M4A.'
                       : 'FFmpeg could not save it as an MP4.'
-                    : `FFmpeg could not make it ${height}p.`,
+                    : `FFmpeg could not make it ${height}p.`)),
       });
       return;
     }
@@ -1895,7 +1897,7 @@ export class ConvertService {
           ok: false,
           message: stopped
             ? 'Stopped.'
-            : 'Drashti could not keep the prepared copy. Check free disk space and the video, then try again.',
+            : 'Drashti could not keep the prepared copy. Check the drive’s free space and the video, then try again.',
           ...(stopped ? { stopped: true } : {}),
         });
         return;
@@ -1917,7 +1919,7 @@ export class ConvertService {
         ok: false,
         message:
           job.copy?.kind === 'analysis'
-            ? 'Drashti could not keep this video analysis. Check its source and free disk space, then try again.'
+            ? 'Drashti could not keep this video analysis. Check its source and the drive’s free space, then try again.'
             : saving
               ? 'Drashti could not save it there: choose another folder.'
               : 'Drashti could not keep the smaller copy: ask the admin.',

@@ -202,6 +202,37 @@ describe('combinePlan: what is copied and what is made', () => {
     expect(pieces.at(-1)?.[3]).toBe(plan.lengthMs / 1000);
   });
 
+  it('makes a film with one keyframe, at its start, in one go: in pieces, each would be read from there (secread5)', () => {
+    const other = (gap: number): CombineInput => ({
+      ...input('/media/b.mp4', { width: 640, height: 360, durationMs: 100_000 }),
+      packets: listed(100, { gap }),
+    });
+    const [first, last] = [whole('/media/a.mp4', 10), whole('/media/c.mp4', 50, { fresh: 0 })];
+    expect(made(combinePlan([first, other(100_000), last]))).toEqual([
+      ['copy', '0', 0, 10],
+      ['make', '1', 10, 110],
+      ['make', '2', 110, 130],
+      ['make', '2', 130, 160],
+    ]);
+    // Dissolving into the next: up to where that one stands alone.
+    expect(made(combinePlan([first, other(100_000), last], dissolve)).slice(1)).toEqual([
+      ['make', '0+1+2', 9, 109],
+      ['make', '2', 109, 129],
+      ['make', '2', 129, 158],
+    ]);
+    // Any other in pieces, as before.
+    expect(made(combinePlan([first, other(250)]))).toHaveLength(6);
+  });
+
+  it('says which pieces are larger than 4K, in what they read or make: those are made one at a time (secread5)', () => {
+    const large = (width: number, height: number) =>
+      combinePlan([input('/media/a.mp4'), input('/media/b.mp4', { width, height })]).pieces.map(
+        (piece) => piece.large,
+      );
+    expect(large(3840, 2160)).toEqual([undefined, false, false]);
+    expect(large(5120, 2880)).toEqual([undefined, false, true]);
+  });
+
   it('names a piece by what it holds, so the same one is never made twice and another file never takes it', () => {
     const names = (sha256: string) =>
       combinePlan([{ ...whole('/media/a.mp4'), sha256 }, whole('/media/b.mp4')], dissolve).pieces.map(
@@ -519,7 +550,7 @@ describe('how a piece is made', () => {
       ...['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-threads', '4'],
     ]);
     const one = first?.args('/work/out', 'libx264', 1) ?? [];
-    expect(one.filter((_arg, i) => /threads$/u.test(one[i - 1] ?? ''))).toEqual(['1', '1', '1']);
+    expect(one.filter((_arg, i) => one[i - 1]?.endsWith('threads') === true)).toEqual(['1', '1', '1']);
     const chip = first?.args('/work/out', 'h264_videotoolbox', 2) ?? [];
     expect(chip).toContain('h264_videotoolbox');
     expect(chip).not.toContain('libx264');

@@ -30,6 +30,7 @@ import {
   revokeSourceContent,
   startEditing,
   stopEditing,
+  type TypeAt,
   undo as undoStep,
   useEditor,
 } from './editor-store';
@@ -50,6 +51,7 @@ import {
   toggleWords,
   unlistAtStart,
   withRuns,
+  wordAround,
 } from './runs-doc';
 
 /*
@@ -87,7 +89,7 @@ export function finishTextEditing(): void {
 export function pauseTyping(): ((name?: (id: string) => string) => void) | null {
   const typing = useEditor.getState().editing !== null ? active : null;
   // Where the page has it: the typing hears of an arrow a moment after it, and the Save may come between.
-  const at = getSelection();
+  const at = typing && getSelection();
   const caret = typing?.view.coordsAtPos(
     at?.focusNode && typing.view.dom.contains(at.focusNode)
       ? typing.view.posAtDOM(at.focusNode, at.focusOffset)
@@ -240,10 +242,13 @@ function listDecorations(doc: PMNode, el: TextElement): DecorationSet {
 function commitWords(view: EditorView, elementId: string, slideId: string): void {
   const s = useEditor.getState();
   if (!s.doc) return;
-  const el = findSlide(s.doc, slideId)?.elements.find((e) => e.id === elementId);
+  const slide = findSlide(s.doc, slideId);
+  const el = slide?.elements.find((e) => e.id === elementId);
   if (el?.kind !== 'text') return;
   const made = s.made.includes(elementId);
-  const next = withRuns(el, runsOf(view.state.doc), made ? (currentLook()?.langs ?? {}) : undefined);
+  // On a PDF's page they keep the ink and size they were put there with: the theme's words are for its own ground.
+  const langs = slide?.documentPage?.ext === 'pdf' ? undefined : currentLook()?.langs;
+  const next = withRuns(el, runsOf(view.state.doc), made ? (langs ?? {}) : undefined);
   const before = made && el.text === '' ? justPut(slideId, elementId) : null;
   if (made && next.text.trim() === '') {
     if (before) useEditor.setState({ doc: before, past: s.past.slice(0, -1), selection: [] });
@@ -376,11 +381,12 @@ export function TextBoxEditor({
         },
         // Nothing is dropped in: words are typed or pasted.
         handleDrop: () => true,
-        // The second press of the double-click that opened the box puts the caret there; it chooses no word.
+        // The second press of the double-click that opened the box chooses the word there.
         handleDOMEvents: {
           mousedown: (_view, event) => {
             if (event.detail !== 2 || event.timeStamp - opened > 500) return false;
             event.preventDefault();
+            typeAt({ x: event.clientX, y: event.clientY, word: true });
             return true;
           },
         },
@@ -389,10 +395,14 @@ export function TextBoxEditor({
     view.current = pm;
     active = { view: pm, elementId: el.id, commit: () => commitWords(pm, el.id, slideId) };
     pm.focus();
-    // The caret where the double-click was, or after the last word.
-    const pos = at ? pm.posAtCoords({ left: at.x, top: at.y })?.pos : undefined;
-    const doc = pm.state.doc;
-    pm.dispatch(pm.state.tr.setSelection(TextSelection.create(doc, pos ?? doc.content.size - 1)));
+    // The caret where the click was, or after the last word; the word a double-click was on, chosen.
+    const typeAt = (place: TypeAt | null) => {
+      const pos = place ? pm.posAtCoords({ left: place.x, top: place.y })?.pos : undefined;
+      const { doc, tr } = pm.state;
+      const word = place?.word && pos !== undefined ? wordAround(doc, pos) : null;
+      pm.dispatch(tr.setSelection(word ?? TextSelection.create(doc, pos ?? doc.content.size - 1)));
+    };
+    typeAt(at);
     return () => {
       if (active?.view === pm) active = null;
       pm.destroy();

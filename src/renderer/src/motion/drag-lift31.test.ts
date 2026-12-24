@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import drag from './console-native-drag30.ts?raw';
 import { POINTER_CARD31 } from './console-pointer-drag30';
-import { landingTop31, roomFor31, solid31 } from './drag-lift31';
+import { landingTop31, placesInSight31, roomFor31, solid31 } from './drag-lift31';
 
 const room = (...of: Parameters<typeof roomFor31>) => [...roomFor31(...of)].sort(([a], [b]) => a - b);
 
@@ -35,6 +35,36 @@ it('it lands where the list will have it, whichever side it came from', () => {
   expect(landingTop31(row, 'before', 4, 44, true)).toBe(152);
   expect(landingTop31(row, 'after', 4, 44, false)).toBe(248);
   expect(landingTop31(row, 'after', 4, 44, true)).toBe(200);
+});
+it('measures the rows in sight, the one in the hand, and a deck out of sight once', () => {
+  let measured = 0;
+  const box = (name: string, top: number, height: number, deck: object | null = null) => ({
+    name,
+    closest: () => deck as Element | null,
+    getBoundingClientRect: () => {
+      measured += 1;
+      return { top, bottom: top + height } as DOMRect;
+    },
+  });
+  const rows = Array.from({ length: 300 }, (_, i) => {
+    const deck = box('deck', i * 1000 - 10_000, 1000);
+    return Array.from({ length: 21 }, (_, j) =>
+      box(`${String(i)}.${String(j)}`, i * 1000 - 10_000 + j * 45, 44, deck),
+    );
+  }).flat();
+  const [inHand] = rows;
+  if (!inHand) throw new Error('no rows');
+  const places = placesInSight31(rows, inHand, 800);
+  expect(rows.filter((row) => places.has(row))).toEqual(
+    rows.filter((row, i) => {
+      const { top, bottom } = row.getBoundingClientRect();
+      return i === 0 || (bottom > -200 && top < 1000);
+    }),
+  );
+  measured = 0;
+  placesInSight31(rows, inHand, 800);
+  // 300 decks, the one in the hand and the 42 rows of the two decks near the window, never all 6,300.
+  expect(measured).toBe(343);
 });
 it('reads how solid a ground is, however the browser writes its colour', () => {
   expect(solid31('rgb(12, 14, 20)')).toBe(1);

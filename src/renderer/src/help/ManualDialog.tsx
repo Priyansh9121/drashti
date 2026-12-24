@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Words31 } from '../ui/Answers31';
 import {
-  indexChapter,
-  type IndexedChapter,
   MANUAL_CHAPTERS,
   MANUAL_PRINT_WAITS,
   type ManualChapterId,
@@ -14,18 +12,18 @@ import {
   savedWhere,
   searchManual,
 } from '../../../shared/manual';
-import { type Block, parseMarkdown, passagesOf } from '../../../shared/markdown';
+import { parseMarkdown } from '../../../shared/markdown';
 import { cutText } from '../../../shared/text';
 import { useEngine } from '../engine/engine-store';
-import { useBesideShow31 } from '../engine/show-on31';
 import { useStream } from '../stream/stream-store';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { Dialog } from '../ui/Dialog';
 import { TextInput } from '../ui/Field';
 import { Loading } from '../ui/States';
+import { whenFree } from '../ui/when-free';
 import { GuideText, type PictureOf } from './GuideText';
-import { closeManual, useManual } from './manual-store';
+import { closeManual, manualIndex, readManual, useManual } from './manual-store';
 
 /*
  * The Drashti Manual (x37, Session 60; the owner's "A, new Manual", 19 Nov 2026): Help › Drashti Manual…, in Pro Mode
@@ -37,12 +35,6 @@ import { closeManual, useManual } from './manual-store';
  * it is open. Nothing in it touches the show. While the show is on it stands beside it (alpha.31): never over the show
  * controls, Next or LIVE, which can all be pressed.
  */
-
-interface Loaded {
-  chapters: Record<ManualChapterId, Block[]>;
-  index: IndexedChapter[];
-  sizes: Record<string, [number, number]>;
-}
 
 export function ManualDialog({ allowExport = true }: { allowExport?: boolean } = {}) {
   const open = useManual((s) => s.open);
@@ -72,7 +64,8 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
   const chapter = useManual((s) => s.chapter);
   const passage = useManual((s) => s.passage);
   const query = useManual((s) => s.query);
-  const [loaded, setLoaded] = useState<Loaded | string | null>(null);
+  const doc = useManual((s) => s.text);
+  const [unread, setUnread] = useState<string | null>(null);
   const [busy, setBusy] = useState<'print' | 'pdf' | null>(null);
   const [said, setSaid] = useState<{ text: string; problem: boolean } | null>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -81,30 +74,26 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
   const layers = useEngine((st) => st.state?.layers ?? null);
   const stream = useStream((st) => st.status);
   const waits = manualPrintWaits(layers, stream);
-  const beside = useBesideShow31();
-  // Every chapter, read once as the window opens (they are small, and the search looks in them all).
+  // Every chapter, read as the window first opens (they are small, and the search looks in them all).
   useEffect(() => {
     let live = true;
-    void window.drashti.manual.read().then((r) => {
-      if (!live) return;
-      if (!r.ok) {
-        setLoaded(r.message);
-        return;
-      }
-      const chapters = {} as Record<ManualChapterId, Block[]>;
-      for (const c of r.chapters) chapters[c.id] = parseMarkdown(c.text);
-      setLoaded({
-        chapters,
-        index: r.chapters.map((c) => indexChapter(c.id, passagesOf(chapters[c.id]))),
-        sizes: r.sizes,
-      });
+    void readManual().then((read) => {
+      if (live && !read.ok) setUnread(read.message);
     });
     return () => {
       live = false;
     };
   }, []);
-  const doc = typeof loaded === 'object' && loaded !== null ? loaded : null;
-  const results = useMemo(() => (doc ? searchManual(doc.index, query) : []), [doc, query]);
+  // The one shown, and the search's words of all of them as the window is free.
+  const blocks = useMemo(
+    () => parseMarkdown(doc?.chapters.find((c) => c.id === chapter)?.text ?? ''),
+    [doc, chapter],
+  );
+  useEffect(() => (doc ? whenFree(() => manualIndex(doc)) : undefined), [doc]);
+  const results = useMemo(
+    () => (doc && query !== '' ? searchManual(manualIndex(doc), query) : []),
+    [doc, query],
+  );
   const title = manualChapter(chapter).title;
   // The passage asked for (a result, a "?"), or the chapter's start, brought into view.
   useEffect(() => {
@@ -137,7 +126,7 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
       onClose={closeManual}
       closeLabel="Close the manual"
       testId="manual"
-      besideShow={beside}
+      besideShow
       className="h-[min(48rem,100%)]"
       // No padding of its own, its toolbar edge to edge (alpha.27, ui-dialogs11): marked ! to win, as px-5 and py-4 come
       // later in the sheet than p-0 and won until then (everything in it 20 px in from the title).
@@ -273,15 +262,16 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
             </div>
           )}
           <div className={cx('max-w-[75ch] pt-3', query !== '' && 'hidden')}>
-            {loaded === null ? (
+            {unread !== null ? (
+              <p role="alert">{unread}</p>
+            ) : doc === null ? (
               <Loading label="Opening the manual…" />
-            ) : typeof loaded === 'string' ? (
-              <p role="alert">{loaded}</p>
             ) : (
               <GuideText
-                blocks={loaded.chapters[chapter]}
+                of={chapter}
+                blocks={blocks}
                 current={passage}
-                sizes={loaded.sizes}
+                sizes={doc.sizes}
                 pictureOf={manualPicture}
               />
             )}

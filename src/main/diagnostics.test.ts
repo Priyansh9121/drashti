@@ -16,6 +16,7 @@ import {
   redactNames,
   saveDiagnostics,
   saveNodeDiagnostics,
+  writeDiagnosticsFile,
 } from './diagnostics';
 
 /* Placeholder names and words only. */
@@ -183,6 +184,21 @@ describe('diagnostics', () => {
     expect(readFileSync(join(ticked, 'Drashti diagnostics 2026-09-29 10-05.txt'), 'utf8')).toContain(
       'Included: in the folder with this file.',
     );
+  });
+
+  it('saved again within the same minute: a file or folder of its own, never over the one there', () => {
+    const dump = pretendDump(mkdtempSync(join(tmpdir(), 'drashti-crashpad-')));
+    const now = new Date(2026, 8, 29, 10, 5);
+    const name = 'Drashti diagnostics 2026-09-29 10-05';
+    for (const included of [false, true]) {
+      const dir = mkdtempSync(join(tmpdir(), 'drashti-desktop-'));
+      const all = ['placeholder first', 'placeholder second', 'placeholder third'];
+      const saved = all.map((text) => writeDiagnosticsFile(dir, now, text, { files: [dump], included }));
+      const ext = included ? '' : '.txt';
+      expect(saved).toEqual(['', ' (2)', ' (3)'].map((n) => join(dir, `${name}${n}${ext}`)));
+      const inside = (path: string) => (included ? join(path, `${name}.txt`) : path);
+      expect(saved.map((path) => readFileSync(inside(path), 'utf8'))).toEqual(all);
+    }
   });
 });
 
