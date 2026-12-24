@@ -16,7 +16,7 @@ import {
   type PageGlobals,
 } from './helpers';
 import { unmeasuredWays } from './measured-ways';
-import { barGround, panelsDrawn, panelsOf } from './panel-paints';
+import { barGround, paintsBehind, panelsDrawn, panelsOf } from './panel-paints';
 
 /*
  * Palette-preserving Depth: every appearance uses square-clipped inner rooms and a static under-content corner ring.
@@ -221,7 +221,12 @@ const depthOf = (
     // The room round the middle's own content, 8 px on every side, and round all three columns' in Simple Mode (the
     // owner's "more room" of 20 Dec 2026: --depth-gap, console-look30.css).
     left: panel(list, mode === 'pro' ? 'hidden hidden' : 'clip clip', mode === 'pro' ? '0px' : '8px'),
-    middle: panel(own.zones.middle[0] ?? '', 'clip clip', '8px'),
+    // In a colour of glass the middle is its ground, seen through the column, but under Today, which is a pane.
+    middle: panel(
+      own.glass && own.zones.middle.length === 1 ? CLEAR : (own.zones.middle[0] ?? ''),
+      'clip clip',
+      '8px',
+    ),
     right: panel(
       mode === 'pro' && (own.light || own.glass) ? CLEAR : glass,
       'clip clip',
@@ -847,6 +852,10 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     right: black.right,
     splitter: black.splitter,
   });
+  expect(
+    await paintsBehind(win, '[data-testid="column-middle"]'),
+    'Simple Mode: the colour’s own ground behind the middle',
+  ).toEqual((await panelsOf(win, BLACK.id)).zones.middle);
   expect(await barTrim(win, BLACK.id), 'Simple Mode: its bar under a line of the colour’s metal').toEqual([
     true,
     await lineOf(win, 2),
