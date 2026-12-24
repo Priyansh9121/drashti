@@ -107,6 +107,8 @@ let drawings: Drawing[] = [];
 let seenOf: number[] = [];
 /** Every frame a show was given. */
 let shown: ShowFrame[] = [];
+/** The canvases that were drawn on anew. */
+const wiped = new Set<unknown>();
 let seen = 1920;
 
 /** The fonts of the page's own rules, each as far as it is: any other name in a list is one nobody has. */
@@ -125,7 +127,10 @@ function paper(canvas: { width: number; height: number }): object {
   const set: Record<string, unknown> = { font: '10px sans-serif' };
   const own: Record<string, unknown> = {
     canvas,
-    clearRect: () => drawings.push({ by: null, text: '', font: '' }),
+    clearRect: () => {
+      wiped.add(canvas);
+      drawings.push({ by: null, text: '', font: '' });
+    },
     // A show that comes in over its time: how much of it is seen.
     fillRect: () => {
       if (set['globalCompositeOperation'] === 'destination-in') seenOf.push(Number(set['globalAlpha']));
@@ -575,6 +580,25 @@ describe('an animated timer put up before its pictures are made', () => {
     while (made.size < 40) await frame(70);
     await frames(500);
     expect((await frames(1000)).length).toBeGreaterThan(50);
+  });
+
+  it('without a graphics chip an old computer never makes pictures and draws in one frame', async () => {
+    (await import('../chipless')).setDrawsWithoutChip(true);
+    slowly('volcano');
+    for (const color of [undefined, '#ff0000']) {
+      await up('volcano', { color });
+      await frame(70);
+      // Its own canvas, and the sheet the pictures are made with.
+      const all = new Set<unknown>();
+      for (let i = 0; i < 100; i++) {
+        wiped.clear();
+        await frame(70);
+        expect(wiped.size, `${color ?? 'its own colour'}, frame ${String(i)}`).toBeLessThanOrEqual(1);
+        for (const one of wiped) all.add(one);
+      }
+      expect(all.size).toBe(2);
+      expect(shown.at(-1)?.color ?? undefined).toBe(color);
+    }
   });
 
   it('without a graphics chip rests while a press in its window is answered, and goes on after that', async () => {

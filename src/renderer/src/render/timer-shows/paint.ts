@@ -113,14 +113,20 @@ export function madeAhead(on: CanvasRenderingContext2D, show: TimerShow, frame: 
   return drawnWithin(TURN_MS, () => drawShow(on, show, frame));
 }
 
+let aside: CanvasRenderingContext2D | null = null;
 /**
- * Makes a few of the pictures a timer that is up is drawn from, on its own canvas, which is to be drawn on anew after
- * that; whether nothing is left to make.
+ * Makes a few of the pictures a timer that is up is drawn from; whether nothing is left to make. On its own canvas, which
+ * is to be drawn on anew after that; without a graphics chip only the pictures are wanted, and its canvas stays as it is.
  */
-export const madeHere = (ctx: CanvasRenderingContext2D, show: TimerShow, frame: ShowFrame): boolean =>
-  Math.min(frame.w, frame.h) >= LEAST &&
-  artHere(show) &&
-  drawnWithin(TURN_MS, () => drawShow(ctx, show, frame));
+export const madeHere = (ctx: CanvasRenderingContext2D, show: TimerShow, frame: ShowFrame): boolean => {
+  if (Math.min(frame.w, frame.h) < LEAST || !artHere(show)) return false;
+  if (drawsWithoutChip() && !aside) {
+    aside = document.createElement('canvas').getContext('2d');
+    if (aside) aside.canvas.width = aside.canvas.height = 1;
+  }
+  const on = drawsWithoutChip() && aside ? aside : ctx;
+  return drawnWithin(TURN_MS, () => drawShow(on, show, frame));
+};
 
 /** The show that has just been drawn comes in over the time alone, `p` of its way: the numbers never fade. */
 export function comeIn(ctx: CanvasRenderingContext2D, show: TimerShow, frame: ShowFrame, p: number): void {

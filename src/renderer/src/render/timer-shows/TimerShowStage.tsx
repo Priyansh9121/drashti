@@ -36,6 +36,8 @@ const NOTHING = { drawing: 0, making: 0 };
 const ANSWER_MS = 100;
 /** Once its pictures are here, its next ones are made in one frame of so many. */
 const TURNS_EVERY = 4;
+/** Frames this far apart (ms) are a slow page's: there one is given to those pictures alone, and what was drawn stays. */
+const SLOW_MS = 45;
 /**
  * Its pictures, the size, font and colour they are made in, and the colour it had before, which it keeps until they are
  * made (undefined: none); whether its time was seen alone, and when it came in over that (null: not yet).
@@ -72,25 +74,36 @@ export function TimerShowStage({
   const ref = useRef<HTMLCanvasElement>(null);
   const still = usePageReducedMotion();
   const pace = useRef(FULL_PACE);
-  // The font it was drawn in last ('': none yet) and what was drawn, and whether that was asked for since the page's last
-  // frame; when its size was looked at, how many screen pixels wide it was, and whether it is larger than a slow page's.
-  const drawn = useRef({ font: '', last: '', asked: false, sized: 0, seen: 0, large: false });
+  // The font it was drawn in last ('': none yet), what was drawn (null: nothing yet; '': it is to be drawn again), and
+  // whether that was asked for since the page's last frame; when its size was looked at, how many screen pixels wide it
+  // was, and whether it is larger than a slow page's.
+  const drawn = useRef({
+    font: '',
+    last: null as string | null,
+    asked: false,
+    sized: 0,
+    seen: 0,
+    large: false,
+  });
   const made = useRef({ ...NONE });
   /**
    * Draws what is due (`asked`: whatever was drawn before), and says how long that took and what was made before it (ms):
-   * its first pictures, or `ahead` a few of its next seconds' where there is no graphics chip.
+   * a few of its first pictures, or of its next seconds' where there is no graphics chip. There it says which (`does`),
+   * for one frame of an old computer has no time for both.
    */
   const paint = useCallback(
-    (asked: boolean, ahead = false): { drawing: number; making: number } => {
+    (asked: boolean, does: 'both' | 'make' | 'draw' = 'both'): { drawing: number; making: number } => {
       const canvas = ref.current;
       const ctx = canvas?.getContext('2d');
       if (!canvas || !ctx || covered || hidden()) return NOTHING;
       const was = drawn.current;
       const now = engineNow();
+      const chipless = drawsWithoutChip();
       let whole = asked;
+      let kept = was.last !== null;
       // Looked at again each second: a screen going full, or LIVE dragged wider, changes no size of its own.
       const second = Math.floor(now / 1000);
-      if (drawsWithoutChip() && !pace.current.small) pace.current = { ...pace.current, small: true };
+      if (chipless && !pace.current.small) pace.current = { ...pace.current, small: true };
       const shrinks = was.large && pace.current.small && digitsStand(frameAt(now, 2, 2).since);
       if (whole || shrinks || second !== was.sized) {
         was.sized = second;
@@ -106,6 +119,7 @@ export function TimerShowStage({
           canvas.width = w;
           canvas.height = h;
           whole = true;
+          kept = false;
         }
       }
       const frame = frameAt(now, canvas.width, canvas.height);
@@ -136,7 +150,7 @@ export function TimerShowStage({
         ...(font !== '' && { font }),
       });
       const here = as(frame);
-      if (font !== '' && (waits || (ahead && !rests && drawsWithoutChip())))
+      if (font !== '' && does !== 'draw' && (waits || (!asked && !rests && chipless)))
         made.current.its = makeMore(made.current.its, ctx, show, now, (at) =>
           at === now ? here : as(frameAt(at, canvas.width, canvas.height)),
         );
@@ -145,13 +159,18 @@ export function TimerShowStage({
       const { its, alone, before } = made.current;
       if (waits && its.to >= now) made.current.from = alone && !rests ? now : -Infinity;
       const late = font === '' || (waits && its.to < now);
+      // What was drawn last stands for one frame more: nothing was made on this canvas (paint.ts, madeHere).
+      if (kept && chipless && (does === 'make' || (late && before !== undefined))) {
+        was.last = '';
+        return { drawing: 0, making };
+      }
       if (late && before !== undefined) drawShow(ctx, show, { ...here, color: before });
       else if (late) {
         made.current.alone = true;
         drawTime(ctx, show, here);
       } else {
         // Making the pictures of this very moment has drawn it as well, but not without a graphics chip.
-        if (!(waits && its.to === now) || drawsWithoutChip()) drawShow(ctx, show, here);
+        if (!(waits && its.to === now) || chipless) drawShow(ctx, show, here);
         const come = (now - (made.current.from ?? -Infinity)) / AUDIENCE_TIMER_FADE_MS;
         if (come >= 0 && come < 1) comeIn(ctx, show, here, come);
       }
@@ -190,12 +209,16 @@ export function TimerShowStage({
     const tick = (at: number) => {
       n++;
       const waits = made.current.from === null;
+      const chipless = drawsWithoutChip();
+      const between = (waits || pace.current.every === 2) && n % 2 === 1;
+      // Without a chip pictures are made in the frames between, where it has some, and else in one of so many.
+      const makes = waits ? between : n % TURNS_EVERY === (pace.current.every === 2 ? 1 : 0);
+      const alone = between || (before !== null && at - before > SLOW_MS);
       // What was asked for since the last frame is in this one already.
       const rests =
-        drawn.current.asked ||
-        (drawsWithoutChip() && at - pressed < ANSWER_MS) ||
-        ((waits || pace.current.every === 2) && n % 2 === 1);
-      const took = rests ? NOTHING : paint(false, n % TURNS_EVERY === 0);
+        drawn.current.asked || (chipless && at - pressed < ANSWER_MS) || (between && !(chipless && makes));
+      const does = !chipless ? 'both' : !makes ? 'draw' : alone ? 'make' : 'both';
+      const took = rests ? NOTHING : paint(false, does);
       drawn.current.asked = false;
       // Not judged while it is covered or the computer asks for less movement: nothing of it is in those frames. Nor
       // while its first pictures are made.
