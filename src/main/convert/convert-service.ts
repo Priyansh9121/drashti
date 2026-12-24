@@ -1406,15 +1406,16 @@ export class ConvertService {
         /* Existing conversions may keep their priority. */
       }
     }
-    child.stdout.on('data', (chunk: Buffer) => {
-      if (running.stop || end.priorityFailed || end.outputFailed) return;
-      try {
-        takes?.(chunk);
-      } catch {
-        end.outputFailed = true;
-        letGo(child);
-      }
-    });
+    if (takes)
+      child.stdout.on('data', (chunk: Buffer) => {
+        if (running.stop || end.priorityFailed || end.outputFailed) return;
+        try {
+          takes(chunk);
+        } catch {
+          end.outputFailed = true;
+          letGo(child);
+        }
+      });
     this.pauseForActivity(running, waitForShow);
     const reader = new ProgressReader(
       ({ outTimeMs }) => {
