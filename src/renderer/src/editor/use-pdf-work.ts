@@ -232,7 +232,9 @@ export function usePdfWork(media: { open: boolean; waiting: () => boolean }) {
     const base = insertBase.current;
     const now = useEditor.getState();
     if (base?.doc !== now.doc || now.stamp !== base.stamp) {
-      tell('The slides changed while the reading copy was prepared. Choose Link source page again.');
+      tell(
+        'The slides changed while the reading copy was prepared. Press “Link the page it came from…” again.',
+      );
       return;
     }
     commit(changeSlide(base.doc, page.id, page), { select: [] });
