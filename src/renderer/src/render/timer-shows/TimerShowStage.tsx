@@ -32,6 +32,8 @@ const digitsStand = (since: number): boolean =>
   !Number.isFinite(since) || (since % 1000 >= 450 && since % 1000 < 800);
 
 const NOTHING = { drawing: 0, making: 0 };
+/** Without a graphics chip it rests this long after a press in its window (LIVE's): what answers the press comes first. */
+const ANSWER_MS = 100;
 /** Once its pictures are here, its next ones are made in one frame of so many. */
 const TURNS_EVERY = 4;
 /**
@@ -165,11 +167,21 @@ export function TimerShowStage({
     const next = () => {
       if (!clockHeld()) frame = requestAnimationFrame(tick);
     };
+    let pressed = -Infinity;
+    const press = (event: Event) => {
+      // Not again at once: while a key is held down it moves on between two rests.
+      if (event.timeStamp - pressed > 2 * ANSWER_MS) pressed = event.timeStamp;
+    };
+    window.addEventListener('pointerdown', press, true);
+    window.addEventListener('keydown', press, true);
     const tick = (at: number) => {
       n++;
       const waits = made.current.from === null;
       // What was asked for since the last frame is in this one already.
-      const rests = drawn.current.asked || ((waits || pace.current.every === 2) && n % 2 === 1);
+      const rests =
+        drawn.current.asked ||
+        (drawsWithoutChip() && at - pressed < ANSWER_MS) ||
+        ((waits || pace.current.every === 2) && n % 2 === 1);
       const took = rests ? NOTHING : paint(false, n % TURNS_EVERY === 0);
       drawn.current.asked = false;
       // Not judged while it is covered or the computer asks for less movement: nothing of it is in those frames. Nor
@@ -202,6 +214,8 @@ export function TimerShowStage({
       down();
       off();
       sized.disconnect();
+      window.removeEventListener('pointerdown', press, true);
+      window.removeEventListener('keydown', press, true);
       cancelAnimationFrame(frame);
     };
   }, [show, paint, frameAt, still, covered]);

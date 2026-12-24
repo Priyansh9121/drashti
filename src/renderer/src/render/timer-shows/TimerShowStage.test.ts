@@ -570,6 +570,26 @@ describe('an animated timer put up before its pictures are made', () => {
     expect((await frames(1000)).length).toBeGreaterThan(50);
   });
 
+  it('without a graphics chip rests while a press in its window is answered, and goes on after that', async () => {
+    (await import('../chipless')).setDrawsWithoutChip(true);
+    let press: ((event: { timeStamp: number }) => void) | undefined;
+    vi.stubGlobal('addEventListener', (kind: string, told: typeof press) => {
+      if (kind === 'pointerdown') press = told;
+    });
+    await up('volcano');
+    await frames(1000);
+    press?.({ timeStamp: performance.now() });
+    expect(await frames(90)).toEqual([]);
+    expect(kinds(await frames(200))).toEqual(['volcano in Noto Sans']);
+    // A key held down tells of itself again and again.
+    const seen: string[] = [];
+    for (let i = 0; i < 30; i++) {
+      press?.({ timeStamp: performance.now() });
+      seen.push(...(await frames(33)));
+    }
+    expect(seen.length).toBeGreaterThan(10);
+  });
+
   it('without a graphics chip has the pictures of a later second made before it comes, a few at a time', async () => {
     (await import('../chipless')).setDrawsWithoutChip(true);
     // From 4:55 on it is drawn from 40 pictures more, 10 ms each: as the lotus with one more petal open.
