@@ -42,6 +42,9 @@ const turnedRect = (r: Rect, about: Point, degrees = 0): Rect =>
     ].map((p) => turned(p, about, degrees)),
   );
 
+/** Where an object is seen, turned as it is. */
+export const seenAt = ({ frame, rotation }: SlideElement): Rect => turnedRect(frame, middle(frame), rotation);
+
 /** What two places have in common, or null. */
 export function common(a: Rect, b: Rect): Rect | null {
   const [x, y] = [Math.max(a.x, b.x), Math.max(a.y, b.y)];
@@ -156,7 +159,7 @@ const rect = (id: string, frame: Rect, fill: string): SlideElement => ({
 /** One of the page's shapes or pictures, cut to a place; null where nothing of it is there. */
 function pieceOf(element: SlideElement, place: Rect, id: string): SlideElement | null {
   const { frame, rotation } = element;
-  const both = common(turnedRect(frame, middle(frame), rotation), place);
+  const both = common(seenAt(element), place);
   if (!both) return null;
   if (element.kind === 'shape' && element.path && element.fill !== null) {
     const lines = outlines(element.path.commands, (p) =>

@@ -214,13 +214,15 @@ it('writes only the changed line in our letters, over a patch, as wide as the PD
   expect(patch).not.toHaveProperty('ofPage');
   expect(words).toMatchObject({ kind: 'text', text });
   // Opened again, the words that are gone are not there to be chosen under the ones in their place.
-  const again = page((await open()).doc);
-  expect(again.ground).toHaveLength(2);
-  expect(again.elements.filter((element) => element.kind === 'text').map((element) => element.text)).toEqual(
-    page(doc)
-      .elements.filter((element) => element.kind === 'text')
-      .map((element) => (element === own ? text : element.text)),
-  );
+  const again = await open();
+  const wordsOf = (slide: EditSlide) =>
+    slide.elements.flatMap((element) => (element.kind === 'text' ? [element.text] : []));
+  const now = wordsOf(page(doc)).map((each) => (each === own.text ? text : each));
+  expect(page(again.doc).ground).toHaveLength(2);
+  expect(wordsOf(page(again.doc))).toEqual(now);
+  // Nor on the page once it is turned.
+  save(turnPdfPageRight(again.doc, page(again.doc).id), again.stamp);
+  expect(wordsOf(page((await open()).doc))).toEqual(now);
 });
 
 it('keeps a line made longer on its page with narrower letters, which stay letters to read', async () => {

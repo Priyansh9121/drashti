@@ -147,8 +147,10 @@ test('printed letters that Drashti cannot type over say so, and one press writes
     const shots = process.env['A31_PDF_OUT'];
     for (const width of [1024, 1280, 1440, 1920]) {
       await sizeSlideEditor(s.app, s.ed, { width, height: Math.round(width * 0.63) });
-      await s.ed.keyboard.press('Escape');
       const at = await printed();
+      // Beside it first: nothing is chosen.
+      await s.ed.mouse.click(at.x + at.width * 2.5, at.y + at.height * 5);
+      await expect(anew).toHaveCount(0);
       await s.ed.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
       await expect(s.editor.getByTestId('editor-line')).toContainText('cannot read these printed letters');
       await expect(anew).toBeInViewport({ ratio: 1 });

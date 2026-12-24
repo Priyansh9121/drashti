@@ -1,5 +1,5 @@
 import type { Rect, RenderSlide, SlideElement, TextElement } from './model';
-import { common, groundUnder, isGround, ofGround, reachOf } from './page-ground';
+import { common, groundUnder, isGround, ofGround, reachOf, seenAt } from './page-ground';
 import type { Size } from './scaling';
 import { fitElements } from './slide-size';
 import { pdfWordBaseline } from './pdf-word-font';
@@ -47,12 +47,13 @@ export function changedBefore(
   const changed = new Set<SlideElement>();
   for (const patch of ground) {
     if (patch.ofPage !== 'patch') continue;
+    const place = seenAt(patch);
     let [best, most]: [SlideElement | null, number] = [null, 0];
     for (const own of page) {
       const reach = reachOf(own);
-      const both = common(patch.frame, reach);
+      const both = common(place, reach);
       if (!both || size(both) <= 0.5 * size(reach)) continue;
-      const fits = size(both) / (size(patch.frame) + size(reach) - size(both));
+      const fits = size(both) / (size(place) + size(reach) - size(both));
       if (fits > most) [best, most] = [own, fits];
     }
     if (best) changed.add(best);

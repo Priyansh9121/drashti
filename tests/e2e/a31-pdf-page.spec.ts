@@ -335,8 +335,11 @@ test('one changed line is written in its place, in English and in Gujarati; ever
       .filter({ hasText: to(words) })
       .last();
     await expect(shown).toHaveText(to(words));
-    const place = await shown.boundingBox();
-    if (!place) throw new Error('not in the hall');
+    const css = await shown.boundingBox();
+    if (!css) throw new Error('not in the hall');
+    // In the points of the hall's pictures: two to a CSS pixel on some displays.
+    const dots = await out.evaluate(() => devicePixelRatio);
+    const place = { x: css.x * dots, y: css.y * dots, width: css.width * dots, height: css.height * dots };
     // Its letters may stand out of its line by a little over a third of their size, as the lines round it do not.
     return round(place, place.height * 0.32);
   };
