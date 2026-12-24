@@ -276,7 +276,8 @@ async function sabha(env: Record<string, string> = {}, display = 0): Promise<Sho
     deckRow(words, made.text),
     deckRow(last, deck),
   ];
-  await setUpScreen(win, 'Main Hall', display);
+  // Screens that set themselves have the hall's already.
+  if (!env['DRASHTI_TEST_AUTO_SCREENS']) await setUpScreen(win, 'Main Hall', display);
   const hall = await outputPage(app);
   await outputReady(hall);
   const { port } = await networkOn(win);
@@ -1094,6 +1095,15 @@ test(`${String(ACTS)} times the projector is unplugged, plugged in, swapped, cha
       scale: 1,
     };
     const second: Projector = { ...projector, id: PRETEND + 1, label: 'Placeholder second', x: 1500 };
+    // The second has a job (Not used), so Drashti knows the two apart: one never seen before, in the projector's place
+    // in the moment that is pulled, is rightly taken for it (a new cable, another projector).
+    await plugged(app, [projector, second]);
+    const given = await win.evaluate(
+      (id) => (globalThis as PageGlobals).drashti.screens.setJob(id, 'none'),
+      second.id,
+    );
+    expect(given.ok, 'the second one is Not used').toBe(true);
+    await plugged(app, [projector]);
     let at = 0;
     let there = true;
     let two = false;
@@ -1200,6 +1210,41 @@ test('two projectors of one name, the hall’s in the other one’s socket: dark
       (await (globalThis as PageGlobals).drashti.screens.get()).uses.map((u) => u.role),
     );
     expect(roles.filter((role) => role !== null)).toEqual(['audience', 'audience']);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a television in the projector’s socket for a while, then the projector again and in another place: each has the hall’s picture by itself', async () => {
+  // Screens that set themselves, as at a sabha: the other tests of screens have them off.
+  const show = await sabha({ ...SCREEN_ENV, DRASHTI_TEST_AUTO_SCREENS: 'pretend' }, 1);
+  const { app, win } = show;
+  try {
+    await begin(show);
+    const { ids } = await wordsUp(show, 0);
+    const projector: Projector = {
+      id: PRETEND,
+      label: 'Extra display 1',
+      x: 60,
+      width: 1280,
+      height: 720,
+      scale: 1,
+    };
+    const television: Projector = { ...projector, id: PRETEND + 1, label: 'Placeholder television' };
+    const steps: [string, Projector[]][] = [
+      ['the projector', [projector]],
+      ['the television in its place', [television]],
+      ['neither', []],
+      ['the projector again, on the other side', [{ ...projector, x: 1500 }]],
+    ];
+    for (const [n, [what, list]] of steps.entries()) {
+      await plugged(app, list);
+      await win.keyboard.press('Space');
+      await expect
+        .poll(async () => (await hallWindows(app)).filter(Boolean).length, { message: what, timeout: 5000 })
+        .toBe(list.length);
+      if (list.length > 0) await slideIs(win, await outputPage(app), ids[n + 1] ?? '', what);
+    }
   } finally {
     await app.close();
   }
