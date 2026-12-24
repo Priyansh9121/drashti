@@ -240,13 +240,13 @@ const contour: Painter = (s) => {
   };
 };
 
-/** An even grid of small squares, each as large as the slow wave passing under it. */
+/** An even grid of small squares, each as large as the fold of light passing under it. */
 const squares: Painter = (s) => {
   const { width, height, k } = s;
   const pitch = 27;
   const columns = Math.ceil(width / k / pitch) + 1;
   const noise = softNoise(s.seed);
-  const turn = s.next() * 6.283;
+  const start = s.next();
   const side = turned(s.seed) ? 1 : -1;
   const size = new Float32Array(columns);
   const glow = new Float32Array(columns);
@@ -261,16 +261,15 @@ const squares: Painter = (s) => {
       const u = (i + 0.5) * pitch;
       const nx = (u * k) / width - 0.5;
       const ny = (v * k) / height - 0.5;
-      const wave =
-        0.5 +
-        0.5 *
-          Math.sin(u / 210 + side * v * 0.005 + turn + 2.1 * noise(u / 620, v / 520)) *
-          Math.cos(v / 290 - u / 760);
-      const edge = ease(0.12, 0.62, far(nx * 0.92, ny * 1.05));
-      const swell = wave * (0.26 + 0.74 * edge);
-      size[i] = 1.6 + 8.6 * swell;
-      glow[i] = 0.06 + 0.4 * swell + 0.1 * chance(i, j, s.seed) * edge;
-      warm[i] = ease(0.52, 0.9, swell);
+      // Long folds on a slant: each rises slowly and falls away at once.
+      const along = side * nx * 2.9 + ny * 1.8 + 0.5 * noise(u / 640, v / 560) + start;
+      const p = along - Math.floor(along);
+      const fold = p ** 1.7 * (1 - ease(0.86, 1, p));
+      const edge = ease(0.16, 0.5, far(nx * 0.92, ny * 1.05));
+      const swell = (0.1 + 0.9 * fold) * (0.14 + 0.86 * edge);
+      size[i] = 1.7 + 10.6 * swell;
+      glow[i] = 0.07 + 0.6 * swell + 0.05 * chance(i, j, s.seed) * edge;
+      warm[i] = ease(0.3, 0.8, swell);
     }
   };
   return (py, own, second) => {
@@ -335,7 +334,9 @@ const stippled: Painter = (s) => {
         }
         const up = Math.sqrt(1 - away * away);
         const face = clamp(-dx * 0.5 - dy * 0.66 + up * 0.56);
-        ink = s.ink > 0 ? 0.01 + 1.1 * face ** 1.7 : 0.01 + 0.85 * (1 - face) ** 1.7;
+        // The side turned away still has a thin rim of light, so the round is seen whole.
+        const rim = away ** 14 * 0.26;
+        ink = s.ink > 0 ? 0.01 + rim + 1.1 * face ** 1.7 : 0.01 + 0.85 * (1 - face) ** 1.7;
         break;
       }
       if (chance(i, j, s.seed + 2) > ink) continue;

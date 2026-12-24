@@ -151,8 +151,9 @@ function fields(seed: number): Source {
     for (const f of trees) {
       const up = (f.foot - v) / (f.foot - f.top);
       if (up <= 0 || up >= 1) continue;
-      // A flame's shape, its edge ragged.
-      const half = f.w * Math.sin(Math.PI * up ** 0.62) ** 0.7 * (0.9 + 0.3 * noise(f.x * 90, v * 11));
+      // A flame's shape, widest low down and standing on its foot, its edge ragged.
+      const half =
+        f.w * (1 - up ** 1.5) ** 0.8 * ease(-0.12, 0.2, up) * (0.9 + 0.3 * noise(f.x * 90, v * 11));
       if (Math.abs(u - f.x) < half) return [0.05 + 0.2 * clamp(0.5 + noise(u * 34, v * 9) * 1.6), 0.05];
     }
     if (v < hill) {
@@ -172,6 +173,14 @@ function fields(seed: number): Source {
     // Here and there a flower, larger the nearer it stands.
     const flower = ease(0.3, 0.42, noise(u * 34, v * 46)) * ease(0.3, 0.7, near);
     const ripe = 0.4 + 0.13 * rows * near + 0.22 * noise(u * 8, v * 30) + 0.1 * (1 - near);
+    // Each tree's shadow lies on the field, away from the sun.
+    let shade = 0;
+    for (const f of trees) {
+      const out = (u - f.x) * (sun < 0.5 ? 1 : -1);
+      const lies = ease(-f.w, -f.w * 0.4, out) * (1 - ease(f.w, f.w * 4.5, out));
+      shade = Math.max(shade, lies * (1 - ease(0.012, 0.03, Math.abs(v - f.foot))));
+    }
+    if (shade > 0.5) return [0.13, 0.35];
     return [mix(ripe, 0.72, flower), 0.96 - 0.16 * near * (0.5 - 0.5 * rows)];
   });
 }
