@@ -70,15 +70,16 @@ function placeOf(f: ShowFrame, lift = 0): Place {
   return { k, x: w / 2 - (SCENE.wide / 2) * k, y: top - SCENE.top * k, top, head };
 }
 
+/** From the middle of a digit's place to its upper edge in a font whose digits are tall ones, and to its foot (kit.ts, put). */
+const [OVER, UNDER] = [1.12 * (0.86 - 0.357), 1.12 * 0.357];
 /** Between the label and the steps: as large as it may be there. */
 function skyFor(f: ShowFrame, lift: number, most: number): Box {
   const { top, head } = placeOf(f, lift);
   const [x, w] = [f.numbers.x, f.numbers.w];
-  // The digits are 0.8 of their place.
-  const room = (top - head) / 0.8 - 0.07 * f.h;
+  const room = (top - head - 0.02 * f.h) / (OVER + UNDER);
   // In a small box, read from as far, as large as it can be; in a hall's whole picture with the sky about it.
   const h = Math.min(room, f.numbers.h * most * mix(1, 0.7, unit((f.h - 280) / 440)));
-  return { x, y: (head + top) / 2 - h / 2 - 0.012 * f.h, w, h };
+  return { x, y: Math.max((head + top) / 2 - 0.012 * f.h, head + OVER * h) - h / 2, w, h };
 }
 /** Where its time stands: in the sky over the steps. */
 export const diyasTime = (f: ShowFrame): Box => skyFor(f, 0, 1);
