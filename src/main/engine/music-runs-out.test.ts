@@ -153,12 +153,55 @@ describe('a fault in what time has done since the last change', () => {
       expect(engine.current.layers.audio?.mediaId).toBe('b');
     });
 
+  it('one that hears of a change throws each time: the next one hears, the slide counts and moves on, the log has it once', () => {
+    const source = new MemorySlideSource();
+    source.set('p', [textSlide('A', 'A'), textSlide('B', 'B')], [], {
+      autoAdvance: [null, 5000],
+      loop: true,
+    });
+    engine = new ShowEngine(source, new RecordingTransport(), () => clock, undefined, {
+      schedule: (delay, run) => {
+        jobs.push({ at: clock + delay, run });
+        return () => undefined;
+      },
+      onFault: (step) => logged.push(step),
+    });
+    jobs = [];
+    const hears: (string | undefined)[] = [];
+    engine.onChange(() => {
+      throw new Error('no');
+    });
+    engine.onChange((state) => hears.push(state.layers.slide?.slide.id));
+    press({ type: 'goLive', presentationId: 'p', slideIndex: 0 }, 'next');
+    expect(hears).toEqual(['A', 'B']);
+    elapse(6000);
+    expect([up(), logged]).toEqual(['A', ['what follows a change of the show']]);
+  });
+
+  it('the library cannot be read as the slide’s own time is asked for: Black-out goes on, and its count goes on', () => {
+    const source = new MemorySlideSource();
+    source.set('p', [textSlide('A', 'A'), textSlide('B', 'B')], [], { autoAdvance: [5000, null] });
+    engine = new ShowEngine(source, new RecordingTransport(), () => clock, undefined, {
+      schedule: () => () => undefined,
+      onFault: (step) => logged.push(step),
+    });
+    press({ type: 'goLive', presentationId: 'p', slideIndex: 0 });
+    const { autoAdvance } = engine.current;
+    source.order = () => {
+      throw new Error('no');
+    };
+    press('toggleBlackout');
+    expect(engine.current).toMatchObject({ blackout: true, autoAdvance });
+    expect(logged).toEqual(['how long the slide stays']);
+  });
+
   it('the computer’s clock set: Next goes up all the same', () => {
     const said: string[] = [];
     let set = 0;
     const source = new MemorySlideSource();
     source.set('p', [textSlide('A', 'A'), textSlide('B', 'B')]);
-    engine = new ShowEngine(source, new RecordingTransport(), () => clock, undefined, {
+    const transport = new RecordingTransport();
+    engine = new ShowEngine(source, transport, () => clock, undefined, {
       clockStep: () => {
         const by = set;
         set = 0;
@@ -167,13 +210,11 @@ describe('a fault in what time has done since the last change', () => {
       onFault: (step) => said.push(step),
     });
     press({ type: 'goLive', presentationId: 'p', slideIndex: 0 });
-    let fails = true;
-    engine.onChange(() => {
-      if (fails) {
-        fails = false;
-        throw new Error('no');
-      }
-    });
+    const { broadcast } = transport;
+    transport.broadcast = () => {
+      transport.broadcast = broadcast;
+      throw new Error('no');
+    };
     set = 3_600_000;
     press('next');
     expect([up(), said]).toEqual(['B', ['the computer’s clock set']]);

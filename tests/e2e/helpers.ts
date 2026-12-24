@@ -17,7 +17,7 @@ import type { AccessStandIn } from '../access-standin';
 import { type AccessOptions, letInBeforeStart, sayIfFirstCheckMissed } from './access';
 import type { EngineState } from '../../src/shared/engine/state';
 import { sayCrashIps } from './crash-ips';
-import { instanceLines, logLines } from './log-lines';
+import { instanceLines, logLines, showFaults } from './log-lines';
 import { LeftRunning } from './left-running';
 import { selectLiveTool } from './live-tools';
 import { pEvidenceWanted } from './p-evidence';
@@ -188,6 +188,7 @@ export async function launchApp(
     app.once('close', () => leftRunning.closed(app));
   }
   sayIfItStops(app, launchedAt);
+  redOnAShowFault(app, userData);
   sayIfQuittingIsSlow(app, userData, launchedAt);
   // A first access check with no answer, said in the test's output (Session 55, question 36).
   sayIfFirstCheckMissed(app, userData);
@@ -423,6 +424,15 @@ function sayIfItStops(app: ElectronApplication, launchedAt: number): void {
     const hex = code === null ? '' : ` (0x${(code >>> 0).toString(16)})`;
     console.log(`Drashti stopped unexpectedly: exit code ${String(code)}${hex}, signal ${String(signal)}`);
     if (diedUnasked(app, code, signal)) void sayCrashReport(app, launchedAt, child.pid);
+  });
+}
+
+/** As Drashti goes: a fault the show went on from fails its test all the same (showFaults). */
+function redOnAShowFault(app: ElectronApplication, userData: string): void {
+  app.process().once('exit', () => {
+    const faults = showFaults(userData);
+    if (currentTest()) expect.soft(faults, 'faults in Drashti’s log that the show went on from').toEqual([]);
+    else if (faults.length > 0) console.log(faults.join('\n'));
   });
 }
 

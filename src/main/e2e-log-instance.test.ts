@@ -2,8 +2,9 @@ import { mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { instanceLines, logLines } from '../../tests/e2e/log-lines';
+import { instanceLines, logLines, showFaults } from '../../tests/e2e/log-lines';
 import { log, startLogFile } from './log';
+import { SHOW_FAULT } from './uncaught';
 
 /*
  * The end-to-end tests' reader of this start's lines in Drashti's log (tests/e2e/log-lines.ts, instanceLines): the
@@ -74,5 +75,19 @@ describe('the end-to-end tests’ reader of this start’s lines in Drashti’s 
     startLogFile(join(userData, 'logs'), { now: () => at(23, 10) });
     log.info('placeholder line before any start');
     expect(instanceLines(userData)).toEqual([]);
+  });
+
+  it('a fault the show went on from is found in this start’s lines, so its test is red; with no log, none', () => {
+    const userData = fresh();
+    expect(showFaults(userData)).toEqual([]);
+    startLogFile(join(userData, 'logs'));
+    log.info('Start: the main process running at 100 ms');
+    log.error(`${SHOW_FAULT} (a placeholder)`, new Error('placeholder'));
+    log.warn('placeholder line');
+    expect(showFaults(userData)).toEqual([
+      expect.stringContaining('[error] The show went on past a fault (a placeholder)'),
+    ]);
+    log.info('Start: the main process running at 120 ms');
+    expect(showFaults(userData)).toEqual([]);
   });
 });
