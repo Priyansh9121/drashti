@@ -93,6 +93,10 @@ export function Toggle({
       : style === 'plain'
         ? 'mt-[max(0px,calc((1lh-1.25rem)/2))]'
         : '-mb-0.5 mt-[calc(max(0px,(1lh-1.25rem)/2)-2px)]';
+  // Pointed at, its edge comes forward, and held down it dims, as the plain one's does; both at once, no movement.
+  const answers =
+    !disabled &&
+    'group-hover/toggle:outline-1 group-hover/toggle:outline-muted group-active/toggle:brightness-90';
   const wordsDown =
     size === 'lg' ? 'mt-[max(0px,calc((1.75rem-1lh)/2))]' : 'mt-[max(0px,calc((1.25rem-1lh)/2))]';
   return (
@@ -114,7 +118,7 @@ export function Toggle({
       {style === 'plain' ? (
         <Track checked={checked} disabled={disabled} size={size} className={trackDown} />
       ) : style === 'glass' && ready ? (
-        <GlassTrack checked={checked} disabled={disabled} h={height} className={trackDown} />
+        <GlassTrack checked={checked} disabled={disabled} h={height} className={cx(trackDown, answers)} />
       ) : drawn ? (
         <drawn.Face
           name={style}
@@ -123,7 +127,7 @@ export function Toggle({
           dark={dark}
           dpr={dpr}
           h={height}
-          className={trackDown}
+          className={cx(trackDown, answers)}
         />
       ) : (
         // Its drawing is on its way, a moment after it was chosen: its room is kept.
