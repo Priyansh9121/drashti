@@ -25,6 +25,7 @@ import {
   chooseMenuItem,
   importAndGetIds,
   killApp,
+  killMainOnly,
   launchApp,
   operatorPage,
   operatorReady,
@@ -130,6 +131,27 @@ function large(db: Database.Database): void {
      INSERT INTO app_meta (key, value) SELECT 'placeholder.' || i, randomblob(1000000) FROM n`,
   );
 }
+const RESTORING = 'Putting your backup back.';
+/** A folder with a backup of that library in it, a large one. */
+function largeBackup(library: string): string {
+  const backup = join(mkdtempSync(join(tmpdir(), 'drashti-large-')), 'Placeholder backup');
+  mkdirSync(backup);
+  copyFileSync(library, join(backup, 'drashti.sqlite'));
+  const db = new Database(join(backup, 'drashti.sqlite'));
+  const schema = db.pragma('user_version', { simple: true }) as number;
+  large(db);
+  db.close();
+  const note = { app: '1.0.0', schema, createdAt: new Date().toISOString(), media: false };
+  writeFileSync(join(backup, 'backup.json'), JSON.stringify(note));
+  return backup;
+}
+/** Whether that library is the large backup's. */
+function isTheBackups(library: string): boolean {
+  const db = new Database(library, { readonly: true });
+  const found = db.prepare("SELECT count(*) FROM app_meta WHERE key LIKE 'placeholder.%'").pluck().get();
+  db.close();
+  return found === 250;
+}
 /** The small window that says what is done to the library before Drashti opens, alone there. */
 async function opening(app: ElectronApplication, words: string): Promise<Page> {
   const page = await windowShowing(app, (p) => p.url().includes('lock.html'), 'small');
@@ -201,23 +223,8 @@ test('a restore: a small window says so and stays to its end, though closed or D
   await operatorReady(await operatorPage(first.app));
   await first.app.close();
   const library = join(first.userData, 'drashti.sqlite');
-  const backup = join(mkdtempSync(join(tmpdir(), 'drashti-large-')), 'Placeholder backup');
-  mkdirSync(backup);
-  copyFileSync(library, join(backup, 'drashti.sqlite'));
-  const db = new Database(join(backup, 'drashti.sqlite'));
-  const schema = db.pragma('user_version', { simple: true }) as number;
-  large(db);
-  db.close();
-  const note = { app: '1.0.0', schema, createdAt: new Date().toISOString(), media: false };
-  writeFileSync(join(backup, 'backup.json'), JSON.stringify(note));
-  /** Whether the library is the backup's. */
-  const restored = () => {
-    const now = new Database(library, { readonly: true });
-    const found = now.prepare("SELECT count(*) FROM app_meta WHERE key LIKE 'placeholder.%'").pluck().get();
-    now.close();
-    return found === 250;
-  };
-  const RESTORING = 'Putting your backup back.';
+  const backup = largeBackup(library);
+  const restored = () => isTheBackups(library);
 
   requestRestore(first.userData, backup);
   const once = await relaunchApp(first.userData);
@@ -259,6 +266,65 @@ test('a restore: a small window says so and stays to its end, though closed or D
   });
   await gone;
   expect(restored()).toBe(true);
+});
+
+// The restore is done by a process of its own: were it to go on by itself, it would put the backup in place under the
+// next Drashti, which has the library open.
+test('a restore, and Drashti’s main process alone dies in the middle: what did the restore ends with it, and the next start has one whole library, which nothing changes under it', async () => {
+  test.setTimeout(180_000);
+  const first = await launchApp();
+  await operatorReady(await operatorPage(first.app));
+  await first.app.close();
+  const library = join(first.userData, 'drashti.sqlite');
+  requestRestore(first.userData, largeBackup(library));
+  const dies = await relaunchApp(first.userData);
+  let restoring = 0;
+  const works = () => {
+    try {
+      return process.kill(restoring, 0);
+    } catch {
+      return false;
+    }
+  };
+  const copying = join(first.userData, 'restore-copying.json');
+  // Asked of Drashti itself: on a busy computer the restore is over before its small window is seen.
+  await killMainOnly(dies.app, async () => {
+    const begun = async () => {
+      restoring = await dies.app.evaluate(
+        ({ app }) => app.getAppMetrics().find((p) => p.name === 'Drashti backup')?.pid ?? 0,
+      );
+      return restoring > 0 && existsSync(copying);
+    };
+    await expect
+      .poll(begun, { message: 'the restore goes on, in a process of its own', timeout: 30_000, intervals: [5] })
+      .toBe(true);
+  });
+  expect(works() || existsSync(copying), 'it was in the middle').toBe(true);
+  console.log(`The restore's own process, once its Drashti is dead: ${works() ? 'still there' : 'gone'}`);
+
+  const next = await relaunchApp(first.userData);
+  const win = await operatorPage(next.app);
+  await operatorReady(win);
+  expect.soft(works(), 'the dead Drashti’s restore still works on the library this one has open').toBe(false);
+  const said = win.getByText(/Library restored from “Placeholder backup”|The library was not restored/u);
+  await expect(said.first(), 'what came of the restore is said').toBeVisible();
+  const restored = /Library restored/u.test((await said.first().textContent()) ?? '');
+  // Had it gone on, to its end under this Drashti.
+  await expect.poll(works, { timeout: 90_000 }).toBe(false);
+  const made = await win.evaluate(() =>
+    (globalThis as PageGlobals).drashti.library.newFromWords(
+      'Placeholder song made since',
+      'Placeholder words',
+    ),
+  );
+  expect(made.ok).toBe(true);
+  await next.app.close();
+  expect(readPages(library)).toBe('whole');
+  expect(isTheBackups(library), 'the library is the one that was said').toBe(restored);
+  const db = new Database(library, { readonly: true });
+  const since = db.prepare("SELECT count(*) FROM presentations WHERE name = 'Placeholder song made since'");
+  expect(since.pluck().get(), 'a song made since is in it').toBe(1);
+  db.close();
 });
 
 test('a damaged backup that was tried, and stops the start: the library from before is back at the next one', async () => {

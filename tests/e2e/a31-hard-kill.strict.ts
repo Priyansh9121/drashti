@@ -507,7 +507,8 @@ test(`${String(ROUNDS)} kills at moments by chance (seed ${String(SEED)}): nothi
  * The first starts of a library alpha.30 left, after a crash with a slide live. The first start makes a list of the
  * slides whose import was cut short (the index slides_preparing), and for that reads every deck there is, before its
  * window comes; one library in three is also put in order first, in a process of its own (library/in-order.ts). The
- * kills come by chance in the first 3 s of a start, or just after it opened the library, which is where the list is made.
+ * kills come by chance in the first 3 s of a start, or, most of them until the list is made, in the first third of a
+ * second after it opened the library: the list of 9,900 decks is made there.
  */
 test(`the first starts of an old library killed at moments by chance (seed ${String(SEED)}): it is whole after each, and the start that is let be has all of it and the show`, async () => {
   test.setTimeout(ROUNDS * 60_000 + 180_000);
@@ -626,7 +627,8 @@ test(`the first starts of an old library killed at moments by chance (seed ${Str
       inOrder++;
     }
     const at: string[] = [];
-    for (let k = 1 + to(4); k > 0; k--) {
+    let made = false;
+    for (let k = 1 + to(6); k > 0; k--) {
       rmSync(join(dir, 'logs'), { recursive: true, force: true });
       const opened = () =>
         existsSync(join(dir, 'logs')) &&
@@ -639,11 +641,12 @@ test(`the first starts of an old library killed at moments by chance (seed ${Str
       });
       const gone = new Promise((resolve) => child.once('exit', resolve));
       let from = Date.now();
-      if (random() < 0.6) {
+      let when = to(3000);
+      if (random() < (made ? 0.2 : 0.85)) {
         await expect.poll(opened, { timeout: 60_000, intervals: [5] }).toBe(true);
         from = Date.now();
+        when = to(350);
       }
-      const when = opened() ? to(1200) : to(3000);
       await expect
         .poll(() => Date.now() - from, { timeout: 10_000, intervals: [5] })
         .toBeGreaterThanOrEqual(when);
@@ -653,7 +656,8 @@ test(`the first starts of an old library killed at moments by chance (seed ${Str
       await gone;
       kills++;
       const has = holds(dir);
-      const place = has.made ? 'after the list' : opened() ? 'while the list was made' : 'before the library';
+      made = has.made;
+      const place = made ? 'after the list' : opened() ? 'while the list was made' : 'before the library';
       cameTo[place]++;
       at.push(place);
       for (const w of wrongOnDisk(dir, work)) say(`after a killed start (${place}): ${w}`);
