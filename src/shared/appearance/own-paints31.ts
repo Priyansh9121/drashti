@@ -33,6 +33,18 @@ function holding(
   return paint(to);
 }
 
+/**
+ * ON AIR, and what worked, on the page: in the colour's main paint, on its panel and in its words, as the 55 say them
+ * (approved-appearance30.ts). The rules (rules.ts) still measure the states' own violet and green, so what is allowed,
+ * and every colour worked out beside them, stays as it was.
+ */
+export const ownSigns31 = ({ ac, s1, tx }: Paints): Readonly<Record<string, string>> => ({
+  '--color-onair': ac,
+  '--color-success': ac,
+  '--color-success-bg': s1,
+  '--color-success-fg': tx,
+});
+
 const seeThrough = (hex: string, alpha: number): string =>
   `rgba(${[1, 3, 5].map((at) => String(parseInt(hex.slice(at, at + 2), 16))).join(',')},${String(alpha)})`;
 /** Enamel lit from above: light, itself, a shade under its middle, itself again, and its foot. */

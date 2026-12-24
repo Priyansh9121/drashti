@@ -1131,7 +1131,7 @@ export class StreamPipeline {
     const out = this.recordFile;
     if (!out) return;
     if (backlog(out) > RECORD_BACKLOG) {
-      this.stopRecording('The recording stopped: the disk could not keep up.');
+      this.stopRecording('The recording stopped: the drive could not keep up.');
       return;
     }
     for (const part of parts) {
@@ -1166,7 +1166,7 @@ export class StreamPipeline {
       this.stopRecording(
         isFull(error)
           ? RECORDING_FULL
-          : 'The recording stopped: the disk could not keep what was written. Check that it is still connected.',
+          : 'The recording stopped: the drive could not keep what was written. Check that it is still connected.',
       );
     });
   }

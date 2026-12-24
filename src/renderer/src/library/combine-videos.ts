@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { MediaSummary, PlaylistItemInfo, PlaylistNode } from '../../../shared/playlists';
 import { exportedNotice, type ExportFileResult } from '../../../shared/export-file';
+import { formatDuration, timeLeft } from '../../../shared/format';
 import {
   COMBINE_MOST,
   type CombineInto,
@@ -22,6 +23,8 @@ import { useMedia } from './library-store';
 export interface CombineVideo {
   id: string;
   name: string;
+  /** Its length, once the library knows it. */
+  durationMs?: number | null;
 }
 /**
  * The videos to combine (at most COMBINE_MOST), how many more were chosen than it takes (its window says so), and the
@@ -32,7 +35,35 @@ export const useCombineVideos = create<{
   left: number;
   into: CombineInto | null;
 }>(() => ({ videos: null, left: 0, into: null }));
-export const closeCombineVideos = () => useCombineVideos.setState({ videos: null, left: 0, into: null });
+
+export const isGoing = (job: CombineJob) => job.state === 'waiting' || job.state === 'preparing';
+/**
+ * Every combine, for its window and the notices: null until read; `unread`, when they last could not be; `seen`, those
+ * that had ended before the window was closed: the notices say nothing of them.
+ */
+export const useCombines = create<{
+  jobs: CombineJob[] | null;
+  unread: boolean;
+  seen: ReadonlySet<string>;
+}>(() => ({ jobs: null, unread: false, seen: new Set() }));
+export function closeCombineVideos(): void {
+  const ended = (useCombines.getState().jobs ?? []).filter((job) => !isGoing(job));
+  useCombines.setState({ seen: new Set(ended.map((job) => job.id)) });
+  useCombineVideos.setState({ videos: null, left: 0, into: null });
+}
+let next: ReturnType<typeof setTimeout> | undefined;
+/** Read the combines now, then each second while the window is open or one is going. */
+export async function followCombines(): Promise<void> {
+  clearTimeout(next);
+  try {
+    useCombines.setState({ jobs: await window.drashti.media.combineList(), unread: false });
+  } catch {
+    useCombines.setState({ unread: true });
+  }
+  clearTimeout(next);
+  if (useCombineVideos.getState().videos || useCombines.getState().jobs?.some(isGoing))
+    next = setTimeout(() => void followCombines(), 1000);
+}
 
 /** A video that can be combined: in Media, its file there, and one Drashti plays. */
 const combinable = (m: MediaSummary) => m.kind === 'video' && !m.missing && m.unplayable === null;
@@ -49,7 +80,7 @@ export function combineItems(
   const chosen = media.filter((m) => marked.includes(m.id) && combinable(m));
   if (chosen.length < 2 || !chosen.some((m) => m.id === id)) return [];
   // More chosen than one combine takes: the first ones, in Media's order, and the window says how many were left out.
-  const videos = chosen.slice(0, COMBINE_MOST).map((m) => ({ id: m.id, name: m.name }));
+  const videos = chosen.slice(0, COMBINE_MOST).map(({ id, name, durationMs }) => ({ id, name, durationMs }));
   const left = chosen.length - videos.length;
   return [{ label: 'Combine videos…', icon: Layers, onSelect: () => open(videos, left) }];
 }
@@ -88,7 +119,7 @@ export function combinePlaylistItems(
   for (const row of chosen)
     if (!distinct.has(row.mediaId))
       distinct.set(row.mediaId, {
-        video: { id: row.mediaId, name: row.mediaName ?? row.label },
+        video: { id: row.mediaId, name: row.mediaName ?? row.label, durationMs: row.durationMs },
         row: row.id,
       });
   if (distinct.size < 2) return [];
@@ -166,20 +197,51 @@ export function moved<T>(list: readonly T[], at: number, by: -1 | 1): T[] {
 const fileName = (path: string) => path.split(/[\\/]/u).pop() ?? path;
 const secondsWords = (ms: number) => `${String(ms / 1000)} s`;
 
+export async function stopCombine(id: string): Promise<void> {
+  await window.drashti.media.stopCombine(id).catch(() => false);
+  await followCombines();
+}
+/** The new video's length as its row of videos stands, in words; null while the library does not know them all. */
+export function lengthWords(
+  videos: readonly CombineVideo[],
+  transition: CombineTransition,
+  transitionMs: number,
+): string | null {
+  if (videos.some((v) => !v.durationMs)) return null;
+  const all = videos.reduce((sum, v) => sum + (v.durationMs ?? 0), 0);
+  const over = transition === 'cut' ? 0 : transitionMs * (videos.length - 1);
+  return `The new video will be about ${formatDuration(Math.max(0, all - over))} long.`;
+}
+
 /** What a combine is doing, in plain words: its line, then what to know about it (a cut, a copy saved, a problem). */
 export function combineJobWords(job: CombineJob): string[] {
   const lines: string[] = [];
   if (job.state === 'done') lines.push(`Added “${job.name}” to Media.`);
   else if (job.state === 'waiting') lines.push(job.note ?? `Waiting to combine “${job.name}”.`);
-  else if (job.state === 'preparing')
-    lines.push(job.note ?? `Combining “${job.name}”… ${String(Math.round((job.progress ?? 0) * 100))}%`);
-  else if (job.state === 'stopped') lines.push(job.message ?? 'Stopped. Nothing was added to Media.');
+  else if (job.state === 'preparing') {
+    const far =
+      job.leftMs !== null
+        ? timeLeft(job.leftMs)
+        : job.progress
+          ? `${String(Math.round(job.progress * 100))}%`
+          : 'starting';
+    lines.push(job.note ?? `Combining “${job.name}”… ${far}`);
+  } else if (job.state === 'stopped') lines.push(job.message ?? 'Stopped. Nothing was added to Media.');
   else lines.push(job.message ?? 'The videos could not be combined. Check them, then Combine again.');
-  if (job.state !== 'failed' && job.state !== 'stopped')
+  if (isGoing(job) && job.longer)
+    lines.push(
+      'One of the videos could not be joined as it is, so Drashti makes it again: this takes longer.',
+    );
+  if (job.state !== 'failed' && job.state !== 'stopped') {
     for (const name of job.short)
       lines.push(
         `“${name}” is too short for the ${secondsWords(job.transitionMs)} transition: it is joined with a plain cut there.`,
       );
+    for (const name of job.stops)
+      lines.push(`“${name}” stops before its end: its last picture stands still from there.`);
+    for (const name of job.damaged.filter((one) => !job.stops.includes(one)))
+      lines.push(`“${name}” has a damaged part: a moment of its picture or sound may be missing there.`);
+  }
   if (job.state === 'done' && job.savedTo) lines.push(`A copy was saved as “${fileName(job.savedTo)}”.`);
   if (job.state === 'done' && job.message) lines.push(job.message);
   return lines;

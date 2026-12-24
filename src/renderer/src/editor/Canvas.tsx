@@ -17,6 +17,7 @@ import { TranslitSourceContext } from '../render/lang';
 import { translitSource } from '../../../shared/tracks';
 import { MeasureContext, type MeasureReport } from '../render/measure';
 import { useElementSize } from '../render/useElementSize';
+import { guideLine } from '../boxes/guide-line';
 import { foldNow, slidePad, useEditorFold } from './editor-fold';
 import {
   allowSourceContent,
@@ -1437,7 +1438,7 @@ function GuideLines({
   const grab = editable ? 8 * px : px;
   const line = {
     position: 'absolute',
-    background: editable ? 'transparent' : 'var(--color-guide)',
+    ...(editable ? {} : guideLine(px)),
     pointerEvents: editable ? 'auto' : 'none',
   } as const;
   return (
@@ -1466,7 +1467,7 @@ function GuideLines({
                 top: 0,
                 width: px,
                 height: '100%',
-                background: 'var(--color-guide)',
+                ...guideLine(px),
               }}
             />
           )}
@@ -1496,7 +1497,7 @@ function GuideLines({
                 left: 0,
                 height: px,
                 width: '100%',
-                background: 'var(--color-guide)',
+                ...guideLine(px),
               }}
             />
           )}

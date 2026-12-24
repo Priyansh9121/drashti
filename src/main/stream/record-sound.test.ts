@@ -111,7 +111,7 @@ describe('Record sound in the stream service (Session 58, X2)', () => {
     };
     /**
      * At least `seconds` of the sound sent so far written to its WAV on disk (X15: here the time passes in a moment, and
-     * a recording with more than 4 s waiting for the disk stops, "the disk could not keep up"; in a show the sound
+     * a recording with more than 4 s waiting for the disk stops, "the drive could not keep up"; in a show the sound
      * comes in real time and the disk keeps up, as it does here once this has waited for it).
      */
     const onDisk = async (seconds: number) => {
