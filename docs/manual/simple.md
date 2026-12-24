@@ -40,9 +40,10 @@ Simple Mode is this window with only what a small sabha with one projector needs
 **How:**
 
 1. Click a row to put it up, or type its number and press Enter.
-2. Press **Pause** or **Play** on the time bar, or drag it.
-3. **Clear all**, then **Put it back** at once, if you cleared by mistake: it stays 10 seconds. After that, **F9** (Oops) brings it all back.
-4. **F9** (Oops) puts back what was up before the last change.
+2. Press **Back** to undo the last **Next**: what was up before it is up again. If something else has changed since, **Back** shows the slide before.
+3. Press **Pause** or **Play** on the time bar, or drag it.
+4. **Clear all**, then **Put it back** at once, if you cleared by mistake: it stays 10 seconds. After that, **F9** (Oops) brings it all back.
+5. **F9** (Oops) puts back what was up before the last change.
 
 ![Simple Mode's time bar while a placeholder video plays](../screenshots/simple-mode-time-bar.png)
 

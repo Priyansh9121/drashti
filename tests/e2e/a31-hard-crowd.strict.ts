@@ -165,6 +165,11 @@ function orders<T>(list: readonly T[]): T[][] {
   );
 }
 const copy = (model: Model): Model => Object.assign(new Model(), structuredClone(model));
+/** Back in Pro Mode, by its button, Page Up or ←: the slide before in the order as it stands. Simple Mode's undoes the last Next. */
+const previous = (model: Model): void => {
+  const to = model.step(-1);
+  if (to) model.change(to, 'put');
+};
 const lookOf = (model: Model): Look => ({
   slide: model.up.slide?.id ?? null,
   picture: model.up.picture,
@@ -487,10 +492,8 @@ test(`${String(BURSTS)} moments with two to five helpers pressing at once (seed 
           const at = chain([lookOf(m)]);
           if (!taken(p)) continue;
           if (p.what === 'next') m.next();
-          else if (p.what === 'back') {
-            const to = m.step(-1);
-            if (to) m.change(to, 'put');
-          } else if (p.what === 'oops') m.takeBack();
+          else if (p.what === 'back') previous(m);
+          else if (p.what === 'oops') m.takeBack();
           else if (p.what === 'black') m.coverPressed('blackout');
           else if (p.what === 'clear') {
             // Straight after another's Clear all, Put it back is in its place, once the window has drawn it.
@@ -2247,7 +2250,7 @@ test(`${String(HOLDS)} times a row in the hand while the show goes on and others
         presses += 1;
         await win.keyboard.press(press);
         if (['PageDown', 'ArrowRight', 'Space'].includes(press)) model.next();
-        else if (press === 'PageUp') model.back(null);
+        else if (press === 'PageUp') previous(model);
         else if (press === 'b') model.coverPressed('blackout');
         else model.clearAll();
       };
