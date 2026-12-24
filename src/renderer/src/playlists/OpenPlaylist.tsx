@@ -99,7 +99,7 @@ import { CARD_UNDER_MOUSE, RowDelete } from '../ui/RowDelete';
 import { EmptyState, Loading } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import { TurningChevron } from '../ui/TurningChevron';
-import { AT_ONCE, useRowsComing, useRowsDrawn } from '../ui/rows-drawn';
+import { AT_ONCE, useRowsDrawn } from '../ui/rows-drawn';
 import { plural } from '../ui/text';
 import { BoxOverlay, boxChoice, ChosenBar, isSelectAll, rowsTouching, useBoxSelect } from '../ui/select-many';
 import { SteadyRoom, useSteadyRoom } from '../ui/steady-room';
@@ -1560,18 +1560,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
       ? undefined
       : (at) => 1 + Math.min(AT_ONCE, byItem.get(rows[at]?.item.id ?? '')?.slides.length ?? 0),
   );
-  // Of many put in at once, the first with the change and the rest in turns, but for those three and the chosen one.
-  const rowsLater = useRowsComing(`${openId}:${shownFolder}`, rowIds);
-  const rowsNow = useMemo(
-    () =>
-      rows
-        .slice(0, drawn)
-        .filter(
-          ({ item }) =>
-            !rowsLater.has(item.id) || [liveItem, shownItem, found?.itemId, anchorId].includes(item.id),
-        ),
-    [rows, drawn, rowsLater, liveItem, shownItem, found?.itemId, anchorId],
-  );
+  const rowsNow = useMemo(() => rows.slice(0, drawn), [rows, drawn]);
   // A download from a link, just in (Session 54): its card brought into view, never given the keyboard.
   useLandedInView(listRef, rowsNow);
   // A video's last 10 seconds (Session 55, Part 6, E): its row turns amber.
@@ -2027,15 +2016,11 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
         >
           <OperatorSkeleton30 identity="open-playlist" pending={opening} shape="slides" />
         </li>
-        {rowsNow.map(({ item, index }) => {
+        {rowsNow.map(({ item, index }, row) => {
           const isMarked = markedSet.has(item.id);
           // Where a dragged item lands: the one drop line, centred in the gap (ui/drop-line.css, audit middle J5).
           const line =
-            lineAt === index
-              ? 'before'
-              : lineAt === end.at && item === rows.at(-1)?.item
-                ? 'after'
-                : undefined;
+            lineAt === index ? 'before' : lineAt === end.at && row === rows.length - 1 ? 'after' : undefined;
           if (renaming === item.id && item.kind === 'header')
             return (
               <li key={item.id} data-item-index={index} className="py-0.5">
@@ -2086,8 +2071,8 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
               compact={compactFilmstrip}
               marked={isMarked}
               chosen={chosen}
-              first={item === rows[0]?.item}
-              last={item === rows.at(-1)?.item}
+              first={row === 0}
+              last={row === rows.length - 1}
               dragging={dragging && chosen}
               live={liveItem === item.id}
               shown={shownItem === item.id}

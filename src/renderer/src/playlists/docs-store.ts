@@ -38,8 +38,6 @@ const arrived = new Map<string, PresentationDoc | null>();
 const SLIDES_AT_ONCE = 40;
 const SHOWN_WITHIN_MS = 100;
 let within: ReturnType<typeof setTimeout> | undefined;
-/** They are shown in the next turn. */
-let next = false;
 
 const slidesIn = (docs: Iterable<PresentationDoc | null>): number => {
   let slides = 0;
@@ -76,16 +74,12 @@ function drawInTurns(size = A_TURN, from = 0): void {
   });
 }
 
-/**
- * Show what has arrived, in one change: a screenful of its slides, and the rest in turns. More than that come into a
- * list shown already wait for their turns, each of them: the change draws every number below them.
- */
+/** Show what has arrived, in one change: a screenful of its slides, and the rest in turns. */
 function show(): void {
   clearTimeout(within);
   within = undefined;
-  next = false;
   const { docs, coming } = useDocs.getState();
-  const now = { ...docs };
+  const next = { ...docs };
   const first: string[] = [];
   let changed = false;
   for (const [id, doc] of arrived) {
@@ -96,17 +90,14 @@ function show(): void {
     const kept = had && doc ? keepSlides(had, keepSame(had, doc)) : doc;
     if (Object.hasOwn(docs, id) && kept === had) continue;
     if (!Object.hasOwn(docs, id)) first.push(id);
-    now[id] = kept;
+    next[id] = kept;
     changed = true;
   }
   arrived.clear();
   if (!changed) return;
-  const later =
-    coming.size > 0 ||
-    (Object.keys(docs).length > 0 && slidesIn(first.map((id) => now[id] ?? null)) > SLIDES_AT_ONCE);
   useDocs.setState({
-    docs: now,
-    coming: later ? new Set([...coming, ...first]) : draw(first, now, SLIDES_AT_ONCE),
+    docs: next,
+    coming: coming.size > 0 ? new Set([...coming, ...first]) : draw(first, next, SLIDES_AT_ONCE),
   });
   drawInTurns();
 }
@@ -124,14 +115,8 @@ async function read(id: string): Promise<void> {
   }
   arrived.set(id, doc);
   const enough = Math.max(SLIDES_AT_ONCE, slidesIn(Object.values(useDocs.getState().docs)));
-  if (next) return;
-  // In a turn of its own, behind what this window has been told since: a press waits until the one before it is seen
-  // here (operator/actions.ts), and that news stood behind these answers.
-  next = asking.size === 0 || slidesIn(arrived.values()) >= enough;
-  if (next) {
-    clearTimeout(within);
-    within = setTimeout(show);
-  } else within ??= setTimeout(show, SHOWN_WITHIN_MS);
+  if (asking.size === 0 || slidesIn(arrived.values()) >= enough) show();
+  else within ??= setTimeout(show, SHOWN_WITHIN_MS);
 }
 
 /** Read again what the library changed: every presentation, a passage's text, or a Repeat Slides playlist's steps. */

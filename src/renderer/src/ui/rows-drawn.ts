@@ -45,23 +45,6 @@ export function placesFor(rows: number, from: number, count: number, size: (at: 
   return at;
 }
 
-/** A list as it was last drawn, and those of its rows that came many at once and wait for a turn of their own. */
-export interface RowsComing {
-  readonly which: string;
-  readonly ids: readonly string[];
-  readonly coming: ReadonlySet<string>;
-}
-export const NONE_COMING: ReadonlySet<string> = new Set();
-
-/** Which rows of the list `which`, now `ids`, wait, after `was`: of those new in a list shown already, all but the first. */
-export function rowsComing(was: RowsComing, which: string, ids: readonly string[]): RowsComing {
-  if (was.which === which && was.ids === ids) return was;
-  if (was.which !== which || was.ids.length === 0) return { which, ids, coming: NONE_COMING };
-  const had = new Set(was.ids);
-  const later = ids.filter((id) => !had.has(id)).slice(AT_ONCE);
-  return { which, ids, coming: later.length > 0 ? new Set([...was.coming, ...later]) : was.coming };
-}
-
 const ONE = () => 1;
 
 /**
@@ -102,26 +85,4 @@ export function useRowsDrawn(
     };
   }, [which, next, turn]);
   return Math.min(now.drawn, count);
-}
-
-/**
- * The rows of a list, shown already, not to draw yet: a hundred put back by one Undo, drawn in one change, held the window
- * for 0.2 s, a press with it (alpha.31). The first of them come with the change, as one put in alone does, for its motion
- * and the keyboard on it; the rest so many a turn. How a list opens is useRowsDrawn's.
- */
-export function useRowsComing(which: string, ids: readonly string[]): ReadonlySet<string> {
-  const [at, setAt] = useState<RowsComing>(() => ({ which, ids, coming: NONE_COMING }));
-  const now = rowsComing(at, which, ids);
-  if (now !== at) setAt(now);
-  const { coming } = now;
-  useEffect(() => {
-    if (coming.size === 0) return;
-    const later = setTimeout(() => {
-      setAt((was) => ({ ...was, coming: new Set([...was.coming].slice(AT_ONCE)) }));
-    });
-    return () => {
-      clearTimeout(later);
-    };
-  }, [coming]);
-  return coming;
 }
