@@ -95,9 +95,13 @@ function uncover(): void {
 
 const FADE = { duration: 120, easing: CONSOLE_OUT30 } as const;
 const GROW = { duration: CONSOLE_MOTION30.handoff, easing: CONSOLE_OUT30 } as const;
-/** A row begins as the pane has come to where it stands. */
-const ROW_AFTER = 45;
-const ROW = { duration: 140, easing: CONSOLE_OUT30, fill: 'backwards' } as const;
+const ROW = { duration: 120, easing: CONSOLE_OUT30, fill: 'backwards' } as const;
+/**
+ * When a row begins (ms), and from how far to the right (px): the pane's edge has passed it by then, so nothing is ever
+ * seen beside the pane. The search is as wide as the pane, so it waits for nearly all of it.
+ */
+const ROWS = { after: 75, from: 12 } as const;
+const SEARCH = { after: 96, from: 6 } as const;
 
 /** From where a sign stood to where it stands, as large as it was. */
 function fromPlace(was: DOMRect, now: DOMRect): string {
@@ -122,6 +126,7 @@ function openOut(panel: HTMLElement, column: Box31 | null): void {
   const pane = panel.querySelector('.tool-panel-pane');
   if (pane) play31(pane, [from, { transform: 'none', opacity: 1 }], GROW);
   panel.querySelectorAll('.tool-panel-find, .tool-panel-row, h3').forEach((row, i) => {
+    const { after, from: right } = i === 0 ? SEARCH : ROWS;
     const sign = row.querySelector('[data-tool-icon]');
     const was = document
       .querySelector(`[${UNDER}] [data-tool-icon='${sign?.getAttribute('data-tool-icon') ?? ''}']`)
@@ -133,10 +138,10 @@ function openOut(panel: HTMLElement, column: Box31 | null): void {
       play31(
         part,
         [
-          { opacity: 0, filter: 'blur(6px)', transform: 'translateX(18px)' },
+          { opacity: 0, filter: 'blur(6px)', transform: `translateX(${px(right)})` },
           { opacity: 1, filter: 'blur(0px)', transform: 'none' },
         ],
-        { ...ROW, delay: ROW_AFTER + i * 4 },
+        { ...ROW, delay: after + i * 4 },
       );
     });
   });

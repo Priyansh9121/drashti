@@ -1,4 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { catchAt, letGo } from './a31-cards';
 import { dispatch } from './hall-looks';
 import { launchApp, letTimePass, operatorPage, operatorReady, setUpScreen, type PageGlobals } from './helpers';
 import { PLAYLIST, setUpPlaceholderShow, type PlaceholderShow } from './placeholder-show';
@@ -153,6 +154,84 @@ test('the tools’ whole panel never covers the show, at any size, and has every
     await win.keyboard.press('Escape');
     await expect(win.locator(PANEL)).toHaveCount(0);
   }
+});
+
+test('it opens with every sign it covers in sight all the way, and nothing beside its pane', async () => {
+  await sizeOperatorWindow(app, win, { width: 1920, height: 1080 });
+  expect(
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('lively')),
+  ).toEqual({ ok: true });
+  await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
+  const under = ['lower-thirds', 'video-inputs', 'qr-code', 'midi', 'osc'];
+  // The panel's code comes first, so that what is caught is its movement.
+  await win.getByTestId('all-tools-key').click();
+  await expect(win.locator(PANEL)).toBeVisible();
+  await win.getByTestId('all-tools-key').click();
+  await expect(win.locator(PANEL)).toHaveCount(0);
+  await letTimePass(win, 1000, 'the show is quiet');
+  const places = await win.evaluate(
+    (tools) =>
+      tools.map((id) => {
+        const box = document.querySelector(`.placed-tools [data-tool-icon='${id}']`)?.getBoundingClientRect();
+        return box ? [Math.round(box.left + box.width / 2), Math.round(box.top + box.height / 2)] : null;
+      }),
+    under,
+  );
+  const caught = catchAt(win, 0, PANEL);
+  await win.getByTestId('all-tools-key').click();
+  expect(await caught).toBeGreaterThan(5);
+  const frames = await win.evaluate(
+    ({ panel, tools }) => {
+      const root = document.querySelector<HTMLElement>(panel);
+      const pane = root?.querySelector('.tool-panel-pane');
+      if (!root || !pane) throw new Error('no panel');
+      const moves = root.getAnimations({ subtree: true });
+      const seen = (part: HTMLElement) => {
+        const row = part.closest<HTMLElement>('.tool-panel-row') ?? part;
+        return Number(getComputedStyle(part).opacity) * (row === part ? 1 : Number(getComputedStyle(row).opacity));
+      };
+      return Array.from({ length: 19 }, (_, frame) => {
+        for (const move of moves) move.currentTime = (frame * 1000) / 60;
+        const edge = pane.getBoundingClientRect();
+        const inside = (part: HTMLElement) => {
+          const box = part.getBoundingClientRect();
+          return box.left >= edge.left - 0.5 && box.right <= edge.right + 0.5;
+        };
+        const parts = [
+          ...root.querySelectorAll<HTMLElement>(
+            '.tool-panel-find, .tool-panel-open > *, .tool-panel-open ~ *',
+          ),
+        ];
+        return {
+          frame,
+          beside: parts
+            .filter((part) => seen(part) >= 0.01 && !inside(part))
+            .map((part) => part.textContent || part.className),
+          signs: tools.map((id) => {
+            const sign = root.querySelector<HTMLElement>(`[data-tool-icon='${id}']`);
+            if (!sign) throw new Error(id);
+            const box = sign.getBoundingClientRect();
+            return {
+              seen: seen(sign),
+              at: [Math.round(box.left + box.width / 2), Math.round(box.top + box.height / 2)],
+            };
+          }),
+        };
+      });
+    },
+    { panel: PANEL, tools: under },
+  );
+  // From their own places in the column, and never gone.
+  expect(frames[0]?.signs.map(({ at }) => at)).toEqual(places);
+  for (const { frame, beside, signs } of frames) {
+    expect(beside, `frame ${String(frame)}`).toEqual([]);
+    expect(
+      signs.map(({ seen }) => seen),
+      `frame ${String(frame)}`,
+    ).toEqual(under.map(() => 1));
+  }
+  await letGo(win);
+  await expect(win.getByTestId('all-tools-osc')).toBeVisible();
 });
 
 test('a tool is found, opened and used from the whole panel, by mouse and by key', async () => {

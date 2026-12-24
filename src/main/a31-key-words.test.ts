@@ -30,6 +30,7 @@ const KEYS = rulesOf('buttons31.css');
 const CALM = rulesOf('calm31.css');
 const PILL = rulesOf('../operator/tool-pill.css');
 const LIGHT = rulesOf('../ui/follow-light.css');
+const GLASS = rulesOf('glass-material.css');
 /** The one rule that says `mark` (its selectors ending as `subject` when given): its declarations. */
 function said(sheet: typeof KEYS, mark: string, subject?: RegExp): Vars {
   const found = sheet.filter(
@@ -139,6 +140,13 @@ function paint(said: string): Paint {
     if (x.a !== 1 || y.a !== 1) throw new Error(`A see-through mix: ${value}`);
     return { hex: oklabMix(x.hex, share, y.hex), a: 1 };
   }
+  if (value.startsWith('color-mix(in srgb')) {
+    const [, one = '', two = ''] = parts(args);
+    const [, of = '', share = ''] = /^(.*) ([\d.]+)%$/u.exec(one) ?? [];
+    const [x, y] = [paint(of), paint(two)];
+    if (x.a !== 1 || y.a !== 1) throw new Error(`A see-through mix: ${value}`);
+    return { hex: over(x.hex, Number(share) / 100, y.hex), a: 1 };
+  }
   // A grey away from, or the other way round from, a colour's own lightness.
   const from = /^oklch\(from (.+) calc\((.+)\) 0 0(?: \/ ([\d.]+)%)?\)$/u.exec(value);
   if (from) {
@@ -241,6 +249,8 @@ const DOWN = said(KEYS, '--k3-wash: var(--k3-shade)');
 const OFF = said(KEYS, 'opacity:');
 const BAR = said(KEYS, '--k3-bar-key:');
 const CALM_ROOM = said(CALM, '--calm-lit:');
+const EDGE = said(PILL, '--pill-line:');
+const GLASS_EDGE = said(GLASS, '--glass-line:');
 const PANE = said(PILL, 'var(--console-s2)) 38%');
 const TOOL = said(PILL, 'color: var(--console-tx)');
 const LIT = said(PILL, 'var(--console-rail-ring) 14%');
@@ -474,6 +484,20 @@ describe('the ring of what is chosen, and the keyboard’s on a tool', () => {
       return Object.entries(on).flatMap(([what, ratio]) =>
         ratio < 3 ? [`${id} on ${what}: ${ratio.toFixed(2)}`] : [],
       );
+    });
+    expect(short).toEqual([]);
+  });
+});
+
+describe('the edge of the tools’ pane', () => {
+  it('is in sight in every colour on all it can stand on, as the metal line down the tools was', () => {
+    const short = APPROVED_COLOURS_30.flatMap((colour) => {
+      const { id, t, dark } = colour;
+      const base = roomOf(colour);
+      const glass = base['--console-mat'] === 'glass' ? GLASS_EDGE : {};
+      const { hex } = paint(plain('var(--pill-line)', { ...base, ...glass, ...EDGE }, dark));
+      const least = Math.min(...[t.bg, t.s1, t.wbg, t.w1].map((ground) => contrastRatio(hex, ground)));
+      return least < 1.35 ? [`${id}: ${least.toFixed(2)}`] : [];
     });
     expect(short).toEqual([]);
   });
