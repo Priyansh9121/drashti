@@ -41,7 +41,6 @@ export const clamp = (x: number, a = 0, b = 1): number => (x < a ? a : x > b ? b
 export const part = (p: number, from: number, to: number): number => clamp((p - from) / (to - from));
 /** Away and to rest alike, from either end. */
 export const glide = (p: number): number => p * p * (3 - 2 * p);
-export const out = (p: number): number => 1 - (1 - p) ** 3;
 /** Nothing at both ends, 1 in the middle. */
 export const bump = (p: number): number => 4 * p * (1 - p);
 export const mix = (a: number, b: number, t: number): number => a + (b - a) * t;

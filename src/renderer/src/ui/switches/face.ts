@@ -35,7 +35,13 @@ export function onward(
   ms: number,
 ): { p: number; way: number } {
   const to = on ? 1 : -1;
-  return { p: clamp(p + (to * passed) / ms), way: way + (to - way) * Math.min(1, passed / 90) };
+  const next = clamp(p + (to * passed) / ms);
+  // Many small steps never add up to the very end: a hair before it is the end, and nothing is drawn after it.
+  const end = on ? 1 : 0;
+  return {
+    p: Math.abs(end - next) < 1e-6 ? end : next,
+    way: way + (to - way) * Math.min(1, passed / 90),
+  };
 }
 
 export function drawFace(
