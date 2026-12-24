@@ -694,7 +694,7 @@ export function startEditing(elementId: string, at: Point | null = null): void {
   }
   if (element.hidden) {
     tell(
-      'These words are hidden. Turn on All tools, and press the eye beside them at the right to show them.',
+      'These words are hidden. Show them first: turn on All tools, and press the eye beside them at the right.',
     );
     return;
   }
