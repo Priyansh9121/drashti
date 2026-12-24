@@ -1,5 +1,6 @@
 import type { ShowFrame } from './frame';
 import { between, land, mix, remembered, smooth, unit } from './kit';
+import { inkOf, inParts } from './store';
 
 /*
  * The lotus's flower (alpha.31), worked out in the round: each petal a curved leaf that leans from closed to open, seen
@@ -297,7 +298,13 @@ interface Picture {
   x: number;
   y: number;
 }
-function picture(leaves: { leaf: Leaf; open: number }[], r: number, lit: Light): Picture | null {
+/** The room for a picture of these petals, each of them still to be drawn: `petals` does it. */
+function picture(
+  leaves: { leaf: Leaf; open: number }[],
+  r: number,
+  lit: Light,
+  petals: (() => CanvasRenderingContext2D)[],
+): Picture | null {
   const all = leaves.map(({ leaf, open }) => ({ leaf, lines: linesOf(leaf, open, r) }));
   const points = all.flatMap(({ lines }) => lines.flat());
   if (points.length === 0) return null;
@@ -307,11 +314,15 @@ function picture(leaves: { leaf: Leaf; open: number }[], r: number, lit: Light):
   const pic = document.createElement('canvas');
   pic.width = Math.ceil(Math.max(...xs)) + pad - x;
   pic.height = Math.ceil(Math.max(...ys)) + pad - y;
-  const ctx = pic.getContext('2d');
+  const ctx = inkOf(pic);
   if (ctx) {
     ctx.translate(-x, -y);
     ctx.lineJoin = 'round';
-    for (const { leaf, lines } of all) drawPetal(ctx, leaf, lines, r, lit);
+    for (const { leaf, lines } of all)
+      petals.push(() => {
+        drawPetal(ctx, leaf, lines, r, lit);
+        return ctx;
+      });
   }
   return { pic, x, y };
 }
@@ -341,13 +352,20 @@ function rested(r: number, step: number, bright: boolean): Rest {
       ? []
       : leaves.map((leaf) => ({ leaf, open: k < step ? 1 : REST, at: order(leaf, k < step ? 1 : REST) })),
   ).sort((a, b) => a.at - b.at);
-  const parts = sorted.map((from, i) =>
-    picture(
-      still.filter(({ at }) => at >= from && at < (sorted[i + 1] ?? Infinity)),
-      r,
-      lightAt(step, bright),
-    ),
-  );
+  const start = () => {
+    const petals: (() => CanvasRenderingContext2D)[] = [];
+    const parts = sorted.map((from, i) =>
+      picture(
+        still.filter(({ at }) => at >= from && at < (sorted[i + 1] ?? Infinity)),
+        r,
+        lightAt(step, bright),
+        petals,
+      ),
+    );
+    return { parts, petals };
+  };
+  const name = `lotus ${String(r)} ${String(step)} ${String(bright)}`;
+  const { parts } = inParts(name, start, still.length, ({ petals }, i) => petals[i]?.());
   const mirror = document.createElement('canvas');
   mirror.width = Math.ceil(r * 2.3);
   mirror.height = Math.ceil(r * 0.72);
