@@ -37,6 +37,10 @@ beforeEach(() => {
           calls.push('keepOpen');
           return Promise.resolve(null);
         },
+        dirty: (changes: boolean) => {
+          calls.push(`dirty ${String(changes)}`);
+          return Promise.resolve(null);
+        },
         save: () => {
           calls.push('save');
           return Promise.resolve(
@@ -118,11 +122,11 @@ describe('the studio asked to close by the operator window', () => {
     });
   });
 
-  it('its own close (no reason): Keep editing tells nobody, as before', () => {
+  it('its own close (no reason): Keep editing says only that the changes are still there, so a quit that waited is over', () => {
     askedToClose(null);
     expect(useStudio.getState().asking?.why).toBeUndefined();
     keepEditing();
     throwAway();
-    expect(calls).toEqual([]);
+    expect(calls).toEqual(['dirty true']);
   });
 });

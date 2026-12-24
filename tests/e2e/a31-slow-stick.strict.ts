@@ -192,9 +192,10 @@ test('Next, pressed every second while a slow stick is brought in and the playli
       }).observe({ type: 'longtask' });
     }, STILL_MS);
     // Main and this test, each by a beat of its own: a Mac out of breath holds both up, an import only Main.
-    await app.evaluate((_e, limit) => {
+    await app.evaluate(async (_e, limit) => {
       const still: Still[] = [];
       (globalThis as Told).a31Still = still;
+      await new Promise((resolve) => setImmediate(resolve));
       let last = Date.now();
       setInterval(() => {
         const now = Date.now();

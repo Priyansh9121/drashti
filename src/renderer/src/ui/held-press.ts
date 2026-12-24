@@ -14,6 +14,7 @@
 export function installHeldPress(target: Window): () => void {
   const key = (event: KeyboardEvent) => {
     if (
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- a word's first key is told in no other way
       (event.isComposing || event.keyCode === 229) &&
       !event.metaKey &&
       !event.ctrlKey &&
