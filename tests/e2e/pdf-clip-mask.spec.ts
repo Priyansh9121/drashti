@@ -26,12 +26,10 @@ test('clipped and masked PDF drawings stay in place after editing their page wor
       {
         name: 'Placeholder clipped page',
         bytes: clippedWordsPdf(),
-        kinds: ['image', 'text', 'image'],
       },
       {
         name: 'Placeholder masked page',
         bytes: maskedWordsPdf(),
-        kinds: ['image', 'text'],
       },
     ].map((sample) => {
       const file = join(folder, sample.name + '.pdf');
@@ -75,8 +73,19 @@ test('clipped and masked PDF drawings stay in place after editing their page wor
 
         const [saved] = await publicSlides(win, id);
         const elements = saved?.slide.elements ?? [];
-        expect(elements.map((element) => element.kind)).toEqual(sample.kinds);
-        expect(elements.find((element) => element.kind === 'text')?.text).toBe('Placeholder revised words');
+        // The page keeps its picture, drawings and all; over it only a patch where the old words were, and the new ones.
+        const [picture, paper, ...over] = elements;
+        const revised = over.pop();
+        expect(picture).toEqual(before[0]?.slide.elements[0]);
+        expect(revised?.kind === 'text' && revised.text).toBe('Placeholder revised words');
+        if (paper?.kind !== 'shape') throw new Error('no patch');
+        const { x, y, width, height } = paper.frame;
+        for (const { frame } of over) {
+          expect(frame.x).toBeGreaterThanOrEqual(x - height / 10);
+          expect(frame.y).toBeGreaterThanOrEqual(y - height / 10);
+          expect(frame.x + frame.width).toBeLessThanOrEqual(x + width + height / 10);
+          expect(frame.y + frame.height).toBeLessThanOrEqual(y + height + height / 10);
+        }
         expect(readFileSync(sample.file)).toEqual(sample.bytes);
       }
     } finally {

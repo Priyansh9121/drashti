@@ -326,7 +326,11 @@ test('one changed line is written in its place, in English and in Gujarati; ever
     keep(`${name}-editor`, await ed.screenshot());
     await editor.getByTestId('save-stay').click();
     await expect(editor.getByTestId('editor-saved')).toHaveText('Saved');
-    const shown = out.locator(`[data-slide] [data-element="${id}"]`).last();
+    // The hall has no words of this page but the ones that were changed.
+    const shown = out
+      .locator('[data-slide] [data-element]')
+      .filter({ hasText: to(words) })
+      .last();
     await expect(shown).toHaveText(to(words));
     const place = await shown.boundingBox();
     if (!place) throw new Error('not in the hall');

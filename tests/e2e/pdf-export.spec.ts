@@ -82,10 +82,8 @@ test('replacing existing PDF words exports searchable words once, restores the p
     await slideEditorClosed(s.app);
     s.unchanged();
     const saved = rawContent(s.userData, s.id);
-    expect(
-      imageIds(saved, firstId).some((id) => bakedImages.includes(id)),
-      'edited page cannot retain the old whole-page glyph picture',
-    ).toBe(false);
+    // The page stays the PDF's own picture (alpha.31): a patch hides the old words, there and in the copy (below).
+    expect(imageIds(saved, firstId)).toContain(requiredAt(bakedImages, 0, 'first page picture'));
     await s.win.getByTestId('edit-slides').click();
     const reopened = await slideEditorWindow(s.app);
     await expect(words(reopened.editor, PDF_MARKERS.revised)).toHaveCount(1);
@@ -197,7 +195,7 @@ test('deleting PDF text, turning and reordering its page exports exact page size
       requiredAt(before.slides, 0, 'first source slide').id,
       requiredAt(before.slides, 2, 'third source slide').id,
     ]);
-    expect(imageIds(after, middleId).some((id) => bakedImages.includes(id))).toBe(false);
+    expect(imageIds(after, middleId)).toContain(requiredAt(bakedImages, 0, 'middle page picture'));
     s.unchanged();
     await s.win.getByTestId('edit-slides').click();
     const reopened = await slideEditorWindow(s.app);

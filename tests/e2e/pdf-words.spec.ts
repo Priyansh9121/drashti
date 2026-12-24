@@ -24,9 +24,13 @@ test('each printed line of a paragraph is a line of its own, and one made longer
     await typing.press('Escape');
     await expect(line(revised)).toHaveCount(1);
     const drawn = await line(revised).evaluate((el) => {
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      const rects = [...range.getClientRects()].filter((rect) => rect.width > 1);
+      const letters = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const rects: DOMRect[] = [];
+      while (letters.nextNode()) {
+        const range = document.createRange();
+        range.selectNodeContents(letters.currentNode);
+        rects.push(...range.getClientRects());
+      }
       const page = el.closest('[data-testid="editor-slide"]')?.getBoundingClientRect().right ?? 0;
       return {
         tops: new Set(rects.map((rect) => Math.round(rect.top))).size,
