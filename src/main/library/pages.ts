@@ -16,7 +16,7 @@ export type Pages = 'whole' | 'indexes' | 'damaged';
 const HARMLESS =
   /^(?:ok|\*\*\* in database .*|Page \d+(?::| is) never used|[\w-]+ value in .+|CHECK constraint failed in .+)$/u;
 const INDEXES =
-  /fts5|^wrong # of entries in index |^row \d+ missing from index |^non-unique entry in index |^Freelist: size is \d+ but should be \d+$/iu;
+  /fts5|^wrong # of entries in index |^row \d+ (?:missing|values differ) from index |^rowid not at end-of-record for row \d+ of index |^non-unique entry in index |^Freelist: size is \d+ but should be \d+$/iu;
 
 export const isDamage = (error: unknown): boolean =>
   /^SQLITE_(?:CORRUPT|NOTADB)/u.test(errorCode(error) ?? '');
@@ -36,7 +36,8 @@ export function readPages(file: string, options: { readonly?: boolean } = {}): P
         .filter((line) => !HARMLESS.test(line));
     const wrong = look('quick_check(100)');
     // It passes over an index of some rows only (the song list's): its table is looked at row by row (alpha.31).
-    const some = "SELECT DISTINCT tbl_name FROM sqlite_master WHERE type = 'index' AND sql LIKE '%) WHERE %'";
+    const some =
+      "SELECT DISTINCT t.name FROM sqlite_master t, pragma_index_list(t.name) i WHERE t.type = 'table' AND i.partial";
     if (wrong.length === 0)
       for (const table of db.prepare(some).pluck().all())
         wrong.push(...look(`integrity_check("${String(table)}")`));
