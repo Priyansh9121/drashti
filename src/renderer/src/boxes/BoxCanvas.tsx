@@ -10,6 +10,7 @@ import type { Size } from '../../../shared/scaling';
 import type { Guides, Handle, Point, SnapLines } from '../editor/geometry';
 import { HANDLE_AT, HANDLES, resizeFrame, snapLines, snapMove, snapResize } from '../editor/geometry';
 import { useElementSize } from '../render/useElementSize';
+import { stillHeld } from '../ui/still-held';
 
 /*
  * Boxes on a canvas, placed by hand: the stage layout editor's boxes and the
@@ -164,10 +165,7 @@ export function BoxCanvas({
     const d = drag.current;
     if (!d) return;
     // Let go where this never heard it: the box stays where it is.
-    if (e.buttons === 0) {
-      onPointerUp(e);
-      return;
-    }
+    if (!stillHeld(e, onPointerUp)) return;
     const p = pointOf(e);
     const within = e.altKey ? 0 : SNAP_PX / scale;
     if (d.kind === 'move') {

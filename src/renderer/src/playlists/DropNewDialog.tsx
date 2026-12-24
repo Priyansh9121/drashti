@@ -179,6 +179,7 @@ function DropNewForm({ asking }: { asking: Asking }) {
       subtitle="No playlist is open: make one for it here."
       onClose={close}
       testId="drop-new-dialog"
+      note={named === '' && 'Give it a name first.'}
       size="sm"
       footer={
         <>

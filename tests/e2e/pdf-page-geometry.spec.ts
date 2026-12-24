@@ -86,7 +86,7 @@ test('the selected PDF paper supplies initial guides and their limits', async ()
   try {
     await s.editor.getByTestId('editor-slide-thumb').nth(1).click();
     await editorGroup(s.ed, 'Arrange');
-    await s.ed.getByRole('button', { name: 'Place guides…', exact: true }).click();
+    await s.ed.getByRole('button', { name: 'Place guide lines…', exact: true }).click();
     const across = s.ed.getByRole('spinbutton', { name: 'Across guide 1', exact: true });
     const down = s.ed.getByRole('spinbutton', { name: 'Down guide 1', exact: true });
     await expect(across).toHaveValue('160');

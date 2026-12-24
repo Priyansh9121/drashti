@@ -495,6 +495,14 @@
     & [data-section-title] {
       letter-spacing: 0.1em;
     }
+    /* In a dialog it leads its part: larger than the names and words under it, and not in capitals. */
+    & :is([role='dialog'], [role='alertdialog']) [data-section-title] {
+      font-size: var(--text-base);
+      line-height: var(--text-base--line-height);
+      letter-spacing: 0;
+      text-transform: none;
+      color: var(--color-fg);
+    }
 
     /* The Library and Sabha flow switch: level with the rows under it, in two halves. */
     & .arrangement-list-head[data-list-column-head] {

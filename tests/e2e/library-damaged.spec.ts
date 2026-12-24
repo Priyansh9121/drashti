@@ -69,13 +69,14 @@ async function saysAndGoes(
   userData: string,
   why = 'The library file is damaged',
   title = 'Drashti cannot open its library',
+  env: Record<string, string> = {},
 ): Promise<void> {
   const said = join(mkdtempSync(join(tmpdir(), 'drashti-said-')), 'said.txt');
   // One that goes at once may be gone before Playwright has it.
-  const child = await relaunchApp(userData, {}, {}, boxesInto(said)).then(
+  const child = await relaunchApp(userData, env, {}, boxesInto(said)).then(
     ({ app }) => app.process(),
     (error: unknown) => {
-      if (!String(error).includes('has been closed')) throw error;
+      if (!/has been closed|Process failed to launch/u.test(String(error))) throw error;
       return null;
     },
   );
@@ -400,6 +401,40 @@ for (const [what, set, says] of LOCKED)
     await operatorReady(await operatorPage(again.app));
     await again.app.close();
   });
+
+test('the drive with the library is not connected: Drashti says to connect it and goes, and makes nothing in its place', async () => {
+  test.skip(process.platform === 'linux', 'its drives have no place of their own');
+  const drive =
+    process.platform === 'win32'
+      ? Array.from('ZYXWVUTSRQPONMLKJIHGFED', (letter) => `${letter}:\\`).find((root) => !existsSync(root))
+      : '/Volumes/Placeholder gone';
+  if (drive === undefined) throw new Error('Every drive letter is in use here.');
+  const DRASHTI_USER_DATA_DIR = join(drive, 'Drashti');
+  await saysAndGoes(
+    mkdtempSync(join(tmpdir(), 'drashti-e2e-')),
+    'The drive with your library is not connected. Connect it, then open Drashti again.',
+    'Drashti could not start',
+    { DRASHTI_USER_DATA_DIR },
+  );
+  expect(existsSync(drive), 'nothing made where the library should be').toBe(false);
+});
+
+test('a data folder that cannot be written, with nothing in it yet: Drashti says so and goes', async () => {
+  test.skip(process.platform === 'win32', 'Windows keeps no such modes');
+  const locked = mkdtempSync(join(tmpdir(), 'drashti-locked-'));
+  chmodSync(locked, 0o555);
+  try {
+    for (const [DRASHTI_USER_DATA_DIR, why] of [
+      [locked, 'does not let Drashti write to its own folder'],
+      [join(locked, 'Drashti'), 'Drashti cannot write in its folder.'],
+    ] as const)
+      await saysAndGoes(mkdtempSync(join(tmpdir(), 'drashti-e2e-')), why, 'Drashti could not start', {
+        DRASHTI_USER_DATA_DIR,
+      });
+  } finally {
+    chmodSync(locked, 0o755);
+  }
+});
 
 test('a crash, then a start that stops in the middle: once the library is back, so is the show', async () => {
   test.setTimeout(180_000);

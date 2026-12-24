@@ -237,7 +237,7 @@ const SHOW_PARTS = ['ppt/presProps.xml', 'ppt/presentation.xml'];
 
 /** A part's slide show set to use the slides' timings (its useTimings="0" or "false" taken out). */
 export function usingTimings(xml: string): string {
-  return xml.replace(/(<p:showPr\b[^>]*?)\s+useTimings=(["'])(?:0|false)\2/gu, '$1');
+  return xml.replace(/(<p:showPr\b[^>]*?)\suseTimings=(["'])(?:0|false)\2/gu, '$1');
 }
 
 /**

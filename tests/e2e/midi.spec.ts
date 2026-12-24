@@ -112,10 +112,10 @@ test('MIDI: only the operator page may use it; Learn maps a note and a controlle
     /^Wallpaper/u,
   ]);
   await expect(target('Wallpaper').getByTestId('midi-input')).toHaveText('Note 41, channel 1');
-  await target('Next').getByRole('button', { name: 'Learn' }).click();
+  await target('Next').getByRole('button', { name: 'Set…' }).click();
   await midi(win, [0x90, 36, 100]);
   await expect(target('Next').getByTestId('midi-input')).toHaveText('Note 36, channel 1');
-  await target('Black-out').getByRole('button', { name: 'Learn' }).click();
+  await target('Black-out').getByRole('button', { name: 'Set…' }).click();
   await midi(win, [0xb9, 20, 127]);
   await expect(target('Black-out').getByTestId('midi-input')).toHaveText('Controller 20, channel 10');
   await expectNoSeriousA11yIssues(win, 'the MIDI dialog');

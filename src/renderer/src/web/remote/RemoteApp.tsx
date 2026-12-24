@@ -1009,16 +1009,14 @@ export function ShowColumn({
 const SLIDE_ONLY = ['slide'] as const;
 
 /**
- * A tap's notice. In a sideways phone's middle, which scrolls, it is brought into view as it comes (a23-review-phoneui
- * S2: with the middle scrolled down to the pages, a refused tap's words were off the screen).
+ * A tap's notice, over the header as a chat message's banner is: it says to press again, so no button may move under the
+ * finger (alpha.31). A long one reaches down over the live picture; held sideways, never over Next beside it.
  */
-function TapNotice({ text, className, inMiddle }: { text: string; className: string; inMiddle: boolean }) {
-  const at = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (inMiddle) at.current?.scrollIntoView({ block: 'nearest' });
-  }, [text, inMiddle]);
+function TapNotice({ sideways }: { sideways: boolean }) {
+  const text = useTapNotice((s) => s.text);
+  if (!text) return null;
   return (
-    <div ref={at} className={className}>
+    <div className={cx('absolute top-0 left-0 z-20 p-2', sideways ? 'right-52' : 'right-0')}>
       <Notice tone="warning" onDismiss={() => useTapNotice.setState({ text: null })}>
         {text}
       </Notice>
@@ -1029,7 +1027,6 @@ function TapNotice({ text, className, inMiddle }: { text: string; className: str
 function Layout() {
   const chosen = useRemote((s) => s.tab);
   const state = useEngine((s) => s.state);
-  const notice = useTapNotice((s) => s.text);
   const device = useFeed((s) => s.device);
   const simple = useSimple();
   const doc = useRemote((s) => s.doc);
@@ -1078,17 +1075,6 @@ function Layout() {
   const show = (
     <ShowColumn state={state} simple={simple} controls={controls} sideways={sideways} withSlides />
   );
-  // A tap's notice and Simple Mode's note: over the middle; on a phone held sideways, at the top of the middle itself,
-  // which scrolls (CI run 45610620870: over it they left the middle shorter than the live picture at 740 x 360).
-  const notes = (inMiddle: boolean) => {
-    const place = inMiddle ? 'mb-4' : 'shrink-0 px-4 pt-3';
-    return (
-      <>
-        {notice && <TapNotice text={notice} className={place} inMiddle={inMiddle} />}
-        <SimpleNote className={place} />
-      </>
-    );
-  };
   const tabbed = (
     <>
       {tab === 'show' && show}
@@ -1128,9 +1114,12 @@ function Layout() {
             }}
           />
         )}
+        <TapNotice sideways={sideways} />
       </header>
       <MoveToSecure className="mx-4 mt-2 shrink-0" />
-      {!sideways && notes(false)}
+      {/* Held sideways, at the top of the middle itself, which scrolls: over it, the middle was shorter than the live
+          picture at 740 x 360. */}
+      {!sideways && <SimpleNote className="shrink-0 px-4 pt-3" />}
       {layout === 'landscape' ? (
         // Held sideways: the live picture, the notes and what comes next beside the slides, the playlist or the chat.
         <main className="grid min-h-0 flex-1 grid-cols-[minmax(20rem,40%)_minmax(0,1fr)] gap-6 p-4">
@@ -1170,7 +1159,7 @@ function Layout() {
               role="tabpanel"
               aria-label={TAB[tab].label}
             >
-              {notes(true)}
+              <SimpleNote className="mb-4" />
               {tabbed}
             </main>
           </div>

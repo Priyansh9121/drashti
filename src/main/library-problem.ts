@@ -1,5 +1,15 @@
-import { accessSync, chmodSync, constants, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import {
+  accessSync,
+  chmodSync,
+  constants,
+  existsSync,
+  readlinkSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join, resolve, win32 } from 'node:path';
 import { diskFreeBytes } from './disk-free';
 import { driveFull, errorCode, isFull } from './plain-errors';
 
@@ -135,6 +145,52 @@ export function unsavedWords(error: unknown, file: string): string | null {
   if (isComputersProblem(error, file))
     return 'Not saved: this computer does not let Drashti write to its own library file. Ask the admin.';
   return `Not saved: the library file could not be written. After the sabha, start Drashti again. If this shows again, ask the admin to put back the last backup (${GUIDE}).`;
+}
+
+/** Where the data folder really is: through every link on the way, those that lead nowhere just now included. */
+function whereItIs(dir: string): string {
+  let at = dir;
+  for (let links = 0; links < 20; links++) {
+    try {
+      return realpathSync(at);
+    } catch {
+      // Not there: on through the last link on the way, if there is one.
+    }
+    let next: string | null = null;
+    for (let part = at; next === null && part !== dirname(part); part = dirname(part))
+      try {
+        next = join(resolve(dirname(part), readlinkSync(part)), at.slice(part.length));
+      } catch {
+        // No link.
+      }
+    if (next === null) return at;
+    at = next;
+  }
+  return at;
+}
+
+/**
+ * The drive that the data folder is on, when that is not the computer's own, and whether it is connected (alpha.31).
+ * Pulled out while Drashti runs, it takes Drashti with it: SQLite reads its journal's index straight from the drive.
+ */
+export function otherDrive(
+  dir: string,
+  on: { platform: string; systemDrive: string; there: (path: string) => boolean } = {
+    platform: process.platform,
+    systemDrive: process.env['SystemDrive'] ?? 'C:',
+    there: existsSync,
+  },
+): { name: string; connected: boolean } | null {
+  const folder = whereItIs(dir);
+  const root =
+    on.platform === 'win32'
+      ? win32.parse(win32.normalize(folder)).root
+      : on.platform === 'darwin'
+        ? (/^\/Volumes\/[^/]+/u.exec(folder)?.[0] ?? '')
+        : '';
+  const name = root.replace(/^\/Volumes\//u, '').replace(/\\$/u, '');
+  if (name === '' || name.toUpperCase() === on.systemDrive.toUpperCase()) return null;
+  return { name, connected: on.there(root) };
 }
 
 /**

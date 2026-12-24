@@ -1,10 +1,11 @@
 import type { Appearance } from './appearances';
 import { combinationManifest, type DraftArrangement } from './combination-manifest';
 import { contrastRatio } from '../contrast';
-import { SHARED_GROUP_PALETTE, SHARED_TOOL_PALETTE, type SharedShadePair } from './shared-colour-palette';
-import { TOOL_COLOUR_CONTEXTS } from './combination-contract';
 
-/** Existing user-made colours in native arrangement roles; no curated catalogue or core is changed. */
+/**
+ * Existing user-made colours in native arrangement roles; no curated catalogue or core is changed. A tool, a group and a
+ * clear have no colour of their own, as in the 55: their roles stay cleared (earlier-colours.ts resetVars).
+ */
 export function ownCombinationVars(
   appearance: Appearance,
   arrangement: DraftArrangement,
@@ -67,51 +68,14 @@ export function ownCombinationVars(
     '--zone-middle-row-alt': appearance.zones.middle['panel-3'],
     '--zone-middle-live-row': c['live-edge'],
     '--zone-middle-next-row': c.next,
-    '--clear-all-edge': c.fg,
-    '--clear-slide-edge': c['live-edge'],
   });
   const value = (role: string): string => {
     const paint = vars[role];
     if (!paint) throw new Error(`The native custom role ${role} is missing.`);
     return paint;
   };
-  const shade = (role: string, pair: SharedShadePair): string => {
-    const grounds = manifest.aaPairs
-      .filter((item) => item.foreground === role)
-      .map((item) => value(item.background));
-    if (grounds.length === 0) throw new Error(`The custom role ${role} has no declared ground.`);
-    const score = (paint: string) => Math.min(...grounds.map((ground) => contrastRatio(paint, ground)));
-    return score(pair.deep) > score(pair.light) ? pair.deep : pair.light;
-  };
-  for (const [id, pair] of Object.entries(SHARED_TOOL_PALETTE)) {
-    for (const context of TOOL_COLOUR_CONTEXTS) {
-      const role = `--tool-${id}-${context}`;
-      vars[role] = context === 'on-chrome' ? textOn(value(`--tool-${id}-chrome`)) : shade(role, pair);
-    }
-  }
-  for (const [id, pair] of Object.entries(SHARED_GROUP_PALETTE))
-    for (const context of ['stage', 'card']) {
-      const role = `--group-${id}-${context}`;
-      vars[role] = shade(role, pair);
-    }
-  for (const [id, pair] of Object.entries({
-    background: SHARED_GROUP_PALETTE.background,
-    audio: SHARED_TOOL_PALETTE.audio,
-    messages: SHARED_TOOL_PALETTE.messages,
-    'lower-thirds': SHARED_TOOL_PALETTE['lower-thirds'],
-  })) {
-    const role = `--clear-${id}-edge`;
-    vars[role] = shade(role, pair);
-  }
-  const stripePairs = {
-    '--zone-left-stripe': SHARED_TOOL_PALETTE.audio,
-    '--zone-left-library-stripe': SHARED_TOOL_PALETTE.audio,
-    '--zone-left-playlist-stripe': SHARED_TOOL_PALETTE.stage,
-    '--zone-middle-stripe': SHARED_TOOL_PALETTE['picture-in-picture'],
-    '--zone-right-stripe': SHARED_TOOL_PALETTE.chat,
-    '--zone-desk-stripe': SHARED_TOOL_PALETTE.timers,
-  };
-  for (const [role, pair] of Object.entries(stripePairs))
-    if (manifest.roles.includes(role)) vars[role] = shade(role, pair);
-  return Object.freeze(Object.fromEntries(manifest.roles.map((role) => [role, value(role)])));
+  // The stripes only Night draws, in the second colour.
+  for (const role of manifest.roles) if (role.endsWith('-stripe')) vars[role] = d.second;
+  const painted = manifest.roles.filter((role) => !/^--(?:tool|group|clear)-/u.test(role));
+  return Object.freeze(Object.fromEntries(painted.map((role) => [role, value(role)])));
 }

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { slideEditorTitle, SLIDE_EDITOR_TITLE } from '../../../../shared/slide-edit';
 import { connectMode } from '../../operator/mode-store';
 import { connectEngine } from '../../engine/engine-store';
-import { loadMedia, selectPresentation } from '../../library/library-store';
+import { loadMedia } from '../../library/library-store';
 import { connectPictureLooks } from '../../render/picture-looks';
 import { connectScreens } from '../../screens/screens-store';
 import { connectInputsList } from '../../video-inputs/video-inputs-store';
@@ -83,13 +83,7 @@ export function EditorWindow() {
     if (stays) void window.drashti.slideEditor.dirty(true);
   }, [stays]);
 
-  // The library's own copy of the presentation: the names of files its slides play that the library's list leaves out
-  // (a sound deleted from Media is still named: Session 54 review).
   const presentationId = useEditor((s) => s.open?.presentationId ?? null);
-  useEffect(() => {
-    if (presentationId) void selectPresentation(presentationId);
-  }, [presentationId]);
-
   const slideId = useEditor((s) => s.slideId);
   useEffect(() => {
     if (presentationId) nowOpen({ presentation: presentationId, slide: slideId });

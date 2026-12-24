@@ -174,7 +174,7 @@ test('the bundled editor guide finds crop, master, timed motion and the slide st
   await expect(guides).toBeVisible();
   for (const topic of [
     { query: 'Crop picture', lead: 'Crop only this slide.', detail: 'other uses' },
-    { query: 'Use master background', lead: 'One shared master.', detail: 'takes priority' },
+    { query: 'Show it on this slide master', lead: 'One shared master.', detail: 'takes priority' },
     { query: 'Comes in', lead: 'Motion timing.', detail: 'from the slide going up' },
     { query: 'Slides across', lead: 'Slides and notes.', detail: 'one Undo' },
   ]) {

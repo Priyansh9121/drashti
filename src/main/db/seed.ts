@@ -212,7 +212,7 @@ export function seedPlaceholders(db: Db, testSlides = true): boolean {
       name: KIRTAN_PRESENTATION_NAME,
       groups: KIRTAN_LINES.map((k) => ({
         name: k.group,
-        color: k.group === 'Chorus' ? GROUP_COLOURS.teal : GROUP_COLOURS.indigo,
+        color: k.group === 'Chorus' ? GROUP_COLOURS.gold : GROUP_COLOURS.blue,
         slides: [{ background: '#000000', elements: [kirtanBox(k.lines)] }],
       })),
       kirtan: { category: 'Kirtan', kavi: 'Placeholder Kavi', raag: 'Placeholder Raag' },

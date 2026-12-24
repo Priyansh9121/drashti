@@ -201,7 +201,7 @@ for (const mode of ['pro', 'simple'] as const)
         await ed.keyboard.press('Enter');
         await expect(ribbon).toBeVisible();
         await expect(chosen).toHaveAttribute('aria-expanded', 'true');
-        await expect(ribbon.getByRole('button', { name: 'Show the ribbon' })).toBeVisible();
+        await expect(ribbon.getByRole('button', { name: 'Keep the tools open' })).toBeVisible();
         await expectNoSeriousA11yIssues(ed, `${format} editor, ${mode}: the dropped ribbon`);
         // Escape folds it again, back on its tab; the arrow keys drop the next group's.
         await ed.keyboard.press('Escape');
@@ -218,19 +218,19 @@ for (const mode of ['pro', 'simple'] as const)
         await expect(ribbon).toBeHidden();
         // Show the ribbon keeps it open, in its place, until Fold the ribbon.
         await next.click();
-        await ribbon.getByRole('button', { name: 'Show the ribbon' }).click();
+        await ribbon.getByRole('button', { name: 'Keep the tools open' }).click();
         await expect(ribbon).toBeVisible();
         await expect(next).not.toHaveAttribute('aria-expanded', /./u);
         await editor.getByRole('heading', { level: 1 }).click();
         await expect(ribbon).toBeVisible();
-        await ed.getByRole('button', { name: 'Fold the ribbon' }).click();
+        await ed.getByRole('button', { name: 'Fold the tools' }).click();
         await expect(ribbon).toBeHidden();
         // The keyboard goes to what takes the button's place, not to the page (a22-review-ribbonfold R2-S1).
         await expect(editor.getByRole('tab', { selected: true })).toBeFocused();
 
         // The Inspector, folded behind its button: it opens over the slide and keeps the keyboard.
-        const inspector = editor.getByRole('complementary', { name: 'Inspector' });
-        const opener = editor.getByRole('button', { name: 'Inspector', exact: true });
+        const inspector = editor.getByRole('complementary', { name: 'Settings of what is chosen' });
+        const opener = editor.getByRole('button', { name: 'Settings of what is chosen', exact: true });
         await expect(inspector).toBeHidden();
         await expect(opener).toHaveAttribute('aria-expanded', 'false');
         await opener.focus();
@@ -246,8 +246,8 @@ for (const mode of ['pro', 'simple'] as const)
         await editor.getByRole('button', { name: 'Keep it open' }).click();
         await expect(inspector).toBeVisible();
         await expect(opener).toBeHidden();
-        await expect(editor.getByRole('button', { name: 'Fold the Inspector' })).toBeFocused();
-        await editor.getByRole('button', { name: 'Fold the Inspector' }).click();
+        await expect(editor.getByRole('button', { name: 'Fold the settings' })).toBeFocused();
+        await editor.getByRole('button', { name: 'Fold the settings' }).click();
         await expect(inspector).toBeHidden();
         await expect(opener).toBeVisible();
         await expect(opener).toBeFocused();
@@ -266,7 +266,7 @@ test('at its least window with 200% text, a PDF’s source notes fold behind a b
     await sizeSlideEditor(app, ed, await smallestContent(app, 'slide-editor.html'));
     await zoomEditor(app, ed, 2);
     const notes = editor.getByTestId('editor-source-issues');
-    const button = editor.getByRole('button', { name: /^Source notes \([1-9][0-9]*\)$/u });
+    const button = editor.getByRole('button', { name: 'About this file', exact: true });
     await expect(button).toBeVisible();
     await expect(button).toHaveAttribute('aria-expanded', 'false');
     await expect(notes).toBeHidden();
@@ -283,7 +283,7 @@ test('at its least window with 200% text, a PDF’s source notes fold behind a b
     await button.focus();
     await ed.keyboard.press('Enter');
     await expect(notes).toBeVisible();
-    await expect(notes).toContainText('Source document limits');
+    await expect(notes).toContainText('About this file');
     await expect(button).toHaveAttribute('aria-expanded', 'true');
     await expectNoSeriousA11yIssues(ed, 'PDF editor: the source notes over the slide');
     await ed.keyboard.press('Escape');
@@ -293,7 +293,7 @@ test('at its least window with 200% text, a PDF’s source notes fold behind a b
     // Their close button, and a press elsewhere in the editor, close them too.
     await button.click();
     await expect(notes).toBeVisible();
-    await editor.getByRole('button', { name: 'Close the source notes' }).click();
+    await editor.getByRole('button', { name: 'Close About this file' }).click();
     await expect(notes).toBeHidden();
     await button.click();
     await expect(notes).toBeVisible();
@@ -354,18 +354,18 @@ test('at its least window with 200% text, Tab and Shift+Tab never stop on a cont
     await expectFocusUncovered(ed, 'Tab past the dropped ribbon');
     await expect(ribbon).toBeHidden();
     // Shift+Tab from the Inspector's Keep it open: its own button.
-    const opener = editor.getByRole('button', { name: 'Inspector', exact: true });
+    const opener = editor.getByRole('button', { name: 'Settings of what is chosen', exact: true });
     await opener.click();
     await editor.getByRole('button', { name: 'Keep it open' }).focus();
     await ed.keyboard.press('Shift+Tab');
     await expectFocusUncovered(ed, 'Shift+Tab from Keep it open');
     await ed.keyboard.press('Escape');
-    await expect(editor.getByRole('complementary', { name: 'Inspector' })).toBeHidden();
+    await expect(editor.getByRole('complementary', { name: 'Settings of what is chosen' })).toBeHidden();
     // Tab out of the source notes: the Inspector's button below them.
-    await editor.getByRole('button', { name: /^Source notes/u }).click();
+    await editor.getByRole('button', { name: 'About this file', exact: true }).click();
     const notes = editor.getByTestId('editor-source-issues');
     await expect(notes).toBeVisible();
-    await editor.getByRole('button', { name: 'Close the source notes' }).focus();
+    await editor.getByRole('button', { name: 'Close About this file' }).focus();
     await ed.keyboard.press('Tab');
     await expectFocusUncovered(ed, 'Tab out of the source notes');
   } finally {
@@ -394,7 +394,7 @@ test('at its least window with 200% text, Tab from the chosen tab reaches the dr
     }
     expect(inside, 'the keyboard reached the dropped ribbon by Tab').toBe(true);
     // Shift+Tab from its first control, Show the ribbon, goes back into the top, the ribbon still dropped.
-    await ribbon.getByRole('button', { name: 'Show the ribbon' }).focus();
+    await ribbon.getByRole('button', { name: 'Keep the tools open' }).focus();
     await ed.keyboard.press('Shift+Tab');
     await expect(ribbon).toBeVisible();
     expect(await editor.locator('header').evaluate((top) => top.contains(document.activeElement))).toBe(true);
@@ -434,11 +434,11 @@ test('at its least window with 200% text, a timer length typed in the Inspector 
     await ed.keyboard.press('Escape');
     await expect(editor.getByRole('tabpanel')).toBeHidden();
     // Its Length typed in the Inspector over the slide, then a press elsewhere.
-    await editor.getByRole('button', { name: 'Inspector', exact: true }).click();
+    await editor.getByRole('button', { name: 'Settings of what is chosen', exact: true }).click();
     const length = editor.getByTestId('inspector-timer').getByTestId('field-timer-length');
     await length.fill('0:04');
     await editor.getByRole('heading', { level: 1 }).click();
-    await expect(editor.getByRole('complementary', { name: 'Inspector' })).toBeHidden();
+    await expect(editor.getByRole('complementary', { name: 'Settings of what is chosen' })).toBeHidden();
     const win = operator as Page | null;
     if (!win) throw new Error('no operator window');
     const kept = () =>
@@ -450,11 +450,13 @@ test('at its least window with 200% text, a timer length typed in the Inspector 
       );
     await expect.poll(kept).toBe(4000);
     // And at Escape, which folds the Inspector first (a22-review-ribbonfold round 2's nit).
-    await editor.getByRole('button', { name: 'Inspector', exact: true }).click();
+    await editor.getByRole('button', { name: 'Settings of what is chosen', exact: true }).click();
     await length.fill('0:07');
     await ed.keyboard.press('Escape');
-    await expect(editor.getByRole('complementary', { name: 'Inspector' })).toBeHidden();
-    await expect(editor.getByRole('button', { name: 'Inspector', exact: true })).toBeFocused();
+    await expect(editor.getByRole('complementary', { name: 'Settings of what is chosen' })).toBeHidden();
+    await expect(
+      editor.getByRole('button', { name: 'Settings of what is chosen', exact: true }),
+    ).toBeFocused();
     await expect.poll(kept).toBe(7000);
   } finally {
     await app.close();
@@ -469,7 +471,7 @@ test('at 1024 x 645 and 100% a PDF’s source notes stay in their place above th
     await settled(ed);
     const notes = editor.getByTestId('editor-source-issues');
     await expect(notes).toBeVisible();
-    await expect(editor.getByRole('button', { name: /^Source notes/u })).toHaveCount(0);
+    await expect(editor.getByRole('button', { name: 'About this file', exact: true })).toHaveCount(0);
     const box = await notes.boundingBox();
     const slides = await editor.getByRole('main', { name: 'The slides' }).boundingBox();
     if (!box || !slides) throw new Error('no notes or slides');
@@ -486,14 +488,14 @@ test('at 1024 x 645 and 100% nothing folds: the ribbon and the Inspector in thei
     await sizeSlideEditor(app, ed, CI_WINDOW);
     await settled(ed);
     await expect(editor.getByRole('tabpanel')).toBeVisible();
-    await expect(editor.getByRole('complementary', { name: 'Inspector' })).toBeVisible();
+    await expect(editor.getByRole('complementary', { name: 'Settings of what is chosen' })).toBeVisible();
     await expect(editor.getByRole('tab', { selected: true })).not.toHaveAttribute('aria-expanded', /./u);
     for (const name of [
-      'Show the ribbon',
-      'Fold the ribbon',
+      'Keep the tools open',
+      'Fold the tools',
       'Inspector',
       'Keep it open',
-      'Fold the Inspector',
+      'Fold the settings',
     ])
       await expect(editor.getByRole('button', { name, exact: true }), name).toHaveCount(0);
   } finally {

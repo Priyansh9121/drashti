@@ -25,6 +25,7 @@ import { Notice } from '../ui/Notice';
 import { Checkbox } from '../ui/Toggle';
 import { screensAction, useScreens } from './screens-store';
 import './adjust-picture-forced-colors.css';
+import { stillHeld } from '../ui/still-held';
 
 /*
  * Adjust the picture… (x27, the owner's Q-x27-3 A): one screen's output scaling and corner-pin, and its ramps when it
@@ -266,10 +267,7 @@ export function Preview({
         if (dragging.current === null) return;
         // Let go where this never heard it (a system box took the mouse): the corner stays, and the hall's picture with
         // it, however the mouse goes on over this.
-        if ((e.buttons & 1) === 0) {
-          letGo();
-          return;
-        }
+        if (!stillHeld(e, letGo)) return;
         moveCorner(dragging.current, local(e), false);
       }}
       onPointerUp={(e) => {
@@ -518,8 +516,7 @@ export function AdjustPicture({
               }}
             />
             <p className="text-xs text-muted">
-              The grid goes over the show, which goes on under it: line the grid up with the wall, then close
-              this.
+              Line the grid up with the wall, then close this. The show goes on under it.
             </p>
             <label className="flex items-center gap-1.5 text-xs text-muted">
               Scaling

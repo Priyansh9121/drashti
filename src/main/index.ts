@@ -122,7 +122,7 @@ import type { SimplePhoneScope } from './simple-mode-phones';
 import { groupLookIn, type Movement, NO_LOOK } from '../shared/looks';
 import { hallPicture, type StageLayout } from '../shared/stage-layouts';
 import { DEFAULT_THEME } from '../shared/themes';
-import { CLOCK_LOOK_MS, ClockSteps } from './engine/clock-step';
+import { CLOCK_LOOK_MS, CLOCK_WORD_MS, ClockSteps } from './engine/clock-step';
 import type { SlideSource } from './engine/slide-source';
 import type { Db } from './db/database';
 import { LATEST_VERSION, leaveCopyingToImports, openDatabase } from './db/database';
@@ -247,6 +247,7 @@ import {
   journalsWritable,
   libraryEmptied,
   libraryProblem,
+  otherDrive,
   unsavedWords,
 } from './library-problem';
 import { ChangedPresentations, wroteNames } from './library-changes';
@@ -676,12 +677,30 @@ const userDataOverride = sw('DRASHTI_USER_DATA_DIR');
 const homeData = app.getPath('userData');
 if (userDataOverride) app.setPath('userData', userDataOverride);
 else if (perfTest) app.setPath('userData', mkdtempSync(join(tmpdir(), 'drashti-perf-')));
+/** Said before anything is written, and Drashti goes (as launch-guard: safe before ready). */
+const cannotStart = (why: string): void => {
+  dialog.showErrorBox('Drashti could not start', `${why}\n\nFolder: ${app.getPath('userData')}`);
+  app.exit(0);
+};
+// Before the log and everything else that is written there: with that drive away its folder cannot even be made, and
+// the start would end in the system's own words for a fault in the program.
+const libraryDrive = otherDrive(app.getPath('userData'));
+if (libraryDrive?.connected === false)
+  cannotStart('The drive with your library is not connected. Connect it, then open Drashti again.');
 // Tests only (never a packaged Drashti): every line into the test's own folder as well, kept when it fails (alpha.21).
 const testLogCopy = packaged() ? undefined : sw('DRASHTI_TEST_LOG_COPY');
 // The log goes to a rotating file in the data folder too (see log.ts), from the start, written in the background
 // (B016): a busy disk never holds up the main process, which carries every slide change and lower third. The
 // end-to-end tests read it as Drashti runs (each keeping a copy of it), so theirs is written at once.
-startLogFile(join(app.getPath('userData'), 'logs'), { background: testLogCopy === undefined });
+try {
+  startLogFile(join(app.getPath('userData'), 'logs'), { background: testLogCopy === undefined });
+} catch {
+  // Its folder cannot be made: nothing else can be written there either.
+  cannotStart(
+    folderRefusal(app.getPath('userData')) ??
+      'Drashti cannot write in its folder. Ask the person who looks after this computer.',
+  );
+}
 // This install's own id (alpha.21, logs for 100+ installs (b)), kept in the data folder; each new log file names it,
 // with the version, the system and this computer, at its head.
 const install = installId(app.getPath('userData'));
@@ -2418,6 +2437,14 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       settings.set(key, value);
     });
   };
+  // Once for each place: on Windows a second drive inside the computer is ordinary. Never of a self-test's throwaway
+  // folder, nor of a window test's (never packaged; CI's Windows keeps those on D:) unless it asks.
+  const driveSaid = selfTestRun || (!packaged() && sw('DRASHTI_TEST_LIBRARY_DRIVE') === 'said');
+  if (libraryDrive && !driveSaid && settings.get('libraryDriveSaid') !== app.getPath('userData')) {
+    const text = `Drashti’s library is on another drive (“${libraryDrive.name}”). Keep that drive connected: without it Drashti closes, and the screens with it.`;
+    startNotice = startNotice ? `${startNotice}\n\n${text}` : text;
+    laterSetting('libraryDriveSaid', app.getPath('userData'));
+  }
   // The local network gets every engine message too (once it is on); it is made further down.
   let network: NetworkService | null = null;
   /** The cameras the operator window last saw, by name (Session 54: a phone naming a video input); null until said. */
@@ -2713,7 +2740,14 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   );
   const clockLook = setInterval(() => engine.lookAtClock(), CLOCK_LOOK_MS);
   clockLook.unref();
-  stops.add('clock steps', () => clearInterval(clockLook));
+  const clockWord = setInterval(() => {
+    if (process.platform === 'win32' || nodeService?.linked) engine.sayClock();
+  }, CLOCK_WORD_MS);
+  clockWord.unref();
+  stops.add('clock steps', () => {
+    clearInterval(clockLook);
+    clearInterval(clockWord);
+  });
   cueNowId = () => engine.current.videoCue?.id;
   // Quitting: a slide moving on by itself, or an audio playlist's next track, never fires once the library
   // has closed (seen on CI Windows: "The database connection is not open" from an auto-advance at quit).
@@ -4352,6 +4386,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   // What is live is saved as it changes; after an unexpected stop it goes back on the screens.
   const liveWriter = new LiveStateWriter(recoveryFiles, {
     clockSet: () => engine.clockSetNow(),
+    slideId: () => engine.slideAt(),
     log: (message) => {
       log.warn(message);
     },
@@ -4492,7 +4527,9 @@ function start(restoredBefore?: () => RestoreOutcome): void {
         saved.slide && put.slide
           ? { presentationName: name ?? '', slideNumber: saved.slide.slideIndex + 1 }
           : null,
-      slideGone: saved.slide !== null && !put.slide,
+      // Under a timer shown alone it was not on the screens: nothing of it is said.
+      slideGone: saved.slide !== null && !put.slide && !saved.timer,
+      timerGone: Boolean(saved.timer) && !put.timer,
       background: put.background,
       blackout: put.blackout,
       wallpaper: put.wallpaper,
