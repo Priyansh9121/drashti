@@ -15,7 +15,10 @@
       --pill-line: var(--glass-line, var(--pane-line));
       --pill-lit: var(
         --glass-lit,
-        light-dark(#ffffff, color-mix(in oklab, var(--console-set-top, #ffffff) 55%, var(--console-s1)))
+        light-dark(
+          var(--pill-line),
+          color-mix(in oklab, var(--console-set-top, #ffffff) 55%, var(--console-s1))
+        )
       );
       & :is([role='toolbar'], .tool-panel-pane) {
         background-image: linear-gradient(

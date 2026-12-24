@@ -495,9 +495,12 @@ describe('the edge of the tools’ pane', () => {
       const { id, t, dark } = colour;
       const base = roomOf(colour);
       const glass = base['--console-mat'] === 'glass' ? GLASS_EDGE : {};
-      const { hex } = paint(plain('var(--pill-line)', { ...base, ...glass, ...EDGE }, dark));
-      const least = Math.min(...[t.bg, t.s1, t.wbg, t.w1].map((ground) => contrastRatio(hex, ground)));
-      return least < 1.35 ? [`${id}: ${least.toFixed(2)}`] : [];
+      // Round it, and along its top, where the light lies.
+      return ['--pill-line', '--pill-lit'].flatMap((line) => {
+        const { hex } = paint(plain(`var(${line})`, { ...base, ...glass, ...EDGE }, dark));
+        const least = Math.min(...[t.bg, t.s1, t.wbg, t.w1].map((ground) => contrastRatio(hex, ground)));
+        return least < 1.35 ? [`${id} ${line}: ${least.toFixed(2)}`] : [];
+      });
     });
     expect(short).toEqual([]);
   });
