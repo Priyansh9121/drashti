@@ -170,7 +170,7 @@ export function Select({
     if (!open && !ours) return;
     // Not the system's list.
     event.preventDefault();
-    select.focus({ preventScroll: true });
+    select.focus({ preventScroll: true, focusVisible: false });
     setOpen(open ? null : select);
   };
   // A height given (h-7 in the slide editor's groups) is the control's own: the select fills its box, 32 px otherwise

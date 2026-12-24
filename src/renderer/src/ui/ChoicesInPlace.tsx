@@ -46,12 +46,12 @@ export function shutRow(key: Box31, row: Box31, word: number): Keyframe {
   const left = key.left - by - row.left;
   return {
     transform: `translateX(${by.toFixed(2)}px)`,
-    clipPath: inset31(row, [0, row.width - left - key.width, 0, left], '6px'),
+    clipPath: inset31(row, [0, row.width - left - key.width, 0, left], '9px'),
   };
 }
 const openRow = (row: Box31): Keyframe => ({
   transform: 'translateX(0px)',
-  clipPath: inset31(row, [0, 0, 0, 0], '6px'),
+  clipPath: inset31(row, [0, 0, 0, 0], '9px'),
 });
 
 const TAKEN =
@@ -193,7 +193,6 @@ function Row({ select, onClose }: Opened) {
           aria-checked={at === chosen}
           disabled={off}
           tabIndex={-1}
-          data-key31={at === chosen ? undefined : 'quiet'}
           onMouseDown={(event) => event.preventDefault()}
           onClick={(event) => {
             const same = at === chosen;
