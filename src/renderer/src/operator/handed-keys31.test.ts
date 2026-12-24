@@ -2,7 +2,7 @@ import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SIMPLE_KEYMAP, withoutSingleKeys } from '../../../shared/keymap';
 import { PipWindow } from '../pip/PipWindow';
-import { giveKeysBack31, handShowKeys31, hearShowKeys31 } from './handed-keys31';
+import { giveKeysBack31, handShowFKeys31, handShowKeys31, hearShowKeys31 } from './handed-keys31';
 import { keyListener } from './useKeymap';
 
 /*
@@ -233,6 +233,29 @@ it('the main window judges it as its own: the single letters turned off, a dialo
   expect([press('b').did, press('F1').did]).toEqual([[], ['clearAll']]);
   dialog = {};
   expect(all()).toEqual([]);
+});
+
+it('New message, New timer, the Lower Thirds studio and the Access List: the F-keys alone, whatever has the keyboard', () => {
+  for (const stop of stops.splice(0, 1)) stop();
+  const channels = Channel.all.size;
+  handShowFKeys31(win as unknown as Window);
+  for (const at of [body, field, button]) {
+    doc.activeElement = at;
+    expect(all()).toEqual(['clearAll', 'oops']);
+    expect(press('b')).toEqual({ did: [], own: true });
+    expect(press('F1')).toEqual({ did: ['clearAll'], own: false });
+    expect(press('F1', { repeat: true })).toEqual({ did: [], own: false });
+    for (const held of [{ metaKey: true }, { shiftKey: true }, { altKey: true }])
+      expect(press('F9', held)).toEqual({ did: [], own: true });
+    expect(press('F4')).toEqual({ did: [], own: true });
+  }
+  for (const channel of [...Channel.all].slice(channels)) channel.close();
+  const pages = import.meta.glob<string>(
+    ['../tools/main.tsx', '../lower-thirds/studio/main.tsx', '../access-list/main.tsx'],
+    { query: '?raw', import: 'default', eager: true },
+  );
+  expect(Object.keys(pages)).toHaveLength(3);
+  for (const text of Object.values(pages)) expect(text).toMatch(/^handShowFKeys31\(window\);$/mu);
 });
 
 type View = ReactElement<Record<string, unknown>>;

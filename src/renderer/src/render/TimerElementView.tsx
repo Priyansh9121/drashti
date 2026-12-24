@@ -83,7 +83,7 @@ export function TimerElementView({
   const movement = useContext(SlideMovementContext);
   // A clock in Main's way of writing the time (Sessions 31–36, I18N-8), as a message's timer.
   const style = useContext(ClockStyleContext);
-  const now = useTimerNow(timer);
+  const now = useTimerNow(timer, el.flash === true);
   const shown = drawnTime(timer, now, style, movement, el.format);
   const changing = animate ? shown.changing : null;
   // Its warning, its colour at zero, its flash and what it shows at zero (Session 55, Part 15).
