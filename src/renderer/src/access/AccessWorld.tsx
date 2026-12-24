@@ -29,7 +29,7 @@ export function AccessWorld({ mood, onArrived }: { mood: WorldMood; onArrived?: 
 
   useEffect(() => {
     const at = box.current;
-    if (!at || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!at || standsStill()) return;
     let gone = false;
     const page = at.parentElement?.style;
     void import('./world/world-play')
@@ -88,6 +88,12 @@ export function AccessWorld({ mood, onArrived }: { mood: WorldMood; onArrived?: 
     </div>
   );
 }
+
+/** Motion is off, by the computer's own choice or Drashti's, or its high-contrast colours are on: the still alone. */
+const standsStill = (): boolean =>
+  document.documentElement.dataset['interfaceMotion'] === 'off' ||
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+  window.matchMedia('(forced-colors: active)').matches;
 
 function arrive(now: { onArrived: (() => void) | undefined; arrived: boolean }): void {
   if (now.arrived) return;
