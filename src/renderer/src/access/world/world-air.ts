@@ -36,10 +36,14 @@ const outOf = (from: Vec3, way: Vec3): number => {
 const GOLDEN = [0, 1.05, 2.4] as const;
 
 export const THROUGH = { wide: 128, tall: 32 } as const;
-/** The table the drawing reads: across, how high the sun stands over the edge there; up, the height in the air. */
-export function lightThrough(): Float32Array {
+/**
+ * The table the drawing reads: across, how high the sun stands over the edge there; up, the height in the air. A few
+ * rows and then a `rest`: in one piece it would hold a slow computer's page up for a tenth of a second.
+ */
+export async function lightThrough(rest: () => Promise<unknown>): Promise<Float32Array> {
   const table = new Float32Array(THROUGH.wide * THROUGH.tall * 4);
   for (let y = 0; y < THROUGH.tall; y++) {
+    if (y % 3 === 0) await rest();
     const r = 1 + (y / (THROUGH.tall - 1)) * AIR.top;
     const edge = -Math.sqrt(Math.max(0, 1 - 1 / (r * r)));
     for (let x = 0; x < THROUGH.wide; x++) {

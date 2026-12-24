@@ -1,6 +1,6 @@
 import { leaveThenRelease } from '../../render/gpu-release';
 import { MAX_EFFECT_POWER_PREFERENCE } from '../../../../shared/capability-profile';
-import { lightThrough, sunSeen, THROUGH } from './world-air';
+import { sunSeen, THROUGH } from './world-air';
 import { cameraOf, onPicture, type Moment, type Orbit } from './world-day';
 import { GRAIN, OVER_ALL, WORLD } from './world-shaders';
 
@@ -25,10 +25,14 @@ export interface Shot extends Moment {
   lean: readonly [number, number];
 }
 
+/** The most points of a picture laid at once. */
+const PART = 8_400_000;
+
 export class WorldScene {
   private readonly gl: WebGL2RenderingContext;
   private readonly at = new Map<string, WebGLUniformLocation | null>();
   private program: WebGLProgram | null = null;
+  private readonly grain: WebGLProgram;
   private readonly made: { textures: WebGLTexture[]; programs: WebGLProgram[] } = {
     textures: [],
     programs: [],
@@ -53,6 +57,7 @@ export class WorldScene {
     this.gl = gl;
     this.quick = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null;
     this.program = this.start(WORLD(fine));
+    this.grain = this.start(GRAIN);
   }
 
   private start(drawing: string): WebGLProgram {
@@ -77,13 +82,15 @@ export class WorldScene {
     const gl = this.gl;
     if (gl.getProgramParameter(program, gl.LINK_STATUS)) return program;
     const said = (gl.getAttachedShaders(program) ?? []).map((s) => gl.getShaderInfoLog(s) ?? '').join(' ');
-    throw new Error(`The access page's Earth: ${said} ${gl.getProgramInfoLog(program) ?? ''}`);
+    throw new Error(`The access page’s Earth: ${said} ${gl.getProgramInfoLog(program) ?? ''}`);
   }
 
   /** Whether the drawing is ready to be used without holding the page up (its making goes on beside it). */
   isMade(): boolean {
-    const { gl, quick, program } = this;
-    return !quick || !program || gl.getProgramParameter(program, quick.COMPLETION_STATUS_KHR) === true;
+    const { gl, quick, program, grain } = this;
+    return [program, grain].every(
+      (made) => !quick || !made || gl.getProgramParameter(made, quick.COMPLETION_STATUS_KHR) === true,
+    );
   }
 
   private texture(
@@ -106,22 +113,33 @@ export class WorldScene {
       gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, this.fine ? 8 : 2);
   }
 
-  /** Lays one of the pictures on the graphics chip (called once a frame, so no frame waits for all three). */
-  lay(name: 'ground' | 'lights' | 'weather', picture: TexImageSource): void {
+  /** Lays one of the pictures on the graphics chip in parts, a `rest` before each: in one piece it holds the page up. */
+  async lay(
+    name: 'ground' | 'lights' | 'weather',
+    picture: ImageBitmap,
+    rest: () => Promise<unknown>,
+  ): Promise<void> {
     const gl = this.gl;
+    const { width, height } = picture;
+    const [held, given] = name === 'ground' ? [gl.SRGB8_ALPHA8, gl.RGBA] : [gl.R8, gl.RED];
     this.texture(name, { ground: 0, lights: 1, weather: 2 }[name], true);
-    if (name === 'ground')
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, picture);
-    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, picture);
+    gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(width)) + 1, held, width, height);
+    const rows = Math.ceil(PART / width);
+    for (let y = 0; y < height; y += rows) {
+      await rest();
+      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y);
+      const tall = Math.min(rows, height - y);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, width, tall, given, gl.UNSIGNED_BYTE, picture);
+    }
+    gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
     gl.generateMipmap(gl.TEXTURE_2D);
   }
-  /** The grain and the air's table, which no file holds. */
-  layOwn(): void {
-    const gl = this.gl;
+  /** The grain and the air's table (world-air.ts), which no file holds. */
+  layOwn(through: Float32Array): void {
+    const { gl, grain } = this;
     const size = this.fine ? 1024 : 512;
     this.texture('grain', 3, true);
     gl.texStorage2D(gl.TEXTURE_2D, Math.log2(size) + 1, gl.RGBA8, size, size);
-    const grain = this.checked(this.start(GRAIN));
     const target = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, target);
     gl.framebufferTexture2D(
@@ -132,24 +150,14 @@ export class WorldScene {
       0,
     );
     gl.viewport(0, 0, size, size);
-    gl.useProgram(grain);
+    gl.useProgram(this.checked(grain));
     gl.uniform1f(gl.getUniformLocation(grain, 'size'), size);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.deleteFramebuffer(target);
     gl.generateMipmap(gl.TEXTURE_2D);
     this.texture('through', 4, false, gl.LINEAR);
-    gl.texImage2D(
-      gl.TEXTURE_2D,
-      0,
-      gl.RGBA16F,
-      THROUGH.wide,
-      THROUGH.tall,
-      0,
-      gl.RGBA,
-      gl.FLOAT,
-      lightThrough(),
-    );
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, THROUGH.wide, THROUGH.tall, 0, gl.RGBA, gl.FLOAT, through);
   }
 
   private to(name: string): WebGLUniformLocation | null {

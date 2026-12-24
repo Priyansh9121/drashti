@@ -3,6 +3,7 @@ import type { WorldMood } from '../AccessWorld';
 import clouds from './pictures/clouds.webp';
 import land from './pictures/land.webp';
 import lights from './pictures/lights.webp';
+import { lightThrough } from './world-air';
 import { between, momentAt, sunAngle } from './world-day';
 import { WorldScene } from './world-scene';
 import { ARRIVAL_SUN, shotOf, type Playing } from './world-shot';
@@ -56,16 +57,15 @@ export async function beginWorld(
   const canvas = document.createElement('canvas');
   const scene = new WorldScene(canvas, !slow);
   try {
-    const pictures = await Promise.all([
+    const [through, ...pictures] = await Promise.all([
+      lightThrough(frame),
       picture(land, slow ? 2560 : undefined),
       picture(lights, slow ? 4096 : undefined),
       picture(clouds),
     ]);
-    // One a frame: a page in which somebody types never waits for all three.
     for (const [i, name] of (['ground', 'lights', 'weather'] as const).entries()) {
-      await frame();
       const bitmap = pictures[i];
-      if (bitmap && !o.gone()) scene.lay(name, bitmap);
+      if (bitmap && !o.gone()) await scene.lay(name, bitmap, frame);
       bitmap?.close();
     }
     while (!o.gone() && !scene.isMade()) await frame();
@@ -73,7 +73,7 @@ export async function beginWorld(
       scene.release();
       return null;
     }
-    scene.layOwn();
+    scene.layOwn(through);
     scene.ready();
   } catch (error) {
     scene.release();
