@@ -238,7 +238,8 @@ const alight = (p: Floor): HTMLCanvasElement =>
   });
 /** The powder as an ink: whatever is drawn with it has the grains that lie there. */
 function powderInk(ctx: CanvasRenderingContext2D, p: Floor, made = powderOf(p)): CanvasPattern | string {
-  const ink = ctx.createPattern(made, 'no-repeat');
+  // It covers all that is drawn, and never comes again: 'repeat' is what the warm-up has made (first-kinds.ts).
+  const ink = ctx.createPattern(made, 'repeat');
   ink?.setTransform(new DOMMatrix([1, 0, 0, 1 / p.slant, -p.cx, -p.cy / p.slant]));
   return ink ?? INKS.saffron;
 }

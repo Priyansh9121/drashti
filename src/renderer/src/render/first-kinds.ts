@@ -75,6 +75,12 @@ const KINDS = [
   'fresh off4 half:s',
   'fresh off16 arc:s half:s',
   'fresh turn4 arc:+,o,o~ half:o~,s~,y',
+  // Rangoli: lines and fields drawn in powder, and alight at zero. Thousand diyas: the sky and the steps laid soft.
+  'fresh picture line:o',
+  'kept picture curve:o line:o',
+  'kept off4 many:a~',
+  'flat plain rect:a words:+',
+  'flat picture grown:o~,+~',
   // Ring of light, and the edge of the glass in Circle of light.
   'fresh turn16 corner:o rect:o',
   'kept picture laid:s,s~ put:s,s~',
