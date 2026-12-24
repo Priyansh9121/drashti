@@ -98,21 +98,13 @@ const EDGE = 0.9 * 256;
 /** A window with more in it than this changes at once: to copy it would hold up the press. */
 const MOST = 6000;
 
-/** The copy's first element, which is to its styles what the document's is to the page's. */
+/** The copy's first element, which is to its styles what the document's is to the page's (window-change31.css, 3). */
 const FIRST = 'data-day-first';
 /** The page's styles for a copy of the window, each made once and gone with its own. */
 const kept = new WeakMap<CSSStyleSheet, CSSStyleSheet>();
-let still: CSSStyleSheet | null = null;
 /** All of them now. The first time takes a moment: it is done as a hand comes near the switch. */
 export function windowStyles(): CSSStyleSheet[] {
-  if (!still) {
-    still = new CSSStyleSheet();
-    // It is a picture of the window: everything in it has come to rest. The first layer's !important is the strongest.
-    still.replaceSync(`@layer still { *, ::before, ::after {
-      animation-duration: 0s !important; animation-delay: 0s !important; transition: none !important;
-    } }`);
-  }
-  const own = [...document.styleSheets].map((sheet) => {
+  return [...document.styleSheets].map((sheet) => {
     const had = kept.get(sheet);
     if (had) return had;
     const made = new CSSStyleSheet({ baseURL: sheet.href ?? document.baseURI });
@@ -121,7 +113,6 @@ export function windowStyles(): CSSStyleSheet[] {
     kept.set(sheet, made);
     return made;
   });
-  return [still, ...own];
 }
 
 /** The window as it is now, over itself, but for what keeps its place on top of the light: the switches. */

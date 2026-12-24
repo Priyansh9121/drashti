@@ -23,12 +23,16 @@ const ids = (from: number, to: number) =>
 const FIVE = ids(76, 81).filter((id) => id !== 's77');
 /** The owner, 25 Dec 2026: the black and white of their recordings first, then pairs, a light one and a dark one: still glass. */
 const DAY_AND_NIGHT = ['s82', 's92', 's83', ...ids(84, 91)];
+/** And the same day: "60/30/10 … useful colour combinations", each made for a use (purpose-colours.test.ts). Of the same glass. */
+const FOR_A_PURPOSE = ids(93, 100);
+const GLASS = ['Day and night', 'Made for a purpose'];
 
-describe('the owner’s colours: eleven of glass, 53 shiny ones and two simple (alpha.31)', () => {
+describe('the owner’s colours: nineteen of glass, 53 shiny ones and two simple (alpha.31)', () => {
   it('keeps exactly these, a family together, Day and night first and the two simple ones last', () => {
     const family = (group: string) => APPROVED_COLOURS_30.filter((c) => c.group === group).map((c) => c.id);
     // 23 Dec, later: "Keep only palace sunrise", and "white and black with ultra pro max combinations … non distracting".
     expect(family('Day and night')).toEqual(DAY_AND_NIGHT);
+    expect(family('Made for a purpose')).toEqual(FOR_A_PURPOSE);
     expect(family('Ultra Pro Max')).toEqual([...FIVE, 's75']);
     expect(family('Extreme master')).toEqual(ids(51, 63));
     expect(family('Master')).toEqual(ids(31, 47));
@@ -36,6 +40,7 @@ describe('the owner’s colours: eleven of glass, 53 shiny ones and two simple (
     expect(family('Simple')).toEqual(ids(1, 2));
     expect(APPROVED_COLOURS_30.map((colour) => colour.id)).toEqual([
       ...DAY_AND_NIGHT,
+      ...FOR_A_PURPOSE,
       ...FIVE,
       's75',
       ...ids(51, 63),
@@ -54,9 +59,7 @@ describe('the owner’s colours: eleven of glass, 53 shiny ones and two simple (
       // The five black and white Ultra Pro Max too, since the owner's "bring the … shiny and other required animations in
       // all appearances" (23 Dec, evening): it rests while anything is live, and five minutes after (light-pace31.ts).
       // Those of glass keep still, always (the owner, 25 Dec).
-      expect(Number(t.shn) > 0, `${id}: a light passes over the bar`).toBe(
-        shiny && group !== 'Day and night',
-      );
+      expect(Number(t.shn) > 0, `${id}: a light passes over the bar`).toBe(shiny && !GLASS.includes(group));
     }
     const simple = APPROVED_COLOURS_30.filter((c) => c.group === 'Simple');
     expect(simple.map((c) => [c.name, c.dark])).toEqual([
@@ -125,7 +128,7 @@ describe('the owner’s colours: eleven of glass, 53 shiny ones and two simple (
       expect(least(down, t), `${id}: down the tools`).toBeGreaterThanOrEqual(1.35);
       expect(vars['--console-ems'], `${id}: the metal its keys take their light from`).toBe(t.ems);
     }
-    expect(light).toBe(21);
+    expect(light).toBe(30);
   });
   it('gives each part of every colour a paint of its own, and every key words that read', () => {
     // The owner, 23 Dec: "use multiple colours maybe 5-6 different colours, (different for buttons, toggle, hover, etc.)".
@@ -139,12 +142,16 @@ describe('the owner’s colours: eleven of glass, 53 shiny ones and two simple (
       expect(new Set(jobs).size, `${id}: Next, keys, pointed at, switches, LIVE, levels, chosen`).toBe(
         jobs.length,
       );
+      // Keys of another tone than the window's have words of their own, the quiet ones too (styles/glass-material.css).
+      const own = approvedConsoleVars30(paints)['--console-kt'] ?? 'initial';
+      const words = own === 'initial' ? t.tx : own;
+      const quiet = words === t.tx ? t.mu : words;
       for (const face of [t.k1, t.k2, t.k3]) {
-        expect(contrastRatio(t.tx, face), `${id}: words on a key`).toBeGreaterThanOrEqual(7);
-        expect(contrastRatio(t.mu, face), `${id}: quiet words on a key`).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(words, face), `${id}: words on a key`).toBeGreaterThanOrEqual(7);
+        expect(contrastRatio(quiet, face), `${id}: quiet words on a key`).toBeGreaterThanOrEqual(4.5);
       }
       for (const face of [t.h1, t.h2, t.h3])
-        expect(contrastRatio(t.tx, face), `${id}: words on a key pointed at`).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(words, face), `${id}: words on a key pointed at`).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(t.tgt, t.tg), `${id}: the word on the Pro / Simple knob`).toBeGreaterThanOrEqual(
         4.5,
       );
@@ -155,8 +162,8 @@ describe('the owner’s colours: eleven of glass, 53 shiny ones and two simple (
     }
   });
   it('opens a new computer in the first dark one or the first light one', () => {
-    expect(APPROVED_COLOURS_30.find((colour) => colour.dark)?.id).toBe('s76');
-    expect(APPROVED_COLOURS_30.find((colour) => !colour.dark)?.id).toBe('s79');
+    expect(APPROVED_COLOURS_30.find((colour) => colour.dark)?.id).toBe('s83');
+    expect(APPROVED_COLOURS_30.find((colour) => !colour.dark)?.id).toBe('s82');
   });
   it('maps every supplied surface and button paint into app tokens', () => {
     APPROVED_APPEARANCES_30.forEach((appearance, index) => {
@@ -210,8 +217,22 @@ describe('the owner’s colours: eleven of glass, 53 shiny ones and two simple (
         expect(contrastRatio(edge, ground), `${id} on ${ground}`).toBeGreaterThanOrEqual(3);
     }
     expect(own).toEqual(['s02']);
-    // The silver ones, by as little as reads; and two gold, by a shade, where their dawn light is strongest.
-    expect(darker).toEqual(['s75', 's59', 's16', 's18', 's22', 's24', 's27']);
+    // The silver ones and the pale ones of glass, by as little as reads; and two gold, by a shade, where their dawn light
+    // is strongest.
+    expect(darker).toEqual([
+      's82',
+      's84',
+      's86',
+      's88',
+      's90',
+      's75',
+      's59',
+      's16',
+      's18',
+      's22',
+      's24',
+      's27',
+    ]);
     expect(approvedConsoleVars30()['--console-chosen-edge']).toBe('initial');
   });
   it('keeps every header ring at least 3:1 using only its own accent or words', () => {
@@ -228,7 +249,7 @@ describe('the owner’s colours: eleven of glass, 53 shiny ones and two simple (
       expect(appearance.colours['primary-edge']).toBe(t.fr);
     });
     // A gold ring on a gold bar would be lost: these wear the bar's own words' colour.
-    expect(fallbacks).toBe(21);
+    expect(fallbacks).toBe(25);
   });
   it('keeps the rail ring at 3:1 at rest, active and hover without changing authored paints', () => {
     const inWords: string[] = [];
@@ -315,6 +336,7 @@ describe('the owner’s colours: eleven of glass, 53 shiny ones and two simple (
       reads(vars['--console-next-s2'], t.s2, '"Up next" on its plate');
       if (source.dark)
         reads(vars['--console-next-s2'], over('#ffffff', 0.06, t.s2), '"Up next" at its lit edge');
+      if ('mat' in t) reads(vars['--console-next-s2'], chosen, '"Up next" on its plate of glass');
       reads(vars['--console-next-s1'], t.w1, '"Up next" in Simple Mode');
     });
     for (const role of ['selected', 'next-s1', 'next-s2'])
@@ -323,7 +345,9 @@ describe('the owner’s colours: eleven of glass, 53 shiny ones and two simple (
   it('keeps "Up next" in the metal wherever that reads, and only as far from it as reading needs', () => {
     for (const { id, t } of APPROVED_COLOURS_30) {
       const vars = approvedConsoleVars30(t);
-      if (contrastRatio(t.nxt, over('#ffffff', 0.07, t.s2)) >= 7 && contrastRatio(t.nxt, t.s2) >= 7)
+      // Its plate; of glass, what is chosen.
+      const plates = [t.s2, ...('mat' in t ? [vars['--console-selected'] ?? ''] : [])];
+      if (plates.every((on) => [on, over('#ffffff', 0.07, on)].every((g) => contrastRatio(t.nxt, g) >= 7)))
         expect(vars['--console-next-s2'], id).toBe(t.nxt);
       if (contrastRatio(t.nxt, t.w1) >= 7) expect(vars['--console-next-s1'], id).toBe(t.nxt);
     }
@@ -332,8 +356,13 @@ describe('the owner’s colours: eleven of glass, 53 shiny ones and two simple (
     const first = APPROVED_COLOURS_30[0];
     if (!first) throw new Error('Missing first palette.');
     expect(nearestApprovedColour30(first.id, '#ffffff').id).toBe(first.id);
-    expect(nearestApprovedColour30('retired', first.t.bg).id).toBe(first.id);
-    expect(nearestApprovedColour30('retired', 'invalid').id).toBe(first.id);
+    // A colour kept from before the ones of glass opens in one of metal, as it was.
+    const metal = APPROVED_COLOURS_30.find((colour) => !GLASS.includes(colour.group));
+    if (!metal) throw new Error('Missing first palette of metal.');
+    expect(nearestApprovedColour30('retired', metal.t.bg).id).toBe(metal.id);
+    expect(nearestApprovedColour30('retired', 'invalid').id).toBe(metal.id);
+    for (const { t } of APPROVED_COLOURS_30)
+      expect(GLASS).not.toContain(nearestApprovedColour30('retired', t.bg).group);
   });
 });
 

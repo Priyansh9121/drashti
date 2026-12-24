@@ -152,6 +152,18 @@
   }
 }
 
+/* The window as it was lies still from its first frame. In a layer: there !important is stronger than one outside
+   (the words Pro and Simple come in with one). */
+@layer base {
+  [data-day-first] *,
+  [data-day-first] ::before,
+  [data-day-first] ::after {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    transition: none !important;
+  }
+}
+
 /* 4. The light that runs along the top bar as the window builds itself (window-build31.ts), which gives it the bar's height. */
 [data-showpiece31='build'] {
   position: fixed;

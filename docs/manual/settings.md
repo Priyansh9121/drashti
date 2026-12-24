@@ -19,8 +19,10 @@ The top bar has the date, what is live, **Stream**, **Phones**, **Picture in Pic
 
 ## Appearance
 
-**What it is.** The colours of Drashti's own window on this computer. The hall's screens, the stream and the phones never change with them. There are 55, in five families:
+**What it is.** The colours of Drashti's own window on this computer. The hall's screens, the stream and the phones never change with them. There are 74, in seven families:
 
+- **Day and night**: eleven, of glass over still silk. Ten are pairs: one for the day and its own for the night.
+- **Made for a purpose**: eight, each with its use on its card. **Clear Noon** is for a hall full of daylight, **Candlelight** for a dark hall, **Festival Lamps** for a festival evening, **Sky and Sunflower** for a children’s sabha, **Denim and Copper** for a long day of work, **Graphite and Ice** for a projector or a pale screen, and **Sandstone and Cobalt** for anyone who sees red and green alike. **Sapphire and Pearl** is there for its beauty.
 - **Ultra Pro Max**: six. **Black Royale**, **Black Ember**, **White Royale**, **White Platinum** and **White Onyx** are made for a live sabha: plain black or white behind every word, a metal top bar, and red only for LIVE. **Palace Sunrise** has five lights that drift.
 - **Extreme master**: thirteen, with a softer moving light.
 - **Master**: seventeen, with a metal top bar in a colour of its own.
@@ -29,13 +31,13 @@ The top bar has the date, what is live, **Stream**, **Phones**, **Picture in Pic
 
 In all but the two Simple ones, each job has a colour of its own: Next, the other buttons, what the mouse is on, the switches and the sliders. The buttons are three-dimensional in every colour: one goes down when it is pressed, and comes back up when you let go. **Next**, **Back**, **Oops**, **Black-out** and **Clear all** stay in their place.
 
-**Follow the computer**, the first choice, is **Black Royale** when the computer is set to dark and **White Royale** when it is set to light. It changes when the computer does. Your **Favourites** stand above the families, and **Your own** below them. Words stay easy to read in every colour.
+**Follow the computer**, the first choice, is **Eclipse Night** when the computer is set to dark and **Pearl Day** when it is set to light. It changes when the computer does. Your **Favourites** stand above the families, and **Your own** below them. Words stay easy to read in every colour.
 
 If the colour you had is no longer in the list, Drashti has opened in the new one nearest to it, or on **Follow the computer**. Choose any other as below. Colours of your own are kept.
 
 **The sun switch**, at the top beside **Pro**, goes between four of them: **Sunrise** (**Palace Sunrise**), **Day** (**Pearl Day**), **Dusk** (**White Onyx and Black Amber**) and **Night** (**Eclipse Night**). Press the one you want, press the glass knob for the next one, or drag it along. In a narrower window it is one round button: press it, and the four open. If you had another colour, **Undo** in the notice brings it back.
 
-**When you would use it.** To make the window easier on the eyes, or to suit the occasion.
+**When you would use it.** To make the window easier on the eyes, or to suit the occasion: look under **Made for a purpose** first.
 
 **How:**
 
@@ -65,7 +67,7 @@ If the colour you had is no longer in the list, Drashti has opened in the new on
 
 ## Moving appearances
 
-**What it is.** A soft light passes over the top bar now and then, in all 55 colours but the two **Simple** ones, which are still. In **Palace Sunrise**, five lights also drift behind the panels, and one runs along the metal under the top bar. In **Extreme master**, a soft light also drifts behind the panels. The light is always behind the words and the buttons, and it rests while anything is live, on air or recorded, and for five minutes after. On a slow computer the lights behind the panels always stand still. LIVE, Next, Back, the clears and the slides never move, and nothing of this shows on the hall's screens.
+**What it is.** A soft light passes over the top bar now and then, in every colour but **Day and night**, **Made for a purpose** and the two **Simple** ones, which are still. In **Palace Sunrise**, five lights also drift behind the panels, and one runs along the metal under the top bar. In **Extreme master**, a soft light also drifts behind the panels. The light is always behind the words and the buttons, and it rests while anything is live, on air or recorded, and for five minutes after. On a slow computer the lights behind the panels always stand still. LIVE, Next, Back, the clears and the slides never move, and nothing of this shows on the hall's screens.
 
 **When you would use it.** Leave it on for the look. Turn it off if it draws your eye away from the show.
 

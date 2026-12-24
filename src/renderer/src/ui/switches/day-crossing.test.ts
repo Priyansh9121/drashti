@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SWITCH_STOPS } from '../../../../shared/appearance/switch-stops';
 import { crossDay, knobWay, windowStyles } from './day-crossing';
@@ -185,14 +186,19 @@ describe('the way of the knob', () => {
 describe('the window as it was', () => {
   it('is drawn by the page’s own styles, made once, with its first element for the page’s', () => {
     const made = windowStyles() as unknown as { words: string; init?: { baseURL: string } }[];
-    expect(made).toHaveLength(2);
-    expect(made[1]?.words).toBe("[data-day-first][data-base='dark'] .x { color: red; }\n.y { top: 0; }");
+    expect(made).toHaveLength(1);
+    expect(made[0]?.words).toBe("[data-day-first][data-base='dark'] .x { color: red; }\n.y { top: 0; }");
     // A picture a style names is where the style says, not beside the page.
-    expect(made[1]?.init?.baseURL).toBe('file:///styles/app.css');
-    // Still before all else, in a layer: the words Pro and Simple come in with an !important of their own.
-    expect(made[0]?.words).toMatch(/^@layer still \{[^}]*transition: none !important/u);
+    expect(made[0]?.init?.baseURL).toBe('file:///styles/app.css');
     expect(windowStyles()).toEqual(made);
-    expect(windowStyles()[1]).toBe(made[1]);
+    expect(windowStyles()[0]).toBe(made[0]);
+  });
+
+  it('is still from its first frame, by a rule nothing outside a layer can be stronger than', () => {
+    const changes = readFileSync(new URL('../../motion/window-change31.css', import.meta.url), 'utf8');
+    expect(changes).toMatch(
+      /@layer base \{\s*\[data-day-first\] \*,[^{]*\{[^}]*transition: none !important/u,
+    );
   });
 
   it('keeps the colours it had, scrolled as it was, in a closed root nobody finds anything in', async () => {
