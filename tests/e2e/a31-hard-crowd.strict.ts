@@ -2079,9 +2079,10 @@ const watchHand = (win: Page) =>
     );
     addEventListener(
       'click',
-      ({ target, detail }) => {
+      ({ target, detail, metaKey, ctrlKey }) => {
         const button = (target as Element).closest('button, [role="button"], [data-testid="slide-thumb"]');
-        if (hand.held.length > 0 || detail === 0 || !button) return;
+        // With Cmd or Ctrl a row is only marked, a slide's too.
+        if (hand.held.length > 0 || detail === 0 || metaKey || ctrlKey || !button) return;
         const slide = button.closest('[data-testid="slide-thumb"]')?.getAttribute('data-slide-id');
         if (slide) hand.clicks.push({ row: idOf(button.closest('[data-item-row]')), slide });
         else if (!button.matches('[data-testid="playlist-item"]'))
@@ -2394,16 +2395,17 @@ test(`${String(HOLDS)} times a row in the hand while the show goes on and others
 
       // A click right after it is a click: on a slide in sight, or once or twice where the hand is.
       const after = upTo(6);
-      if (after === 0) {
-        const to = await sight('slide-thumb');
-        const thumb = to.rows[upTo(to.rows.length)];
-        if (thumb) {
-          did.push(`a click on the slide of ${name(thumb.id)}`);
-          await win.mouse.click(thumb.x, thumb.y);
-        }
-      } else if (after === 1 && x > 0) {
+      if (after === 1 && x > 0) {
         did.push('clicks where it let go');
         for (let n = 1 + upTo(2); n > 0; n--) await win.mouse.click(x, y);
+        await settle(null, said('the list and the library say one order'));
+      }
+      // One on a name chooses its row, which Next then starts: a slide clicked, and the show is there again.
+      if (after < 2) {
+        const { rows } = await sight('slide-thumb');
+        const thumb = nth(rows, upTo(rows.length));
+        did.push(`a click on the slide of ${name(thumb.id)}`);
+        await win.mouse.click(thumb.x, thumb.y);
       }
       await clicks();
       const { others: buttons } = await hand();
