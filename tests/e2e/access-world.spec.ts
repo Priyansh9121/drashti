@@ -1,5 +1,8 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { approvedToken, PLACEHOLDER_PERSON } from './access';
 import { launchApp, lockPage } from './helpers';
 
@@ -136,9 +139,14 @@ test('at the yes its light rises, then falls to the very colour Drashti opens in
 });
 
 test('with Motion off the still stands to the end, under the card’s words', async () => {
+  const userData = mkdtempSync(join(tmpdir(), 'drashti-e2e-'));
+  writeFileSync(
+    join(userData, 'drashti-appearance.json'),
+    JSON.stringify({ version: 1, choice: 'follow', motion: 'off' }),
+  );
   const { app, access: list } = await launchApp(
-    { ...CHIP, ...HELD, DRASHTI_TEST_MOTION_AT_START: 'off' },
-    undefined,
+    { ...CHIP, ...HELD, DRASHTI_TEST_MOTION_AT_START: 'calm' },
+    userData,
     { as: 'locked' },
   );
   try {
