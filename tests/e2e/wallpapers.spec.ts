@@ -511,7 +511,7 @@ test('the chosen wallpaper shows whenever nothing is up: after Clear all and whe
   await expect(editor.getByTestId('wallpaper-editor-picture')).toHaveCount(2);
   await expect(picker(win)).toHaveCount(1);
   await editor.getByLabel('Seconds each').fill('3');
-  await editor.getByLabel('Fade (seconds)').fill('1');
+  await editor.getByLabel('Fade into the next (seconds)').fill('1');
   await expectFits(editor, 'the wallpaper’s editor in CI’s window');
   await expectNoSeriousA11yIssues(win, 'the wallpaper’s editor', '[data-testid="wallpaper-editor"]');
   await editor.getByTestId('wallpaper-editor-done').click();
