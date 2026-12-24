@@ -610,7 +610,13 @@ import { VideoCaptionsRepo } from './db/video-captions';
 import { CaptionFileReader } from './video-captions/reader';
 import { registerVideoCaptionIpc } from './video-captions/ipc';
 
-import { type EngineState, nothingUp, rowVideoLive, rowAudioLive } from '../shared/engine/state';
+import {
+  type EngineState,
+  nothingUp,
+  nothingUpButMusic,
+  rowVideoLive,
+  rowAudioLive,
+} from '../shared/engine/state';
 import { saveWaitEndsAt, saveWaitsFor, stageMediaHolds } from '../shared/save-waits';
 import { beginMediaRepointSession, resolveMediaRepoint } from './library/media-repoints';
 import { verifiedRecoveredMedia } from './media/recovered-media';
@@ -1201,7 +1207,17 @@ const appearance = createConsoleAppearanceService({
     log.info(line);
   },
 });
-handleSync(IPC.appearance.now, (event) => appearance.nowFor(BrowserWindow.fromWebContents(event.sender)));
+/** Eclipse Night, on every computer: behind the access page's card it is space (renderer access/LockCard.tsx). */
+const ACCESS_PAGE_COLOUR = 's83';
+handleSync(IPC.appearance.now, (event) => {
+  const url = event.senderFrame?.url ?? '';
+  // The same page with words of what is done to the library (createOpeningWindow) is in the colour chosen, as ever.
+  const access = pageOf(url) === 'lock' && !new URL(url).searchParams.has('doing');
+  return appearance.nowFor(
+    BrowserWindow.fromWebContents(event.sender),
+    access ? ACCESS_PAGE_COLOUR : undefined,
+  );
+});
 
 const health = new LiveHealth((line) => log.info(line));
 const healthPages = new Map<number, { at: number; live: boolean }>();
@@ -1927,9 +1943,11 @@ async function startMain(selfTest: boolean): Promise<void> {
       version: appVersion(),
       selfTest,
       ...(testComputerName === undefined ? {} : { computerName: testComputerName }),
-      background: () => appearance.background(),
+      background: () => appearance.background(ACCESS_PAGE_COLOUR),
       fromOperator,
       operatorWindow: () => operatorWindow,
+      still: () =>
+        appearance.view().motion === 'off' || systemPreferences.getAnimationSettings().prefersReducedMotion,
       open: () => {
         openInOrder({
           file: libraryFile(),
@@ -6113,7 +6131,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       streaming.inUse() || testOnAir
         ? 'Waits while the stream is on air or recording, then carries on by itself.'
         : null,
-    showBusy: () => !nothingUp(engine.current.layers) || stageMediaHolds(engine.current),
+    showBusy: (butMusic = false) =>
+      !(butMusic ? nothingUpButMusic : nothingUp)(engine.current.layers) || stageMediaHolds(engine.current),
     saveBusy: saveWaits,
     freeBytes: diskFreeBytes,
     changed: (jobs) => {
@@ -11239,6 +11258,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     operatorOnField ? openingLightFor(appearance.shown().base).field : undefined,
     // The photo it plays, painted from the window's first frame (the owner, 11 Dec ~23:54: "coulnt see the photo").
     operatorOnField ? opening.comingPhoto() : null,
+    // The opening plays from this window's first frame, so it is never kept waiting out of sight.
+    operatorOnField ? undefined : behind?.firstShow,
   );
   appearance.track(operatorWindow);
   // Its page asks for the network's settings as it opens: this computer's name is asked for meanwhile.
@@ -11921,6 +11942,14 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     return appearance.setFavourite(id, on)
       ? { ok: true as const }
       : { ok: false as const, message: 'That appearance is no longer here.' };
+  });
+  // How the on/off switches are drawn (alpha.31), this computer's, as the appearance is.
+  handle(IPC.appearance.setSwitches, (e, style) => {
+    if (!fromOperator(e) || typeof style !== 'string')
+      return { ok: false as const, message: 'Only the operator window can change the switches.' };
+    return appearance.setSwitches(style)
+      ? { ok: true as const }
+      : { ok: false as const, message: 'Those switches are not here: choose another.' };
   });
   // The menu's ticks follow the appearance shown (Follow the computer's changes too).
   appearance.onChanged(() => {

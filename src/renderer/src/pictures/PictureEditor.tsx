@@ -394,6 +394,7 @@ export function EditorForm({
               min={ZOOM.min * 100}
               max={ZOOM.max * 100}
               step={1}
+              stops={{ 150: 'Half as big again', 200: 'Twice as big', 300: 'Three times as big' }}
               value={Math.round(look.zoom * 100)}
               format={(v) => `${String(v)}%`}
               onChange={(e) => {

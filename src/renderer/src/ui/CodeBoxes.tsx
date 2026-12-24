@@ -1,10 +1,11 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import type { InputHTMLAttributes, KeyboardEvent, MouseEvent, Ref } from 'react';
-import { ANSWERS31, byKey31, moving31, play31, shakeFrames31 } from '../motion/answers31';
+import { answering31, ANSWERS31, byKey31, moving31, play31, shakeFrames31 } from '../motion/answers31';
 import { CONSOLE_LINEAR30 } from '../motion/console-motion30';
 import type * as Drops from '../motion/code-drops';
+import { runFigures } from '../motion/figures-run';
 import type { Reads } from './code-figures';
-import { placeOf, readTyped, TICK_WIDE, tickPath } from './code-figures';
+import { keptOf, MOST_TYPED, placeOf, readTyped, TICK_WIDE, tickPath } from './code-figures';
 import './code-boxes.css';
 import type { DataAttributes } from './cx';
 import { cx } from './cx';
@@ -73,8 +74,12 @@ export function CodeShown({
   className,
   ...data
 }: { code: string; className?: string } & DataAttributes) {
+  const row = useRef<HTMLParagraphElement>(null);
+  // Its figures run through others as it comes.
+  useLayoutEffect(() => (row.current && answering31() ? runFigures(row.current) : undefined), [code]);
   return (
     <p
+      ref={row}
       role="img"
       aria-label={code.split('').join(' ')}
       data-code-row="shown"
@@ -220,7 +225,7 @@ export function CodeBoxes({
 
   // From what the field itself holds: as it is typed, `value` is still what it was before.
   const caretAt = (node: HTMLInputElement) => {
-    setCaret(readTyped(node.value.slice(0, node.selectionStart ?? 0), reads).length);
+    setCaret(readTyped(node.value.slice(0, Math.min(node.selectionStart ?? 0, MOST_TYPED)), reads).length);
   };
 
   /** The letter under the pointer is the one to be typed over; past the last, the next is typed on. */
@@ -277,9 +282,8 @@ export function CodeBoxes({
         data-code-field=""
         className={cx('w-full rounded-md bg-transparent', className)}
         onChange={(event) => {
-          const typed = event.target.value;
           caretAt(event.target);
-          onChange(typed.slice(0, placeOf(typed, boxes * size, reads)));
+          onChange(keptOf(event.target.value, boxes, size, reads, readTyped(value, reads).length));
         }}
         onSelect={(event) => {
           caretAt(event.currentTarget);

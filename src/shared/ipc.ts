@@ -51,6 +51,7 @@ import type {
   Layout,
   OwnAppearance,
 } from './appearance/appearances';
+import type { ChosenSwitches } from './appearance/switches';
 import type {
   LowerThird,
   LowerThirdDone,
@@ -944,6 +945,8 @@ export const IPC = {
     setMoving: 'appearance:set-moving',
     /** Star or unstar an appearance (Session 60). */
     setFavourite: 'appearance:set-favourite',
+    /** How the on/off switches are drawn (alpha.31): one of switches.ts's, or as the colour has them. */
+    setSwitches: 'appearance:set-switches',
     /** main -> operator: View › Appearance… was chosen. */
     open: 'appearance:open',
   },
@@ -1620,6 +1623,10 @@ export interface InvokeContract {
   [IPC.appearance.setMoving]: { args: [on: boolean]; result: { ok: true } | { ok: false; message: string } };
   [IPC.appearance.setFavourite]: {
     args: [id: string, on: boolean];
+    result: { ok: true } | { ok: false; message: string };
+  };
+  [IPC.appearance.setSwitches]: {
+    args: [choice: ChosenSwitches];
     result: { ok: true } | { ok: false; message: string };
   };
   [IPC.pictures.job]: { args: []; result: PdfJob | null };

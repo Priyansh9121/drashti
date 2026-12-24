@@ -1,5 +1,13 @@
 import { trackConsoleAnimation30 } from '../motion/console-transition30';
-import { choicePlan30, growMenu31, leaveChoiceMenu30, menuSource31 } from '../motion/console-choice-motion30';
+import {
+  choicePlan30,
+  growMenu31,
+  leaveChoiceMenu30,
+  menuSource31,
+  type Key31,
+} from '../motion/console-choice-motion30';
+import { faceOf31 } from '../motion/pour31';
+import { lastPress31 } from '../motion/press31';
 import { flourish31 } from '../motion/showpiece31';
 import { consolePointerMotion30, useConsoleMotion30 } from './use-console-motion30';
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -73,6 +81,12 @@ export const MENU_OPEN = 'aria-expanded:bg-[var(--d-hover,var(--color-panel-2))]
 
 /** Its own, never the show's. Page Up and Page Down are not: a clicker's (operator/handed-keys31.ts). */
 const MENU_KEYS = new Set(['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End', ' ', 'Enter']);
+
+/** What the menu's button is made of, as it was pressed; null where the menu came of no button. */
+function keyOf31(button: Element | null): Key31 | null {
+  const press = button && lastPress31();
+  return press?.control === button ? { ground: faceOf31(press.look), round: press.look.round } : null;
+}
 
 /** A menu at a point on the screen, kept inside the window. */
 export function Menu({
@@ -178,12 +192,12 @@ export function Menu({
     // where they are pressed, are in their final place from the first frame.
     const { animations, restore } = goo
       ? budMenu31(node, face, from)
-      : growMenu31(node, face, contents, from, flourish31());
+      : growMenu31(node, face, contents, from, { lively: flourish31(), key: keyOf31(button) });
     choiceAnimations.current = animations.map(trackConsoleAnimation30);
     choiceRestore.current = restore;
     animations[0]?.addEventListener('finish', restore, { once: true });
     animations[0]?.addEventListener('cancel', restore, { once: true });
-  }, [placed, place.x, place.y, choiceMotion, opener, at, goo]);
+  }, [placed, place.x, place.y, choiceMotion, opener, at, goo, button]);
 
   useEffect(() => {
     const stopHearing = onPagePress((target) => {
@@ -299,6 +313,7 @@ export function Menu({
       ref={ref}
       data-motion={consoleMenu ? undefined : arriving}
       data-console-choice-menu={consoleMenu ? '' : undefined}
+      data-follow31={consoleMenu ? '' : undefined}
       role="menu"
       aria-label={label}
       tabIndex={-1}
@@ -409,6 +424,7 @@ export function MenuButton({
   successKey,
   magnetic = false,
   goo = false,
+  besideTip = false,
 }: {
   /** The menu's name, for screen readers. */
   label: string;
@@ -424,6 +440,8 @@ export function MenuButton({
   magnetic?: boolean;
   /** A plus: it turns into a cross, and the choices bud out of it. */
   goo?: boolean;
+  /** Only an icon, in a column with one name tip of its own (ui/GlideTip.tsx). */
+  besideTip?: boolean;
 } & Pick<ButtonProps, 'workState' | 'workProgress' | 'workId' | 'successKey'>) {
   const work = { workState, workProgress, workId, successKey };
   const [at, setAt] = useState<MenuPlace | null>(null);
@@ -451,7 +469,15 @@ export function MenuButton({
   return (
     <>
       {icon && children === undefined ? (
-        <IconButton icon={icon} label={title ?? label} variant={variant} size={size} {...common} {...work} />
+        <IconButton
+          icon={icon}
+          label={title ?? label}
+          variant={variant}
+          size={size}
+          besideTip={besideTip}
+          {...common}
+          {...work}
+        />
       ) : title === undefined ? (
         <Button variant={variant} size={size} icon={icon} {...common} {...work}>
           {children}

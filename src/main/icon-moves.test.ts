@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { ICON_MOVES_MS } from '../renderer/src/motion/icon-moves';
 import * as icons from '../renderer/src/ui/icons';
 import { declarationsOf, styleRulesOf } from './testing/window-style-rules';
 
@@ -11,7 +10,10 @@ import { declarationsOf, styleRulesOf } from './testing/window-style-rules';
  * Lucide's drawing: these tests hold which part that is, so a newer Lucide that draws one in another order is found here.
  */
 const FILE = 'styles/icon-moves.css';
-const css = readFileSync(new URL(`../renderer/src/${FILE}`, import.meta.url), 'utf8');
+const read = (file: string) => readFileSync(new URL(`../renderer/src/${file}`, import.meta.url), 'utf8');
+const css = read(FILE);
+/** Read, not imported: the page's own code does not belong in Main's types. */
+const ICON_MOVES_MS = Number(/ICON_MOVES_MS = (\d+);/u.exec(read('motion/icon-moves.ts'))?.[1]);
 const rules = styleRulesOf(FILE, css);
 
 /** Each icon's drawing, part by part, by its Lucide class. */

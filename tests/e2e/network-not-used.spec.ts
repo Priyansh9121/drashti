@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { apiCall, networkOn, NETWORK_ENV, pairToken } from './devices';
 import { OWNERS_WINDOW, smallestContent, sweep } from './fit-sweep';
-import { launchApp, operatorPage, operatorReady, relaunchApp } from './helpers';
+import { holdTo, launchApp, operatorPage, operatorReady, relaunchApp } from './helpers';
 import { CI_WINDOW } from './window-size';
 
 /*
@@ -101,7 +101,7 @@ test('Phones marks a device not used for 8 weeks and removes such devices after 
 
     // Remove takes that device only, and it is cut off.
     await button.click();
-    await ask.getByRole('button', { name: 'Remove', exact: true }).click();
+    await holdTo(ask, 'remove');
     await expect(ask).toBeHidden();
     await expect(rows).toHaveCount(1);
     await expect(rows).toContainText(USED);

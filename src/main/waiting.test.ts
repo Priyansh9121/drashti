@@ -53,7 +53,7 @@ describe('the signs of waiting', () => {
     for (const [, selectors = '', body = ''] of css
       .replace(/@keyframes [^{]+\{(?:[^{}]*\{[^{}]*\})+\s*\}/gu, '')
       .matchAll(/([^{}]+)\{([^{}]*)\}/gu))
-      if (/animation: wait/u.test(body)) expect(selectors.trim()).toContain('[data-going]');
+      if (body.includes('animation: wait')) expect(selectors.trim()).toContain('[data-going]');
     for (const { name } of played)
       for (const { says } of stops(name))
         expect(says).toMatch(/^(?:rotate|translate|scale|opacity): [^;]+;$/u);

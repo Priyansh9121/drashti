@@ -90,7 +90,7 @@ export function SearchResults() {
           Try fewer letters, or another word from the kirtan.
         </EmptyState>
       )}
-      <ul className="space-y-1">
+      <ul className="space-y-1" data-follow31="">
         {hits.map((hit) => (
           <li key={hit.presentationId}>
             <HitRow hit={hit} query={query} selected={hit.presentationId === selectedId} />

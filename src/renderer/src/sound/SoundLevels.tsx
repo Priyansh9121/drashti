@@ -15,6 +15,7 @@ import { AlertTriangle, Volume2, VolumeX } from '../ui/icons';
 import { Tooltip } from '../ui/Tooltip';
 import { connectSound, useSound } from '../screens/sound-store';
 import { latestSender } from './latest-sender';
+import { LevelKnob, useKnob } from './LevelKnob';
 // The sliders' quiet rail and thumb (the LIVE column audit's L6), wherever the levels are drawn.
 import '../ui/level.css';
 import '../operator/layout-live.css';
@@ -28,6 +29,9 @@ import '../operator/layout-live.css';
  */
 
 const NAMES: Readonly<Record<SoundKind, string>> = { audio: 'Audio', video: 'Video' };
+
+/** How a round level is turned, said beside it as the window says all such things. */
+const KNOB_WORDS = 'Drag up for louder. Or click it, type a number and press Enter.';
 
 /** How long a level just moved shows where the hand left it, before the engine's word on it (ms). */
 const SETTLE_MS = 600;
@@ -51,8 +55,11 @@ async function setMuted(kind: SoundKind, muted: boolean): Promise<void> {
 export function SoundLevels({
   onOpenSound = null,
   showOutput = true,
+  knobs = false,
 }: {
   onOpenSound?: (() => void) | null;
+  /** Round knobs in place of the lines: the Sound desk's, which has the room (alpha.31, LevelKnob.tsx). */
+  knobs?: boolean;
   /** The arranged desk relocates the same native SoundStatus once, at the music row's right end. */
   showOutput?: boolean;
 }) {
@@ -79,6 +86,7 @@ export function SoundLevels({
           key={kind}
           kind={kind}
           level={levels[kind]}
+          round={knobs}
           // Where the sound goes, before Audio's name (alpha.28.1: in the status bar until then); Video keeps the same
           // room, so both sliders start on one line. Below 700 px tall, the rows side by side, Video needs none, and
           // each half is as its row needs at least (Audio 124 px: Sound, its name, a 24 px slider and its mute, 4 px
@@ -105,7 +113,17 @@ export function SoundLevels({
 export const AudioToolLevels = SoundLevels;
 
 /** One level: its name, its slider and its percent, and its switch. */
-function LevelLine({ kind, level, lead }: { kind: SoundKind; level: SoundLevel; lead: ReactNode }) {
+function LevelLine({
+  kind,
+  level,
+  lead,
+  round,
+}: {
+  kind: SoundKind;
+  level: SoundLevel;
+  lead: ReactNode;
+  round: boolean;
+}) {
   const id = useId();
   const said = Math.round(level.level * 100);
   // Where the hand left it, until the engine has said it (a moment after the last move).
@@ -118,10 +136,47 @@ function LevelLine({ kind, level, lead }: { kind: SoundKind; level: SoundLevel; 
     [],
   );
   const shown = moving ?? said;
+  const turn = (value: number) => {
+    setMoving(value);
+    senders[kind](value / 100);
+    if (settle.current) clearTimeout(settle.current);
+    settle.current = setTimeout(() => {
+      settle.current = null;
+      setMoving(null);
+    }, SETTLE_MS);
+  };
+  const knob = useKnob(shown, turn);
+  const slider = (
+    <input
+      {...(round ? knob.slider : {})}
+      id={`${id}-level`}
+      type="range"
+      min={0}
+      max={100}
+      step={1}
+      value={shown}
+      aria-labelledby={`${id}-name`}
+      aria-valuetext={`${String(shown)}%`}
+      data-testid={`sound-level-${kind}-slider`}
+      onChange={(e) => {
+        turn(Number(e.target.value));
+      }}
+      // 24 px tall, a target (WCAG 2.5.8; targets, alpha.24: 6 px until then) in the 28 px row its Mute switch gives
+      // the line; the track is drawn as before, in the middle (targets-24.spec.ts). Below 700 px tall it can
+      // shrink to a 24 px target when 200% zoom leaves the LIVE column at its 300 px minimum: both named levels
+      // and their mute switches then remain reachable beside Record or the video input. It grows with the row.
+      className={cx(
+        'live-level h-6 min-w-8 flex-1 cursor-pointer appearance-none bg-transparent [@media(max-height:699px)]:min-w-6',
+        level.muted ? '[--live-level-fill:var(--color-muted)]' : '[--live-level-fill:var(--color-accent)]',
+      )}
+      style={{ '--live-level': shown / 100 } as CSSProperties}
+    />
+  );
   return (
     <div
       className="flex min-w-0 items-center gap-2 [@media(max-height:699px)]:gap-1"
       data-testid={`sound-level-${kind}`}
+      data-round-level={round ? '' : undefined}
     >
       {lead}
       <span id={`${id}-name`} className="w-10 shrink-0 text-sm font-medium text-fg">
@@ -130,43 +185,23 @@ function LevelLine({ kind, level, lead }: { kind: SoundKind; level: SoundLevel; 
       {/* Drawn as quietly as the time bars (the LIVE column audit's L6): its own track a 4 px rail with the level filled
           in the accent up to the thumb's centre, and the look's own 14 px thumb (ui/level.css, from --live-level); the
           native bar went, which at 100 % was a heavy bar louder than Next. Muted, the fill takes the muted colour, so the
-          row reads muted beside its red switch (O7). The input is the row's own child and keeps its 24 px target
-          (targets-24.spec.ts). */}
-      <input
-        id={`${id}-level`}
-        type="range"
-        min={0}
-        max={100}
-        step={1}
-        value={shown}
-        aria-labelledby={`${id}-name`}
-        aria-valuetext={`${String(shown)}%`}
-        data-testid={`sound-level-${kind}-slider`}
-        onChange={(e) => {
-          const value = Number(e.target.value);
-          setMoving(value);
-          senders[kind](value / 100);
-          if (settle.current) clearTimeout(settle.current);
-          settle.current = setTimeout(() => {
-            settle.current = null;
-            setMoving(null);
-          }, SETTLE_MS);
-        }}
-        // 24 px tall, a target (WCAG 2.5.8; targets, alpha.24: 6 px until then) in the 28 px row its Mute switch gives
-        // the line; the track is drawn as before, in the middle (targets-24.spec.ts). Below 700 px tall it can
-        // shrink to a 24 px target when 200% zoom leaves the LIVE column at its 300 px minimum: both named levels
-        // and their mute switches then remain reachable beside Record or the video input. It grows with the row.
-        className={cx(
-          'live-level h-6 min-w-8 flex-1 cursor-pointer appearance-none bg-transparent [@media(max-height:699px)]:min-w-6',
-          level.muted ? '[--live-level-fill:var(--color-muted)]' : '[--live-level-fill:var(--color-accent)]',
-        )}
-        style={{ '--live-level': shown / 100 } as CSSProperties}
-      />
+          row reads muted beside its red switch (O7). The input keeps its 24 px target (targets-24.spec.ts). */}
+      {round ? (
+        <>
+          <LevelKnob level={shown} muted={level.muted} give={knob.give} picture={knob.picture} />
+          <Tooltip content={KNOB_WORDS} onlyWhen={knob.drawn} className="level-turn">
+            {slider}
+          </Tooltip>
+        </>
+      ) : (
+        slider
+      )}
       <output
         htmlFor={`${id}-level`}
+        data-typed={knob.typed === null ? undefined : ''}
         className="w-10 shrink-0 text-right text-xs text-muted tabular-nums [@media(max-height:699px)]:sr-only"
       >
-        {`${String(shown)}%`}
+        {`${knob.typed === null || knob.typed === '' ? String(shown) : knob.typed}%`}
       </output>
       <MuteSwitch kind={kind} muted={level.muted} nameId={`${id}-name`} />
     </div>

@@ -81,6 +81,7 @@ export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
   // Session 60: Moving: On / Off and the favourites, the Appearance window's too.
   IPC.appearance.setMoving,
   IPC.appearance.setFavourite,
+  IPC.appearance.setSwitches,
   IPC.library.relinkMedia,
   IPC.library.setArrangement,
   IPC.library.removePresentations,

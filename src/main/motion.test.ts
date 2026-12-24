@@ -264,9 +264,9 @@ describe('motion in the interface is tokens', () => {
       ),
     );
     expect(wrong).toEqual([]);
-    // The buttons and the fold's chevron named.
+    // The buttons named (a fold's chevron: ui/arrows.css).
     const named = moving.flatMap((r) => r.selectors).join('\n');
-    for (const kind of ['[data-variant]', '[data-fold-chevron]']) expect(named, kind).toContain(kind);
+    expect(named).toContain('[data-variant]');
     // Only transform and opacity move (lead 2's decision on the hands-on pass, problem 3): a press sinks by translate over
     // --dur-press (the Sutra, alpha.28 UI pass: never dimmed), and the focus ring is there at once, as before alpha.24,
     // nothing of it moving (the keyboard's checks read it at once).
@@ -397,13 +397,7 @@ describe('motion in the interface is tokens', () => {
     ).toBe('animation: none;');
   });
 
-  it('the chevron turns only for a fold that moves, and a menu’s choices have no transition of their own', () => {
-    const turning = rules(motionCss).filter((r) =>
-      r.selectors.some((sel) => sel.includes('[data-fold-chevron]')),
-    );
-    expect(turning.flatMap((r) => r.selectors)).toEqual([
-      ":root[data-opened][data-chip='yes'] [data-fold-chevron][data-turning]",
-    ]);
+  it('a menu’s choices have no transition of their own (a fold’s chevron: ui/arrows.test.ts)', () => {
     // S6, met by lead 2's decision on the hands-on pass (problem 3): with the ring at once, a menu's choices have no
     // transition at all, neither of their own nor from ui/motion.css.
     expect(motionCss).not.toMatch(/menuitem/u);
@@ -442,7 +436,7 @@ describe('motion in the interface is tokens', () => {
       [join('operator', 'TimersPanel.tsx')]: 3,
       [join('operator', 'MessagesPanel.tsx')]: 2,
       [join('operator', 'StageControls.tsx')]: 3,
-      [join('music', 'MusicPanel.tsx')]: 4,
+      [join('music', 'MusicPlayer.tsx')]: 5,
       // QA24-UIMOTION-SKIP (answered as recommended, the owner's "till 9:00AM"): what the hall hears, under LIVE and
       // in Audio: the 15 s skips, the time bar's Play and Pause, the marker jumps; and Simple Mode's "… on the
       // audience" (under Audio there, so a fold's copy or a glide could reach it).

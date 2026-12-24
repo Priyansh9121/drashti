@@ -879,6 +879,8 @@ const EDGES = {
   lion: edgeIn(1.24),
   flight: edgeIn(1.48),
   garland: edgeIn(1.48),
+  circle: edgeIn(1.3),
+  watch: edgeIn(1.3),
 } as const;
 
 /** The highest a digit's upper edge has come in the frame being drawn (px). */

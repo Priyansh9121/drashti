@@ -136,6 +136,11 @@ export function couldNotAsk(): void {
   useStudio.setState({ problem: 'Your changes are not saved yet. Save them, then try again.' });
 }
 
+/** A tab's own code could not be loaded: back to Words, which is there, and said. */
+export function tabNotOpened(): void {
+  useStudio.setState({ tab: 'words', problem: 'This tab could not be opened. Try again.' });
+}
+
 /** The question's Save changes: saved, then on; not saved (its problem shown), kept open. */
 export function saveThenGo(): void {
   const asking = useStudio.getState().asking;

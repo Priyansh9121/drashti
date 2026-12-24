@@ -9,18 +9,6 @@
   --a31-knob-pressed: 1.167;
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  /* A chevron turns with what it opens: 200 ms open, 150 ms shut, as the sections it stands for (collapse-glide30). */
-  html[data-console-motion30='on']
-    body:is(.operator, .editor, [data-console-private30]):not([data-by-key])
-    [data-fold-chevron][data-turning] {
-    transition: rotate 150ms var(--a30-out);
-  }
-  html[data-console-motion30='on']
-    body:is(.operator, .editor, [data-console-private30]):not([data-by-key])
-    [data-fold-chevron][data-turning]:is(.rotate-90, .rotate-180) {
-    transition-duration: 200ms;
-  }
-
   /* What opens in place under the button that asked for it (no menu, no section): it settles in from the button's side
      and goes at once. Never put on what holds a show control. */
   html[data-console-motion30='on']

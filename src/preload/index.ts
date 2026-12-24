@@ -461,6 +461,7 @@ const bridge: DrashtiBridge = {
     setLayout: (layout) => invoke(IPC.appearance.setLayout, layout),
     setMoving: (on) => invoke(IPC.appearance.setMoving, on),
     setFavourite: (id, on) => invoke(IPC.appearance.setFavourite, id, on),
+    setSwitches: (style) => invoke(IPC.appearance.setSwitches, style),
     onOpen: (listener) =>
       on(IPC.appearance.open, () => {
         listener();

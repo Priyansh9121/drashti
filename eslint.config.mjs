@@ -126,6 +126,8 @@ export default defineConfig(
             ['src/main/macros/macro-scheduler.ts', 'toTimeString().slice(0, 5)', 'a time, as 13:05'],
             ['src/main/nodes/certificate.ts', '.slice(0, 14)', 'a certificate’s time, as 20261017093000'],
             ['src/shared/calendar.ts', 'toISOString().slice(0, 10)', 'a date, as 2026-10-17'],
+            ['src/renderer/src/sound/knob.ts', 'typed.slice(0, -1)', 'digits of a level typed'],
+            ['src/renderer/src/sound/knob.ts', '.slice(0, 3)', 'digits of a level typed'],
             ['src/main/import/formats/pp6.ts', '.slice(0, 7)', 'a colour, #rrggbb'],
             ['src/main/import/formats/pp7.ts', '.slice(0, 7)', 'a colour, #rrggbb'],
             ['src/main/library/themes.ts', 'background.slice(0, 7)', 'a colour, #rrggbb'],
@@ -186,6 +188,17 @@ export default defineConfig(
               '.slice(0, ',
               'a pairing code’s letters, and one as typed up to one of them',
             ],
+            [
+              'src/renderer/src/ui/code-figures.ts',
+              'near.slice(0, ',
+              'a code as typed, up to one of its letters',
+            ],
+            [
+              'src/renderer/src/ui/code-figures.ts',
+              'typed.slice(0, MOST_TYPED)',
+              'a paste looked through for a code, shown to nobody past its boxes',
+            ],
+            ['src/renderer/src/ui/time-wheel.ts', 'figures.slice(0, ', 'a time’s figures as typed, as 1930'],
             ['src/shared/nodes.ts', '.slice(0, 16)', 'a fingerprint’s hex letters'],
             ['src/main/nodes/link-server.ts', 'version.slice(0, 40)', 'a version, as 1.0.0-alpha.6'],
             ['src/main/network/addresses.ts', 'a.slice(0, zone)', 'an address without its zone'],
@@ -211,6 +224,11 @@ export default defineConfig(
             ],
             ['src/main/import/rtf/rtf.ts', '.slice(0, dash)', 'a font’s name before its dash'],
             ['src/shared/text.ts', 'text.slice(0, room + 2)', 'cutText’s own look, past where it cuts'],
+            [
+              'src/shared/text.ts',
+              'text.trimStart().slice(0, 24)',
+              'only its first letter is taken, far before the cut',
+            ],
             ['src/shared/translit.ts', 'line.slice(0, at)', 'a line up to the letter made a capital'],
             [
               'src/shared/translit.ts',
