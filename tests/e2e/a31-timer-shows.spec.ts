@@ -1166,7 +1166,9 @@ test('A show whose rendered pictures come late has its time until then, on the s
   // minute after they were drawn, but for the one that is up.
   const all = (list: readonly number[]) => list.reduce((sum, n) => sum + n, 0);
   const { asked, alive } = await files(hall);
-  expect(asked).toBe(all(eachAsked));
+  // Journey through universes asks for its worlds' files too, once its stills are here and where there is a chip.
+  const first = all(eachAsked);
+  expect(SHOWS.includes('universes') ? [first, first + WORLDS] : [first]).toContain(asked);
   expect(alive).toBeLessThanOrEqual(all(eachAsked.slice(-KEPT)));
   expect(alive).toBeGreaterThanOrEqual(eachAsked.at(-1) ?? 0);
 });
