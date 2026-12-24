@@ -33,6 +33,8 @@ interface Drawn {
   ground: string;
   layers: number;
   image: boolean;
+  /** Its ground at the silk's brightest light, in a colour of glass. */
+  lit: string;
 }
 
 /** Every warning's, danger's and success's words in sight: their colour and the colour under them. */
@@ -69,9 +71,13 @@ const statusWords = (win: Page): Promise<Drawn[]> =>
       if (el.closest('[hidden], [inert]')) continue;
       const layers: { rgb: number[]; alpha: number }[] = [];
       let image = false;
+      let lit = '';
       for (let at: HTMLElement | null = el; at; at = at.parentElement) {
         const s = getComputedStyle(at);
-        if (s.backgroundImage !== 'none') image = true;
+        // The still silk of a colour of glass is read twice: on its ground, and on its brightest light through a pane.
+        if (document.documentElement.dataset['material'] === 'glass' && at.matches('[data-light-ground31]'))
+          lit = getComputedStyle(document.documentElement).getPropertyValue('--console-w1').trim();
+        else if (s.backgroundImage !== 'none') image = true;
         const paint = read(s.backgroundColor);
         if (paint.alpha === 0) continue;
         layers.push(paint);
@@ -87,6 +93,7 @@ const statusWords = (win: Page): Promise<Drawn[]> =>
         ground: hex(ground),
         layers: layers.length,
         image,
+        lit: lit === '' ? '' : hex(read(lit).rgb),
       });
     }
     return out;
@@ -138,6 +145,7 @@ for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id] as const)
         ).toBe(true);
         const under = drawn
           .filter((d) => !d.image && d.layers > 0)
+          .flatMap((d) => [d.ground, ...(d.lit === '' ? [] : [d.lit])].map((ground) => ({ ...d, ground })))
           .map((d) => ({ ...d, ratio: contrastRatio(d.words, d.ground) }))
           .filter((d) => d.ratio < 4.5)
           .map((d) => `${d.where}: ${d.words} on ${d.ground} ${d.ratio.toFixed(2)}:1`);
