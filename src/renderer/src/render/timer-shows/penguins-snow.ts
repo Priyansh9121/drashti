@@ -544,7 +544,7 @@ export function snowed(ctx: Ctx, f: ShowFrame, cell: Cell, ch: string, cast: Cas
     '|',
   );
   return picture(key, w, tall, (on) => {
-    on.drawImage(castOf(f, ch, cell, cast), 0, 0, w, tall, 0, 0, w, tall);
+    on.drawImage(castOf(f, ch, cell, cast, 1), 0, 0);
     const read = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
     if (!read) return;
     read.canvas.width = w;
