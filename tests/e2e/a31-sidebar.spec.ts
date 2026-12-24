@@ -2,8 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { CHAT_API } from '../../src/shared/chat';
 import { settled } from './a11y';
 import { cardsShow, catchAt, letGo } from './a31-cards';
+import { apiCall, NETWORK_ENV, networkOn, pairToken } from './devices';
 import {
   chooseMenuItem,
   closeLibrary,
@@ -422,6 +424,40 @@ test('what lies behind a dialog steps back and comes forward again; LIVE and the
     await openAndShut('nothing on the screens', '0.985');
     await goLive(win);
     await openAndShut('a slide on the screens', 'none');
+  } finally {
+    await app.close();
+  }
+});
+
+test('a chat’s popup waits while it is pointed at and goes once it is left; a mouse that lies still where it comes up never keeps it', async () => {
+  test.setTimeout(150_000);
+  const { app, win } = await launchMotionApp({ ...NETWORK_ENV, DRASHTI_TEST_MOTION_AT_START: 'lively' });
+  try {
+    await cardsShow(win);
+    const { port } = await networkOn(win);
+    const token = await pairToken(win, port, 'remote', 'Placeholder phone');
+    const post = async (path: string, body: object) => {
+      expect((await apiCall(port, path, { method: 'POST', token, body })).status).toBe(200);
+    };
+    await post(CHAT_API.name, { name: 'Placeholder Sender' });
+    await win.mouse.move(700, 20);
+    await post(CHAT_API.send, { text: 'Placeholder first' });
+    const pop = win.getByTestId('chat-pop');
+    await expect(pop).toBeVisible();
+    await settled(win);
+    const at = await pop.boundingBox();
+    if (!at) throw new Error('no popup');
+    const [x, y] = [at.x + at.width / 3, at.y + at.height / 2];
+    await win.mouse.move(x, y, { steps: 4 });
+    await letTimePass(win, 11_000, 'longer than its ten seconds');
+    await expect(pop, 'pointed at').toBeVisible();
+    await win.mouse.move(700, 20);
+    await expect(pop, 'left').toHaveCount(0, { timeout: 15_000 });
+
+    await win.mouse.move(x, y);
+    await post(CHAT_API.send, { text: 'Placeholder second' });
+    await expect(pop).toBeVisible();
+    await expect(pop, 'the mouse lies still under it').toHaveCount(0, { timeout: 15_000 });
   } finally {
     await app.close();
   }

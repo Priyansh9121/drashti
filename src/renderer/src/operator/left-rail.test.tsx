@@ -55,12 +55,13 @@ describe('the playlists’ column as a rail', () => {
     expect(folder).toContain('aria-expanded="true"');
     expect(inside).toContain('aria-label="Diwali, 1 row"');
     expect(inside).toContain('aria-current="true"');
-    // The folder's own hang from it on its line.
-    expect(draw().match(/class="tree-line"/gu)).toHaveLength(2);
-    expect(draw().match(/data-ends=""/gu)).toHaveLength(1);
+    // One hairline beside the folder and all that is in it, none beside a playlist of its own.
+    const lines = () => [...draw().matchAll(/data-folder-line="([a-z]+)"/gu)].map(([, says]) => says);
+    expect(lines()).toEqual(['begins', 'on', 'ends']);
     fixture.closed = ['f'];
     expect(tiles()).toHaveLength(2);
     expect(tiles()[1]).toContain('aria-expanded="false"');
+    expect(lines(), 'folded, it stands by itself').toEqual([]);
   });
 
   it('says that the playlists could not be read, with a way to try again', () => {

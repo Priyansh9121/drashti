@@ -11,6 +11,11 @@
   width: 24px;
   height: 24px;
 }
+/* The column's divider begins under that key and what is hit round it, so each has every press on its own length. */
+.arrangement-divider[data-below-left-edge] {
+  box-sizing: border-box;
+  padding-top: calc(var(--room-gap, 8px) + 33px);
+}
 
 .arrangement-slot[data-left-folded] {
   position: relative;
@@ -72,6 +77,24 @@
     display: flex;
     justify-content: center;
     width: 100%;
+
+    /* A folder and what is in it, as one: a hairline beside all their keys (over the 4 px between two of them). */
+    &[data-folder-line]::before {
+      position: absolute;
+      top: -4px;
+      bottom: 0;
+      left: 5px;
+      width: 1px;
+      background: color-mix(in srgb, var(--color-muted) 60%, transparent);
+      content: '';
+      pointer-events: none;
+    }
+    &[data-folder-line='begins']::before {
+      top: 6px;
+    }
+    &[data-folder-line='ends']::before {
+      bottom: 6px;
+    }
   }
 }
 

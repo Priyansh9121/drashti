@@ -336,6 +336,7 @@ export function ArrangementGrid({
               data-zone={divider.zone}
               data-arrangement-past-line={pastLine(divider) ? '' : undefined}
               data-arrangement-line-back={lineBack(divider) ? '' : undefined}
+              data-below-left-edge={leftEdge && divider.column === 'list' ? '' : undefined}
               style={{
                 // Ek's legacy zone-card rule is relative; this overlay must stay outside the grid's tracks.
                 position: 'absolute',
