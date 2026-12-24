@@ -285,7 +285,7 @@ describe('Main’s other displays', () => {
     expect(shown()['PLACEHOLDER DOCK 9']).toBe('');
   });
 
-  it('two of one name, the projector in the socket the other one had: dark, said, and one press has the hall’s screen on it', () => {
+  it('two of one name, the projector in the socket the other one had: dark, said, and one press has the hall’s picture on it', () => {
     const twin = display(3, projector.label, 3840);
     hall([twin]);
     ok(service.setDisplayJob(twin.id, 'none'));
@@ -297,8 +297,15 @@ describe('Main’s other displays', () => {
     expect(said.map(([id, d]) => [id, d.id])).toEqual([[repo.screens()[0]?.id, twin.id]]);
     ok(service.setDisplayJob(said[0]?.[1].id, 'audience'));
     expect(shown()).toEqual({ 'Built-in 1': '', 'PLACEHOLDER PJ 3': 'audience, corners' });
-    expect(repo.screens()).toHaveLength(1);
     expect(hallMayBeOn(service.snapshot(), LAPTOP).size).toBe(0);
+    // It was only the cable: the hall's projector, back, shows the audience picture too, never the stage's.
+    plugged([laptop, projector, twin]);
+    expect(shown()).toEqual({
+      'Built-in 1': '',
+      'PLACEHOLDER PJ 2': 'audience, corners',
+      'PLACEHOLDER PJ 3': 'audience, corners',
+    });
+    expect(repo.screens()).toHaveLength(2);
   });
 
   it('another display given the audience picture while the hall’s is away: a screen of its own, without its corners', () => {

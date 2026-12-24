@@ -277,7 +277,8 @@ export class ScreensService {
     const consent = this.needsCoverConsent(display.id, rawOptions);
     if (consent) return consent;
     const groupId = this.groupForJob(job.data);
-    // One like the display a screen with this job had, which is not connected now: that screen, as it was set up.
+    // Like the display of a screen with this job that is not connected now: set up as that one is, which keeps its own,
+    // as it may be the second of the same model, and the hall's cable back a minute later.
     const away = this.outputs.status().filter((st) => st.state === 'missing-display');
     const own = this.repo
       .screens()
@@ -289,8 +290,13 @@ export class ScreensService {
           alike(sc.displayKey, display),
       );
     if (screen) this.repo.moveScreen(screen.id, groupId);
-    else if (own) this.repo.setDisplayKey(own.id, display.key);
-    else this.repo.addScreen(groupId, this.nameFor(display), display.key);
+    else {
+      const id = this.repo.addScreen(own?.groupId ?? groupId, this.nameFor(display), display.key);
+      if (own) {
+        const { canvasWidth, canvasHeight, scaling, geometry = null } = own;
+        this.repo.updateScreen(id, { canvasWidth, canvasHeight, scaling, geometry });
+      }
+    }
     this.notUsed.forget(display);
     this.looks.groupsChanged();
     return this.done();

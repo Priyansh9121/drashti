@@ -1183,9 +1183,18 @@ test('two projectors of one name, the hall’s in the other one’s socket: dark
     await win.keyboard.press('Space');
     await dark.getByTestId('hall-dark-show-there').click();
     await win.getByTestId('keep-screens-keep').click();
-    await expect.poll(() => hallWindows(app)).toEqual([true]);
-    await slideIs(win, await outputPage(app), ids[1] ?? '', 'the hall again');
+    await expect.poll(async () => (await hallWindows(app)).filter(Boolean)).toEqual([true]);
     await expect(dark).toHaveCount(0);
+    // The window of the display that is away is kept hidden for 10 s; then this one is alone.
+    await expect.poll(() => hallWindows(app), { timeout: 20_000 }).toEqual([true]);
+    await slideIs(win, await outputPage(app), ids[1] ?? '', 'the hall again');
+    // It was only the cable: both show the audience picture, the hall's never the stage's.
+    await plugged(app, [projector, twin]);
+    await expect.poll(() => hallWindows(app)).toEqual([true, true]);
+    const roles = await win.evaluate(async () =>
+      (await (globalThis as PageGlobals).drashti.screens.get()).uses.map((u) => u.role),
+    );
+    expect(roles.filter((role) => role !== null)).toEqual(['audience', 'audience']);
   } finally {
     await app.close();
   }
