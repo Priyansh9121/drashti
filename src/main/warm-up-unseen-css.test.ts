@@ -36,6 +36,10 @@ describe('the LIVE warm-up in a contrast theme', () => {
       expect(tile).toMatch(/^\s*data-warm-native-/u);
       expect(tile.slice(0, tile.indexOf('}}'))).toContain("forcedColorAdjust: 'none'");
       expect(tile.match(/background: '#000',\s*opacity: 0\.999/gu)).toHaveLength(2);
+      // Over LIVE's own layers (2 at most), and under the window's (20) and all that opens over it (30 and up).
+      const layer = Number(/zIndex: (\d+)/u.exec(tile)?.[1]);
+      expect(layer).toBeGreaterThan(2);
+      expect(layer).toBeLessThan(20);
     }
   });
 
