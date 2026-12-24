@@ -34,7 +34,7 @@ const FRAMES = 45;
 type Seen = typeof globalThis & { switchPictures?: { seen: string[]; frames: number; turn: boolean } };
 
 /** Look at a drawn switch in every frame from now on: each picture it shows, in order, told apart by what is in it. */
-async function look(page: Page, canvas: Locator, turnRound = false): Promise<void> {
+async function look(canvas: Locator, turnRound = false): Promise<void> {
   await canvas.evaluate((node, turnRound) => {
     if (!(node instanceof HTMLCanvasElement)) throw new Error('this switch is not a drawn one');
     const now = () => {
@@ -136,13 +136,13 @@ test('the switches: chosen where they are tried, the same in every window, moved
     await expect(large).toBeVisible();
     await quiet(win);
     await card.hover();
-    await look(win, large);
+    await look(large);
     await card.click();
     await expect(card).toHaveAttribute('aria-checked', 'true');
     const tried = await pictures(win);
     expect(tried.length, 'it moved across').toBeGreaterThan(5);
     await expect(win.locator('html')).toHaveAttribute('data-switches', 'tide');
-    await look(win, large);
+    await look(large);
     await card.click();
     const back = await pictures(win);
     expect(back.at(-1), 'off again, as it stood before').toBe(tried[0]);
@@ -170,7 +170,7 @@ test('the switches: chosen where they are tried, the same in every window, moved
     const before = await toggle.getAttribute('aria-checked');
     const after = before === 'true' ? 'false' : 'true';
     await toggle.hover();
-    await look(win, face);
+    await look(face);
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-checked', after);
     const [rest = '', ...way] = await pictures(win);
@@ -179,7 +179,7 @@ test('the switches: chosen where they are tried, the same in every window, moved
 
     // Turned round half-way: it goes back from where it is, never by way of the end it was going to.
     await toggle.hover();
-    await look(win, face, true);
+    await look(face, true);
     await toggle.click();
     await expect.poll(() => win.evaluate(() => (globalThis as Seen).switchPictures?.turn)).toBe(false);
     const turned = await pictures(win);
@@ -190,7 +190,7 @@ test('the switches: chosen where they are tried, the same in every window, moved
 
     // By key it is there at once: two pictures, and none between.
     await toggle.focus();
-    await look(win, face);
+    await look(face);
     await toggle.press('Space');
     await expect(toggle).toHaveAttribute('aria-checked', before ?? '');
     expect(await pictures(win)).toEqual([there, rest]);
@@ -201,7 +201,7 @@ test('the switches: chosen where they are tried, the same in every window, moved
     await motion('off');
     await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'off');
     await toggle.hover();
-    await look(win, face);
+    await look(face);
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-checked', after);
     expect(await pictures(win)).toEqual([rest, there]);
@@ -218,7 +218,7 @@ test('the switches: chosen where they are tried, the same in every window, moved
     );
     await quiet(win);
     await toggle.hover();
-    await look(win, face);
+    await look(face);
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-checked', before ?? '');
     expect(await pictures(win)).toEqual([there, rest]);
