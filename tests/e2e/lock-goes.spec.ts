@@ -143,7 +143,7 @@ test('a token taken: the card says so, its boxes are a tick, and nothing is aske
 
 /** As lock-goes.ts has it: from the yes until the light is up. */
 const LIGHT_COMES_MS = 750;
-/** And from a press there: a second one, right after it, never lands in the operator window. */
+/** And from a press there, so that a second one right after it still lands there; the light's own time ends it sooner. */
 const SECOND_PRESS_MS = 400;
 
 interface Shows {
