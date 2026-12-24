@@ -463,19 +463,33 @@ test('at its least window with 200% text, a timer length typed in the Inspector 
   }
 });
 
-// At 1024 x 645 and 100% a PDF's source notes are exactly as today: in their place above the slides, no button.
-test('at 1024 x 645 and 100% a PDF’s source notes stay in their place above the slides, with no button', async () => {
+// At 1024 x 645 and 100% a PDF's notes are where they are at every size (alpha.31): behind their button at the slide's
+// top left, and over the slide, whole, once asked for. They stood above the slides and took a quarter of their height.
+test('at 1024 x 645 and 100% a PDF’s notes are behind one button at the slide’s top left, and whole over it', async () => {
   const { app, ed, editor } = await openEditor('pro', 'PDF');
   try {
     await sizeSlideEditor(app, ed, CI_WINDOW);
     await settled(ed);
     const notes = editor.getByTestId('editor-source-issues');
+    const about = editor.getByRole('button', { name: 'About this file', exact: true });
+    await expect(notes).toHaveCount(0);
+    await expect(about).toHaveAttribute('aria-expanded', 'false');
+    const button = await about.boundingBox();
+    const area = await editor.getByTestId('editor-canvas-area').boundingBox();
+    if (!button || !area) throw new Error('no button or slide');
+    expect(button.x - area.x, 'at the slide’s left').toBeLessThan(40);
+    expect(button.y - area.y, 'at its top').toBeLessThan(40);
+    await about.click();
     await expect(notes).toBeVisible();
-    await expect(editor.getByRole('button', { name: 'About this file', exact: true })).toHaveCount(0);
+    await expect(notes.getByRole('listitem').first()).toBeVisible();
     const box = await notes.boundingBox();
-    const slides = await editor.getByRole('main', { name: 'The slides' }).boundingBox();
-    if (!box || !slides) throw new Error('no notes or slides');
-    expect(box.y + box.height).toBeLessThanOrEqual(slides.y + 1);
+    if (!box) throw new Error('no notes');
+    expect(box.x).toBeGreaterThanOrEqual(area.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(area.x + area.width);
+    expect(box.y + box.height, 'whole over the slide').toBeLessThanOrEqual(area.y + area.height);
+    await editor.getByRole('button', { name: 'Close About this file' }).click();
+    await expect(notes).toHaveCount(0);
+    await expect(about).toBeFocused();
   } finally {
     await app.close();
   }

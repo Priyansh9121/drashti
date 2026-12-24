@@ -13,10 +13,12 @@ import {
   Type,
   Undo2,
 } from '../ui/icons';
+import { cx } from '../ui/cx';
 import type { TabItem } from '../ui/Tabs';
 import { Tabs } from '../ui/Tabs';
 import { Tooltip } from '../ui/Tooltip';
 import { Truncate } from '../ui/Truncate';
+import { CLOSE_WHEN_SHORT } from './editor-fold';
 import type { EditorGroup } from './editor-store';
 import { requestClose, revokeSourceContent, useEditor } from './editor-store';
 import { pdfEditorTabs } from './pdf-context';
@@ -91,10 +93,13 @@ export function EditorTop({
     <header
       ref={ref}
       data-window-bar=""
-      className="@container/editor-top flex shrink-0 flex-col gap-1.5 border-b border-line bg-panel px-3 py-1.5"
+      className={cx(
+        '@container/editor-top flex shrink-0 flex-col gap-1.5 border-b border-line bg-panel px-3 py-1.5 [@media(max-height:400px)]:py-0.5',
+        CLOSE_WHEN_SHORT,
+      )}
     >
       {/* Whole controls go onto a second line, in their order, where one cannot hold them (200% zoom). */}
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className={cx('flex flex-wrap items-center gap-1.5', CLOSE_WHEN_SHORT)}>
         <div className="mr-1 min-w-20 flex-[0_1_20rem]">
           {/* In Rekha a name the operator typed is set in its words' face (the art director, ART-DIRECTION.md §7). */}
           <h1 id={titleId} className="font-display text-sm font-bold rekha:font-sans">
@@ -209,6 +214,7 @@ export function EditorTop({
         <Tabs
           group="editor"
           label="The editor’s groups"
+          className="@max-[36rem]/editor-top:[&_svg]:hidden"
           items={tabs}
           value={pdf.shownGroup}
           size="sm"
