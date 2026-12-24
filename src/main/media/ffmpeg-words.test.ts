@@ -183,5 +183,14 @@ describe('FFmpeg’s own lines about a file', () => {
     expect(turnOf('      displaymatrix: rotation of -90.00 degrees')).toBe(270);
     expect(turnOf('      Display Matrix: \n00000000: 0 0 0')).toBeNaN();
     expect(turnOf('    displaymatrix   : rotation of 90.00 degrees')).toBe(0);
+    // Another picture track is turned: not the one that is shown.
+    const second = [
+      '  Stream #0:0[0x1](und): Video: h264 (High), yuv420p, 1920x1080, 30 fps',
+      '  Stream #0:1[0x2](und): Video: h264 (High), yuv420p, 640x360, 30 fps',
+      '    Side data:',
+      '      Display Matrix: rotation of 90.00 degrees',
+    ];
+    expect(turnOf(second.join('\n'))).toBe(0);
+    expect(turnOf([second[0], second[2], second[3], second[1]].join('\n'))).toBe(90);
   });
 });

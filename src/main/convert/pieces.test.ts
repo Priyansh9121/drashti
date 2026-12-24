@@ -37,7 +37,11 @@ function bench({ threads = 6, encodes = 3, encoder = SOFTWARE } = {}) {
   const live = new Set<Going>();
   let most = 0;
   const done: PiecesDone = { moments: new Map(), damaged: new Set(), slow: false };
+  const up = { looked: () => undefined as void };
   const job = {
+    look: (again: () => void) => {
+      up.looked = again;
+    },
     ...{ folder, done },
     room: () => now.room,
     run: (args: string[], part: string, _lengthS: number, told: (seconds: number) => void) => {
@@ -73,7 +77,7 @@ function bench({ threads = 6, encodes = 3, encoder = SOFTWARE } = {}) {
       now.work.push(work);
     },
   };
-  return { now, runs, live, job, most: () => most };
+  return { now, runs, live, job, up, most: () => most };
 }
 const piece = (name: string, more: Partial<Piece> = {}): Piece => ({
   ...{ name, from: [0], lengthS: 10, work: 10, oneThread: false },
@@ -108,7 +112,7 @@ describe('makePieces', () => {
   });
 
   it('something put up: they stop, and go on one after the other on one thread; taken down, side by side again', async () => {
-    const { now, runs, live, job } = bench();
+    const { now, runs, live, job, up } = bench();
     const made = makePieces(
       ['a', 'b', 'c', 'd'].map((name) => piece(name)),
       job,
@@ -116,7 +120,9 @@ describe('makePieces', () => {
     await seen();
     expect(runs.map((run) => run.threads)).toEqual([2, 2, 2]);
     now.room = { threads: 1, encodes: 1, encoder: SOFTWARE };
-    await looked();
+    // Told of it: at once, not at the next second's look.
+    up.looked();
+    await seen();
     expect(runs.slice(0, 3).every((run) => run.stopped)).toBe(true);
     expect([...live].map((run) => [run.name, run.threads])).toEqual([['a', 1]]);
     [...live][0]?.end();

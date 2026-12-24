@@ -18,12 +18,15 @@ import { Written } from './written';
  * part's ends, and what is not is made whole by one command, as in alpha.30.
  */
 const asked = vi.hoisted((): string[][] => []);
+/** The tries of the computer's own video chip (file-encoder.ts). */
+const chips = vi.hoisted((): string[][] => []);
 vi.mock('node:child_process', async (importOriginal) => {
   const real = await importOriginal<typeof import('node:child_process')>();
   return {
     ...real,
     spawn: (file: string, args: string[], options: object) => {
       if (args.includes('-progress')) asked.push(args);
+      if (args.some((arg) => arg.startsWith('testsrc2='))) chips.push(args);
       return real.spawn(file, args, options);
     },
   };
@@ -42,11 +45,15 @@ const run = (args: string[]) => {
 };
 const HD = '-colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv'.split(' ');
 /** 32 s at 25 a second whose brightness counts its frames, a click at each whole second, a keyframe every 2 s. */
-function video(name: string, { x264 = '', channels = 2, picture = '' } = {}): string {
+function video(
+  name: string,
+  { x264 = '', channels = 2, picture = '', hz = 48_000, seconds = 32 } = {},
+): string {
   const file = join(fixture.dir, name);
   copyFf([
-    ...['-f', 'lavfi', '-i', 'color=black:s=160x90:r=25:d=32'],
-    ...['-f', 'lavfi', '-i', "aevalsrc='0.8*sin(2*PI*1000*t)*lt(mod(t,1),0.02)':s=48000:d=32"],
+    ...['-f', 'lavfi', '-i', `color=black:s=160x90:r=25:d=${String(seconds)}`],
+    ...['-f', 'lavfi', '-i'],
+    `aevalsrc='0.8*sin(2*PI*1000*t)*lt(mod(t,1),0.02)':s=${String(hz)}:d=${String(seconds)}`,
     ...['-vf', `format=yuv420p,geq=lum='100+mod(N,50)':cb=90:cr=128${picture}`],
     ...['-c:v', 'libx264', '-preset', 'ultrafast', '-g', '50', '-bf', '2', ...HD, '-pix_fmt', 'yuv420p'],
     ...['-x264-params', `scenecut=0${x264}`, '-fps_mode', 'passthrough'],
@@ -92,7 +99,7 @@ const expectParts = (file: string, path: string, parts: readonly ClipPart[]) => 
   ).toEqual([]);
   let before = 0;
   const heard = parts.flatMap(({ startMs, endMs }) => {
-    const seconds = Array.from({ length: 33 }, (_, n) => n * 1000).filter(
+    const seconds = Array.from({ length: 200 }, (_, n) => n * 1000).filter(
       (ms) => ms >= startMs && ms < endMs,
     );
     const heard = seconds.map((ms) => (before + ms - startMs) / 1000);
@@ -107,8 +114,34 @@ const part = { startMs: 3400, endMs: 29_640 };
 const work = () => join(fixture.dir, 'work');
 
 describe('a part known to be good to copy', () => {
+  // The first: which chip works is asked once in a run, at the first save that may use one.
+  it('beside a slide, is made on one thread, and the computer’s video chip is not even tried', async () => {
+    const path = video('beside.mp4');
+    const kept = keptParts(path, [part], join(work(), 'beside'), () => []);
+    const copy: CopyOptions = { ...kept, lengthMs: 26_240, waitForPlaying: true, strictPriority: true };
+    fixture.activity.show = true;
+    asked.length = 0;
+    try {
+      const made = await fixture.conversions.saveCopy(
+        ...([path, join(fixture.dir, 'beside clip.mp4'), fixture.info, copy] as const),
+      ).done;
+      if (!made.ok || !made.copy) throw new Error('The clip was not saved.');
+      expectParts(made.copy, path, [part]);
+    } finally {
+      fixture.activity.show = false;
+    }
+    const pictures = asked.filter(
+      (args) => args.some((arg) => arg.includes('[0:V:0]')) && args.includes('-c:v'),
+    );
+    expect(pictures).toHaveLength(2);
+    for (const args of pictures) expect(args[args.lastIndexOf('-c:v') + 1]).toBe('libx264');
+    expect(chips).toEqual([]);
+  }, 60_000);
+
   it('Trim encodes only its ends: every picture and click in its place, its title kept, nothing left', async () => {
-    const path = video('long.mp4');
+    // More than two minutes, so its sound is made in two; at 44.1 kHz, as most downloads have it.
+    const path = video('long.mp4', { hz: 44_100, seconds: 170 });
+    const part = { startMs: 3400, endMs: 167_640 };
     const [first] = read(path, [part]);
     if (!first) throw new Error('Not read.');
     asked.length = 0;
@@ -125,9 +158,9 @@ describe('a part known to be good to copy', () => {
     );
     const made = await done;
     if (!made.ok || !made.copy) throw new Error('The part was not saved.');
-    // The picture: 3.4 to 4 s and 28 to 29.64 s are encoded, 24 s between them copied.
+    // The picture: 3.4 to 4 s and 166 to 167.64 s are encoded, all between them copied.
     expect(asked.filter((args) => args.some((arg) => arg.includes('[0:V:0]')))).toHaveLength(2);
-    expect(asked.filter((args) => args.includes('-bsf:a'))).toHaveLength(1);
+    expect(asked.filter((args) => args.includes('-bsf:a'))).toHaveLength(2);
     expectParts(made.copy, path, [part]);
     const { said } = run(['-hide_banner', '-i', made.copy]);
     expect(said).toMatch(/title +: Placeholder talk/u);
@@ -138,12 +171,15 @@ describe('a part known to be good to copy', () => {
 
   it.each([
     // From a keyframe on, the second.
-    ['Export clip’s parts, joined', 'parts', [1000, 22_600], [24_000, 31_000]],
-    ['An edit of its start alone, to its end', 'start', [3400, Infinity]],
-  ])(
-    '%s: the same, whole at each cut',
-    async (_what, name, ...times) => {
-      const path = video(`${name}.mp4`);
+    ['Export clip’s parts, joined', 44_100, [1000, 22_600], [24_000, 31_000]],
+    ['Export clip’s parts, joined', 48_000, [1000, 22_600], [24_000, 31_000]],
+    ['An edit of its start alone, to its end', 32_000, [3400, Infinity]],
+    ['An edit of its start and end', 22_050, [3400, 30_640]],
+  ] as [string, number, ...number[][]][])(
+    '%s, its sound at %i Hz: the same, whole at each cut',
+    async (_what, hz, ...times) => {
+      const name = `${String(hz)}-${String(times.length)}`;
+      const path = video(`${name}.mp4`, { hz });
       const parts = times.map(([startMs = 0, endMs = 0]) => ({ startMs, endMs }));
       const whole = vi.fn(() => []);
       const kept = keptParts(path, parts, join(work(), 'clip'), whole);
@@ -178,8 +214,14 @@ describe('any other is made whole, by the one command as before', () => {
     expect(asIs(path, [{ startMs: 3400, endMs: 20_000 }]).whole).toBe(true);
     expect(asIs(video('open.mp4', { x264: ':open-gop=1:b-adapt=0' })).whole).toBe(true);
     expect(asIs(video('mono.mp4', { channels: 1 })).whole).toBe(true);
+    expect(asIs(video('surround.mp4', { channels: 6 })).whole).toBe(true);
     // A phone in the dark lets pictures go: these are not evenly apart.
     expect(asIs(video('uneven.mp4', { picture: ",select='lt(mod(n,10),6)'" })).whole).toBe(true);
+    // And one that shows half as many for six seconds in its middle: the rate its file gives is not that of its ends.
+    const dark = ",select='not(between(t,16,22))+not(mod(n,2))'";
+    expect(asIs(video('dark.mp4', { picture: dark, seconds: 40 }), [{ ...part, endMs: 37_640 }]).whole).toBe(
+      true,
+    );
     const chapters = join(fixture.dir, 'chapters.txt');
     writeFileSync(
       chapters,

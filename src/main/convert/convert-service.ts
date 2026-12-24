@@ -63,8 +63,9 @@ export const KEEP_FREE_BYTES = 2 * 1024 ** 3;
 /** What joining and proving count for beside the pieces, in their work: at least this, and this much for each second. */
 const JOIN_LEAST = 900;
 const JOIN_WORK = 1.5;
-/** How much of that is the join's reading, which FFmpeg tells of: writing its index and the proof take the rest. */
+/** How much of what each second counts for is the join; the proof is all but the last tenth of the rest. */
 const JOIN_TOLD = 0.6;
+const PROOF_TOLD = 0.9;
 /** How many of a combine's videos are read at once with nothing up (each a moment: its header, and some packets). */
 const READS_AT_ONCE = 4;
 /** The longest a video chip may take over the test picture (file-encoder.ts). */
@@ -1493,15 +1494,22 @@ export class ConvertService {
       return unwritten;
     }
     const stopping = () => end.priorityFailed || this.pauseForActivity(running, job.waitForShow) !== null;
-    /** The encoder this computer uses: asked only when there is something to encode. */
+    const up = () => this.deps.showBusy?.() === true;
+    /** The encoder this computer uses: asked only when there is something to encode, and never beside a show. */
     const encoder = () =>
       fileEncoder(ffmpeg, async (args) => {
-        if (stopping()) return null;
-        const tried = await this.ffmpegFor(running, ffmpeg, args, tmp, TRY_MS, () => undefined).ended;
+        if (stopping() || up()) return null;
+        const { stop, ended } = this.ffmpegFor(running, ffmpeg, args, tmp, TRY_MS, () => undefined);
+        running.showUp = stop;
+        const tried = await ended;
+        running.showUp = null;
         if (running.stop === 'time') running.stop = null;
-        return stopping() ? null : tried.code === 0;
+        return stopping() || (tried.code !== 0 && up()) ? null : tried.code === 0;
       });
-    const room = (by: string) => piecesRoom(by, this.deps.showBusy?.() === true);
+    const room = (by: string) => piecesRoom(by, up());
+    const look = (again: () => void) => {
+      running.showUp = again;
+    };
     const run: PieceJob['run'] = (args, part, lengthS, told) => {
       const written = new Written();
       const { stop, ended } = this.ffmpegFor(
@@ -1531,10 +1539,12 @@ export class ConvertService {
         wanted.work?.(all, soFar);
         job.options.progress?.(soFar / all);
       };
+      const toJoin = lasts * JOIN_WORK * JOIN_TOLD;
+      const toProve = (JOIN_LEAST + lasts * JOIN_WORK - toJoin) * PROOF_TOLD;
       let pieces = 0;
       const by = done.slow || list.every(({ oneThread }) => oneThread) ? SOFTWARE : await encoder();
       const made = await makePieces(list, {
-        ...{ folder, done, run, stopping },
+        ...{ folder, done, run, stopping, look },
         room: () => room(by),
         progress: (soFar, work) => {
           pieces = work;
@@ -1555,7 +1565,7 @@ export class ConvertService {
       const joined = await this.ffmpegFor(
         ...([running, ffmpeg, copy.args(tmp), tmp, running.limitMs] as const),
         (ms) => {
-          tell(pieces + JOIN_WORK * JOIN_TOLD * Math.min(lasts, ms / 1000), pieces);
+          tell(pieces + toJoin * Math.min(1, ms / 1000 / lasts), pieces);
         },
         copy.stdout?.bind(copy),
       ).ended;
@@ -1564,11 +1574,13 @@ export class ConvertService {
       let off = 'off' in proof ? proof.off : [];
       if ('seams' in proof) {
         const proved = await makePieces(proof.seams, {
-          ...{ folder, run, stopping },
+          ...{ folder, run, stopping, look },
           // Of this very file: what an earlier one passed says nothing of it.
           done: { moments: new Map(), damaged: new Set(), slow: false },
           room: () => room(SOFTWARE),
-          progress: () => undefined,
+          progress: (soFar, work) => {
+            tell(pieces + toJoin + (toProve * soFar) / work, pieces);
+          },
         });
         if (proved.pieces) return joined;
         if (stopping()) return end;

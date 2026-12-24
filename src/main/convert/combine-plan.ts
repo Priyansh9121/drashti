@@ -1,12 +1,15 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import type { ClipPart } from '../../shared/clip-parts';
 import { COMBINE_MOST, COMBINE_TRANSITION_MS, type CombineTransition } from '../../shared/video-copies';
 import { libraryInput, ownPieces } from '../media/ffmpeg-input';
 import { pictureLine, turnOf } from '../media/ffmpeg-words';
 import { fileVideoArgs } from './file-encoder';
+import { shownMirrored } from './mp4-mirror';
 import type { Piece } from './pieces';
 import { hasAlpha, PLAYER, type MediaInfo } from './plan';
+import { HEARD_HZ, samePicture, sameSound, SEEN_SIDE } from './same-as-source';
 import { LISTED, LISTED_ENCODES, type Listed, type Packet, type Written } from './written';
 
 /*
@@ -68,6 +71,18 @@ export interface CombinePlan {
   short: number[];
   /** What is made, in the new video's order: the sound first, then the pictures. */
   pieces: CombinePiece[];
+  /** What the joined video is compared with (combineProof): moments of each one's sound, and one of each copied picture. */
+  heard: Moment[];
+  seen: Moment[];
+  /** The videos (by their place in the order) whose picture stops long before their file ends. */
+  stops: number[];
+}
+/** The same moment of a video in its own file and in the new video (s). */
+interface Moment {
+  file: string;
+  ownS: number;
+  startS: number;
+  lengthS: number;
 }
 /** The fastest frame rate a combined video keeps. */
 const RATE_MOST = 60;
@@ -123,14 +138,15 @@ function pictureOf(input: CombineInput, turn: number): { width: number; height: 
 function keptTurn(inputs: readonly CombineInput[]): number {
   const [first] = inputs;
   const { turn } = frameFacts(first?.words ?? '');
-  const same = ({ info: { video }, words }: CombineInput) => {
+  const same = ({ file, info: { video }, words }: CombineInput) => {
     const facts = frameFacts(words);
     return (
       video?.codec === 'h264' &&
       video.width === first?.info.video?.width &&
       video.height === first.info.video.height &&
       facts.sar === 1 &&
-      facts.turn === turn
+      facts.turn === turn &&
+      !shownMirrored(file)
     );
   };
   return [90, 180, 270].includes(turn) && inputs.every(same) ? turn : 0;
@@ -198,6 +214,8 @@ const TICKS = 120_000;
 const HZ = 48_000;
 /** How far a video's pictures may go past the length its file gives (ms): its last one, and a length rounded down. */
 const LENGTH_SLACK_MS = 500;
+/** The longest video made of others, as Export clip's own limit (ms). */
+const LONGEST_MS = 86_400_000;
 /** How long before the new video's end its last picture may begin, past a frame (s): a phone's sound runs on a little. */
 const ENDS_WITHIN_S = 0.1;
 /** The longest stretch one piece makes (s): short enough to share out, and to lose little when a show stops it. */
@@ -315,6 +333,8 @@ interface Frame {
   into: boolean[];
   overlap: number;
   look: (typeof LOOKS)[keyof typeof LOOKS] | null;
+  /** The slow way, as before alpha.31: nothing copied, and each video's sound read from its file's start. */
+  slow: boolean;
 }
 
 /** How far two videos' frame rates may be apart and count as the same: a phone's 30 a second is 29.97 to 30.02. */
@@ -339,7 +359,9 @@ function fits(
     facts.sar === 1 &&
     facts.turn === frame.turn &&
     Math.abs(rateNumber(facts.rate ?? '0') / frame.fps - 1) < SAME_RATE &&
-    sameColours(coloursOf(words), frame.colours)
+    sameColours(coloursOf(words), frame.colours) &&
+    // A matrix that is no turn, or one that mirrors too: the words give its angle only.
+    !(/^ {6}display ?matrix: /imu.test(words) && shownMirrored(input.file))
   );
 }
 
@@ -353,7 +375,7 @@ interface Stretch {
 /** The stretch of video `n` that is copied, or none. */
 function copied(frame: Frame, n: number): Stretch | null {
   const input = frame.inputs[n];
-  if (!input?.packets || !fits(input, frame)) return null;
+  if (!input?.packets || frame.slow || !fits(input, frame)) return null;
   const [start, end, starts, ends] = input.packets;
   const one = 1 / frame.fps;
   const begins = frame.own[n] ?? 0;
@@ -559,13 +581,16 @@ const SOUND_FRAMES = 5625;
 /** How many frames more are encoded before and after it, and left out: the encoder has then settled where two meet. */
 const SETTLE = { before: 16, after: 4 };
 
+/** A file's sound from its moment `since` (samples at HZ) on, at HZ, with silence wherever the file has none. */
+const soundFrom = (since: number) => `aresample=${String(HZ)},aresample=async=1:first_pts=${String(since)}`;
+
 /**
  * All the sound, in pieces of about two minutes made side by side: each video's for exactly as long as its picture,
  * crossing over where the picture does. Each piece holds the very AAC frames one long encode would have at its place,
  * so end to end they are that one sound; a piece never begins or ends inside a transition.
  */
 function sounds(frame: Frame, total: number): CombinePiece[] {
-  const { inputs, at, long, own, into, overlap, look, fps } = frame;
+  const { inputs, at, long, own, into, overlap, look, fps, slow } = frame;
   const sample = (frames: number) => Math.round((frames / fps) * HZ);
   const end = sample(total);
   const spans = inputs.map((input, n) => {
@@ -592,12 +617,13 @@ function sounds(frame: Frame, total: number): CombinePiece[] {
     const files = heard.filter(({ input }) => input.info.audio);
     const graph = heard.map(({ input, n, start, stop }) => {
       const first = Math.max(0, a * AAC - start);
-      const samples = String(Math.min(stop, b) - start - first);
+      const samples = Math.min(stop, b) - start - first;
       const since = first + Math.round((own[n] ?? 0) * HZ);
       // Its sound from its file's start (silence until it begins, and wherever it has gaps), then silence to the length.
+      // first_pts counts in the rate of the sound it is given: that is made HZ before it.
       return input.info.audio
-        ? `[${String(files.findIndex((one) => one.n === n))}:a:0]aresample=${String(HZ)}:async=1:first_pts=${String(since)},aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=end_sample=${samples},asetpts=N/SR/TB[a${String(n)}]`
-        : `anullsrc=r=${String(HZ)}:cl=stereo,aformat=sample_fmts=fltp,atrim=end_sample=${samples}[a${String(n)}]`;
+        ? `[${String(files.findIndex((one) => one.n === n))}:a:0]${soundFrom(slow ? 0 : since)},aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=${slow ? `start_sample=${String(since)}:end_sample=${String(since + samples)}` : `end_sample=${String(samples)}`},asetpts=N/SR/TB[a${String(n)}]`
+        : `anullsrc=r=${String(HZ)}:cl=stereo,aformat=sample_fmts=fltp,atrim=end_sample=${String(samples)}[a${String(n)}]`;
     });
     let so = `a${String(heard[0]?.n ?? 0)}`;
     for (const { n, start, met } of heard.slice(1)) {
@@ -627,7 +653,7 @@ function sounds(frame: Frame, total: number): CombinePiece[] {
         ...['-copyts', '-start_at_zero'],
         ...files.flatMap(({ input, n, start }) => [
           ...['-vn', '-threads', '1', ...libraryInput('video')],
-          ...openedAt((own[n] ?? 0) + (a * AAC - start) / HZ, input.file),
+          ...openedAt(slow ? 0 : (own[n] ?? 0) + (a * AAC - start) / HZ, input.file),
         ]),
         ...['-filter_complex', filter, '-map', `[${so}]`],
         ...['-c:a', 'aac', '-aac_coder', 'fast', '-b:a', '192k', '-bsf:a', `noise=drop='${kept}'`],
@@ -642,8 +668,29 @@ function sounds(frame: Frame, total: number): CombinePiece[] {
   return pieces;
 }
 
+/** How much of a video's sound is compared with its source at one place (s), and the least worth it. */
+const HEARD_S = { most: 2, least: 0.5 };
+/** Where each video's sound is compared: as it starts, half way and just before it ends, never inside a transition. */
+function heardAt({ inputs, at, long, own, into, overlap, fps }: Frame): Moment[] {
+  return inputs.flatMap(({ file, info }, n) => {
+    const begins = (at[n] ?? 0) / fps;
+    const from = begins + (into[n] ? overlap / fps : 0);
+    const to = begins + ((long[n] ?? 0) - (into[n + 1] ? overlap : 0)) / fps;
+    const lengthS = Math.min(HEARD_S.most, to - from);
+    if (!info.audio || lengthS < HEARD_S.least) return [];
+    return [...new Set([from, (from + to - lengthS) / 2, to - lengthS])].map((startS) => ({
+      ...{ file, startS, lengthS },
+      ownS: (own[n] ?? 0) + startS - begins,
+    }));
+  });
+}
+
 /** Refuse what cannot be joined, in the operator's words; else the pieces that make it, to be joined by combineJoin. */
-export function combinePlan(inputs: readonly CombineInput[], choice: CombineChoice = CUT): CombinePlan {
+export function combinePlan(
+  inputs: readonly CombineInput[],
+  choice: CombineChoice = CUT,
+  slow = false,
+): CombinePlan {
   if (
     choice.transition !== 'cut' &&
     (!Number.isInteger(choice.transitionMs) ||
@@ -672,10 +719,15 @@ export function combinePlan(inputs: readonly CombineInput[], choice: CombineChoi
   }
   const [first] = inputs;
   if (!first || (inputs.length < 2 && !first.part)) throw new Error('Choose two or more videos to combine.');
-  const turn = keptTurn(inputs);
+  const turn = slow ? 0 : keptTurn(inputs);
   const { width, height, rate } = pictureOf(first, turn);
   const fps = rateNumber(rate);
   const lengths = inputs.map(({ info, part }) => (part ? part.endMs - part.startMs : (info.durationMs ?? 0)));
+  // A spoiled file may say any length: planned by it, Main would stand still.
+  if (lengths.reduce((sum, ms) => sum + ms, 0) > LONGEST_MS)
+    throw new Error(
+      `The chosen videos say they are longer than ${String(LONGEST_MS / 3_600_000)} hours together. Check each one’s length in Media, then combine fewer.`,
+    );
   const { joins, short } = combineJoins(lengths, choice);
   // Never rounded up: two of them always fit in a video twice their length.
   const overlap = choice.transition === 'cut' ? 0 : Math.floor((choice.transitionMs / 1000) * fps + 1e-6);
@@ -688,13 +740,14 @@ export function combinePlan(inputs: readonly CombineInput[], choice: CombineChoi
     total = (at[n] ?? 0) + frames;
   }
   const frame: Frame = {
-    ...{ inputs, width, height, turn, rate, fps, at, long, into, overlap },
+    ...{ inputs, width, height, turn, rate, fps, at, long, into, overlap, slow },
     own: inputs.map(({ part }) => (part?.startMs ?? 0) / 1000),
     colours: coloursOf(first.words),
     look: choice.transition === 'cut' ? null : LOOKS[choice.transition],
   };
   // The copied stretches, and between them what is made: [from, to) in the new video's frames and seconds.
   const pictures: CombinePiece[] = [];
+  const seen: Moment[] = [];
   let doneFrame = 0;
   let doneS = 0;
   for (const n of inputs.keys()) {
@@ -712,20 +765,26 @@ export function combinePlan(inputs: readonly CombineInput[], choice: CombineChoi
     doneS = stretch.to === null ? end / fps : start + stretch.to.pts;
     doneFrame = stretch.to === null ? end : Math.round(doneS * fps);
     pictures.push(copy(frame, n, stretch, pictures.length === 0 ? 0 : startS, doneS));
+    const middle = (startS + Math.min(doneS, startS + stretch.shown)) / 2;
+    seen.push({ file: inputs[n]?.file ?? '', startS: middle, ownS: middle - start, lengthS: 4 / fps });
   }
   if (doneFrame < total) pictures.push(...makeAll(frame, doneFrame, total, doneS, total / fps));
   return {
     ...{ joins, short, width, height, turn, rate },
     lengthMs: Math.round((total / fps) * 1000),
     pieces: [...sounds(frame, total), ...pictures],
+    // The slow way reads as whatever it would be compared with does.
+    ...{ heard: slow ? [] : heardAt(frame), seen },
+    stops: inputs.flatMap(({ packets }, n) => (packets?.[0].length && !packets[1].length ? [n] : [])),
   };
 }
 
 /**
- * The list the join reads: Drashti's own pieces beside it, by their bare names (hashes), each with how long it lasts, so
- * the next one starts at its very moment.
+ * The list the join reads: Drashti's own pieces in `folder`, each by its whole address (a bare name is looked for beside
+ * the list only where no "#" or "?" stands in the folder's path) with how long it lasts, so the next one starts at its
+ * very moment.
  */
-export function combineList(pieces: readonly CombinePiece[]): string {
+export function combineList(pieces: readonly CombinePiece[], folder: string): string {
   const micro = (seconds: number) => Math.round(seconds * 1e6);
   return [
     'ffconcat version 1.0',
@@ -733,7 +792,7 @@ export function combineList(pieces: readonly CombinePiece[]): string {
       .filter((piece) => piece.kind !== 'sound')
       .map(
         ({ name, startS, lengthS }) =>
-          `file ${name}\nduration ${String(micro(startS + lengthS) - micro(startS))}us`,
+          `file '${`file:${join(folder, name)}`.replaceAll("'", "'\\''")}'\nduration ${String(micro(startS + lengthS) - micro(startS))}us`,
       ),
     '',
   ].join('\n');
@@ -771,10 +830,11 @@ const PROVED_S = 2;
  * What proves the joined video at `file` before it is called ready. By what was written into it (`written`: combineJoin's
  * list) it has exactly the pictures and the sound its pieces have (`moments`), each at its own moment, and the last
  * within a frame of its end; else `off`: the videos it goes wrong at. Then `seams`: the two seconds before and after each
- * seam decoded, picture and sound, with every picture there, at its moment, and not one complaint.
+ * seam decoded, picture and sound, with every picture there, at its moment, and not one complaint; and each video's own
+ * sound (`heard`) and copied picture (`seen`) beside what its file has at that moment.
  */
 export function combineProof(
-  { lengthMs, rate }: Pick<CombinePlan, 'lengthMs' | 'rate'>,
+  { lengthMs, rate, heard: sounds, seen }: Pick<CombinePlan, 'lengthMs' | 'rate' | 'heard' | 'seen'>,
   pieces: readonly CombinePiece[],
   moments: ReadonlyMap<string, Float64Array>,
   { streams: [pictures, frames] }: Written,
@@ -806,34 +866,87 @@ export function combineProof(
   if (at.length !== seams.at(-1) || frames.length !== heard) return { off: [] };
   if (last >= lengthMs / 1000 || last < lengthMs / 1000 - ENDS_WITHIN_S - 1 / fps) return { off: [] };
   const names = pieces.map(({ name }) => name);
+  const decoded = seams.map((seam): Piece => {
+    const from = Math.max(0, seam - Math.ceil(PROVED_S * fps));
+    const shown = at.slice(from, seam + Math.ceil(PROVED_S * fps));
+    const start = from === 0 ? 0 : (shown[0] ?? 0) - 0.25 / fps;
+    const end = (shown.at(-1) ?? 0) + 0.25 / fps;
+    const lengthS = end - start;
+    return {
+      name: hashed([names, from, lengthS], 'txt'),
+      from: shows.flatMap((piece) =>
+        piece.startS < end && piece.startS + piece.lengthS > start ? piece.from : [],
+      ),
+      ...{ lengthS, work: lengthS, oneThread: true },
+      whole: ({ streams: [drawn] }, said) =>
+        said === '' &&
+        drawn.length === shown.length &&
+        drawn.every(({ pts }, n) => Math.abs(pts + start - (shown[n] ?? 0)) < 0.25 / fps),
+      // How long is said of each output: said of the file, FFmpeg counts it anew at each new H.264 header.
+      args: (dest) => [
+        ...[...quiet, '-threads', '1', ...libraryInput('video')],
+        ...[...(start === 0 ? [] : ['-ss', start.toFixed(6)]), '-i', file],
+        ...['-map', '0:V:0', '-t', lengthS.toFixed(6), '-c', 'wrapped_avframe', '-fps_mode', 'passthrough'],
+        ...['-enc_time_base', `1:${String(TICKS)}`, ...LISTED],
+        ...['-map', '0:a:0', '-t', lengthS.toFixed(6), '-f', 'framecrc', dest],
+      ],
+      instead: () => [],
+    };
+  });
   return {
-    seams: seams.map((seam) => {
-      const from = Math.max(0, seam - Math.ceil(PROVED_S * fps));
-      const shown = at.slice(from, seam + Math.ceil(PROVED_S * fps));
-      const start = from === 0 ? 0 : (shown[0] ?? 0) - 0.25 / fps;
-      const end = (shown.at(-1) ?? 0) + 0.25 / fps;
-      const lengthS = end - start;
-      return {
-        name: hashed([names, from, lengthS], 'txt'),
-        from: shows.flatMap((piece) =>
-          piece.startS < end && piece.startS + piece.lengthS > start ? piece.from : [],
-        ),
-        ...{ lengthS, work: 0, oneThread: true },
-        whole: ({ streams: [drawn] }, said) =>
-          said === '' &&
-          drawn.length === shown.length &&
-          drawn.every(({ pts }, n) => Math.abs(pts + start - (shown[n] ?? 0)) < 0.25 / fps),
-        // How long is said of each output: said of the file, FFmpeg counts it anew at each new H.264 header.
-        args: (dest) => [
-          ...[...quiet, '-threads', '1', ...libraryInput('video')],
-          ...[...(start === 0 ? [] : ['-ss', start.toFixed(6)]), '-i', file],
-          ...['-map', '0:V:0', '-t', lengthS.toFixed(6), '-c', 'wrapped_avframe', '-fps_mode', 'passthrough'],
-          ...['-enc_time_base', `1:${String(TICKS)}`, ...LISTED],
-          ...['-map', '0:a:0', '-t', lengthS.toFixed(6), '-f', 'framecrc', dest],
-        ],
-        instead: () => [],
-      };
-    }),
+    seams: [
+      ...decoded,
+      ...sounds.map((moment) => beside(names, file, moment, HEARD)),
+      ...seen.map((moment) => beside(names, file, { ...moment, ownS: moment.ownS - 1.5 / fps }, SEEN)),
+    ],
+  };
+}
+
+/** How a moment of the new video ([0]) and of its source ([1]) become one small file, and whether they are the same. */
+interface Beside {
+  graph(lengthS: number): string;
+  as: string[];
+  same(file: Buffer): boolean;
+}
+const HEARD: Beside = {
+  // Its sides not alike in it, so that two against each other do not end as silence.
+  graph: (lengthS) => {
+    const as = `${soundFrom(0)},aformat=channel_layouts=stereo,pan=mono|c0=c0+0.5*c1,aresample=${String(HEARD_HZ)},apad,atrim=end_sample=${String(Math.round(lengthS * HEARD_HZ))}`;
+    return `[0:a:0]${as}[a];[1:a:0]${as}[b];[a][b]join=inputs=2:channel_layout=stereo`;
+  },
+  as: ['-c:a', 'pcm_s16le', '-f', 's16le'],
+  same: sameSound,
+};
+const SEEN: Beside = {
+  // Each turned (and mirrored) as its file says. The new one's first picture, and the source's about that moment.
+  graph: () => {
+    const as = `scale=${String(SEEN_SIDE)}:${String(SEEN_SIDE)}:flags=area,setsar=1,format=gray`;
+    return `[0:V:0]trim=end_frame=1,${as}[a];[1:V:0]${as}[b];[a][b]concat=n=2:v=1`;
+  },
+  as: ['-fps_mode', 'passthrough', '-f', 'rawvideo'],
+  same: samePicture,
+};
+/** One of those to be made and looked at: wrong of no one video, so that all is made the slow way. */
+function beside(
+  names: readonly string[],
+  file: string,
+  { file: source, startS, ownS, lengthS }: Moment,
+  { graph, as, same }: Beside,
+): Piece {
+  const read = (from: number, of: string) => [
+    ...['-threads', '1', ...libraryInput('video')],
+    ...['-ss', Math.max(0, from).toFixed(6), '-t', lengthS.toFixed(6), '-i', of],
+  ];
+  return {
+    name: hashed([names, source, startS, as], 'raw'),
+    from: [],
+    ...{ lengthS, work: lengthS, oneThread: true },
+    whole: (_written, _said, made) => same(readFileSync(made)),
+    args: (dest) => [
+      ...[...quiet, ...read(startS, file), ...read(ownS, source)],
+      ...['-filter_complex', graph(lengthS), ...as, dest],
+    ],
+    instead: () => [],
   };
 }
 /** The list's name in the work folder, and the sound's: its pieces end to end. */

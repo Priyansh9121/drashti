@@ -1,5 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -30,8 +38,8 @@ import { type Packet, Written } from './written';
  */
 let dir = '';
 beforeAll(() => {
-  // A quote and Gujarati letters in the folder's name: the list the join reads names no folder.
-  dir = join(mkdtempSync(join(tmpdir(), 'drashti-combine-')), "it's ભજન");
+  // A quote, Gujarati letters and a "#" in the folder's name, which the list the join reads has to name.
+  dir = join(mkdtempSync(join(tmpdir(), 'drashti-combine-')), "it's #1 ભજન");
   mkdirSync(dir);
 });
 afterAll(() => {
@@ -75,9 +83,14 @@ const read = (file: string) => {
 const kinds = (pieces: readonly CombinePiece[], kind: CombinePiece['kind']) =>
   pieces.filter((piece) => piece.kind === kind);
 
-/** Combine them as the service does: the pieces, joined, and the joined file proved. */
-async function combine(name: string, files: string[], choice: CombineChoice) {
-  const plan = combinePlan(files.map(read), choice);
+/** Combine them as the service does: the pieces, joined, and the joined file proved. `spoil`: a fault put in. */
+async function combine(
+  name: string,
+  files: string[],
+  choice: CombineChoice,
+  { spoil, slow = false }: { spoil?: (args: string[]) => string[]; slow?: boolean } = {},
+) {
+  const plan = combinePlan(files.map(read), choice, slow);
   const folder = join(dir, `${name}-work`);
   mkdirSync(folder);
   const commands: string[][] = [];
@@ -87,7 +100,7 @@ async function combine(name: string, files: string[], choice: CombineChoice) {
     room: () => ({ encoder: 'libx264', threads: 4, encodes: 2 }),
     run: (args) => {
       commands.push(args);
-      const { code, out, said: text } = run(args);
+      const { code, out, said: text } = run(spoil?.(args) ?? args);
       const written = new Written();
       written.push(out);
       // What it complained of, without its progress, as the service reads it.
@@ -106,7 +119,7 @@ async function combine(name: string, files: string[], choice: CombineChoice) {
   if (!pieces) throw new Error('A piece could not be made.');
   const sound = kinds(pieces, 'sound').map((piece) => readFileSync(join(folder, piece.name)));
   writeFileSync(join(folder, COMBINE_SOUND), Buffer.concat(sound));
-  writeFileSync(join(folder, COMBINE_LIST), combineList(pieces));
+  writeFileSync(join(folder, COMBINE_LIST), combineList(pieces, folder));
   const file = join(dir, `${name}.mp4`);
   const joined = run(combineJoin(folder, file, { turn: plan.turn }));
   const written = new Written();
@@ -123,8 +136,9 @@ async function combine(name: string, files: string[], choice: CombineChoice) {
     const { failed } = await makePieces(proof.seams, { ...job, done });
     return failed?.piece.from ?? null;
   };
-  expect(await wrong(file)).toBeNull();
-  return { plan, pieces, file, folder, commands, job, written, wrong };
+  const off = await wrong(file);
+  if (!spoil) expect(off).toBeNull();
+  return { plan, pieces, file, folder, commands, job, written, wrong, off };
 }
 /** Each decoded picture's middle: its brightness and its colour. */
 function pictures(file: string, size: string): { y: number; cb: number }[] {
@@ -188,6 +202,85 @@ const near = (list: readonly number[], wanted: readonly number[], by: number) =>
   expect(list).toHaveLength(wanted.length);
   for (const [n, value] of list.entries()) expect(Math.abs(value - (wanted[n] ?? 0))).toBeLessThanOrEqual(by);
 };
+
+describe('the sound of a video', () => {
+  const second = 130;
+  /** A small video of 130 s with a short tone at each whole second, 50 Hz higher every ten: which second it is is heard. */
+  const long = (name: string, sound: string[]) => {
+    const [file, first] = [join(dir, name), join(dir, 'tones.mov')];
+    const tone = '0.7*sin(2*PI*(400+50*floor(t/10))*t)*lt(mod(t,1),0.1)';
+    if (!existsSync(first))
+      copyFf([
+        ...['-f', 'lavfi', '-i', `color=gray:s=64x64:r=10:d=${String(second)}`],
+        ...['-f', 'lavfi', '-i', `aevalsrc='${tone}':s=48000:d=${String(second)}`],
+        ...['-c:v', 'libx264', '-preset', 'ultrafast', '-g', '20', ...HD, '-pix_fmt', 'yuv420p'],
+        ...['-c:a', 'pcm_s16le', first],
+      ]);
+    copyFf(['-i', first, '-c:v', 'copy', '-c:a', 'aac', ...sound, file]);
+    return file;
+  };
+  /** Each tone heard, at its moment, as the second of its own ten-second pitch (0 to 12). */
+  const tones = (file: string) => {
+    const { out } = run([
+      ...['-loglevel', 'error', '-i', file, '-map', '0:a:0', '-ac', '1', '-ar', '48000'],
+      ...['-af', 'aresample=async=1:first_pts=0', '-f', 's16le', 'pipe:1'],
+    ]);
+    return clicks(file).map((at) => {
+      const from = Math.round(at * 48_000) + 480;
+      let turns = 0;
+      for (let i = from; i < from + 3840; i++)
+        if (out.readInt16LE(i * 2) < 0 !== out.readInt16LE(i * 2 + 2) < 0) turns++;
+      return { at, tens: Math.round((turns / 2 / 0.08 - 400) / 50) };
+    });
+  };
+  const expectTones = (file: string, videos: number) => {
+    const heard = tones(file);
+    near(
+      heard.map(({ at }) => at),
+      Array.from({ length: videos * second }, (_, n) => n),
+      0.04,
+    );
+    expect(heard.map(({ tens }) => tens)).toEqual(
+      Array.from({ length: videos * second }, (_, n) => Math.floor((n % second) / 10)),
+    );
+  };
+  const sorts = [
+    ['44100', 'stereo'],
+    ['48000', 'stereo'],
+    ['32000', 'stereo'],
+    ['22050', 'stereo'],
+    ['44100', 'mono'],
+    ['44100', '5.1'],
+  ] as const;
+  const each = () =>
+    sorts.map(([hz, layout]) =>
+      long(`${hz}-${layout}.mp4`, ['-ar', hz, '-ac', { mono: '1', stereo: '2', '5.1': '6' }[layout]]),
+    );
+
+  it('comes from its own place in the file, whatever its rate and its channels: past two minutes too', async () => {
+    // Thirteen minutes: a piece of sound begins in the middle of each of them.
+    const { file, pieces } = await combine('rates', each(), { transition: 'cut', transitionMs: 1000 });
+    expect(pieces.filter(({ kind }) => kind === 'sound')).toHaveLength(7);
+    expectTones(file, sorts.length);
+  }, 120_000);
+
+  it('from elsewhere is refused by the proof, wherever in a video that is; the slow way then has it right', async () => {
+    const some = each().slice(0, 2);
+    const cut = { transition: 'cut', transitionMs: 1000 } as const;
+    // Only the second piece of sound, two minutes in, 90 ms late: the start of the video is right.
+    const late = (ms: number) => (args: string[]) =>
+      args.map((arg) =>
+        arg.replace(/first_pts=([1-9]\d*)/u, (_all, at) => `first_pts=${String(Number(at) - ms * 48)}`),
+      );
+    expect((await combine('late', some, cut, { spoil: late(90) })).off).toEqual([]);
+    const { file, commands } = await combine('slow', some, cut, { slow: true });
+    // Each video read from its own start, as before alpha.31.
+    const sounds = commands.filter((args) => args.includes('-bsf:a'));
+    expect(sounds.length).toBeGreaterThan(1);
+    expect(sounds.flat()).not.toContain('-ss');
+    expectTones(file, 2);
+  }, 120_000);
+});
 
 describe('videos that fit together', () => {
   it('are copied, with a plain cut between them: nothing is encoded, every picture is the very same', async () => {
@@ -364,22 +457,66 @@ describe('two phones that each call their rate 30 a second', () => {
 });
 
 describe('a phone held on its side or upside down', () => {
+  /** White in one corner of the stored picture, black elsewhere: where it is afterwards says how it was turned. */
+  const cornered = (name: string, seconds: number, ...how: string[]) => {
+    const [corner, file] = [join(dir, `corner${String(seconds)}.mp4`), join(dir, `${name}.mp4`)];
+    if (!existsSync(corner))
+      copyFf([
+        ...['-f', 'lavfi', '-i'],
+        `color=black:s=160x90:r=25:d=${String(seconds)},drawbox=x=0:y=0:w=60:h=30:color=white:t=fill`,
+        ...['-c:v', 'libx264', '-preset', 'ultrafast', '-g', '25', ...HD, '-pix_fmt', 'yuv420p', corner],
+      ]);
+    copyFf([...how, '-i', corner, '-c', 'copy', file]);
+    return file;
+  };
+  const shown = (file: string, at: number) =>
+    run([
+      ...['-loglevel', 'error', '-ss', String(at), '-i', file, '-frames:v', '1'],
+      ...['-vf', 'scale=16:16:flags=area,format=gray', '-f', 'rawvideo', 'pipe:1'],
+    ]).out;
+  const expectShown = (file: string, at: number, as: string) => {
+    const wanted = shown(as, 0.5);
+    for (const [n, y] of shown(file, at).entries()) expect(Math.abs((wanted[n] ?? 0) - y)).toBeLessThan(24);
+  };
+  const cut = { transition: 'cut', transitionMs: 1000 } as const;
+
+  it.each([
+    ['mirrored', '0'],
+    ['on its side and mirrored', '90'],
+    ['on its other side and mirrored', '270'],
+    ['upside down and mirrored', '180'],
+  ])('whose camera wrote it %s is shown as its file says: made anew, never copied', async (_what, turn) => {
+    const mirrored = cornered(`mirrored${turn}`, 2, '-display_rotation', turn, '-display_hflip');
+    const plain = cornered(`unturned${turn}`, 2);
+    // Its words alone do not tell: they are those of a plain turn, or of none.
+    const { pieces, file } = await combine(`mirror-${turn}`, [plain, mirrored], cut);
+    expect(kinds(pieces, 'copy').map(({ from }) => from)).toEqual([[0]]);
+    expectShown(file, 0.5, plain);
+    expectShown(file, 2.5, mirrored);
+    const two = await combine(`mirrors-${turn}`, [mirrored, mirrored], cut);
+    expect(kinds(two.pieces, 'copy')).toHaveLength(0);
+    expectShown(two.file, 0.5, mirrored);
+    expectShown(two.file, 2.5, mirrored);
+  });
+
+  it('that came out turned or mirrored another way is refused by the proof', async () => {
+    const held = cornered('held', 2, '-display_rotation', '90');
+    const { file, wrong } = await combine('held-corner', [held, held], cut);
+    for (const [name, ...how] of [
+      ['turned', '-display_rotation', '270'],
+      ['flat', '-display_rotation', '0'],
+      ['mirror', '-display_rotation', '90', '-display_hflip'],
+    ]) {
+      const other = join(dir, `held-${name ?? ''}.mp4`);
+      copyFf([...how, '-i', file, '-map', '0', '-c', 'copy', other]);
+      expect(await wrong(other)).toEqual([]);
+    }
+  });
+
   it.each([90, 180, 270])('turned %i degrees is shown upright, first or second', async (degrees) => {
     const plain = video(`plain${String(degrees)}.mp4`, { seconds: 2 });
-    // White in one corner of the stored picture, black elsewhere: where it is afterwards says how it was turned.
-    const corner = join(dir, `corner${String(degrees)}.mp4`);
-    const turned = join(dir, `turned${String(degrees)}.mp4`);
-    copyFf([
-      ...['-f', 'lavfi', '-i', 'color=black:s=160x90:r=25:d=2,drawbox=x=0:y=0:w=60:h=30:color=white:t=fill'],
-      ...['-c:v', 'libx264', '-preset', 'ultrafast', '-g', '25', ...HD, '-pix_fmt', 'yuv420p', corner],
-    ]);
-    copyFf(['-display_rotation', String(degrees), '-i', corner, '-c', 'copy', turned]);
+    const turned = cornered(`turned${String(degrees)}`, 2, '-display_rotation', String(degrees));
     expect(run(['-i', turned]).said).toMatch(/Display Matrix: rotation of/iu);
-    const shown = (file: string, at: number) =>
-      run([
-        ...['-loglevel', 'error', '-ss', String(at), '-i', file, '-frames:v', '1'],
-        ...['-vf', 'scale=16:16:flags=area,format=gray', '-f', 'rawvideo', 'pipe:1'],
-      ]).out;
     const second = await combine(`turn-second-${String(degrees)}`, [plain, turned], {
       transition: 'cut',
       transitionMs: 1000,

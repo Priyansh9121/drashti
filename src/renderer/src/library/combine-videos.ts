@@ -237,7 +237,9 @@ export function combineJobWords(job: CombineJob): string[] {
       lines.push(
         `“${name}” is too short for the ${secondsWords(job.transitionMs)} transition: it is joined with a plain cut there.`,
       );
-    for (const name of job.damaged)
+    for (const name of job.stops)
+      lines.push(`“${name}” stops before its end: its last picture stands still from there.`);
+    for (const name of job.damaged.filter((one) => !job.stops.includes(one)))
       lines.push(`“${name}” has a damaged part: a moment of its picture or sound may be missing there.`);
   }
   if (job.state === 'done' && job.savedTo) lines.push(`A copy was saved as “${fileName(job.savedTo)}”.`);

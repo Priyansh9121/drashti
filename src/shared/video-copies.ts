@@ -133,6 +133,8 @@ export interface CombineJob {
   short: string[];
   /** The videos with a damaged part, by name: it was gone past, so a moment of their picture or sound may be missing. */
   damaged: string[];
+  /** The videos whose picture stops long before their file ends, by name: their last one stands still from there. */
+  stops: string[];
   state: 'waiting' | 'preparing' | 'done' | 'failed' | 'stopped';
   progress: null | number;
   /** About how long it still takes (ms), while it is being made. */

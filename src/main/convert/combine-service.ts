@@ -167,6 +167,7 @@ export class CombineVideos {
       mediaIds: [...job.mediaIds],
       short: [...job.short],
       damaged: [...job.damaged],
+      stops: [...job.stops],
     };
   }
   /** Each chosen video as Media holds it now, or why it cannot be combined. */
@@ -245,6 +246,7 @@ export class CombineVideos {
         transitionMs: request.transitionMs,
         short: known.short.map((at) => sources[at]?.name ?? ''),
         damaged: [],
+        stops: [],
         state: 'waiting',
         progress: null,
         leftMs: null,
@@ -260,8 +262,9 @@ export class CombineVideos {
       if (at >= 0) this.entries.splice(at, 1);
     }
     this.entries.push(entry);
+    const asked = this.told(entry);
     void this.run(entry, choice, known.lengthMs);
-    return { ok: true, job: this.told(entry) };
+    return { ok: true, job: asked };
   }
   private async run(entry: Entry, choice: CombineChoice, knownMs: number): Promise<void> {
     const { job, sources } = entry;
@@ -270,6 +273,7 @@ export class CombineVideos {
     const info: MediaInfo = { durationMs: null, video: null, audio: null };
     const folder = join(this.deps.workDir, job.id);
     const video = new PiecedVideo(folder, choice);
+    const named = (places: readonly number[]) => places.map((at) => sources[at]?.name ?? '');
     const made: {
       info: MediaInfo | null;
       importId: string | null;
@@ -321,6 +325,7 @@ export class CombineVideos {
             })),
           );
           options.lengthMs = Math.max(knownMs, plan.lengthMs);
+          job.stops = named(plan.stops);
           entry.work = null;
         } catch (error) {
           return error instanceof Error
@@ -340,7 +345,7 @@ export class CombineVideos {
         },
         made: async (pieces) => {
           await video.made(pieces as readonly CombinePiece[]);
-          job.damaged = [...video.done.damaged].sort((a, b) => a - b).map((at) => sources[at]?.name ?? '');
+          job.damaged = named([...video.done.damaged].sort((a, b) => a - b));
         },
         failed: (from) =>
           from.length === 0

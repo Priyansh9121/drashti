@@ -334,7 +334,7 @@ it('goes on after a show from what is made: no piece is made twice, and its bar 
   );
   expect(fixture.active()).toBe(0);
   const before = now()?.progress ?? 0;
-  expect(before).toBeGreaterThan(0.9);
+  expect(before).toBeGreaterThan(0);
   gate.why = null;
   await vi.waitFor(
     () => {
@@ -375,6 +375,8 @@ it('a video damaged where only decoding shows it: made again without copying tha
   expect(longer).toBeGreaterThan(0);
   expect(seen.slice(longer).every((one) => one.longer)).toBe(true);
   expect(seen[longer]?.progress).toBeLessThan(seen[longer - 1]?.progress ?? 0);
+  // Joining and proving move the bar as well: it does not stand still and then jump to its end.
+  expect(seen.at(-1)?.progress).toBeGreaterThan(0.8);
   expect(job.damaged).toEqual(['Placeholder two.mp4']);
   const made = await readTrimInfo(
     copyFfmpeg,

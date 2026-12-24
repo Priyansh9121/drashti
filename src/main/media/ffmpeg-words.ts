@@ -44,7 +44,13 @@ export const filterLines = (words: string): string[] =>
  * matrix that is no plain turn. FFmpeg 9 says "Display Matrix: rotation of 90.00 degrees", earlier ones "displaymatrix:".
  */
 export function turnOf(words: string): number {
-  const line = linesOf(words).find((one) => /^ {6}display ?matrix: /iu.test(one));
+  // Only what is said under the moving picture's own line: another picture track may be turned another way.
+  const own = streamLines(words).indexOf(pictureLine(words));
+  let stream = -1;
+  const line = linesOf(words).find((one) => {
+    if (/^ {2}Stream (?:group )?#/u.test(one)) stream++;
+    return (own < 0 || stream === own) && /^ {6}display ?matrix: /iu.test(one);
+  });
   if (line === undefined) return 0;
   return (
     (Math.round(Number(/rotation of (-?\d+(?:\.\d+)?) degrees/u.exec(line)?.[1] ?? Number.NaN)) + 360) % 360

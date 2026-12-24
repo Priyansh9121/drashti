@@ -1,6 +1,7 @@
 import { renameSync, rmSync } from 'node:fs';
 import { availableParallelism, totalmem } from 'node:os';
 import { join } from 'node:path';
+import { throughLockLater } from '../state-file';
 import { SOFTWARE } from './file-encoder';
 import type { Written } from './written';
 
@@ -22,8 +23,8 @@ export interface Piece {
   /** FFmpeg has use for one thread only (sound, a copy): as many of these go side by side as the processor has threads. */
   oneThread: boolean;
   args(dest: string, encoder: string, threads: number): string[];
-  /** Whether what FFmpeg wrote (each packet's moment, written.ts) is all of it; `said`: what it complained of. */
-  whole(written: Written, said: string): boolean;
+  /** Whether what FFmpeg wrote to `file` (each packet's moment, written.ts) is all of it; `said`: what it complained of. */
+  whole(written: Written, said: string, file: string): boolean;
   /** What to make in its place when it cannot be made as asked (nothing: the job fails). */
   instead(): Piece[];
 }
@@ -56,6 +57,8 @@ export interface PieceJob {
     lengthS: number,
     told: (seconds: number) => void,
   ): { stop(): void; ended: Promise<PieceEnd> };
+  /** Given what makes the pieces look again at once: something went up (left out: they look each second). */
+  look?(again: () => void): void;
   /** The job is stopping (Stop, a show starting, quitting): nothing more is begun. */
   stopping(): boolean;
   /** How much of the work is done, and how much there is: more than at first when a copied stretch is made after all. */
@@ -149,10 +152,19 @@ export async function makePieces<P extends Piece>(
     const going = { stop: () => run.stop(), threads, encoder, spare: false };
     one.going = going;
     const end = await run.ended;
-    one.going = null;
-    one.share = 0;
-    if (end.code === 0 && !going.spare && piece.whole(end.written, end.said)) {
-      renameSync(part, file);
+    const good = end.code === 0 && !going.spare && piece.whole(end.written, end.said, part);
+    try {
+      // Windows: something may be reading the new file for a moment (a virus scanner).
+      if (good)
+        await throughLockLater(() => {
+          renameSync(part, file);
+          return Promise.resolve();
+        });
+    } finally {
+      one.going = null;
+      one.share = 0;
+    }
+    if (good) {
       moments.set(
         piece.name,
         Float64Array.from(end.written.streams[0], ({ pts }) => pts),
@@ -180,6 +192,9 @@ export async function makePieces<P extends Piece>(
   const timer = setInterval(() => {
     now.wake();
   }, 1000);
+  job.look?.(() => {
+    now.wake();
+  });
   try {
     while (now.failed === null && !job.stopping()) {
       for (const one of now.slots)

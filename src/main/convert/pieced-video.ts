@@ -48,6 +48,7 @@ export class PiecedVideo {
         this.anew.has(at) || !packets ? input : { ...input, packets },
       ),
       this.choice,
+      this.done.slow,
     ));
   }
   readonly list = (): readonly CombinePiece[] => this.plan?.pieces ?? [];
@@ -57,7 +58,7 @@ export class PiecedVideo {
     await writeFile(sound, '');
     for (const { kind, name } of pieces)
       if (kind === 'sound') await appendFile(sound, await readFile(join(this.folder, name)));
-    await writeFile(join(this.folder, COMBINE_LIST), combineList(pieces));
+    await writeFile(join(this.folder, COMBINE_LIST), combineList(pieces, this.folder));
     this.pieces = pieces;
   };
   /** FFmpeg's arguments to join them; it lists what it writes (stdout). */
@@ -70,27 +71,33 @@ export class PiecedVideo {
   };
   readonly proof = (file: string): ReturnType<typeof combineProof> =>
     this.plan ? combineProof(this.plan, this.pieces, this.done.moments, this.written, file) : { off: [] };
-  /** The copied ones where it went wrong are made anew; were none copied there, all of it, by the processor. */
+  /** The copied ones where it went wrong are made anew; were none copied there, all of it, the slow way. */
   readonly again = (off: readonly number[]): boolean => {
-    const copied = this.pieces.flatMap(({ kind, from }) => (kind === 'copy' ? from : []));
-    const wrong = copied.filter((at) => off.includes(at));
+    const wrong = this.pieces.flatMap(({ kind, from }) =>
+      kind === 'copy' ? from.filter((at) => off.includes(at)) : [],
+    );
     if (wrong.length === 0) {
       if (this.done.slow) return false;
       this.done.slow = true;
       this.done.moments.clear();
     }
-    for (const at of wrong.length > 0 ? wrong : copied) this.anew.add(at);
+    for (const at of wrong) this.anew.add(at);
     this.of(this.inputs);
     return true;
   };
 }
 
-/** How far apart its pictures may be, in frames, to be a steady video's: some phones let a frame go in the dark. */
-const STEADY = { least: 0.5, most: 1.5 };
+/**
+ * How far apart its pictures may be, in frames, to be a steady video's, and how far their rate here may be from the
+ * whole file's: some phones let a frame go in the dark, and at that lower rate a part's made ends would lose pictures.
+ */
+const STEADY = { least: 0.5, most: 1.5, rate: 0.005 };
 const steady = (packets: readonly Packet[], fps: number): boolean => {
   // Past the last one's decoding time a picture may be missing: it comes after where the list stops.
   const upTo = packets.at(-1)?.dts ?? 0;
   const at = Float64Array.from(packets.flatMap(({ pts }) => (pts <= upTo ? [pts] : []))).sort();
+  const lasts = (at.at(-1) ?? 0) - (at[0] ?? 0);
+  if (Math.abs(((at.length - 1) / lasts / fps || 1) - 1) > STEADY.rate) return false;
   return at.every((moment, n) => {
     const frames = (moment - (at[n - 1] ?? moment - 1 / fps)) * fps;
     return frames > STEADY.least && frames < STEADY.most;

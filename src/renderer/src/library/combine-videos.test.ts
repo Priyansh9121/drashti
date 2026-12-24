@@ -162,6 +162,7 @@ describe('a combine’s words in its window', () => {
     transitionMs: 1000,
     short: [],
     damaged: [],
+    stops: [],
     state: 'waiting',
     progress: null,
     leftMs: null,
@@ -216,6 +217,11 @@ describe('a combine’s words in its window', () => {
       'Added “Placeholder a + Placeholder b.mp4” to Media.',
       '“Placeholder b.mp4” has a damaged part: a moment of its picture or sound may be missing there.',
     ]);
+    // More than a moment of it is gone.
+    const stops = ['Placeholder b.mp4'];
+    expect(combineJobWords(job({ state: 'done', damaged: stops, stops }))[1]).toBe(
+      '“Placeholder b.mp4” stops before its end: its last picture stands still from there.',
+    );
   });
   it('says how long the new video will be, once every length is known', () => {
     const videos = [

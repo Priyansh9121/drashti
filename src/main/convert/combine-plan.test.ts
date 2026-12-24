@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { libraryInput } from '../media/ffmpeg-input';
 import { COMBINE_MOST } from '../../shared/video-copies';
 import {
@@ -14,6 +14,9 @@ import {
   PIECE_S,
 } from './combine-plan';
 import type { MediaInfo } from './plan';
+
+// These videos are made up: there is no file whose matrices could be read (combine-real.test.ts has real ones).
+vi.mock('./mp4-mirror', () => ({ shownMirrored: (file: string) => file.includes('mirrored') }));
 
 /** What FFmpeg says reading a placeholder video (its first stream lines, as `ffmpeg -i` prints them). */
 function words(size: string, rate: string, extra = ''): string {
@@ -147,8 +150,8 @@ describe('combinePlan: what is copied and what is made', () => {
   });
 
   it('copies one phone’s videos, all held the same way, with the turn they say; turned otherwise, they are made upright', () => {
-    const held = (turn: number): CombineInput => ({
-      ...whole('/media/phone.mp4'),
+    const held = (turn: number, file = '/media/phone.mp4'): CombineInput => ({
+      ...whole(file),
       words: words(
         '320x180 [SAR 1:1 DAR 16:9]',
         '25',
@@ -162,6 +165,14 @@ describe('combinePlan: what is copied and what is made', () => {
     expect(other).toMatchObject({ width: 180, height: 320, turn: 0 });
     expect(made(other).map(([kind]) => kind)).toEqual(['make', 'make']);
     expect(argsOf(other).flat()).not.toContain('-noautorotate');
+    // One of a front camera, mirrored: the words of its file are the same.
+    const front = combinePlan([held(-90), held(-90, '/media/mirrored.mp4')]);
+    expect(front).toMatchObject({ width: 180, height: 320, turn: 0 });
+    expect(argsOf(front).flat()).not.toContain('-noautorotate');
+    // The slow way: nothing copied, all of it upright, each sound from its own file's start.
+    const slow = combinePlan([held(-90), held(-90)], undefined, true);
+    expect(slow).toMatchObject({ width: 180, height: 320, turn: 0, heard: [], seen: [] });
+    expect(made(slow).map(([kind]) => kind)).toEqual(['make', 'make']);
   });
 
   it('shares what it makes out in pieces, never ending one inside a transition', () => {
@@ -204,16 +215,16 @@ describe('combinePlan: what is copied and what is made', () => {
           expect(own.join(' ')).toContain(libraryInput('video').join(' '));
         }
     }
-    const list = combineList(plan.pieces);
-    expect(list).not.toMatch(/['"/\\]|media/u);
+    // Only the pieces in its own folder, whatever stands in that folder's name.
+    const list = combineList(plan.pieces, "/work/it's #1");
+    expect(list).not.toContain('media');
     for (const line of list.trim().split('\n').slice(1))
-      expect(line).toMatch(/^(?:file [0-9a-f]{32}\.mp4|duration \d+us)$/u);
+      expect(line).toMatch(/^(?:file 'file:\/work\/it'\\''s #1\/[0-9a-f]{32}\.mp4'|duration \d+us)$/u);
     // The pieces end to end last exactly as long as the new video.
     const micro = [...list.matchAll(/^duration (\d+)us$/gmu)].reduce((sum, [, us]) => sum + Number(us), 0);
     expect(micro).toBe(plan.lengthMs * 1000);
     const joined = combineJoin("/work/it's", '/work/out.mp4');
     expect(opened(joined)).toEqual(["/work/it's/pieces.txt", "/work/it's/sound.aac"]);
-    expect(joined[joined.indexOf('-safe') + 1]).toBe('1');
     expect(joined.filter((_arg, i) => joined[i - 1] === '-protocol_whitelist')).toEqual(['file', 'file']);
     expect(joined).not.toContain('libx264');
   });
@@ -245,7 +256,7 @@ describe('combinePlan', () => {
     expect(sound).not.toContain('-ss');
     const filter = filterOf(sound);
     expect(filter).toContain(
-      '[0:a:0]aresample=48000:async=1:first_pts=0,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=end_sample=144000',
+      '[0:a:0]aresample=48000,aresample=async=1:first_pts=0,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=end_sample=144000',
     );
     expect(filter).toContain(
       'anullsrc=r=48000:cl=stereo,aformat=sample_fmts=fltp,atrim=end_sample=96000[a1]',
@@ -269,6 +280,36 @@ describe('combinePlan', () => {
     const args = sounds[1]?.args('/work/out', '', 1) ?? [];
     expect(opened(args)).toEqual(['/media/a.mp4', '/media/b.mp4']);
     expect(args.filter((_arg, i) => args[i - 1] === '-ss')).toEqual(['118.658667']);
+  });
+
+  it('knows where each video’s own sound is to be compared: its start, middle and end, never in a transition', () => {
+    const videos = [
+      input('/media/a.mp4', { durationMs: 200_000 }),
+      input('/media/mute.mp4', { audio: false }),
+      input('/media/b.mp4', { durationMs: 10_000 }),
+    ];
+    const { heard } = combinePlan(videos, { transition: 'dissolve', transitionMs: 1000 });
+    expect(heard.map(({ file, ownS, startS, lengthS }) => [file, ownS, startS, lengthS])).toEqual([
+      ['/media/a.mp4', 0, 0, 2],
+      ['/media/a.mp4', 98.5, 98.5, 2],
+      ['/media/a.mp4', 197, 197, 2],
+      ['/media/b.mp4', 1, 202, 2],
+      ['/media/b.mp4', 4.5, 205.5, 2],
+      ['/media/b.mp4', 8, 209, 2],
+    ]);
+  });
+
+  it('tells which video’s picture stops long before its file ends: nothing is listed of its last seconds', () => {
+    const cut = whole('/media/b.mp4', 30);
+    const [start, , fresh] = listed(30);
+    const plan = combinePlan([whole('/media/a.mp4', 30), { ...cut, packets: [start, [], fresh, []] }]);
+    expect(plan.stops).toEqual([1]);
+    expect(made(plan).map(([kind]) => kind)).toEqual(['copy', 'make']);
+  });
+
+  it('refuses videos whose files say they last for days: planned by that, Drashti would stand still', () => {
+    const days = input('/media/a.mp4', { durationMs: 596 * 3_600_000 });
+    expect(() => combinePlan([days, input('/media/b.mp4')])).toThrow('longer than 24 hours together');
   });
 
   it('refuses what it cannot join: one video, one more than it takes, a picture, transparency, no length, no picture', () => {
