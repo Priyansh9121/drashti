@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOWER_THIRD_FONT_CHOICES } from '../../src/shared/lower-third-fonts';
-import { type Movement, MOVEMENTS } from '../../src/shared/looks';
+import { MOVEMENTS } from '../../src/shared/looks';
 import { TRANSITION_KINDS, type TransitionKind } from '../../src/shared/model';
 import { PHASE2_TRANSITIONS } from '../../src/shared/phase2-transition-registry';
 import { HALL_MOVES, isHallMove } from '../../src/shared/hall-moves';
