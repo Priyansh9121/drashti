@@ -12,10 +12,7 @@
       box-shadow: none;
     }
     & :is(.placed-tools[data-tool-placement='rail'], .tool-panel) {
-      --pill-line: var(
-        --glass-line,
-        color-mix(in oklab, var(--console-set-ring, var(--console-ln)) 42%, var(--console-s1))
-      );
+      --pill-line: var(--glass-line, var(--pane-line));
       --pill-lit: var(
         --glass-lit,
         light-dark(#ffffff, color-mix(in oklab, var(--console-set-top, #ffffff) 55%, var(--console-s1)))

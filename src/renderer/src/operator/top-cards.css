@@ -55,10 +55,7 @@ html[data-console-motion30='on'] [data-top-keys] [role='switch'][data-followed31
       );
     }
     & .top-card-pane {
-      border-color: var(
-        --glass-line,
-        color-mix(in oklab, var(--console-set-ring, var(--console-ln)) 46%, var(--console-s1))
-      );
+      border-color: var(--glass-line, var(--pane-line));
       background: linear-gradient(
         180deg,
         light-dark(#ffffff, color-mix(in oklab, var(--console-s3), #ffffff 6%)),

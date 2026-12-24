@@ -58,6 +58,11 @@
       color-mix(in srgb, var(--console-set-ring, #a2a2aa), #ffffff 14%)
     );
     --g31-line: light-dark(color-mix(in srgb, var(--k3-wall), #000000 40%), rgb(0 0 0 / 70%));
+    /* The edge of a pane that is not of glass: seen, 1.35:1 or more, on all it stands on (src/main/a31-key-words.test.ts). */
+    --pane-line: light-dark(
+      color-mix(in srgb, var(--console-set-side, #a2a2aa) 62%, var(--console-s1)),
+      color-mix(in oklab, var(--console-set-ring, #a2a2aa) 42%, var(--console-s1))
+    );
     --g31-lit:
       inset 0 -2px 0 rgb(255 255 255 / 62%), inset 0 -3px 0 rgb(255 255 255 / 30%),
       inset 0 0 0 2px light-dark(rgb(20 24 34 / 18%), rgb(0 0 0 / 30%));
