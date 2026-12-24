@@ -138,7 +138,7 @@ export function TopCards({ keys, platform }: { keys: RefObject<HTMLElement | nul
     <div
       ref={card}
       role={goes ? undefined : 'tooltip'}
-      aria-hidden="true"
+      aria-hidden={goes || undefined}
       data-testid={goes ? undefined : 'top-card'}
       data-opened-by="pointer"
       // Its way in is its own: none of the plain tips'.

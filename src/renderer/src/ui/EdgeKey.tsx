@@ -31,7 +31,8 @@ export function EdgeKey({
 }) {
   return (
     <span className={`edge-key ${className}`} data-side={side}>
-      <Tooltip content={label} kbd={kbd} side="bottom" describes={false}>
+      {/* On the right LIVE begins under it: there its words stand over the bar's edge. */}
+      <Tooltip content={label} kbd={kbd} side={side === 'right' ? 'top' : 'bottom'} describes={false}>
         <button
           type="button"
           aria-label={label}
