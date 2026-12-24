@@ -90,16 +90,6 @@ export const rw1aCap = (op: number, calm: boolean): number =>
   calm ? Math.min(op, RW1A_CALM.maxOrnamentOpacity) : op;
 
 export const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
-export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
-
-export function lerpRect(a: LtRect29, b: LtRect29, t: number): LtRect29 {
-  return {
-    x: lerp(a.x, b.x, t),
-    y: lerp(a.y, b.y, t),
-    width: lerp(a.width, b.width, t),
-    height: lerp(a.height, b.height, t),
-  };
-}
 
 /** A shift in band pixels. */
 export interface Rw1aLift {

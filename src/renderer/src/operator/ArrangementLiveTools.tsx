@@ -67,9 +67,7 @@ export function ArrangementLiveTools({
       {...dock}
       controller={controller}
       mode="pro"
-      renderTool={(id) =>
-        id === 'audio' ? <AudioGroup platform={platform} section presentation="desk" /> : renderTool(id)
-      }
+      renderTool={(id) => (id === 'audio' ? <AudioGroup platform={platform} section /> : renderTool(id))}
       layout={({ navigation, body, notices }) => {
         const tools = (
           <ArrangementTools placement={placement}>
@@ -134,12 +132,7 @@ export function ArrangementLiveTools({
                   {notices}
                 </section>
               ),
-              desk: (
-                <SoundDeskConnected
-                  onOpenSound={onOpenSound}
-                  onOpenAudio={() => controller.request('audio', 'external')}
-                />
-              ),
+              desk: <SoundDeskConnected onOpenSound={onOpenSound} />,
               rail: placement === 'rail' ? tools : null,
             }}
           />

@@ -20,7 +20,6 @@ import type {
 import { ltSample29, registerLtMotion29 } from './contract';
 import {
   clamp01,
-  lerp,
   lncFromBox,
   lncLoopValue,
   lncNodePaints,
@@ -33,6 +32,7 @@ import {
 } from './lifecycle-lnc-kit';
 import { reviewedLowerThird } from '../lower-third-29';
 import { ltOutFromLoop29 } from './out-from-loop';
+import { lerp } from '../lerp';
 
 export const PLATE_BREATH_SHA256 = '18ac8ce5ccf545db6535cc892610d5e60b4811eae16cd44b1e832de8b63b07de';
 export const PLATE_BREATH_OUT_MS = 420;

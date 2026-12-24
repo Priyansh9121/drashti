@@ -3,10 +3,9 @@
  * own window loads this (editor/window/main.tsx).
  *
  * That window loads no look-depth.css, so its controls had no state of their own past bg-panel-2 and bg-panel-3. In
- * White and its eight colour combos those are the panel's own colour, so a ghost tool (most of the ribbon) changed only
- * its words on hover, and a chosen slide's caption had no fill. Here the window gets the same three states the
+ * White those are the panel's own colour, so a ghost tool (most of the ribbon) changed only its words on hover, and a chosen slide's caption had no fill. Here the window gets the same three states the
  * operator's Depth draws (styles/look-depth.css, the light and dark formulas): hover, press and a chosen fill, each a
- * mix of the look's own colours, so all 84 looks have them. Forced colours (Windows' contrast themes) keep the
+ * mix of the look's own colours, so every look has them. Forced colours (Windows' contrast themes) keep the
  * system's own paint: none of this applies there.
  */
 @media not (forced-colors: active) {

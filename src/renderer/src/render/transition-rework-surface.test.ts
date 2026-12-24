@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { TRANSITION_REWORKS } from '../../../shared/transition-reworks-29';
 import { transitionReworkFrame } from './transition-reworks';
 import { createTransitionReworkSurface, type ReworkSurfaceOptions } from './transition-rework-surface';
-import { createOutputEffectSession, type OutputEffectBackend } from './output-effect-session';
+import type { OutputEffectBackend } from './output-effect-session';
 import type { ReworkGPUFrame } from './transition-rework-types';
 
 class Svg {
@@ -97,17 +97,15 @@ describe('r2 output-only abstract surface (DOM doubles; no app/render/perf claim
     expect(x.backend.dispose).toHaveBeenCalledTimes(1);
     surface.dispose();
   });
-  it.each([
-    { scope: 'operator' as const },
-    { active: false },
-    { visible: false },
-    { scope: 'preview' as const, reducedPreview: true },
-  ])('constructs nothing for ineligible %j', (extra) => {
-    const x = fixture(extra);
-    expect(createTransitionReworkSurface(x.options, x.factory)).toBeNull();
-    expect(x.svg.children).toHaveLength(0);
-    expect(x.factory).not.toHaveBeenCalled();
-  });
+  it.each([{ scope: 'operator' as const }, { active: false }, { visible: false }])(
+    'constructs nothing for ineligible %j',
+    (extra) => {
+      const x = fixture(extra);
+      expect(createTransitionReworkSurface(x.options, x.factory)).toBeNull();
+      expect(x.svg.children).toHaveLength(0);
+      expect(x.factory).not.toHaveBeenCalled();
+    },
+  );
   it.each(TRANSITION_REWORKS.filter((item) => item.tier === 'pro'))(
     'paints the approved %kind architecture as abstract SVG with no GPU/text/images',
     ({ kind }) => {
@@ -183,17 +181,5 @@ describe('r2 output-only abstract surface (DOM doubles; no app/render/perf claim
       expect(x.canvas.style.display).toBe('none');
       surface.dispose();
     }
-  });
-  it('stops both drawing and fallback when another output effect takes the preview lease', () => {
-    const x = fixture({ kind: 'barn-doors-v', scope: 'preview' });
-    const surface = createTransitionReworkSurface(x.options, x.factory);
-    expect(surface).not.toBeNull();
-    const next = createOutputEffectSession(x.options, () => ({ draw: () => true, dispose: () => undefined }));
-    expect(surface?.paint(paint('barn-doors-v', 0.3), 0.3, size)).toBe(false);
-    expect(x.backend.dispose).toHaveBeenCalledTimes(1);
-    expect(x.options.onFailure).not.toHaveBeenCalled();
-    next?.dispose();
-    surface?.dispose();
-    expect(x.svg.children).toHaveLength(0);
   });
 });

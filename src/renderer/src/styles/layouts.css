@@ -38,7 +38,7 @@ body,
   --d-ground: var(--color-ink);
   --d-gap: var(--d-ground);
   /* A resting row that draws no edge: B · Depth's own row on a dark base; on a light one a shade under the panel, so
-     White and its combos (panel = panel-2 = panel-3) keep its shape. The same in every Layout. */
+     White (panel = panel-2 = panel-3) keeps its shape. The same in every Layout. */
   --d-rest: var(--state-row, color-mix(in srgb, var(--color-fg) 3%, var(--color-panel)));
   --d-heading: color-mix(in oklab, var(--color-fg) 70%, var(--d-warm) 30%);
   --d-rail: var(--console-chosen-edge, var(--color-second));
@@ -73,7 +73,7 @@ body,
 
 /* ---------- how far the corners grew (said before them, worked out where they are said) ----------
    Every soft shadow's spread takes in the corner it sits under, as app.css measured them: the primary's glow -8 px
-   up to a md corner (8), -12 at lg (12), -18 at xl (18), cards and overlays -18 (app.css, "Depth"; combos.test). A blur
+   up to a md corner (8), -12 at lg (12), -18 at xl (18), cards and overlays -18 (app.css, "Depth"; soft-shadow-corners.test). A blur
    round a rounded corner is a new way of drawing for a computer without a graphics chip (appearance-drawing.spec).
    A Layout's rounder corners grow past those by this much (Saral 2 px, Ek 4 px, Rekha none), and each spread takes
    it in too (app.css's --shadow-* tokens). It is worked out where corners are set: the phones (body.web, Saral's)

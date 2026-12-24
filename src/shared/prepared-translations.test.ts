@@ -4,8 +4,6 @@ import {
   checkTranslation,
   translationForSource,
   checkedText,
-  StandInTranslator,
-  noTranslator,
 } from './prepared-translations';
 
 describe('prepared translation review', () => {
@@ -23,11 +21,6 @@ describe('prepared translation review', () => {
     const draft = draftTranslation('Box Q.', 'en', 'hi', 'Placeholder R');
     expect(() => checkTranslation(draft, 'Box Q.', ' ')).toThrow();
     expect(() => checkTranslation(draft, 'Box R.', 'Reader Q')).toThrow();
-  });
-  it('never offers a real engine and keeps test output deterministic', async () => {
-    expect(noTranslator.status).toBe('No engine installed');
-    const standIn = new StandInTranslator();
-    expect(await standIn.translate('Box Q.', 'en', 'gu')).toBe(await standIn.translate('Box Q.', 'en', 'gu'));
   });
   it('binds review to the exact translated words and language pair as well as the source', () => {
     const source = 'Box Q.';

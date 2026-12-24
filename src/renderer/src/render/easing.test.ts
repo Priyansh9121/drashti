@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cubicBezier, EASE, lerp, seg } from './easing';
+import { cubicBezier, EASE, seg } from './easing';
+import { lerp } from '../../../shared/lerp';
 
 /* The audience screens' easings, the design lab's (Session 27). */
 

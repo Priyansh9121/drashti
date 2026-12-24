@@ -1,39 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MotionKind } from '../../../shared/appearance/appearances';
-import { HEADER_MOTIONS, MOTION_KINDS } from '../../../shared/appearance/appearances';
+import { MOTION_KINDS } from '../../../shared/appearance/appearances';
 import { movingNow, type MovingNow } from '../../../shared/appearance/moving';
 import { useStream } from '../stream/stream-store';
-import { duration, easing } from '../ui/motion';
+import { usePageReducedMotion } from '../render/page-reduced-motion';
+import { easing } from '../ui/motion';
 import { followPace31 } from './light-pace31';
 
 /*
  * A live appearance's moving touch (Session 60, the owner's Q60-36 (3), his motion safety rule "Yes, A" and Q60-45),
  * with the browser’s Web Animations API (transform and opacity only, started when a touch first moves).
  * One layer, decoration only (aria-hidden, inert, no pointer events, gone in forced colours), behind everything in the
- * header (its words, its controls and LIVE's panel stay on top, still). It draws only in the header's colours and the
- * look's touch colour, which rules.ts measures with the header's words and controls (measureMoving), so no word ever
- * loses its contrast.
+ * header (its words, its controls and LIVE's panel stay on top, still): a soft white light that passes over the bar, as
+ * strong as the colour's own words allow (`shn`, a31-approved-colours.test.ts), so no word ever loses its contrast.
  * Nothing here is ever on the screens in the hall, the stream, nodes or phones: only the operator window (Pro Mode
  * and Simple Mode) draws it.
  *
  * It moves only when nothing holds it (shared/appearance/moving.ts): Moving: On, interface motion not Off and the
  * computer not set to reduce motion, a graphics chip known to be there, not streaming or recording on a slow
  * computer, the window opened settled and not hidden. Anything that holds it takes the layer away at once and the
- * header is as it always was; it comes back by itself, fading in. While anything is live, on air or
+ * header is as it always was; it comes back by itself. While anything is live, on air or
  * recorded, and for five minutes after, the light over a shiny bar rests where it is, its layer with it (light-pace31.ts).
  */
-
-/** How many touches each kind draws over the header (HEADER_MOTIONS). */
-const COUNTS: Readonly<Partial<Record<MotionKind, number>>> = {
-  drift: 1,
-  glow: 1,
-  petals: 5,
-  puffs: 4,
-  rain: 12,
-  kites: 3,
-  clouds: 3,
-  sweep: 1,
-};
 
 /**
  * What <html> says (the preload sets it): the look's motions, Moving, interface motion, a slow computer, whether a
@@ -129,7 +117,7 @@ function useHidden(): boolean {
 /** Moving now, or what holds the touch still (shared/appearance/moving.ts), with the shown look's motions. */
 export function useLookMoving(): { now: MovingNow; look: readonly MotionKind[]; weak: boolean } {
   const root = useRootFacts();
-  const reduced = useMedia('(prefers-reduced-motion: reduce)');
+  const reduced = usePageReducedMotion();
   const forced = useMedia('(forced-colors: active)');
   const hidden = useHidden();
   const busy = useStream((s) =>
@@ -210,159 +198,33 @@ export function passOver(el: HTMLElement, ease: string): Running {
   };
 }
 
-/*
- * Each kind's animations, started on its touches. Only whole `transform` and `opacity` properties,
- * so the graphics chip moves them without the page drawing again.
- */
-function animateKind(kind: MotionKind, touches: HTMLElement[]): Running[] {
-  const fade = duration('dur-look-fade');
-  const calm = easing('ease-look');
-  const steady = easing('ease-look-steady');
-  const stagger = duration('stagger-look');
-  const all: Running[] = [];
-  const each = (f: (el: HTMLElement, i: number) => Running) => {
-    touches.forEach((el, i) => all.push(f(el, i)));
-  };
-  switch (kind) {
-    case 'sweep':
-      // Once over the shiny bar, then nothing runs at all until the next: a resting light costs no frame.
-      each((el) => passOver(el, calm));
-      break;
-    case 'drift':
-      // The header's colours drift by one period (the header's width), round and round, after fading in.
-      each((el) => animateTouch(el, { opacity: [0, 1], duration: fade, easing: calm }));
-      each((el) =>
-        animateTouch(el, {
-          transform: ['translateX(0%)', 'translateX(-33.333%)'],
-          duration: duration('dur-look-drift'),
-          easing: steady,
-          iterations: Infinity,
-        }),
-      );
-      break;
-    case 'glow':
-      each((el) =>
-        animateTouch(el, {
-          opacity: [0.35, 0.95, 0.35],
-          duration: duration('dur-look-glow'),
-          easing: calm,
-          iterations: Infinity,
-        }),
-      );
-      break;
-    case 'petals':
-      each((el, i) =>
-        animateTouch(el, {
-          transform: ['translate(0px, -24px) rotate(0deg)', 'translate(48px, 64px) rotate(160deg)'],
-          opacity: [0, 0.9, 0.9, 0],
-          duration: duration('dur-look-petal'),
-          delay: i * stagger,
-          easing: steady,
-          iterations: Infinity,
-        }),
-      );
-      break;
-    case 'puffs':
-      each((el, i) =>
-        animateTouch(el, {
-          transform: ['translateX(-10vw) scale(0.7)', 'translateX(30vw) scale(1.1)'],
-          opacity: [0, 0.8, 0],
-          duration: duration('dur-look-puff'),
-          delay: i * stagger,
-          easing: calm,
-          iterations: Infinity,
-        }),
-      );
-      break;
-    case 'rain':
-      each((el, i) =>
-        animateTouch(el, {
-          transform: ['translateY(-24px)', 'translateY(64px)'],
-          opacity: [0, 0.7, 0],
-          duration: duration('dur-look-rain'),
-          delay: (i * stagger) / 6,
-          easing: steady,
-          iterations: Infinity,
-        }),
-      );
-      break;
-    case 'kites':
-      each((el, i) =>
-        animateTouch(el, {
-          transform: [
-            'translate(-8vw, 0px)',
-            'translate(21vw, -5px)',
-            'translate(50vw, 0px)',
-            'translate(79vw, 5px)',
-            'translate(108vw, 0px)',
-          ],
-          duration: duration('dur-look-kite'),
-          delay: i * stagger * 3,
-          easing: steady,
-          iterations: Infinity,
-        }),
-      );
-      break;
-    case 'clouds':
-      each((el, i) =>
-        animateTouch(el, {
-          transform: ['translateX(-20vw)', 'translateX(110vw)'],
-          opacity: [0, 0.85, 0.85, 0],
-          duration: duration('dur-look-cloud'),
-          delay: i * stagger * 6,
-          easing: steady,
-          iterations: Infinity,
-        }),
-      );
-      break;
-  }
-  return all;
-}
-
-/** The layer's touches, started as it mounts and taken away (reverted) as it goes. */
-function Layer({ kinds }: { kinds: readonly MotionKind[] }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const key = kinds.join(' ');
+/** The light's layer: it runs from when it is there, and is taken away with it. */
+function Layer() {
+  const light = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const running: Running[] = [];
-    for (const kind of key.split(' ') as MotionKind[]) {
-      const touches = [...el.querySelectorAll<HTMLElement>(`[data-look-touch="${kind}"]`)];
-      running.push(...animateKind(kind, touches));
-    }
+    if (!light.current) return;
+    // Once over the bar, then nothing runs at all until the next: a resting light costs no frame.
+    const passing = passOver(light.current, easing('ease-look'));
     return () => {
-      for (const a of running) a.cancel();
+      passing.cancel();
     };
-  }, [key]);
+  }, []);
   // data-touch-layer, not data-look-motion: <html> carries data-look-motion (the shown look's motions, draw.ts).
   return (
     <div
-      ref={ref}
       aria-hidden="true"
       inert
       data-touch-layer="header"
       data-testid="look-motion-header"
       className="look-layer"
     >
-      {kinds.flatMap((kind) =>
-        Array.from({ length: COUNTS[kind] ?? 0 }, (_, i) => (
-          <span
-            key={`${kind}-${String(i)}`}
-            data-look-touch={kind}
-            className={`look-${kind}`}
-            style={{ '--n': i } as never}
-          />
-        )),
-      )}
+      <span ref={light} data-look-touch="sweep" className="look-sweep" />
     </div>
   );
 }
 
-/** The moving touch, placed first inside the header, behind everything in it. Nothing at all while it does not move. */
+/** The passing light, placed first inside the header, behind everything in it. Nothing at all while it does not move. */
 export function LookMotion() {
   const { now, look } = useLookMoving();
-  const kinds = look.filter((k) => HEADER_MOTIONS.includes(k));
-  if (now !== 'moving' || kinds.length === 0) return null;
-  return <Layer kinds={kinds} />;
+  return now === 'moving' && look.includes('sweep') ? <Layer /> : null;
 }

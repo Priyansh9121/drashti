@@ -183,9 +183,6 @@ export function contentTypeOf(path: string): string {
   return CONTENT_TYPES[extOf(path)] ?? 'application/octet-stream';
 }
 
-// Inside the media folder by real paths, the one way the phones' previews and a node's copies ask too.
-export { isInside } from './contained';
-
 export type MediaRequest =
   | { what: 'media'; mediaId: string }
   | { what: 'display'; mediaId: string; key: string }

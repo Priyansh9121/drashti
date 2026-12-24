@@ -1,6 +1,7 @@
 import type { TransitionKind } from '../../../shared/model';
 import type { Size } from '../../../shared/scaling';
-import { cubicBezier, EASE, lerp, seg } from './easing';
+import { cubicBezier, EASE, seg } from './easing';
+import { lerp } from '../../../shared/lerp';
 import type { PartFrame, SpeedLineFrame, TransitionPartsFrame } from './transition-parts';
 
 const easeIn = cubicBezier(0.32, 0, 0.67, 0);

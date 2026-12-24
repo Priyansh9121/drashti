@@ -28,7 +28,6 @@ import {
 } from './contract';
 import {
   clamp01,
-  lerpRect,
   lineWords,
   lnaLanded,
   lnaLoopValue,
@@ -44,6 +43,7 @@ import {
 } from './lifecycle-kit-lna';
 import { ltGroundCut29 } from './ground-handover';
 import { ltOutFromLoop29 } from './out-from-loop';
+import { lerpRect } from '../lerp';
 
 export const WORD_CASCADE_UP_ID = 'word-cascade-up';
 export const WORD_CASCADE_UP_SHA256 = 'c998e656c3fa007d2971c4448f4c6e8c7a2fb4ef039177098128692749938aa3';
