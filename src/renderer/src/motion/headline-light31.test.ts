@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { APPROVED_COLOURS_30, metalWords31 } from '../../../shared/appearance/approved-look30';
+import { GLASS_COUNT } from '../../../shared/appearance/colour-count.fixture';
 import { headlineLight31, LIGHTS31, nearestLight31 } from './headline-light31';
 
 /** The metal as operator/layout-today.css lays it (src/main/today-big31.test.ts holds it to this): in letters' heights. */
@@ -16,7 +17,7 @@ const metals = APPROVED_COLOURS_30.map(({ id, t }) => [id, metalWords31(t)] as c
 );
 
 it('knows where the two lights of every colour’s metal stand', () => {
-  expect(metals.length).toBe(52);
+  expect(metals.length).toBe(52 + GLASS_COUNT);
   for (const light of LIGHTS31)
     expect([22, 80].map((at) => alongLine(at / 100).toFixed(2))).toContain(light.toFixed(2));
   for (const [id, metal] of metals)

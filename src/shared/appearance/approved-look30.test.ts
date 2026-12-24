@@ -362,8 +362,13 @@ describe('the owner’s colours: nineteen of glass, 53 shiny ones and two simple
     const first = APPROVED_COLOURS_30[0];
     if (!first) throw new Error('Missing first palette.');
     expect(nearestApprovedColour30(first.id, '#ffffff').id).toBe(first.id);
-    expect(nearestApprovedColour30('retired', first.t.bg).id).toBe(first.id);
-    expect(nearestApprovedColour30('retired', 'invalid').id).toBe(first.id);
+    // A colour kept from before the ones of glass opens in one of metal, as it was.
+    const metal = APPROVED_COLOURS_30.find((colour) => !GLASS.includes(colour.group));
+    if (!metal) throw new Error('Missing first palette of metal.');
+    expect(nearestApprovedColour30('retired', metal.t.bg).id).toBe(metal.id);
+    expect(nearestApprovedColour30('retired', 'invalid').id).toBe(metal.id);
+    for (const { t } of APPROVED_COLOURS_30)
+      expect(GLASS).not.toContain(nearestApprovedColour30('retired', t.bg).group);
   });
 });
 
