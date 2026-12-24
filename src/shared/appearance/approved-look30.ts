@@ -314,7 +314,15 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
     '--console-empty-field': paints ? emptyFieldWords31(paints) : 'initial',
     '--console-quiet-selected': paints && chosen ? quietChosen(paints, chosen) : 'initial',
     // "Up next", in the main button's metal as far as that reads: on its own plate, and on Simple Mode's panel.
-    '--console-next-s2': paints ? inkOn(paints, paints.nxt, [paints.s2, plate(paints.s2)]) : 'initial',
+    // Of glass, that plate is painted as what is chosen.
+    '--console-next-s2':
+      paints && chosen
+        ? inkOn(
+            paints,
+            paints.nxt,
+            [paints.s2, 'mat' in paints ? chosen : paints.s2].flatMap((on) => [on, plate(on)]),
+          )
+        : 'initial',
     '--console-next-s1': paints ? inkOn(paints, paints.nxt, [paints.w1]) : 'initial',
     '--console-rail-ring': paints
       ? [paints.s1, paints.s2, paints.s3, keyTop30(paints)].every(

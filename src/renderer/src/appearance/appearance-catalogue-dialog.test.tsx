@@ -12,6 +12,7 @@ import { AppearancePreview } from './AppearancePreview';
 import { AppearanceDialog, FollowPreview } from './AppearanceDialog';
 import type * as AppearanceStoreModule from './appearance-store';
 import type * as DialogModule from '../ui/Dialog';
+import { COLOUR_COUNT, COLOUR_GROUPS } from '../../../shared/appearance/colour-count.fixture';
 
 const state = vi.hoisted(() => ({ view: null as AppearanceView | null }));
 vi.mock('./appearance-store', async (original) => ({
@@ -138,8 +139,8 @@ it('renders every actual approved palette exactly once in native family order', 
     'follow',
     ...expected,
   ]);
-  expect(families).toEqual(['Ultra Pro Max', 'Extreme master', 'Master', 'Shiny', 'Simple']);
-  expect(expected).toHaveLength(55);
+  expect(families).toEqual(COLOUR_GROUPS);
+  expect(expected).toHaveLength(COLOUR_COUNT);
   // A card's picture is 45 parts: only Follow's two are drawn as the sheet opens, the others as they come near.
   expect(html.match(/data-testid="appearance-preview"/gu)).toHaveLength(2);
   expect(html.match(/<[a-z]/gu)?.length).toBeLessThan(700);
