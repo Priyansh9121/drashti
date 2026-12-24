@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -116,6 +116,23 @@ describe('AppearanceService', () => {
     expect(service.nowFor(operator.win as never)).toMatchObject({ windowVisible: false });
     expect(service.nowFor(null)).toMatchObject({ windowVisible: false });
     expect(service.now()).not.toHaveProperty('windowVisible');
+  });
+
+  it('draws the access page in the colour it keeps to, whatever is chosen, and nothing else in it', () => {
+    const service = createConsoleAppearanceService({ userData: fresh(), say: () => undefined });
+    service.start(new Computer(false));
+    const { win } = aWindow();
+    for (const chosen of ['s82', 's75']) {
+      expect(service.choose(chosen)).toBe(true);
+      expect(service.nowFor(win as never, 's83')).toMatchObject({ id: 's83', base: 'dark' });
+      expect(service.nowFor(win as never, 's83').vars['--console-mat']).toBe('glass');
+      expect(service.background('s83')).toBe('#060505');
+      expect(service.now().id).toBe(chosen);
+      expect(service.nowFor(win as never).id).toBe(chosen);
+      expect(service.background()).not.toBe('#060505');
+    }
+    // One there is not: the colour chosen, as every other window.
+    expect(service.nowFor(win as never, 'none').id).toBe('s75');
   });
 
   it('follows the computer by default, turning with it, and tells each window at once', () => {
@@ -376,6 +393,107 @@ describe('AppearanceService', () => {
     expect((sent.at(-1) as { moving: boolean }).moving).toBe(false);
     expect(kept(dir)).toMatchObject({ moving: false });
     expect(createConsoleAppearanceService({ userData: dir, say: () => undefined }).now().moving).toBe(false);
+  });
+
+  it('Switches (alpha.31): each colour’s own until one is chosen, then that one in every window and at every start', () => {
+    const dir = fresh();
+    const service = createConsoleAppearanceService({ userData: dir, say: () => undefined });
+    service.start(new Computer(true));
+    const { win, sent } = aWindow();
+    service.track(win as never);
+    // This computer's colour is one of glass, and so are the first of the list: the later ones are of metal.
+    expect(service.now()).toMatchObject({ switches: 'glass', vars: { '--console-mat': 'glass' } });
+    // Another thing kept says nothing of them: nobody has chosen.
+    service.setMoving(false);
+    expect(kept(dir)).not.toHaveProperty('switches');
+    for (const [id, own] of [
+      ['s82', 'glass'],
+      ['s100', 'glass'],
+      ['s76', 'plain'],
+      ['s75', 'plain'],
+      ['s02', 'plain'],
+    ] as const) {
+      expect(service.choose(id)).toBe(true);
+      expect(service.now().switches, id).toBe(own);
+    }
+    // The window says that none is chosen, and which the colour has.
+    expect(service.view()).toMatchObject({ switches: undefined, coloursSwitches: 'plain' });
+    expect(service.setSwitches('tide')).toBe(true);
+    expect(service.now().switches).toBe('tide');
+    expect(service.view()).toMatchObject({ switches: 'tide', coloursSwitches: 'plain' });
+    expect((sent.at(-1) as { switches: string }).switches).toBe('tide');
+    expect(kept(dir)).toMatchObject({ switches: 'tide' });
+    // Chosen, it stays whatever the colour, Plain as well.
+    service.choose(LIGHT);
+    expect(service.now().switches).toBe('tide');
+    const next = createConsoleAppearanceService({ userData: dir, say: () => undefined });
+    expect(next.now().switches).toBe('tide');
+    expect(next.setSwitches('plain')).toBe(true);
+    expect(createConsoleAppearanceService({ userData: dir, say: () => undefined }).now().switches).toBe(
+      'plain',
+    );
+  });
+
+  it('Switches as the colour has them: the way back from a chosen one, whose word leaves the file', () => {
+    const dir = fresh();
+    const service = createConsoleAppearanceService({ userData: dir, say: () => undefined });
+    service.start(new Computer(true));
+    service.choose('s76');
+    expect(service.setSwitches('neon')).toBe(true);
+    expect(kept(dir)).toMatchObject({ switches: 'neon' });
+    expect(service.setSwitches('colour')).toBe(true);
+    expect(kept(dir)).not.toHaveProperty('switches');
+    expect(service.now().switches).toBe('plain');
+    // And they go with the colour again: the four-stop switch changes it.
+    service.choose('s82');
+    expect(service.now().switches).toBe('glass');
+    expect(service.view()).toMatchObject({ switches: undefined, coloursSwitches: 'glass' });
+    // A page that keeps to a colour of its own has that one's.
+    expect(service.now('s76').switches).toBe('plain');
+    const next = createConsoleAppearanceService({ userData: dir, say: () => undefined });
+    expect(next.view().switches).toBeUndefined();
+  });
+
+  it('Switches chosen again as they are: no file is written and no window is told', () => {
+    const dir = fresh();
+    const said: string[] = [];
+    const service = createConsoleAppearanceService({ userData: dir, say: (line) => said.push(line) });
+    service.start(new Computer(true));
+    const { win, sent } = aWindow();
+    service.track(win as never);
+    const file = join(dir, APPEARANCE_FILE);
+    // Never chosen, as the colour has them is what there is: not even a file is made for it.
+    said.length = 0;
+    const told = sent.length;
+    expect(service.setSwitches('colour')).toBe(true);
+    expect(existsSync(file)).toBe(false);
+    expect([sent.length, said.length]).toEqual([told, 0]);
+    expect(service.setSwitches('ink')).toBe(true);
+    expect([sent.length, said.length]).toEqual([told + 1, 1]);
+    // What a held key would do: the file is taken away, and nothing puts it back.
+    rmSync(file);
+    for (let i = 0; i < 5; i++) expect(service.setSwitches('ink')).toBe(true);
+    expect(existsSync(file)).toBe(false);
+    expect([sent.length, said.length]).toEqual([told + 1, 1]);
+  });
+
+  it('Switches there are none of are refused, and ones only a later Drashti knows are Plain, with all else kept', () => {
+    const dir = fresh();
+    const said: string[] = [];
+    const service = createConsoleAppearanceService({ userData: dir, say: (line) => said.push(line) });
+    service.start(new Computer(true));
+    expect(service.setSwitches('neon')).toBe(true);
+    for (const other of ['', 'lava', '__proto__', 'Neon', 'neon '])
+      expect(service.setSwitches(other), other).toBe(false);
+    expect(service.now().switches).toBe('neon');
+    service.setFavourite(LIGHT, true);
+    for (const later of ['lava-lamp', 7, null, { style: 'neon' }]) {
+      writeFileSync(join(dir, APPEARANCE_FILE), JSON.stringify({ ...kept(dir), switches: later }));
+      const next = createConsoleAppearanceService({ userData: dir, say: (line) => said.push(line) });
+      expect(next.now().switches).toBe('plain');
+      expect(next.view().favourites).toEqual([LIGHT]);
+    }
+    expect(said.join('\n')).not.toContain('could not be read');
   });
 
   it('a pre-Session60 file retains Moving On and no favourites while its retired colour follows the system', () => {

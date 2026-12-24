@@ -116,6 +116,12 @@ export function closeDialog(): void {
   useAccessList.setState({ dialog: null, dialogProblem: null });
 }
 
+/** The dialogs' own code could not be loaded: said where an edit's outcome is, with nothing left open. */
+export function couldNotOpen(): void {
+  closeDialog();
+  useAccessList.setState({ said: { ok: false, text: 'This could not be opened. Try again.' } });
+}
+
 /** An edit's outcome: the list as it is now, and what happened, said under the toolbar. */
 function heard(result: AccessListResult, closing: boolean): void {
   useAccessList.setState((s) => ({

@@ -12,9 +12,12 @@ import { Field, NumberInput, TextInput } from '../ui/Field';
 import { AlertTriangle, FolderOpen } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { Progress } from '../ui/Progress';
+import { TimeLeft } from '../ui/TimeLeft';
+import { Waiting } from '../ui/Waiting';
 import { Checkbox, Toggle } from '../ui/Toggle';
 import { closeBackups, connectBackups, useBackups } from './backups-store';
 import { MoreAbout } from '../ui/MoreAbout';
+import { TimeInput } from '../ui/TimeInput';
 
 /*
  * File > Scheduled Backups… (Session 14): where they go, on which days and
@@ -32,13 +35,25 @@ function Status({ view, now }: { view: ScheduledBackupsView; now: number }) {
       {view.state === 'running' && (
         <div className="space-y-1" role="status">
           <p>
+            <Waiting
+              kind="long"
+              className="mr-1.5"
+              done={
+                view.progress && view.progress.total > 0
+                  ? view.progress.done / view.progress.total
+                  : undefined
+              }
+            />
             Backing up now
             {view.progress && view.progress.total > 0
               ? `: ${formatBytes(view.progress.done)} of ${formatBytes(view.progress.total)} of media`
               : '…'}
           </p>
           {view.progress && view.progress.total > 0 && (
-            <Progress value={view.progress.done / view.progress.total} label="Backing up" />
+            <>
+              <Progress value={view.progress.done / view.progress.total} label="Backing up" />
+              <TimeLeft done={view.progress.done / view.progress.total} />
+            </>
           )}
         </div>
       )}
@@ -170,12 +185,7 @@ function BackupsForm({ view }: { view: ScheduledBackupsView }) {
         </fieldset>
         <div className="flex flex-wrap gap-4">
           <Field label="At (this computer’s clock)">
-            <TextInput
-              type="time"
-              data-testid="backups-time"
-              value={f.time}
-              onChange={(e) => set({ time: e.target.value })}
-            />
+            <TimeInput data-testid="backups-time" value={f.time} onChange={(time) => set({ time })} />
           </Field>
           <Field label="Keep the last">
             <NumberInput

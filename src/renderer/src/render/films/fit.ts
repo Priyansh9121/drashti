@@ -1,4 +1,5 @@
 import { fontFamilyFor } from '../fonts';
+import { joinConjuncts, letters } from '../../../../shared/text';
 import { detectLang } from '../../../../shared/text-runs';
 import type { LowerThirdFont } from '../../../../shared/lower-third-fonts';
 import type { Film, FilmRow, FilmWords } from './film';
@@ -20,18 +21,22 @@ function measured(text: string, family: string, weight: number, spacing: number)
 
 /** Words on two rows, as even as their spaces allow; a word too long for that is parted between two letters. */
 function halved(text: string, wide: (part: string) => number): [string, string] {
-  const spaces = [...text.matchAll(/\s+/gu)].map((m) => [
-    text.slice(0, m.index),
-    text.slice(m.index + m[0].length),
-  ]);
-  const letters = [...new Intl.Segmenter('gu', { granularity: 'grapheme' }).segment(text)].map(
-    (s) => s.index,
-  );
-  const middle = letters[Math.ceil(letters.length / 2)] ?? text.length;
+  const words = text.split(/\s+/u);
+  const all = joinConjuncts(letters()?.segment(text) ?? []);
+  /** The words, or the letters, up to this one and from it on. */
+  const parted = (of: readonly string[], at: number, between: string) =>
+    [of.filter((_, i) => i < at), of.slice(at)].map((row) => row.join(between));
   const longest = ([a = '', b = '']: readonly string[]) => Math.max(wide(a), wide(b));
-  const best = spaces.sort((a, b) => longest(a) - longest(b))[0];
-  const parted = [text.slice(0, middle), text.slice(middle)];
-  const [a = '', b = ''] = best && longest(best) < longest(parted) * 1.5 ? best : parted;
+  const best = words
+    .slice(1)
+    .map((_, i) => parted(words, i + 1, ' '))
+    .sort((a, b) => longest(a) - longest(b))[0];
+  const middle = parted(
+    all.map((s) => s.segment),
+    Math.ceil(all.length / 2),
+    '',
+  );
+  const [a = '', b = ''] = best && longest(best) < longest(middle) * 1.5 ? best : middle;
   return [a, b];
 }
 

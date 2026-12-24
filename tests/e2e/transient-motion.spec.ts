@@ -223,8 +223,8 @@ test('Calm tooltips, menus, notices and sheets arrive and leave within budget wi
     const before = await show.boundingBox();
     expect(before).not.toBeNull();
 
-    const screens = win.getByRole('button', { name: 'Screens', exact: true });
-    await screens.hover();
+    // A key that has a tooltip of the window's own: those of the top bar have one card between them (alpha.31).
+    await win.getByTestId('help-toggle').hover();
     const tip = win.locator('[role="tooltip"]');
     await expect(tip).toBeVisible();
     await paints(tip, 120);
@@ -243,7 +243,7 @@ test('Calm tooltips, menus, notices and sheets arrive and leave within budget wi
     await win.keyboard.press('Escape');
     await expect(row).toBeFocused();
 
-    await screens.click();
+    await win.getByRole('button', { name: 'Screens', exact: true }).click();
     const sheet = win.locator('[data-motion="sheet"]');
     await expect(sheet).toBeVisible();
     // The Screens sheet holds the screens' live pictures ([data-a11y-picture], ScreenCards.tsx): it arrives still.
@@ -612,9 +612,9 @@ for (const simple of [false, true]) {
       await expect(win.getByTestId('chat-text-box')).toBeVisible();
       await expect(win.getByTestId('section-chat')).toContainText('Placeholder initial chat view');
       await toggle.evaluate((node: HTMLElement) => node.click());
-      // A tooltip of the window's own: the screens' count's in the top bar (the version's in the status bar until
-      // alpha.28.1, when the bar went).
-      await win.getByTestId('screens-summary').hover();
+      // A tooltip of the window's own: Help's in the show bar (the screens' count's in the top bar until alpha.31, which
+      // has one card there).
+      await win.getByTestId('help-toggle').hover();
       const tip = win.locator('[role="tooltip"]');
       await expect(tip).toBeVisible();
       await send('Placeholder chat during opening');
@@ -647,7 +647,7 @@ for (const simple of [false, true]) {
       await watchFaces(win);
       // The owner makes a second tooltip within300ms immediate; test a genuinely cold new entrance here.
       await letTimePass(win, 301, 'past the approved second-tooltip warm interval');
-      await win.getByTestId('screens-summary').hover();
+      await win.getByTestId('help-toggle').hover();
       await expect(tip).toBeVisible();
       await expect(tip).toHaveAttribute('data-motion', 'pop');
       await paints(tip, 120);

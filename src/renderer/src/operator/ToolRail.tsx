@@ -11,18 +11,21 @@ import {
 import { useTopBarFolds } from './top-bar-fold';
 import { ChevronDown } from '../ui/icons';
 import './tool-rail-placement.css';
-import type { KeyboardEvent, ReactNode } from 'react';
+import './tool-pill.css';
+import type { ComponentPropsWithRef, KeyboardEvent, ReactNode } from 'react';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 import { Button } from '../ui/Button';
 import { ToolIdentityIcon } from '../ui/Identity';
 import { GOLD_BAR } from '../ui/signature';
 import { toolIdentityStyle } from '../ui/identity-colours';
+import { isQuietFocus } from '../ui/quiet-focus';
 import { Tooltip } from '../ui/Tooltip';
 import type { RovingToolKey, ToolId } from './tool-dock-state';
 import { nextRovingTool } from './tool-dock-state';
 import type { ToolDockStatus } from './tool-dock-status';
-import { TOOL_BY_ID } from './live-tools';
+import { TOOL_BY_ID, TOOL_GROUPS } from './live-tools';
 import { ToolStatusMark, useToolStatuses } from './ToolDockStatus';
+import { ToolWords } from './ToolWords';
 import { TOOL_BAR_ROWS, TOOL_GRID, TOOL_PANEL_ROW, toolGridVars } from './tool-accordion';
 
 /*
@@ -187,13 +190,11 @@ function LegacyToolRail({
                 <span data-console-label30="" data-console-motion-paint30="" className="min-w-0 truncate">
                   {tool.name}
                 </span>
+                <ToolStatusMark id={id} status={status} />
                 {status && (
-                  <>
-                    <ToolStatusMark status={status} />
-                    <span id={statusId} hidden {...privatePart}>
-                      {status.label}
-                    </span>
-                  </>
+                  <span id={statusId} hidden {...privatePart}>
+                    {status.label}
+                  </span>
                 )}
                 {/* The open tool tied to its panel (alpha.28, ui29 P4b): the panel lies right under its row (the owner,
                   11 Dec 2026), outside the toolbar (ARIA allows only its items in it), so the open button draws the tie,
@@ -258,6 +259,7 @@ function PlacedToolRail({
   const { visible, overflow } = toolRailPartition(eligible, placement, compact, folds ?? undefined);
   const running = useToolStatuses(eligible, statuses);
   const byTool = new Map(running.map((status) => [status.toolId, status]));
+  const bar = useRef<HTMLDivElement>(null);
   const buttons = useRef(new Map<ToolId, HTMLButtonElement>());
   const more = useRef<HTMLButtonElement>(null);
   // The tool (or More) a pointer pressed, while it keeps that focus: ← and → there are the show's (toolbarTakes, K31).
@@ -274,6 +276,8 @@ function PlacedToolRail({
   };
   const menu = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  // In the rail, the tool pointed at, or that the keyboard is on: what goes on there stands in its name's place.
+  const [told, setTold] = useState<ToolId | null>(null);
   // Where the open menu is drawn: in More's own landmark (the top bar's header), so its folded tools are where the
   // keyboard and a screen reader reach them from, never loose at the page's end (SC-RUN3 A11Y-LANDMARK). Fixed, it still
   // stands over the grid under the header, as the header's own More panel does (the top slot stacks above the grid:
@@ -428,6 +432,105 @@ function PlacedToolRail({
     const active = selected === id;
     const privatePart = status?.private ? { [REPORT_PRIVATE_ATTR]: '' } : {};
     const statusId = `${bodyId(id)}-status`;
+    const own: ComponentPropsWithRef<'button'> = {
+      'aria-label': tool.name,
+      role: folded ? 'menuitem' : undefined,
+      style: toolIdentityStyle(id),
+      'aria-expanded': active,
+      'aria-controls': active ? bodyId(id) : undefined,
+      'aria-describedby': status ? statusId : undefined,
+      tabIndex: folded ? (expanded && roving === id ? 0 : -1) : !foldedFocus && roving === id ? 0 : -1,
+      ref: (node) => {
+        if (node) buttons.current.set(id, node);
+        else {
+          // Still in the page as React lets it go: the keyboard on it is about to be lost (read after the change).
+          if (buttons.current.get(id) === document.activeElement) lostFocus.current = id;
+          buttons.current.delete(id);
+        }
+        // A closed folded tool returns focus to its visible More trigger, never a hidden menu item.
+        registerTrigger(id, folded && !expanded ? more.current : node);
+      },
+      ...pointerMark,
+      onFocus: (event) => {
+        onFocusTool(id);
+        if (placement === 'rail' && bar.current) {
+          const box = bar.current.getBoundingClientRect();
+          const at = event.currentTarget.getBoundingClientRect();
+          if (at.top < box.top) bar.current.scrollTop += at.top - box.top;
+          else if (at.bottom > box.bottom) bar.current.scrollTop += at.bottom - box.bottom;
+        }
+      },
+      onClick: (event) => {
+        // A folded tool clicked shuts the menu onto More: the click's mark goes with the keyboard (K31).
+        if (folded && pressed.current === event.currentTarget) pressed.current = more.current;
+        if (folded) close(true);
+        onSelect(id);
+      },
+    };
+    const face = (
+      <>
+        <ToolIdentityIcon
+          id={id}
+          icon={tool.icon}
+          size={folded ? 26 : placement === 'grid' ? 26 : 30}
+          shape={placement === 'rail' ? 'square' : 'round'}
+        />
+        <span
+          data-console-label30=""
+          data-console-motion-paint30=""
+          className={
+            compact && placement === 'grid' && !folded ? 'placed-tool-name sr-only' : 'placed-tool-name'
+          }
+        >
+          {placement === 'rail' ? (
+            <span className="placed-tool-word">{toolChipCaption(id)}</span>
+          ) : folded ? (
+            tool.name
+          ) : (
+            toolChipCaption(id)
+          )}
+          {placement === 'rail' && told === id && (
+            <span aria-hidden="true" className="placed-tool-word placed-tool-now">
+              <ToolWords id={id} status={status} />
+            </span>
+          )}
+        </span>
+        <ToolStatusMark id={id} status={status} />
+        {status && (
+          <span id={statusId} hidden {...privatePart}>
+            {status.label}
+          </span>
+        )}
+        {active && (!folded || expanded) && placedOpenBar}
+      </>
+    );
+    if (placement === 'rail')
+      return (
+        // A place in the one pill (tool-pill.css), no key of its own: the light goes from one to the next
+        // (ui/follow-light.ts), and the name under the icon turns into what goes on there. No tip beside it: it would
+        // lie over LIVE, Up next or Next.
+        <button
+          key={id}
+          type="button"
+          {...own}
+          className="placed-tool-trigger"
+          data-testid={`tool-rail-${id}`}
+          data-tool-group={TOOL_GROUPS.some((group) => group.tools[0] === id) ? '' : undefined}
+          data-follow-row31=""
+          data-chosen={active ? '' : undefined}
+          data-told={told === id ? '' : undefined}
+          onPointerEnter={() => {
+            setTold(id);
+          }}
+          onFocus={(event) => {
+            own.onFocus?.(event);
+            if (event.currentTarget.matches(':focus-visible') && !isQuietFocus(event.currentTarget))
+              setTold(id);
+          }}
+        >
+          {face}
+        </button>
+      );
     return (
       <Tooltip
         key={id}
@@ -444,71 +547,13 @@ function PlacedToolRail({
         describes={false}
       >
         <Button
-          aria-label={tool.name}
-          role={folded ? 'menuitem' : undefined}
           size="sm"
           variant={active ? 'secondary' : 'ghost'}
+          {...own}
           className="relative placed-tool-trigger"
-          style={toolIdentityStyle(id)}
           data-testid={`tool-rail-${id}`}
-          aria-expanded={active}
-          aria-controls={active ? bodyId(id) : undefined}
-          aria-describedby={status ? statusId : undefined}
-          tabIndex={folded ? (expanded && roving === id ? 0 : -1) : !foldedFocus && roving === id ? 0 : -1}
-          ref={(node) => {
-            if (node) buttons.current.set(id, node);
-            else {
-              // Still in the page as React lets it go: the keyboard on it is about to be lost (read after the change).
-              if (buttons.current.get(id) === document.activeElement) lostFocus.current = id;
-              buttons.current.delete(id);
-            }
-            // A closed folded tool returns focus to its visible More trigger, never a hidden menu item.
-            registerTrigger(id, folded && !expanded ? more.current : node);
-          }}
-          {...pointerMark}
-          onFocus={(event) => {
-            onFocusTool(id);
-            if (placement === 'rail') {
-              const bar = event.currentTarget.closest<HTMLElement>('[role="toolbar"]');
-              if (bar) {
-                const box = bar.getBoundingClientRect();
-                const button = event.currentTarget.getBoundingClientRect();
-                if (button.top < box.top) bar.scrollTop += button.top - box.top;
-                else if (button.bottom > box.bottom) bar.scrollTop += button.bottom - box.bottom;
-              }
-            }
-          }}
-          onClick={(event) => {
-            // A folded tool clicked shuts the menu onto More: the click's mark goes with the keyboard (K31).
-            if (folded && pressed.current === event.currentTarget) pressed.current = more.current;
-            if (folded) close(true);
-            onSelect(id);
-          }}
         >
-          <ToolIdentityIcon
-            id={id}
-            icon={tool.icon}
-            size={folded ? 26 : placement === 'grid' ? 26 : 30}
-            shape={placement === 'rail' ? 'square' : 'round'}
-          />
-          <span
-            data-console-label30=""
-            data-console-motion-paint30=""
-            className={
-              compact && placement === 'grid' && !folded ? 'placed-tool-name sr-only' : 'placed-tool-name'
-            }
-          >
-            {folded ? tool.name : toolChipCaption(id)}
-          </span>
-          {status && (
-            <>
-              <ToolStatusMark status={status} />
-              <span id={statusId} hidden {...privatePart}>
-                {status.label}
-              </span>
-            </>
-          )}
-          {active && (!folded || expanded) && placedOpenBar}
+          {face}
         </Button>
       </Tooltip>
     );
@@ -537,11 +582,24 @@ function PlacedToolRail({
       data-tool-compact={compact ? 'true' : undefined}
     >
       <div
+        ref={bar}
         role="toolbar"
         aria-label="Tools"
         aria-orientation={placement === 'rail' ? 'vertical' : 'horizontal'}
         data-space-next=""
         data-testid="tool-rail-scroll"
+        {...(placement === 'rail'
+          ? {
+              'data-follow31': '',
+              'data-follow31-live': '',
+              onPointerLeave: () => {
+                setTold(null);
+              },
+              onBlur: () => {
+                setTold(null);
+              },
+            }
+          : {})}
         onKeyDown={toolbarKeys}
       >
         {visible.map((id) => trigger(id, false))}

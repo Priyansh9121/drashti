@@ -62,6 +62,7 @@ import {
   videoMiddle,
   windowShowing,
   leaveSlideEditor,
+  typeTime,
 } from './helpers';
 import {
   answerAgain,
@@ -222,6 +223,11 @@ test('every appearance in Pro Mode in a show, and the Appearance window (Session
     });
   await toTop();
   await shot(win, 'appearance-motion');
+  await dialog.getByTestId('appearance-switches-all').click();
+  await dialog.getByTestId('appearance-switches').evaluate((el) => {
+    el.scrollIntoView({ block: 'start' });
+  });
+  await shot(win, 'appearance-switches');
   await dialog.getByText('Colours', { exact: true }).evaluate((el) => {
     el.scrollIntoView({ block: 'start' });
   });
@@ -2338,7 +2344,7 @@ test('the animated timers: Style… with those for children, one on the hall’s
   const timers = await openToolPanel(win, 'timers');
   await timers.getByRole('button', { name: 'Countdown to the start…' }).click();
   const start = timers.getByRole('button', { name: 'Countdown to the start…' });
-  await timers.getByTestId('start-countdown').getByLabel('The sabha’s time').fill('18:30');
+  await typeTime(timers.getByTestId('start-countdown').getByLabel('The sabha’s time'), '18:30');
   await part(win, 'countdown-to-start', [start, timers.getByTestId('start-countdown')], [], 3);
   await start.click();
   const row = timers.getByTestId('timer-row').first();
@@ -2535,12 +2541,15 @@ test('the time bar: under LIVE in Pro Mode and in Simple Mode, Music’s own, an
     ratio: 1,
   });
   await part(win, 'time-bar', [win.getByTestId('live-preview'), room]);
-  await music.scrollIntoViewIfNeeded();
-  const cut = await cutOff(music);
-  const height = cut.height > 0 ? 1000 + Math.ceil(cut.height) + 1 : 1000;
-  console.log(`MUSIC_BAR_ROOM ${JSON.stringify({ platform: process.platform, at1000: cut, height })}`);
-  await sizeOperatorWindow(app, win, { width: 1280, height });
-  await music.scrollIntoViewIfNeeded();
+  // Measured until nothing is: a higher window also opens the player's own picture (alpha.31), and the panel with it.
+  for (let height = 1000, turn = 0; turn < 4; turn++) {
+    await music.scrollIntoViewIfNeeded();
+    const cut = await cutOff(music);
+    console.log(`MUSIC_BAR_ROOM ${JSON.stringify({ platform: process.platform, cut, height })}`);
+    if (cut.height <= 0) break;
+    height += Math.ceil(cut.height) + 1;
+    await sizeOperatorWindow(app, win, { width: 1280, height });
+  }
   await expect(music, 'the Music panel whole in its picture').toBeInViewport({ ratio: 1 });
   await part(win, 'music-bar', [music], [], 4);
   await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
@@ -3760,12 +3769,9 @@ test('the Drashti Manual’s pictures: Adjust the picture…, a video’s captio
     const schedule = win.getByTestId('youtube-schedule');
     await schedule.getByTestId('youtube-title').fill('Placeholder sabha');
     await schedule.getByTestId('youtube-description').fill('Placeholder words.');
-    const next = new Date(Date.now() + 24 * 3_600_000);
-    const two = (n: number) => String(n).padStart(2, '0');
-    await schedule
-      .getByTestId('youtube-date')
-      .fill(`${String(next.getFullYear())}-${two(next.getMonth() + 1)}-${two(next.getDate())}`);
-    await schedule.getByTestId('youtube-time').fill('18:30');
+    await schedule.getByTestId('youtube-date').click();
+    await schedule.getByRole('button', { name: 'Tomorrow', exact: true }).click();
+    await typeTime(schedule.getByTestId('youtube-time'), '18:30');
     await schedule.getByTestId('youtube-schedule-save').click();
     await expect(youtube.getByTestId('youtube-broadcast')).toHaveCount(1);
     await youtube.scrollIntoViewIfNeeded();

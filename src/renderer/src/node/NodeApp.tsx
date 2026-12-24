@@ -5,6 +5,9 @@ import { formatBytes } from '../../../shared/format';
 import { DEFAULT_NODE_PORT, type LinkState, type NodeView, shortFingerprint } from '../../../shared/nodes';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
+import { asFigure, readTyped } from '../ui/code-figures';
+import { CodeBoxes } from '../ui/CodeBoxes';
+import { ComingIn } from '../ui/ComingIn';
 import { ConfirmDialog } from '../ui/Dialog';
 import { Field, TextInput } from '../ui/Field';
 import { Monitor, ScanEye, Tv } from '../ui/icons';
@@ -121,15 +124,21 @@ function MatchMain({ view }: { view: NodeView }) {
   );
 }
 
+/** How Main's refusal of a code begins (main/nodes/link-server.ts). */
+const WRONG_CODE = 'That code is wrong';
+
 /**
  * Pairing with Main: its address and code. Why a try was refused is said here, by the button pressed, until the next
  * answer (Session 55: kept by the Main section, so its notice above never says the same again).
  */
 function PairForm({
+  onPairing,
   onPaired,
   error,
   setError,
 }: {
+  /** A try is under way, or has been refused: its yes is seen on the code's boxes before the form goes. */
+  onPairing: (now: boolean) => void;
   onPaired: (view: NodeView) => void;
   error: string | null;
   setError: (error: string | null) => void;
@@ -137,6 +146,8 @@ function PairForm({
   const [address, setAddress] = useState('');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
+  const [refused, setRefused] = useState(0);
+  const [paired, setPaired] = useState<NodeView | null>(null);
   return (
     <form
       className="space-y-3"
@@ -144,10 +155,15 @@ function PairForm({
       onSubmit={(e) => {
         e.preventDefault();
         setBusy(true);
+        onPairing(true);
         void window.drashti.node.pair(address, code).then((r) => {
           setBusy(false);
           setError(r.ok ? null : r.message);
-          if (r.ok) onPaired(r.view);
+          if (r.ok) setPaired(r.view);
+          else {
+            setRefused((n) => n + 1);
+            onPairing(false);
+          }
         });
       }}
     >
@@ -156,40 +172,51 @@ function PairForm({
         <strong className="text-fg">Pair a node</strong>. It shows its address and a code for two minutes:
         type both here.
       </p>
-      <div className="flex flex-wrap gap-3">
-        <Field
-          label="Main’s address"
-          className="min-w-56 flex-1"
-          hint="Exactly as Main shows it, for example 192.168.1.20 or 192.168.1.20:8742."
-        >
-          <TextInput
-            value={address}
-            autoComplete="off"
-            spellCheck={false}
-            onChange={(e) => {
-              setAddress(e.target.value);
-            }}
-          />
-        </Field>
-        <Field label="Code" className="w-36">
-          <TextInput
-            value={code}
-            inputMode="numeric"
-            autoComplete="off"
-            maxLength={7}
-            onChange={(e) => {
-              setCode(e.target.value);
-            }}
-          />
-        </Field>
-      </div>
+      <Field
+        label="Main’s address"
+        className="max-w-80"
+        hint="Exactly as Main shows it, for example 192.168.1.20 or 192.168.1.20:8742."
+      >
+        <TextInput
+          value={address}
+          autoComplete="off"
+          spellCheck={false}
+          className="h-10 text-base"
+          onChange={(e) => {
+            setAddress(e.target.value);
+          }}
+        />
+      </Field>
+      <Field label="Code" className="max-w-80">
+        <CodeBoxes
+          boxes={6}
+          reads={asFigure}
+          value={code}
+          onChange={(typed) => {
+            setCode(readTyped(typed, asFigure));
+          }}
+          state={paired ? 'taken' : busy ? 'waiting' : 'typing'}
+          onTaken={() => {
+            if (paired) onPaired(paired);
+          }}
+          // Main may be out of reach, or of another version: that is not the code's fault.
+          invalid={error?.startsWith(WRONG_CODE) ?? false}
+          refused={refused}
+          className="h-14 text-2xl"
+        />
+      </Field>
       {error && (
         <Notice tone="danger" data-testid="node-pair-error">
           {error}
         </Notice>
       )}
-      <Button variant="primary" type="submit" disabled={busy || address.trim() === '' || code.trim() === ''}>
-        {busy ? 'Pairing…' : 'Pair with Main'}
+      <Button
+        variant="primary"
+        type="submit"
+        size="lg"
+        disabled={busy || paired !== null || address.trim() === '' || code === ''}
+      >
+        {busy ? 'Pairing…' : paired ? 'Paired' : 'Pair with Main'}
       </Button>
     </form>
   );
@@ -200,8 +227,9 @@ function MainSection({ view, setView }: { view: NodeView; setView: (v: NodeView)
   // Why the last try to pair was refused, said by the form. A refusal for the version is the link's why as well: said
   // once, there (Session 55: the same sentence showed twice, above the form and under it).
   const [pairError, setPairError] = useState<string | null>(null);
+  const [pairing, setPairing] = useState(false);
   const paired = view.paired;
-  if (!paired)
+  if (!paired || pairing)
     return (
       <section
         className="space-y-3 rounded-xl border border-line bg-panel-2 p-4"
@@ -211,7 +239,15 @@ function MainSection({ view, setView }: { view: NodeView; setView: (v: NodeView)
           <span id="node-main-title">Main</span>
         </SectionTitle>
         {view.link.why && view.link.why !== pairError && <Notice tone="warning">{view.link.why}</Notice>}
-        <PairForm onPaired={setView} error={pairError} setError={setPairError} />
+        <PairForm
+          onPairing={setPairing}
+          onPaired={(now) => {
+            setView(now);
+            setPairing(false);
+          }}
+          error={pairError}
+          setError={setPairError}
+        />
         <div className="border-t border-line pt-3">
           <Button
             variant="ghost"
@@ -235,7 +271,11 @@ function MainSection({ view, setView }: { view: NodeView; setView: (v: NodeView)
         <SectionTitle className="flex-1">
           <span id="node-main-title">Main</span>
         </SectionTitle>
-        <Badge tone={LINK_TONE[link.state]} data-testid="node-link-state">
+        <Badge
+          tone={LINK_TONE[link.state]}
+          waits={link.state === 'connecting' ? 'joining' : undefined}
+          data-testid="node-link-state"
+        >
           {LINK_TEXT[link.state]}
         </Badge>
       </div>
@@ -411,7 +451,8 @@ function Media({ view }: { view: NodeView }) {
       </p>
       {m.wanted > 0 && <Progress value={fraction} label="Media copied" />}
       {m.copying && (
-        <p className="text-xs text-muted">
+        <p className="flex items-center gap-1.5 text-xs text-muted">
+          <ComingIn share={m.copying.bytes > 0 ? m.copying.done / m.copying.bytes : null} />
           Copying a file: {formatBytes(m.copying.done)} of {formatBytes(m.copying.bytes)}.
         </p>
       )}

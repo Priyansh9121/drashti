@@ -23,6 +23,7 @@ import {
   type OwnAppearance,
 } from '../../shared/appearance/derive';
 import { isSlow } from '../../shared/appearance/moving';
+import { AS_THE_COLOUR, isSwitchStyle, switchStyleFor } from '../../shared/appearance/switches';
 import { appearanceVars } from '../../shared/appearance/vars';
 import { IPC } from '../../shared/ipc';
 import { cleanRenameName } from '../../shared/rename-name';
@@ -209,8 +210,10 @@ export class AppearanceService {
     return this.settings.choice;
   }
 
-  /** The appearance shown now. */
-  shown(): Appearance {
+  /** The appearance shown now; or the approved one named, for the one page that keeps to its own (the access page). */
+  shown(keepsTo?: string): Appearance {
+    const kept = APPROVED_APPEARANCES_30.find((entry) => entry.id === keepsTo);
+    if (kept) return kept;
     const own = this.settings.own.find((entry) => entry.id === this.settings.choice);
     if (own) return deriveAppearance(own);
     const approved =
@@ -223,8 +226,8 @@ export class AppearanceService {
   }
 
   /** What a page draws in now. */
-  now(): AppearanceNow {
-    const shown = this.shown();
+  now(keepsTo?: string): AppearanceNow {
+    const shown = this.shown(keepsTo);
     const approved = APPROVED_COLOURS_30.find((entry) => entry.id === shown.id)?.t;
     // One's own has every paint an approved colour has, worked out from its main colour (alpha.31).
     const paints = approved ?? ownPaints31(shown);
@@ -251,12 +254,13 @@ export class AppearanceService {
       chip: this.deps.chip?.() ?? 'unknown',
       // Every appearance is drawn in the Depth look (styles/look-depth.css).
       depth: true,
+      switches: this.settings.switches ?? switchStyleFor(approved),
     };
   }
 
   /** Native visibility is per window; Chromium can keep a hidden page's visibilityState at visible. */
-  nowFor(win: AppearanceWindow | null): AppearanceNow {
-    return { ...this.now(), windowVisible: this.visible(win) };
+  nowFor(win: AppearanceWindow | null, keepsTo?: string): AppearanceNow {
+    return { ...this.now(keepsTo), windowVisible: this.visible(win) };
   }
 
   private visible(win: AppearanceWindow | null): boolean {
@@ -264,15 +268,18 @@ export class AppearanceService {
   }
 
   view(): AppearanceView {
+    const shown = this.shown().id;
     return {
       choice: this.settings.choice,
-      shown: this.shown().id,
+      shown,
       list: this.list(),
       own: this.settings.own,
       motion: this.settings.motion,
       layout: this.settings.layout,
       arrangement: this.settings.arrangement,
       moving: this.settings.moving,
+      switches: this.settings.switches,
+      coloursSwitches: switchStyleFor(APPROVED_COLOURS_30.find((entry) => entry.id === shown)?.t),
       // Only the ones there are: one's own deleted, or a built-in one taken out, is simply not starred.
       favourites: this.settings.favourites.filter((id) => this.list().some((a) => a.id === id)),
     };
@@ -287,6 +294,19 @@ export class AppearanceService {
     this.keep();
     this.tell();
     this.deps.say(`Appearance: moving ${on ? 'on' : 'off'}`);
+    return true;
+  }
+
+  /** Choose how the on/off switches are drawn (alpha.31), or as the colour has them, in every window at once. */
+  setSwitches(choice: string): boolean {
+    if (choice !== AS_THE_COLOUR && !isSwitchStyle(choice)) return false;
+    const switches = choice === AS_THE_COLOUR ? undefined : choice;
+    // As it is already: no file is written, and no window told.
+    if (switches === this.settings.switches) return true;
+    this.settings = { ...this.settings, switches };
+    this.keep();
+    this.tell();
+    this.deps.say(`Appearance: switches ${switches ?? 'as the colour'}`);
     return true;
   }
 
@@ -320,8 +340,8 @@ export class AppearanceService {
   }
 
   /** The colour a window of Drashti's own opens on: its appearance's window colour. */
-  background(): string {
-    return this.shown().colours.ink;
+  background(keepsTo?: string): string {
+    return this.shown(keepsTo).colours.ink;
   }
 
   /** Choose FOLLOW or an appearance by its id; false for one there is not. */

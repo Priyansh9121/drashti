@@ -16,9 +16,13 @@ Under the live picture are two levels, **Audio** and **Video**, and under them t
 2. Drag sounds onto a list to add them.
 3. Press **Play** to start a list; **Pause** stops it where it is. A list stopped part-way plays on from that track.
 4. Click a track to play from it.
-5. **Clear audio** along the bottom, or **F5**, stops any sound. After a wrong press, **Oops** (**F9**) brings the music back, or takes off music started by mistake.
+5. **Fade out**, **Clear audio** along the bottom, or **F5**, fades the music and stops it. After a wrong press, **Oops** (**F9**) brings the music back, or takes off music started by mistake.
 
 **Shuffle** plays the tracks in a drawn order from the next Play. **Repeat** goes round again at the end. While an audio playlist plays, **Ends at** follows its remaining tracks and their start and end points; **Goes round** appears with Repeat on. An end time waits while paused or while a length is not yet known.
+
+**The player.** What plays now stands on a cassette: the song’s name, its list and its place in it on the label, and the keys below. The tape goes from the left reel to the right as the song goes on. Its reels turn while the song plays by itself; as soon as anything else is on the screens they stand still, and only the time counts. The small round key shows a record instead, and Drashti remembers which you chose. If you open another list while one plays, the player says which list **Play** would start.
+
+**The song’s time.** The line under the name is the song’s own shape, quiet and loud, as soon as Drashti has made it; until then it is a plain line. Rest the mouse on it to read the time there, and click or drag to move the song.
 
 Press **Find in audio playlist** above its tracks to find a name or original file name. **Enter** moves to the next match, **Shift+Enter** the one before, and **Esc** closes Find. The tracks stay in place. Find never chooses a track or plays a sound.
 
@@ -70,22 +74,23 @@ This does not crop a new copy. For framing and blurred fill saved for the next s
 
 ## How loud: Audio and Video
 
-**What it is.** Two lines just above **Audio** that set how loud the hall hears Drashti: **Audio** for the audio playlists and every sound, **Video** for the sound of the videos. Each goes from 0 to 100%, heard at once and smoothly, without stopping what plays.
+**What it is.** Two levels just above **Audio** that set how loud the hall hears Drashti: **Audio** for the audio playlists and every sound, **Video** for the sound of the videos. In Pro Mode they are round knobs in a ring of small lamps, more of them lit the louder it is; in Simple Mode they are lines. Each goes from 0 to 100%, heard at once and smoothly, without stopping what plays.
 
 **When you would use it.** When the music is too loud under the speaker, or a video is too quiet.
 
 **How:**
 
-1. Drag the **Audio** or **Video** line.
-2. Or put the keyboard on it and use the arrow keys, Home and End.
-3. The stream hears the same levels as the hall.
-4. Drashti keeps the levels for its next start.
+1. Drag a knob up for louder and down for quieter, or take it at its top and go round with it. Drag a line along.
+2. With the mouse on a knob, turn the wheel. A click or a double-click alone never changes how loud it is.
+3. Or put the keyboard on it and use the arrow keys, Home and End. There you can also type a number and press **Enter**; with the mouse, click the knob first. The number under its name is underlined while Drashti waits for it.
+4. The stream hears the same levels as the hall.
+5. Drashti keeps the levels for its next start.
 
 ![How loud: the Audio and Video lines, Video muted](../screenshots/manual-levels.png)
 
 ## Muting
 
-**What it is.** The switch beside each level. With **Sound on** it plays; red **Muted** silences it at once. A status card says **Audio muted** or **Video muted** while it is.
+**What it is.** The switch beside each level. With **Sound on** it plays; red **Muted** silences it at once. A status card says **Audio muted** or **Video muted** while it is. A muted knob’s lamps go dark, and its mark stays at the level it comes back to.
 
 **When you would use it.** When a video's own sound should not reach the hall, or the music must stop for a moment without losing its place.
 

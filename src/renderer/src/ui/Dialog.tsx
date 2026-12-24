@@ -8,9 +8,11 @@ import { cx } from './cx';
 import type { Stacked } from './dialog-stack';
 import { DialogStack } from './dialog-stack';
 import { focusOrigin, giveFocusBack, rememberPlace } from './focus-keeper';
+import { HoldButton } from './HoldButton';
 import { Trash2, X } from './icons';
 import { Words31 } from './Answers31';
 import { endPour31, foldsBack31, pourIn31 } from '../motion/pour31';
+import { layerOver } from '../motion/step-back';
 import { Dim31 } from './Dim31';
 import { standBeside31 } from './beside-show31';
 import { useArrival, useLeaving } from './motion';
@@ -334,13 +336,17 @@ export function Dialog({
   useLayoutEffect(() => {
     // Once what is in it has found its own places, and still before it is drawn.
     const node = panel.current;
+    let forward = (): void => undefined;
     queueMicrotask(() => {
-      if (node?.isConnected) pourIn31(node, { side: right });
+      if (!node?.isConnected) return;
+      pourIn31(node, { side: right });
+      forward = layerOver();
     });
     // Closed while it still opens, what catches the presses on it goes with it: a drag from under that took nothing.
     // Its picture that goes back into the button is made by now (useLeaving, above).
     return () => {
       if (node) endPour31(node);
+      forward();
     };
   }, [right]);
   const scrim = useArrival('scrim');
@@ -459,6 +465,7 @@ export function ConfirmDialog({
   confirmLabel,
   confirmVariant = 'danger',
   cancelLabel = 'Cancel',
+  forGood = false,
   onConfirm,
   onCancel,
   testId,
@@ -468,6 +475,8 @@ export function ConfirmDialog({
   confirmLabel: string;
   confirmVariant?: ButtonVariant;
   cancelLabel?: string;
+  /** No Undo brings it back: its key is held, not pressed, and says so ("Hold to delete"). */
+  forGood?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
   testId?: string;
@@ -487,13 +496,20 @@ export function ConfirmDialog({
           <Button data-autofocus onClick={onCancel}>
             {cancelLabel}
           </Button>
-          <Button
-            variant={confirmVariant}
-            icon={confirmVariant === 'danger' && throwsAway.test(confirmLabel) ? Trash2 : undefined}
-            onClick={onConfirm}
-          >
-            {confirmLabel}
-          </Button>
+          {forGood ? (
+            <HoldButton
+              to={`${confirmLabel.charAt(0).toLowerCase()}${confirmLabel.slice(1)}`}
+              onHeld={onConfirm}
+            />
+          ) : (
+            <Button
+              variant={confirmVariant}
+              icon={confirmVariant === 'danger' && throwsAway.test(confirmLabel) ? Trash2 : undefined}
+              onClick={onConfirm}
+            >
+              {confirmLabel}
+            </Button>
+          )}
         </>
       }
     >

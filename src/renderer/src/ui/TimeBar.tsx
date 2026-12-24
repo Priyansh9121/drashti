@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { formatDuration } from '../../../shared/format';
 import { isKeyboardFocused } from '../operator/focus-origin';
 import { cx } from './cx';
-import { barFraction, barSpan, frameKey, keyPress, leftText, timeAt, timeWords } from './time-bar';
+import { barFraction, barSpan, frameKey, keyPress, leftText, timeAt, timeWords, WAVE_BOX } from './time-bar';
 import './time-bar-forced-colors.css';
 import { stillHeld } from './still-held';
 
@@ -60,6 +60,10 @@ export interface TimeBarProps {
   elapsed?: boolean;
   /** Its last seconds (Session 55, Part 6, E: a video about to end): its times and its fill in amber. */
   warning?: boolean;
+  /** The file's own shape (a path in WAVE_BOX) in place of the plain line, its played part filled (alpha.31). */
+  wave?: string | null;
+  /** The time under the mouse shows as it passes over the bar, before any press. */
+  peek?: boolean;
   className?: string;
   /** Tests find the bar itself (the slider) by this; its parts are named after it. */
   testId?: string;
@@ -86,6 +90,8 @@ export function TimeBar({
   size = 'sm',
   elapsed = true,
   warning = false,
+  wave = null,
+  peek = false,
   className,
   testId = 'time-bar',
 }: TimeBarProps) {
@@ -100,6 +106,8 @@ export function TimeBar({
     setHeld(ms);
   };
   const pointer = useRef<number | null>(null);
+  // The time the mouse is over, with nothing held (peek).
+  const [over, setOver] = useState<number | null>(null);
   // Where the press began (CSS px), whether the picture has followed it yet, and the last time it was given.
   const pressX = useRef<number | null>(null);
   const scrubbed = useRef(false);
@@ -146,6 +154,7 @@ export function TimeBar({
     hold(timeUnder(e.clientX));
   };
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (peek && movable && e.pointerType === 'mouse') setOver(timeUnder(e.clientX));
     if (pointer.current !== e.pointerId) return;
     // Only while the button is held: the mouse passing over the bar would go on moving what the hall sees.
     if (!stillHeld(e, handGone)) return;
@@ -195,6 +204,8 @@ export function TimeBar({
   };
 
   const head = held ?? at;
+  // What the small tip over the bar says: the time held, else the one the mouse is over.
+  const said = held ?? over;
   const words = known ? timeWords(at, span) : 'Its length is not known yet';
   // A slider while it can move; a bar that only shows otherwise (Simple Mode, or its length not known yet).
   const role = movable
@@ -232,6 +243,7 @@ export function TimeBar({
         data-testid={testId}
         data-at={Math.round(at)}
         data-held={held === null ? undefined : String(held)}
+        data-wave={wave === null ? undefined : ''}
         className={cx(
           'relative min-w-0 flex-1 rounded-sm',
           s.track,
@@ -243,6 +255,9 @@ export function TimeBar({
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerGone}
         onLostPointerCapture={onPointerGone}
+        onPointerLeave={() => {
+          setOver(null);
+        }}
         onKeyDown={onKeyDown}
       >
         {/* The whole file; outside its points dimmed; from its start point to where it is, filled. */}
@@ -277,6 +292,7 @@ export function TimeBar({
             </>
           )}
         </div>
+        {known && wave !== null && <Wave path={wave} played={barFraction(head, span.durationMs)} />}
         {known &&
           [
             span.startMs > 0 ? { which: 'start', ms: span.startMs } : null,
@@ -321,18 +337,18 @@ export function TimeBar({
             style={{ left: left(head, span.durationMs) }}
           />
         )}
-        {/* The time under the finger while dragging: above the bar, never past its ends. */}
-        {held !== null && (
+        {/* The time under the finger while dragging, or under the mouse: above the bar, never past its ends. */}
+        {said !== null && known && (
           <span
             aria-hidden="true"
-            data-testid={`${testId}-under`}
+            data-testid={`${testId}-${held === null ? 'over' : 'under'}`}
             className="pointer-events-none absolute bottom-full z-10 mb-1 rounded-md border border-line-strong bg-panel-2 px-1.5 py-0.5 whitespace-nowrap text-fg shadow-card"
             style={{
-              left: left(held, span.durationMs),
-              transform: `translateX(-${String(barFraction(held, span.durationMs) * 100)}%)`,
+              left: left(said, span.durationMs),
+              transform: `translateX(-${String(barFraction(said, span.durationMs) * 100)}%)`,
             }}
           >
-            {formatDuration(held)}
+            {formatDuration(said)}
           </span>
         )}
       </div>
@@ -345,4 +361,20 @@ export function TimeBar({
       </span>
     </div>
   );
+}
+
+/** The whole shape, quiet, and over it as much of it as has been played (music/music-player.css). */
+function Wave({ path, played }: { path: string; played: number }) {
+  return ['whole', 'played'].map((part) => (
+    <svg
+      key={part}
+      aria-hidden="true"
+      data-time-wave={part}
+      viewBox={`0 0 ${String(WAVE_BOX.wide)} ${String(WAVE_BOX.high)}`}
+      preserveAspectRatio="none"
+      style={part === 'played' ? { clipPath: `inset(0 ${String((1 - played) * 100)}% 0 0)` } : undefined}
+    >
+      <path d={path} />
+    </svg>
+  ));
 }

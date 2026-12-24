@@ -385,7 +385,7 @@ class Paper implements FilmDrawing {
 
   paint(frame: FilmFrame, view: FilmPlace): void {
     const { solid } = this;
-    const { colours, opacity, phase } = frame;
+    const { colours, opacity } = frame;
     const place = placeOf(frame, view);
     const { come, go } = progress(frame);
     const words = this.kit.words(frame, view.pixels);

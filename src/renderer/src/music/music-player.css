@@ -1,0 +1,133 @@
+/*
+ * The music's player, its room (alpha.31): what stands where, before its picture's code is there and after. How it looks is
+ * player-picture.css. Its height is the same with nothing playing, paused and playing, with either picture.
+ */
+.music-player {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: 6px;
+  padding: 7px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 11px;
+  background: var(--color-panel-2);
+}
+.music-label {
+  display: grid;
+  min-width: 0;
+  grid-template:
+    'names' 36px
+    'picture' 42px
+    'time' 26px
+    / minmax(0, 1fr);
+  row-gap: 3px;
+  padding: 6px 10px 2px;
+  border-radius: 7px;
+}
+.music-names {
+  grid-area: names;
+  min-width: 0;
+}
+/* The window's paragraphs wrap prettily; on the cassette this one keeps its line, beside the record it has three. */
+.music-player .music-from {
+  overflow: hidden;
+  max-height: 48px;
+  text-overflow: ellipsis;
+  text-wrap: nowrap;
+}
+.music-player[data-deck='record'] .music-from {
+  text-wrap: wrap;
+}
+.music-picture {
+  display: grid;
+  grid-area: picture;
+  place-items: center;
+  min-width: 0;
+  pointer-events: none;
+}
+.music-label > :last-child {
+  grid-area: time;
+  /* The bead stands clear of the times at both ends. */
+  gap: 10px;
+}
+.music-no-time::before {
+  content: '';
+  display: block;
+  height: 4px;
+  margin-top: 11px;
+  border-radius: 2px;
+  background: var(--color-panel-3);
+}
+/* The foot: the keys, and under them what comes after and the two quiet ones. */
+.music-foot {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 7px;
+}
+/* The song's own shape in place of the plain line; in a contrast theme the plain line stays. */
+[data-time-wave] {
+  display: none;
+}
+@media (forced-colors: none) {
+  [data-wave] > [data-time-bar='rail'] {
+    opacity: 0;
+  }
+  [data-time-wave] {
+    position: absolute;
+    inset: 2px 0;
+    display: block;
+    width: 100%;
+    height: calc(100% - 4px);
+    pointer-events: none;
+    & > path {
+      fill: none;
+      stroke: var(--color-field);
+      stroke-width: 2px;
+      stroke-linecap: round;
+      vector-effect: non-scaling-stroke;
+    }
+    &[data-time-wave='played'] > path {
+      stroke: var(--color-accent);
+    }
+  }
+}
+
+.music-last {
+  display: flex;
+  min-width: 0;
+  min-height: 28px;
+  align-items: center;
+  gap: 4px;
+  padding-inline-start: 4px;
+}
+
+/* The record is as high as the cassette's names and window together, its words beside it. */
+.music-player[data-deck='record'] .music-label {
+  grid-template:
+    'picture names' 81px
+    'time time' 26px
+    / 103px minmax(0, 1fr);
+  column-gap: 8px;
+}
+
+/* A tool drawer too short for the picture: a small one before the name, then the time and the keys. */
+@container (height < 280px) {
+  .music-player {
+    gap: 4px;
+    padding: 6px;
+  }
+  .music-player .music-label,
+  .music-player[data-deck] .music-label {
+    grid-template:
+      'picture names' 22px
+      'time time' 26px
+      / auto minmax(0, 1fr);
+    gap: 0 8px;
+    padding: 3px 6px 0;
+  }
+  .music-player[data-deck] .music-from {
+    display: none;
+  }
+}

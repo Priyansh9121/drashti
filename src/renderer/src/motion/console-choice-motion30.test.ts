@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import {
+  around31,
   choicePlan30,
   cutTo31,
   foldFrames31,
@@ -12,6 +13,7 @@ import {
   pillFrames30,
   searchFrames30,
   toggleFrames30,
+  type Key31,
 } from './console-choice-motion30';
 import { inset31 } from './cut31';
 it.each(['toggle', 'pill', 'menu', 'search'] as const)(
@@ -101,9 +103,12 @@ it('the glass edge is there while a menu opens: its face carries the lights that
   expect(outsetOf31([light, line, shadow].join(', '))).toBe(shadow);
   expect(outsetOf31('none')).toBe('none');
 });
-it('the light along a menu’s edge comes with its shadow, when the face is there: before, it was a second edge across it', () => {
-  const light = 'rgba(255, 255, 255, 0.58) 0px 1px 0px 0px inset';
-  const shadow = 'rgba(0, 0, 0, 0.6) 0px 24px 48px -12px';
+const LIGHT = 'rgba(255, 255, 255, 0.58) 0px 1px 0px 0px inset';
+const SHADOW = 'rgba(0, 0, 0, 0.6) 0px 24px 48px -12px';
+const MENU = { left: 100, top: 84, width: 200, height: 216 };
+const BUTTON = { left: 100, top: 50, width: 80, height: 30 };
+/** What a menu of no rows is drawn with as it grows out of `BUTTON`: each part's style, and what plays on it. */
+function grown(key?: Key31) {
   const made: Paint[] = [];
   class Paint {
     style: Record<string, string> = {};
@@ -114,7 +119,7 @@ it('the light along a menu’s edge comes with its shadow, when the face is ther
     prepend = () => undefined;
     replaceChildren = () => undefined;
     querySelectorAll = () => [];
-    getBoundingClientRect = () => ({ left: 100, top: 84, width: 200, height: 216 });
+    getBoundingClientRect = () => MENU;
     constructor() {
       made.push(this);
     }
@@ -126,15 +131,33 @@ it('the light along a menu’s edge comes with its shadow, when the face is ther
     borderTopLeftRadius: '10px',
     borderTopWidth: '1px',
     overflowY: 'visible',
-    boxShadow: `${light}, ${shadow}`,
+    boxShadow: `${LIGHT}, ${SHADOW}`,
   }));
   const [menu, face, rows] = [new Paint(), new Paint(), new Paint()].map((part) => part as unknown);
-  const button = { left: 100, top: 50, width: 80, height: 30 };
-  growMenu31(menu as HTMLElement, face as HTMLElement, rows as HTMLElement, button);
+  growMenu31(menu as HTMLElement, face as HTMLElement, rows as HTMLElement, BUTTON, key ? { key } : {});
   vi.unstubAllGlobals();
+  return { made, face: face as Paint };
+}
+it('the light along a menu’s edge comes with its shadow, when the face is there: before, it was a second edge across it', () => {
+  const { made } = grown();
   const seen = (boxShadow: string) => made.find((part) => part.style['boxShadow'] === boxShadow)?.played;
-  expect(seen(light)).toEqual([[{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }]]);
-  expect(seen(shadow)).toEqual(seen(light));
+  expect(seen(LIGHT)).toEqual([[{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }]]);
+  expect(seen(SHADOW)).toEqual(seen(LIGHT));
+});
+it('a menu begins as its button: its place, its corners and its colour, which is gone in a third of the way; from a pointer it has none', () => {
+  const whole = around31(BUTTON, MENU);
+  const { made, face } = grown({ ground: 'rgb(10, 20, 30)', round: 15 });
+  expect(face.played[0]).toEqual([
+    { clipPath: cutTo31(whole, BUTTON, 15) },
+    { clipPath: cutTo31(whole, MENU, 10) },
+  ]);
+  const worn = made.filter((part) => part.style['background'] === 'rgb(10, 20, 30)');
+  expect(worn.map((part) => part.played)).toEqual([
+    [[{ opacity: 1 }, { opacity: 0, offset: 0.35 }, { opacity: 0 }]],
+  ]);
+  expect(grown().face.played[0]?.[0]).toEqual({ clipPath: cutTo31(whole, BUTTON, 10) });
+  // A quiet button has no colour to bring along: the menu's own ground is there from the start.
+  expect(grown({ ground: null, round: 15 }).made.some((part) => part.style['background'])).toBe(false);
 });
 it('its first eight rows follow one after another, and no row waits longer', () => {
   expect([0, 1, 7, 8, 30].map(rowDelay31)).toEqual([54, 72, 180, 180, 180]);
