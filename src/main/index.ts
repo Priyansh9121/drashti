@@ -3,6 +3,7 @@ import './launch-guard';
 import { LiveHealth } from './system/live-health';
 import { parseLiveHealthReport } from '../shared/live-health-report';
 import { pageOf } from '../shared/bridge-page';
+import { keyboardStays } from './windows/keyboard-stays';
 import { OperatorToolWindows } from './windows/operator-tool-windows';
 import { OwnWindowWords } from './windows/own-window-words';
 import { handleToolWindowsClose } from './windows/tool-windows-close';
@@ -1441,6 +1442,8 @@ const watchdog = new RendererWatchdog(
   },
   undefined,
   crashFilesKept,
+  undefined,
+  keyboardStays,
 );
 // Screens never sleep or dim while an output is showing, or the stream is on air or recording (Session 31).
 const sleepGuard = new SleepGuard(powerSaveBlocker, (held) => {
