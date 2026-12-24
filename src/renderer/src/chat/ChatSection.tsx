@@ -475,6 +475,7 @@ export function ChatContentsView({
             <ConfirmDialog
               title={DELETE_WORDS.question}
               confirmLabel={DELETE_WORDS.button}
+              forGood
               onCancel={() => setDeleting(null)}
               onConfirm={() => {
                 const id = deleting.id;
@@ -491,6 +492,7 @@ export function ChatContentsView({
             <ConfirmDialog
               title={REMOVE_ALL_WORDS.question}
               confirmLabel={REMOVE_ALL_WORDS.button}
+              forGood
               onCancel={() => setRemovingAll(false)}
               onConfirm={() => {
                 setRemovingAll(false);
@@ -509,6 +511,7 @@ export function ChatContentsView({
               // Its name in the words below, marked private, never in the title (which is the dialog's name too).
               title="Remove this person from the chat?"
               confirmLabel="Remove"
+              forGood
               onCancel={() => setRemoving(null)}
               onConfirm={() => {
                 const who = removing;
@@ -622,6 +625,7 @@ export function ChatSection() {
         <ConfirmDialog
           title="Clear the chat?"
           confirmLabel="Clear chat"
+          forGood
           onCancel={() => setClearing(false)}
           onConfirm={() => {
             setClearing(false);

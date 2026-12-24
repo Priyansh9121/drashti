@@ -465,6 +465,7 @@ export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
         <ConfirmDialog
           title={`Delete “${deleting.name}”?`}
           confirmLabel="Delete"
+          forGood
           testId="appearance-delete-confirm"
           onCancel={() => {
             setDeleting(null);

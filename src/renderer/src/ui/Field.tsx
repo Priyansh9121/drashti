@@ -1,4 +1,4 @@
-import { createContext, useContext, useId, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useState } from 'react';
 import type {
   CSSProperties,
   InputHTMLAttributes,
@@ -13,6 +13,9 @@ import { consoleChoicePaintOwned30 } from './ConsoleChoicePill';
 import { cx } from './cx';
 import { ChevronDown } from './icons';
 import './level.css';
+import type { Stops } from './slider-stops';
+import { pulled, usualStops } from './slider-stops';
+import './slider.css';
 
 /*
  * Form fields. A Field gives a control its visible label, a hint and an
@@ -22,11 +25,13 @@ import './level.css';
 
 interface FieldInfo {
   id: string;
+  labelId: string;
   describedBy: string | undefined;
   invalid: boolean;
 }
 
-const FieldContext = createContext<FieldInfo | null>(null);
+/** For a control made of several, which is a group named by the label (ui/TimeInput.tsx). */
+export const FieldContext = createContext<FieldInfo | null>(null);
 
 export function Field({
   label,
@@ -47,11 +52,12 @@ export function Field({
   const id = useId();
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? `${id}-error` : undefined;
+  const labelId = `${id}-label`;
   const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined;
   return (
-    <FieldContext.Provider value={{ id, describedBy, invalid: Boolean(error) }}>
+    <FieldContext.Provider value={{ id, labelId, describedBy, invalid: Boolean(error) }}>
       <div className={cx(layout === 'inline' ? 'flex items-center gap-2' : 'flex flex-col gap-1', className)}>
-        <label htmlFor={id} className={cx('d-label', layout === 'inline' && 'shrink-0')}>
+        <label id={labelId} htmlFor={id} className={cx('d-label', layout === 'inline' && 'shrink-0')}>
           {label}
         </label>
         {children}
@@ -236,31 +242,67 @@ export function levelStyle(
   return { '--live-level': Math.min(1, Math.max(0, share)) } as CSSProperties;
 }
 
-/** A value along a range, with the value shown beside it. */
+/**
+ * A value along a range, with the value shown beside it, and over the knob while it is held. The hand is drawn softly to
+ * the places with a name (`stops`: half, or as it was); the arrow keys go to every value.
+ */
 export function Slider({
   value,
   format = String,
   readout,
+  stops,
   className,
+  onChange,
   ...props
 }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value'> & {
   value: number;
+  stops?: Stops;
   format?: (value: number) => string;
   /** In place of the value beside it: a field to type it in. */
   readout?: ReactNode;
 }) {
   const tie = useField(props);
+  const [min, max] = [Number(props.min ?? 0), Number(props.max ?? 100)];
+  const named = stops ?? usualStops(min, max);
+  const [held, setHeld] = useState(false);
+  useEffect(() => {
+    if (!held) return;
+    const letGo = () => setHeld(false);
+    const ends = ['pointerup', 'pointercancel', 'blur'] as const;
+    for (const end of ends) window.addEventListener(end, letGo);
+    return () => ends.forEach((end) => window.removeEventListener(end, letGo));
+  }, [held]);
+  const level = levelStyle(value, min, max);
   return (
     <span className={cx('inline-flex items-center gap-2', className)}>
-      <input
-        type="range"
-        value={value}
-        {...props}
-        {...tie}
-        aria-valuetext={format(value)}
-        className={cx(levelClass, 'h-1.5 min-w-24 flex-1')}
-        style={{ ...props.style, ...levelStyle(value, props.min, props.max) }}
-      />
+      <span data-slider="" className="flex flex-1 items-center">
+        <input
+          type="range"
+          value={value}
+          {...props}
+          {...tie}
+          onPointerDown={(e) => {
+            if (e.button === 0) setHeld(true);
+          }}
+          onChange={(e) => {
+            if (held) e.target.value = String(pulled(Number(e.target.value), named, min, max));
+            onChange?.(e);
+          }}
+          aria-valuetext={format(value)}
+          className={cx(levelClass, 'h-1.5 min-w-24 flex-1')}
+          style={{ ...props.style, ...level }}
+        />
+        {held && (
+          <span aria-hidden="true" data-slider-says="" style={level}>
+            {Object.keys(named).map((stop) => (
+              <i key={stop} style={{ left: `${String(((Number(stop) - min) / (max - min)) * 100)}%` }} />
+            ))}
+            <span>
+              <b data-value={format(value)} data-stop={named[value]} />
+            </span>
+          </span>
+        )}
+      </span>
       {readout ?? (
         <output className="min-w-10 text-right text-xs whitespace-nowrap text-muted tabular-nums">
           {format(value)}

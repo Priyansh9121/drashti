@@ -23,6 +23,7 @@ import {
   operatorPage,
   operatorReady,
   relaunchApp,
+  typeTime,
 } from './helpers';
 import { makeTestImage } from './test-media';
 
@@ -91,7 +92,7 @@ test('made at their time, media copied once, the newest kept, a missing drive sk
   await dialog.getByTestId('backups-choose').click();
   await expect(dialog.getByTestId('backups-folder')).toHaveValue(drive);
   await dialog.getByTestId('backups-enabled').click();
-  await dialog.getByTestId('backups-time').fill('03:00');
+  await typeTime(dialog.getByTestId('backups-time'), '03:00');
   await dialog.getByTestId('backups-keep').fill('2');
   await dialog.getByTestId('backups-save').click();
   await expect(dialog).toContainText('Saved.');

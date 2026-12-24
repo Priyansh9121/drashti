@@ -43,6 +43,7 @@ import { cx } from '../ui/cx';
 import { ColorInput, Field, NumberInput, Select, Slider, TextInput } from '../ui/Field';
 import { AlignCenter, AlignLeft, AlignRight, CopyPlus, Trash2 } from '../ui/icons';
 import type { Icon } from '../ui/icons';
+import { TimeInput } from '../ui/TimeInput';
 import { Checkbox, Toggle } from '../ui/Toggle';
 import { LOWER_THIRD_FONTS } from '../../../shared/lower-third-fonts';
 import { commit, noteOutside, startEditing, useEditor } from './editor-store';
@@ -806,7 +807,7 @@ function TimerTime({ timer }: { timer: TimerState }) {
     if (ms !== timer.durationMs) save({ durationMs: ms });
   };
   const saveAt = (value: string) => {
-    if (/^([01]?\d|2[0-3]):[0-5]\d$/u.test(value) && value !== timer.targetTime) save({ targetTime: value });
+    if (value !== timer.targetTime) save({ targetTime: value });
   };
   return (
     <div className="space-y-2">
@@ -850,20 +851,7 @@ function TimerTime({ timer }: { timer: TimerState }) {
       )}
       {timer.kind === 'countdown_to_time' && (
         <Field label="Counts down to" layout="inline">
-          <TextInput
-            type="time"
-            data-testid="field-timer-time"
-            value={at}
-            onChange={(e) => {
-              setAt(e.target.value);
-            }}
-            onBlur={() => {
-              saveAt(at);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') saveAt(at);
-            }}
-          />
+          <TimeInput data-testid="field-timer-time" value={at} onChange={setAt} onDone={() => saveAt(at)} />
         </Field>
       )}
       <p className="text-xs text-faint">The timer itself changes, everywhere it shows.</p>

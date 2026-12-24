@@ -156,6 +156,7 @@ export function subscribe(listener: () => void): () => void {
       'handoff',
       'sheen',
       'shine',
+      'hold',
     ] as const)
       root.style.setProperty('--a30-' + name, String(CONSOLE_MOTION30[name]) + 'ms');
     for (const [name, value] of Object.entries({

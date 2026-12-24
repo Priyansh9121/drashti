@@ -17,6 +17,7 @@ import {
   outputReady,
   setUpScreen,
   type PageGlobals,
+  typeTime,
 } from './helpers';
 import { launchMain, launchNode, pairNode } from './nodes';
 import { holdClock } from './placeholder-slides';
@@ -228,7 +229,7 @@ test('New from a Template… makes each of the six with the timer it needs, chos
 
   // Countdown to a time: the time of day typed, and the words above it.
   await open('Countdown to a time');
-  await dialog.getByTestId('stage-template-time').fill('08:15');
+  await typeTime(dialog.getByTestId('stage-template-time'), '08:15');
   await expect(dialog.getByTestId('stage-template-words')).toHaveValue('Starting in');
   await dialog.getByTestId('stage-template-words').fill('Placeholder words above');
   await make('Countdown to a time');

@@ -5,6 +5,7 @@ import { formatBytes } from '../../../shared/format';
 import { insetCard } from '../ui/cards';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
+import { ComingIn } from '../ui/ComingIn';
 import { Dialog } from '../ui/Dialog';
 import { Download, FolderOpen, RefreshCw } from '../ui/icons';
 import { Notice } from '../ui/Notice';
@@ -160,7 +161,10 @@ export function UpdatesDialog() {
                       : undefined
                   }
                 />
-                <p className="text-muted">
+                <p className="flex items-center gap-2 text-muted">
+                  <ComingIn
+                    share={view.progress.total > 0 ? view.progress.done / view.progress.total : null}
+                  />
                   {view.phase === 'waiting'
                     ? `Waiting: ${view.waitingFor ?? ''}. It goes on by itself afterwards.`
                     : `Downloading in the background: ${formatBytes(view.progress.done)} of ${formatBytes(view.progress.total)}.`}
@@ -172,7 +176,12 @@ export function UpdatesDialog() {
             )}
             {view.phase === 'ready' && (
               <div className="space-y-2" data-testid="updates-ready">
-                <p>Downloaded and checked.</p>
+                <p className="flex items-center gap-2">
+                  <span className="text-accent">
+                    <ComingIn done />
+                  </span>
+                  Downloaded and checked.
+                </p>
                 {view.install === 'at-quit' ? (
                   <Toggle
                     checked={view.installOnQuit}
