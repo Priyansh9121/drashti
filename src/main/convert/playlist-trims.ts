@@ -15,6 +15,7 @@ import {
   type TrimMediaKind,
 } from '../../shared/trim';
 import type { AudioTrimRowState, TrimMarkerEdits, TrimmedVideos } from '../db/trimmed';
+import { log } from '../log';
 import { isInside } from '../media/contained';
 import type { FitResult } from './convert-service';
 import { TARGET_FORMAT } from './plan';
@@ -570,7 +571,7 @@ export class PlaylistTrims {
             this.note(pending, note);
           },
           progress: (fraction) => {
-            if (fraction !== null) this.progress(pending, fraction);
+            this.progress(pending, fraction);
           },
         },
         (temporary, destination) => this.rememberCopy(mediaDir, pending, temporary, destination),
@@ -592,7 +593,8 @@ export class PlaylistTrims {
       }
       void this.finish(row, pending, queued.done, mediaDir, cutStart, endMs, points);
       return undo ? { ok: true, undoId: undo.id } : { ok: true };
-    } catch {
+    } catch (error) {
+      log.warn('A trim could not be made', error);
       return {
         ok: false,
         message:

@@ -409,7 +409,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))('converting media, with FFmpeg', () => {
     const done = service.fitHeight(source, out, {
       maxHeight: 1080,
       waiting: (note) => notes.push(note),
-      progress: (fraction) => (most = Math.max(most, fraction ?? 0)),
+      progress: (fraction) => (most = Math.max(most, fraction)),
     });
     // On air: once FFmpeg has read what the file holds, it waits and says why, and makes nothing however often it looks
     // again (x58: a fixed 2.5 s raced FFmpeg's read on a busy computer).

@@ -7,6 +7,7 @@ import { trimStatusWords } from '../../shared/trim';
 import type { Db } from '../db/database';
 import { openDatabase } from '../db/database';
 import { sha256File } from '../import/media-store';
+import { log } from '../log';
 import { MediaRepo } from '../db/media';
 import { PlaylistRepo } from '../db/playlists';
 import { TrimmedVideos } from '../db/trimmed';
@@ -322,6 +323,20 @@ describe('trimming a playlist video', () => {
     expect(x.queue).not.toHaveBeenCalled();
     expect(x.service.list()).toEqual([]);
     expect(x.kept.load()).toEqual([]);
+  });
+
+  it('ends one that breaks on its way in plain words and in the log, and lets the next one go (alpha.31)', async () => {
+    const x = await setup();
+    const warn = vi.spyOn(log, 'warn').mockReturnValue(undefined);
+    const broke = new Error('Placeholder: it broke');
+    x.queue.mockImplementationOnce(() => {
+      throw broke;
+    });
+    expect(await x.service.apply(x.itemId, request)).toMatchObject({ ok: false });
+    expect(warn).toHaveBeenCalledWith('A trim could not be made', broke);
+    warn.mockRestore();
+    expect(x.service.list()).toEqual([]);
+    expect(await x.service.apply(x.itemId, request)).toEqual({ ok: true });
   });
 
   it('uses the requested start when the preceding frame could not be read', async () => {

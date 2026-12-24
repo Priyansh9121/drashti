@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { ClipExports } from './clip-export-service';
 import type { ClipExportRequest } from '../../shared/video-copies';
+import { log } from '../log';
 import { sha256File } from '../import/media-store';
 import { copyFf, copyFixture, copyFfmpeg } from './video-copy-fixtures';
 import { readTrimInfo } from './trim-copy';
@@ -685,6 +686,40 @@ it('joins two parts of one video into one new clip, each part’s first frame it
   expect((await sha256File(fixture.source)).sha256).toBe(fixture.sha);
   expect(fixture.maxActive()).toBe(1);
 }, 20_000);
+it('ends one that breaks on its way in plain words and in the log, and lets the next one go (alpha.31)', async () => {
+  let broken = false;
+  fixture = await copyFixture({
+    freeBytes: () => {
+      if (!broken) return 100 * 1024 ** 3;
+      broken = false;
+      throw new Error('Placeholder: the disk did not say');
+    },
+  });
+  cleanup.push(() => fixture.cleanup());
+  service(join(fixture.dir, 'clip.mp4'));
+  const warn = vi.spyOn(log, 'warn').mockReturnValue(undefined);
+  cleanup.push(() => warn.mockRestore());
+  // Before it is asked of the worker.
+  const broke = new Error('Placeholder: it broke');
+  vi.spyOn(fixture.conversions, 'saveCopy').mockImplementationOnce(() => {
+    throw broke;
+  });
+  await clips.start(request);
+  expect(await ended('failed')).toMatchObject({
+    message: 'The clip could not be made. Open Export and try again.',
+    note: null,
+  });
+  expect(warn).toHaveBeenCalledWith('Export clip: one could not be made', broke);
+  // In the worker itself.
+  broken = true;
+  await clips.start(request);
+  expect(await ended('failed')).toMatchObject({
+    message: 'Drashti could not prepare this file. Check it and the choices, then try again.',
+  });
+  expect(fixture.logged).toContain('A file could not be prepared: Error: Placeholder: the disk did not say');
+  await clips.start(request);
+  expect((await done()).state).toBe('done');
+}, 30_000);
 it.each([
   ['one part', [{ startMs: 3400, endMs: 29_640 }]],
   [
