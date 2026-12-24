@@ -310,6 +310,8 @@ export function Dialog({
 }) {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const refusal = useRef<MutationObserver>(null);
   useFocusTrap(panel, onClose, onTop);
   usePlace31(panel);
   const right = placement === 'right';
@@ -407,6 +409,7 @@ export function Dialog({
             )}
           </header>
           <div
+            ref={body}
             className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4', bodyClassName)}
             data-dialog-body=""
             {...(bodyFocusable
@@ -422,7 +425,13 @@ export function Dialog({
           </div>
           {footer && (
             // One size of key in every foot; what takes something away stands apart from the one beside it.
-            <footer className="flex shrink-0 flex-wrap items-center justify-end gap-[10px] border-t border-line px-5 py-3 [&_[data-variant=danger]]:ml-2 [&_[data-variant]]:h-9 [&_[data-variant]]:px-4">
+            <footer
+              className="flex shrink-0 flex-wrap items-center justify-end gap-[10px] border-t border-line px-5 py-3 [&_[data-variant=danger]]:ml-2 [&_[data-variant]]:h-9 [&_[data-variant]]:px-4"
+              onClick={() => {
+                refusal.current?.disconnect();
+                if (body.current) refusal.current = refusalInSight31(body.current);
+              }}
+            >
               {note && (
                 <p className="mr-auto min-w-0 flex-1 basis-40 text-sm text-pretty text-muted">{note}</p>
               )}
