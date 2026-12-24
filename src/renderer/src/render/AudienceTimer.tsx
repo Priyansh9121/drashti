@@ -1,5 +1,5 @@
-import type { ComponentProps, ComponentType, CSSProperties, ReactNode, RefObject } from 'react';
-import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { ComponentProps, CSSProperties, ReactNode, RefObject } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   AUDIENCE_TIMER_FADE_MS,
   audienceTimerShows,
@@ -36,6 +36,7 @@ import { END_MS, type ShowFrame } from './timer-shows/frame';
 import { showMoment } from './timer-shows/moment';
 import type * as StageModule from './timer-shows/TimerShowStage';
 import { useNow } from './useNow';
+import { chunk31 } from '../ui/chunk31';
 import { useAsItWent } from './use-timer-ends';
 import { useTimerNow } from './use-timer-now';
 import { useWordsFont } from './words-font';
@@ -56,7 +57,6 @@ import { useWordsFont } from './words-font';
  * for a timer that goes by itself then. Its code comes with the first timer in the library that has one.
  */
 
-const loadShows = () => import('./timer-shows/TimerShowStage');
 /** Code that does not come (a phone that lost the network just then) leaves the time in plain letters, never a black screen. */
 const PlainStage: typeof StageModule.TimerShowStage = ({ frameAt, width, height }) => {
   const { text, numbers, color, warn } = frameAt(useNow(250), width, height);
@@ -94,12 +94,13 @@ const PlainMeanwhile = (props: ComponentProps<typeof PlainStage>) => {
   }, []);
   return late ? <PlainStage {...props} /> : null;
 };
-const TimerShowStage = lazy(() =>
-  loadShows().then(
-    (m) => ({ default: m.TimerShowStage }),
-    () => ({ default: PlainStage }),
+export const shows = chunk31(() =>
+  import('./timer-shows/TimerShowStage').then(
+    (m) => ({ TimerShowStage: m.TimerShowStage }),
+    () => ({ TimerShowStage: PlainStage }),
   ),
 );
+const TimerShowStage = shows.part((m) => m.TimerShowStage, PlainMeanwhile);
 
 interface AheadProps {
   show: EngineState;
@@ -107,12 +108,12 @@ interface AheadProps {
   canvas: Size;
   up: boolean;
 }
-const AheadOfTime = lazy<ComponentType<AheadProps>>(() =>
+const AheadOfTime = chunk31(() =>
   import('./timer-shows/ShowsAhead').then(
-    (m) => ({ default: m.ShowsAhead }),
-    () => ({ default: () => null }),
+    (m) => ({ ShowsAhead: m.ShowsAhead }),
+    () => ({ ShowsAhead: () => null }),
   ),
-);
+).part<AheadProps>((m) => m.ShowsAhead);
 /**
  * The animations of the library's timers, as soon as one has one: their code, and their pictures made while the page has
  * nothing to do, so that nothing waits for them as that timer goes up.
@@ -120,13 +121,9 @@ const AheadOfTime = lazy<ComponentType<AheadProps>>(() =>
 export function ShowsAhead(props: AheadProps) {
   const wanted = props.timers.some((t) => showOf(lookOf(t)) !== null);
   useEffect(() => {
-    if (wanted) loadShows().catch(() => undefined);
+    if (wanted) void shows.load();
   }, [wanted]);
-  return wanted ? (
-    <Suspense fallback={null}>
-      <AheadOfTime {...props} />
-    </Suspense>
-  ) : null;
+  return wanted ? <AheadOfTime {...props} /> : null;
 }
 
 /** The ring's circle (a viewBox of 100): its radius and its whole length. */
@@ -642,9 +639,7 @@ function ShowBlock({
         background: look.over === 'content' ? SHOW_SCRIM : undefined,
       }}
     >
-      <Suspense fallback={<PlainMeanwhile {...stage} />}>
-        <TimerShowStage {...stage} />
-      </Suspense>
+      <TimerShowStage {...stage} />
       {label !== '' && (
         <div
           ref={labelRef}

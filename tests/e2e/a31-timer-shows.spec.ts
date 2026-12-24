@@ -896,6 +896,55 @@ test('A page opened on slow Wi-Fi with an animated timer up has the time in plai
   await expect(plain).toHaveCount(0);
 });
 
+test('An animated timer goes up with its animation, never a frame without it, also the first time', async () => {
+  const made = await countCanvases();
+  await dress({ digits: 'lotus', over: 'wallpaper', label: 'Placeholder begins in' });
+  // Its code is there, and its first pictures are made from it (render/timer-shows/ShowsAhead.tsx); then no more.
+  await expect.poll(made, { timeout: 30_000 }).toBeGreaterThan(5);
+  let last = -1;
+  await expect
+    .poll(
+      async () => {
+        const [before, now] = [last, await made()];
+        last = now;
+        return before === now;
+      },
+      { intervals: [3000], timeout: 60_000 },
+    )
+    .toBe(true);
+  await hall.evaluate(() => {
+    const page = globalThis as { a31Frames?: { at: number; has: string }[] };
+    const frames: { at: number; has: string }[] = [];
+    page.a31Frames = frames;
+    const look = () => {
+      const layer = document.querySelector('[data-layer="timer"]');
+      if (layer?.querySelector('[data-testid="audience-timer-label"]'))
+        frames.push({
+          at: performance.now(),
+          has: layer.querySelector('canvas[data-timer-show]')
+            ? 'animation'
+            : layer.querySelector('div[data-timer-show]')
+              ? 'plain'
+              : 'nothing',
+        });
+      if (frames.length < 40) requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await startAndShow();
+  await expect
+    .poll(() => hall.evaluate(() => (globalThis as { a31Frames?: unknown[] }).a31Frames?.length))
+    .toBe(40);
+  const frames = await hall.evaluate(
+    () => (globalThis as { a31Frames?: { at: number; has: string }[] }).a31Frames ?? [],
+  );
+  const first = frames.findIndex((f) => f.has === 'animation');
+  console.log(
+    `A31 FIRST-TIMER ${String(first)} frames without it, ${String(Math.round((frames[first]?.at ?? Infinity) - (frames[0]?.at ?? 0)))} ms`,
+  );
+  expect(frames.map((f) => f.has).filter((has) => has !== 'animation')).toEqual([]);
+});
+
 test('On a slow page a show is drawn smaller, over the very same place, and never grows again', async () => {
   await dress({ digits: 'sand', label: 'Placeholder begins in' });
   await startAndShow();

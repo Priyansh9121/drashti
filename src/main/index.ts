@@ -43,7 +43,6 @@ import {
   crashReporter,
   dialog,
   globalShortcut,
-  nativeImage,
   nativeTheme,
   powerMonitor,
   powerSaveBlocker,
@@ -555,13 +554,8 @@ import { RunningOrderPrinter, runningOrderLines } from './running-order';
 import { printWaits } from '../shared/print-waits';
 import { WordsPrinter } from './words-print';
 import { isReportId, readReportDraft } from '../shared/report';
-import { type HeldPicture, ReportService } from './report/report-service';
-import {
-  blankPrivateParts,
-  blankPrivatePartsInBlocks,
-  PRIVATE_PARTS_SCRIPT,
-  takePrivately,
-} from './report/private-parts';
+import { ReportService } from './report/report-service';
+import { takeWindow } from './report/window-picture';
 import { ErrorReports } from './error-reports/service';
 import { ErrorReportRuntime } from './error-reports/runtime';
 import { automaticIdentity } from './error-reports/identity';
@@ -11718,79 +11712,14 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     if (isLetIn() && !reportsLetIn) reports.wake();
     reportsLetIn = isLetIn();
   });
-  /**
-   * The operator window as it is now, before Report a Problem draws: its pixels and a small copy, with what the page
-   * marks private (the chat's words and names, alpha.23) blanked in both; no picture when the page cannot say where.
-   */
-  const captureOperator = async (): Promise<HeldPicture | null> => {
-    const win = operatorWindow;
-    if (!win || win.isDestroyed()) return null;
-    try {
-      const contents = win.webContents;
-      const held = await takePrivately(
-        () => contents.executeJavaScript(PRIVATE_PARTS_SCRIPT, true) as Promise<unknown>,
-        () => contents.capturePage(),
-      );
-      if (!held) return null;
-      const image = held.taken;
-      if (image.isEmpty()) return null;
-      // A Retina window's picture is at twice its size in points: its pixels at the scale they were taken.
-      for (const scaleFactor of [...image.getScaleFactors(), 1]) {
-        const { width, height } = image.getSize(scaleFactor);
-        const pixels = image.toBitmap({ scaleFactor });
-        if (width > 0 && height > 0 && pixels.length === width * height * 4) {
-          const picture = blankPrivateParts(
-            {
-              width,
-              height,
-              pixels: new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.length),
-              order: capturedPixelOrder(),
-            },
-            held.parts,
-          );
-          // The small copy from the blanked pixels, never from the picture as taken.
-          const blanked = nativeImage.createFromBitmap(Buffer.from(picture.pixels), {
-            width,
-            height,
-            scaleFactor,
-          });
-          // Its private boxes blanked again in its own pixels, out to whole JPEG blocks, so each comes back exactly grey
-          // (private-parts.ts JPEG_BLOCK; rc1 run 48043492249, wifi-qr.spec.ts:361). Encoded from those pixels alone.
-          const resized = blanked.resize({ width: 320, quality: 'good' });
-          let small = resized;
-          for (const smallScale of [...resized.getScaleFactors(), 1]) {
-            const size = resized.getSize(smallScale);
-            const bitmap = resized.toBitmap({ scaleFactor: smallScale });
-            if (size.width > 0 && size.height > 0 && bitmap.length === size.width * size.height * 4) {
-              const again = blankPrivatePartsInBlocks(
-                {
-                  width: size.width,
-                  height: size.height,
-                  pixels: new Uint8Array(bitmap.buffer, bitmap.byteOffset, bitmap.length),
-                  order: capturedPixelOrder(),
-                },
-                held.parts,
-              );
-              small = nativeImage.createFromBitmap(Buffer.from(again.pixels), {
-                width: size.width,
-                height: size.height,
-                scaleFactor: smallScale,
-              });
-              break;
-            }
-          }
-          return { picture, thumb: `data:image/jpeg;base64,${small.toJPEG(70).toString('base64')}` };
-        }
-      }
-      return null;
-    } catch {
-      return null;
-    }
-  };
+  /** The operator window as it is now, before Report a Problem draws (report/window-picture.ts). */
+  const captureOperator = async () =>
+    operatorWindow && !operatorWindow.isDestroyed() ? takeWindow(operatorWindow.webContents) : null;
   const notLetIn = { ok: false as const, message: 'Report a Problem works once this computer is let in.' };
   handle(IPC.report.open, async (e) =>
     fromOperator(e) && isLetIn() ? reports.opened(await captureOperator()) : notLetIn,
   );
+  handle(IPC.report.picture, (e) => (fromOperator(e) ? reports.picture() : null));
   handle(IPC.report.close, (e) => {
     if (fromOperator(e)) reports.closed();
     return true;

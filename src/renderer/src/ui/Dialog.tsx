@@ -408,6 +408,7 @@ export function Dialog({
           </header>
           <div
             className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4', bodyClassName)}
+            data-dialog-body=""
             {...(bodyFocusable
               ? {
                   tabIndex: 0,

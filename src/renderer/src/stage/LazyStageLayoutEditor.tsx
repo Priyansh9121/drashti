@@ -1,11 +1,19 @@
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
+import { chunk31 } from '../ui/chunk31';
 import { Dialog } from '../ui/Dialog';
 import { Loading } from '../ui/States';
 import { closeStageLayouts, useStageLayouts } from './stage-layouts-store';
 
-const Content = lazy(() =>
-  import('./StageLayoutEditor').then((module) => ({ default: module.StageLayoutEditor })),
-);
+export const stageLayoutEditor = chunk31(() => import('./StageLayoutEditor'));
+const Meanwhile = () => {
+  const open = useStageLayouts((state) => state.open);
+  return open ? (
+    <Dialog title="Stage layouts" size="full" onClose={closeStageLayouts} closeLabel="Close stage layouts">
+      <Loading immediate label="Loading stage layouts…" />
+    </Dialog>
+  ) : null;
+};
+const Content = stageLayoutEditor.part((m) => m.StageLayoutEditor, Meanwhile);
 
 /** Preserve the editor's state after first use, without loading its canvas while the window opens. */
 export function StageLayoutEditor({ platform = '' }: { platform?: string }) {
@@ -13,22 +21,5 @@ export function StageLayoutEditor({ platform = '' }: { platform?: string }) {
   const [opened, setOpened] = useState(open);
   if (open && !opened) setOpened(true);
   if (!open && !opened) return null;
-  return (
-    <Suspense
-      fallback={
-        open ? (
-          <Dialog
-            title="Stage layouts"
-            size="full"
-            onClose={closeStageLayouts}
-            closeLabel="Close stage layouts"
-          >
-            <Loading immediate label="Loading stage layouts…" />
-          </Dialog>
-        ) : null
-      }
-    >
-      <Content platform={platform} />
-    </Suspense>
-  );
+  return <Content platform={platform} />;
 }
