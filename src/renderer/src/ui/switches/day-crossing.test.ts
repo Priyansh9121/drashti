@@ -89,7 +89,13 @@ const pass = async (ms: number): Promise<void> => {
 };
 const sheet = {
   href: 'file:///styles/app.css',
-  cssRules: [{ cssText: ":root[data-base='dark'] .x { color: red; }" }, { cssText: '.y { top: 0; }' }],
+  cssRules: [
+    { cssText: ":root[data-base='dark'] .x { color: red; }" },
+    {
+      cssText: '.y { --silk: url(./pearl.webp); mask: url("data:image/svg+xml,%3Csvg/%3E"); fill: url(#a); }',
+    },
+    { cssText: '.z { background-image: url("../silk.webp"); }' },
+  ],
 };
 const lit = () => over.filter((part) => part.isConnected);
 /** A choice as the app makes it: the window is drawn in it, and then the answer is back. */
@@ -131,7 +137,6 @@ beforeEach(() => {
     'CSSStyleSheet',
     class {
       words = '';
-      constructor(readonly init?: { baseURL: string }) {}
       replaceSync = (words: string): void => {
         this.words = words;
       };
@@ -184,11 +189,15 @@ describe('the way of the knob', () => {
 
 describe('the window as it was', () => {
   it('is drawn by the page’s own styles, made once, with its first element for the page’s', () => {
-    const made = windowStyles() as unknown as { words: string; init?: { baseURL: string } }[];
+    const made = windowStyles() as unknown as { words: string }[];
     expect(made).toHaveLength(1);
-    expect(made[0]?.words).toBe("[data-day-first][data-base='dark'] .x { color: red; }\n.y { top: 0; }");
-    // A picture a style names is where the style says, not beside the page.
-    expect(made[0]?.init?.baseURL).toBe('file:///styles/app.css');
+    const [root, y, z] = made[0]?.words.split('\n') ?? [];
+    expect(root).toBe("[data-day-first][data-base='dark'] .x { color: red; }");
+    // A picture is where its sheet says, not beside the page; what is whole already, or a part of the page, stays.
+    expect(y).toBe(
+      '.y { --silk: url(file:///styles/pearl.webp); mask: url("data:image/svg+xml,%3Csvg/%3E"); fill: url(#a); }',
+    );
+    expect(z).toBe('.z { background-image: url("file:///silk.webp"); }');
     expect(windowStyles()).toEqual(made);
     expect(windowStyles()[0]).toBe(made[0]);
   });
