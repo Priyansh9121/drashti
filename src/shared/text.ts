@@ -2,6 +2,16 @@
 export const plural = (n: number, one: string, many = `${one}s`): string =>
   `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
 
+/** "Slide 3 has", "Slides 3, 7 and 12 have", past ten of them "… and 40 more have": the slides a report speaks of. */
+export function slidesHave(numbers: readonly number[]): string {
+  const named = numbers.slice(0, 10).map(String);
+  if (numbers.length > named.length)
+    named.push(`${(numbers.length - named.length).toLocaleString('en')} more`);
+  return numbers.length === 1
+    ? `Slide ${named[0] ?? ''} has`
+    : `Slides ${new Intl.ListFormat('en-GB').format(named)} have`;
+}
+
 let segmenter: Intl.Segmenter | null | undefined;
 /**
  * Letters as people see them (a conjunct, a letter with its vowel sign or accent, an emoji): one each. Made when first
@@ -62,7 +72,8 @@ export function cutText(text: string, max: number, ending = ''): string {
   const cutter = letters();
   if (!cutter) return `${cutByMarks(text, room)}${ending}`;
   let out = '';
-  for (const { segment } of joinConjuncts(cutter.segment(text))) {
+  // Only as far as the cut and the letter after it, which says whether one ends there: a talk is long.
+  for (const { segment } of joinConjuncts(cutter.segment(text.slice(0, room + 2)))) {
     if (out.length + segment.length > room) break;
     out += segment;
   }

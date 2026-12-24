@@ -1,5 +1,5 @@
 import type { Size } from '../../../shared/scaling';
-import { inSight31 } from '../ui/in-sight31';
+import { watchNativeParts } from './native-parts-watch';
 import type { ReworkReadingRect, TransitionReworkPaint } from './transition-rework-types';
 import { invalidateReworkWordLayout } from './transition-rework-word-paint';
 import {
@@ -13,8 +13,8 @@ export interface ReworkBindingOptions extends ReworkSurfaceOptions {
   size: Size;
   words: () => readonly HTMLElement[];
   /**
-   * Called once when the binding must draw again after it gave its own surface back (its page hidden, a preview out of
-   * view). A GPU scene's release loses that canvas's context for good (transition-rework-backend forces it lost), so
+   * Called once when the binding must draw again after it gave its own surface back (its page hidden). A GPU
+   * scene's release loses that canvas's context for good (transition-rework-backend forces it lost), so
    * the caller mounts a fresh canvas and binds again, rather than the binding failing on the spent one.
    */
   onCanvasSpent?: () => void;
@@ -29,39 +29,21 @@ export function transitionEffectPageScope(doc: Document): 'output' | 'operator' 
     ? 'output'
     : 'operator';
 }
-const withoutPaint = (style: string) =>
-  style
-    .split(';')
-    .map((declaration) => declaration.trim())
-    .filter(
-      (declaration) =>
-        declaration &&
-        !/^(?:opacity|transform|transform-origin|clip-path|mask|z-index)\s*:/u.test(declaration),
-    )
-    .join(';');
 
 /** One binding per native pair. It follows visibility/layout events; only the existing show clock requests a frame. */
 export function bindTransitionRework(
   options: ReworkBindingOptions,
   factory: (options: ReworkSurfaceOptions) => ReworkSurface | null = createTransitionReworkSurface,
 ): ReworkBinding | null {
-  if (
-    options.scope === 'operator' ||
-    !options.active ||
-    (options.scope === 'preview' && options.reducedPreview)
-  )
-    return null;
+  if (options.scope === 'operator' || !options.active) return null;
   bindings.get(options.host)?.dispose();
   const doc = options.host.ownerDocument;
   let disposed = false,
     failed = false,
-    superseded = false,
     dirty = true,
     spent = false,
     asked = false;
-  let intersecting = options.scope !== 'preview' || typeof IntersectionObserver === 'undefined';
   let surface: ReworkSurface | null = null;
-  const isSuperseded = () => superseded;
   let reading: ReworkReadingRect[] = [],
     measuredWidth = 0,
     measuredHeight = 0;
@@ -83,8 +65,8 @@ export function bindTransitionRework(
     options.onFailure?.();
   };
   const visibility = () => {
-    if (disposed || failed || superseded) return;
-    if (doc.hidden || !options.visible || !intersecting) {
+    if (disposed || failed) return;
+    if (doc.hidden || !options.visible) {
       release();
       return;
     }
@@ -96,17 +78,7 @@ export function bindTransitionRework(
       }
     } else if (!surface)
       try {
-        surface = factory({
-          ...options,
-          visible: true,
-          onFailure: failure,
-          onStop(reason) {
-            if (reason === 'superseded') {
-              superseded = true;
-              options.onStop?.(reason);
-            }
-          },
-        });
+        surface = factory({ ...options, visible: true, onFailure: failure });
       } catch {
         failure();
       }
@@ -143,47 +115,13 @@ export function bindTransitionRework(
     }
     return reading;
   };
-  const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(invalidate);
-  resize?.observe(options.host);
-  const mutations =
-    typeof MutationObserver === 'undefined'
-      ? null
-      : new MutationObserver((records) => {
-          if (
-            records.some(
-              (record) =>
-                record.type !== 'attributes' ||
-                record.attributeName !== 'style' ||
-                withoutPaint(record.oldValue ?? '') !==
-                  withoutPaint((record.target as Element).getAttribute('style') ?? ''),
-            )
-          )
-            invalidate();
-        });
-  for (const root of options.words())
-    mutations?.observe(root, {
-      childList: true,
-      characterData: true,
-      subtree: true,
-      attributes: true,
-      attributeOldValue: true,
-      attributeFilter: ['style', 'class', 'data-fit'],
-    });
-  const intersection =
-    options.scope === 'preview' && typeof IntersectionObserver !== 'undefined'
-      ? new IntersectionObserver((said) => {
-          intersecting = inSight31(said);
-          visibility();
-        })
-      : null;
-  intersection?.observe(options.host);
+  const unwatch = watchNativeParts(options.host, options.words(), invalidate);
   doc.addEventListener('visibilitychange', visibility);
-  doc.fonts.addEventListener('loadingdone', invalidate);
   const binding: ReworkBinding = {
     paint(frame, progress, size) {
-      if (disposed || superseded) return 'inactive';
+      if (disposed) return 'inactive';
       if (failed) return 'fallback';
-      if (!surface || doc.hidden || !options.visible || !intersecting) return 'inactive';
+      if (!surface || doc.hidden || !options.visible) return 'inactive';
       try {
         const painted = surface.paint(frame, progress, size, measure(size));
         // A surface still loading its GPU backend (sc-pstart) draws nothing yet, as before there was one.
@@ -192,7 +130,6 @@ export function bindTransitionRework(
       } catch {
         /* Native Fade survives a paint or browser-resource failure. */
       }
-      if (isSuperseded()) return 'inactive';
       failure();
       release();
       return 'fallback';
@@ -201,11 +138,8 @@ export function bindTransitionRework(
       if (disposed) return;
       disposed = true;
       release();
-      resize?.disconnect();
-      mutations?.disconnect();
-      intersection?.disconnect();
+      unwatch();
       doc.removeEventListener('visibilitychange', visibility);
-      doc.fonts.removeEventListener('loadingdone', invalidate);
       if (bindings.get(options.host) === binding) bindings.delete(options.host);
     },
   };

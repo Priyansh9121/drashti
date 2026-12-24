@@ -7,7 +7,7 @@ import { APPROVED_ARRANGEMENT_IDS } from '../shared/appearance/arrangement-regis
 import { familyOf, FOLLOW, OWN_FAMILY } from '../shared/appearance/appearances';
 import { inWindowOrder } from '../shared/appearance/window-order';
 import { APPEARANCE_FILE } from './appearance/appearance-file';
-import { AppearanceService, createConsoleAppearanceService } from './appearance/appearance-service';
+import { type AppearanceService, createConsoleAppearanceService } from './appearance/appearance-service';
 import { appearanceChoices, installMenu, type MenuActions } from './menu';
 
 /*
@@ -135,9 +135,4 @@ describe('View › Appearance lists the colour sets in the Appearance window’s
       expect(headings).toEqual(['Ultra Pro Max', 'Extreme master', 'Master', 'Shiny', 'Simple', OWN_FAMILY]);
     },
   );
-
-  it('the built-in list (no catalogue): each family headed once, in the window’s families’ order', () => {
-    const headings = checkMenu(new AppearanceService({ userData: userData('console'), say: nothing }));
-    expect(headings.at(-1)).toBe(OWN_FAMILY);
-  });
 });

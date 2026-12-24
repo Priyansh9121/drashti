@@ -3,12 +3,6 @@ import { plural } from '../../../shared/text';
 
 /* The words-left-out sentences (alpha.24, QA24-CAPCLEAN-1): counts only, never a word. */
 
-/** The Live Captions dialog's line: how many words captions have left out since they were last turned on. */
-export function captionCleanCountText(leftOut: number): string {
-  if (leftOut === 0) return 'No words left out since captions were turned on.';
-  return `${plural(leftOut, 'word')} left out since captions were turned on.`;
-}
-
 /** The line under a language's list: how many words of the admin's own it has. */
 export function captionCleanListText(name: string, count: number): string {
   if (count === 0) return `No ${name} words of your own yet.`;

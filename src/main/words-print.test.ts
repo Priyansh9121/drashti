@@ -62,6 +62,8 @@ function gujaratiKirtan() {
                 { text: 'બીજી પંક્તિ\n', lang: 'gu' },
                 { text: 'Biji pankti', lang: 'translit' },
               ]),
+              // Words hidden on their slide (its eye in the slide editor's list) are on no screen: not on the sheet.
+              { ...box('e', [{ text: 'ઢાંકેલી પંક્તિ', lang: 'gu' }]), hidden: true },
             ],
           },
           // A hidden slide is not sung: not on the sheet.
@@ -119,6 +121,7 @@ describe('a singers’ sheet of a kirtan’s words', () => {
     expect(html.slice(html.indexOf('<h2>Chorus</h2>'))).toContain('ટેક');
     // The hidden slide is not sung, so it is not on the sheet.
     expect(html).not.toContain('છુપી પંક્તિ');
+    expect(html).not.toContain('ઢાંકેલી પંક્તિ');
   });
 
   it('keeps the kirtan’s own order of its tracks (Hindi placeholder words, the meaning above them here)', () => {

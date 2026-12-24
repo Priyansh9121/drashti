@@ -9,8 +9,8 @@ import { gradientPoints } from './rules';
  * Brand only, never a signal: so each is used only where it reads on that appearance's top bar and is kept 10 from
  * LIVE's red; elsewhere the name takes the top bar's own words' colour and the rule its controls' edge.
  *
- * The name reads at 4.5:1 at every point of the top bar's gradient and on a live look's touch (rules.ts, as the
- * top bar's own words do); the rule, a line that marks nothing, at 3:1 there so it is seen.
+ * The name reads at 4.5:1 at every point of the top bar's gradient (rules.ts, as the top bar's own words do); the rule,
+ * a line that marks nothing, at 3:1 there so it is seen.
  */
 
 /** The name, as the dictionary spells it (the owner chose દૃષ્ટિ over દ્રષ્ટિ). */
@@ -33,10 +33,9 @@ export interface WordmarkColours {
   rule: string;
 }
 
-/** Every colour a top bar's words sit on: each point of its gradient and a live look's touch. */
+/** Every colour a top bar's words sit on: each point of its gradient. */
 export function headerGrounds(a: Appearance): string[] {
-  const d = a.decoration;
-  return [...gradientPoints(d.header, d['header-2']), ...(a.moving?.touch ? [a.moving.touch] : [])];
+  return gradientPoints(a.decoration.header, a.decoration['header-2']);
 }
 
 const apart = (x: string, y: string) => Math.min(...VISIONS.map((v) => deltaE00(x, y, v)));

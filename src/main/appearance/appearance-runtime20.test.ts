@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { APPROVED_ARRANGEMENT_IDS } from '../../shared/appearance/arrangement-registration';
 import { ARRANGEMENT_IDS } from '../../shared/appearance/arrangements';
 import { APPEARANCE_FILE, readAppearance, writeAppearance } from './appearance-file';
-import { AppearanceService, type ComputerTheme } from './appearance-service';
+import { type ComputerTheme, createConsoleAppearanceService } from './appearance-service';
 
 const folder = () => mkdtempSync(join(tmpdir(), 'drashti-runtime20-'));
 const fixture = (arrangement: string) => ({
@@ -76,26 +76,25 @@ describe('approved twenty-ID existing Main selection and settings boundary', () 
   );
 
   it.each(APPROVED_ARRANGEMENT_IDS)(
-    'selects and remembers %s through the original choose string, both OS defaults and restart',
+    'a file left in %s opens in the Console, keeps every other setting, and remembers a choice over a restart',
     (id) => {
       for (const dark of [false, true]) {
         const dir = folder();
-        store(dir, fixture('console'));
-        const service = new AppearanceService({ userData: dir, say: () => undefined });
+        store(dir, fixture(id));
+        const service = createConsoleAppearanceService({ userData: dir, say: () => undefined });
         service.start(new Computer(dark));
-        expect(service.choose(`arrangement:${id}`)).toBe(true);
-        expect(service.choose('black')).toBe(true);
-        expect(service.view()).toMatchObject({ ...preserved, arrangement: id, choice: 'black' });
-        expect(service.now().arrangement).toBe(id);
-        const other = id === 'console' ? 'night' : 'console';
-        expect(service.choose(`arrangement:${other}`)).toBe(true);
-        expect(service.choose('white')).toBe(true);
-        expect(service.choose(`arrangement:${id}`)).toBe(true);
-        expect(service.choice).toBe('black');
-        const restart = new AppearanceService({ userData: dir, say: () => undefined });
+        // White, starred before, is no longer there to be shown starred; the file keeps it.
+        const kept = { ...preserved, favourites: ['own-abc123'], layout: 'saral', arrangement: 'console' };
+        expect(service.view()).toMatchObject(kept);
+        expect(service.choose(`arrangement:${id}`)).toBe(id === 'console');
+        expect(service.choose('s55')).toBe(true);
+        expect(service.view()).toMatchObject({ ...kept, choice: 's55' });
+        expect(service.now().arrangement).toBe('console');
+        expect(readAppearance(dir, () => undefined).favourites).toEqual(preserved.favourites);
+        const restart = createConsoleAppearanceService({ userData: dir, say: () => undefined });
         restart.start(new Computer(!dark));
-        expect(restart.view()).toMatchObject({ ...preserved, arrangement: id, choice: 'black' });
-        expect(restart.shown().id).toBe('black');
+        expect(restart.view()).toMatchObject({ ...kept, choice: 's55' });
+        expect(restart.shown().id).toBe('s55');
       }
     },
   );
@@ -164,7 +163,7 @@ describe('approved twenty-ID existing Main selection and settings boundary', () 
   ])('refuses malformed or forged choose input %j without writing or changing settings', (input) => {
     const dir = folder();
     store(dir, fixture('console'));
-    const service = new AppearanceService({ userData: dir, say: () => undefined });
+    const service = createConsoleAppearanceService({ userData: dir, say: () => undefined });
     service.start(new Computer(false));
     const before = readFileSync(join(dir, APPEARANCE_FILE), 'utf8');
     const view = service.view();

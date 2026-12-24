@@ -587,8 +587,12 @@ describe('the words of a timer on a page that gets its fonts over the network (w
   const MUKTA = fontFamilyFor('Mukta', null);
   const OWN = fontFamilyFor(null, null);
   /** The families its words were drawn in since the last look. */
-  let drawnWith: string[] = [];
-  const look = { font: 'Mukta', label: 'Placeholder begins in', zeroText: 'Placeholder' };
+  const drawnWith: string[] = [];
+  const look: Pick<AudienceTimerLook, 'font' | 'label' | 'zeroText'> = {
+    font: 'Mukta',
+    label: 'Placeholder begins in',
+    zeroText: 'Placeholder',
+  };
   async function words(now: typeof look, protocol = 'https:'): Promise<string[]> {
     vi.stubGlobal('location', { protocol });
     const { useWordsFont } = await import('../words-font');

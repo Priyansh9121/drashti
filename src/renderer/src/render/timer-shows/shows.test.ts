@@ -978,7 +978,7 @@ it(
   async () => {
     const { cubes } = await justOpened();
     const cut: string[] = [];
-    const make = document.createElement.bind(document) as unknown as () => FakeCanvas;
+    const make = (Reflect.get(document, 'createElement') as unknown as () => FakeCanvas).bind(document);
     vi.spyOn(document, 'createElement').mockImplementation((() => {
       const canvas = make();
       const own = canvas.context;
@@ -994,7 +994,7 @@ it(
             const [high, low] = [(line - tall) / canvas.height, line / canvas.height];
             // The line let in is 0.052 of the glass from its edges.
             if (key === 'fillText' && /\d/u.test(args[0]) && !(high > 0.055 && low < 0.945))
-              cut.push(`${String(digitsTall)}, ${args[0]}: ${high.toFixed(3)} to ${low.toFixed(3)}`);
+              cut.push(`${String(digitsTall)}, ${String(args[0])}: ${high.toFixed(3)} to ${low.toFixed(3)}`);
             (way as (...given: unknown[]) => void)(...args);
           };
         },

@@ -5,6 +5,8 @@ import { canonicalAudioFacts, TONE_MARK } from './ToolDockStatus';
 import { ToolRail } from './ToolRail';
 import { initialEngineState } from '../../../shared/engine/state';
 import { BUILT_IN } from '../../../shared/appearance/appearances';
+import { APPROVED_APPEARANCES_30 } from '../../../shared/appearance/approved-appearance30';
+import { OWN_SAMPLES } from '../../../shared/appearance/own-samples.fixture';
 import { contrastRatio } from '../../../shared/contrast';
 import { TOOL_BY_ID } from './live-tools';
 import { TOOL_IDS, type ToolId } from './tool-dock-state';
@@ -482,7 +484,7 @@ describe('canonical drawing snapshots in the running strip', () => {
   });
 });
 
-describe("each status's mark reads in every built-in appearance (alpha.28, ui29 P4c)", () => {
+describe("each status's mark reads in every appearance (alpha.28, ui29 P4c)", () => {
   it("words 4.5:1 and the tone's mark 3:1, on the live column and on the open button", () => {
     // The live column's panel (Layout.tsx: bg-panel in its zone) under a closed (ghost) button, and its panel-2 under the
     // open (secondary) one and any button's hover. The words are the quiet words' colour; the tone's icon a mark
@@ -493,8 +495,7 @@ describe("each status's mark reads in every built-in appearance (alpha.28, ui29 
       'text-warning': 'warning',
     } as const;
     expect(Object.keys(TONE_MARK).sort()).toEqual(['attention', 'paused', 'pending', 'running']);
-    expect(BUILT_IN.length).toBeGreaterThan(2);
-    for (const a of BUILT_IN) {
+    for (const a of [...BUILT_IN, ...OWN_SAMPLES, ...APPROVED_APPEARANCES_30]) {
       for (const ground of [a.zones.right.panel, a.zones.right['panel-2']]) {
         expect(contrastRatio(a.colours.muted, ground), `${a.id}: words`).toBeGreaterThanOrEqual(4.5);
         for (const [tone, mark] of Object.entries(TONE_MARK)) {

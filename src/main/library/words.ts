@@ -1,21 +1,28 @@
 import { randomUUID } from 'node:crypto';
 import type { LyricsGroup } from '../../shared/lyrics';
 import { groupKey, lyricsText, parseLyrics } from '../../shared/lyrics';
-import type { Lang, TextElement, TextRun, TextStyle } from '../../shared/model';
+import {
+  type Lang,
+  SLIDES_MOST,
+  TEXT_MOST,
+  type TextElement,
+  type TextRun,
+  type TextStyle,
+} from '../../shared/model';
 import type { RunLook, SlideLook } from '../../shared/slide-edit';
 import {
   detectLang,
   langOfLine,
   mainLang,
   mergeRuns,
-  scriptOf,
+  readingOf,
   withDetectedLangs,
 } from '../../shared/text-runs';
-import { readsLike } from '../../shared/translit';
 import type { ArrangementEntryRow, ContentRows, CueRow, ElementRow, GroupRow, SlideRow } from '../db/content';
-import type { NewPresentation } from '../db/presentations';
+import { elementFromRow, type NewPresentation } from '../db/presentations';
 import { groupColor } from '../import/formats/text';
 import { nfc, sameText } from '../../shared/nfc';
+import { slidesHave } from '../../shared/text';
 
 /*
  * A presentation's words as plain text (the lyrics format of
@@ -111,6 +118,42 @@ export function lookText(lines: readonly string[], look: NewSlideLook): TextProp
   return props;
 }
 
+/**
+ * Why changed words cannot be saved, said to the operator: more on a slide than one text box holds, which could not be
+ * read back, so the slide would show none of them. Null when they all fit.
+ */
+export function tooManyWords(before: ContentRows, after: ContentRows): { ok: false; message: string } | null {
+  const was = new Map(before.elements.map((row) => [row.id, row.props]));
+  const changed = after.elements.filter((row) => row.kind === 'text' && row.props !== was.get(row.id));
+  const full = new Set(
+    changed
+      .filter((row) => row.props.length > TEXT_MOST.letters && !elementFromRow(row))
+      .map((row) => row.slide_id),
+  );
+  if (full.size === 0) return null;
+  const numbers = inOrder(after.groups)
+    .flatMap((g) => inOrder(after.slides.filter((s) => s.group_id === g.id)))
+    .flatMap((s, i) => (full.has(s.id) ? [i + 1] : []));
+  return {
+    ok: false,
+    message: `${slidesHave(numbers)} more words than one slide can hold (${TEXT_MOST.letters.toLocaleString('en')} letters), so nothing was saved: put some of them on a slide of their own, then try again.`,
+  };
+}
+
+/**
+ * Why words are not saved that make more slides than one presentation holds, said to the operator: the last of them
+ * would be lost. Null when they all fit.
+ */
+export function tooManySlides(text: string): { ok: false; message: string } | null {
+  const more = parseLyrics(text, undefined, true).droppedSlides;
+  if (more === 0) return null;
+  const said = (slides: number) => slides.toLocaleString('en');
+  return {
+    ok: false,
+    message: `These words make ${said(SLIDES_MOST + more)} slides, ${said(more)} more than one presentation can hold (${said(SLIDES_MOST)}), so nothing was saved: make two presentations of them.`,
+  };
+}
+
 /** A new presentation from pasted words, in the theme's look. Null when there are no words. */
 export function presentationFromWords(
   libraryId: string,
@@ -119,7 +162,7 @@ export function presentationFromWords(
   look: NewSlideLook,
   size = { width: 1920, height: 1080 },
 ): NewPresentation | null {
-  const parsed = parseLyrics(text);
+  const parsed = parseLyrics(text, undefined, true);
   if (parsed.groups.length === 0) return null;
   return {
     libraryId,
@@ -189,15 +232,12 @@ function lineLooks(p: TextProps): { look: RunLook; lang: Lang | null }[] {
 function withWords(p: TextProps, lines: readonly string[]): TextProps {
   const looks = lineLooks(p);
   const latin = (l: Lang | null | undefined) => l === 'en' || l === 'translit';
-  const indic = lines.filter((l) => {
-    const s = scriptOf(l);
-    return s === 'gu' || s === 'hi';
-  });
+  const readsAt = readingOf(lines);
   const runs: TextRun[] = lines.map((line, i) => {
     // Latin letters stay what the line in their place was (plain transliteration looks like English);
     // a new Latin line that reads like a Gujarati or Hindi line of the slide is its transliteration.
     const here = looks[i]?.lang;
-    const reads = scriptOf(line) === 'latin' && !latin(here) && indic.some((l) => readsLike(line, l));
+    const reads = !latin(here) && readsAt(line, i);
     const mark = reads ? 'translit' : latin(here) ? here : looks.find((l) => latin(l.lang))?.lang;
     const lang = langOfLine(mark, line) ?? detectLang(line);
     const found = looks.find((l) => l.lang === lang) ?? looks[i] ?? looks.at(-1);

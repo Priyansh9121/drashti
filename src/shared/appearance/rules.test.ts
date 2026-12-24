@@ -1,15 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { contrastRatio } from '../contrast';
 import type { Appearance, Colours } from './appearances';
-import {
-  BLACK,
-  COLOUR_TOKENS,
-  COMFORT_DARK_STATES,
-  DARK_STATES,
-  LIGHT_STATES,
-  plainDecoration,
-  WHITE,
-} from './appearances';
+import { BLACK, COLOUR_TOKENS, DARK_STATES, LIGHT_STATES, plainDecoration, WHITE } from './appearances';
 import { appearanceProblems, CONTRAST_RULES, DISTANCE_RULES, SIGNAL_RULES } from './rules';
 import { SIGNAL_MIN } from './signals';
 import { plainZones } from './zones';
@@ -143,16 +135,6 @@ describe('the signals kept apart (alpha.28, Signature 3)', () => {
     expect(SIGNAL_MIN).toBe(10);
   });
 
-  it('a re-coloured look the owner turns down keeps its amber: the signals’ rules are not measured on it, the others are', () => {
-    const amber = white({ warning: '#b45309', 'warning-bg': '#fdf0d5', 'warning-fg': '#713f12' });
-    const kept = new Set([WHITE.id]);
-    expect(problemsAbout(amber, 'warning vs live: ')).toHaveLength(1);
-    expect(appearanceProblems(amber, kept)).toEqual([]);
-    // Only the signals' rules: a second colour taken for LIVE is still seen.
-    const red = { ...amber, decoration: { ...amber.decoration, second: '#d42a31' } };
-    expect(appearanceProblems(red, kept).some((p) => p.startsWith('second vs live: '))).toBe(true);
-  });
-
   it('next marks at 3:1 on every surface, and its words read at 4.5:1 everywhere words do and on its fill', () => {
     for (const bg of ['ink', 'panel', 'panel-2', 'panel-3'])
       expect(
@@ -192,7 +174,6 @@ describe('the signals kept apart (alpha.28, Signature 3)', () => {
       'warning-bg': '#3a2c08',
       'warning-fg': '#ffe39a',
     });
-    expect(COMFORT_DARK_STATES['live-edge']).toBe('#ff5a60');
     // Black meets every rule with them; White (its light cream since alpha.28) with the paper looks' bhagwa and kesar over them.
     expect(appearanceProblems(WHITE)).toEqual([]);
     expect(appearanceProblems(BLACK)).toEqual([]);
