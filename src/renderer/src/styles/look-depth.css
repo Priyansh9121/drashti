@@ -184,7 +184,7 @@
 
   /* The ground: the top bar (Pro Mode's and Simple Mode's), the quick bar and the status bar (the access line's place since alpha.24). */
   /* The window's own root (Pro Mode's and Simple Mode's: the top bar's parent), seen in the gaps and under the bars. */
-  :root[data-window-look='depth'] :has(> [data-header]) {
+  :root[data-window-look='depth'] :where(#root > *):has(> [data-header]) {
     background-color: var(--depth-ground);
   }
   :root[data-window-look='depth'] [data-testid='access-offline-notices'] {
@@ -357,9 +357,7 @@
    * light, and while something is up its red frame with the light red ring round it (no glow), in the same frame as the
    * screens (data-show-control).
    */
-  :root[data-window-look='depth']
-    [data-testid='live-still']
-    > :is(:has(> [data-testid='sound-levels']), :has(> * > [data-testid='sound-levels'])) {
+  :root[data-window-look='depth'] :is([data-testid='live-still'] > *):has([data-testid='sound-levels']) {
     border-top-color: transparent;
   }
   :root[data-window-look='depth'] [data-testid='live-preview'] {
@@ -384,8 +382,7 @@
    * column's room (a margin would, and a scrolling LIVE column would scroll sideways by it).
    */
   :root[data-window-look='depth']
-    [data-testid='column-right']
-    :is(:has(> [data-testid='show-back']), :has(> [data-testid='next-up'])) {
+    :is([data-testid='column-right'] *):has(> [data-testid='show-back'], > [data-testid='next-up']) {
     padding-inline: var(--room-panel, calc(var(--spacing) * 3 - var(--depth-gap)));
   }
   /*
@@ -396,7 +393,7 @@
    * was 4 px inside the picture's edges, at both ends (ui-live11's audit). The LIVE word's line is in the picture's
    * section, so it reaches out as the picture does; the others take their own padding less the inset.
    */
-  :root[data-window-look='depth'] [data-testid='column-right'] :has(> #live-preview-title) {
+  :root[data-window-look='depth'] :is([data-testid='column-right'] *):has(> #live-preview-title) {
     margin-inline: calc(-1 * var(--room-live-outset, var(--depth-gap)));
   }
   :root[data-window-look='depth']
@@ -409,10 +406,13 @@
       [data-testid='resume-offer'],
       [data-testid='marker-jumps'],
       [data-live-under],
-      :has(> [data-testid='time-bars']),
-      :has(> [data-testid='time-bar-room']),
-      :has(> [data-testid='input-on-audience']),
-      :has(> :is([data-testid='start-recording'], [data-testid='stop-recording']))
+      :where([data-testid='live-still'] *):has(
+        > [data-testid='time-bars'],
+        > [data-testid='time-bar-room'],
+        > [data-testid='input-on-audience'],
+        > [data-testid='start-recording'],
+        > [data-testid='stop-recording']
+      )
     ) {
     padding-inline: var(--room-panel, calc(var(--spacing) * 3 - var(--depth-gap)));
   }
@@ -426,8 +426,10 @@
   @media (max-height: 699px) {
     :root[data-window-look='depth']
       [data-testid='column-right']
-      [data-testid='live-still']
-      :has(> :is([data-testid='start-recording'], [data-testid='stop-recording'])) {
+      :is([data-testid='live-still'] *):has(
+        > [data-testid='start-recording'],
+        > [data-testid='stop-recording']
+      ) {
       padding-inline-end: 0;
     }
   }

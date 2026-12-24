@@ -121,7 +121,8 @@
   --row31: 2;
 }
 /* Those about the hall itself are the last of the status cards, so the first that are kept in sight. */
-[data-in-tool31] [data-testid='status-cards'] > :is([data-hall31], :has(> [data-hall31])) {
+[data-in-tool31] [data-testid='status-cards'] > [data-hall31],
+:is([data-in-tool31] [data-testid='status-cards'] > *):has(> [data-hall31]) {
   order: 1;
 }
 /* Where the notices float over the window's foot, their own cards are what is pointed at. */

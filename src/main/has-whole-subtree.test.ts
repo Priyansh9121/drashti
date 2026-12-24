@@ -274,3 +274,50 @@ describe('no rule is for any element at all that follows another', () => {
     expect(found).toEqual([]);
   });
 });
+
+/** Whether a part of a selector is a :has() that hangs on nothing (`.a :has(> .b)`, `.a :is(.c, :has(> .b))`). */
+function hangsOnNothing(selector: string): boolean {
+  let depth = 0;
+  let part = '';
+  for (const ch of `${selector} `) {
+    if (ch === '(' || ch === '[') depth += 1;
+    else if (ch === ')' || ch === ']') depth -= 1;
+    if (depth > 0 || !/[\s>+~]/u.test(ch)) part += ch;
+    else {
+      if (/^\*?(?::(?!is|where|has|root)[\w-]+(?:\([^)]*\))?)*:has\(/u.test(part)) return true;
+      // One such list and nothing else: brackets in it, two deep.
+      const list = /^:(?:is|where)\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)$/u.exec(part)?.[1];
+      if (list !== undefined && selectorsOf(list).some(hangsOnNothing)) return true;
+      part = '';
+    }
+  }
+  return false;
+}
+
+/*
+ * alpha.31's `:root[data-window-look='depth'] :has(> [data-header])` and five like it: Chromium asked every element of
+ * the window whether it has one, and kept of each that its look hangs on what is in it, so at each thing put in
+ * anywhere all that it stood in was restyled up to the page itself: a third of what opening a tool cost on an old
+ * computer.
+ */
+describe('no :has() is asked of every element there is', () => {
+  it('reads the selectors this guard is about', () => {
+    expect(hangsOnNothing('.a :has(> .b)')).toBe(true);
+    expect(hangsOnNothing('.a > *:has(> .b) .c')).toBe(true);
+    expect(hangsOnNothing('.a :not(.d):has(> .b)')).toBe(true);
+    expect(hangsOnNothing('.a > :is(.c, :has(> .b))')).toBe(true);
+    expect(hangsOnNothing('.a > :is(.c, .d:has(> .b))')).toBe(false);
+    expect(hangsOnNothing('.a:has(> .b)')).toBe(false);
+    expect(hangsOnNothing(':where(.a *):has(> .b)')).toBe(false);
+    expect(hangsOnNothing('div:has(> .b)')).toBe(false);
+    expect(hangsOnNothing(':root:has(> .b)')).toBe(false);
+    expect(hangsOnNothing('.a :is(.b, .c):is(.d, :has(.e))')).toBe(false);
+  });
+
+  it('in every stylesheet of the window', () => {
+    const found = windowStyleRules().flatMap(({ file, selectors }) =>
+      selectors.filter(hangsOnNothing).map((selector) => `${file}: ${selector}`),
+    );
+    expect(found).toEqual([]);
+  });
+});

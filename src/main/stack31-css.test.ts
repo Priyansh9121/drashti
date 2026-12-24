@@ -52,7 +52,7 @@ describe('the sheet the cards lie by', () => {
 
   it('has what is about the hall itself last of the status cards, so the first kept in sight in Pro Mode', () => {
     expect(css).toMatch(
-      /\n\[data-in-tool31\] \[data-testid='status-cards'\] > :is\(\[data-hall31\], :has\(> \[data-hall31\]\)\) \{\s*order: 1;/u,
+      /\n\[data-in-tool31\] \[data-testid='status-cards'\] > \[data-hall31\],\n:is\(\[data-in-tool31\] \[data-testid='status-cards'\] > \*\):has\(> \[data-hall31\]\) \{\s*order: 1;/u,
     );
     // A screen computer offline or out of step, and this computer's screen mirrored onto the hall's; no other card.
     const bar = read('operator/StatusBar.tsx');
