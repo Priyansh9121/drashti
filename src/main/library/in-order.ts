@@ -58,7 +58,7 @@ export function openInOrder(o: {
     o.start();
     return;
   }
-  const worker = o.worker();
+  let worker = o.worker();
   const window = o.window(restoring ? 'restore' : 'in-order');
   let opens = false;
   if (restoring)
@@ -79,6 +79,11 @@ export function openInOrder(o: {
         schema: o.schema,
         app: o.app,
       });
+      // The library that is there now can ask for it too: a backup taken though damaged, say.
+      if (inOrderAsked(o.file, o.schema)) {
+        worker = o.worker();
+        await putInOrder();
+      }
       return () => outcome;
     } catch (error) {
       // Gone without an answer: Drashti's own opening goes on from there, as after a kill.
