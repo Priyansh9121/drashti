@@ -76,9 +76,15 @@ export function activeText(): ActiveText | null {
   return active;
 }
 
-/** Put the typed words into the document and stop typing. */
+/**
+ * Put the typed words into the document and stop typing. The box stays chosen, so the keyboard goes from its words to
+ * the slide, where the arrows move the box and Delete takes it away.
+ */
 export function finishTextEditing(): void {
+  const words = active?.view;
   active?.commit();
+  if (words?.hasFocus())
+    words.dom.closest<HTMLElement>('[data-testid="editor-canvas"]')?.focus({ preventScroll: true });
   stopEditing();
 }
 
