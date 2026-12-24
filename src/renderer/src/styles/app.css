@@ -1232,6 +1232,10 @@ body
 .bg-onair.text-white {
   color: var(--console-onair-words, var(--set-onair-words, #fff));
 }
+/* On one's own light colour the bar is a deep shade of ON AIR's own paint: the bar's words edge it, as they do REC. */
+:root[data-base='light'][data-appearance^='own-'] .border-onair {
+  border-color: var(--console-hdt);
+}
 .bg-live.text-white {
   color: var(--console-live-words, #fff);
 }

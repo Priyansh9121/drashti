@@ -49,7 +49,7 @@ export function deriveColours(base: AppearanceBase, accentHex: string): Colours 
   const dark = base === 'dark';
   const surfaceChroma = Math.min(dark ? 0.025 : 0.03, a.c * (dark ? 0.18 : 0.2));
   // A yellow's grounds are cream, as the approved ivory's are: in its own hue they had a tinge of green.
-  const grounds = a.h > 84 && a.h < 115 ? 80 : a.h;
+  const grounds = a.h > 84 && a.h < 115 ? 84 : a.h;
   const tone = (l: number, c = surfaceChroma): Oklch => ({ l, c, h: grounds });
   const hex = (l: number, c = surfaceChroma) => oklchToHex(tone(l, c));
 

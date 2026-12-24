@@ -163,3 +163,29 @@ it('says ON AIR and what worked in one’s own colour’s main paint, as the 55 
     expect(contrastRatio(of('--color-success'), of('--color-success-bg')), accent).toBeGreaterThanOrEqual(3);
   }
 });
+
+it('shows ON AIR on one’s own bar, light or dark: its paint is 3:1 there, or it has the bar’s words for an edge', () => {
+  const service = createConsoleAppearanceService({
+    userData: mkdtempSync(join(tmpdir(), 'look31-on-air-')),
+    say: () => undefined,
+  });
+  const css = readFileSync(join(__dirname, '../../renderer/src/styles/app.css'), 'utf8').replace(
+    /\s+/gu,
+    ' ',
+  );
+  expect(css).toContain(
+    ":root[data-base='light'][data-appearance^='own-'] .border-onair { border-color: var(--console-hdt); }",
+  );
+  for (const [base, accent] of [
+    ['dark', '#5aa2ff'],
+    ['dark', '#888888'],
+    ['light', '#39688e'],
+    ['light', '#fff196'],
+  ] as const) {
+    expect(service.make({ name: `Placeholder ${base} ${accent}`, base, accent }).ok, accent).toBe(true);
+    const { id, vars } = service.now();
+    expect(id).toMatch(/^own-/u);
+    const edge = base === 'light' ? '--console-hdt' : '--color-onair';
+    expect(contrastRatio(vars[edge] ?? '', vars['--console-hd'] ?? ''), accent).toBeGreaterThanOrEqual(3);
+  }
+});
