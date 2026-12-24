@@ -86,8 +86,8 @@ function sceneOf(f: ShowFrame): Scene {
     f,
     x: f.numbers.x + f.numbers.w / 2,
     // Clear of a label at the top, and its foot on the horizon.
-    y: f.h * (under ? 0.565 : 0.478),
-    r: Math.min(f.w * 0.4, f.h * (under ? 0.35 : 0.41)),
+    y: f.h * (under ? 0.565 : 0.486),
+    r: Math.min(f.w * 0.4, f.h * (under ? 0.35 : 0.403)),
     gone,
     much: unit(0.24 + 0.36 * gone + 0.4 * minute ** 1.5),
     past: f.past === null ? null : resting(f.past),
@@ -213,7 +213,7 @@ function threads(ctx: CanvasRenderingContext2D, s: Scene, much: number, breath: 
   // Light on light, and gold stays gold: added up it would turn lemon.
   ctx.globalCompositeOperation = 'screen';
   // They grow out of the ring: they begin well inside it.
-  const long = mix(0.74, 1.02, much);
+  const long = mix(0.8, 1.02, much);
   const sway = 0.008 * Math.sin(f.t / 7300);
   lay(ART.glow, long, sway, (0.1 + 0.6 * much) * (1 + 0.05 * Math.sin(f.t / 2900) + breath));
   for (const [i, pic] of [ART.silk, ART.silk2].entries()) {
@@ -233,7 +233,8 @@ function threads(ctx: CanvasRenderingContext2D, s: Scene, much: number, breath: 
   ctx.fillRect(0, 0, f.w, f.h);
   ctx.globalCompositeOperation = 'source-over';
   if (s.gone >= 1) return;
-  ctx.fillStyle = round(ctx, s.x, s.y, (at) => clear('#000000', 1 - lit(at, s.gone)));
+  // A breath of them waits all round from the first.
+  ctx.fillStyle = round(ctx, s.x, s.y, (at) => clear('#000000', 0.8 * (1 - lit(at, s.gone))));
   ctx.fillRect(0, 0, f.w, f.h);
 }
 /** A colour for each place round the ring. */
