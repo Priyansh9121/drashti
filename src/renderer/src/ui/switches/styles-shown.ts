@@ -73,12 +73,20 @@ export const switchesNow = (style: SwitchStyle): SwitchesShown => ({
   drawn: loaded.get(style) ?? null,
 });
 
-function changed(): void {
-  const { dataset } = document.documentElement;
+function styleNow(): SwitchStyle {
   const contrast = window.matchMedia('(forced-colors: active)').matches;
-  const style = contrast ? 'plain' : switchStyleOf(dataset['switches']);
-  bringSwitches(style);
-  shown = { ...switchesNow(style), dark: dataset['base'] !== 'light', dpr: window.devicePixelRatio };
+  return contrast ? 'plain' : switchStyleOf(document.documentElement.dataset['switches']);
+}
+/** What this window's switches are now; the very same answer while nothing of it has changed. */
+function read(): SwitchesShown {
+  const dark = document.documentElement.dataset['base'] !== 'light';
+  const next: SwitchesShown = { ...switchesNow(styleNow()), dark, dpr: window.devicePixelRatio };
+  const same = (Object.keys(next) as (keyof SwitchesShown)[]).every((key) => next[key] === shown[key]);
+  return same ? shown : next;
+}
+function changed(): void {
+  bringSwitches(styleNow());
+  shown = read();
   for (const say of listeners) say();
 }
 
@@ -118,9 +126,10 @@ if (typeof document !== 'undefined' && typeof requestIdleCallback === 'function'
     bringSwitches(switchStyleOf(document.documentElement.dataset['switches']));
   });
 
+/** While no switch listens nothing keeps it up to date: it is read, so the first one shown is right in its first frame. */
+export function switchesShown(): SwitchesShown {
+  if (!stop) shown = read();
+  return shown;
+}
 export const useSwitchesShown = (): SwitchesShown =>
-  useSyncExternalStore(
-    subscribe,
-    () => shown,
-    () => PLAIN,
-  );
+  useSyncExternalStore(subscribe, switchesShown, () => PLAIN);

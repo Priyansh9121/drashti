@@ -5,7 +5,7 @@ import { canvasSize, drawFace, onward, type Size } from './face';
 import type { Drawing } from './kit';
 // Here before the stand-in window is: what it brings looks at the page as it comes.
 import './SwitchFace';
-import { bringSwitches, switchesNow } from './styles-shown';
+import { bringSwitches, switchesNow, switchesShown } from './styles-shown';
 
 /*
  * The eleven drawn switches (alpha.31), drawn here as the window draws them, on PDF.js's own Node canvas. A volunteer
@@ -155,6 +155,21 @@ describe('one movement', () => {
     expect(back.way).toBeCloseTo(-1, 1);
     // A computer that was busy for a second does not go past the end.
     expect(onward({ p: 0.4, way: 1 }, true, 1000, 600)).toEqual({ p: 1, way: 1 });
+  });
+
+  it('is the chosen one in the very first frame of a window, and after one is chosen while no switch is there', () => {
+    const dataset: Record<string, string> = { switches: 'tide', base: 'light' };
+    vi.stubGlobal('window', { matchMedia: () => ({ matches: false }), devicePixelRatio: 2 });
+    vi.stubGlobal('document', { documentElement: { dataset } });
+    // Nothing has listened yet: no Plain switch stands there first.
+    const first = switchesShown();
+    expect(first).toMatchObject({ style: 'tide', ready: true, dark: false, dpr: 2 });
+    // Asked again it is the same answer, or a page would draw it without end.
+    expect(switchesShown()).toBe(first);
+    Object.assign(dataset, { switches: 'neon', base: 'dark' });
+    expect(switchesShown()).toMatchObject({ style: 'neon', ready: true, dark: true });
+    vi.unstubAllGlobals();
+    vi.stubGlobal('Path2D', canvas.Path2D);
   });
 
   it('takes the room of one switch in every window, and a larger one where it is shown', () => {
