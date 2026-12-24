@@ -1,4 +1,4 @@
-import type { AccessView } from '../../../shared/access';
+import { type AccessView, LOCK_REASON_TITLE, LOCK_TITLE } from '../../../shared/access';
 import type { WorldMood } from './AccessWorld';
 
 /*
@@ -60,4 +60,24 @@ export function lockMood(view: AccessView, opens: boolean): WorldMood {
   if (view.busy !== null) return 'asking';
   if (view.message?.field) return 'wrong';
   return view.reason === 'expired' || view.reason === 'revoked' ? 'still' : 'waiting';
+}
+
+const TITLES: Partial<Record<LockStep, string>> = {
+  checking: 'One moment',
+  waiting: 'Waiting for approval',
+  token: 'Type your token',
+  opening: 'This computer is let in',
+};
+/**
+ * The card's title. A token taken is not yet a computer let in: the list is asked once more first. `read`: why it does not
+ * open was read already, and the person went on.
+ */
+export function lockTitle(view: AccessView, step: LockStep, taken: boolean, read: boolean): string {
+  if (taken && !letIn(view)) return 'Token accepted';
+  const { reason } = view;
+  return (
+    TITLES[taken ? 'opening' : step] ??
+    (reason && !read ? LOCK_REASON_TITLE[reason] : undefined) ??
+    LOCK_TITLE
+  );
 }

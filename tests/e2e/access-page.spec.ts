@@ -68,6 +68,27 @@ test('the access page is in Eclipse Night whatever is chosen; Drashti opens in t
   }
 });
 
+test('a sky whose file cannot be read takes nothing with it: the card stands, and is used', async () => {
+  const { app } = await launchApp({}, undefined, { as: 'locked' });
+  try {
+    const lock = await lockPage(app);
+    let refused = 0;
+    await lock.route(/AccessWorld[^/]*\.js/u, async (route) => {
+      refused += 1;
+      await route.abort();
+    });
+    await lock.reload();
+    await expect.poll(() => refused).toBeGreaterThan(0);
+    await expect(step(lock)).toHaveAttribute('data-step', 'gmail');
+    await lock.getByTestId('access-have-token').click();
+    await expect(step(lock)).toHaveAttribute('data-step', 'token');
+    await expect(lock.getByTestId('access-world')).toHaveCount(0);
+    await expect(lock.locator('[data-window-error]')).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});
+
 /** Every letter of the token stands whole in its box, and the page never runs off sideways. */
 const boxesHold = (lock: Page) =>
   lock.locator('[data-code-row]').evaluate((row) => {

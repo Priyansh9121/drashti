@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { AccessReason, AccessView } from '../../../shared/access';
-import { lockMood, lockStep, tokenTaken } from './lock-steps';
+import { type AccessReason, type AccessView, LOCK_REASON_TITLE, LOCK_TITLE } from '../../../shared/access';
+import { lockMood, lockStep, lockTitle, tokenTaken } from './lock-steps';
 
 /** The view of a computer never let in, and what a test says of it. */
 const view = (more: Partial<AccessView> = {}): AccessView => ({
@@ -85,6 +85,16 @@ describe('a token taken', () => {
       false,
     );
   });
+});
+
+it('the title: a computer is let in only once the check after its token has said so', () => {
+  expect(lockTitle(view({ busy: 'checking' }), 'token', true, true)).toBe('Token accepted');
+  expect(lockTitle(view({ phase: 'in' }), 'token', true, true)).toBe('This computer is let in');
+  expect(lockTitle(view({ phase: 'in' }), 'opening', false, false)).toBe('This computer is let in');
+  expect(lockTitle(view(), 'token', false, true)).toBe('Type your token');
+  // Why it does not open, until it was read and the person went on.
+  expect(lockTitle(view({ reason: 'no-answer' }), 'told', false, false)).toBe(LOCK_REASON_TITLE['no-answer']);
+  expect(lockTitle(view({ reason: 'no-answer' }), 'gmail', false, true)).toBe(LOCK_TITLE);
 });
 
 it('the sky’s mood: asking while the list is asked, wrong for a refused field, right only as Drashti opens', () => {

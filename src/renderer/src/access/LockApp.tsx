@@ -1,23 +1,17 @@
 import { type ReactNode, type SubmitEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import {
-  type AccessView,
-  LOCK_REASON_TEXT,
-  LOCK_REASON_TITLE,
-  LOCK_TITLE,
-  whenText,
-} from '../../../shared/access';
+import { type AccessView, LOCK_REASON_TEXT, whenText } from '../../../shared/access';
 import { play31 } from '../motion/answers31';
 import { CONSOLE_GLIDE30 } from '../motion/console-motion30';
 import { flourish31 } from '../motion/showpiece31';
 import { Button } from '../ui/Button';
 import { CodeBoxes } from '../ui/CodeBoxes';
-import { asTokenLetter } from '../ui/code-figures';
+import { asTokenLetter, readTyped } from '../ui/code-figures';
 import { Field, TextInput } from '../ui/Field';
 import { Mail } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { Loading } from '../ui/States';
 import { act, connectAccess, useAccess } from './access-store';
-import { letIn, lockMood, lockStep, type LockStep, type LockWay } from './lock-steps';
+import { letIn, lockMood, lockStep, type LockStep, lockTitle, type LockWay } from './lock-steps';
 import { LockCard, LockLink } from './LockCard';
 
 /*
@@ -27,18 +21,6 @@ import { LockCard, LockLink } from './LockCard';
  * length of access ended, Try Again. Quit always works. The main process checks everything again and decides; this page
  * shows its view, and lock-steps.ts says which step that is.
  */
-
-const TITLES: Partial<Record<LockStep, string>> = {
-  checking: 'One moment',
-  waiting: 'Waiting for approval',
-  token: 'Type your token',
-  opening: 'This computer is let in',
-};
-/** `read`: why it does not open was read already, and the person went on. */
-const titleOf = ({ reason }: AccessView, step: LockStep, taken: boolean, read: boolean): string =>
-  (taken ? TITLES.opening : TITLES[step]) ??
-  (reason && !read ? LOCK_REASON_TITLE[reason] : undefined) ??
-  LOCK_TITLE;
 
 /** What the card says first: what came of the last try, or why this computer is not let in, or how to begin. */
 function Said({
@@ -153,7 +135,8 @@ export function LockApp() {
     e.preventDefault();
     // The request it came from is gone once it is used; its Gmail stays in the field.
     setGmail(gmail);
-    void act(() => window.drashti.access.redeem(gmail, token));
+    // What its boxes show, whatever stood between the letters.
+    void act(() => window.drashti.access.redeem(gmail, readTyped(token, asTokenLetter)));
   };
   // What the card holds by itself: Back leads there.
   const home = lockStep(view, null, false);
@@ -356,7 +339,7 @@ export function LockApp() {
           {taken ? (
             <div className="pt-1.5">
               <p role="status" className="flex h-10 items-center justify-center font-medium">
-                Drashti is opening…
+                {letIn(view) ? 'Drashti is opening…' : 'Checking this computer’s access…'}
               </p>
             </div>
           ) : (
@@ -382,7 +365,7 @@ export function LockApp() {
   const opens = letIn(view) && (ticked || !taken);
   return (
     <LockCard
-      title={titleOf(view, step, taken, way !== null)}
+      title={lockTitle(view, step, taken, way !== null)}
       mood={lockMood(view, opens)}
       step={step}
       opens={opens}

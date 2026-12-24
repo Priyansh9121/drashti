@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { DROPS, onTick, outlineOf, swelling, swellMs, together, togetherMs } from '../motion/code-drops';
-import { asFigure, placeOf, readTyped, TICK, asTokenLetter } from './code-figures';
+import { asFigure, asTokenLetter, keptOf, MOST_TYPED, placeOf, readTyped, TICK } from './code-figures';
 import { CodeBoxes, CodeShown } from './CodeBoxes';
 import { Field } from './Field';
 
@@ -30,6 +30,46 @@ describe('what is typed in a place for a code', () => {
       expect(readTyped(pasted, asTokenLetter), pasted).toBe(whole);
     // The token has no O, I or L: they are its nought and its one (shared/access-protocol.ts).
     expect(readTyped('oIl', asTokenLetter)).toBe('011');
+  });
+
+  it('keeps a token pasted with words round it, and the letters there is room for as they are typed', () => {
+    const token = 'ABCD-1234-EFGH-5678-JKMN-90PQ-RSTV';
+    const kept = (typed: string, had = 0) => keptOf(typed, 7, 4, asTokenLetter, had);
+    for (const pasted of [
+      token,
+      ` ${token}\n`,
+      `Token: ${token}`,
+      `Your one-time token:\n\n    ${token}\n\nIn Drashti, choose I Have a Token, then type your Gmail and this token.`,
+      `(${token}), and once more: ${token}.`,
+    ])
+      expect(kept(pasted), pasted).toBe(token);
+    expect(kept(`Token: ${token.replaceAll('-', '')}`)).toBe(token.replaceAll('-', ''));
+    // As it was typed, and one letter too many.
+    expect(kept('abcd 1234 ef')).toBe('abcd 1234 ef');
+    expect(kept(`${token}X`, 28)).toBe(token);
+  });
+
+  it('never makes another token of words and a token: what is no token stays whole, to be refused', () => {
+    const kept = (typed: string) => readTyped(keptOf(typed, 7, 4, asTokenLetter, 0), asTokenLetter);
+    for (const pasted of [
+      'Token: ABCD 1234 EFGH 5678 JKMN 90PQ RSTV',
+      'ABCD-1234-EFGH-5678-JKMN-90PQ-RSTV or BBCD-1234-EFGH-5678-JKMN-90PQ-RSTV',
+      'ABCD-1234-EFGH-5678-JKMN-90PQ-RSTV-WXYZ',
+      'XABCD-1234-EFGH-5678-JKMN-90PQ-RSTV-9',
+    ])
+      expect(kept(pasted).length, pasted).toBeGreaterThan(28);
+    // Six figures in a message are its first six, as ever.
+    expect(readTyped(keptOf('Your code: 482 917, until 10:30', 6, 1, asFigure, 0), asFigure)).toBe('482917');
+  });
+
+  it('reads no more than the first thousand letters of a paste', () => {
+    let read = 0;
+    const counted = (letter: string) => {
+      read += 1;
+      return asTokenLetter(letter);
+    };
+    expect(keptOf('A'.repeat(10_000_000), 7, 4, counted, 0)).toHaveLength(MOST_TYPED);
+    expect(read).toBeLessThanOrEqual(2 * MOST_TYPED);
   });
 
   it('finds where a letter of the boxes stands in what was typed', () => {
