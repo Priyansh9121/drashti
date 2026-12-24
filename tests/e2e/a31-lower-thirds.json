@@ -1026,5 +1026,27 @@
     "nextMs": 900,
     "outMs": 700,
     "parts": 1
+  },
+  {
+    "id": "CL-01",
+    "name": "Silk",
+    "words": "A length of heavy silk is drawn across in one pull; its folds run through it and settle, and the words come up as if woven. Going, it is drawn away through a gold ring.",
+    "group": "film",
+    "movements": ["in", "next", "out"],
+    "inMs": 1700,
+    "nextMs": 900,
+    "outMs": 900,
+    "parts": 1
+  },
+  {
+    "id": "CL-06",
+    "name": "Moving type",
+    "words": "The name comes as solid letters turned edge on, each sweeping past the light to stand in its place; a hairline and the title follow. Going, they turn away one by one.",
+    "group": "film",
+    "movements": ["in", "next", "out"],
+    "inMs": 1750,
+    "nextMs": 900,
+    "outMs": 800,
+    "parts": 1
   }
 ]

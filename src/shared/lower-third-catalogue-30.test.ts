@@ -4,7 +4,7 @@ import { lowerThirdInputSchema } from './lower-thirds';
 import { resolveLowerThirdTier } from './lower-third-tier-29';
 
 /** alpha.31's own designs (render/films/), after the 94 the owner chose. */
-const FILMS_31 = ['LG-01', 'LG-02', 'LG-03', 'LG-04', 'LG-05', 'LG-06'];
+const FILMS_31 = ['LG-01', 'LG-02', 'LG-03', 'LG-04', 'LG-05', 'LG-06', 'CL-01', 'CL-06'];
 
 it('registers all 94 new templates, and alpha.31’s after them, with native validation and tier binding', () => {
   const approved = LOWER_THIRD_TEMPLATES.filter((t) => t.id.startsWith('lt30-'));

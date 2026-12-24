@@ -1119,6 +1119,30 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
     outMs: 700,
     parts: 1,
   },
+  {
+    id: 'CL-01',
+    name: LOWER_THIRD_NAMES_30['lt30-CL-01'],
+    words:
+      'A length of heavy silk is drawn across in one pull; its folds run through it and settle, and the words come up as if woven. Going, it is drawn away through a gold ring.',
+    group: 'film',
+    movements: ['in', 'next', 'out'],
+    inMs: 1700,
+    nextMs: 900,
+    outMs: 900,
+    parts: 1,
+  },
+  {
+    id: 'CL-06',
+    name: LOWER_THIRD_NAMES_30['lt30-CL-06'],
+    words:
+      'The name comes as solid letters turned edge on, each sweeping past the light to stand in its place; a hairline and the title follow. Going, they turn away one by one.',
+    group: 'film',
+    movements: ['in', 'next', 'out'],
+    inMs: 1750,
+    nextMs: 900,
+    outMs: 800,
+    parts: 1,
+  },
 ];
 export type LowerThirdPhase30 = 'in' | 'rest' | 'next' | 'out';
 export function lowerThirdDesign30(id: string): LowerThirdDesign30 | undefined {

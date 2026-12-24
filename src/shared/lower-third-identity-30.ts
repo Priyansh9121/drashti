@@ -100,6 +100,8 @@ export const LOWER_THIRD_STYLE_KEYS_30 = [
   'lt30-LG-04',
   'lt30-LG-05',
   'lt30-LG-06',
+  'lt30-CL-01',
+  'lt30-CL-06',
 ] as const;
 export type LowerThirdStyle30 = (typeof LOWER_THIRD_STYLE_KEYS_30)[number];
 
@@ -204,6 +206,8 @@ export const LOWER_THIRD_NAMES_30: Readonly<Record<LowerThirdStyle30, string>> =
   'lt30-LG-04': 'Light drawing',
   'lt30-LG-05': 'Gold leaf',
   'lt30-LG-06': 'Brass and steel',
+  'lt30-CL-01': 'Silk',
+  'lt30-CL-06': 'Moving type',
 };
 
 /** Exact finite registry membership: a prefix alone never admits an unknown style. */
