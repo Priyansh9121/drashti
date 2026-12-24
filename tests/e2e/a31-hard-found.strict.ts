@@ -266,15 +266,19 @@ test('after a delete with the keyboard one more Enter deletes nothing, and the k
           await rows.getByTestId('playlist-node').filter({ hasText: 'Placeholder Evening' }).click();
         // Only the shown Delete of a chosen row, or the first row's.
         const remove = win.getByTestId(list).getByTestId(key).filter({ visible: true }).first();
+        // An audio playlist is asked about first.
+        const sure = win.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true });
         // Down to two, so that the one left is alone.
         while (section && (await rows.count()) > 2) {
           const all = await rows.count();
           await remove.click();
+          if (section === 'audio') await sure.click();
           await expect(rows).toHaveCount(all - 1);
         }
         const left = (await rows.count()) - 1;
         await remove.focus();
         await win.keyboard.press('Enter');
+        if (section === 'audio') await sure.press('Enter');
         await expect(rows).toHaveCount(left);
         const on = () =>
           win.evaluate(() => {
