@@ -25,8 +25,6 @@ import { undoRemoval } from '../library/undo';
 import { ArrangementWallpapers } from '../wallpapers/ArrangementWallpapers';
 import { dropFolders, loadTree, openImportDestination, watchPlaylists } from '../playlists/playlist-store';
 import { Flying31 } from '../playlists/Flying31';
-import { ScreensPanel } from '../screens/ScreensPanel';
-import { ScreensDashboard } from '../nodes/ScreensDashboard';
 import { closeDashboard, useNodes } from '../nodes/nodes-store';
 import { connectScreens, useScreens } from '../screens/screens-store';
 import { cancelAsk, connectScreenSwitches } from './screen-switches-store';
@@ -74,6 +72,10 @@ import {
   EditVideoDialog,
   EventsOutDialog,
   OpeningDialog,
+  PipLayoutEditor,
+  ScreensDashboard,
+  ScreensPanel,
+  SetupWizard,
   SoundPictureDialog,
   StreamPanel,
   StreamSettings,
@@ -93,7 +95,6 @@ import { ScreenSwitchAsk } from './ScreenSwitches';
 import { TimersPanel } from './TimersPanel';
 import { MessagesPanel } from './MessagesSection';
 import { StageLayoutEditor } from '../stage/LazyStageLayoutEditor';
-import { PipLayoutEditor } from '../pip-layouts/PipLayoutEditor';
 import { undoStage, useStageLayouts } from '../stage/stage-layouts-store';
 import { connectSound } from '../sound/sound-store';
 import { setMidiHandler, startMidi } from '../midi/midi-store';
@@ -124,7 +125,6 @@ import { SimpleApp } from '../simple/SimpleApp';
 import { SimpleFeaturesDialog } from '../simple/SimpleFeaturesDialog';
 import { connectSimpleFeatures } from '../simple/simple-features-store';
 import { connectStageColours } from './stage-colours';
-import { SetupWizard } from '../setup/SetupWizard';
 import { openSetup } from '../setup/setup-store';
 import { connectNetwork, useNetwork } from '../network/network-store';
 import { ChatSection } from '../chat/ChatSection';
