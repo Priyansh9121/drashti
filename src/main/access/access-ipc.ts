@@ -45,7 +45,7 @@ export function registerAccessIpc(o: {
 /**
  * The lock window: the lock screen, before Drashti opens (Request Access, I Have a Token, Try Again, Quit). In the
  * middle of the screen, with room beside its card, and never larger than the desktop; it fits CI's 1024 × 645 work area
- * with its title bar. Shown once its page has drawn, on its appearance's window colour.
+ * with its title bar. Shown once its page has drawn, on the window colour of the access page's own (main/index.ts).
  */
 export function createLockWindow(background: string): BrowserWindow {
   const area = screen.getPrimaryDisplay().workArea;

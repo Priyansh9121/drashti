@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { PLACEHOLDER_PERSON, pressLink } from './access';
-import { launchApp, lockPage } from './helpers';
+import { approvedToken, PLACEHOLDER_PERSON, pressLink } from './access';
+import { launchApp, lockPage, operatorPage } from './helpers';
 import { CI_WINDOW } from './window-size';
 
 /*
@@ -49,6 +49,24 @@ async function standsWhole(lock: Page, what: string): Promise<void> {
   }
   if (own) await lock.setViewportSize(own);
 }
+
+test('the access page is in Eclipse Night whatever is chosen; Drashti opens in the colour chosen', async () => {
+  const { app, access: list } = await launchApp({ DRASHTI_TEST_APPEARANCE: 's82' }, undefined, {
+    as: 'locked',
+  });
+  try {
+    const lock = await lockPage(app);
+    await expect(lock.locator('html')).toHaveAttribute('data-appearance', 's83');
+    await expect(lock.locator('html')).toHaveAttribute('data-base', 'dark');
+    await lock.getByTestId('access-have-token').click();
+    await lock.getByTestId('access-gmail').fill(PLACEHOLDER_PERSON);
+    await lock.getByTestId('access-token').fill(approvedToken(list, PLACEHOLDER_PERSON));
+    await lock.getByTestId('access-redeem').click();
+    await expect((await operatorPage(app)).locator('html')).toHaveAttribute('data-appearance', 's82');
+  } finally {
+    await app.close();
+  }
+});
 
 /** Every letter of the token stands whole in its box, and the page never runs off sideways. */
 const boxesHold = (lock: Page) =>

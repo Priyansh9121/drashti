@@ -1199,7 +1199,17 @@ const appearance = createConsoleAppearanceService({
     log.info(line);
   },
 });
-handleSync(IPC.appearance.now, (event) => appearance.nowFor(BrowserWindow.fromWebContents(event.sender)));
+/** Eclipse Night, on every computer: behind the access page's card it is space (renderer access/LockCard.tsx). */
+const ACCESS_PAGE_COLOUR = 's83';
+handleSync(IPC.appearance.now, (event) => {
+  const url = event.senderFrame?.url ?? '';
+  // The same page with words of what is done to the library (createOpeningWindow) is in the colour chosen, as ever.
+  const access = pageOf(url) === 'lock' && !new URL(url).searchParams.has('doing');
+  return appearance.nowFor(
+    BrowserWindow.fromWebContents(event.sender),
+    access ? ACCESS_PAGE_COLOUR : undefined,
+  );
+});
 
 const health = new LiveHealth((line) => log.info(line));
 const healthPages = new Map<number, { at: number; live: boolean }>();
@@ -1925,7 +1935,7 @@ async function startMain(selfTest: boolean): Promise<void> {
       version: appVersion(),
       selfTest,
       ...(testComputerName === undefined ? {} : { computerName: testComputerName }),
-      background: () => appearance.background(),
+      background: () => appearance.background(ACCESS_PAGE_COLOUR),
       fromOperator,
       operatorWindow: () => operatorWindow,
       open: () => {
