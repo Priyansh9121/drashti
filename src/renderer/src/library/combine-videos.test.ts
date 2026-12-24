@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { FileTarget } from '../files/file-menu';
 import { fileMenuEntries } from '../files/file-menu';
 import type { MediaSummary, PlaylistItemInfo } from '../../../shared/playlists';
@@ -11,8 +11,11 @@ import {
   combineDestination,
   combinePlaylistItems,
   combineRequest,
+  followCombines,
   leftWords,
+  lengthWords,
   moved,
+  useCombines,
   useCombineVideos,
   type CombinePlaylist,
   type CombineVideo,
@@ -63,8 +66,8 @@ describe('Combine videos… in Media’s right-click menu', () => {
     );
   });
 
-  it('takes the first ten of more chosen, in Media’s order, and says how many were left out (a22-review-combine S3)', () => {
-    const many = Array.from({ length: 12 }, (_, i) => video(`v${String(i).padStart(2, '0')}`));
+  it('takes the first fifty of more chosen, in Media’s order, and says how many were left out (a22-review-combine S3)', () => {
+    const many = Array.from({ length: 52 }, (_, i) => video(`v${String(i).padStart(2, '0')}`));
     let got: { videos: CombineVideo[]; left: number } | null = null;
     combineItems(
       target('v11'),
@@ -76,9 +79,9 @@ describe('Combine videos… in Media’s right-click menu', () => {
     )[0]?.onSelect();
     expect(got).toMatchObject({ left: 2 });
     expect((got as { videos: CombineVideo[] } | null)?.videos.map((v) => v.id)).toEqual(
-      many.slice(0, 10).map((m) => m.id),
+      many.slice(0, 50).map((m) => m.id),
     );
-    expect(leftWords(2)).toBe('You chose 12 videos: Combine takes 10 at a time, so the first 10 are here.');
+    expect(leftWords(2)).toBe('You chose 52 videos: Combine takes 50 at a time, so the first 50 are here.');
     expect(leftWords(0)).toBeNull();
   });
 
@@ -158,8 +161,12 @@ describe('a combine’s words in its window', () => {
     transition: 'dissolve',
     transitionMs: 1000,
     short: [],
+    damaged: [],
+    stops: [],
     state: 'waiting',
     progress: null,
+    leftMs: null,
+    longer: false,
     note: null,
     message: null,
     mediaId: null,
@@ -172,6 +179,9 @@ describe('a combine’s words in its window', () => {
         job({ note: 'Waits while the stream is on air or recording, then carries on by itself.' }),
       ),
     ).toEqual(['Waits while the stream is on air or recording, then carries on by itself.']);
+    expect(combineJobWords(job({ state: 'preparing', progress: 0 }))).toEqual([
+      'Combining “Placeholder a + Placeholder b.mp4”… starting',
+    ]);
     expect(combineJobWords(job({ state: 'preparing', progress: 0.42 }))).toEqual([
       'Combining “Placeholder a + Placeholder b.mp4”… 42%',
     ]);
@@ -193,6 +203,64 @@ describe('a combine’s words in its window', () => {
     expect(combineJobWords(job({ state: 'failed', message: 'Placeholder reason.' }))).toEqual([
       'Placeholder reason.',
     ]);
+  });
+  it('says about how long it still takes, and which video has a damaged part', () => {
+    expect(combineJobWords(job({ state: 'preparing', progress: 0.42, leftMs: 118_000 }))).toEqual([
+      'Combining “Placeholder a + Placeholder b.mp4”… about 2 minutes left',
+    ]);
+    expect(combineJobWords(job({ state: 'preparing', leftMs: 610_000, longer: true }))).toEqual([
+      'Combining “Placeholder a + Placeholder b.mp4”… about 10 minutes left',
+      'One of the videos could not be joined as it is, so Drashti makes it again: this takes longer.',
+    ]);
+    expect(combineJobWords(job({ state: 'done', longer: true }))).toHaveLength(1);
+    expect(combineJobWords(job({ state: 'done', damaged: ['Placeholder b.mp4'] }))).toEqual([
+      'Added “Placeholder a + Placeholder b.mp4” to Media.',
+      '“Placeholder b.mp4” has a damaged part: a moment of its picture or sound may be missing there.',
+    ]);
+    // More than a moment of it is gone.
+    const stops = ['Placeholder b.mp4'];
+    expect(combineJobWords(job({ state: 'done', damaged: stops, stops }))[1]).toBe(
+      '“Placeholder b.mp4” stops before its end: its last picture stands still from there.',
+    );
+  });
+  it('says how long the new video will be, once every length is known', () => {
+    const videos = [
+      { id: 'a', name: 'a', durationMs: 60_000 },
+      { id: 'b', name: 'b', durationMs: 125_000 },
+    ];
+    expect(lengthWords(videos, 'cut', 1000)).toBe('The new video will be about 3:05 long.');
+    expect(lengthWords(videos, 'dissolve', 2000)).toBe('The new video will be about 3:03 long.');
+    expect(lengthWords([...videos, { id: 'c', name: 'c' }], 'cut', 1000)).toBeNull();
+  });
+});
+
+describe('the list of combines', () => {
+  it('is read again each second while one is going, its window open or not, and no more once it has ended', async () => {
+    vi.useFakeTimers();
+    const list = vi.fn<() => Promise<Partial<CombineJob>[]>>();
+    vi.stubGlobal('window', { drashti: { media: { combineList: list } } });
+    try {
+      list.mockResolvedValue([{ id: 'job', state: 'preparing' }]);
+      await followCombines();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(list).toHaveBeenCalledTimes(3);
+      // One answer that fails: said, and asked again.
+      list.mockRejectedValueOnce(new Error('Placeholder'));
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(useCombines.getState()).toMatchObject({ unread: true, jobs: [{ id: 'job' }] });
+      list.mockResolvedValue([{ id: 'job', state: 'done' }]);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(list).toHaveBeenCalledTimes(5);
+      expect(useCombines.getState()).toMatchObject({ unread: false, jobs: [{ state: 'done' }] });
+      // Seen in its window: the notices say nothing of it once that is closed.
+      expect(useCombines.getState().seen.has('job')).toBe(false);
+      closeCombineVideos();
+      expect(useCombines.getState().seen.has('job')).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+      useCombines.setState({ jobs: null, unread: false, seen: new Set() });
+    }
   });
 });
 
@@ -278,14 +346,14 @@ describe('Combine videos… in the open playlist’s right-click menu (combine27
     expect(combinePlaylistItems(rowTarget('r1', 'a'), null), 'no open playlist').toEqual([]);
   });
 
-  it('eleven or more videos chosen: the first ten in the playlist’s order and the left-out words; only the ten rows taken say where the new one goes (the lead 09:02)', () => {
-    const many = Array.from({ length: 12 }, (_, i) =>
+  it('over fifty videos chosen: the first fifty in the playlist’s order and the left-out words; only the fifty rows taken say where the new one goes (the lead 09:02)', () => {
+    const many = Array.from({ length: 52 }, (_, i) =>
       row(`r${String(i).padStart(2, '0')}`, `v${String(i).padStart(2, '0')}`),
     );
     // After the last video, all chosen: v00 again, a header and a picture. None of them is a row taken.
     const items: PlaylistItemInfo[] = [
       ...many,
-      row('r12', 'v00'),
+      row('r52', 'v00'),
       { id: 'hz', kind: 'header', label: 'Placeholder header', color: null },
       row('rp', 'p', { media: 'image', mediaName: 'Placeholder p.png' }),
     ];
@@ -294,8 +362,8 @@ describe('Combine videos… in the open playlist’s right-click menu (combine27
       rowTarget('r11', 'v11'),
     );
     expect(got?.left).toBe(2);
-    expect(got?.videos.map((v) => v.id)).toEqual(many.slice(0, 10).map((r) => r.id.replace('r', 'v')));
-    expect(got?.into).toEqual({ playlistId: 'p', itemIds: many.slice(0, 10).map((r) => r.id) });
+    expect(got?.videos.map((v) => v.id)).toEqual(many.slice(0, 50).map((r) => r.id.replace('r', 'v')));
+    expect(got?.into).toEqual({ playlistId: 'p', itemIds: many.slice(0, 50).map((r) => r.id) });
     // Two videos on 120 chosen rows: their two first rows.
     const long = Array.from({ length: 120 }, (_, i) =>
       row(`x${String(i).padStart(3, '0')}`, i % 2 ? 'b' : 'a'),

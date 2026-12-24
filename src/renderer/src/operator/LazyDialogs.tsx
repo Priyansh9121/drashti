@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { useAppearance } from '../appearance/appearance-store';
 import { connectEventsOut, useEventsOut } from '../events/events-store';
-import { addCombineToMenu, useCombineVideos } from '../library/combine-videos';
+import { addCombineToMenu, followCombines, useCombineVideos } from '../library/combine-videos';
 import { addEditVideoToMenu, useEditVideo } from '../library/edit-video';
 import { addSoundPictureToMenu, useSoundPicture } from '../library/sound-picture';
 import { loadNetworkPanel } from '../network/LazyNetworkPanel';
@@ -141,7 +141,11 @@ export function CombineVideosDialog() {
   const videos = useCombineVideos((s) => s.videos);
   const left = useCombineVideos((s) => s.left);
   const into = useCombineVideos((s) => s.into);
-  useEffect(() => addCombineToMenu(), []);
+  useEffect(() => {
+    // One still going as this page opened is followed to its end.
+    void followCombines();
+    return addCombineToMenu();
+  }, []);
   if (!videos) return null;
   return (
     <Later>

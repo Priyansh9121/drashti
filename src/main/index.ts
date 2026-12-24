@@ -349,6 +349,7 @@ import { TrimmedVideos } from './db/trimmed';
 import { PlaylistTrims } from './convert/playlist-trims';
 import { conversionsLookAt, SaveWake } from './convert/save-wake';
 import { TRIM_RECORDS_FILE, TrimRecords } from './convert/trim-records';
+import { PIECES_FOLDER } from './convert/pieced-video';
 import { audioTrimEstimatedBytes, queueTrimCopy, readTrimInfo } from './convert/trim-copy';
 import { exportMediaFile } from './convert/export-file';
 import { frameAtOrBefore } from './convert/frame-at';
@@ -6612,6 +6613,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
             conversions.saveCopy(source, dest, info, { ...copy, beforePublish }),
         },
         input,
+        join(mediaDir, PIECES_FOLDER),
       ),
     cancel: (id) => conversions.cancelFile(id),
     pendingChanged: (ids) => sendToOperator(IPC.media.preparingTrimsChanged, ids),
