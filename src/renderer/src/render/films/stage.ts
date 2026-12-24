@@ -1,0 +1,206 @@
+import { MAX_EFFECT_POWER_PREFERENCE } from '../../../../shared/capability-profile';
+import { maxEffectsAllowed } from '../capability';
+import { leaveThenRelease } from '../gpu-release';
+import type { Film, FilmDrawing, FilmFrame, FilmKit, FilmPlace, FilmWords } from './film';
+
+/*
+ * The one drawing context a page's films share, whatever is up on it (a hall's one, a gallery's many): made when the
+ * first needs it, given back once the last has left. Each picture is copied to its own canvas.
+ */
+
+/** The most pixels one is drawn with; more (a 4K screen) and the picture is drawn a little softer. Never the words. */
+export const FILM_PIXELS = 1_300_000;
+
+export interface FilmStage {
+  /** Draws `film`'s moment and puts it on `to`, `scale` screen pixels to a unit; false: it cannot, now or later. */
+  draw(
+    film: Film,
+    frame: FilmFrame,
+    size: { w: number; h: number },
+    scale: number,
+    to: HTMLCanvasElement,
+  ): boolean;
+}
+
+/** Four smooth repeating noises: the same on every computer, from one seed. */
+function noiseTexture(gl: WebGL2RenderingContext): WebGLTexture {
+  const size = 256;
+  const data = new Uint8Array(size * size * 4);
+  let s = 20261225;
+  const chance = () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+  for (let c = 0; c < 4; c++) {
+    const sum = new Float32Array(size * size);
+    // Broad shapes to fine grain: each octave a grid of its own, joined smoothly and round the edges.
+    for (let grid = 8 * 2 ** (c % 2), strong = 1; grid <= 128; grid *= 2, strong *= 0.5) {
+      const at = Float32Array.from({ length: grid * grid }, chance);
+      const step = size / grid;
+      for (let y = 0; y < size; y++)
+        for (let x = 0; x < size; x++) {
+          const [gx, gy] = [Math.floor(x / step), Math.floor(y / step)];
+          const [fx, fy] = [x / step - gx, y / step - gy].map((t) => t * t * (3 - 2 * t)) as [number, number];
+          const v = (ix: number, iy: number) => at[((gy + iy) % grid) * grid + ((gx + ix) % grid)] ?? 0;
+          const top = v(0, 0) + (v(1, 0) - v(0, 0)) * fx;
+          sum[y * size + x] =
+            (sum[y * size + x] ?? 0) + strong * (top + (v(0, 1) + (v(1, 1) - v(0, 1)) * fx - top) * fy - 0.5);
+        }
+    }
+    let most = 0;
+    for (const v of sum) most = Math.max(most, Math.abs(v));
+    for (let i = 0; i < sum.length; i++) data[i * 4 + c] = Math.round(127.5 + (127.5 * (sum[i] ?? 0)) / most);
+  }
+  const texture = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  return texture;
+}
+
+/** The rows of words on a canvas of the plate's size, as the page writes them. */
+function writeWords(canvas: HTMLCanvasElement, words: FilmWords, pixels: number): void {
+  canvas.width = Math.max(1, Math.round(words.w * pixels));
+  canvas.height = Math.max(1, Math.round(words.h * pixels));
+  const pen = canvas.getContext('2d');
+  if (!pen) return;
+  pen.scale(pixels, pixels);
+  pen.fillStyle = '#ffffff';
+  for (const row of words.rows) {
+    pen.font = `${String(row.weight)} ${String(row.size)}px ${row.family}`;
+    pen.letterSpacing = `${String(row.spacing * row.size)}px`;
+    pen.fillText(row.text, row.x, row.baseline);
+  }
+}
+
+function makeStage(): (FilmStage & { users: number; free(): void }) | null {
+  const canvas = document.createElement('canvas');
+  const gl = canvas.getContext('webgl2', {
+    alpha: true,
+    antialias: false,
+    depth: false,
+    powerPreference: MAX_EFFECT_POWER_PREFERENCE,
+  });
+  if (!gl) return null;
+  let lost = false;
+  canvas.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault();
+    lost = true;
+  });
+  const shader = (kind: number, source: string): WebGLShader => {
+    const made = gl.createShader(kind);
+    if (!made) throw new Error('No shader');
+    gl.shaderSource(made, source);
+    gl.compileShader(made);
+    return made;
+  };
+  let written: { words: FilmWords; pixels: number } | null = null;
+  const paper = document.createElement('canvas');
+  const ink = gl.createTexture();
+  const kit: FilmKit = {
+    noise: noiseTexture(gl),
+    program(vertex, fragment) {
+      const program = gl.createProgram();
+      const parts = [shader(gl.VERTEX_SHADER, vertex), shader(gl.FRAGMENT_SHADER, fragment)];
+      for (const one of parts) gl.attachShader(program, one);
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS))
+        throw new Error(parts.map((one) => gl.getShaderInfoLog(one)).join('\n') || 'No program');
+      for (const one of parts) gl.deleteShader(one);
+      return program;
+    },
+    fill() {
+      gl.bindVertexArray(null);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    },
+    words({ words }, pixels) {
+      if (written?.words !== words || written.pixels !== pixels) {
+        written = { words, pixels };
+        writeWords(paper, words, pixels);
+        gl.bindTexture(gl.TEXTURE_2D, ink);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, paper);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.generateMipmap(gl.TEXTURE_2D);
+      }
+      return ink;
+    },
+  };
+  const drawings = new Map<Film, FilmDrawing>();
+  return {
+    users: 0,
+    draw(film, frame, size, scale, to) {
+      if (lost) return false;
+      const pixels = Math.min(scale, Math.sqrt(FILM_PIXELS / (size.w * size.h)));
+      const w = Math.max(1, Math.round(size.w * pixels));
+      const h = Math.max(1, Math.round(size.h * pixels));
+      try {
+        let drawing = drawings.get(film);
+        if (!drawing) drawings.set(film, (drawing = film.make(gl, kit)));
+        // Grown to the largest so far: a gallery's many would make it anew at each of their pictures.
+        if (canvas.width < w || canvas.height < h) {
+          canvas.width = Math.max(canvas.width, w);
+          canvas.height = Math.max(canvas.height, h);
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.disable(gl.DEPTH_TEST);
+        gl.disable(gl.BLEND);
+        gl.disable(gl.CULL_FACE);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.viewport(0, 0, w, h);
+        const place: FilmPlace = { ...size, pixels: w / size.w };
+        drawing.paint(frame, place);
+        if (lost || gl.isContextLost()) return false;
+      } catch (error) {
+        console.error('Lower third drawing failed', error);
+        lost = true;
+        return false;
+      }
+      if (to.width !== w || to.height !== h) {
+        to.width = w;
+        to.height = h;
+      }
+      const pen = to.getContext('2d');
+      if (!pen) return false;
+      pen.globalCompositeOperation = 'copy';
+      pen.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, w, h);
+      return true;
+    },
+    free() {
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    },
+  };
+}
+
+let stage: ReturnType<typeof makeStage> = null;
+
+/** The page's stage for one more film, and how to leave it; null where the graphics chip may not draw one. */
+export function takeFilmStage(): (FilmStage & { leave(): void }) | null {
+  if (typeof document === 'undefined' || !maxEffectsAllowed()) return null;
+  stage ??= makeStage();
+  const mine = stage;
+  if (!mine) return null;
+  mine.users++;
+  let here = true;
+  return {
+    draw: (...args) => {
+      const drawn = here && mine.draw(...args);
+      // A lost one is never asked again: the next film to come makes its own.
+      if (!drawn && stage === mine) stage = null;
+      return drawn;
+    },
+    leave() {
+      if (!here) return;
+      here = false;
+      mine.users--;
+      leaveThenRelease(null, () => {
+        if (mine.users > 0) return;
+        if (stage === mine) stage = null;
+        mine.free();
+      });
+    },
+  };
+}

@@ -1,0 +1,210 @@
+import { easeIn, easeInOut, easeOut, mix, part, smooth, type Film, type FilmFrame } from './film';
+import { shaderFilm } from './shader-film';
+
+/*
+ * Light drawing: one line of light, a pen's stroke in the dark, writes a flourish and runs on round the frame without
+ * lifting; behind it the plate clears out of smoke. Going, the line is taken up from where it began, the smoke closes.
+ */
+
+const LEAD = 132;
+const SETTLE = 5000;
+/** The flourish, a pen's one curve: control points round its middle, in units, up positive. */
+const CURVE = [
+  [-58, -20],
+  [-30, -44],
+  [6, -40],
+  [20, -6],
+  [16, 34],
+  [-12, 50],
+  [-34, 26],
+  [-22, -2],
+  [10, -22],
+  [44, -34],
+  [70, -52],
+] as const;
+/** Short straight pieces of it, smooth through every point: what the shader measures against. */
+const STEPS = 28;
+const PATH = (() => {
+  const at = (i: number) => CURVE[Math.max(0, Math.min(CURVE.length - 1, i))] ?? CURVE[0];
+  const points: number[] = [];
+  let length = 0;
+  let last: [number, number] | null = null;
+  for (let n = 0; n <= STEPS; n++) {
+    const s = (n / STEPS) * (CURVE.length - 1);
+    const i = Math.min(CURVE.length - 2, Math.floor(s));
+    const t = s - i;
+    const one = (axis: 0 | 1) => {
+      const [a, b, c, d] = [at(i - 1)[axis], at(i)[axis], at(i + 1)[axis], at(i + 2)[axis]];
+      return (
+        0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3)
+      );
+    };
+    const p: [number, number] = [one(0), one(1)];
+    if (last) length += Math.hypot(p[0] - last[0], p[1] - last[1]);
+    points.push(p[0], p[1], length, 0);
+    last = p;
+  }
+  return { points, length };
+})();
+
+function moment(f: FilmFrame) {
+  const { ms, phase } = f;
+  if (phase === 'rest') return { from: 0, to: 1.02, head: 0, clear: 1, warm: 0.14 };
+  if (phase === 'in') {
+    const to = easeInOut(part(ms, 0, 1240)) * 0.55 + easeOut(part(ms, 0, 1240), 1.6) * 0.45;
+    return {
+      from: 0,
+      to: to * 1.02,
+      head: smooth(part(ms, 0, 90)) * (1 - smooth(part(ms, 1180, 1400))),
+      clear: smooth(part(ms, 300, 1500)),
+      warm: mix(1, 0.14, smooth(part(ms, 1100, f.inMs))),
+    };
+  }
+  return {
+    from: easeInOut(part(ms, 90, f.outMs)) * 1.04,
+    to: 1.04,
+    head: smooth(part(ms, 60, 180)) * (1 - smooth(part(ms, f.outMs - 110, f.outMs))),
+    clear: 1 - smooth(part(ms, 60, 560)),
+    warm: smooth(part(ms, 40, 200)) * 0.86 + 0.14,
+  };
+}
+
+const GLSL = `
+uniform vec4 uPath[${String(STEPS + 1)}];
+uniform vec4 uLine;    // where the light has been taken up to, written to, the glowing head, how warm it still is
+uniform vec4 uPlate;   // smoke cleared, the flourish's middle x, its length, seconds
+const float R = 14.0;
+
+/** Along the frame from its lower left, right, up and round: x how far along, y how far off. */
+vec2 frame_(vec2 p, vec2 h) {
+  float d = abs(box(p, h, R));
+  vec2 a = vec2(p.x + h.x, p.y + h.y);
+  float w = 2.0 * h.x, t = 2.0 * h.y;
+  float low = -p.y - h.y, high = p.y - h.y, right = p.x - h.x, left = -p.x - h.x;
+  float most = max(max(low, high), max(right, left));
+  float s = most == low ? a.x : most == right ? w + a.y : most == high ? w + t + (w - a.x) : 2.0 * w + t + (t - a.y);
+  return vec2(clamp(s, 0.0, 2.0 * (w + t)), d);
+}
+// A stroke of light at a distance: a fine core and the air round it.
+float glow(float d, float hot) { return exp(-d * d / 1.1) * 1.25 + (0.55 / (1.0 + d * d * 0.16) + 0.16 * exp(-d / 17.0)) * hot; }
+
+vec4 film(vec2 p) {
+  vec2 h = uHalf;
+  float whole = uPlate.z + 4.0 * (h.x + h.y);
+  float begun = uLine.x * whole, written = uLine.y * whole;
+  vec4 c = vec4(0.0);
+
+  // The plate behind: ink-dark, clearing out of smoke from where the pen has been.
+  float d = box(p, h, R);
+  vec4 n = noise(p * 0.0011 + vec2(uPlate.w * 0.05, -uPlate.w * 0.03));
+  vec4 m = noise(p * 0.0034 - vec2(uPlate.w * 0.08, 0.0));
+  float smoke = n.x * 0.62 + m.y * 0.38;
+  float across = (p.x + h.x) / (2.0 * h.x);
+  float there = smoothstep(0.0, 0.34, uPlate.x * 1.75 - across * 0.62 - smoke * 0.72);
+  float shade = 0.40 * smoothstep(30.0, -26.0, box(p + vec2(-5.0, 13.0), h, 24.0)) * there;
+  c = vec4(0.0, 0.0, 0.0, shade);
+  float cover = inside(d);
+  if (cover > 0.0) {
+    vec3 ink = uGround * (0.80 + 0.5 * smoothstep(-h.y, h.y, p.y));
+    ink += uLight * 0.030 * exp(-length((p - vec2(uPlate.y, 0.0)) * vec2(1.0, 1.4)) / 170.0);
+    // Smoke still in the room is lit by the line.
+    float edge = there * (1.0 - there) * 4.0;
+    ink += uLight * edge * (0.05 + 0.16 * smoke) * uLine.w;
+    ink *= 1.0 - 0.5 * words(p + vec2(-1.4, 2.2), 2.2);
+    c = over(c, vec4(ink, 1.0) * cover * there * uOpacity);
+  }
+
+  // The line itself: the flourish first, then the frame, one stroke.
+  float best = 1e5, along = 0.0;
+  vec2 q = p - vec2(uPlate.y, 0.0);
+  if (abs(q.x) < 190.0) {
+    for (int i = 0; i < ${String(STEPS)}; i++) {
+      vec2 a = uPath[i].xy, b = uPath[i + 1].xy - a;
+      float t = clamp(dot(q - a, b) / dot(b, b), 0.0, 1.0);
+      float s = mix(uPath[i].z, uPath[i + 1].z, t);
+      // Only what is written now: past the pen there is nothing to be near.
+      if (s > written || s < begun) t = clamp((clamp(s, begun, written) - uPath[i].z) / max(uPath[i + 1].z - uPath[i].z, 0.01), 0.0, 1.0);
+      if (uPath[i].z > written || uPath[i + 1].z < begun) continue;
+      float e = length(q - a - b * t);
+      if (e < best) { best = e; along = uPath[i].z; }
+    }
+  }
+  // A pen's line: thick where it turns down, fine at both ends.
+  float swell = 0.55 + 0.75 * sin(3.14159 * clamp(along / uPlate.z, 0.0, 1.0));
+  float hot = uLine.w;
+  float light = best < 1e4 ? glow(best / swell, 0.25 + 0.75 * hot) : 0.0;
+  vec2 f = frame_(p, h);
+  float s = uPlate.z + f.x;
+  float off = length(vec2(max(0.0, max(s - written, begun - s)), f.y));
+  // Dimmer the longer ago it was written.
+  float age = mix(0.55, 1.0, exp(-max(written - s, 0.0) / 420.0));
+  light = max(light, glow(off / 0.86, 0.25 + 0.75 * hot) * mix(0.62, age, hot));
+  vec3 lit = uLight * light * mix(0.72, 1.35, hot) + vec3(1.0) * light * light * 0.22 * hot;
+  c = over(c, vec4(lit, clamp(max(lit.r, lit.g), 0.0, 1.0)));
+
+  // The head: a true light, brighter than anything near it.
+  if (uLine.z > 0.001) {
+    float at = uLine.x > 0.0 ? begun : written;
+    vec2 head;
+    if (at < uPlate.z) {
+      head = uPath[0].xy;
+      for (int i = 0; i < ${String(STEPS)}; i++)
+        if (uPath[i].z <= at) head = mix(uPath[i].xy, uPath[i + 1].xy, clamp((at - uPath[i].z) / max(uPath[i + 1].z - uPath[i].z, 0.01), 0.0, 1.0));
+      head.x += uPlate.y;
+    } else {
+      float g = at - uPlate.z, w = 2.0 * h.x, t = 2.0 * h.y;
+      head = g < w ? vec2(g - h.x, -h.y) : g < w + t ? vec2(h.x, g - w - h.y) : g < 2.0 * w + t ? vec2(h.x - (g - w - t), h.y) : vec2(-h.x, h.y - (g - 2.0 * w - t));
+      vec2 corner = abs(head) - h + R;
+      if (corner.x > 0.0 && corner.y > 0.0) head = sign(head) * (h - R + normalize(corner) * R);
+    }
+    float r2 = dot(p - head, p - head);
+    float burn = exp(-r2 / 11.0) * 3.0 + 9.0 / (11.0 + r2) + 0.24 * exp(-sqrt(r2) / 26.0) + 0.05 * exp(-sqrt(r2) / 80.0);
+    vec3 flame = mix(uLight, vec3(1.0), clamp(burn * 0.5, 0.0, 0.9)) * burn * uLine.z;
+    c = over(c, vec4(flame, clamp(max(flame.r, flame.g), 0.0, 1.0)));
+  }
+  return c;
+}
+`;
+
+export const lightDrawing: Film = {
+  font: 'Libre Baskerville',
+  type: [
+    [48, 400, 0.005],
+    [26, 400, 0.02],
+    [23, 400, 0.02],
+  ],
+  pad: [30, 62, 30, 14],
+  lead: LEAD,
+  bleed: [84, 64, 84, 64],
+  colours: { ground: '#0d0f16', ink: '#fdf6e8', light: '#f3d49a' },
+  settleMs: SETTLE,
+  line: ({ ink, light }, line) => ({ color: line === 0 ? ink : `color-mix(in srgb, ${ink} 40%, ${light})` }),
+  words({ phase, ms, inMs }, line) {
+    if (phase === 'rest') return { opacity: 1 };
+    if (phase === 'in') {
+      const t = easeInOut(part(ms, 560 + line * 130, Math.min(inMs - 20, 1320 + line * 130)));
+      return { opacity: smooth(part(t, 0, 0.5)), to: t };
+    }
+    const t = easeIn(part(ms, 40 + line * 30, 430 + line * 30), 1.6);
+    return { opacity: 1 - smooth(part(t, 0.6, 1)), from: t };
+  },
+  card: ({ ground, light }) => ({
+    borderRadius: 'calc(var(--film) * 14)',
+    background: `radial-gradient(circle at calc(var(--film) * 72) 50%, color-mix(in srgb, ${light} 12%, ${ground}), ${ground} calc(var(--film) * 220))`,
+    boxShadow: `inset 0 0 0 max(1px, calc(var(--film) * 1.4)) ${light}, 0 calc(var(--film) * 12) calc(var(--film) * 28) rgba(0, 0, 0, 0.42)`,
+  }),
+  make: shaderFilm(GLSL, (f) => {
+    const m = moment(f);
+    const breath = f.phase === 'rest' ? Math.sin(Math.PI * part(f.ms, 400, SETTLE)) ** 2 : 0;
+    return {
+      uPath: PATH.points,
+      uLine: [m.from, m.to, m.head, m.warm + 0.24 * breath],
+      uPlate: [
+        m.clear,
+        -f.box.w / 2 + 14 + LEAD / 2,
+        PATH.length,
+        (f.phase === 'rest' ? f.inMs : f.ms) / 1000 + (f.phase === 'out' ? 3 : 0),
+      ],
+    };
+  }),
+};

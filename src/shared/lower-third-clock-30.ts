@@ -1,6 +1,9 @@
 import { LOWER_THIRD_NAMES_30, isLowerThirdStyle30 } from './lower-third-identity-30';
 
-/** Approved alpha.30 catalogue. All times are milliseconds on the shared show clock. */
+/**
+ * Approved alpha.30 catalogue, and after it alpha.31's own (group 'film': drawn by render/films/). All times are
+ * milliseconds on the shared show clock.
+ */
 export interface LowerThirdDesign30 {
   id: string;
   name: string;
@@ -1043,6 +1046,78 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
     nextMs: 1100,
     outMs: 850,
     parts: 41,
+  },
+  {
+    id: 'LG-01',
+    name: LOWER_THIRD_NAMES_30['lt30-LG-01'],
+    words:
+      'A bead of mercury falls, spreads into a mirror-bright bar and settles; the words come up cut into it. Going, it draws together and drops away.',
+    group: 'film',
+    movements: ['in', 'next', 'out'],
+    inMs: 1700,
+    nextMs: 900,
+    outMs: 720,
+    parts: 1,
+  },
+  {
+    id: 'LG-02',
+    name: LOWER_THIRD_NAMES_30['lt30-LG-02'],
+    words:
+      'A thick slab of clear glass turns in from the side, and one light runs through it and lights the words. Going, it turns away to a bright edge that closes.',
+    group: 'film',
+    movements: ['in', 'next', 'out'],
+    inMs: 1700,
+    nextMs: 900,
+    outMs: 700,
+    parts: 1,
+  },
+  {
+    id: 'LG-03',
+    name: LOWER_THIRD_NAMES_30['lt30-LG-03'],
+    words:
+      'A ring of light opens round a dark disc; its bright bead runs along and draws the plate out of the dark. The ring stays beside the name, and wanes as it goes.',
+    group: 'film',
+    movements: ['in', 'next', 'out'],
+    inMs: 1800,
+    nextMs: 900,
+    outMs: 720,
+    parts: 1,
+  },
+  {
+    id: 'LG-04',
+    name: LOWER_THIRD_NAMES_30['lt30-LG-04'],
+    words:
+      'One line of light writes a flourish and the frame in a single stroke, and the plate clears behind it like smoke. Going, the line is taken up again.',
+    group: 'film',
+    movements: ['in', 'next', 'out'],
+    inMs: 1700,
+    nextMs: 900,
+    outMs: 700,
+    parts: 1,
+  },
+  {
+    id: 'LG-05',
+    name: LOWER_THIRD_NAMES_30['lt30-LG-05'],
+    words:
+      'Sheets of gold leaf drift in, lie down with torn edges and are smoothed by a breath; the words are what the gold leaves bare. Going, it lifts off in flakes.',
+    group: 'film',
+    movements: ['in', 'next', 'out'],
+    inMs: 1800,
+    nextMs: 900,
+    outMs: 720,
+    parts: 1,
+  },
+  {
+    id: 'LG-06',
+    name: LOWER_THIRD_NAMES_30['lt30-LG-06'],
+    words:
+      'Two halves of a steel plate slide out from a brass post, shut, and a lock turns a quarter and stops. Going, it unlocks and draws itself in.',
+    group: 'film',
+    movements: ['in', 'next', 'out'],
+    inMs: 1650,
+    nextMs: 900,
+    outMs: 700,
+    parts: 1,
   },
 ];
 export type LowerThirdPhase30 = 'in' | 'rest' | 'next' | 'out';

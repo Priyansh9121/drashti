@@ -108,7 +108,7 @@ function phoneRecover(): Plugin {
  * the page stands: so they are not asked for beside it, only once it has come.
  */
 const LATER_PIECE =
-  /(?:LowerThirdDrawing|message-motion|big-moment-backends|three-backends|native-part-texture|TimerShowStage|ShowsAhead)-[^/]+\.js$/u;
+  /(?:LowerThirdDrawing|FilmLowerThird|message-motion|big-moment-backends|three-backends|native-part-texture|TimerShowStage|ShowsAhead)-[^/]+\.js$/u;
 
 /**
  * The built stylesheets with Tailwind's group-has selectors written with their class last: the same selectors, so the

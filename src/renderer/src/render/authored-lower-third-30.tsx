@@ -14,6 +14,7 @@ import {
   type LowerThirdPhase30,
 } from '../../../shared/lower-third-clock-30';
 import { engineNow, onClockJump } from './clock';
+import { ReadingPlane } from './ReadingPlane';
 import { wakeAt } from './wake-at';
 import './lt30-keyframes.css';
 
@@ -403,27 +404,7 @@ export function AuthoredLowerThird30({
       data-lt-phase={viewPhase ?? (phase === 'rest' || phase === 'next' ? 'still' : phase)}
       style={{ position: 'absolute', inset: 0, containerType: 'inline-size' }}
     >
-      <div
-        data-lt-reading-plane
-        role="group"
-        aria-label="Lower third"
-        style={{
-          position: 'absolute',
-          width: 1,
-          height: 1,
-          overflow: 'hidden',
-          clipPath: 'inset(50%)',
-          whiteSpace: 'nowrap',
-        }}
-      >
-        {lines
-          .filter((line) => line.trim())
-          .map((line, index) => (
-            <div data-lt-line="" key={index}>
-              {line}
-            </div>
-          ))}
-      </div>
+      <ReadingPlane lines={lines} />
       <div
         aria-hidden="true"
         data-lt30-placement
