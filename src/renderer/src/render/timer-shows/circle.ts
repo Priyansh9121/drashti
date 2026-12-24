@@ -1,6 +1,7 @@
 import { art } from './art';
 import { type Box, type DrawShow, END_MS, type ShowFrame } from './frame';
 import {
+  acrossOf,
   between,
   cells,
   chance,
@@ -100,7 +101,7 @@ function sceneOf(f: ShowFrame): Scene {
 
 /** The largest a text can stand in the disc: its first and last digits are round, and reach into no corner. */
 function tall(s: Scene, text: string, alone: boolean): number {
-  const wide = Array.from(text).reduce((sum, ch) => sum + (/\d/u.test(ch) ? 0.62 : 0.3), 0) / 2 - 0.03;
+  const wide = acrossOf(text) / 2 - 0.03;
   return Math.min((0.92 * s.r) / Math.hypot(wide, 0.3), alone ? 1.5 * s.r : s.f.numbers.h);
 }
 const rowOf = (s: Scene, h: number): Box => ({ x: s.x - 5 * h, y: s.y - h / 2, w: 10 * h, h });

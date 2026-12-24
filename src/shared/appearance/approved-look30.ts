@@ -11,9 +11,6 @@ import { oklabMix } from './oklab';
 export const APPROVED_COLOURS_30 = approved.keep;
 export type ApprovedColour30 = (typeof APPROVED_COLOURS_30)[number];
 
-/** The four stops of the sun and moon switch, in the order of the day: sunrise, day, dusk, night. */
-export const SWITCH_STOPS = ['s75', 's82', 's92', 's83'] as const;
-
 /**
  * The colour that belongs to this one, as light as it is dark: the one it names (`pair`), else Pearl Day for a dark one
  * and Eclipse Night for a light one. One's own is not in the list: `dark` says what it is.
@@ -336,6 +333,9 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
         ? paints.fr
         : paints.tx
       : 'initial',
+    // The light on what is pointed at, which only some of glass have as a paint of its own: on a pane, and on the ground.
+    '--console-hv': 'initial',
+    '--console-hg': 'initial',
     ...Object.fromEntries(
       Object.keys(APPROVED_COLOURS_30[0]?.t ?? {}).map((key) => [`--console-${key}`, 'initial']),
     ),

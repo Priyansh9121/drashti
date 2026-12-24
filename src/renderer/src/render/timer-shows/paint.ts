@@ -169,7 +169,3 @@ export function canvasSize(
   const scale = Math.min(seen / width, Math.sqrt((small ? MOST_SMALL : MOST) / (width * height)));
   return { w: Math.max(2, Math.round(width * scale)), h: Math.max(2, Math.round(height * scale)) };
 }
-
-/** Nobody can see this page: its window is behind others, minimized or not up. */
-export const hidden = (): boolean =>
-  document.visibilityState === 'hidden' || document.documentElement.dataset['windowVisible'] === 'no';
