@@ -330,7 +330,7 @@ for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id]) {
       const longAt = await begin(app, win, id, 'impact-cut', 2400, screens);
       await holdClock(app, longAt + 1);
       for (const page of screens)
-        await expect.poll(async () => (await sample(layer(page))).flash?.opacity).toBeCloseTo(0.36, 8);
+        await expect.poll(async () => (await sample(layer(page))).flash?.opacity).toBeCloseTo(0.16, 8);
       await holdClock(app, longAt + 161);
       for (const page of screens) {
         await expect.poll(async () => (await sample(layer(page))).flash?.opacity).toBe(0);

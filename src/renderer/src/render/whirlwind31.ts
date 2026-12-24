@@ -358,14 +358,15 @@ function piecesFor(aspect: number): WhirlwindPieces31 {
   return pieces;
 }
 
-function program(gl: WebGL2RenderingContext, vertex: string, fragment: string): WebGLProgram {
+/** One program of a slide change's own drawing. */
+export function glProgram(gl: WebGL2RenderingContext, vertex: string, fragment: string): WebGLProgram {
   const made = gl.createProgram();
   for (const [kind, source] of [
     [gl.VERTEX_SHADER, vertex],
     [gl.FRAGMENT_SHADER, fragment],
   ] as const) {
     const shader = gl.createShader(kind);
-    if (!shader) throw new Error('Whirlwind shader unavailable');
+    if (!shader) throw new Error('Slide change shader unavailable');
     gl.shaderSource(shader, source);
     gl.compileShader(shader);
     gl.attachShader(made, shader);
@@ -373,7 +374,7 @@ function program(gl: WebGL2RenderingContext, vertex: string, fragment: string): 
   }
   gl.linkProgram(made);
   if (!gl.getProgramParameter(made, gl.LINK_STATUS) && !gl.isContextLost())
-    throw new Error(`Whirlwind drawing unavailable: ${gl.getProgramInfoLog(made) ?? ''}`);
+    throw new Error(`Slide change drawing unavailable: ${gl.getProgramInfoLog(made) ?? ''}`);
   return made;
 }
 
@@ -402,9 +403,9 @@ export function createWhirlwindBackend31(canvas: HTMLCanvasElement): OutputEffec
   const chance = Float32Array.from({ length: WHIRLWIND_SPARKS31 * 4 }, random);
   const made = () => {
     const programs = {
-      ground: program(gl, WHIRLWIND_SHADERS31.full, WHIRLWIND_SHADERS31.ground),
-      piece: program(gl, WHIRLWIND_SHADERS31.pieceVertex, WHIRLWIND_SHADERS31.piece),
-      spark: program(gl, WHIRLWIND_SHADERS31.sparkVertex, WHIRLWIND_SHADERS31.spark),
+      ground: glProgram(gl, WHIRLWIND_SHADERS31.full, WHIRLWIND_SHADERS31.ground),
+      piece: glProgram(gl, WHIRLWIND_SHADERS31.pieceVertex, WHIRLWIND_SHADERS31.piece),
+      spark: glProgram(gl, WHIRLWIND_SHADERS31.sparkVertex, WHIRLWIND_SHADERS31.spark),
     };
     const places = new Map<WebGLProgram, Record<string, WebGLUniformLocation | null>>();
     for (const one of Object.values(programs)) {

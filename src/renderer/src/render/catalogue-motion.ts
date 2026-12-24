@@ -1,4 +1,5 @@
-import { isBigMoment30, phase2Maximum30 } from '../../../shared/big-moments30';
+import { phase2Maximum30 } from '../../../shared/big-moments30';
+import { drawsWholeSlides } from '../../../shared/hall-moves';
 import type { Movement } from '../../../shared/looks';
 import type { TransitionKind } from '../../../shared/model';
 import { resolveSlideMotion } from '../motion/policy';
@@ -59,8 +60,8 @@ export const failedKindsAt = (
 /**
  * Whether a change plays on a Calm screen because a volunteer chose it, drawn as a Bold screen draws it (alpha.31). It
  * keeps to Curved reveal's rules: a Fade with reduced motion, on a weak computer, and where slides are drawn as a lower
- * third. The ones held for their flash, or because LIVE could not show them, are not in WORD_MOVES31. A kirtan's words
- * never come word by word: there Word by word is Line cascade.
+ * third. One the graphics chip draws (CHIP_MOVES) is a Fade where there is none to draw it, as in LIVE. A kirtan's
+ * words never come word by word: there Word by word is Line cascade.
  */
 export function playsAsChosen31(requested: TransitionKind, policy: CatalogueMotionPolicy): boolean {
   if (policy.movement !== 'calm' || policy.prefersReducedMotion || policy.weak || policy.fullSlide === false)
@@ -77,7 +78,7 @@ export function resolveTransitionKind(
     ? { ...asked, movement: 'bold' }
     : asked;
   if (isPhase2Transition(requested) && policy.failedKinds?.includes(requested)) return 'dissolve';
-  if (isBigMoment30(requested)) {
+  if (drawsWholeSlides(requested)) {
     return policy.prefersReducedMotion || policy.gpuAvailable === false || policy.fullSlide === false
       ? 'dissolve'
       : requested;

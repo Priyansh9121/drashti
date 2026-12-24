@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { drawsWholeSlides, isHallMove } from '../../../shared/hall-moves';
 import type { Size } from '../../../shared/scaling';
 import type {
   Phase2TransitionKind,
@@ -49,6 +50,7 @@ export function TransitionShaderEffects({
     if (!hostElement || !canvas.current) return;
     const roots = (refs: (RefObject<HTMLDivElement | null> | undefined)[]) =>
       refs.map((ref) => ref?.current ?? null).filter((node): node is HTMLDivElement => node !== null);
+    const whole = drawsWholeSlides(shader);
     const binding = bindTransitionShader({
       host: hostElement,
       canvas: canvas.current,
@@ -59,38 +61,16 @@ export function TransitionShaderEffects({
       active: true,
       visible: true,
       gpu,
-      // Whirlwind alone needs WebGL2: a chip that refuses it still draws every other change.
-      onFailure: () => onFailure(kind, shader === 'whirlwind' ? 'kind' : 'chip'),
+      // Whirlwind and "Water, glass and light" need WebGL2: a chip that refuses it still draws every other change.
+      onFailure: () => onFailure(kind, shader === 'whirlwind' || isHallMove(shader) ? 'kind' : 'chip'),
       onCaptureFailure: () => onFailure(kind, 'slide'),
-      incoming: () =>
-        shader === 'photo-tunnel' || shader === 'whirlwind'
-          ? roots([incomingPictures, incomingOrnaments, incoming])
-          : shader === 'letter-portal'
-            ? roots([incomingPictures, incomingOrnaments, incoming])
-            : roots([
-                ...(shader === 'gold-dust' || shader === 'line-drawing' ? [incomingPictures] : []),
-                incomingOrnaments,
-                incoming,
-              ]),
-      outgoing: () =>
-        shader === 'photo-tunnel' || shader === 'whirlwind'
-          ? roots([outgoingPictures, outgoingOrnaments, outgoing])
-          : shader === 'letter-portal'
-            ? roots([outgoingPictures, outgoingOrnaments, outgoing])
-            : roots([
-                ...(shader === 'gold-dust' || shader === 'line-drawing' ? [outgoingPictures] : []),
-                outgoingOrnaments,
-                outgoing,
-              ]),
-      ...(shader === 'letter-portal'
-        ? { outgoingShape: () => roots([outgoing]), outgoingBackground: () => roots([outgoingPictures]) }
-        : {}),
-      ...(shader === 'gold-dust' ||
-      shader === 'line-drawing' ||
-      shader === 'photo-tunnel' ||
-      shader === 'whirlwind'
+      // One that draws whole slides is given their pictures too.
+      incoming: () => roots([...(whole ? [incomingPictures] : []), incomingOrnaments, incoming]),
+      outgoing: () => roots([...(whole ? [outgoingPictures] : []), outgoingOrnaments, outgoing]),
+      ...(shader === 'letter-portal' ? { outgoingShape: () => roots([outgoing]) } : {}),
+      ...(whole && !isHallMove(shader)
         ? {
-            incomingBackground: () => roots([incomingPictures]),
+            ...(shader === 'letter-portal' ? {} : { incomingBackground: () => roots([incomingPictures]) }),
             outgoingBackground: () => roots([outgoingPictures]),
           }
         : {}),

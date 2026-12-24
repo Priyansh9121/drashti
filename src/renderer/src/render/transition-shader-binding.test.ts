@@ -5,6 +5,8 @@ import {
   paintBoundTransitionShader,
   type ShaderBindingOptions,
 } from './transition-shader-binding';
+import { BIG_MOMENTS_30 } from '../../../shared/big-moments30';
+import { HALL_MOVES } from '../../../shared/hall-moves';
 import { PHASE2_TRANSITIONS } from '../../../shared/phase2-transition-registry';
 import { catalogueFrame, paintCatalogueLayers } from './catalogue-paint';
 import { nativeTextureResourceAllowed, nativeTextureImageAllowed } from './native-part-texture';
@@ -375,7 +377,7 @@ describe('production native-part shader binding', () => {
   });
 });
 
-it.each(['gold-dust', 'photo-tunnel', 'letter-portal', 'line-drawing', 'whirlwind'] as const)(
+it.each([...BIG_MOMENTS_30, ...HALL_MOVES].map((item) => item.kind))(
   'lets %s own captured content for its full clock, restoring DOM at settlement',
   async (shader) => {
     const x = fixture({ kind: shader, shader });
@@ -562,7 +564,7 @@ describe('a slide whose Timer ticks while a change runs', () => {
       for (const tick of ticks) tick([{ type: 'characterData' } as MutationRecord], {} as MutationObserver);
     };
   };
-  it.each(['gold-dust', 'photo-tunnel', 'letter-portal', 'line-drawing', 'whirlwind'] as const)(
+  it.each([...BIG_MOMENTS_30, ...HALL_MOVES].map((item) => item.kind))(
     '%s flies on with the two pictures it took',
     async (shader) => {
       const tick = ticking(),
@@ -646,5 +648,62 @@ describe('Whirlwind, its pictures not ready at once', () => {
     expect(half).toBeCloseTo(0.5, 1);
     expect(at(1)).toEqual([1, 1, 0, 0]);
     binding?.dispose();
+  });
+});
+
+describe('"Water, glass and light", its pictures not ready at once', () => {
+  const late = (come: Promise<HTMLCanvasElement>) => {
+    const x = fixture({ kind: 'liquid', shader: 'liquid' });
+    const binding = bindTransitionShader(x.options, () => come, x.factory);
+    const layers = {
+      in: x.incoming[0] ?? null,
+      out: x.outgoing[0] ?? null,
+      wordsIn: x.incoming[1] ?? null,
+      wordsOut: x.outgoing[1] ?? null,
+      effects: x.options.host,
+    };
+    // 1200 ms: 0.1 is 120 ms.
+    const at = (progress: number) => {
+      paintCatalogueLayers(layers, 'liquid', progress, size, 1200);
+      return [layers.in, layers.wordsIn, layers.out, layers.wordsOut].map((part) =>
+        Number(part?.style.opacity),
+      );
+    };
+    return { ...x, binding, at };
+  };
+
+  it('leaves the old slide whole for 240 ms, then fades, words and picture alike, to be read by 600 ms', () => {
+    const { at, binding } = late(new Promise<never>(() => undefined));
+    for (const progress of [0, 0.1, 0.2]) expect(at(progress)).toEqual([0, 0, 1, 1]);
+    const [picture = 0, words = 0] = at(0.35);
+    expect(picture).toBeCloseTo(0.5, 1);
+    expect(words).toBeCloseTo(0.5, 1);
+    expect(at(0.5)).toEqual([1, 1, 0, 0]);
+    binding?.dispose();
+  });
+
+  it('plays when they come just after, but never takes back a fade that is seen', async () => {
+    for (const [seen, plays] of [
+      [0.24, true],
+      [0.34, false],
+    ] as const) {
+      let come = (_: HTMLCanvasElement) => undefined as void;
+      const x = late(
+        new Promise((done) => {
+          come = done;
+        }),
+      );
+      for (const progress of [0.1, 0.21, seen]) x.at(progress);
+      come({} as HTMLCanvasElement);
+      await decoded();
+      await decoded();
+      const [picture = 0] = x.at(seen + 0.01);
+      expect(x.backend.draw).toHaveBeenCalledTimes(plays ? 2 : 0);
+      if (!plays) expect(picture).toBeGreaterThan(0.3);
+      // Sought back to the press, as only a test does, it is itself again.
+      x.at(0.1);
+      expect(x.backend.draw).toHaveBeenLastCalledWith('liquid', expect.objectContaining({ progress: 0.1 }));
+      x.binding?.dispose();
+    }
   });
 });

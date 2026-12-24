@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { BIG_MOMENTS_30 } from '../../../shared/big-moments30';
+import { HALL_MOVES, HALL_MOVES_NAME, type HallMove } from '../../../shared/hall-moves';
 import { PHASE2_TRANSITIONS } from '../../../shared/phase2-transition-registry';
 import {
   isAddedTransition,
@@ -10,15 +11,18 @@ import {
 } from '../../../shared/transition-registry';
 import { getCurrentEngineState } from '../engine/engine-store';
 import { somethingLive } from '../engine/something-live';
+import { effectsChip } from '../render/capability';
 import { catalogueFrame, paintCatalogueLayers } from '../render/catalogue-paint';
 import { EASE } from '../render/easing';
 import { createGoldDustBackend30 } from '../render/gold-dust30';
+import { createHallMoveScene, type HallMoveScene } from '../render/hall-moves';
 import { createLetterPortalBackend30 } from '../render/letter-portal30';
 import { createLineDrawingBackend30 } from '../render/line-drawing30';
 import type { OutputEffectBackend } from '../render/output-effect-session';
 import { createPhotoTunnelBackend30 } from '../render/photo-tunnel30';
 import { transitionFrame, wordsFrame, wordsMove } from '../render/transition-frame';
 import type { ReworkCommand } from '../render/transition-rework-types';
+import { hallClock } from '../render/transitions-phase2';
 import {
   WHIRLWIND_PIECES31,
   WHIRLWIND_POSE31,
@@ -44,8 +48,9 @@ import './transition-gallery31.css';
  * The slide changes as a gallery (alpha.31, the owner's 23 Dec "not much has been used": the Big moments were words at
  * the foot of a list). Each tile shows its change stopped where it is told best, and plays it as the mouse or the
  * keyboard comes to it: one at a time, and nothing runs otherwise. What moves is worked out by the very functions the
- * screens draw with; only the shaders' (and the whirlwind's) are drawn here with a plain pen, so no tile asks for the
- * graphics chip. The two slides are pictures of its own: nothing here knows the show, or reaches a screen.
+ * screens draw with; only the shaders' (and the whirlwind's) are drawn here with a plain pen. "Water, glass and light"
+ * alone asks for the graphics chip, one small canvas for all its tiles, given back as they rest. The two slides are
+ * pictures of its own: nothing here knows the show, or reaches a screen.
  */
 
 /** alpha.28's changes have no group of their own in the registry: each in the one it belongs to. */
@@ -71,8 +76,9 @@ const EARLIER: Record<string, readonly TransitionKind[]> = {
 };
 /** The registry's names for two of its groups, as a volunteer would say them. */
 const PLAINLY: Record<string, string> = { 'Text-led': 'Words', WebGL: 'Special' };
-/** The gallery's groups, Big moments first. */
+/** The gallery's groups, the changes of the whole slide first. */
 export const TRANSITION_GROUPS31: readonly { name: string; kinds: readonly TransitionKind[] }[] = [
+  { name: HALL_MOVES_NAME, kinds: HALL_MOVES.map((item) => item.kind) },
   { name: 'Big moments', kinds: BIG_MOMENTS_30.map((item) => item.kind) },
   ...['Fade', 'Move', 'Reveal', 'Light', 'Depth', 'Text-led', 'WebGL'].map((family) => ({
     name: PLAINLY[family] ?? family,
@@ -231,6 +237,37 @@ const own =
       });
   };
 
+/** The one graphics canvas of "Water, glass and light", while any of its tiles is drawn: null where there can be none. */
+let scene: HallMoveScene | null | undefined;
+let rests = 0;
+function hallScene(): HallMoveScene | null {
+  window.clearTimeout(rests);
+  if (scene === undefined)
+    try {
+      scene = effectsChip() ? createHallMoveScene(document) : null;
+    } catch {
+      scene = null;
+    }
+  if (scene)
+    rests = window.setTimeout(() => {
+      scene?.dispose();
+      scene = undefined;
+    }, 600);
+  return scene;
+}
+/** The hall's own drawing of it; a Fade, as the hall's too, on a computer that cannot draw it. */
+const hallMove =
+  (kind: HallMove): Make =>
+  (pen, a, b) =>
+  (p) => {
+    const drawn = hallScene()?.draw(kind, hallClock(p, lengthOf(kind)), a.whole, b.whole, W, H);
+    pen.drawImage(drawn ?? a.whole, 0, 0);
+    if (drawn) return;
+    pen.globalAlpha = smooth(p);
+    pen.drawImage(b.whole, 0, 0);
+    pen.globalAlpha = 1;
+  };
+
 /** Both slides cut to a circle about the middle, turned and grown, the next one as strong as `next`. */
 function disc(pen: Pen, a: Slide, b: Slide, next: number, radius: number, turn: number, grow = 1): void {
   pen.save();
@@ -334,6 +371,7 @@ const whirlwind: Make = (pen, a, b) => {
 };
 
 const DRAWN: Partial<Record<TransitionKind, Make>> = {
+  ...Object.fromEntries(HALL_MOVES.map((item) => [item.kind, hallMove(item.kind)])),
   'gold-dust': own('gold-dust', createGoldDustBackend30),
   'photo-tunnel': own('photo-tunnel', createPhotoTunnelBackend30),
   'letter-portal': own('letter-portal', createLetterPortalBackend30),
@@ -610,6 +648,12 @@ function Words({ lines }: { lines: readonly string[] }) {
 
 /** Where a change is told best with nothing moving, where that is not two fifths of the way. */
 const STILL: Partial<Record<TransitionKind, number>> = {
+  liquid: 0.3,
+  'fluted-glass': 0.28,
+  'ink-in-water': 0.24,
+  lens: 0.3,
+  'silk-curtain': 0.28,
+  dawn: 0.26,
   'photo-tunnel': 0.3,
   'letter-portal': 0.34,
   'line-drawing': 0.3,

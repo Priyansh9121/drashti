@@ -7,7 +7,7 @@ import {
   stepCount,
 } from '../../../shared/deck';
 import { CUT, type Transition, type TransitionKind } from '../../../shared/model';
-import { HELD_FADES31, WORD_MOVES31 } from '../../../shared/transition-registry';
+import { WORD_MOVES31 } from '../../../shared/transition-registry';
 import { Field, NumberInput, Select } from '../ui/Field';
 import { phase2DurationOnSelection } from '../../../shared/phase2-transition-registry';
 import { PaceField } from './TransitionPace';
@@ -163,7 +163,7 @@ function OwnTransition({
               onChange({ ...value, transition });
             }}
           />
-          {picture && [...WORD_MOVES31, ...HELD_FADES31, 'lines', 'words'].includes(t.kind) && (
+          {picture && [...WORD_MOVES31, 'lines', 'words'].includes(t.kind) && (
             <p className="text-xs text-muted" data-testid={`${testId}-picture-note`}>
               A deck’s slide is a picture: it fades on every screen.
             </p>

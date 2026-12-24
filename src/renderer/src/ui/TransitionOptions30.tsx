@@ -1,12 +1,18 @@
 import { useCallback, useState } from 'react';
 import type { ComponentProps, SyntheticEvent } from 'react';
 import { BIG_MOMENTS_30, isBigMoment30 } from '../../../shared/big-moments30';
+import { drawsWholeSlides, HALL_MOVES, HALL_MOVES_NAME, isHallMove } from '../../../shared/hall-moves';
 import { TRANSITION_KINDS, TRANSITION_NAMES } from '../../../shared/model';
-import { CHIP_FADES31, FLASH_FADES31, WORD_MOVES31 } from '../../../shared/transition-registry';
+import { CHIP_MOVES, WORD_MOVES31 } from '../../../shared/transition-registry';
 import { chunk31 } from './chunk31';
 import { Select } from './Field';
 
-/** The same stored choices in every existing picker, with the owner's deliberate large changes together. */
+const GROUPS = [
+  { name: HALL_MOVES_NAME, moves: HALL_MOVES },
+  { name: 'Big moments', moves: BIG_MOMENTS_30 },
+] as const;
+
+/** The same stored choices in every existing picker, with the owner's changes of the whole slide together. */
 export function TransitionOptions30({ repeat = false }: { repeat?: boolean }) {
   const kinds = repeat
     ? ['dissolve' as const, ...TRANSITION_KINDS.filter((kind) => kind !== 'dissolve')]
@@ -14,19 +20,21 @@ export function TransitionOptions30({ repeat = false }: { repeat?: boolean }) {
   return (
     <>
       {kinds
-        .filter((kind) => !isBigMoment30(kind))
+        .filter((kind) => !drawsWholeSlides(kind))
         .map((kind) => (
           <option key={kind} value={kind}>
             {TRANSITION_NAMES[kind]}
           </option>
         ))}
-      <optgroup label="Big moments">
-        {BIG_MOMENTS_30.map((item) => (
-          <option key={item.kind} value={item.kind}>
-            {item.name}
-          </option>
-        ))}
-      </optgroup>
+      {GROUPS.map(({ name, moves }) => (
+        <optgroup key={name} label={name}>
+          {moves.map((item) => (
+            <option key={item.kind} value={item.kind}>
+              {item.name}
+            </option>
+          ))}
+        </optgroup>
+      ))}
     </>
   );
 }
@@ -35,13 +43,13 @@ export function TransitionOptions30({ repeat = false }: { repeat?: boolean }) {
 export function transitionNote31(kind: string): string | null {
   if (isBigMoment30(kind))
     return `${kind === 'whirlwind' ? 'The boldest change: the slide breaks into pieces. Not for a slide with a murti or a saint’s photo.' : 'Big moments are calm changes.'} Reduced motion and screens that cannot draw them smoothly use Fade.`;
+  if (isHallMove(kind))
+    return 'A calm change of the whole slide, its picture too. LIVE shows a plain Fade while the hall plays it. With reduced motion, or on a slow computer, it is a Fade there too.';
   if (kind === 'words') return 'For titles and announcements: a kirtan’s slides play it as Line cascade.';
   if (kind === 'curved-reveal')
     return 'The next slide comes up from below behind a curve, its picture too. With reduced motion, or on a slow computer, it is a Fade.';
-  if ((CHIP_FADES31 as readonly string[]).includes(kind))
-    return 'The hall’s screens play this as a Fade, so that LIVE shows what they show.';
-  if ((FLASH_FADES31 as readonly string[]).includes(kind))
-    return 'The hall’s screens play this as a Fade: its flash of light would be too much when Next is pressed quickly.';
+  if ((CHIP_MOVES as readonly string[]).includes(kind))
+    return 'It moves the words; pictures always fade. LIVE shows a plain Fade while the hall plays it. With reduced motion, or on a slow computer, it is a Fade there too.';
   return (WORD_MOVES31 as readonly string[]).includes(kind)
     ? 'It moves the words; pictures always fade. With reduced motion, or on a slow computer, it is a Fade.'
     : null;

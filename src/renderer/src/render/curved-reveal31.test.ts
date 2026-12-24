@@ -49,17 +49,22 @@ const arcAt = (cut: ReturnType<typeof cutOf>, t: number) => {
 };
 
 describe('Curved reveal', () => {
-  it('is a new kind at the very end: no kind before it changes its number, and it is nobody’s default', () => {
-    expect(TRANSITION_KINDS.at(-1)).toBe('curved-reveal');
+  it('came after every kind there was: none changed its number, nor has it since, and it is nobody’s default', () => {
+    expect(TRANSITION_KINDS.indexOf('curved-reveal')).toBe(72);
     expect(TRANSITION_KINDS.indexOf('whirlwind')).toBe(71);
-    expect(CATALOGUE_TRANSITIONS.at(-1)).toEqual({
+    expect(CATALOGUE_TRANSITIONS.find((item) => item.kind === 'curved-reveal')).toEqual({
       number: 64,
       kind: 'curved-reveal',
       name: 'Curved reveal',
       durationMs: 900,
     });
     expect(CATALOGUE_TRANSITIONS.find((item) => item.kind === 'whirlwind')?.number).toBe(63);
-    expect(PHASE2_TRANSITIONS.at(-1)).toMatchObject({ family: 'Reveal', tier: 'pro', durationMs: 900 });
+    expect(PHASE2_TRANSITIONS[45]).toMatchObject({
+      kind: 'curved-reveal',
+      family: 'Reveal',
+      tier: 'pro',
+      durationMs: 900,
+    });
     expect(PHASE2_PACES.map((pace) => phase2TransitionPace('curved-reveal', pace))).toEqual([540, 900, 1440]);
   });
 

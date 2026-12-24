@@ -1,10 +1,11 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isBigMoment30 } from '../../src/shared/big-moments30';
 import { gpuKindOf } from '../../src/shared/capability-profile';
+import { isHallMove } from '../../src/shared/hall-moves';
 import type { TransitionKind } from '../../src/shared/model';
 import { PHASE2_TRANSITIONS } from '../../src/shared/phase2-transition-registry';
-import { HELD_FADES31 } from '../../src/shared/transition-registry';
 import { TRANSITION_REWORKS, isTransitionRework } from '../../src/shared/transition-reworks-29';
 import {
   importAndGetIds,
@@ -35,9 +36,8 @@ import { skipOnCiEpyc7763 } from './software-gl-crash-runner';
  * the 16 CSS ones and the 7 WebGL ones, played in the built app on a real audience screen and the stream's page, frame by frame from the shared
  * held clock. Each must end on the incoming slide with its words and logo clear (BASICS point 12, as the review page's
  * end-state gate checks it: at the end and in the hold every incoming word is revealed, at least 95 % opaque, with
- * nothing that draws stacked above it; a GL tile's pixels settled by its end). Calm plays each as itself but one that
- * is held (alpha.31: a chosen change plays; one that flashes, or that LIVE cannot show, does not); Reduced and a
- * computer without a graphics chip get the 500 ms Fade.
+ * nothing that draws stacked above it; a GL tile's pixels settled by its end). Calm plays each as itself
+ * (alpha.31: a chosen change plays); Reduced and a computer without a graphics chip get the 500 ms Fade.
  * Generated pictures and placeholder words only.
  */
 
@@ -457,22 +457,30 @@ async function expectSettled(page: Page, logo: string, label: string) {
   return expectClear(page, 'settled', logo, label);
 }
 
-// Keep the original22 with Curved reveal, and all five additions, as required proofs, independently runnable while repairing their renderers.
+// The original22 with Curved reveal, the five Big moments and the six of "Water, glass and light": each a proof of
+// its own, so one can be run while its drawing is worked on.
 for (const proof of [
   { name: '23 non-rework transitions', rows: chosenOf(NEW22.filter((item) => !('nativeEffect' in item))) },
-  { name: 'five native big moments', rows: chosenOf(NEW22.filter((item) => 'nativeEffect' in item)) },
+  { name: 'five native big moments', rows: chosenOf(NEW22.filter((item) => isBigMoment30(item.kind))) },
+  { name: 'six of Water, glass and light', rows: chosenOf(NEW22.filter((item) => isHallMove(item.kind))) },
 ])
   test(`the ${proof.name} play frame by frame on audience and program and end clear`, async ({
     browserName: _browserName,
   }, info) => {
     test.setTimeout(420_000);
-    expect(NEW22).toHaveLength(28);
+    expect(NEW22).toHaveLength(34);
     expect(NEW22.filter((item) => 'nativeEffect' in item).map((item) => item.kind)).toEqual([
       'gold-dust',
       'photo-tunnel',
       'letter-portal',
       'line-drawing',
       'whirlwind',
+      'liquid',
+      'fluted-glass',
+      'ink-in-water',
+      'lens',
+      'silk-curtain',
+      'dawn',
     ]);
     expect(GL).toHaveLength(7);
     const data = info.outputPath('retained-user-data');
@@ -849,7 +857,7 @@ for (const proof of [
     }
   });
 
-test('Calm plays every chosen change but one that is held, and each screen’s own Reduced takes the 500 ms Fade', async ({
+test('Calm plays every chosen change, and each screen’s own Reduced takes the 500 ms Fade', async ({
   browserName: _browserName,
 }, info) => {
   skipOnCiEpyc7763('ui29-transitions-22, Calm and Reduced');
@@ -878,24 +886,20 @@ test('Calm plays every chosen change but one that is held, and each screen’s o
     const pages = [audience, program];
     for (const page of pages) await page.emulateMedia({ reducedMotion: 'no-preference' });
 
-    // Calm: every tier plays as itself at its own length (alpha.31); one that is held is the 500 ms Fade.
+    // Calm: every tier plays as itself at its own length (alpha.31).
     await setMovement(app, 'calm');
     for (const item of chosenOf(NEW22)) {
-      const plays = !HELD_FADES31.includes(item.kind);
       const at = await begin(app, win, id, item.kind, item.durationMs, pages);
       await holdClock(app, at + 1);
       for (const page of pages) {
         await expect(root(page)).toHaveAttribute('data-transition-requested', item.kind);
-        await expect(root(page), `Calm ${item.kind}`).toHaveAttribute(
-          'data-transition',
-          plays ? item.kind : 'dissolve',
-        );
-        await expect(page.locator('[data-transition-parts]')).toHaveCount(plays ? 1 : 0);
+        await expect(root(page), `Calm ${item.kind}`).toHaveAttribute('data-transition', item.kind);
+        await expect(page.locator('[data-transition-parts]')).toHaveCount(1);
         await expect(page.locator('canvas[data-transition-shader]')).toHaveCount(
-          'nativeEffect' in item ? 1 : 0,
+          'nativeEffect' in item || 'shader' in item ? 1 : 0,
         );
       }
-      const length = plays ? item.durationMs : FADE_MS;
+      const length = item.durationMs;
       await holdClock(app, at + length - 1);
       for (const page of pages) await expect(root(page)).toHaveAttribute('data-fading', 'true');
       await holdClock(app, at + length);

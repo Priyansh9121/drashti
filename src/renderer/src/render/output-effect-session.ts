@@ -5,6 +5,8 @@ export interface OutputEffectFrame {
   /** The binding already drew these exact immutable native snapshots on this canvas. Lifecycle checks still run. */
   reuseSnapshot?: boolean;
   progress: number;
+  /** The clock of a change of "Water, glass and light" (transitions-phase2.ts hallClock). */
+  clock?: number;
   size: Size;
   outgoing?: CanvasImageSource;
   incoming?: CanvasImageSource;

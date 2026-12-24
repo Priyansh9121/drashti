@@ -3,8 +3,8 @@ import { expect, test } from '@playwright/test';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { isBigMoment30 } from '../../src/shared/big-moments30';
 import { type LightGrid, ninths, redWatch, swings } from '../../src/shared/flash';
+import { drawsWholeSlides } from '../../src/shared/hall-moves';
 import { TRANSITION_KINDS, type TransitionKind } from '../../src/shared/model';
 import { chosen } from './flash-29';
 import {
@@ -180,11 +180,12 @@ async function framesOf(
     if (t >= ms) await expect(hall.locator('[data-layer="slide"][data-fading="true"]')).toHaveCount(0);
     else await expect(layer).toHaveAttribute('data-fade', Math.max(0, t / ms).toFixed(3));
   };
-  // A Big moment's own drawing is ready before a frame is judged, not the plain fade it stands in for until then; then
+  // A Big moment's own drawing (or one of "Water, glass and light") is ready before a frame is judged, not the plain
+  // fade it stands in for until then; then
   // back to the start, as it is drawn when it is ready in time.
   const ready = async () => {
-    if (!isBigMoment30(drawn)) return;
-    await at(Math.round(ms * 0.3));
+    if (!drawsWholeSlides(drawn)) return;
+    await at(Math.round(ms * 0.15));
     await expect(hall.locator(`[data-transition-shader="${drawn}"]`)).toBeVisible();
     await at(0);
   };

@@ -1,4 +1,5 @@
 import { BIG_MOMENTS_30, phase2Maximum30, type BigMoment30 } from './big-moments30';
+import { HALL_MOVES, type HallMove } from './hall-moves';
 import { TRANSITION_REWORKS as REWORKS } from './transition-reworks-29';
 /** Forty stable slots; the eighteen reviewed structures replace their variants in place. New ones go at the end. */
 export const PHASE2_TRANSITIONS = [
@@ -88,11 +89,12 @@ export const PHASE2_TRANSITIONS = [
     calmSafe: true,
     durationMs: 900,
   },
+  ...HALL_MOVES,
 ] as const;
 
 export type Phase2TransitionKind = (typeof PHASE2_TRANSITIONS)[number]['kind'];
 export type TransitionShader = Extract<(typeof PHASE2_TRANSITIONS)[number], { shader: string }>['shader'];
-export type TransitionTextureEffect = TransitionShader | BigMoment30;
+export type TransitionTextureEffect = TransitionShader | BigMoment30 | HallMove;
 export const PHASE2_TRANSITION_KINDS = PHASE2_TRANSITIONS.map((item) => item.kind);
 export const PHASE2_TRANSITION_NAMES = Object.fromEntries(
   PHASE2_TRANSITIONS.map((item) => [item.kind, item.name]),

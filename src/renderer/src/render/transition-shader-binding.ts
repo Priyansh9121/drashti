@@ -1,5 +1,6 @@
 import { nativeTextureSize30 } from './native-texture-size30';
-import { isBigMoment30, WHIRLWIND_WAITS31 } from '../../../shared/big-moments30';
+import { WHIRLWIND_WAITS31 } from '../../../shared/big-moments30';
+import { drawsWholeSlides, HALL_MOVES_WAIT, isHallMove } from '../../../shared/hall-moves';
 import { bigMoments } from './big-moments-load';
 import type { Size } from '../../../shared/scaling';
 import type {
@@ -58,7 +59,7 @@ export function bindTransitionShader(
   capture: typeof nativePartTexture = nativePartTexture,
   factory?: (canvas: HTMLCanvasElement) => OutputEffectBackend,
 ): TransitionShaderBinding | null {
-  const nativeMoment = isBigMoment30(options.shader);
+  const nativeMoment = drawsWholeSlides(options.shader);
   const doc = options.host.ownerDocument;
   if (options.scope === 'operator' || !options.active || !options.visible || !options.gpu) return null;
   bindings.get(options.host)?.dispose();
@@ -86,19 +87,12 @@ export function bindTransitionShader(
     outgoingBackground: HTMLCanvasElement | undefined;
   } | null = null;
   let session: OutputEffectSession | null = null;
+  /** Where its clock was as the fade in its place began to show. */
+  let fadesFrom: number | null = null;
   let last: { progress: number; wordProgress: number; size: Size } | null = null;
   const roots = () => [...options.incoming(), ...options.outgoing()];
   const restore = () => {
     options.canvas.style.display = 'none';
-    if (
-      nativeMoment &&
-      options.shader !== 'gold-dust' &&
-      options.shader !== 'letter-portal' &&
-      options.shader !== 'photo-tunnel' &&
-      options.shader !== 'line-drawing' &&
-      options.shader !== 'whirlwind'
-    )
-      return;
     const p = Math.min(1, Math.max(0, last?.progress ?? 0));
     const alpha = (last?.wordProgress ?? 0) >= 1 ? 1 : p * p * (3 - 2 * p);
     for (const root of options.incoming()) root.style.opacity = String(alpha);
@@ -233,13 +227,17 @@ export function bindTransitionShader(
         (pending ? pendingLayoutDensity !== layoutDensity : images?.layoutDensity !== layoutDensity)
       )
         request(size, pixels, layoutDensity);
+      // A change of "Water, glass and light" that has waited so long that its fade is seen stays that fade.
+      if (session || wordProgress <= 2 * HALL_MOVES_WAIT) fadesFrom = null;
+      else fadesFrom ??= wordProgress;
+      const stays = isHallMove(options.shader) && fadesFrom !== null && wordProgress > fadesFrom + 0.1;
       if (!images) return 'pending';
       const make =
         factory ??
-        (isBigMoment30(options.shader)
+        (drawsWholeSlides(options.shader)
           ? bigMoments.now()?.BIG_MOMENT_BACKENDS[options.shader]
           : threeBackendsNow()?.createOutputEffectBackend);
-      if (!make || late) return 'pending';
+      if (!make || late || stays) return 'pending';
       session ??= createOutputEffectSession(
         {
           ...options,
@@ -276,7 +274,7 @@ export function bindTransitionShader(
       if (
         !session.draw(options.shader, {
           progress: nativeMoment ? progress : wordProgress,
-          ...(nativeMoment ? { reuseSnapshot } : {}),
+          ...(nativeMoment ? { reuseSnapshot, clock: wordProgress } : {}),
           size: nativeMoment ? images.pixels : size,
           outgoing: images.outgoing,
           incoming: images.incoming,
@@ -290,15 +288,7 @@ export function bindTransitionShader(
       }
       nativePaintKey = nativeKey;
       options.canvas.style.display = '';
-      if (
-        !nativeMoment ||
-        options.shader === 'gold-dust' ||
-        options.shader === 'letter-portal' ||
-        options.shader === 'photo-tunnel' ||
-        options.shader === 'line-drawing' ||
-        options.shader === 'whirlwind'
-      )
-        for (const root of roots()) root.style.opacity = '0';
+      for (const root of roots()) root.style.opacity = '0';
       return 'painted';
     },
     dispose() {
@@ -330,7 +320,7 @@ export function bindTransitionShader(
     // leaves it to that fade: going back to the old slide would be seen. The next asks for it again.
     bigMoments.load().then(
       () => {
-        late = (last?.progress ?? 0) > 2 * WHIRLWIND_WAITS31;
+        late = !isHallMove(options.shader) && (last?.progress ?? 0) > 2 * WHIRLWIND_WAITS31;
         drawLast();
       },
       () => undefined,

@@ -51,9 +51,9 @@ describe('the reviewed R3 structures and owner-directed word timing preserve the
   });
   it('pins the approved source and retains all40 new IDs and the27 original slots', () => {
     expect(fixture.sourceSha256).toBe(TRANSITION_REWORK_SOURCE_SHA256);
-    expect(PHASE2_TRANSITIONS).toHaveLength(46);
-    expect(TRANSITION_KINDS).toHaveLength(73);
-    expect(new Set(TRANSITION_KINDS).size).toBe(73);
+    expect(PHASE2_TRANSITIONS).toHaveLength(52);
+    expect(TRANSITION_KINDS).toHaveLength(79);
+    expect(new Set(TRANSITION_KINDS).size).toBe(79);
     expect(TRANSITION_KINDS.slice(67)).toEqual([
       'gold-dust',
       'photo-tunnel',
@@ -61,6 +61,12 @@ describe('the reviewed R3 structures and owner-directed word timing preserve the
       'line-drawing',
       'whirlwind',
       'curved-reveal',
+      'liquid',
+      'fluted-glass',
+      'ink-in-water',
+      'lens',
+      'silk-curtain',
+      'dawn',
     ]);
   });
   it.each(fixture.items)('publishes the approved name/tier/pace for $id', (item) => {

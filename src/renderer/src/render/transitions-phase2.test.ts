@@ -88,8 +88,14 @@ describe('the approved forty output transitions', () => {
       'line-drawing',
       'whirlwind',
       'curved-reveal',
+      'liquid',
+      'fluted-glass',
+      'ink-in-water',
+      'lens',
+      'silk-curtain',
+      'dawn',
     ]);
-    expect(new Set(TRANSITION_KINDS).size).toBe(73);
+    expect(new Set(TRANSITION_KINDS).size).toBe(79);
   });
 
   it.each(REVIEWED_PHASE2_IDS)('seeks %s without moving or clipping the picture channel', (kind) => {

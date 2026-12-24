@@ -12,6 +12,7 @@ import {
   type SlideLayer,
 } from '../../shared/engine/state';
 import type { EngineAction } from './actions';
+import { asPressed } from '../../shared/transition-registry';
 import { withRecent } from '../../shared/stage-message';
 
 /** How long a message taken off stays among those leaving (its out is far shorter): then it is let go. */
@@ -181,7 +182,7 @@ export function reduce(state: EngineState, action: EngineAction): EngineState {
       // New content for the live slide (an edit or a re-import) keeps its time, so its videos carry on,
       // and how it came on (a dissolve is not run again); and where the time bar left its videos (Session 54).
       const shownAt = samePlace ? current.shownAt : at;
-      const came = samePlace ? current.transition : transition;
+      const came = samePlace ? current.transition : asPressed(transition, at, state.layers.slide);
       // A deck's slide up (Session 54, C2) keeps its step and its media where they are: shown again (a click on the
       // slide up) or with new content, it never starts again.
       const stepped = samePlace && current.step !== undefined;
