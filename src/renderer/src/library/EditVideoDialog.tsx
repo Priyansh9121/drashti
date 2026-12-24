@@ -765,24 +765,35 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
               )}
               {section === 'Picture' && (
                 <>
-                  <Field
-                    label="Frame shape"
-                    hint="Original shape follows your crop and rotation. Choose a fixed frame for blurred fill."
-                  >
-                    <Select
-                      value={draft.picture.frame ?? 'source'}
+                  <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                    <Field label="Frame shape" layout="inline">
+                      <Select
+                        value={draft.picture.frame ?? 'source'}
+                        onChange={(e) => {
+                          const frame = e.currentTarget.value as VideoEditFrame;
+                          setDraft((r) => ({ ...r, picture: { ...r.picture, frame } }));
+                        }}
+                      >
+                        <option value="source">Original shape</option>
+                        <option value="16:9">16:9</option>
+                        <option value="4:3">4:3</option>
+                        <option value="1:1">Square (1:1)</option>
+                        <option value="9:16">Vertical (9:16)</option>
+                      </Select>
+                    </Field>
+                    <Checkbox
+                      label="Blurred fill behind the video"
+                      checked={draft.picture.fill}
                       onChange={(e) => {
-                        const frame = e.currentTarget.value as VideoEditFrame;
-                        setDraft((r) => ({ ...r, picture: { ...r.picture, frame } }));
+                        const fill = e.currentTarget.checked;
+                        setDraft((r) => ({ ...r, picture: { ...r.picture, fill } }));
                       }}
-                    >
-                      <option value="source">Original shape</option>
-                      <option value="16:9">16:9</option>
-                      <option value="4:3">4:3</option>
-                      <option value="1:1">Square (1:1)</option>
-                      <option value="9:16">Vertical (9:16)</option>
-                    </Select>
-                  </Field>
+                    />
+                  </div>
+                  <p className="text-xs text-muted">
+                    Original shape follows your crop and rotation. The blurred fill shows round the video in a
+                    frame of another shape.
+                  </p>
                   <div className="flex flex-wrap gap-2">
                     <Button icon={RotateCw} onClick={() => reshape(turnClockwise)}>
                       Rotate 90°
@@ -818,14 +829,6 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                     {level('y', 'Move up or down', -1.5, 1.5)}
                     {level('colour', 'Colour', -1, 1)}
                   </div>
-                  <Checkbox
-                    label="Blurred fill behind the video"
-                    checked={draft.picture.fill}
-                    onChange={(e) => {
-                      const fill = e.currentTarget.checked;
-                      setDraft((r) => ({ ...r, picture: { ...r.picture, fill } }));
-                    }}
-                  />
                 </>
               )}
               {section === 'Sound' && (
