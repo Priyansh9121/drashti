@@ -349,7 +349,7 @@ class Stone implements FilmDrawing {
       .set('uLight', ramp(come, 0.08, 0.5))
       .set('uGone', ramp(go, 0, 0.62))
       .set('uUnder', underName(frame.words))
-      .set('uCut', phase === 'in' ? mix(first, last, chisel(come)) : place.w * 2)
+      .set('uCut', mix(first, last, phase === 'in' ? chisel(come) : 1))
       .set('uEdge', ramp(come, CUT[0] - 0.03, CUT[0] + 0.03) * (1 - ramp(come, CUT[1] - 0.02, CUT[1] + 0.07)))
       .set('uGroove', ramp(come, 0.26, 0.66))
       .set('uGold', ramp(come, 0.5, 0.97))
@@ -357,14 +357,14 @@ class Stone implements FilmDrawing {
       .set('uSolid', opacity)
       .texture('uText', 0, words);
     this.block.draw();
-    if (phase === 'in' && come > CUT[0]) {
+    if (phase === 'in' && come > CUT[0] && come < 1) {
       programs.dust
         .use()
         .place(place)
         .set('uTime', frame.ms / 1000)
         .set('uUnit', place.pixels)
         .set('uGround', ...tone(colours.ground))
-        .set('uSolid', opacity);
+        .set('uSolid', opacity * (1 - ramp(come, 0.84, 0.99)));
       this.specks(frame, place, first, last).draw(this.gl.POINTS);
     }
     solid.end();

@@ -491,11 +491,11 @@ class Paper implements FilmDrawing {
       const open = out3(t / 0.42);
       const away = clamp((t - 0.1) / 0.9) ** 1.6;
       const wings = (late: number) =>
-        mix(1.5, 0.34, open) + 0.62 * Math.sin((t - 0.2 - late) * 13) * ramp(t, 0.14, 0.34);
+        mix(1.5, 0.34, open) + 0.56 * Math.sin((t - 0.2 - late) * 13) * ramp(t, 0.14, 0.34);
       // From the pleats' own place, up in an arc and out past the picture's side.
       const points = cranePoints(
         open,
-        [wings(0), wings(0.07) - 0.34 * open],
+        [wings(0), wings(0.035) - 0.12 * open],
         [0.62 * open, mix(1.5708, 0.34, open), mix(0, 0.3, ramp(t, 0.1, 0.6))],
         mix(crease * 1.15, 270, ramp(t, 0, 0.5)),
         [
