@@ -33,6 +33,8 @@ export interface ShaderBindingOptions extends OutputEffectOptions {
   incomingBackground?: () => readonly HTMLElement[];
   outgoingBackground?: () => readonly HTMLElement[];
   onCaptureFailure?: () => void;
+  /** The warm-up's (warm-drawing.ts): nobody sees its fade, so what comes late is drawn all the same, for the chip. */
+  unseen?: boolean;
   /**
    * Asked to draw again after it gave this canvas's context back (its words settled and it was sought back, or its page
    * was hidden and shown again mid-run). A released context never draws again, so the caller mounts a fresh canvas and
@@ -258,7 +260,8 @@ export function bindTransitionShader(
       // A change of "Water, glass and light" that has waited so long that its fade is seen stays that fade.
       if (session || wordProgress <= 2 * HALL_MOVES_WAIT) fadesFrom = null;
       else fadesFrom ??= wordProgress;
-      const stays = isHallMove(options.shader) && fadesFrom !== null && wordProgress > fadesFrom + 0.1;
+      const stays =
+        !options.unseen && isHallMove(options.shader) && fadesFrom !== null && wordProgress > fadesFrom + 0.1;
       if (!images) return 'pending';
       const make =
         factory ??
@@ -366,8 +369,11 @@ export function bindTransitionShader(
           return;
         }
         made = true;
-        // Once the slide is fading in, it is left to that fade, as below. A clock that stands (the warm-up's) is not late.
-        late = (last?.progress ?? 0) > 2 * bigMomentWait('universes') && last?.progress !== first;
+        // Once the slide is fading in, it is left to that fade, as below. A clock that stands is not late.
+        late =
+          !options.unseen &&
+          (last?.progress ?? 0) > 2 * bigMomentWait('universes') &&
+          last?.progress !== first;
         drawLast();
       },
       () => undefined,
@@ -377,7 +383,8 @@ export function bindTransitionShader(
     // leaves it to that fade: going back to the old slide would be seen. The next asks for it again.
     bigMoments.load().then(
       () => {
-        late = !isHallMove(options.shader) && (last?.progress ?? 0) > 2 * WHIRLWIND_WAITS31;
+        late =
+          !options.unseen && !isHallMove(options.shader) && (last?.progress ?? 0) > 2 * WHIRLWIND_WAITS31;
         drawLast();
       },
       () => undefined,

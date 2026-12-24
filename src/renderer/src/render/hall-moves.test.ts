@@ -258,6 +258,55 @@ describe('the drawing', () => {
     }
   });
 
+  it('has one graphics canvas for every change a page draws at once, let go with the last of them', () => {
+    vi.useFakeTimers();
+    try {
+      const x = surfaces(),
+        frame = { progress: 0.4, clock: 0.8, size, ...slides() };
+      // A hall's warm-up draws all eight; a page that had a canvas for each lost the oldest it had.
+      const warm = KINDS.map((kind) => ({ kind, backend: createHallMoveBackend(x.canvas) }));
+      for (const { kind, backend } of warm) expect(backend.draw(kind, frame), kind).toBe(true);
+      expect(x.made).toHaveLength(2);
+      expect(x.calls['linkProgram']).toBe(KINDS.length);
+      for (const { backend } of warm.slice(1)) backend.dispose();
+      vi.runAllTimers();
+      expect(x.lose).not.toHaveBeenCalled();
+      expect(warm[0]?.backend.draw(KINDS[0] ?? 'liquid', frame)).toBe(true);
+      warm[0]?.backend.dispose();
+      vi.runAllTimers();
+      expect(x.lose).toHaveBeenCalledTimes(1);
+      // One that the chip gave up is not taken by the next change, which has its own.
+      const first = createHallMoveBackend(x.canvas);
+      expect(x.made).toHaveLength(4);
+      x.lost.gl = true;
+      expect(first.draw('lens', frame)).toBe(false);
+      createHallMoveBackend(x.canvas);
+      expect(x.made).toHaveLength(6);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('draws two at once in turn, each its own slides; the one that is left draws on', () => {
+    const x = surfaces(),
+      frame = { progress: 0.4, clock: 0.8, size };
+    const [one, two] = [createHallMoveBackend(x.canvas), createHallMoveBackend(x.canvas)];
+    const sent: unknown[] = [];
+    const small = x.made[1] as unknown as HTMLCanvasElement;
+    const pen = small.getContext('2d');
+    if (!pen) throw new Error('No pen');
+    pen.drawImage = (image: unknown) => sent.push(image);
+    const [first, second] = [slides(), slides()];
+    one.draw('liquid', { ...frame, ...first });
+    two.draw('lens', { ...frame, ...second });
+    one.draw('liquid', { ...frame, ...first });
+    expect(sent).toEqual([first, second, first].flatMap((of) => [of.outgoing, of.incoming]));
+    one.dispose();
+    expect(two.draw('lens', { ...frame, ...second })).toBe(true);
+    expect(sent.slice(-2)).toEqual([second.outgoing, second.incoming]);
+    two.dispose();
+  });
+
   it('draws every change of the gallery on one canvas, sending the two slides again only at a new size', () => {
     const x = surfaces(),
       { outgoing, incoming } = slides();

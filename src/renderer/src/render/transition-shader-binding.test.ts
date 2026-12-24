@@ -733,8 +733,8 @@ describe.each([
 });
 
 describe('"Water, glass and light", its pictures not ready at once', () => {
-  const late = (come: Promise<HTMLCanvasElement>) => {
-    const x = fixture({ kind: 'liquid', shader: 'liquid' });
+  const late = (come: Promise<HTMLCanvasElement>, unseen = false) => {
+    const x = fixture({ kind: 'liquid', shader: 'liquid', unseen });
     const binding = bindTransitionShader(x.options, () => come, x.factory);
     const layers = {
       in: x.incoming[0] ?? null,
@@ -763,16 +763,18 @@ describe('"Water, glass and light", its pictures not ready at once', () => {
     binding?.dispose();
   });
 
-  it('plays when they come just after, but never takes back a fade that is seen', async () => {
-    for (const [seen, plays] of [
-      [0.24, true],
-      [0.34, false],
+  it('plays when they come just after, but never takes back a fade that is seen; the warm-up’s nobody sees', async () => {
+    for (const [seen, unseen, plays] of [
+      [0.24, false, true],
+      [0.34, false, false],
+      [0.34, true, true],
     ] as const) {
       let come: (canvas: HTMLCanvasElement) => void = () => undefined;
       const x = late(
         new Promise((done) => {
           come = done;
         }),
+        unseen,
       );
       for (const progress of [0.1, 0.21, seen]) x.at(progress);
       come({} as HTMLCanvasElement);
