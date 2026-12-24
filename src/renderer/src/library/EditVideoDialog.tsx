@@ -5,7 +5,7 @@ import type { MediaMarkers } from '../../../shared/markers';
 import { useAnalysis } from '../video-analysis/use-analysis';
 import { Waveform } from '../video-analysis/Waveform';
 import { SceneSuggestions } from '../video-analysis/SceneSuggestions';
-import { type ChangeEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { mediaUrl, STILL_WIDTH } from '../../../shared/media';
 import type { SoundTrack } from '../../../shared/media-details';
 import {
@@ -31,13 +31,16 @@ import { saveWaitEndsAt, saveWaitsFor } from '../../../shared/save-waits';
 import { useEngine } from '../engine/engine-store';
 import { useStream } from '../stream/stream-store';
 import { Dialog } from '../ui/Dialog';
-import { Field, NumberInput, Select, Slider, TextInput } from '../ui/Field';
+import { Field, Select, Slider, TextInput } from '../ui/Field';
 import { engineNow } from '../render/clock';
 import { pulsePressed31 } from '../motion/pulse31';
 import { refreshStill } from '../render/stills';
 import { addEditVideoToMenu, closeEditVideo, useEditVideo } from './edit-video';
 import { MoreAbout } from '../ui/MoreAbout';
 import { Checkbox } from '../ui/Toggle';
+import { TypedNumber, TypedNumberField } from '../stage/TypedNumberField';
+
+const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
 export function EditVideoDialog() {
   const file = useEditVideo((s) => s.file);
@@ -353,21 +356,17 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
     change: (n: number) => void,
     min: number,
     max: number,
-    step = 0.01,
+    step: number,
   ) => (
-    <Field key={label} label={label}>
-      <TextInput
-        type="number"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => {
-          const n = e.currentTarget.valueAsNumber;
-          if (Number.isFinite(n)) change(n);
-        }}
-      />
-    </Field>
+    <TypedNumberField
+      key={label}
+      label={label}
+      value={value}
+      min={min}
+      max={max}
+      step={step}
+      onChange={(n) => change(clamp(n, min, max))}
+    />
   );
   /** A share of the picture: moved by hand, or typed. */
   const level = (
@@ -376,24 +375,25 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
     min: number,
     max: number,
   ) => {
-    const percent = {
-      min: min * 100,
-      max: max * 100,
-      step: 1,
-      value: Math.round(draft.picture[key] * 100),
-      onChange: (e: ChangeEvent<HTMLInputElement>) => {
-        const n = e.currentTarget.valueAsNumber / 100;
-        if (Number.isFinite(n)) setDraft((r) => ({ ...r, picture: { ...r.picture, [key]: n } }));
-      },
-    };
+    const value = Math.round(draft.picture[key] * 100);
+    const take = (percent: number) =>
+      setDraft((r) => ({ ...r, picture: { ...r.picture, [key]: clamp(percent / 100, min, max) } }));
+    const span = { min: min * 100, max: max * 100, value };
     return (
       <Field key={key} label={label}>
         <Slider
-          {...percent}
+          {...span}
           format={(n) => `${String(n)}%`}
           readout={
-            <NumberInput {...percent} id={`edit-video-${key}`} aria-label={`${label}, in percent`} unit="%" />
+            <TypedNumber
+              {...span}
+              id={`edit-video-${key}`}
+              aria-label={`${label}, in percent`}
+              unit="%"
+              onChange={take}
+            />
           }
+          onChange={(e) => take(Number(e.currentTarget.value))}
         />
       </Field>
     );
@@ -567,7 +567,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                   >
                     {playing ? 'Pause' : 'Play'}
                   </Button>
-                  <Field label="Go to time" layout="inline" className="ml-auto">
+                  <Field label="Go to time" hint="such as 1:23.500" layout="inline" className="ml-auto">
                     <TextInput
                       value={jump}
                       className="w-24"
