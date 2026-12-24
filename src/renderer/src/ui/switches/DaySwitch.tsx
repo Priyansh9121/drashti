@@ -1,13 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { FOLLOW } from '../../../../shared/appearance/appearances';
 import { STOP_NAMES, SWITCH_STOPS } from '../../../../shared/appearance/switch-stops';
+import { nearing31 } from '../in-sight31';
+import { Near31 } from '../Near31';
 import { onPagePress } from '../page-press';
 import { radioKeys, radioTabIndex } from '../radio';
 import { Tooltip } from '../Tooltip';
 import { useMediaQuery } from '../use-media-query';
 import { useAppearance } from '../../appearance/appearance-store';
 import { DayGlass, DayKey } from './DayGlass';
-import { beadStand, paintDay, standAt } from './day-look';
+import { beadStand, paintDay, standAt, standing } from './day-look';
 import { nearDay, stopOf, turnTo } from './day-turn';
 import './day-switch.css';
 
@@ -30,6 +32,9 @@ function useDay(): { stop: number; rest: number; dark: boolean; going: boolean }
   return { stop: going ? stopOf(going) : rest, rest, dark: base !== 'light', going: Boolean(going) };
 }
 
+/** The large one is drawn once its window stands, as the colours' pictures under it are (DepthPreview.tsx). */
+const nearing = nearing31(null);
+
 /** From where a hand that has moved this far takes the knob along. */
 const TAKES = 4;
 
@@ -40,12 +45,27 @@ export function DaySwitch({ size, onDone }: { size: 'small' | 'large'; onDone?: 
   const hand = useRef<{ x: number; at: number; moved: boolean } | null>(null);
   // The press now ending was the knob's: its click is no stop's.
   const knobs = useRef(false);
+  // A hand or the keyboard has been near: all four stops are drawn, to go to any at once.
+  const [near, setNear] = useState(false);
   const settle = () => {
     if (pill.current) paintDay(pill.current, rest < 0 ? beadStand(dark) : standAt(rest));
   };
   useLayoutEffect(() => {
     if (!going) settle();
-  }, [rest, dark, going]);
+  }, [going]);
+  const glass = (
+    <DayGlass
+      stop={rest}
+      dark={dark}
+      whole={near || going}
+      // On the way it stays where it is going.
+      paint={() => {
+        const now = pill.current && standing(pill.current);
+        if (going && pill.current && now) paintDay(pill.current, now);
+        else settle();
+      }}
+    />
+  );
   const go = (to: number, then?: () => void) => {
     if (pill.current) void turnTo(to, pill.current).then(then);
   };
@@ -64,7 +84,13 @@ export function DaySwitch({ size, onDone }: { size: 'small' | 'large'; onDone?: 
       data-day-switch=""
       data-day-size={size}
       data-testid="day-switch"
-      onPointerEnter={() => void nearDay()}
+      onPointerEnter={() => {
+        setNear(true);
+        void nearDay();
+      }}
+      onFocus={() => {
+        setNear(true);
+      }}
       onKeyDown={radioKeys(STOP_NAMES, STOP_NAMES[stop] ?? 'Sunrise', (name) => {
         go(STOP_NAMES.indexOf(name));
       })}
@@ -93,7 +119,7 @@ export function DaySwitch({ size, onDone }: { size: 'small' | 'large'; onDone?: 
         if (event.detail > 0 && knobs.current) event.stopPropagation();
       }}
     >
-      <DayGlass />
+      {size === 'small' ? glass : <Near31 nearing={nearing}>{glass}</Near31>}
       <div data-day-stops="">
         {STOP_NAMES.map((name, i) => (
           <Tooltip

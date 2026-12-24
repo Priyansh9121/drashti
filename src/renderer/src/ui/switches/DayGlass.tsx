@@ -1,9 +1,10 @@
-import { useId } from 'react';
+import { useId, useLayoutEffect } from 'react';
 
 /*
  * The drawing of the sun switch: a pill of glass, a knob of thicker glass in it, and the signs of the four stops
  * (day-look.ts says how each part stands). One drawing at every size, in hundredths of the pill's height;
- * no blur and no filter: soft edges are gradients and lines laid over one another, painted once.
+ * no blur and no filter: soft edges are gradients and lines laid over one another, painted once. At rest it is only what
+ * is seen; the other stops' parts come as a hand comes near.
  */
 
 /** The pill is this wide, the knob 108 by 88 and 6 in from the edge. */
@@ -313,85 +314,110 @@ const Rays = ({ from, to }: { from: number; to: number }) => (
   />
 );
 
-/** The knob's sign, all of it: which of its parts are seen, and where, is day-look.ts's. */
-function Sign({ id }: { id: string }) {
+/** The knob's sign: what of it is seen at a stop, or all of it; how each part stands is day-look.ts's. */
+function Sign({ id, stop, whole }: { id: string; stop: number; whole: boolean }) {
   const own = (part: string) => `url(#${id}${part})`;
+  const at = (...stops: number[]) => whole || stops.includes(stop);
   return (
     <svg data-day-sign="" viewBox="-30 -30 60 60">
       <defs>
-        <Fade
-          id={`${id}ringlight`}
-          stops={[
-            [0, '#fffdf2'],
-            [0.45, '#ffe7b4'],
-            [1, '#f0b266'],
-          ]}
-          x1={0.9}
-          y1={0.15}
-          x2={0.15}
-          y2={0.9}
-        />
-        <Fade
-          id={`${id}halo`}
-          stops={[
-            [0.46, '#ffdf9c', 0],
-            [0.51, '#ffe2a4', 0.6],
-            [0.6, '#ffcf87', 0.22],
-            [0.8, '#ffcf87', 0.06],
-            [1, '#ffcf87', 0],
-          ]}
-          round
-        />
-        <Fade
-          id={`${id}bead`}
-          stops={[
-            [0, '#fffdf4'],
-            [0.18, '#fff3cf', 0.95],
-            [0.45, '#ffe2a0', 0.4],
-            [1, '#ffd88a', 0],
-          ]}
-          round
-        />
-        <Fade
-          id={`${id}ink`}
-          stops={[
-            [0, '#3a322e'],
-            [0.5, '#15110f'],
-            [1, '#0c0908'],
-          ]}
-          round
-          cx={0.7}
-          cy={0.32}
-          r={0.8}
-        />
-        <clipPath id={`${id}above`}>
-          <rect data-day-part="sky" x={-30} y={-65.5} width={60} height={69.5} />
-        </clipPath>
-        <mask id={`${id}dark`} maskUnits="userSpaceOnUse" x={-30} y={-30} width={60} height={60}>
-          <rect x={-30} y={-30} width={60} height={60} fill="#fff" />
-          <circle data-day-part="bite" r={1} fill="#000" />
-        </mask>
+        {at(2) && (
+          <>
+            <Fade
+              id={`${id}ringlight`}
+              stops={[
+                [0, '#fffdf2'],
+                [0.45, '#ffe7b4'],
+                [1, '#f0b266'],
+              ]}
+              x1={0.9}
+              y1={0.15}
+              x2={0.15}
+              y2={0.9}
+            />
+            <Fade
+              id={`${id}halo`}
+              stops={[
+                [0.46, '#ffdf9c', 0],
+                [0.51, '#ffe2a4', 0.6],
+                [0.6, '#ffcf87', 0.22],
+                [0.8, '#ffcf87', 0.06],
+                [1, '#ffcf87', 0],
+              ]}
+              round
+            />
+          </>
+        )}
+        {whole && (
+          <Fade
+            id={`${id}bead`}
+            stops={[
+              [0, '#fffdf4'],
+              [0.18, '#fff3cf', 0.95],
+              [0.45, '#ffe2a0', 0.4],
+              [1, '#ffd88a', 0],
+            ]}
+            round
+          />
+        )}
+        {at(0, 1, 2) && (
+          <>
+            <Fade
+              id={`${id}ink`}
+              stops={[
+                [0, '#3a322e'],
+                [0.5, '#15110f'],
+                [1, '#0c0908'],
+              ]}
+              round
+              cx={0.7}
+              cy={0.32}
+              r={0.8}
+            />
+            <clipPath id={`${id}above`}>
+              <rect data-day-part="sky" x={-30} y={-65.5} width={60} height={69.5} />
+            </clipPath>
+          </>
+        )}
+        {at(2, 3) && (
+          <mask id={`${id}dark`} maskUnits="userSpaceOnUse" x={-30} y={-30} width={60} height={60}>
+            <rect x={-30} y={-30} width={60} height={60} fill="#fff" />
+            <circle data-day-part="bite" r={1} fill="#000" />
+          </mask>
+        )}
       </defs>
-      <circle data-day-part="glow" r={29} fill={own('halo')} />
-      <g clipPath={own('above')}>
-        <g data-day-part="sun">
-          <g strokeWidth={2.2} strokeLinecap="round">
-            <g data-day-part="rays" stroke="#15110f">
-              <Rays from={11.6} to={15.2} />
+      {at(2) && <circle data-day-part="glow" r={29} fill={own('halo')} />}
+      {at(0, 1, 2) && (
+        <g clipPath={own('above')}>
+          <g data-day-part="sun">
+            <g strokeWidth={2.2} strokeLinecap="round">
+              {at(0, 1) && (
+                <g data-day-part="rays" stroke="#15110f">
+                  <Rays from={11.6} to={15.2} />
+                </g>
+              )}
+              {whole && (
+                <g data-day-part="lit" stroke="#fff0c9">
+                  <Rays from={11.6} to={15.2} />
+                </g>
+              )}
             </g>
-            <g data-day-part="lit" stroke="#fff0c9">
-              <Rays from={11.6} to={15.2} />
-            </g>
+            <circle data-day-part="disc" r={14.7} fill={own('ink')} />
           </g>
-          <circle data-day-part="disc" r={14.7} fill={own('ink')} />
         </g>
-      </g>
-      <path data-day-part="line" d="M-17 6.3H17" stroke="#15110f" strokeWidth={2.2} strokeLinecap="round" />
-      <circle data-day-part="moon" r={14.1} fill="#fffdf8" mask={own('dark')} />
-      <circle data-day-part="ring" r={14.6} fill="none" stroke={own('ringlight')} strokeWidth={1.2} />
-      <g transform="translate(13.1 -6.4)">
-        <circle data-day-part="spark" r={8} fill={own('bead')} />
-      </g>
+      )}
+      {at(0) && (
+        <path data-day-part="line" d="M-17 6.3H17" stroke="#15110f" strokeWidth={2.2} strokeLinecap="round" />
+      )}
+      {at(2, 3) && <circle data-day-part="moon" r={14.1} fill="#fffdf8" mask={own('dark')} />}
+      {at(2) && (
+        <circle data-day-part="ring" r={14.6} fill="none" stroke={own('ringlight')} strokeWidth={1.2} />
+      )}
+      {whole && (
+        <g transform="translate(13.1 -6.4)">
+          <circle data-day-part="spark" r={8} fill={own('bead')} />
+        </g>
+      )}
     </svg>
   );
 }
@@ -413,12 +439,28 @@ const FAR = [
   <path d="M-2.2 -9.6A9.6 9.6 0 1 0 9.7 1.9A8.6 8.6 0 0 1 -2.2 -9.6Z" />,
 ];
 
-/** The whole switch, drawn. Its buttons lie over it (DaySwitch.tsx). */
-export function DayGlass() {
+/**
+ * The switch, drawn: at rest at that stop (none with another colour), or whole, to go to any. Its buttons lie over it
+ * (DaySwitch.tsx). `paint` puts every part in its place, before what has just come is seen.
+ */
+export function DayGlass({
+  stop: rest,
+  dark,
+  whole,
+  paint,
+}: {
+  stop: number;
+  dark: boolean;
+  whole: boolean;
+  paint: () => void;
+}) {
   const id = useId().replace(/[^\w-]/gu, '');
+  const pill = rest < 0 ? (dark ? 3 : 1) : rest;
+  useLayoutEffect(paint, [rest, dark, whole]);
   return (
     <span data-day-glass="" aria-hidden="true">
       {GLASS.map((glass, stop) => {
+        if (!whole && stop !== pill) return null;
         const own = (part: string) => `${id}g${String(stop)}${part}`;
         const [pool, much, cx, cy, r] = glass.pool;
         return (
@@ -456,29 +498,33 @@ export function DayGlass() {
         );
       })}
       <span data-day-part="far">
-        {FAR.map((sign, stop) => (
-          <svg key={stop} data-day-part={`far${String(stop)}`} data-day-far={stop} viewBox="-30 -30 60 60">
-            <g
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={1.7}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              {sign}
-            </g>
-          </svg>
-        ))}
+        {FAR.map((sign, stop) =>
+          whole || stop !== rest ? (
+            <svg key={stop} data-day-part={`far${String(stop)}`} data-day-far={stop} viewBox="-30 -30 60 60">
+              <g
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.7}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                {sign}
+              </g>
+            </svg>
+          ) : null,
+        )}
       </span>
       <span data-day-part="bead" />
       <span data-day-part="knob">
         <span data-day-cast="" />
-        {GLASS.map((_, stop) => (
-          <svg key={stop} data-day-part={`face${String(stop)}`} viewBox="0 0 108 88">
-            <KnobGlass stop={stop} wide={108} id={id} />
-          </svg>
-        ))}
-        <Sign id={id} />
+        {GLASS.map((_, stop) =>
+          whole || stop === rest ? (
+            <svg key={stop} data-day-part={`face${String(stop)}`} viewBox="0 0 108 88">
+              <KnobGlass stop={stop} wide={108} id={id} />
+            </svg>
+          ) : null,
+        )}
+        {(whole || rest >= 0) && <Sign id={id} stop={rest} whole={whole} />}
       </span>
     </span>
   );
@@ -492,7 +538,7 @@ export function DayKey({ stop, dark }: { stop: number; dark: boolean }) {
       <svg viewBox="0 0 88 88">
         <KnobGlass stop={stop < 0 ? (dark ? 3 : 1) : stop} wide={88} id={id} />
       </svg>
-      {stop < 0 ? <span data-day-part="bead" /> : <Sign id={id} />}
+      {stop < 0 ? <span data-day-part="bead" /> : <Sign id={id} stop={stop} whole={false} />}
     </span>
   );
 }

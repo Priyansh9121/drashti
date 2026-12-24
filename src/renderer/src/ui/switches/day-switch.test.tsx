@@ -71,4 +71,20 @@ describe('the sun switch', () => {
     expect(html).toContain('aria-expanded="false"');
     expect(radios(html)).toEqual([]);
   });
+
+  it('draws at rest only what is seen of it, and all four stops once it is on its way', () => {
+    const parts = () => {
+      const html = renderToStaticMarkup(<DaySwitch size="small" />);
+      return [...html.matchAll(/data-day-part="((?:glass|face|far)\d)"/gu)].map(([, part]) => part);
+    };
+    useAppearance.setState({ view: view('s92') });
+    expect(parts()).toEqual(['glass2', 'far0', 'far1', 'far3', 'face2']);
+    // No stop is lit in another colour, and the knob waits as a bead: a dark one has the night's glass.
+    useAppearance.setState({ view: view('s10') });
+    expect(parts()).toEqual(['glass3', 'far0', 'far1', 'far2', 'far3']);
+    useAppearance.setState({ view: view('s92'), going: 's83' });
+    expect(parts()).toHaveLength(12);
+    // The large one is drawn once its window stands: it adds next to nothing to the opening of it.
+    expect(renderToStaticMarkup(<DaySwitch size="large" />)).not.toContain('<svg');
+  });
 });
