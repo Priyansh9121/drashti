@@ -447,6 +447,23 @@ describe('Make a slide… (alpha.21): a PDF page, or a part of it, as a Drashti 
       const over = patched?.kind === 'original' ? patched.over?.elements : [];
       expect(over?.filter((element) => element.ofPage === 'patch').length).toBeGreaterThan(0);
       expect(over?.at(-1)).toMatchObject({ id: mark.id });
+      expect(over?.filter((element) => element.kind === 'text')).toEqual([]);
+      // Those that stay are to be found in it, as they were.
+      const words = first.elements.find((element) => element.kind === 'text');
+      if (!words) throw new Error('Generated words missing');
+      first.elements.push({
+        ...words,
+        id: 'kept',
+        text: 'Kept',
+        frame: { x: 96, y: 400, width: 192, height: 24 },
+      });
+      const one = await exported(
+        changed((slide) => ({ ...slide, elements: slide.elements.filter((element) => element !== words) })),
+      );
+      expect(one?.kind === 'original' && one.over?.elements[0]).toMatchObject({
+        text: 'Kept',
+        ofPage: 'object',
+      });
       const anew = await exported(changed((slide) => ({ ...slide, background: '#fff3d6' })));
       expect(anew?.kind).toBe('native');
     } finally {
@@ -463,7 +480,7 @@ describe('Make a slide… (alpha.21): a PDF page, or a part of it, as a Drashti 
       t.saveTo(join(t.world.root, 'Placeholder locked.pdf'));
       expect((await t.editor.export(t.event, t.imported.id, turned, t.stamp)).ok).toBe(true);
       expect(t.run.mock.calls[0]?.[0].pages).toMatchObject([
-        { kind: 'original', page: 0, turns: 1, pictured: true, over: { elements: [] } },
+        { kind: 'original', page: 0, turns: 1, pictured: true, over: { elements: [{ ofPage: 'object' }] } },
         { kind: 'original', page: 1 },
       ]);
       expect(t.run.mock.calls[0]?.[0].pages[1]).not.toHaveProperty('pictured');

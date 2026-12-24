@@ -268,6 +268,11 @@ export class PdfEditor {
         const pictured =
           !untouched &&
           (locked.has(ref.sha256) || over.elements.some((element) => element.ofPage === 'patch'));
+        // Its other words go along, to be found and copied there as before.
+        if (pictured)
+          over.elements.unshift(
+            ...slide.elements.filter((element) => element.ofPage === 'object' && element.kind === 'text'),
+          );
         pages.push({
           kind: 'original',
           sourceId: ref.sha256,

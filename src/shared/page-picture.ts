@@ -123,6 +123,15 @@ function writtenAs(now: SlideElement, own: SlideElement, widthOf: WidthOf, paper
   return asWideAsItsWords(written, own, widthOf, paper);
 }
 
+/** A line of the page over a picture of that page in a saved PDF: there to be found and copied, too faint to be seen. */
+export function faintLine(own: SlideElement, widthOf: WidthOf): SlideElement {
+  if (!ownObject(own)) return own;
+  const written = writtenAs(own, own, widthOf);
+  return written.kind === 'text'
+    ? { ...written, runs: undefined, style: { ...written.style, color: '#00000001' } }
+    : written;
+}
+
 /** Where the paper is of a page that has its picture. */
 const paperOf = ({ ground }: EditSlide): Rect | undefined => ground?.[0]?.frame;
 

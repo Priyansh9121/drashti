@@ -76,7 +76,8 @@ test('clipped and masked PDF drawings stay in place after editing their page wor
         // The page keeps its picture, drawings and all; over it only a patch where the old words were, and the new ones.
         const [picture, paper, ...over] = elements;
         const revised = over.pop();
-        expect(picture).toEqual(before[0]?.slide.elements[0]);
+        // As large as its page already: "fit" and "stretch" are the same there.
+        expect(picture).toEqual({ ...before[0]?.slide.elements[0], fit: 'stretch' });
         expect(revised?.kind === 'text' && revised.text).toBe('Placeholder revised words');
         if (paper?.kind !== 'shape') throw new Error('no patch');
         const { x, y, width, height } = paper.frame;

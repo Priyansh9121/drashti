@@ -7,6 +7,8 @@ import { MAX_PDF_COPY_BYTES, type PdfCopyJob, type PdfPrintPage } from '../../..
 import type { Size } from '../../../shared/scaling';
 import { SlideView } from '../render/SlideView';
 import { ScreenPictures } from '../render/picture-looks';
+import { widthOfWords } from '../render/words-width';
+import { faintLine } from '../../../shared/page-picture';
 import { preloadFonts } from '../render/fonts';
 import '../render/fonts.css';
 import '../styles/app.css';
@@ -195,7 +197,10 @@ async function draw(): Promise<void> {
                 <SlideView slide={slide} media="still" />
               </ScreenPictures.Provider>
             ) : (
-              <SlideView slide={slide} media="still" />
+              <SlideView
+                slide={{ ...slide, elements: slide.elements.map((each) => faintLine(each, widthOfWords)) }}
+                media="still"
+              />
             )}
           </div>,
         ),
