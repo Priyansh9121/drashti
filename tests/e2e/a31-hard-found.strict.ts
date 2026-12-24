@@ -310,18 +310,20 @@ test('a delete question open as the mode is switched leaves the keyboard in the 
   const { app, win } = child;
   try {
     const cancel = win.locator('[aria-modal="true"]').getByRole('button', { name: 'Cancel', exact: true });
+    const node = win.getByTestId('playlist-node').filter({ hasText: 'Placeholder Evening' });
     for (const to of ['simple', 'pro'] as const)
-      for (const key of ['tree', 'open playlist'] as const)
-        await test.step(`${key}, to ${to}`, async () => {
+      for (const asks of ['its Delete button', 'the Delete key'] as const)
+        await test.step(`${asks}, to ${to}`, async () => {
           const from = to === 'simple' ? 'pro' : 'simple';
           const shown = (mode: string) =>
             win.getByTestId(mode === 'pro' ? 'simple-mode-switch' : 'simple-leave').filter({ visible: true });
           if (!(await shown(from).count())) await chooseMenuItem(app, 'switch-mode');
           await expect(shown(from)).toHaveCount(1);
-          const name = key === 'tree' ? /^Delete playlist/u : /from the playlist/u;
-          const remove = win.getByTestId('row-delete').and(win.getByRole('button', { name })).first();
-          await remove.focus();
-          await win.keyboard.press('Enter');
+          // Only the chosen row has the button.
+          await node.click();
+          if (asks === 'its Delete button')
+            await win.getByRole('button', { name: 'Delete playlist “Placeholder Evening”' }).focus();
+          await win.keyboard.press(asks === 'its Delete button' ? 'Enter' : 'Delete');
           await expect(cancel).toBeFocused();
           await chooseMenuItem(app, 'switch-mode');
           await expect(shown(to)).toHaveCount(1);
