@@ -1,8 +1,10 @@
 import { leastTime } from './big-moments30';
+import { isDeckNativeTransition } from './deck-transition';
 import { isHallMove } from './hall-moves';
 import type { Transition } from './model';
 import {
   isPhase2Transition,
+  phase2Length,
   PHASE2_TRANSITIONS,
   PHASE2_TRANSITION_KINDS,
   PHASE2_TRANSITION_NAMES,
@@ -147,6 +149,24 @@ export const WORD_MOVES31: readonly TransitionKind[] = [
 export const isAddedTransition = (kind: TransitionKind): kind is AddedTransitionKind =>
   (ADDED_TRANSITION_KINDS as readonly TransitionKind[]).includes(kind) || isPhase2Transition(kind);
 
+/** The longest a change runs that plays because it was chosen (the lead, 23 Dec: nothing over about a second). */
+export const LONGEST_CHOSEN_MS31 = 1100;
+/** How long such a change is drawn, whatever it was saved with. */
+export const chosenLength31 = (kind: TransitionKind, durationMs: number): number =>
+  Math.min(LONGEST_CHOSEN_MS31, isAddedTransition(kind) ? Math.max(300, durationMs) : durationMs);
+
+/** How long a hall draws a change: a Dawn saved with five seconds is over in one and a half. A deck's own is its own. */
+export function drawnLength(change: Transition): number {
+  const { kind, durationMs } = change;
+  if (isDeckNativeTransition(change)) return durationMs;
+  if (WORD_MOVES31.includes(kind)) return chosenLength31(kind, durationMs);
+  return isPhase2Transition(kind) ? phase2Length(kind, durationMs) : durationMs;
+}
+
+/** The changes that are the Fade where Next is pressed again while one still runs (asPressed). */
+export const fadesPressedAgain = (kind: TransitionKind): boolean =>
+  kind === 'universes' || isHallMove(kind) || CHIP_MOVES.includes(kind);
+
 /**
  * How a slide put up at `at` comes on, over the one `before` it. Next pressed again while a change still runs, Through
  * the universes, one of "Water, glass and light" or another the graphics chip draws is a plain Fade: a volunteer who
@@ -158,13 +178,9 @@ export function asPressed(
   at: number,
   before: { shownAt: number; transition?: Transition } | null,
 ): Transition | undefined {
-  if (
-    !chosen ||
-    !(chosen.kind === 'universes' || isHallMove(chosen.kind) || CHIP_MOVES.includes(chosen.kind))
-  )
-    return chosen;
+  if (!chosen || !fadesPressedAgain(chosen.kind)) return chosen;
   const since = before?.transition ? at - before.shownAt : -1;
-  if (before?.transition && since >= 0 && since < before.transition.durationMs)
+  if (before?.transition && since >= 0 && since < drawnLength(before.transition))
     return { kind: 'dissolve', durationMs: 500 };
   const least = leastTime(chosen.kind, 0);
   return chosen.durationMs >= least ? chosen : { ...chosen, durationMs: least };

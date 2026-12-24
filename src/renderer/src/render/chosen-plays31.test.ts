@@ -11,14 +11,15 @@ import { isPhase2Transition, PHASE2_TRANSITIONS } from '../../../shared/phase2-t
 import {
   CATALOGUE_TRANSITIONS,
   CHIP_MOVES,
+  drawnLength,
   isAddedTransition,
+  LONGEST_CHOSEN_MS31,
   WORD_MOVES31,
 } from '../../../shared/transition-registry';
 import {
   type CatalogueMotionPolicy,
   drawnMovement31,
   drawnSlideTransition,
-  LONGEST_CHOSEN_MS31,
   playsAsChosen31,
 } from './catalogue-motion';
 import { catalogueFrame } from './catalogue-paint';
@@ -153,6 +154,12 @@ describe('a change the volunteer chose', () => {
     expect(usual.filter((t) => t.durationMs > LONGEST_CHOSEN_MS31).map((t) => t.kind)).toEqual([
       'gl-particles',
     ]);
+    // The engine counts by the same length whether a change still runs (asPressed).
+    for (const kind of TRANSITION_KINDS.filter((kind) => kind !== 'cut'))
+      for (const durationMs of [100, 800, 1500, 5000])
+        expect(drawnLength({ kind, durationMs }), `${kind}, ${String(durationMs)}`).toBe(
+          hall(kind, {}, { requestedMs: durationMs }).ms,
+        );
     // A kirtan's Word by word, drawn as Line cascade, too.
     expect(hall('words', {}, { kirtan: true, requestedMs: 5000 }).ms).toBe(LONGEST_CHOSEN_MS31);
   });

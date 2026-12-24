@@ -6,10 +6,16 @@ import { join } from 'node:path';
 import { WARMING_STALE_MS } from '../../src/main/outputs/heartbeat';
 import { type LightGrid, ninths, swings } from '../../src/shared/flash';
 import type { Movement } from '../../src/shared/looks';
-import type { TransitionKind } from '../../src/shared/model';
-import { CATALOGUE_TRANSITIONS, CHIP_MOVES, WORD_MOVES31 } from '../../src/shared/transition-registry';
+import { TRANSITION_KINDS, type TransitionKind } from '../../src/shared/model';
+import {
+  CATALOGUE_TRANSITIONS,
+  drawnLength,
+  fadesPressedAgain,
+  WORD_MOVES31,
+} from '../../src/shared/transition-registry';
 import { allowTestTime, vmCapTimed, waitsFor } from './ci-virtual-mac';
 import { chosen } from './flash-29';
+import { dispatch } from './hall-looks';
 import type { PageGlobals } from './helpers';
 import {
   importAndGetIds,
@@ -45,7 +51,10 @@ import {
  *
  * PRESSES31_ALL=1 takes every change that plays because it was chosen, about a minute and a half each.
  *
- * The second (only with PRESSES31_FRAMES=<file>: it times a real computer) asks whether the hall itself stood still: the
+ * The second presses Next and Back in turn, for the changes that are the Fade where Next is pressed again: Back puts the
+ * slide before up as it stood, so there every Next begins its change anew.
+ *
+ * The third (only with PRESSES31_FRAMES=<file>: it times a real computer) asks whether the hall itself stood still: the
  * hall page's own requestAnimationFrame times while the four presses come, with nothing recording it.
  */
 
@@ -210,6 +219,8 @@ async function pressed(
   ms: number,
   /** The control: this much white over both screens, so long after each press. */
   white?: (ms: number) => number,
+  /** Next and Back in turn, in place of Next alone. */
+  andBack = false,
 ): Promise<{ hall: Flashes; stream: Flashes }> {
   const { app, win, hall, stream, id } = u;
   const pages = [hall, stream] as const;
@@ -239,27 +250,33 @@ async function pressed(
   await take();
   // Held before the first press: each change waits at its very start until the test moves the time on.
   await holdClock(app, Date.now() - 60_000);
-  for (const [press, slide] of [1, 0, 1, 0].entries()) {
-    await goLive(win, id, slide);
+  const presses = andBack ? [1, 0, 1, 0, 1, 0] : [1, 0, 1, 0];
+  let from = 0;
+  for (const [press, slide] of presses.entries()) {
+    const back = andBack && slide === 0;
+    if (andBack) await dispatch(win, { type: back ? 'back' : 'next' });
+    else await goLive(win, id, slide);
     // Main gives a press its real time; the held time goes on from there, a quarter of a second of it to each press.
     const up = (await engineState(win)).layers.slide;
+    expect(up?.slideIndex).toBe(slide);
     const shownAt = up?.shownAt ?? 0;
+    from = back ? from + EVERY_MS : shownAt;
     // One the graphics chip draws, pressed again while it still runs, is the Fade by the engine's word (asPressed); the
     // first press is always the change itself.
-    const faded = press > 0 && CHIP_MOVES.includes(kind) && up?.transition?.kind === 'dissolve';
-    const lasts = faded ? 500 : ms;
-    for (const page of pages) {
+    const faded = press > 0 && fadesPressedAgain(kind) && up?.transition?.kind === 'dissolve';
+    const lasts = back ? 0 : faded ? 500 : drawnLength({ kind, durationMs: ms });
+    for (const page of back ? [] : pages) {
       const layer = page.locator('[data-layer="slide"][data-fading="true"]');
       await expect(layer).toHaveAttribute('data-fade-start', String(shownAt));
       await expect(layer).toHaveAttribute('data-transition', faded ? 'dissolve' : drawnAs(kind));
       await expect(layer).toHaveAttribute('data-transition-ms', String(lasts));
     }
-    const last = press === 3;
+    const last = press === presses.length - 1;
     // Three frames past the last one's end: from there on nothing moves.
     const frames = last ? Math.ceil(lasts / STEP) + 4 : Math.round(EVERY_MS / STEP);
     for (let i = 0; i < frames; i++) {
       const at = Math.round(i * STEP);
-      await holdClock(app, shownAt + at);
+      await holdClock(app, from + at);
       for (const page of pages)
         if (at >= lasts)
           await expect(page.locator('[data-layer="slide"][data-fading="true"]')).toHaveCount(0);
@@ -268,6 +285,9 @@ async function pressed(
             'data-fade',
             (at / lasts).toFixed(3),
           );
+      // One the chip draws is judged by its own drawing, never by the fade that stands in until that is ready.
+      if (i === 1 && !back && !faded && fadesPressedAgain(kind))
+        for (const page of pages) await expect(page.locator('canvas[data-transition-shader]')).toBeVisible();
       await take(at);
     }
   }
@@ -308,6 +328,26 @@ test('Next pressed four times in a second, frame by frame: no chosen change flas
   }
   for (const [name, m] of Object.entries(results['control'] ?? {}))
     expect(worst(m), `the white pulse over the Fade, on the ${name}`).toBeGreaterThan(THREE_FLASHES);
+  expect(over).toEqual([]);
+});
+
+test('Next, Back, Next, Back, four presses a second: each Next begins its change anew, and none that the chip draws flashes more than three times', async () => {
+  const kinds: readonly TransitionKind[] = chosen(TRANSITION_KINDS.filter(fadesPressedAgain), (k) => k);
+  test.setTimeout(180_000 + kinds.length * 240_000);
+  const u = await up({ DRASHTI_TEST_CLOCK_HOLD: '1' });
+  const over: string[] = [];
+  try {
+    await move(u, 'calm');
+    for (const kind of kinds)
+      for (const ms of new Set([SHORTEST, usual(kind)]))
+        for (const [name, m] of Object.entries(await pressed(u, kind, ms, undefined, true))) {
+          const line = `${kind}, ${String(ms)} ms on the ${name}: frame ${String(m.whole)}, quarters ${m.quarters.join(' ')}, worst ninth ${String(m.ninth)}, red ${String(m.red)}; light ${m.low.toFixed(3)} to ${m.high.toFixed(3)}; ${String(m.frames)} frames`;
+          console.log(`PRESSES31-BACK ${line}`);
+          if (worst(m) > THREE_FLASHES) over.push(line);
+        }
+  } finally {
+    await u.app.close();
+  }
   expect(over).toEqual([]);
 });
 

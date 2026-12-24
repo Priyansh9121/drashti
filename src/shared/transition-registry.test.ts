@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { TRANSITION_KINDS, TRANSITION_NAMES } from './model';
+import { type Transition, TRANSITION_KINDS, TRANSITION_NAMES } from './model';
 import { transitionSchema } from './model-schema';
 import { REPEAT_TRANSITIONS, repeatSettingsSchema } from './repeat';
 import { isPhase2Transition } from './phase2-transition-registry';
-import { CHIP_MOVES, WORD_MOVES31 } from './transition-registry';
+import { asPressed, CHIP_MOVES, drawnLength, WORD_MOVES31 } from './transition-registry';
 
 const legacyNames = {
   cut: 'Cut',
@@ -92,6 +92,15 @@ describe('the slide transition registry', () => {
       ...catalogueMoves,
     ]);
     expect(CHIP_MOVES.every((kind) => isPhase2Transition(kind) && WORD_MOVES31.includes(kind))).toBe(true);
+  });
+
+  it('counts a deck’s own change for as long as the deck gives it, and a chosen one as long as the hall draws it', () => {
+    const wipe = { kind: 'wipe', durationMs: 2000 } as const;
+    const own = { ...wipe, deckEffect: 'wipe' } as const;
+    expect([drawnLength(wipe), drawnLength(own)]).toEqual([1100, 2000]);
+    const lens = { kind: 'lens', durationMs: 900 } as const;
+    const comes = (transition: Transition) => asPressed(lens, 1500, { shownAt: 0, transition })?.kind;
+    expect([comes(wipe), comes(own)]).toEqual(['lens', 'dissolve']);
   });
 
   it('keeps every picker kind parseable and refuses invalid kinds and lengths', () => {
