@@ -427,8 +427,41 @@ test('Save leaves the window as it stood: the caret, the slide and Undo; and it 
     await expect(thumbs(editor)).toHaveCount(many);
     await expect(state).toHaveText('Saved');
   });
+
+  await test.step('a page of the file deleted comes back two Saves later, and is saved again', async () => {
+    const save = async () => {
+      await ed.keyboard.press(`${mod}+S`);
+      await expect(state).toHaveText('Saved');
+    };
+    // The file's second page: the slide made here stands before it.
+    await thumbs(editor).nth(2).click();
+    await editor.getByTestId('slide-delete').click();
+    await save();
+    await thumbs(editor).nth(1).click();
+    await editor.getByTestId('slide-duplicate').click();
+    await expect(thumbs(editor)).toHaveCount(4);
+    await save();
+    const undo = editor.getByRole('button', { name: 'Undo', exact: true });
+    await undo.click();
+    await undo.click();
+    await expect(thumbs(editor)).toHaveCount(4);
+    await expect(thumbs(editor).nth(2)).toHaveAttribute('aria-current', 'true');
+    await expect(slideOf(editor)).toContainText('Placeholder heading 2');
+    await expect(said(editor)).toHaveText('The last change is taken back.');
+    await expect(state).toHaveText('Not saved yet');
+    await save();
+  });
   await ed.keyboard.press(`${mod}+Enter`);
   await slideEditorClosed(app);
+  const pages = await win.evaluate(async (id) => {
+    const kept = await (globalThis as PageGlobals).drashti.library.slidesForEdit(id);
+    if (!kept.ok) throw new Error(kept.message);
+    return kept.doc.groups.flatMap((g) =>
+      g.slides.map(({ documentPage: p }) => p && [p.page, p.edited === true]),
+    );
+  }, id);
+  // The file's pages nobody changed play as PowerPoint made them; the one made larger is Drashti's own.
+  expect(pages).toEqual([[0, false], undefined, [1, false], [2, true]]);
   await app.close();
 });
 
