@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronUp, type Icon } from './icons';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, type Icon } from './icons';
 import { TurningChevron } from './TurningChevron';
 
 const css = readFileSync(join(import.meta.dirname, 'arrows.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
@@ -40,7 +40,7 @@ const drawing = (icon: Icon | typeof TurningChevron, props: object) => {
 };
 /** What the sheet says of a fold's shape: a place, a length or an angle, for its first arm or its second. */
 const told = (shape: string, name: string, second = false) => {
-  const from = css.indexOf(`&.lucide-${shape} {`, css.indexOf('svg[data-fold-chevron] {'));
+  const from = css.indexOf(`&${shape} {`, css.indexOf('svg[data-fold-chevron] {'));
   const values = [
     ...css.slice(from, css.indexOf('\n  }\n', from)).matchAll(new RegExp(`${name}: ([^;]+);`, 'gu')),
   ].map((m) => m[1] ?? '');
@@ -49,15 +49,16 @@ const told = (shape: string, name: string, second = false) => {
 
 describe('a fold’s arrow', () => {
   it.each([
-    ['right', 'chevron-right', ChevronRight, ChevronDown],
-    ['down', 'chevron-down', ChevronDown, ChevronUp],
-    ['up', 'arrow-up', ArrowUp, ArrowDown],
+    ['right', '.lucide-chevron-right', ChevronRight, ChevronDown],
+    ['down', '.lucide-chevron-down', ChevronDown, ChevronUp],
+    ['up', '.lucide-arrow-up', ArrowUp, ArrowDown],
+    ['aside', "[data-fold-chevron='aside']", ChevronRight, ChevronLeft],
   ] as const)(
     'that points %s is the library’s own picture, and with its arms swung the other one',
     (from, shape, shut, open) => {
       const { paths } = drawing(TurningChevron, { open: false, from });
       expect(strokes(paths)).toEqual(strokes(drawing(shut, {}).paths));
-      const [x = 0, y = 0] = told(shape, 'transform-origin');
+      const [x = 0, y = 0] = told(from === 'aside' ? '.lucide-chevron-right' : shape, 'transform-origin');
       const [right = 0] = told(shape, '--hinge-x');
       const [down = 0] = told(shape, '--hinge-y');
       const swung = paths.map((path, arm) => {

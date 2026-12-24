@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { showQuiet } from '../engine/show-quiet';
 import { FoldDown, FoldRight, FoldUp } from './icons';
 
-const SHAPES = { right: FoldRight, down: FoldDown, up: FoldUp };
+const SHAPES = { right: FoldRight, down: FoldDown, up: FoldUp, aside: FoldRight };
 
 /*
  * The one chevron of everything that folds (alpha.31, the owner: "smooth in everything, in arrows"): its two arms swing
@@ -19,7 +19,10 @@ export function TurningChevron({
   inShowRow = false,
 }: {
   open: boolean;
-  /** Where it points while shut: right (it opens down), down (it opens up), or up, a sorted column's (down: descending). */
+  /**
+   * Where it points while shut: right (it opens down), down (it opens up), up, a sorted column's (down: descending), or
+   * aside, a panel's edge (right, then left).
+   */
   from?: keyof typeof SHAPES;
   size?: number;
   turning?: boolean;
@@ -34,7 +37,7 @@ export function TurningChevron({
     <Shape
       size={size}
       aria-hidden="true"
-      data-fold-chevron=""
+      data-fold-chevron={from === 'aside' ? 'aside' : ''}
       data-turning={turning && last.moves ? '' : undefined}
       data-console-motion-paint30={inShowRow ? '' : undefined}
       data-open={open ? '' : undefined}

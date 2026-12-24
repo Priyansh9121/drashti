@@ -12,6 +12,7 @@ import { cx } from '../../ui/cx';
 import { FileText, ListMusic } from '../../ui/icons';
 import { TurningChevron } from '../../ui/TurningChevron';
 import { Loading } from '../../ui/States';
+import { Waiting } from '../../ui/Waiting';
 import { PhoneEmpty } from '../PhoneStates';
 import { PRESS_EDGE, PRESS_SHOW } from '../press';
 import { press, tap } from '../taps';
@@ -176,6 +177,7 @@ function Rows({
                   {name}
                 </span>
                 <span className="block truncate text-muted">
+                  {row.read === 'loading' && <Waiting kind="files" className="mr-1.5" />}
                   {row.read === 'loading'
                     ? 'Reading its slides…'
                     : row.read === 'unread'

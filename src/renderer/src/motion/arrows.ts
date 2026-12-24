@@ -9,7 +9,7 @@ import { showAsked31 } from './show-asked31';
  */
 const named = (...names: string[]) => `svg:is(${names.map((name) => `.lucide-${name}`).join(', ')})`;
 /** These say where a press leads as the mouse comes to them. */
-const BACK = named('chevron-left', 'arrow-left', 'corner-left-up');
+const BACK = named('chevron-left', 'arrow-left');
 const LEADS = `${named('chevron-right', 'arrow-right', 'arrow-up-right')}, ${BACK}`;
 /** These go the way the press moves something. */
 const GOES = named(

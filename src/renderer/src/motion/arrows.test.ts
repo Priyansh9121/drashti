@@ -96,7 +96,7 @@ it('one that leads on goes as the mouse comes, with the next behind it, and leav
 });
 
 it('one that goes back draws back first', () => {
-  const { arrow, on } = button('.lucide-corner-left-up');
+  const { arrow, on } = button('.lucide-arrow-left');
   arrowGoes(on);
   expect(arrow.played[0]?.frames.map((frame) => frame['--arrow-run'])).toEqual([0, -0.45, 1]);
 });

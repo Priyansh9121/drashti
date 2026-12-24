@@ -12,6 +12,7 @@ import { cx } from '../ui/cx';
 import { DROP_AREA, DROP_COVER } from '../ui/drop-area';
 import { FileText, ListOrdered, RefreshCw, Trash2, X } from '../ui/icons';
 import { Notice } from '../ui/Notice';
+import { LineFigure } from '../ui/LineFigure';
 import { EmptyState, Loading } from '../ui/States';
 import { TabPanel, Tabs } from '../ui/Tabs';
 import { FlowNowNext } from './FlowNowNext';
@@ -19,6 +20,7 @@ import type { FlowView } from './FlowViews';
 import { FlowReadList, FlowStatusNotice, flowViews } from './FlowViews';
 import { FlowPage } from './FlowPage';
 import { TodayCalendar } from '../operator/StatusBar';
+import { backToSpaceKey } from '../operator/left-fold';
 import { useLibraryTab } from '../library/library-store';
 import { FlowItemDialog, type FlowItemTarget } from './FlowItemDialog';
 import {
@@ -174,7 +176,7 @@ function OpenFlowSpace() {
       // Shut, the space's own element that had the keyboard is gone: the window's body has it then.
       const active = document.activeElement;
       if (active === null || active === document.body || space?.contains(active) === true)
-        document.querySelector<HTMLElement>('[data-testid="sabha-flow-button"]')?.focus();
+        backToSpaceKey('flow');
     };
   }, []);
   return (
@@ -316,7 +318,7 @@ function FlowBody() {
             panel's top, the Library's and the playlists' empty places centred in theirs). */}
         <div className="my-auto">
           <EmptyState
-            icon={ListOrdered}
+            figure={<LineFigure name="cards" />}
             title={NO_FLOW}
             first
             compact

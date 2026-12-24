@@ -15,6 +15,7 @@ import { LIVE_SECTION, Panel } from '../ui/Panel';
 import { insetCard } from '../ui/cards';
 import { TOOL_ROW } from './tool-row';
 import { cx } from '../ui/cx';
+import { LineFigure } from '../ui/LineFigure';
 import { EmptyState } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import { useRowsDrawn } from '../ui/rows-drawn';
@@ -244,7 +245,7 @@ export function TimersPanel() {
         ))}
       </ul>
       {timers.length === 0 && (
-        <EmptyState icon={Timer} title="No timers yet" compact first>
+        <EmptyState figure={<LineFigure name="clock" />} title="No timers yet" compact first>
           {operateOnly
             ? 'Timers are made in Pro Mode; Countdown to the start makes its own.'
             : 'A countdown can go up on the screens on its own, or in a message, for example “Sabha starts in 5:00”.'}

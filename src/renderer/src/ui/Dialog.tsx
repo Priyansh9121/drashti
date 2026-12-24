@@ -11,6 +11,7 @@ import { focusOrigin, giveFocusBack, rememberPlace } from './focus-keeper';
 import { Trash2, X } from './icons';
 import { Words31 } from './Answers31';
 import { endPour31, foldsBack31, pourIn31 } from '../motion/pour31';
+import { layerOver } from '../motion/step-back';
 import { Dim31 } from './Dim31';
 import { standBeside31 } from './beside-show31';
 import { useArrival, useLeaving } from './motion';
@@ -334,13 +335,17 @@ export function Dialog({
   useLayoutEffect(() => {
     // Once what is in it has found its own places, and still before it is drawn.
     const node = panel.current;
+    let forward = (): void => undefined;
     queueMicrotask(() => {
-      if (node?.isConnected) pourIn31(node, { side: right });
+      if (!node?.isConnected) return;
+      pourIn31(node, { side: right });
+      forward = layerOver();
     });
     // Closed while it still opens, what catches the presses on it goes with it: a drag from under that took nothing.
     // Its picture that goes back into the button is made by now (useLeaving, above).
     return () => {
       if (node) endPour31(node);
+      forward();
     };
   }, [right]);
   const scrim = useArrival('scrim');

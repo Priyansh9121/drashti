@@ -3,9 +3,11 @@ import { installAnswers31 } from '../motion/answers-bindings31';
 import { arrowLeads, arrowRests } from '../motion/arrows';
 import { installConsolePointer30 } from '../motion/console-pointer-bindings30';
 import { stopConsoleAnimations30 } from '../motion/console-transition30';
+import { pointIcons, pressIcons } from '../motion/icon-moves';
 import { installSearchLight31 } from '../motion/search-light31';
 import { useSyncExternalStore } from 'react';
 import './arrows.css';
+import { installFollowLight } from './follow-light';
 import './smooth31.css';
 import {
   CONSOLE_MOTION30,
@@ -19,10 +21,10 @@ const listeners = new Set<() => void>();
 let reduced: MediaQueryList | undefined;
 let forced: MediaQueryList | undefined;
 let stop: (() => void) | undefined;
-/** The small answers of the window's fields, tick boxes and search boxes (alpha.31), while its motion is on. */
+/** The small answers of the window's fields, tick boxes, search boxes and lists (alpha.31), while its motion is on. */
 let stopAnswers: (() => void) | undefined;
 function answersOf31(doc: Document): () => void {
-  const ends = [installAnswers31(doc), installSearchLight31(doc)];
+  const ends = [installAnswers31(doc), installSearchLight31(doc), installFollowLight(doc)];
   return () => {
     for (const end of ends) end();
   };
@@ -197,13 +199,18 @@ export function subscribe(listener: () => void): () => void {
       if (event.type === 'keydown')
         for (const button of [hand, ...left.keys()]) button?.setAttribute('data-hand31', 'key');
       // Dragged off with the button still down, it stays given until it is let go.
-      else if (event.type === 'pointerdown' || (event as PointerEvent).buttons === 0)
+      else if (event.type === 'pointerdown' || (event as PointerEvent).buttons === 0) {
         handOn(next ? event.target : null);
+        pointIcons(next ? event.target : null);
+      }
       if (event.type === 'pointerdown' && event.target instanceof Element) {
         const { clientX, clientY } = event as PointerEvent;
         press = { x: clientX, y: clientY, on: event.target };
       }
-      if (event.type === 'pointerdown' && (event as PointerEvent).button === 0 && hand) give(hand);
+      if (event.type === 'pointerdown' && (event as PointerEvent).button === 0) {
+        if (hand) give(hand);
+        pressIcons(event.target);
+      }
       if (pointer === next && root.dataset['consolePointer30'] !== undefined) return;
       pointer = next;
       root.dataset['consolePointer30'] = pointer ? 'yes' : 'no';

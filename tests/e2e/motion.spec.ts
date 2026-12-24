@@ -437,102 +437,110 @@ test('dialogs, sheets, menus and notices: still where a key opens them, painted 
  * OPERATOR_PROTECTED): the row is at its place at once and still. The lead's C041 ruling, 16 Dec 2026: the same moment,
  * a stricter limit, each mode pinned. alpha.31: the layer's paint on the pressed Up is gone too; Up's words and icon give
  * as every button's do where Console's motion plays (M1-01, the lead's ruling of 23 Dec 2026), and nothing else moves.
+ * In a colour of metal, whose light passes over the bar by itself, and in one of glass, where none does (a new computer
+ * opens in one since 25 Dec 2026): the same row, the same stillness.
  */
-test('a playlist row moved Up or Down is at its place at once and still, and so is everything else but the pressed button’s own give (847a5be00; alpha.28’s 180 ms slide retired)', async () => {
-  test.setTimeout(240_000);
-  await eachOperatorMode(async (app, win, mode) => {
-    if (mode.first) {
-      // A colour whose light passes over the header: the one a window opens in has none since the colours of glass.
-      await darkColour(app, win, 'sweep');
-      await win.evaluate(async () => {
-        const d = (globalThis as PageGlobals).drashti;
-        const [a, b] = await d.library.listPresentations();
-        const made = await d.playlists.create('Placeholder order', null, false);
-        if (!made.ok) throw new Error(made.message);
-        await d.playlists.addItems(made.ids[0] ?? '', null, [
-          { kind: 'presentation', presentationId: a?.id ?? '' },
-          { kind: 'presentation', presentationId: b?.id ?? '' },
-        ]);
-      });
-      await win
-        .getByTestId('playlist-node')
-        .filter({ hasText: /^Placeholder order/u })
-        .click();
-    }
-    const rows = win.getByTestId('playlist-item');
-    await expect(rows).toHaveCount(2);
-    await rows.nth(1).click();
-    const moved = await rows.nth(1).getAttribute('data-item-id');
-    // Without a chip and with reduced motion no light passes, and there the watches below would say if one did.
-    if (mode.console) await justAfterThePassingLight(win);
-    // Up takes a click once it has been there a moment (Session 54: never a double click's second).
-    await quiet(win);
-    // Up's icon swells as the mouse comes to it, as every button's does (buttons31.css, 13): over before the press.
-    await win.locator('[data-move="up"]').hover();
-    await letTimePass(win, 400, 'longer than the swell of an icon pointed at');
-    const paints = await watchPaints(win);
-    /**
-     * For 700 ms: anything in the rows that moves, other than a paint or a colour (operator-motion.css:18-21), and, where
-     * Console's motion plays, the words and icon of the pressed Up giving under the press, as every button's do (M1-01).
-     */
-    const rowsMoving = win.evaluate(
-      (gives) =>
-        new Promise<string[]>((resolve) => {
-          const seen = new Set<string>();
-          const up = document.querySelector('[data-move="up"]');
-          const from = performance.now();
-          const look = () => {
-            for (const a of document.getAnimations()) {
-              const target = (a.effect as KeyframeEffect | null)?.target;
-              if (!(target instanceof HTMLElement) || !target.closest('[data-item-row]')) continue;
-              if (target.dataset['operatorMotionPaint'] !== undefined) continue;
-              if (
-                a instanceof CSSTransition &&
-                ['color', 'background-color', 'border-color'].includes(a.transitionProperty)
-              )
-                continue;
-              if (
-                gives &&
-                a instanceof CSSTransition &&
-                a.transitionProperty === 'transform' &&
-                target.parentElement === up
-              )
-                continue;
-              const what =
-                a instanceof CSSTransition
-                  ? `a transition of ${a.transitionProperty}`
-                  : a instanceof CSSAnimation
-                    ? `animation ${a.animationName}`
-                    : `an animation over ${String(a.effect?.getComputedTiming().duration)} ms`;
-              seen.add(
-                `${target.getAttribute('data-testid') ?? target.getAttribute('data-move') ?? target.tagName}: ${what}`,
-              );
-            }
-            if (performance.now() - from < 700) requestAnimationFrame(look);
-            else resolve([...seen]);
-          };
-          look();
-        }),
-      mode.console,
-    );
-    const moves = await watchMoves(win);
-    // Held as a hand holds it, so its give is always read, on a fast computer too.
-    await win.locator('[data-move="up"]').click({ delay: 100 });
-    await expect(rows.first()).toHaveAttribute('data-item-id', moved ?? '');
-    expect(await rowsMoving, `${mode.name}: nothing in the rows moves, no slide`).toEqual([]);
-    // The move's Undo (undo-removal) is a notice, its arrival M1-09's (operator-notice.ts), not this row's.
-    const pressed = (await paints()).filter((line) => !line.includes(' on undo-removal:'));
-    expect(pressed, `${mode.name}: the layer paints nothing`).toEqual([]);
-    // Up gives where Console's motion plays, and nothing else does: that it is its words and icon alone is read above.
-    const started = (await moves()).filter((line) => !line.startsWith('undo-removal: '));
-    const gave = started.filter((line) => mode.console && /^up: transform \d+$/u.test(line));
-    expect(gave.length > 0, `${mode.name}: Up gives (${started.join('; ')})`).toBe(mode.console);
-    expect(
-      started.filter((line) => !gave.includes(line)),
-      `${mode.name}: nothing else in the window moves with it`,
-    ).toEqual([]);
+for (const [colour, passes] of [
+  ['s76', true],
+  ['s83', false],
+] as const)
+  test(`a playlist row moved Up or Down is at its place at once and still, and so is everything else but the pressed button’s own give (847a5be00; alpha.28’s 180 ms slide retired): ${colour}, ${passes ? 'whose light passes over the bar' : 'where no light passes'}`, async () => {
+    test.setTimeout(240_000);
+    await eachOperatorMode(async (_app, win, mode) => {
+      if (mode.first) {
+        await win.evaluate((c) => (globalThis as PageGlobals).drashti.appearance.choose(c), colour);
+        await expect(win.locator('html')).toHaveAttribute('data-appearance', colour);
+        await expect(win.locator('html')).toHaveAttribute('data-look-motion', passes ? 'sweep' : '');
+        await win.evaluate(async () => {
+          const d = (globalThis as PageGlobals).drashti;
+          const [a, b] = await d.library.listPresentations();
+          const made = await d.playlists.create('Placeholder order', null, false);
+          if (!made.ok) throw new Error(made.message);
+          await d.playlists.addItems(made.ids[0] ?? '', null, [
+            { kind: 'presentation', presentationId: a?.id ?? '' },
+            { kind: 'presentation', presentationId: b?.id ?? '' },
+          ]);
+        });
+        await win
+          .getByTestId('playlist-node')
+          .filter({ hasText: /^Placeholder order/u })
+          .click();
+      }
+      const rows = win.getByTestId('playlist-item');
+      await expect(rows).toHaveCount(2);
+      await rows.nth(1).click();
+      const moved = await rows.nth(1).getAttribute('data-item-id');
+      // Without a chip and with reduced motion no light passes, and there the watches below would say if one did.
+      if (mode.console && passes) await justAfterThePassingLight(win);
+      else await expect(win.getByTestId('look-motion-header'), 'no light passes').toHaveCount(0);
+      // Up takes a click once it has been there a moment (Session 54: never a double click's second).
+      await quiet(win);
+      // Up's icon swells as the mouse comes to it, as every button's does (buttons31.css, 13): over before the press.
+      await win.locator('[data-move="up"]').hover();
+      await letTimePass(win, 400, 'longer than the swell of an icon pointed at');
+      const paints = await watchPaints(win);
+      /**
+       * For 700 ms: anything in the rows that moves, other than a paint or a colour (operator-motion.css:18-21), and, where
+       * Console's motion plays, the words and icon of the pressed Up giving under the press, as every button's do (M1-01).
+       */
+      const rowsMoving = win.evaluate(
+        (gives) =>
+          new Promise<string[]>((resolve) => {
+            const seen = new Set<string>();
+            const up = document.querySelector('[data-move="up"]');
+            const from = performance.now();
+            const look = () => {
+              for (const a of document.getAnimations()) {
+                const target = (a.effect as KeyframeEffect | null)?.target;
+                if (!(target instanceof HTMLElement) || !target.closest('[data-item-row]')) continue;
+                if (target.dataset['operatorMotionPaint'] !== undefined) continue;
+                if (
+                  a instanceof CSSTransition &&
+                  ['color', 'background-color', 'border-color'].includes(a.transitionProperty)
+                )
+                  continue;
+                if (
+                  gives &&
+                  a instanceof CSSTransition &&
+                  a.transitionProperty === 'transform' &&
+                  target.parentElement === up
+                )
+                  continue;
+                const what =
+                  a instanceof CSSTransition
+                    ? `a transition of ${a.transitionProperty}`
+                    : a instanceof CSSAnimation
+                      ? `animation ${a.animationName}`
+                      : `an animation over ${String(a.effect?.getComputedTiming().duration)} ms`;
+                seen.add(
+                  `${target.getAttribute('data-testid') ?? target.getAttribute('data-move') ?? target.tagName}: ${what}`,
+                );
+              }
+              if (performance.now() - from < 700) requestAnimationFrame(look);
+              else resolve([...seen]);
+            };
+            look();
+          }),
+        mode.console,
+      );
+      const moves = await watchMoves(win);
+      // Held as a hand holds it, so its give is always read, on a fast computer too.
+      await win.locator('[data-move="up"]').click({ delay: 100 });
+      await expect(rows.first()).toHaveAttribute('data-item-id', moved ?? '');
+      expect(await rowsMoving, `${mode.name}: nothing in the rows moves, no slide`).toEqual([]);
+      // The move's Undo (undo-removal) is a notice, its arrival M1-09's (operator-notice.ts), not this row's.
+      const pressed = (await paints()).filter((line) => !line.includes(' on undo-removal:'));
+      expect(pressed, `${mode.name}: the layer paints nothing`).toEqual([]);
+      // Up gives where Console's motion plays, and nothing else does: that it is its words and icon alone is read above.
+      const started = (await moves()).filter((line) => !line.startsWith('undo-removal: '));
+      const gave = started.filter((line) => mode.console && /^up: transform \d+$/u.test(line));
+      expect(gave.length > 0, `${mode.name}: Up gives (${started.join('; ')})`).toBe(mode.console);
+      expect(
+        started.filter((line) => !gave.includes(line)),
+        `${mode.name}: nothing else in the window moves with it`,
+      ).toEqual([]);
+    });
   });
-});
 
 /** Anything in the window that moves, except the pictures of the screens (what the hall sees). */
 const movingNow = (win: Page): Promise<string[]> =>
@@ -573,17 +581,10 @@ const WITH_CHIP = { DRASHTI_TEST_GPU_COMPOSITING: 'enabled' };
 
 /** A colour whose light stands still: a shiny one's passes over its bars by itself, whatever is pressed (LookMotion.tsx). */
 async function stillColour(app: ElectronApplication, win: Page): Promise<void> {
-  await darkColour(app, win, '');
-}
-
-/** The first dark colour with these moving lights and no other ('': none), chosen in the menu. */
-async function darkColour(app: ElectronApplication, win: Page, lights: '' | 'sweep'): Promise<void> {
-  const id =
-    ACTIVE_APPEARANCES.find((a) => a.base === 'dark' && (a.moving?.kinds ?? []).join(' ') === lights)?.id ??
-    '';
-  await chooseMenuItem(app, `appearance-${id}`);
-  await expect(win.locator('html')).toHaveAttribute('data-appearance', id);
-  await expect(win.locator('html')).toHaveAttribute('data-look-motion', lights);
+  const plain = ACTIVE_APPEARANCES.find((a) => a.base === 'dark' && !a.moving?.kinds.length)?.id ?? '';
+  await chooseMenuItem(app, `appearance-${plain}`);
+  await expect(win.locator('html')).toHaveAttribute('data-appearance', plain);
+  await expect(win.locator('html')).toHaveAttribute('data-look-motion', '');
 }
 
 /**

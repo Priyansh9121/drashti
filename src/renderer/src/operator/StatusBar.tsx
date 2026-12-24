@@ -28,6 +28,8 @@ import { Truncate } from '../ui/Truncate';
 import { cx } from '../ui/cx';
 import { useArrival, useLeaving } from '../ui/motion';
 import { useNoticeArrival31 } from '../ui/notice-arrival31';
+import { TimeLeft } from '../ui/TimeLeft';
+import { Waiting } from '../ui/Waiting';
 import { stackNotices31 } from '../motion/notice-stack31';
 import { endedWell31 } from '../motion/work-light31';
 import { useNotice, useTaskProgress } from './actions';
@@ -108,6 +110,16 @@ function WarningWords({ label, children }: { label: string; children: ReactNode 
   );
 }
 
+/** How far a card's work is, the time left over its bar once that can be told: the room is the words'. */
+function HowFar({ value, label, left = false }: { value: number; label: string; left?: boolean }) {
+  return (
+    <div className="flex min-w-16 shrink-0 flex-col">
+      {left && <TimeLeft done={value} className="text-2xs" />}
+      <Progress value={value} label={label} />
+    </div>
+  );
+}
+
 /** An import under way with Cancel, or a brief summary of the latest import. */
 function ImportStatus() {
   const runs = useImports((s) => s.runs);
@@ -119,6 +131,12 @@ function ImportStatus() {
     const text = importProgressText(active);
     return (
       <div data-testid="import-progress" className="flex min-w-0 items-center gap-2">
+        {active.phase !== 'queued' && active.waitingFor !== 'transitions' && (
+          <Waiting
+            kind={active.phase === 'scanning' ? 'searching' : 'files'}
+            done={active.phase !== 'scanning' && active.total > 0 ? active.done / active.total : undefined}
+          />
+        )}
         {active.waitingFor !== 'transitions' && active.phase !== 'queued' && active.phase !== 'scanning' ? (
           <Tooltip
             content={`${text}${waiting > 0 ? ` · ${plural(waiting, 'more import')} waiting` : ''}`}
@@ -136,11 +154,7 @@ function ImportStatus() {
         ) : (
           <Truncate text={`${text}${waiting > 0 ? ` · ${plural(waiting, 'more import')} waiting` : ''}`} />
         )}
-        <Progress
-          value={active.total > 0 ? active.done / active.total : 0}
-          label="Import"
-          className="w-24 shrink-0"
-        />
+        <HowFar value={active.total > 0 ? active.done / active.total : 0} label="Import" />
         <Button variant="ghost" size="sm" className="h-6!" onClick={() => void cancelImport(active.runId)}>
           Cancel
         </Button>
@@ -259,8 +273,10 @@ function WorkGoing({
 }) {
   return (
     <div data-testid={`${name}-progress`} data-state={state} className="flex min-w-0 items-center gap-2">
+      {progress !== null && <Waiting kind="making" />}
       <Truncate text={text} />
-      {progress !== null && <Progress value={progress} label={label} className="w-24 shrink-0" />}
+      {/* How much time is left a combine's own words say already. */}
+      {progress !== null && <HowFar value={progress} label={label} left={name === 'save'} />}
       {onStop && (
         <Button variant="ghost" size="sm" className="h-6!" data-testid={`${name}-stop`} onClick={onStop}>
           Stop
@@ -313,10 +329,9 @@ function TaskStatus() {
   if (!progress) return null;
   return (
     <div role="status" data-testid="task-progress" className="flex min-w-0 items-center gap-2">
+      <Waiting kind="long" done={progress.fraction} />
       <Truncate text={progress.label} />
-      {progress.fraction !== undefined && (
-        <Progress value={progress.fraction} label={progress.label} className="w-24 shrink-0" />
-      )}
+      {progress.fraction !== undefined && <HowFar value={progress.fraction} label={progress.label} left />}
     </div>
   );
 }
@@ -624,6 +639,7 @@ function NoticeCard({ notice, canShowMedia }: { notice: string; canShowMedia: bo
   const Mark = endedWell31(notice) ? CircleCheck : Info;
   // A new video in Media (alpha.22: a row's trimmed video): Show in Media, in Pro Mode, whose library has Media.
   const media = useNotice((s) => (s.media?.text === notice ? s.media.mediaId : null));
+  const undo = useNotice((s) => (s.undo?.text === notice ? s.undo.run : null));
   // Its words on the Layout's own whole text-xs line (Saral's 16 px, Ek's 18, Rekha's 17), never leading-snug: 1.375
   // times the font size gave Rekha 17.1875 px lines (P4, 13 Dec: operator-fit's notices at their most, a Dismiss cut a
   // sixteenth of a pixel by Windows' whole-pixel scrolling), and Saral 16.5 and Ek 17.875 (GA28b: a25-ui3-followups
@@ -664,6 +680,18 @@ function NoticeCard({ notice, canShowMedia }: { notice: string; canShowMedia: bo
         >
           Export…
         </Button>
+      )}
+      {undo && (
+        <button
+          type="button"
+          onClick={() => {
+            useNotice.setState({ text: null, undo: null });
+            undo();
+          }}
+          className="pointer-events-auto -my-1 inline-flex min-h-6 shrink-0 items-center rounded-sm px-1 text-xs text-fg underline hover:bg-panel-3"
+        >
+          Undo
+        </button>
       )}
       {/* Report a Problem with this notice's words and the feature they name (x49, Q60-38). */}
       <button

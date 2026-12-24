@@ -32,13 +32,7 @@ svg:is(.lucide-chevron-right, .lucide-arrow-right) {
 svg:is(.lucide-chevron-left, .lucide-arrow-left) {
   --arrow-x: -1;
 }
-svg:is(
-  .lucide-chevron-up,
-  .lucide-arrow-up,
-  .lucide-corner-left-up,
-  .lucide-a-arrow-up,
-  .lucide-arrow-up-to-line
-) {
+svg:is(.lucide-chevron-up, .lucide-arrow-up, .lucide-a-arrow-up, .lucide-arrow-up-to-line) {
   --arrow-y: -1;
 }
 svg:is(.lucide-chevron-down, .lucide-arrow-down, .lucide-a-arrow-down, .lucide-arrow-down-to-line) {
@@ -194,6 +188,15 @@ svg[data-fold-chevron] {
     }
     & > path:last-child {
       --arm: -180deg;
+    }
+  }
+  /* The same arrow on a panel's edge goes over to the other side. */
+  &[data-fold-chevron='aside'] {
+    --hinge-x: -6px;
+    --hinge-y: 0px;
+    --arm: 90deg;
+    & > path:last-child {
+      --arm: -90deg;
     }
   }
   &.lucide-chevron-down {
