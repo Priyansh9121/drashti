@@ -43,6 +43,8 @@
         var(--console-selected) 72%,
         light-dark(#ffffff, var(--console-s1))
       );
+      --state-hover: var(--d-hover);
+      --state-press: var(--d-hover-strong);
     }
 
     /* 1. The keys. */
@@ -90,15 +92,20 @@
       --k3-ring: var(--console-ch);
       --k3-ring-top: var(--console-ch);
     }
-    /* One that rests is no key now, but where it is can still be seen. */
-    &
-      :is([data-variant], [data-key31], [data-console-button30]):is(:disabled, [aria-disabled='true']):not(
-        [data-header] *
-      ) {
-      --console-ln: light-dark(
-        color-mix(in srgb, var(--console-mu) 84%, transparent),
-        color-mix(in srgb, var(--console-mu) 66%, transparent)
-      );
+    /* One that rests is no key now, but where it is can still be seen: 3:1, through the thinning of one that is thinned. */
+    & :is([data-variant], [data-key31], [data-console-button30]):not([data-header] *) {
+      &:is(:disabled, [aria-disabled='true']) {
+        --console-ln: light-dark(
+          color-mix(in srgb, var(--console-mu) 58%, transparent),
+          color-mix(in srgb, var(--console-mu) 54%, transparent)
+        );
+      }
+      &:is([data-variant], [data-key31]):disabled {
+        --console-ln: light-dark(
+          color-mix(in srgb, var(--console-mu) 80%, transparent),
+          color-mix(in srgb, var(--console-mu) 74%, transparent)
+        );
+      }
     }
     /* Down: the top lies over its foot, and its own well shows above it. */
     &
@@ -167,9 +174,9 @@
     }
     /* Keys of another tone than the window's: their words and icons are their own, on them alone. */
     &:is([data-key-tone='own'] *) {
-      /* What is chosen: its ring lies inside the key, in the colour of the key's words; the keyboard's lies outside. */
+      /* What is chosen, and the tool the keyboard is on: the ring lies inside the key, in the colour of the key's words. */
       --k3-on: color-mix(in oklab, var(--console-ch) 46%, var(--console-k2));
-      & :is([data-variant], [data-key31], [data-console-choice-pill]):not(:focus-visible) {
+      & :is([data-variant], [data-key31], [data-console-choice-pill]) {
         --console-rail-ring: var(--console-kt);
       }
       &
@@ -291,15 +298,20 @@
         transparent
       );
     }
-    /* A ground too light for words as it is (`hp`) has a pane under those that stand on it: the open playlist's name, and
-       all of Today. */
-    & [data-testid='open-playlist'] > :is([data-strip], [data-strip] + div),
-    & [data-light-ground31] [data-today] {
+    /* A ground too light for words as it is (`hp`) has a pane under those that stand on it: the name of what is open, and all
+       of Today. */
+    & [data-light-ground31] [data-zone='middle'] [data-strip],
+    & [data-testid='open-playlist'] > [data-strip] + div {
+      border-radius: 10px 10px 0 0;
       background-color: var(--glass-words);
+      box-shadow: 0 0 0 2px var(--glass-words);
+    }
+    & [data-testid='open-playlist'] > [data-strip] + div {
+      border-radius: 0 0 10px 10px;
     }
     & [data-light-ground31] [data-today] {
       border-radius: 14px;
-      box-shadow: 0 0 0 20px var(--glass-words);
+      background-color: var(--glass-words);
     }
     & [data-testid='playlist-items'] > [data-item-index],
     & [data-light-ground31] [data-testid='slide-grid'] {
