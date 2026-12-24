@@ -22,6 +22,7 @@ import {
   formWordsPdf,
   longTextEffectPdf,
   manyShapesPdf,
+  rowInOneOrderPdf,
   maskedWordsPdf,
   nonIsolatedGroupPdf,
   paintedClipEffectPdf,
@@ -297,6 +298,19 @@ describe('whole paint on PDF effect pages', () => {
 
   it('keeps the whole-page composite when a blend resource is unused', async () => {
     await withPage(unusedBlendModePdf(), (doc, page) => expectFullPaint(doc, page, 1));
+  });
+
+  it('offers both places of a row painted by one order, or keeps both as they are printed', async () => {
+    await withPage(rowInOneOrderPdf('Placeholder hall'), async (doc, page) => {
+      const { elements } = await editablePdfPage(doc, page, pdfjs.OPS);
+      expect(elements).toMatchObject([{ text: '9:00 am' }, { text: 'Placeholder hall' }]);
+      expect(new Set(elements.map((element) => element.id)).size).toBe(2);
+    });
+    await withPage(rowInOneOrderPdf('Pl?ce'), async (doc, page) => {
+      const { elements } = await editablePdfPage(doc, page, pdfjs.OPS);
+      expect(elements).toMatchObject([{ kind: 'image', name: WORDS_AS_PRINTED }]);
+      expect(elements[0]?.frame.width).toBeGreaterThan(90);
+    });
   });
 
   it('leaves a page of more than 500 separate things as its picture', async () => {

@@ -184,6 +184,11 @@ export function unusedBlendModePdf(): Buffer {
   );
 }
 
+/** Two places of a table's row, painted by one order. */
+export function rowInOneOrderPdf(second: string): Buffer {
+  return placeholderPdf(`BT /F1 12 Tf 20 100 Td [(9:00 am) -3000 (${second})] TJ ET`);
+}
+
 export function manyShapesPdf(count: number): Buffer {
   return placeholderPdf('9 9 9 9 re f\n'.repeat(count));
 }

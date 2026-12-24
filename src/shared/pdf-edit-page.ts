@@ -1,9 +1,9 @@
 import { pdfWordBaseline, pdfWordFont, WORDS_AS_PRINTED } from './pdf-word-font';
 import { saidReader } from './pdf-said';
-import { type PdfFont, pdfLinesOf } from './pdf-words';
+import { type PdfFont, type PdfLine, pdfLinesOf } from './pdf-words';
 import { mergeRuns } from './text-runs';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
-import type { NativePathCommand, ShapeElement, SlideElement } from './model';
+import type { NativePathCommand, ShapeElement, SlideElement, TextElement } from './model';
 
 export interface EditablePdfControl {
   checkpoint?(): Promise<void>;
@@ -621,17 +621,22 @@ export async function editablePdfPage(
       ? await saidOn(doc, page)
       : [],
   });
-  /** The first paint order of each line, for the others: a line is one object. */
-  const lineOwners = new Map(lines.flatMap(({ shows }) => shows.map((index) => [index, shows[0] ?? index])));
-  /** As far as the ink of a line can reach. */
-  const lineBounds = new Map(
-    lines.map(({ shows, start, end, baseline, size }): [number, ClipBounds] => [
-      shows[0] ?? -1,
-      [start - size, baseline - size * 1.5, end + size, baseline + size * 0.8].map(
-        (at) => at * scale,
-      ) as ClipBounds,
-    ]),
-  );
+  /** The first paint order of each line, for the others: a line is one object, and lines painted by one order are too. */
+  const lineOwners = new Map<number, number>();
+  const linesOf = new Map<number, PdfLine[]>();
+  /** As far as the ink of these lines can reach. */
+  const lineBounds = new Map<number, ClipBounds>();
+  for (const line of lines) {
+    const { shows, start, end, baseline, size } = line;
+    const owner = lineOwners.get(shows[0] ?? -1) ?? shows[0] ?? -1;
+    for (const index of shows) lineOwners.set(index, owner);
+    linesOf.set(owner, [...(linesOf.get(owner) ?? []), line]);
+    const ink = [start - size, baseline - size * 1.5, end + size, baseline + size * 0.8].map(
+      (at) => at * scale,
+    ) as ClipBounds;
+    const before = lineBounds.get(owner);
+    lineBounds.set(owner, before ? unionBounds(before, ink) : ink);
+  }
   const pathCalls = new Map<number, PaintCall[]>();
   const outlinedText = new Set<number>();
 
@@ -837,10 +842,10 @@ export async function editablePdfPage(
     const shape = nativePdfPath(index, path.commands, call, scale, path.fillRule);
     if (shape) native.set(index, shape);
   }
-  for (const line of lines) {
-    const { shows, start: x, end, baseline, size } = line;
-    const [first] = shows;
-    if (first === undefined || !line.sure || size < 1 || size > 1000 || end <= x) continue;
+  /** A line as words to change, or null where it has to stay as it is printed. */
+  const wordsOf = (line: PdfLine, id: string): TextElement | null => {
+    const { start: x, end, baseline, size } = line;
+    if (!line.sure || size < 1 || size > 1000 || end <= x) return null;
     // Allow text fully inside a rectangular clip, as a page's margin or a table's cell is; keep cropped ink as printed.
     const cut = (clip: ClipBounds | null) =>
       clip === null ||
@@ -877,7 +882,7 @@ export async function editablePdfPage(
     });
     const main = letters.find((letter) => letter.look)?.look;
     // Letters that are not printed, or only partly, are none to change.
-    if (!main || letters.some((letter) => letter.look?.alpha !== main.alpha)) continue;
+    if (!main || letters.some((letter) => letter.look?.alpha !== main.alpha)) return null;
     const runs = mergeRuns(
       letters.map(({ text, look }) => ({
         text,
@@ -887,8 +892,8 @@ export async function editablePdfPage(
       })),
     );
     const font = pdfWordFont(line.text);
-    native.set(first, {
-      id: `pdf-text-${first}`,
+    return {
+      id,
       kind: 'text',
       text: line.text,
       lang: font.lang,
@@ -912,7 +917,13 @@ export async function editablePdfPage(
       },
       ...(runs.length > 1 || Object.keys(runs[0] ?? {}).length > 1 ? { runs } : {}),
       ...(main.alpha < 1 ? { opacity: main.alpha } : {}),
-    });
+    };
+  };
+  for (const [owner, own] of linesOf) {
+    const words = own.map((line, n) => wordsOf(line, `pdf-text-${owner}${n ? `-${n}` : ''}`));
+    // Their places in the page's order are one after another, between this paint and the next.
+    if (words.every((each) => each !== null))
+      for (const [n, each] of words.entries()) native.set(owner + n / words.length, each);
   }
   const areas = new Map<number, RasterArea>();
   for (const index of [...painted].sort((a, b) => a - b)) {
