@@ -98,23 +98,48 @@ export const PAGE_WRITTEN_ANEW =
 export type WidthOf = (words: TextElement) => number;
 
 /** One of the page's own objects as its own on the page: words stay one line, as wide as the PDF has it. */
-function writtenAs(now: SlideElement, own: SlideElement, widthOf: WidthOf): SlideElement {
+function writtenAs(now: SlideElement, own: SlideElement, widthOf: WidthOf, edge: number): SlideElement {
   const free = unmarked(now);
   if (free.kind !== 'text' || own.kind !== 'text') return free;
   const width = widthOf(own);
   const stretch = width > 0 ? Math.min(10, Math.max(0.1, own.frame.width / width)) : 1;
-  return asWideAsItsWords({ ...free, style: { ...free.style, noWrap: true, stretch } }, own, widthOf);
+  return asWideAsItsWords({ ...free, style: { ...free.style, noWrap: true, stretch } }, own, widthOf, edge);
 }
 
-/** A stretched line whose words or look changed is as wide as they are now; one made wider by hand stays so. */
-function asWideAsItsWords(now: TextElement, was: SlideElement | undefined, widthOf: WidthOf): TextElement {
+/** The right edge of a page that has its picture. */
+function edgeOf({ ground }: EditSlide): number {
+  const page = ground?.[0]?.frame;
+  return page ? page.x + page.width : Infinity;
+}
+
+/** Letters are made no narrower than this for a longer line to stay on its page. */
+const NARROWEST = 0.7;
+
+/**
+ * A stretched line whose words or look changed is as wide as they are now; one made wider by hand stays so. Where it
+ * would run off the page (its right `edge`) its letters are narrower.
+ */
+function asWideAsItsWords(
+  now: TextElement,
+  was: SlideElement | undefined,
+  widthOf: WidthOf,
+  edge: number,
+): TextElement {
   const { stretch } = now.style;
   if (stretch === undefined || was?.kind !== 'text' || now.frame.width !== was.frame.width) return now;
   const look = ({ stretch: _stretch, noWrap: _noWrap, ...style }: TextElement['style']) => style;
   if (now.text === was.text && same(now.runs, was.runs) && same(look(now.style), look(was.style))) return now;
-  const width = Math.max(1, widthOf(now) * stretch);
+  const natural = Math.max(1, widthOf(now));
+  const { x } = now.frame;
+  const room = now.rotation ? Infinity : Math.max(was.frame.width, edge * 0.99 - x);
+  const narrower = Math.min(stretch, Math.max(room / natural, NARROWEST));
+  const width = Math.max(1, natural * narrower);
   const spare = { left: 0, center: 0.5, right: 1 }[now.style.align] * (was.frame.width - width);
-  return { ...now, frame: { ...now.frame, x: now.frame.x + spare, width } };
+  return {
+    ...now,
+    frame: { ...now.frame, x: x + spare, width },
+    style: narrower === stretch ? now.style : { ...now.style, stretch: narrower },
+  };
 }
 
 /** The page written anew: its own objects in the place of its picture. */
@@ -123,7 +148,9 @@ export function writtenAnew(slide: EditSlide, widthOf: WidthOf): EditSlide {
   const { ground: _ground, ...rest } = slide;
   return {
     ...rest,
-    elements: slide.elements.map((el) => (ownObject(el) ? writtenAs(el, el, widthOf) : unmarked(el))),
+    elements: slide.elements.map((el) =>
+      ownObject(el) ? writtenAs(el, el, widthOf, edgeOf(slide)) : unmarked(el),
+    ),
   };
 }
 
@@ -165,7 +192,7 @@ function patched(
     ground,
     elements: now.elements.map((element) => {
       const own = changed.find((each) => each.id === element.id);
-      return own ? writtenAs(element, own, widthOf) : element;
+      return own ? writtenAs(element, own, widthOf, edgeOf(now)) : element;
     }),
   };
 }
@@ -196,8 +223,11 @@ export function writeChangedPages(
     const elements = slide.elements.map((element) => {
       const own = had.get(element.id);
       // A copy of the page's own words is put on it, no longer of it.
-      if (slide.ground && !own && ownObject(element)) return writtenAs(element, element, widthOf);
-      return element.kind === 'text' && !element.ofPage ? asWideAsItsWords(element, own, widthOf) : element;
+      if (slide.ground && !own && ownObject(element))
+        return writtenAs(element, element, widthOf, edgeOf(slide));
+      return element.kind === 'text' && !element.ofPage
+        ? asWideAsItsWords(element, own, widthOf, edgeOf(slide))
+        : element;
     });
     const taken = elements.some((element, at) => element !== slide.elements[at])
       ? { ...slide, elements }

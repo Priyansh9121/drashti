@@ -184,7 +184,7 @@ it('writes only the changed line in our letters, over a patch, as wide as the PD
   const { doc, stamp } = await open();
   const own = page(doc).elements.find((element) => element.kind === 'text');
   if (own?.kind !== 'text') throw new Error('no words');
-  const text = `${own.text}, changed`;
+  const text = `${own.text}, new`;
   const next = changed(doc, (slide) => ({
     ...slide,
     elements: slide.elements.map((element) => (element === own ? { ...element, text } : element)),
@@ -214,6 +214,31 @@ it('writes only the changed line in our letters, over a patch, as wide as the PD
       .elements.filter((element) => element.kind === 'text')
       .map((element) => (element === own ? text : element.text)),
   );
+});
+
+it('keeps a line made longer on its page with narrower letters, which stay letters to read', async () => {
+  const { doc } = await open();
+  const own = page(doc).elements.find((element) => element.kind === 'text');
+  const paper = page(doc).ground?.[0]?.frame;
+  if (own?.kind !== 'text' || !paper) throw new Error('no words');
+  const stretch = own.frame.width / widthOf(own);
+  /** The line with so many letters, as it is written. */
+  const long = (letters: number) => {
+    const next = changed(doc, (slide) => ({
+      ...slide,
+      elements: slide.elements.map((el) => (el === own ? { ...own, text: 'a'.repeat(letters) } : el)),
+    }));
+    const line = page(next).elements.find((element) => element.id === own.id);
+    if (line?.kind !== 'text') throw new Error('no line');
+    return { end: line.frame.x + line.frame.width, stretch: line.style.stretch ?? 1 };
+  };
+  const right = paper.x + paper.width;
+  const fits = Math.floor((right - own.frame.x) / (own.style.fontSize / 2) / stretch);
+  expect(long(fits - 4).stretch).toBeCloseTo(stretch, 6);
+  const longer = long(Math.floor(fits * 1.15));
+  expect(longer.stretch).toBeLessThan(stretch);
+  expect(longer.end).toBeLessThan(right);
+  expect(long(fits * 4).stretch).toBe(0.7);
 });
 
 it('writes the page anew when its paper is changed, each line as wide as the PDF has it', async () => {
