@@ -443,7 +443,7 @@ const FADE_500 = 'the 500 ms Fade';
  */
 function drawnAs(kind: TransitionKind, gpu: boolean, chip: boolean): TransitionKind | typeof FADE_500 {
   const item = PHASE2_TRANSITIONS.find((i) => i.kind === kind);
-  if (item && ('shader' in item || 'scene' in item || 'nativeEffect' in item) && !gpu) return FADE_500;
+  if (item && ('shader' in item || 'nativeEffect' in item) && !gpu) return FADE_500;
   // Curved reveal (alpha.31) moves and cuts two whole slides at every frame: a weak computer's is a Fade. It needs no
   // WebGL, so with a chip the LIVE picture draws it as the hall does.
   if (kind === 'curved-reveal' && !chip) return FADE_500;
@@ -454,6 +454,8 @@ async function expectNativeWarmPaint(page: Page, scope: string, what: string): P
   const native = PHASE2_TRANSITIONS.filter((item) => 'nativeEffect' in item).map((item) => item.kind);
   const moves = HALL_MOVES.map((item) => item.kind);
   expect(native).toEqual([
+    'barn-doors-v',
+    'zoom-through',
     'gold-dust',
     'photo-tunnel',
     'letter-portal',
@@ -461,7 +463,7 @@ async function expectNativeWarmPaint(page: Page, scope: string, what: string): P
     'whirlwind',
     ...moves,
   ]);
-  // "Water, glass and light" is drawn on Calm as on Bold, and warmed once.
+  // "Water, glass and light", and the doors and the passage, are drawn on Calm as on Bold, and warmed once.
   const scenes = MOVEMENTS.flatMap((movement) =>
     native.filter((kind) => movement !== 'calm' || !isHallMove(kind)).map((kind) => `${kind}/${movement}`),
   );
