@@ -619,7 +619,8 @@ test('the stream: the panel on air and recording, its settings, and the Program 
     await says(win.getByTestId('stream-recording').locator('p[title]'), 'Movies/Drashti');
     // The tests' microphone is one loud beep a second ("Too loud"): the meter as a mixer's good level has it.
     await win.getByTestId('stream-level').evaluate((meter) => {
-      const row = meter.parentElement as HTMLElement;
+      const row = meter.parentElement;
+      if (!row) return;
       const good = row.cloneNode(true) as HTMLElement;
       const bar = good.querySelector<HTMLElement>('[role=meter] > div');
       if (bar) {
@@ -682,13 +683,14 @@ const namedDevices = (app: ElectronApplication) =>
     const devices = navigator.mediaDevices;
     const list = devices.enumerateDevices.bind(devices);
     devices.enumerateDevices = async () =>
-      (await list()).map((d) => ({
-        ...(d.toJSON() as MediaDeviceInfo),
-        label:
-          d.kind === 'videoinput'
-            ? 'Placeholder camera'
-            : d.label.replace('Fake Audio Input', 'Placeholder mixer'),
-      }));
+      (await list()).map((d) =>
+        Object.assign(d.toJSON() as MediaDeviceInfo, {
+          label:
+            d.kind === 'videoinput'
+              ? 'Placeholder camera'
+              : d.label.replace('Fake Audio Input', 'Placeholder mixer'),
+        }),
+      );
   });
 
 /** The Program's own picture (its offscreen page), at the stream's size. */

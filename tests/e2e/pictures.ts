@@ -30,7 +30,12 @@ export const VERSION = (
 ).version;
 export const VERSION_BEFORE = VERSION.replace(/\d+$/u, (n) => String(Number(n) - 1));
 
-type Box = { x: number; y: number; width: number; height: number };
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
 /** One picture: the whole page, or what `boxOf` measures with `room` round it, once everything has settled. */
 async function take(
@@ -163,6 +168,7 @@ export async function dressed(win: Page, plain = false): Promise<void> {
     makeScene(join(dir, 'Placeholder evening.png'), 'evening'),
     makeScene(join(dir, 'Placeholder lamps.png'), 'lamps'),
   ]);
+  const behind: Record<string, string> = { [WELCOME]: welcome, '': other, Sample: sample };
   await win.evaluate(
     async ({ behind, larger, plain }) => {
       const { library } = (globalThis as PageGlobals).drashti;
@@ -170,8 +176,9 @@ export async function dressed(win: Page, plain = false): Promise<void> {
         const opened = await library.slidesForEdit(id);
         if (!opened.ok) throw new Error(opened.message);
         const slides = opened.doc.groups.flatMap((g) => g.slides);
-        if (slides.some((s) => s.deck || s.elements.some((e) => e.kind !== 'text' || e.ofPage))) continue;
-        const mediaId = behind[name] ?? (name.startsWith('Sample') ? behind['Sample'] : behind['']) ?? '';
+        if (slides.some((s) => s.deck !== undefined || s.elements.some((e) => e.kind !== 'text' || e.ofPage)))
+          continue;
+        const mediaId = behind[name] ?? behind[name.startsWith('Sample') ? 'Sample' : ''] ?? '';
         for (const slide of slides) {
           if (!plain) slide.design = { ...slide.design, backdrop: { kind: 'picture', mediaId, fit: 'fill' } };
           for (const e of slide.elements) {
@@ -192,7 +199,7 @@ export async function dressed(win: Page, plain = false): Promise<void> {
         if (!saved.ok) throw new Error(saved.message);
       }
     },
-    { behind: { [WELCOME]: welcome, '': other, Sample: sample }, larger: 1.5, plain },
+    { behind, larger: 1.5, plain },
   );
   // The window starts anew: no line at the left column's foot offers to undo what was dressed here.
   await win.reload();
