@@ -1,12 +1,14 @@
 import type { DragEvent } from 'react';
 import { create } from 'zustand';
 import { beginDragFeedback } from '../ui/structure-motion';
+import { carries31, carry31 } from './carry31';
 
 /*
  * Dragging inside the operator window: presentations, media, Shastra
  * passages and video inputs (Session 51) from the library into a playlist, and items within a playlist; a slide's row
  * within its deck or out of it (Session 55, Part 4b). Only the kind of drag can be read while it is under way; the ids
- * arrive with the drop (a slide's row also says where it came from while it is dragged: draggedSlide).
+ * arrive with the drop (a slide's row also says where it came from while it is dragged: draggedSlide). The mouse's are
+ * carried by the page itself (carry31.ts), so the show's keys go on meanwhile.
  */
 
 const TYPES = {
@@ -70,13 +72,16 @@ export const draggedSlide = (): { itemId: string } | null => slideRow;
 
 /** Call first in a dragstart handler, before anything that changes what the rows show. */
 export function startDrag(e: DragEvent, kind: DragKind, ids: readonly string[]): void {
-  e.dataTransfer.setData(TYPES[kind], JSON.stringify(ids));
+  const data = JSON.stringify(ids);
+  e.dataTransfer.setData(TYPES[kind], data);
   // Within the playlist: a move. From the library: a copy.
   const within = kind === 'items' || kind === 'slide';
   e.dataTransfer.effectAllowed = within ? 'move' : 'copy';
   const [itemId] = ids;
   slideRow = kind === 'slide' && itemId !== undefined ? { itemId } : null;
-  const stopFeedback = beginDragFeedback(e.currentTarget as HTMLElement, e);
+  const source = e.currentTarget as HTMLElement;
+  const carried = carries31();
+  const stopFeedback = beginDragFeedback(source, carried ? e : undefined);
   useDragging.setState({ on: true });
   // From the library: its sheet stands aside once the drag has started (see `aside`).
   const aside = () => {
@@ -92,9 +97,11 @@ export function startDrag(e: DragEvent, kind: DragKind, ids: readonly string[]):
     useDragging.setState({ on: false, aside: false });
     slideRow = null;
     window.removeEventListener('dragover', aside, true);
-    for (const type of ['dragend', 'mousemove'] as const) window.removeEventListener(type, over, true);
+    for (const type of ends) window.removeEventListener(type, over, true);
   };
-  for (const type of ['dragend', 'mousemove'] as const) window.addEventListener(type, over, true);
+  const ends = carried ? (['dragend'] as const) : (['dragend', 'mousemove'] as const);
+  for (const type of ends) window.addEventListener(type, over, true);
+  if (carried) carry31(e.nativeEvent, source, within ? 'move' : 'copy', TYPES[kind], data);
 }
 
 /** What is being dragged, if it is something of Drashti's. */

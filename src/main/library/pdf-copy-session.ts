@@ -206,6 +206,11 @@ export class PdfCopySession {
     return active;
   }
 
+  /** Whether this is the hidden page now printing. */
+  prints(sender: WebContents): boolean {
+    return this.own(sender) !== null;
+  }
+
   job(sender: WebContents): PdfCopyJob | null {
     const active = this.own(sender);
     if (!active || active.taken) return null;

@@ -242,6 +242,13 @@ describe('Today’s card pictures (the playlist’s own: never one of their own)
  * Its card at 1024 × 645 is small-window.spec's and first-start.spec's.
  */
 describe('Today’s first steps (Start here’s, carried over)', () => {
+  it('says in step 1 that words can be typed as well as brought in', () => {
+    const html = renderToStaticMarkup(
+      createElement(FirstSteps, { steps: firstSteps({ presentations: 0, playlists: 0 }) }),
+    );
+    expect(html.split('data-testid="start-step"')[1]).toContain('or type the words yourself');
+  });
+
   it('says step 3 in a whole sentence: the first extra screen shows the audience picture; the next shows the stage', () => {
     const html = renderToStaticMarkup(
       createElement(FirstSteps, { steps: firstSteps({ presentations: 0, playlists: 0 }) }),

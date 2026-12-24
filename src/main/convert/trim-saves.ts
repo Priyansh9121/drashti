@@ -7,6 +7,7 @@ import type { CopyOptions, FitResult } from './convert-service';
 import type { MediaInfo } from './plan';
 import { freeFileName, keyframeArgs, mp4Problem, readKeyframes, savedFileName, trimArgs } from './trim';
 import { ffmpegEnv } from '../stream/worker/ffmpeg-env';
+import { errorLine } from '../plain-errors';
 import { letGo } from '../system/let-go';
 import { audioTrimArgs, audioTrimEstimatedBytes } from './trim-copy';
 
@@ -243,9 +244,9 @@ export class TrimSaves {
     try {
       queued = this.deps.saveCopy(video.path, dest, info, copy);
     } catch (error) {
-      this.deps.log('warn', `A part could not be saved: ${String(error)}`);
+      this.deps.log('warn', `A part could not be saved: ${errorLine(error)}`);
       const message = 'This part could not be saved. Save it again.';
-      update({ state: 'failed', note: null, message });
+      update({ id: randomUUID(), state: 'failed', note: null, message });
       return { ok: false, message };
     }
     job.id = queued.id;

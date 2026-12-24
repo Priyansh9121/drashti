@@ -5,10 +5,14 @@ import {
   chooseMenuItem,
   editorGroup,
   holdStill,
+  launchApp,
   openLibrary,
   openSection,
+  operatorPage,
+  operatorReady,
   type PageGlobals,
   slideEditorWindow,
+  windowShowing,
 } from './helpers';
 
 /*
@@ -268,3 +272,110 @@ for (const way of ['its key', 'the Edit menu'])
       await child.close();
     }
   });
+
+test('with the layouts of Picture in Picture or Adjust the picture open, Undo is theirs, never what is behind them', async () => {
+  test.setTimeout(180_000);
+  const child = await Child.start({ mode: 'pro', width: 1440, height: 900, colour: 's76' });
+  const { app, win } = child;
+  const names = async () => Object.keys((await child.lib())['lower thirds'] ?? {});
+  const never = (said: string, left: readonly string[]) =>
+    holdStill(async () => (await names()).length === left.length, 700, said);
+  try {
+    // A deletion behind them, to be left alone.
+    await openSection(win, 'lower-thirds');
+    const all = await names();
+    await win.getByTestId('lower-third-delete').first().click();
+    await expect.poll(names).toHaveLength(all.length - 1);
+    const left = await names();
+
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.pip.openLayoutEditor(null));
+    const layouts = win.getByTestId('pip-layout-editor');
+    await layouts.getByTestId('pip-layout-duplicate').click();
+    await layouts.getByTestId('pip-layout-box-speaker').click();
+    const width = layouts.getByTestId('pip-layout-box-width');
+    const was = await width.inputValue();
+    await width.fill('30');
+    await layouts.getByTestId('pip-layout-box-speaker').focus();
+    await expect(layouts.getByTestId('pip-layout-undo')).toBeVisible();
+    await chooseMenuItem(app, 'undo');
+    await expect(width, 'its own step').toHaveValue(was);
+    await chooseMenuItem(app, 'undo');
+    await chooseMenuItem(app, 'redo');
+    await never('nothing more to take back there, nor behind it', left);
+    await win.keyboard.press('Escape');
+    await win.getByTestId('keep-changes').getByRole('button', { name: 'Throw them away' }).click();
+    await expect(layouts).toHaveCount(0);
+
+    await win.getByRole('button', { name: 'Screens', exact: true }).click();
+    await win.getByTestId('screen-row').first().getByTestId('adjust-picture-open').click();
+    const picture = win.getByTestId('adjust-picture');
+    const zoom = picture.getByTestId('adjust-zoom');
+    const whole = await zoom.inputValue();
+    await zoom.fill('97');
+    await zoom.press('Enter');
+    await expect(picture.getByTestId('adjust-undo')).toBeEnabled();
+    await picture.getByTestId('adjust-undo').focus();
+    await chooseMenuItem(app, 'undo');
+    await expect(zoom, 'its own step').toHaveValue(whole);
+    await chooseMenuItem(app, 'redo');
+    await expect(zoom, 'and Redo').toHaveValue('97');
+    await chooseMenuItem(app, 'undo');
+    await chooseMenuItem(app, 'undo');
+    await never('nothing more to take back there, nor behind it', left);
+    await picture.getByTestId('adjust-done').click();
+    await expect(picture).toHaveCount(0);
+    // Closed, the window's own again.
+    await win.keyboard.press('Escape');
+    await chooseMenuItem(app, 'undo');
+    await expect.poll(names).toHaveLength(all.length);
+  } finally {
+    await child.close();
+  }
+});
+
+/** What Main does with the key in these windows (ownWindowKey), whatever has the keyboard there. */
+const undoIn = (app: ElectronApplication, page: string) =>
+  app.evaluate(({ BrowserWindow }, page) => {
+    const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes(page));
+    if (!win) throw new Error(`no window ${page}`);
+    win.webContents.undo();
+  }, page);
+
+test('no window takes a letter from a field nobody is in: a message being written, the Access List', async () => {
+  test.setTimeout(180_000);
+  const { app } = await launchApp({}, undefined, { as: 'owner' });
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.tools.open('messages', null));
+    const message = await windowShowing(app, (p) => p.url().includes('tools.html'), 'the message');
+    await chooseMenuItem(app, 'access-list');
+    const access = await windowShowing(app, (p) => p.url().includes('access-list.html'), 'the Access List');
+    for (const [page, url, field, other] of [
+      [
+        message,
+        'tools.html',
+        message.getByRole('textbox', { name: 'Message name' }),
+        message.getByRole('button', { name: 'Cancel' }),
+      ],
+      [access, 'access-list.html', access.getByTestId('access-search'), access.locator('button').first()],
+    ] as const) {
+      await field.click();
+      await page.keyboard.type('Placeholder');
+      await other.focus();
+      await expect(other).toBeFocused();
+      await undoIn(app, url);
+      await holdStill(
+        async () => (await field.inputValue()) === 'Placeholder',
+        700,
+        `${url}: the word stays`,
+      );
+      await expect(other, 'and the keyboard where it is').toBeFocused();
+      await field.click();
+      await undoIn(app, url);
+      await expect(field, `${url}: in the field its own typing goes`).not.toHaveValue('Placeholder');
+    }
+  } finally {
+    await app.close();
+  }
+});
