@@ -12,7 +12,13 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { DEFAULT_TIMER_LOOK, TIMER_SHOWS, type TimerShow } from '../../src/shared/timer-look';
+import { lowerThirdDesign30, lowerThirdFrame30 } from '../../src/shared/lower-third-clock-30';
+import {
+  type AudienceTimerLook,
+  DEFAULT_TIMER_LOOK,
+  TIMER_SHOWS,
+  type TimerShow,
+} from '../../src/shared/timer-look';
 import { TRANSITION_KINDS } from '../../src/shared/transition-registry';
 import designs from './a31-lower-thirds.json';
 import { dispatch, streamWatched } from './hall-looks';
@@ -54,8 +60,10 @@ import { makeTestVideo } from './test-media';
  *   first    a timer made and put up at once, looked at in every frame of the hall: its time is there from the first
  *            one on, its animation comes in over it, and nothing stands still meanwhile (A31_SLOW_PICTURES: the hall
  *            0.3, 1 and 3 s after its first frame, or as A31_SLOW_AT says; how long it stood still is not judged then)
- *   over     lower thirds coming and going over a playing video while Next is pressed
- *   crowd    two audience screens, the stage and the stream's page at once: a video, a lower third and a timer up
+ *   over     lower thirds over a playing video: each coming and going by itself, then with Next pressed as it comes,
+ *            stands and goes, through slides of words alone (the video plays on behind them)
+ *   crowd    two audience screens, the stage and the stream's page at once: Next over photos, then with a video behind
+ *            them; then Next, Back and Black-out with the video, a lower third and an animated timer in a corner all up
  * For each: `answer` the press to the operator window's next painted frame; `sent` to the change leaving Main; `hall` to
  * the hall's painted frame (all ms, the worst); `wake` the first frame of pages that stood still, before any press; `gap` the longest wait between two frames of the hall, `fps` how many it
  * had a second. Placeholder content only. Opt-in, with tests/a31.playwright.config.ts:
@@ -329,15 +337,20 @@ const watched = (page: Page) =>
 const worst = (xs: readonly number[]) => Math.round(xs.length === 0 ? NaN : Math.max(...xs));
 const gapsOf = (frames: readonly number[]) => frames.slice(1).map((at, i) => at - (frames[i] ?? at));
 
-/** Next pressed so many times by a real mouse at its place, `apart` ms between. */
-async function next(times: number, apart: number): Promise<void> {
-  const box = await win.getByTestId('show-next').first().boundingBox();
-  if (!box) throw new Error('Next is not there to press');
+/** A button of the show pressed so many times by a real mouse at its place, `apart` ms between. */
+async function press(
+  button: 'show-next' | 'show-back' | 'blackout-button',
+  times: number,
+  apart: number,
+): Promise<void> {
+  const box = await win.getByTestId(button).first().boundingBox();
+  if (!box) throw new Error(`${button} is not there to press`);
   for (let i = 0; i < times; i++) {
     await win.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await letTimePass(win, apart, 'between two presses');
   }
 }
+const next = (times: number, apart: number) => press('show-next', times, apart);
 
 interface Figures {
   answer: number;
@@ -346,6 +359,8 @@ interface Figures {
   gap: number;
   wake: number;
   fps: number;
+  /** When each press came (the computer's clock). */
+  pressed: number[];
   [name: string]: unknown;
 }
 
@@ -421,6 +436,7 @@ async function measured(
     hallTask: worst([0, ...onHalls.flatMap((h) => h.tasks.map((t) => t.ms))]),
     winTask: worst([0, ...(seen?.tasks ?? []).map((t) => t.ms)]),
     dropped: worst(onHalls.map((h) => h.dropped)),
+    pressed: presses.map((p) => p.at),
     changes: first?.changes.map((c) => ({
       kind: c.kind,
       ms: c.ms,
@@ -435,7 +451,7 @@ async function measured(
     out,
     `${JSON.stringify({ build, pc: pc.name, name, ...figures, each: steps.map((s) => s.map((x) => Math.round(x.hall))), at: new Date().toISOString() })}\n`,
   );
-  const { changes, ...said } = figures;
+  const { changes, pressed: _pressed, ...said } = figures;
   console.log(
     `${build} ${pc.name} ${name.padEnd(34)} ${Object.entries(said)
       .map(([k, v]) => `${k} ${String(v)}`)
@@ -1070,10 +1086,9 @@ test('film: every frame of a running Fade lies between its two slides', async ()
   }
 });
 
-test('timers: Next comes before every animated timer', async () => {
-  await start(['Main Hall']);
-  await deck(12);
-  const timerId = await win.evaluate(async () => {
+/** A countdown of the library's, to be put up. */
+const countdown = () =>
+  win.evaluate(async () => {
     const made = await (globalThis as PageGlobals).drashti.timers.create({
       name: 'Placeholder timer',
       kind: 'countdown',
@@ -1084,6 +1099,32 @@ test('timers: Next comes before every animated timer', async () => {
     if (!made.ok) throw new Error(made.message);
     return made.id;
   });
+
+/** It goes from its whole length, up with this look. */
+async function timerUp(timerId: string, durationMs: number, own: Partial<AudienceTimerLook>): Promise<void> {
+  await win.evaluate(
+    async ({ timerId, look, durationMs }) => {
+      const saved = await (globalThis as PageGlobals).drashti.timers.update(timerId, {
+        name: 'Placeholder timer',
+        kind: 'countdown',
+        durationMs,
+        targetTime: null,
+        allowsOverrun: false,
+        look,
+      });
+      if (!saved.ok) throw new Error(saved.message);
+    },
+    { timerId, look: { ...DEFAULT_TIMER_LOOK, ...own }, durationMs },
+  );
+  await dispatch(win, { type: 'resetTimer', timerId });
+  await dispatch(win, { type: 'startTimer', timerId });
+  await dispatch(win, { type: 'showAudienceTimer', timerId });
+}
+
+test('timers: Next comes before every animated timer', async () => {
+  await start(['Main Hall']);
+  await deck(12);
+  const timerId = await countdown();
   await letTimePass(win, 4000, 'the opening’s own work is done');
   pc.begin();
   await pc.slow(app);
@@ -1094,25 +1135,9 @@ test('timers: Next comes before every animated timer', async () => {
       ['the last ten', 14_000, 4500],
       ['its end', 6000, 5600],
     ] as const) {
-      await win.evaluate(
-        async ({ timerId, look, durationMs }) => {
-          const saved = await (globalThis as PageGlobals).drashti.timers.update(timerId, {
-            name: 'Placeholder timer',
-            kind: 'countdown',
-            durationMs,
-            targetTime: null,
-            allowsOverrun: false,
-            look,
-          });
-          if (!saved.ok) throw new Error(saved.message);
-        },
-        { timerId, look: { ...DEFAULT_TIMER_LOOK, digits }, durationMs },
-      );
       // Back at the first slide, so that every press has a slide to bring.
       await win.getByTestId('slide-thumb').first().click();
-      await dispatch(win, { type: 'resetTimer', timerId });
-      await dispatch(win, { type: 'startTimer', timerId });
-      await dispatch(win, { type: 'showAudienceTimer', timerId });
+      await timerUp(timerId, durationMs, { digits });
       await letTimePass(win, wait, 'the timer goes');
       const up = async () => (await engineState(win)).layers.timer !== undefined;
       const wasUp = await up();
@@ -1387,9 +1412,40 @@ test('first: an animated timer put up as soon as it is made has its time in ever
   }
 });
 
+/** A lower third of this design comes up. */
+const showThird = (id: string) =>
+  dispatch(win, {
+    type: 'showLowerThird',
+    lowerThird: {
+      id: `placeholder-slow-${id}`,
+      lines: ['Placeholder Longfirstname Familyname', 'Placeholder role in the sabha', ''],
+      look: {
+        text: '#ffffff',
+        band: '#101828',
+        bandOpacity: 1,
+        font: 'Noto Sans',
+        weight: 700,
+        size: 5,
+        align: 'left',
+        bottom: 8,
+        style: `lt30-${id}`,
+      },
+      where: 'both',
+      animation: 'slide-left-steady',
+    },
+  });
+/** It, as a screen draws it (never one that warms up unseen). */
+const third = (page: Page, id: string) => page.locator(`[data-lt-id="placeholder-slow-${id}"]`);
+/** Whether a video plays in this page now, its pictures there. */
+const playing = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('video')].some((v) => !v.paused && v.readyState >= 2 && v.currentTime > 0),
+  );
+
 test('over: lower thirds over a playing video, and Next behind none of them', async () => {
   await start(['Main Hall']);
-  await deck(12);
+  // Words alone: a photo would hide the video.
+  await deck(12, () => null);
   const video = await makeTestVideo(win, join(dir, 'Placeholder background.mp4'), {
     seconds: 12,
     width: 1920,
@@ -1403,17 +1459,7 @@ test('over: lower thirds over a playing video, and Next behind none of them', as
     type: 'setBackground',
     background: { kind: 'media', mediaId, media: 'video', fit: 'fill', loop: true },
   });
-  await expect
-    .poll(
-      () =>
-        hall().evaluate(() =>
-          [...document.querySelectorAll('video')].some(
-            (v) => !v.paused && v.readyState >= 2 && v.currentTime > 0,
-          ),
-        ),
-      { timeout: 60_000 },
-    )
-    .toBe(true);
+  await expect.poll(() => playing(hall()), { timeout: 60_000 }).toBe(true);
   await letTimePass(win, 4000, 'the opening’s own work is done');
   pc.begin();
   await pc.slow(app);
@@ -1429,38 +1475,49 @@ test('over: lower thirds over a playing video, and Next behind none of them', as
   for (const d of asked) {
     const up = Date.now();
     const f = await measured(`lower third ${d.id} over a video`, async () => {
-      await dispatch(win, {
-        type: 'showLowerThird',
-        lowerThird: {
-          id: `placeholder-slow-${d.id}`,
-          lines: ['Placeholder Longfirstname Familyname', 'Placeholder role in the sabha', ''],
-          look: {
-            text: '#ffffff',
-            band: '#101828',
-            bandOpacity: 1,
-            font: 'Noto Sans',
-            weight: 700,
-            size: 5,
-            align: 'left',
-            bottom: 8,
-            style: `lt30-${d.id}`,
-          },
-          where: 'both',
-          animation: 'slide-left-steady',
-        },
-      });
+      await showThird(d.id);
       await letTimePass(win, d.inMs + 900, 'its entrance');
       await dispatch(win, { type: 'hideLowerThird' });
       await letTimePass(win, 1500, 'its exit');
     });
     expect(f.gap, `${d.id} after ${String(Date.now() - up)} ms`).toBeGreaterThan(0);
   }
+  for (const d of asked) {
+    const design = lowerThirdDesign30(d.id);
+    if (!design) throw new Error(`the app knows no lower third ${d.id}`);
+    await win.getByTestId('slide-thumb').first().click();
+    await letTimePass(win, 1500, 'the first slide stands');
+    await settled();
+    const name = `Next as lower third ${d.id} comes, stands and goes over a video`;
+    const f = await measured(name, async () => {
+      await showThird(d.id);
+      await next(1, d.inMs + 500);
+      await next(1, 900);
+      await expect.soft(third(hall(), d.id), `${name}: it stands`).toHaveCount(1);
+      await dispatch(win, { type: 'hideLowerThird' });
+      await next(1, 1500);
+    });
+    judge(name, f);
+    // Each press fell where the name says, by the app's own clock of the design.
+    const { layers, lowerThirdOff: off } = await engineState(win);
+    if (!off) throw new Error(`${d.id} was not hidden`);
+    const [came = NaN, stood = NaN, went = NaN] = f.pressed;
+    const over = (phase: 'in' | 'out', ms: number) => lowerThirdFrame30(design, phase, ms).complete;
+    expect.soft(f.pressed, `${name}: three presses`).toHaveLength(3);
+    expect.soft(over('in', came - off.layer.shownAt), `${name}: the first as it comes`).toBe(false);
+    expect.soft(over('in', stood - off.layer.shownAt), `${name}: the second as it stands`).toBe(true);
+    expect.soft(went, `${name}: the third after it was hidden`).toBeGreaterThanOrEqual(off.at);
+    expect.soft(over('out', went - off.at), `${name}: the third as it goes`).toBe(false);
+    expect.soft(layers.slide?.slideIndex, `${name}: no press lost`).toBe(3);
+    expect.soft(await playing(hall()), `${name}: the video plays on`).toBe(true);
+  }
 });
 
-test('crowd: two halls, the stage and the stream at once, a video, a lower third and a timer up', async () => {
+test('crowd: two halls, the stage and the stream at once, a video, a lower third and a timer up: Next, Back and Black-out', async () => {
   await start(['Main Hall', 'Overflow Hall', 'Stage']);
   const stream = await streamWatched(app, win);
-  await deck(12);
+  // Photos first, then slides of words alone: a photo would hide the video.
+  await deck(24, (i) => (i < 12 ? i % 3 : null));
   const video = await makeTestVideo(win, join(dir, 'Placeholder background.mp4'), {
     seconds: 12,
     width: 1920,
@@ -1469,6 +1526,14 @@ test('crowd: two halls, the stage and the stream at once, a video, a lower third
     h264: true,
   });
   const [mediaId = ''] = await importAndGetIds(win, [video]);
+  /** The stream's page since it was last watched. */
+  const streamSaid = async (name: string) => {
+    const seen = await watched(stream);
+    appendFileSync(
+      out,
+      `${JSON.stringify({ build, pc: pc.name, name, frames: seen.frames.length, gap: worst(gapsOf(seen.frames)), task: worst([0, ...seen.tasks.map((t) => t.ms)]) })}\n`,
+    );
+  };
   await letTimePass(win, 4000, 'the opening’s own work is done');
   pc.begin();
   await pc.slow(app);
@@ -1481,11 +1546,54 @@ test('crowd: two halls, the stage and the stream at once, a video, a lower third
     background: { kind: 'media', mediaId, media: 'video', fit: 'fill', loop: true },
   });
   await letTimePass(win, 3000, 'the video is up');
-  judge('crowd, over a video', await measured('crowd, over a video', () => next(4, 900)));
-  const seen = await watched(stream);
-  const gaps = gapsOf(seen.frames);
-  appendFileSync(
-    out,
-    `${JSON.stringify({ build, pc: pc.name, name: 'crowd, the stream’s page', frames: seen.frames.length, gap: worst(gaps), task: worst([0, ...seen.tasks.map((t) => t.ms)]) })}\n`,
+  judge('crowd, photos before a video', await measured('crowd, photos before a video', () => next(4, 900)));
+  await streamSaid('crowd, the stream’s page');
+
+  // All of it. Neon costs the most of the animated timers to draw without a graphics chip.
+  await win.getByTestId('slide-thumb').nth(12).click();
+  await showThird('OB-01');
+  const timerId = await countdown();
+  await timerUp(timerId, 600_000, { digits: 'neon', place: 'top-right' });
+  await letTimePass(win, 5000, 'all of it stands');
+  const slide = async () => (await engineState(win)).layers.slide?.slideIndex;
+  const timer = `[data-timer="${timerId}"][data-place="top-right"] canvas[data-timer-show="neon"]`;
+  /** The screens that show the lower third and the timer, over the video or without it. */
+  const showing = async (video: boolean) => {
+    const has = await Promise.all(
+      halls.map(
+        async (h) =>
+          (await playing(h)) === video &&
+          (await third(h, 'OB-01').count()) === 1 &&
+          (await h.locator(timer).count()) === 1,
+      ),
+    );
+    return halls.filter((_, i) => has[i]);
+  };
+  const both = await showing(true);
+  expect(both.length, 'both halls show the video, the lower third and the timer').toBe(2);
+  expect(await slide()).toBe(12);
+  await watch(stream);
+  judge('crowd, all of it up: Next', await measured('crowd, all of it up: Next', () => next(4, 900)));
+  expect.soft(await slide(), 'no Next lost').toBe(16);
+  judge(
+    'crowd, all of it up: Back',
+    await measured('crowd, all of it up: Back', () => press('show-back', 2, 900)),
   );
+  expect.soft(await slide(), 'no Back lost').toBe(14);
+  expect.soft((await showing(true)).length, 'all of it is still up').toBe(2);
+  for (const on of [true, false]) {
+    const name = on ? 'crowd, all of it up: Black-out' : 'crowd, Black-out off again';
+    judge(name, await measured(name, () => press('blackout-button', 1, 900)));
+    expect.soft((await engineState(win)).blackout, name).toBe(on);
+    for (const h of both) await expect.soft(h.getByTestId('blackout'), name).toHaveCount(on ? 1 : 0);
+  }
+  await streamSaid('crowd, all of it up: the stream’s page');
+  // Black-out takes a video off, as clearing the background does (one thing at a time); the rest comes back.
+  await expect
+    .poll(
+      async () => (await showing(false)).length,
+      'the lower third and the timer are back, the video is not',
+    )
+    .toBe(2);
+  expect((await engineState(win)).layers.background, 'the video is off').toBeNull();
 });
