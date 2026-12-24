@@ -62,15 +62,21 @@ const KINDS = [
   'kept off8 half:o',
   'kept turn4 line:+',
   'kept turn16 half:o line:O,o',
-  // Circle of light and Grand watch: light laid over light, and colours that turn round a ring.
+  // Circle of light and Grand watch: light laid over light, and colours that turn round a ring. A frame is laid on a
+  // canvas cleared for it, or, where the chip parts it, over what is there: each kind for both.
   'flat plain rect:m',
   'flat picture laid:s,s~ put:+,s,s~',
-  'flat line4 half:s',
+  'flat line4 half:s words:o',
+  'flat line8 rect:o',
   'flat turn4 arc:+,o,o~ half:o,o~',
-  'fresh plain rect:o~',
-  'fresh picture laid:s,y~ put:s,y~',
+  'fresh plain rect:o~,m',
+  'fresh picture laid:s,s~,y~ put:s,s~,y~',
+  'fresh line4 half:s rect:m',
+  'fresh off4 half:s',
   'fresh off16 arc:s half:s',
-  'fresh turn4 half:s~,y',
+  'fresh turn4 arc:+,o,o~ half:o~,s~,y',
+  // Ring of light, and the edge of the glass in Circle of light.
+  'fresh turn16 corner:o rect:o',
   'kept picture laid:s,s~ put:s~',
   'kept line4 corner:o half:s rect:m',
   'kept off4 half:s',
