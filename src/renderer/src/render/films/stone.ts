@@ -90,6 +90,7 @@ uniform vec2 uPage;
 uniform float uSaid;
 uniform vec3 uGround;
 uniform vec3 uInk;
+uniform float uOwnInk; // 0 once the page's own words stand in the cut
 uniform vec3 uAccent;
 uniform float uLight;  // how far the light has fallen across it
 uniform float uGone;   // how far it has gone again
@@ -154,7 +155,7 @@ void main() {
     n = normalize(n + vec3(slope(w, mix(2.4, 1.3, fine) / uPage), 0) * mix(1.7, 1., fine) * done);
     deep = t;
     // A lip round each cut: what is cut away in the first light shows raw and bright.
-    c = mix(c, uInk, t * .97);
+    c = mix(c, uInk, t * uOwnInk * .97);
     c += vec3(.10) * letters(w, 1.6) * done * (1. - t) * smoothstep(.3, 0., abs(uCut - m.x) / 400.);
   }
   // The room's low light, and the one that falls across.
@@ -168,7 +169,7 @@ void main() {
   vec3 col = c * (low + (vec3(.09, .09, .08) + sun * d) * fallen);
   col += vec3(1., .95, .85) * gloss * fallen * mix(.10, .5, metal) * (1. - deep);
   col += c * vec3(1., .9, .7) * brim * .30 * (1. - uGone);
-  col = mix(col, uInk * (.55 + .75 * d) * mix(.25, 1., fallen), deep * .35);
+  col = mix(col, uInk * (.55 + .75 * d) * mix(.25, 1., fallen), deep * uOwnInk * .35);
   // As the light leaves them the words keep a last gold of it: they are read until the slab turns away.
   float dusk = smoothstep(0., .22, uGone * 1.2 - slant);
   col = mix(col, mix(uAccent, vec3(1., .90, .68), .55) * (.82 + .30 * d), deep * dusk);
@@ -179,7 +180,7 @@ void main() {
     float on = letters(m / uPage, 3.2);
     col += vec3(1., .93, .78) * uEdge * (exp(-abs(near) / 3.2) * (.10 + 1.5 * on) + exp(-near * near / 5200.) * .20);
   }
-  vec3 plain = mix(col, uInk, t);
+  vec3 plain = mix(col, uInk, t * uOwnInk);
   col = mix(col, plain, uFlat);
   colour = vec4(clamp(col, 0., 1.) * uSolid, uSolid);
 }
@@ -355,6 +356,7 @@ class Stone implements FilmDrawing {
       .set('uSaid', drawnWords(frame, place))
       .set('uGround', ...tone(colours.ground))
       .set('uInk', ...tone(colours.ink))
+      .set('uOwnInk', moving(frame) ? 1 : 0)
       .set('uAccent', ...tone(colours.light))
       .set('uLight', ramp(come, 0.08, 0.5))
       .set('uGone', ramp(go, 0, 0.62))

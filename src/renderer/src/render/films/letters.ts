@@ -1,5 +1,5 @@
 import { joinConjuncts, readsRightToLeft } from '../../../../shared/text';
-import type { FilmRow } from './film';
+import { clamp, type FilmRow } from './film';
 import { Mesh } from './solid';
 
 /*
@@ -14,9 +14,11 @@ export interface Letter {
 }
 
 export interface SolidLetters {
-  faces: Mesh;
-  sides: Mesh;
-  texture: WebGLTexture;
+  readonly faces: Mesh;
+  readonly sides: readonly Mesh[];
+  readonly texture: WebGLTexture;
+  /** Has every letter cut whose turn in its row (0 to 1) has come: a few a frame, so that none waits for a long name. */
+  until(turn: number): void;
   free(): void;
 }
 
@@ -61,7 +63,7 @@ const WIDEST = 2048;
 
 /**
  * The rows' letters as solids, in units from the plate's top left: each letter's face (an instance: its place, its cut
- * of the picture, its middle and its turn in the row) and its sides.
+ * of the picture, its middle and its turn in the row) and its sides. None is cut yet (`until`).
  */
 export function solidLetters(
   gl: WebGL2RenderingContext,
@@ -69,119 +71,151 @@ export function solidLetters(
   scale: number,
 ): SolidLetters {
   const room = Math.ceil(ROOM * scale);
-  const letters = rows.flatMap((row) =>
-    cutLetters(row.text, fontOf(row)).map((letter) => ({ ...letter, row })),
-  );
+  const start = Math.min(...rows.map((row) => row.x)),
+    width = Math.max(1, ...rows.map((row) => row.width));
   let x = 0,
     y = 0,
     rowHigh = 0,
-    widest = 4;
-  const cells = letters.map(({ text, row }) => {
-    const m = measure(fontOf(row), text);
-    const left = Math.max(0, m?.actualBoundingBoxLeft ?? 0),
-      right = Math.max(m?.actualBoundingBoxRight ?? 0, m?.width ?? 0);
-    const up = Math.max(row.size, m?.actualBoundingBoxAscent ?? 0),
-      down = Math.max(row.size * 0.3, m?.actualBoundingBoxDescent ?? 0);
-    const wide = Math.ceil((left + right) * scale) + room * 2,
-      high = Math.ceil((up + down) * scale) + room * 2;
-    if (x + wide > WIDEST && x > 0) {
-      y += rowHigh;
-      x = rowHigh = 0;
-    }
-    const cell = { x, y, wide, high, left, up };
-    x += wide;
-    rowHigh = Math.max(rowHigh, high);
-    widest = Math.max(widest, x);
-    return cell;
-  });
-  const [across, down] = [widest, Math.max(4, y + rowHigh)];
-  const to = penOn(across, down);
-  letters.forEach(({ text, row }, i) => {
-    const cell = cells[i];
-    if (!cell || !to) return;
-    to.fillStyle = '#fff';
-    to.font = fontOf(row);
-    to.setTransform(scale, 0, 0, scale, cell.x + room + cell.left * scale, cell.y + room + cell.up * scale);
-    to.fillText(text, 0, 0);
-  });
-  const map = to && softened(to.canvas, 1.6 * scale, 5 * scale);
-  const seen = map?.getContext('2d')?.getImageData(0, 0, across, down).data;
-  const start = Math.min(...rows.map((row) => row.x)),
-    width = Math.max(1, ...rows.map((row) => row.width));
-  const faces: number[] = [],
-    sides: number[] = [];
-  letters.forEach((letter, i) => {
-    const cell = cells[i];
-    if (!cell) return;
-    const { row } = letter;
-    const homeX = row.x + letter.x - cell.left - room / scale,
-      homeY = row.baseline - cell.up - room / scale;
-    const middle = homeX + cell.wide / scale / 2;
-    // Its turn is its place along the row: of two rows, both go together.
-    const order = [middle, Math.min(1, Math.max(0, (middle - start) / width))] as const;
-    faces.push(homeX, homeY, cell.wide / scale, cell.high / scale);
-    faces.push(cell.x / across, cell.y / down, cell.wide / across, cell.high / down, ...order);
-    const place = (px: number, py: number): [number, number] => [homeX + px / scale, homeY + py / scale];
-    if (seen) outline(seen, across, cell, place, order, sides);
-  });
+    across = 4,
+    most = 1;
+  const cells = rows
+    .flatMap((row) => cutLetters(row.text, fontOf(row)).map((letter) => ({ letter, row })))
+    .map(({ letter, row }) => {
+      const m = measure(fontOf(row), letter.text);
+      const left = Math.max(0, m?.actualBoundingBoxLeft ?? 0),
+        right = Math.max(m?.actualBoundingBoxRight ?? 0, m?.width ?? 0);
+      const up = Math.max(row.size, m?.actualBoundingBoxAscent ?? 0),
+        down = Math.max(row.size * 0.3, m?.actualBoundingBoxDescent ?? 0);
+      const wide = Math.ceil((left + right) * scale) + room * 2,
+        high = Math.ceil((up + down) * scale) + room * 2;
+      if (x + wide > WIDEST && x > 0) {
+        y += rowHigh;
+        x = rowHigh = 0;
+      }
+      const homeX = row.x + letter.x - left - room / scale,
+        homeY = row.baseline - up - room / scale;
+      const middle = homeX + wide / scale / 2;
+      // Its turn is its place along the row: of two rows, both go together.
+      const order = [middle, clamp((middle - start) / width)] as const;
+      const cell = { text: letter.text, row, x, y, wide, high, left, up, homeX, homeY, order };
+      x += wide;
+      rowHigh = Math.max(rowHigh, high);
+      across = Math.max(across, x);
+      most = Math.max(most, wide);
+      return cell;
+    });
+  const down = Math.max(4, y + rowHigh);
+  const texture = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(across, down))) + 1, gl.RGBA8, across, down);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   const corners = new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]);
-  const texture = picture(gl, map);
-  const made = {
-    faces: new Mesh(gl)
-      .data(0, [2], corners)
-      .indexed(new Uint16Array([0, 1, 2, 2, 1, 3]))
-      .data(1, [4, 4, 2], new Float32Array(faces), true),
-    sides: new Mesh(gl).data(0, [2], corners).data(1, [4, 4, 2], new Float32Array(sides), true),
-  };
+  const faces = new Mesh(gl)
+    .data(0, [2], corners)
+    .indexed(new Uint16Array([0, 1, 2, 2, 1, 3]))
+    .data(
+      1,
+      [4, 4, 2],
+      new Float32Array(
+        cells.flatMap((c) => [
+          ...[c.homeX, c.homeY, c.wide / scale, c.high / scale],
+          ...[c.x / across, c.y / down, c.wide / across, c.high / down, ...c.order],
+        ]),
+      ),
+      true,
+    );
+  const sides: Mesh[] = [];
+  const waiting = [...cells].sort((a, b) => b.order[1] - a.order[1]);
+  const pens = softPens(most, Math.max(1, ...cells.map((cell) => cell.high)));
   return {
-    ...made,
+    faces,
+    sides,
     texture,
+    until(turn) {
+      const pieces: number[] = [];
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      // The first at once: its drawing is made ready with it.
+      const due = (cell: (typeof cells)[number]) =>
+        cell.order[1] <= turn || waiting.length === cells.length;
+      for (let cell = waiting.at(-1); cell && due(cell); cell = waiting.at(-1)) {
+        const { row, text, left, up, homeX, homeY } = cell;
+        waiting.pop();
+        const seen = pens?.(cell.wide, cell.high, 1.6 * scale, 5 * scale, (pen) => {
+          pen.font = fontOf(row);
+          pen.setTransform(scale, 0, 0, scale, room + left * scale, room + up * scale);
+          pen.fillText(text, 0, 0);
+        });
+        if (!seen) continue;
+        gl.texSubImage2D(
+          ...([gl.TEXTURE_2D, 0, cell.x, cell.y, cell.wide, cell.high] as const),
+          ...([gl.RGBA, gl.UNSIGNED_BYTE, seen] as const),
+        );
+        outline(
+          seen,
+          cell.wide,
+          { x: 0, y: 0, wide: cell.wide, high: cell.high },
+          (px, py) => [homeX + px / scale, homeY + py / scale],
+          cell.order,
+          pieces,
+        );
+      }
+      if (pieces.length === 0) return;
+      gl.generateMipmap(gl.TEXTURE_2D);
+      sides.push(new Mesh(gl).data(0, [2], corners).data(1, [4, 4, 2], new Float32Array(pieces), true));
+    },
     free() {
-      made.faces.free();
-      made.sides.free();
+      faces.free();
+      for (const some of sides) some.free();
       gl.deleteTexture(texture);
     },
   };
 }
 
-/**
- * The letters as their drawing needs them (from white ones on nothing): red how much of a letter is here, green the
- * same a little blurred (its edge's slope, `near` pixels wide), blue much blurred (its shadow, `far`).
- */
-function softened(words: HTMLCanvasElement, near: number, far: number): HTMLCanvasElement | null {
-  const to = penOn(words.width, words.height);
-  const from = penOn(words.width, words.height);
-  if (!to || !from) return null;
-  to.fillStyle = '#000';
-  to.fillRect(0, 0, words.width, words.height);
-  to.globalCompositeOperation = 'lighter';
-  for (const [colour, blur] of [
-    ['#f00', 0],
-    ['#0f0', near],
-    ['#00f', far],
-  ] as const) {
-    from.globalCompositeOperation = 'copy';
-    from.filter = blur > 0 ? `blur(${blur.toFixed(2)}px)` : 'none';
-    from.drawImage(words, 0, 0);
-    from.filter = 'none';
-    from.globalCompositeOperation = 'source-in';
-    from.fillStyle = colour;
-    from.fillRect(0, 0, words.width, words.height);
-    to.drawImage(from.canvas, 0, 0);
-  }
-  return to.canvas;
-}
+/** Draws white letters on nothing and gives them back as their drawing needs them. */
+type SoftPens = (
+  wide: number,
+  high: number,
+  near: number,
+  far: number,
+  write: (pen: CanvasRenderingContext2D) => void,
+) => Uint8ClampedArray;
 
-/** The letters' picture as a texture, with smaller copies, its edges never wrapping. */
-function picture(gl: WebGL2RenderingContext, map: HTMLCanvasElement | null): WebGLTexture {
-  const texture = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, texture);
-  if (map) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, map);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-  gl.generateMipmap(gl.TEXTURE_2D);
-  return texture;
+/**
+ * Red how much of a letter is here, green the same a little blurred (its edge's slope, `near` pixels wide), blue much
+ * blurred (its shadow, `far`). Null without a page.
+ */
+function softPens(mostWide: number, mostHigh: number): SoftPens | null {
+  const words = penOn(mostWide, mostHigh),
+    one = penOn(mostWide, mostHigh),
+    all = penOn(mostWide, mostHigh);
+  if (!words || !one || !all) return null;
+  words.fillStyle = '#fff';
+  return (wide, high, near, far, write) => {
+    words.setTransform(1, 0, 0, 1, 0, 0);
+    words.clearRect(0, 0, mostWide, mostHigh);
+    write(words);
+    all.globalCompositeOperation = 'copy';
+    all.fillStyle = '#000';
+    all.fillRect(0, 0, wide, high);
+    all.globalCompositeOperation = 'lighter';
+    for (const [colour, blur] of [
+      ['#f00', 0],
+      ['#0f0', near],
+      ['#00f', far],
+    ] as const) {
+      one.globalCompositeOperation = 'copy';
+      one.filter = blur > 0 ? `blur(${blur.toFixed(2)}px)` : 'none';
+      one.drawImage(words.canvas, 0, 0);
+      one.filter = 'none';
+      one.globalCompositeOperation = 'source-in';
+      one.fillStyle = colour;
+      one.fillRect(0, 0, wide, high);
+      all.drawImage(one.canvas, 0, 0);
+    }
+    return all.getImageData(0, 0, wide, high).data;
+  };
 }
 
 /** A letter's outline, piece by piece: each piece's two ends and which way is out there (from the softened picture). */

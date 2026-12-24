@@ -17,6 +17,7 @@ import {
   drawnWords,
   MATTER,
   type Mesh,
+  moving,
   out3,
   placeOf,
   type Program,
@@ -101,6 +102,7 @@ ${MATTER}
 ${LAMP}
 uniform sampler2D uText;
 uniform vec3 uInk;
+uniform float uOwnInk; // 0 once the page's own words stand on them: a face is only gold then
 uniform float uSaid;
 in vec2 vCut;
 in vec3 vWhere;
@@ -129,6 +131,7 @@ void main() {
   float face = max(0., n0.z);
   vec3 c = uInk * (.20 + .62 * key * face + d * near * 1.5) + vec3(1., .94, .82) * h * near * 1.3;
   c = mix(c, uInk, vPlain);
+  c = mix(vec3(.36, .23, .08), c, uOwnInk);
   float a = t.r * seenFlat * uSaid;
   colour = vec4(clamp(c, 0., 1.) * a, a);
 }
@@ -284,7 +287,7 @@ class MovingType implements FilmDrawing {
   private readonly programs: Record<'face' | 'side' | 'shade' | 'plate', Program>;
   private readonly square: Mesh;
   /** The letters of the words up, and of the ones before them while a name changes. */
-  private cut: { words: FilmWords; pixels: number; letters: SolidLetters }[] = [];
+  private cut: { key: string; letters: SolidLetters }[] = [];
 
   constructor(
     private readonly gl: WebGL2RenderingContext,
@@ -302,11 +305,11 @@ class MovingType implements FilmDrawing {
 
   ready(frame: FilmFrame, view: FilmPlace): boolean {
     const { programs } = this;
-    const { faces, sides } = this.letters(frame.words, view.pixels);
+    const { faces, sides } = this.letters(frame, view.pixels);
     return this.solid.ready(placeOf(frame, view), [
       [programs.plate, this.square],
       [programs.shade, faces],
-      [programs.side, sides, this.gl.TRIANGLE_STRIP],
+      ...sides.slice(0, 1).map((some) => [programs.side, some, this.gl.TRIANGLE_STRIP] as const),
       [programs.face, faces],
     ]);
   }
@@ -317,7 +320,7 @@ class MovingType implements FilmDrawing {
     const place = placeOf(frame, view);
     const { come, go } = progress(frame);
     const name = nameOf(frame.words);
-    const letters = this.letters(frame.words, view.pixels);
+    const letters = this.letters(frame, view.pixels);
     const start = place.x + name.x;
     // The light passes along the row as the letters turn, and once more, quicker, as they go.
     const pass = go > 0 ? ramp(go, 0, 0.95) : clamp((come - 0.1) / 0.86);
@@ -362,22 +365,27 @@ class MovingType implements FilmDrawing {
     letters.faces.draw();
     solid.deep(true);
     tell(programs.side);
-    letters.sides.draw(this.gl.TRIANGLE_STRIP);
+    for (const some of letters.sides) some.draw(this.gl.TRIANGLE_STRIP);
     tell(programs.face)
       .set('uInk', ...tone(colours.ink))
+      .set('uOwnInk', moving(frame) ? 1 : 0)
       .texture('uText', 0, letters.texture);
     letters.faces.draw();
     solid.end();
   }
 
-  private letters(words: FilmWords, pixels: number): SolidLetters {
-    let one = this.cut.find((cut) => cut.words === words && cut.pixels === pixels);
+  /** Those of the words up, cut as far as they are seen: evenly over the coming, each a little before its turn. */
+  private letters(frame: FilmFrame, pixels: number): SolidLetters {
+    const { words } = frame;
+    const rows = words.rows.filter((row) => row.line === words.rows[0]?.line);
+    const key = JSON.stringify([rows, pixels]);
+    let one = this.cut.find((cut) => cut.key === key);
     if (!one) {
-      const rows = words.rows.filter((row) => row.line === words.rows[0]?.line);
-      one = { words, pixels, letters: solidLetters(this.gl, rows, pixels) };
+      one = { key, letters: solidLetters(this.gl, rows, pixels) };
       this.cut.unshift(one);
       for (const old of this.cut.splice(2)) old.letters.free();
     }
+    one.letters.until(frame.phase === 'in' ? progress(frame).come / 0.46 : 1);
     return one.letters;
   }
 }

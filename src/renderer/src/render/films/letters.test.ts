@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { cutLetters, outline } from './letters';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cutLetters, outline, solidLetters } from './letters';
 
 const cut = (text: string) => cutLetters(text, '700 40px sans-serif').map((letter) => letter.text);
 
@@ -56,5 +56,41 @@ describe('the outline its sides stand on', () => {
 
   it('keeps each letter’s own turn with every piece', () => {
     expect(new Set(pieces.map((piece) => piece.slice(8).join(' ')))).toEqual(new Set(['3 0.5']));
+  });
+});
+
+describe('a long name, cut while its letters come', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('cuts each letter once, the first at once and the others by their turn', () => {
+    const pen = new Proxy(
+      {
+        canvas: {},
+        measureText: (text: string) => ({ width: text.length * 20 }),
+        getImageData: (_x: number, _y: number, w: number, h: number) => ({
+          data: new Uint8ClampedArray(w * h * 4).fill(255),
+        }),
+      },
+      { get: (to, key) => Reflect.get(to, key) ?? (() => undefined), set: () => true },
+    );
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => pen }) });
+    const cut: string[] = [];
+    const gl = new Proxy({} as WebGL2RenderingContext, {
+      get: (_, key) =>
+        key === 'texSubImage2D'
+          ? (...[, , x, y]: number[]) => cut.push(`${String(x)} ${String(y)}`)
+          : () => ({}),
+    });
+    const row = { text: 'abcdefghij', line: 0, x: 0, width: 200, baseline: 60, size: 40, weight: 700 };
+    const letters = solidLetters(gl, [{ ...row, family: 'sans-serif', spacing: 0 }], 1);
+    expect(cut).toHaveLength(0);
+    const after = [0, 0.3, 0.3, 0.6, 1, 1].map((turn) => {
+      letters.until(turn);
+      return cut.length;
+    });
+    expect(after).toEqual([1, 3, 3, 6, 10, 10]);
+    expect(new Set(cut).size).toBe(10);
   });
 });
