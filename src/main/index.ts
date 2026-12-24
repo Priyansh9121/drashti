@@ -11940,6 +11940,14 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       ? { ok: true as const }
       : { ok: false as const, message: 'That appearance is no longer here.' };
   });
+  // How the on/off switches are drawn (alpha.31), this computer's, as the appearance is.
+  handle(IPC.appearance.setSwitches, (e, style) => {
+    if (!fromOperator(e) || typeof style !== 'string')
+      return { ok: false as const, message: 'Only the operator window can change the switches.' };
+    return appearance.setSwitches(style)
+      ? { ok: true as const }
+      : { ok: false as const, message: 'Those switches are not here: choose another.' };
+  });
   // The menu's ticks follow the appearance shown (Follow the computer's changes too).
   appearance.onChanged(() => {
     rebuildMenu();

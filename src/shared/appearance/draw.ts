@@ -1,13 +1,15 @@
 import type { AppearanceNow } from './appearances';
 import { arrangementOrDefault } from './arrangements';
+import { switchStyleOf } from './switches';
 
 /*
  * Drawing a page in its appearance (Sessions 39–40): its custom properties on <html>, which app.css's tokens and
  * shadows read, and the attributes the styles follow (data-base: light or dark native parts; data-appearance;
  * data-interface-motion, Session 40; Session 60: data-moving, on or off, data-look-motion, the shown look's motions,
  * data-slow, true on a computer with four logical cores or fewer, and data-chip, unknown until Chromium has said
- * whether it draws with a graphics chip: appearance/LookMotion.tsx reads them; alpha.28, data-layout, the Layout). The
- * preload does it for Drashti's own windows only, before the page draws.
+ * whether it draws with a graphics chip: appearance/LookMotion.tsx reads them; alpha.28, data-layout, the Layout;
+ * alpha.31, data-switches, how the on/off switches are drawn: renderer switches/). The preload does it for Drashti's
+ * own windows only, before the page draws.
  */
 
 /** The parts of <html> this sets (no DOM types: the preload and the tests both use it). */
@@ -31,4 +33,5 @@ export function drawAppearance(root: AppearanceRoot, now: AppearanceNow): void {
   // The Layout (alpha.28 UI pass): Saral, Ek or Rekha, which styles/layouts.css and each area's layout file key on.
   root.dataset['layout'] = now.layout;
   root.dataset['arrangement'] = arrangementOrDefault(now.arrangement);
+  root.dataset['switches'] = switchStyleOf(now.switches);
 }

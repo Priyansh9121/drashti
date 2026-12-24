@@ -23,6 +23,7 @@ import {
   type OwnAppearance,
 } from '../../shared/appearance/derive';
 import { isSlow } from '../../shared/appearance/moving';
+import { isSwitchStyle, switchesFor, type SwitchStyle } from '../../shared/appearance/switches';
 import { appearanceVars } from '../../shared/appearance/vars';
 import { IPC } from '../../shared/ipc';
 import { cleanRenameName } from '../../shared/rename-name';
@@ -251,6 +252,7 @@ export class AppearanceService {
       chip: this.deps.chip?.() ?? 'unknown',
       // Every appearance is drawn in the Depth look (styles/look-depth.css).
       depth: true,
+      switches: this.switches(),
     };
   }
 
@@ -273,6 +275,7 @@ export class AppearanceService {
       layout: this.settings.layout,
       arrangement: this.settings.arrangement,
       moving: this.settings.moving,
+      switches: this.switches(),
       // Only the ones there are: one's own deleted, or a built-in one taken out, is simply not starred.
       favourites: this.settings.favourites.filter((id) => this.list().some((a) => a.id === id)),
     };
@@ -287,6 +290,21 @@ export class AppearanceService {
     this.keep();
     this.tell();
     this.deps.say(`Appearance: moving ${on ? 'on' : 'off'}`);
+    return true;
+  }
+
+  /** How the on/off switches are drawn: the one chosen, or until then the shown colour's own. */
+  private switches(): SwitchStyle {
+    return this.settings.switches ?? switchesFor(this.shown());
+  }
+
+  /** Choose how the on/off switches are drawn (alpha.31), in every one of Drashti's own windows at once. */
+  setSwitches(style: string): boolean {
+    if (!isSwitchStyle(style)) return false;
+    this.settings = { ...this.settings, switches: style };
+    this.keep();
+    this.tell();
+    this.deps.say(`Appearance: switches ${style}`);
     return true;
   }
 

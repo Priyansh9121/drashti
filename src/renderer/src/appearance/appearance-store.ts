@@ -11,6 +11,7 @@ import type {
   Layout,
   OwnAppearance,
 } from '../../../shared/appearance/appearances';
+import type { SwitchStyle } from '../../../shared/appearance/switches';
 import { revealColours31 } from '../motion/window-change31';
 
 /*
@@ -121,6 +122,13 @@ export async function chooseMoving(on: boolean): Promise<void> {
 /** Star or unstar an appearance (Session 60): kept on this computer, shown first in the window. */
 export async function starAppearance(id: string, on: boolean): Promise<void> {
   const result = await window.drashti.appearance.setFavourite(id, on);
+  useAppearance.setState({ problem: result.ok ? null : result.message });
+  await refresh();
+}
+
+/** How the on/off switches are drawn (alpha.31), in every one of Drashti's own windows at once. */
+export async function chooseSwitches(style: SwitchStyle): Promise<void> {
+  const result = await window.drashti.appearance.setSwitches(style);
   useAppearance.setState({ problem: result.ok ? null : result.message });
   await refresh();
 }

@@ -222,6 +222,11 @@ test('every appearance in Pro Mode in a show, and the Appearance window (Session
     });
   await toTop();
   await shot(win, 'appearance-motion');
+  await dialog.getByTestId('appearance-switches-all').click();
+  await dialog.getByTestId('appearance-switches').evaluate((el) => {
+    el.scrollIntoView({ block: 'start' });
+  });
+  await shot(win, 'appearance-switches');
   await dialog.getByText('Colours', { exact: true }).evaluate((el) => {
     el.scrollIntoView({ block: 'start' });
   });

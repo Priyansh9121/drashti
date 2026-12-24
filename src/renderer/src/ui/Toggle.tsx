@@ -2,7 +2,60 @@ import type { InputHTMLAttributes, ReactNode } from 'react';
 import type { DataAttributes } from './cx';
 import { cx } from './cx';
 import './toggle-forced-colors.css';
+import { GlassTrack } from '../switches/GlassTrack';
+import { useSwitchesShown } from '../switches/switches-shown';
 import { useConsoleToggle30 } from './use-console-toggle30';
+
+const TRACK = {
+  md: { track: 'h-5 w-9 p-0.5', knob: 'h-3.5 w-3.5', travel: 'translate-x-4' },
+  lg: { track: 'h-7 w-12 p-0.5', knob: 'h-5 w-5', travel: 'translate-x-5' },
+  // The same switch, three times as large (the Appearance window).
+  show: { track: 'h-[3.75rem] w-[6.75rem] p-1.5', knob: 'h-[2.75rem] w-[2.75rem]', travel: 'translate-x-12' },
+} as const;
+
+/** The plain switch's track and knob; the large one is the Appearance window's. */
+export function Track({
+  checked,
+  disabled,
+  size,
+  className,
+}: {
+  checked: boolean;
+  disabled?: boolean | undefined;
+  size: keyof typeof TRACK;
+  className?: string;
+}) {
+  const motionKnob = useConsoleToggle30(checked, disabled);
+  const { track, knob, travel } = TRACK[size];
+  return (
+    <span
+      aria-hidden="true"
+      data-toggle-track=""
+      className={cx(
+        'relative inline-flex shrink-0 items-center rounded-full border transition-colors',
+        track,
+        className,
+        checked ? 'border-primary-hi bg-primary' : 'border-field bg-panel-3',
+        // Pointed at, its edge comes forward (alpha.28 UI pass, audit/tools.md X7: nothing answered the pointer until it
+        // flipped); only where a pointer can hover, never while it cannot be used. Forced colours keep their own edge.
+        !disabled && (checked ? 'group-hover/toggle:border-primary-edge' : 'group-hover/toggle:border-muted'),
+      )}
+    >
+      <span
+        ref={motionKnob}
+        className={cx(
+          // A crisp edge beneath, no blur (app.css, "Depth"). The knob stands out from its track in every
+          // appearance (Sessions 39–40): the primary's words colour on it when on, the words' when off. Pressed, it
+          // takes Sutra's pressed-in shade (X7); nothing moves but its travel.
+          'rounded-full shadow-[0_1px_0_rgb(0_0_0/0.35)] transition-transform',
+          !disabled && 'group-active/toggle:shadow-[inset_0_1px_0_var(--depth-thumb)]',
+          knob,
+          checked ? `${travel} bg-on-primary` : 'translate-x-0 bg-fg',
+        )}
+      />
+    </span>
+  );
+}
 
 /** An on/off switch with its label beside it (role "switch"). */
 export function Toggle({
@@ -27,17 +80,21 @@ export function Toggle({
   /** The id of words that describe the switch, said with it when it has focus (aria-describedby). */
   describedBy?: string;
 } & DataAttributes) {
-  const motionKnob = useConsoleToggle30(checked, disabled);
-  const track = size === 'lg' ? 'h-7 w-12' : 'h-5 w-9';
+  // How it is drawn is chosen in the Appearance window (switches/); what it is and does is the same in every one.
+  const { style, ready, drawn, dark, dpr } = useSwitchesShown();
+  const height = size === 'lg' ? 28 : style === 'plain' ? 20 : 24;
   // The track on the middle of the words' first line, the words from its left (alpha.27, ui-dialogs11, as the tick box
   // below): words that wrap kept it between their lines, centred like a button's. The shorter of the two (the track,
-  // or a line of words) comes down to the other's middle, so one line of words sits as it always did.
+  // or a line of words) comes down to the other's middle, so one line of words sits as it always did. A drawn one is 4 px
+  // taller than the plain one and takes no more room: 2 px of it stand over the row above and below.
   const trackDown =
-    size === 'lg' ? 'mt-[max(0px,calc((1lh-1.75rem)/2))]' : 'mt-[max(0px,calc((1lh-1.25rem)/2))]';
+    size === 'lg'
+      ? 'mt-[max(0px,calc((1lh-1.75rem)/2))]'
+      : style === 'plain'
+        ? 'mt-[max(0px,calc((1lh-1.25rem)/2))]'
+        : '-mb-0.5 mt-[calc(max(0px,(1lh-1.25rem)/2)-2px)]';
   const wordsDown =
     size === 'lg' ? 'mt-[max(0px,calc((1.75rem-1lh)/2))]' : 'mt-[max(0px,calc((1.25rem-1lh)/2))]';
-  const knob = size === 'lg' ? 'h-5 w-5' : 'h-3.5 w-3.5';
-  const travel = size === 'lg' ? 'translate-x-5' : 'translate-x-4';
   return (
     <button
       type="button"
@@ -54,33 +111,24 @@ export function Toggle({
       )}
       {...data}
     >
-      <span
-        aria-hidden="true"
-        data-toggle-track=""
-        className={cx(
-          'relative inline-flex shrink-0 items-center rounded-full border p-0.5 transition-colors',
-          track,
-          trackDown,
-          checked ? 'border-primary-hi bg-primary' : 'border-field bg-panel-3',
-          // Pointed at, its edge comes forward (alpha.28 UI pass, audit/tools.md X7: nothing answered the pointer until it
-          // flipped); only where a pointer can hover, never while it cannot be used. Forced colours keep their own edge.
-          !disabled &&
-            (checked ? 'group-hover/toggle:border-primary-edge' : 'group-hover/toggle:border-muted'),
-        )}
-      >
-        <span
-          ref={motionKnob}
-          className={cx(
-            // A crisp edge beneath, no blur (app.css, "Depth"). The knob stands out from its track in every
-            // appearance (Sessions 39–40): the primary's words colour on it when on, the words' when off. Pressed, it
-            // takes Sutra's pressed-in shade (X7); nothing moves but its travel.
-            'rounded-full shadow-[0_1px_0_rgb(0_0_0/0.35)] transition-transform',
-            !disabled && 'group-active/toggle:shadow-[inset_0_1px_0_var(--depth-thumb)]',
-            knob,
-            checked ? `${travel} bg-on-primary` : 'translate-x-0 bg-fg',
-          )}
+      {style === 'plain' ? (
+        <Track checked={checked} disabled={disabled} size={size} className={trackDown} />
+      ) : style === 'glass' && ready ? (
+        <GlassTrack checked={checked} disabled={disabled} h={height} className={trackDown} />
+      ) : drawn ? (
+        <drawn.Face
+          name={style}
+          drawing={drawn.drawing}
+          on={checked}
+          dark={dark}
+          dpr={dpr}
+          h={height}
+          className={trackDown}
         />
-      </span>
+      ) : (
+        // Its drawing is on its way, a moment after it was chosen: its room is kept.
+        <span className={cx('shrink-0', trackDown)} style={{ width: (height * 44) / 24, height }} />
+      )}
       {!hideLabel && <span className={wordsDown}>{label}</span>}
     </button>
   );
