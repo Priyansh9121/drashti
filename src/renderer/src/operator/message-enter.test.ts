@@ -15,9 +15,9 @@ vi.mock('react', async (original) => ({
   // The templates have been read, and the field is filled in.
   useState: (first: unknown) => [first === null ? [template] : { who: 'Placeholder name' }, () => undefined],
   useEffect: () => undefined,
+  useLayoutEffect: () => undefined,
   useRef: (first: unknown) => ({ current: first }),
 }));
-vi.mock('../ui/structure-motion', () => ({ useListMotion: () => undefined }));
 vi.mock('../motion/send-off', () => ({ useFliesUp: () => () => undefined }));
 vi.mock('./actions', () => ({ dispatch }));
 vi.mock('../engine/engine-store', () => ({ useEngine: () => undefined }));

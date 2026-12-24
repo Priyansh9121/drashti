@@ -38,7 +38,7 @@ async function seenDuring(win: Page, what: string, act: () => Promise<unknown>):
     at.watch = new MutationObserver(() => {
       at.seen ||= document.querySelector(selector) !== null;
     });
-    at.watch.observe(document.body, { childList: true, subtree: true });
+    at.watch.observe(document.body, { attributes: true, childList: true, subtree: true });
   }, what);
   await act();
   await letTimePass(win, 300, 'longer than it takes to begin');
@@ -332,10 +332,27 @@ test('a message pinned to the quick bar rises over the others to the top of Mess
     const over = await row.evaluate((node) => getComputedStyle(node));
     expect(over.zIndex).toBe('1');
     expect(over.boxShadow).not.toBe('none');
+    // It alone moves: the others stand in their new places at once.
+    expect(await rows.evaluateAll((all) => all.map((one) => one.getAnimations().length > 0))).toEqual([
+      true,
+      false,
+      false,
+    ]);
     await letGo(win);
     await expect(row).toHaveCSS('z-index', 'auto');
-    await row.getByTestId('message-pin').click();
+    // Back down by the keyboard: there at once, and the key it was pressed on keeps the keyboard.
+    await quiet(win);
+    await row.getByTestId('message-pin').focus();
+    expect(await seenDuring(win, '[data-pin-moves]', () => win.keyboard.press('Enter'))).toBe(false);
     await expect.poll(names).toBe('ABC');
+    await expect(row.getByTestId('message-pin')).toBeFocused();
+    // With anything live it is there at once too.
+    await goLive(win);
+    await quiet(win);
+    expect(await seenDuring(win, '[data-pin-moves]', () => row.getByTestId('message-pin').click())).toBe(
+      false,
+    );
+    await expect.poll(names).toBe('CAB');
   } finally {
     await app.close();
   }
