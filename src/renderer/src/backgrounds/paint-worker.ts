@@ -8,13 +8,18 @@ import { restWith } from './rest';
 /** At work about this long (ms, less than a frame of the hall's), then at rest. */
 const WORK_MS = 10;
 const REST_MS = 3;
+/** Where a rest lasts longer than asked (Windows wakes 64 times a second), the work after it does too, up to this. */
+const LONGEST_MS = 40;
 /** What the thread sleeps on: WebAssembly's memory, as a page is given no SharedArrayBuffer by name. */
 const cell = new Int32Array(new WebAssembly.Memory({ initial: 1, maximum: 1, shared: true }).buffer);
 let since = 0;
+let turn = WORK_MS;
 restWith(() => {
-  if (performance.now() - since < WORK_MS) return;
+  const now = performance.now();
+  if (now - since < turn) return;
   Atomics.wait(cell, 0, 0, REST_MS);
   since = performance.now();
+  turn = Math.min(LONGEST_MS, Math.max(WORK_MS, (since - now) * 3));
 });
 
 const answer = (message: PaintAnswer, hand: Transferable[] = []): void => {
