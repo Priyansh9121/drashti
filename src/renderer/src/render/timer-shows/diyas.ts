@@ -148,18 +148,18 @@ const soFar = remembered<{ made: HTMLCanvasElement; on: CanvasRenderingContext2D
 function litBy(many: number, wide: number, tall: number): HTMLCanvasElement {
   const so = soFar([wide, tall].join(), () => {
     const [made, on] = sheet(wide, tall);
-    return { made, on, many: 0 };
+    return { made, on, many: Infinity };
   });
   const { made, on } = so;
   if (!on) return made;
   if (many < so.many) {
     on.globalCompositeOperation = 'source-over';
     on.clearRect(0, 0, made.width, made.height);
+    on.globalCompositeOperation = 'lighter';
+    on.imageSmoothingQuality = 'high';
+    on.globalAlpha = 0.8;
     so.many = 0;
   }
-  on.globalCompositeOperation = 'lighter';
-  on.imageSmoothingQuality = 'high';
-  on.globalAlpha = 0.8;
   for (const light of LIGHTS.slice(so.many, many)) on.drawImage(ART[light], 0, 0, wide, tall);
   so.many = many;
   return made;
