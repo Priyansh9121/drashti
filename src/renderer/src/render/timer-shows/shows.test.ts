@@ -212,7 +212,9 @@ function fakeCanvas(width = 300, height = 150): FakeCanvas {
     if (name.endsWith('ImageData'))
       return (...args: unknown[]) => {
         canvas.dear++;
-        write(canvas, name, name === 'putImageData' ? args.slice(1) : args, tell);
+        // Room for pixels is no drawing: a picture made in parts has it from the canvas it was begun on.
+        const on = name === 'createImageData' ? { names: [], marks: [], whole: 0 } : canvas;
+        write(on, name, name === 'putImageData' ? args.slice(1) : args, tell);
         const [w = 1, h = 1] = args.slice(-2).map(Number);
         return name === 'putImageData'
           ? undefined
@@ -560,6 +562,7 @@ describe.each(TIMER_SHOWS)('%s', { timeout: 90_000 }, (name) => {
         decode = () => Promise.resolve();
       },
     );
+    vi.stubGlobal('fetch', () => Promise.resolve({ blob: () => Promise.resolve({}) }));
     vi.stubGlobal('createImageBitmap', () =>
       Promise.resolve({ width: 512, height: 512, getContext: () => null, close: () => undefined }),
     );
@@ -577,6 +580,44 @@ describe.each(TIMER_SHOWS)('%s', { timeout: 90_000 }, (name) => {
     expect(own).toHaveBeenCalledTimes(2 * MOMENTS.length);
     said.mockRestore();
     vi.useRealTimers();
+  });
+
+  it('made ahead a little at a time, is the same as drawn at once, and stops after each picture or part', async () => {
+    const frame = frameOf({ name: '', left: 45_000 }, 1280, 720);
+    const at = async (ms: number) => {
+      const show = (await justOpened())[name];
+      const { drawnWithin, isLater } = await import('./store');
+      // A clock that only goes by what is made: a millisecond each time it is asked.
+      let clock = 0;
+      const now = vi.spyOn(performance, 'now').mockImplementation(() => clock++);
+      const longest = { turns: 0, asked: 0 };
+      let whole = false;
+      try {
+        while (!whole && longest.turns < 3000) {
+          const from = clock;
+          whole = drawnWithin(ms, () => {
+            try {
+              show(fakeCanvas(frame.w, frame.h).context, frame);
+              return true;
+            } catch (error) {
+              if (!isLater(error)) throw error;
+              return false;
+            }
+          });
+          longest.turns++;
+          longest.asked = Math.max(longest.asked, clock - from);
+        }
+      } finally {
+        now.mockRestore();
+      }
+      expect(whole).toBe(true);
+      return { ...longest, canvas: draw(show, frame) };
+    };
+    const once = await at(Infinity);
+    const slowly = await at(200);
+    expect(differ(once.canvas, slowly.canvas)).toBeNull();
+    expect(once.turns).toBe(1);
+    expect(slowly.asked).toBeLessThanOrEqual(202);
   });
 
   it('never shows a part of the time before as one digit goes: the noughts of 10:00 not without its 1', async () => {

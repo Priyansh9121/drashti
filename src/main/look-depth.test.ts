@@ -4,12 +4,15 @@ import { describe, expect, it } from 'vitest';
 import { contrastRatio, luminance, over } from '../shared/contrast';
 import type { Appearance } from '../shared/appearance/appearances';
 import { BLACK, BUILT_IN, onOwnGround, WHITE } from '../shared/appearance/appearances';
+import { APPROVED_APPEARANCES_30 } from '../shared/appearance/approved-appearance30';
+import { APPROVED_COLOURS_30, approvedConsoleVars30 } from '../shared/appearance/approved-look30';
+import { OWN_SAMPLES } from '../shared/appearance/own-samples.fixture';
+import { ownPaints31 } from '../shared/appearance/own-paints31';
 import { deriveAppearance } from '../shared/appearance/derive';
 import { oklchToHex } from '../shared/appearance/oklch';
 import { appearanceProblems, gradientPoints } from '../shared/appearance/rules';
 import { appearanceVars } from '../shared/appearance/vars';
 import { ZONES, type Zone } from '../shared/appearance/zones';
-import { depthStateVars } from './appearance/appearance-service';
 
 /*
  * B · Depth (alpha.24, the owner's QA24-UI-4): src/renderer/src/styles/look-depth.css, read from the source (here, as
@@ -141,7 +144,8 @@ const CUSTOM_CANDIDATES = (['dark', 'light'] as const).flatMap((base) =>
 // These are the same appearance-rule failures that make checkAccent refuse an accent.
 const CUSTOM_SWEEP = CUSTOM_CANDIDATES.filter((custom) => appearanceProblems(custom).length === 0);
 const CUSTOM = [...CUSTOM_WITH_SECOND, ...CUSTOM_SWEEP];
-const PALETTES: readonly Appearance[] = [...BUILT_IN, ...CUSTOM];
+// Black, White and a person's own: the 84 built-in looks' place is taken by at least as many samples (alpha.31).
+const PALETTES: readonly Appearance[] = [...BUILT_IN, ...CUSTOM, ...OWN_SAMPLES];
 const COLUMNS = `${SCOPE} :is([data-testid='column-left'], [data-testid='column-middle'], [data-testid='column-right'])`;
 const LIGHT_COLUMNS = `${SCOPE}[data-base='light'] :is([data-testid='column-left'], [data-testid='column-middle'], [data-testid='column-right'])`;
 const VIEWPORTS = `${SCOPE} :is([data-depth-column-content], [data-testid='column-middle'] > :is(main, section))`;
@@ -179,7 +183,6 @@ function surfacesOf(a: Appearance, base: Base, zone: Zone): Record<Surface, stri
 }
 
 type CssVariables = Readonly<Record<string, string | undefined>>;
-const STATE_NAMES = ['fill', 'hover', 'press', 'row', 'live-base'] as const;
 
 /** Custom properties resolve at their element before inheritance, including the guaranteed-invalid initial value. */
 function cssResolver(variables: CssVariables) {
@@ -257,7 +260,6 @@ function stateContext(a: Appearance, zone?: Zone): CssVariables {
     ...block(SCOPE),
     ...block(`${SCOPE}[data-base='${a.base}']`),
     ...appearanceVars(a),
-    ...depthStateVars(a),
   });
   const common = {
     [`${SCOPE} :is(body, [data-zone])`]: 3,
@@ -376,46 +378,6 @@ describe('B · Depth: styles/look-depth.css', () => {
     );
   });
 
-  it('declares every production-emitted palette state in the stylesheet for static leaving copies', () => {
-    const root = block(SCOPE);
-    const names = [
-      ...['window', ...ZONES].flatMap((scope) =>
-        STATE_NAMES.map((state) => `--depth-${scope}-state-${state}`),
-      ),
-      '--depth-palette-live-tint',
-    ];
-    expect(names).toHaveLength(26);
-    for (const name of names) expect(root[name], `${name}: declared invalid default`).toBe('initial');
-    for (const a of PALETTES) {
-      const emitted = depthStateVars(a);
-      if (onOwnGround(a))
-        expect(
-          emitted,
-          `${a.name}: clear every prior inline state and retain exact legacy fallbacks`,
-        ).toEqual(Object.fromEntries(names.map((name) => [name, 'initial'])));
-      else {
-        expect(Object.keys(emitted).sort(), a.name).toEqual([...names].sort());
-        for (const [name, value] of Object.entries(emitted)) {
-          expect(root, `${a.name}: ${name} retained by static-copy discovery`).toHaveProperty(name);
-          expect(value, `${a.name}: ${name} is a real paint`).toMatch(
-            name === '--depth-palette-live-tint' ? /^#[0-9a-f]{8}$/iu : /^#[0-9a-f]{6}$/iu,
-          );
-          if (name === '--depth-palette-live-tint') {
-            expect(value.slice(0, 7).toLowerCase(), `${a.name}: native LIVE tint hue`).toBe(
-              a.colours.live.toLowerCase(),
-            );
-            const alpha = parseInt(value.slice(7), 16) / 255;
-            expect(alpha, `${a.name}: visible LIVE tint`).toBeGreaterThan(0);
-            expect(alpha, `${a.name}: retained translucent tint bound`).toBeLessThan(0.3);
-            expect(alpha, `${a.name}: original base-specific LIVE tint limit`).toBeLessThanOrEqual(
-              a.base === 'dark' ? 28 / 255 : 20 / 255,
-            );
-          }
-        }
-      }
-    }
-  });
-
   it('is there, loaded by the operator window alone, once (never the screens in the hall, the stream or the phones)', () => {
     expect(source, 'look-depth.css').not.toBe('');
     const mains: string[] = [];
@@ -499,25 +461,18 @@ describe('B · Depth: styles/look-depth.css', () => {
     });
     const states = block(`${SCOPE} :is(body, [data-zone])`);
     expect(states).toMatchObject({
-      '--state-fill': 'var(--depth-current-fill, var(--color-panel-3))',
+      '--state-fill': 'var(--color-panel-3)',
       // A section's row an opaque colour of its own (a 3 % lift of its column's panel): a fold's fading copy of the
       // section's insides is drawn on the first opaque colour round them (uimotion's ui/fold.ts), so the row's own.
-      '--state-row': 'var(--depth-current-row, color-mix(in srgb, var(--color-fg) 3%, var(--color-panel)))',
+      '--state-row': 'color-mix(in srgb, var(--color-fg) 3%, var(--color-panel))',
     });
-    for (const scope of ['window', ...ZONES]) {
-      const aliases = block(scope === 'window' ? `${SCOPE} body` : `${SCOPE} [data-zone='${scope}']`);
-      for (const state of STATE_NAMES)
-        expect(aliases[`--depth-current-${state}`], `${scope}: ${state} uses its own palette state`).toBe(
-          `var(--depth-${scope}-state-${state})`,
-        );
-    }
     for (const base of ['dark', 'light'] as const) {
       const look = block(`${SCOPE}[data-base='${base}']`);
       const own = block(`${SCOPE}[data-base='${base}'] :is(body, [data-zone])`);
       expect(own['--state-hover'], `${base}: hover`).toBeDefined();
       expect(own['--state-press'], `${base}: press`).toBeDefined();
       expect(own['--state-live-base'], `${base}: the live row's own surface`).toMatch(
-        /^var\(--depth-current-live-base, var\(--color-panel-[23]\)\)$/u,
+        /^var\(--color-panel-[23]\)$/u,
       );
       const legacy =
         base === 'dark'
@@ -531,9 +486,7 @@ describe('B · Depth: styles/look-depth.css', () => {
               press: 'color-mix(in srgb, var(--color-fg) 14%, var(--color-panel-2))',
             };
       for (const [state, fallback] of Object.entries(legacy))
-        expect(own[`--state-${state}`], `${base}: original ${state} fallback`).toBe(
-          `var(--depth-current-${state}, ${fallback})`,
-        );
+        expect(own[`--state-${state}`], `${base}: original ${state} fallback`).toBe(fallback);
       // A panel's light along its top, seen (the mockup's 1 px inset highlight): at least 9 % white on a dark panel,
       // and on a light one all but white.
       const light = look['--elev-light'] ?? '';
@@ -545,9 +498,7 @@ describe('B · Depth: styles/look-depth.css', () => {
       );
       // The tint retains its original LIVE hue and translucent bound. Ring strength is measured below instead.
       const tintFallback = base === 'dark' ? '#d42a311c' : '#d42a3114';
-      expect(look['--state-live-tint'], `${base}: original tint fallback`).toBe(
-        `var(--depth-palette-live-tint, ${tintFallback})`,
-      );
+      expect(look['--state-live-tint'], `${base}: original tint fallback`).toBe(tintFallback);
       const tint = cssResolver(stateContext(BASES[base])).resolve('var(--state-live-tint)') ?? '';
       expect(tint.slice(0, 7), `${base}: LIVE tint hue`).toBe(BASES[base].colours.live);
       const alpha = parseInt(tint.slice(7), 16) / 255;
@@ -570,9 +521,7 @@ describe('B · Depth: styles/look-depth.css', () => {
       hover: 'var(--color-panel-3)',
       press: 'var(--color-ink)',
     }))
-      expect(onDarkRow[`--state-${state}`], `dark section: original ${state} fallback`).toBe(
-        `var(--depth-current-${state}, ${fallback})`,
-      );
+      expect(onDarkRow[`--state-${state}`], `dark section: original ${state} fallback`).toBe(fallback);
   });
 
   it('reaches the sections under LIVE by its four rules, each declaring something', () => {
@@ -675,9 +624,8 @@ describe('B · Depth: styles/look-depth.css', () => {
     expect(rules.find((rule) => rule.decls['--depth-gap'] !== undefined)?.decls['--depth-gap']).toBe('0px');
   });
 
-  it('covers every built-in plus derived dark/light custom palettes, without fixed header or bar repainting', () => {
-    // 68, and the sixteen colour combos: White's eight and Black's eight (alpha.28).
-    expect(BUILT_IN).toHaveLength(84);
+  it('covers Black, White and derived dark/light custom palettes, without fixed header or bar repainting', () => {
+    expect(PALETTES.length).toBeGreaterThanOrEqual(84);
     expect(CUSTOM_WITH_SECOND.map((a) => a.base)).toEqual(['dark', 'light']);
     expect(CUSTOM_CANDIDATES).toHaveLength(24);
     for (const base of ['dark', 'light'] as const)
@@ -709,7 +657,7 @@ describe('B · Depth: styles/look-depth.css', () => {
   });
 
   for (const a of PALETTES)
-    it(`${a.name} (${a.base}): native palette, words at 4.5:1, frames at 3:1 and ring at 1.5:1 on every state`, () => {
+    it(`${a.name} (${a.base}): native palette, words at 4.5:1, frames at 3:1 and ring at 1.5:1${onOwnGround(a) ? ' on every state' : ''}`, () => {
       const base = a.base;
       const zones = Object.fromEntries(ZONES.map((z) => [z, surfacesOf(a, base, z)])) as Record<
         Zone,
@@ -750,7 +698,7 @@ describe('B · Depth: styles/look-depth.css', () => {
             `${zone} ${surface}: control edge`,
           ).toBeGreaterThanOrEqual(3);
         if (onOwnGround(a) && a.base === 'light') {
-          // White and its colour combos (alpha.28): one exact ground: a light cream since alpha.28 (12 Dec, the owner: “this is tooo white”; his cream #e8e0cc
+          // White: one exact ground: a light cream since alpha.28 (12 Dec, the owner: “this is tooo white”; his cream #e8e0cc
           // and the rose-ivory #fdf9f9 before it, pure #FFFFFF before them).
           expect(ground).toBe('#f3eee3');
           expect(luminance(ground)).toBe(luminance('#f3eee3'));
@@ -766,6 +714,18 @@ describe('B · Depth: styles/look-depth.css', () => {
             `${zone} stands off its native ground`,
           ).toBeGreaterThan(1.04);
       }
+
+      const right = stateContext(a, 'right');
+      // Measure the actual native LIVE hue composited over this zone's actual Depth panel; no alpha relaxation.
+      const ring = drawn('var(--state-live-ring)', right, zones.right.panel);
+      expect(contrastRatio(ring, zones.right.panel), 'LIVE’s ring by itself').toBeGreaterThanOrEqual(1.5);
+      expect(
+        contrastRatio(a.colours['live-edge'], zones.right.panel),
+        'LIVE’s actual frame',
+      ).toBeGreaterThanOrEqual(3);
+      // The look's own state paints lie on these surfaces in Black and White alone: a colour of one's own is drawn with
+      // the Console's (own-paints31.ts), measured as drawn in the next case and in own-paints31.test.ts.
+      if (!onOwnGround(a)) return;
 
       const low: string[] = [];
       for (const scope of [undefined, 'bar'] as const) {
@@ -843,7 +803,6 @@ describe('B · Depth: styles/look-depth.css', () => {
       // The sections under LIVE (the alpha.25 list's item 10, uilook's hands-on row 7): a pill on a section's row stands
       // off the row, not only off its column, at rest and pressed (dark was 1.06:1 and 1.00:1), its three states apart,
       // and every word at 4.5:1 on each.
-      const right = stateContext(a, 'right');
       const row = drawn('var(--state-row)', right, zones.right.panel);
       // Weighed only if they are there: cascade() leaves out a selector no rule has (N17). Light has no row rule.
       present(`${SCOPE} [data-testid='live-rest'] > div > *`);
@@ -894,15 +853,82 @@ describe('B · Depth: styles/look-depth.css', () => {
       expect(pill['hover'], 'on a row: hover').not.toBe(pill['rest']);
       expect(pill['press'], 'on a row: press').not.toBe(pill['rest']);
       expect(pill['press'], 'on a row: press').not.toBe(pill['hover']);
-      // Measure the actual native LIVE hue composited over this zone's actual Depth panel; no alpha relaxation.
-      const ring = drawn('var(--state-live-ring)', right, zones.right.panel);
-      expect(contrastRatio(ring, zones.right.panel), 'LIVE’s ring by itself').toBeGreaterThanOrEqual(1.5);
-      expect(
-        contrastRatio(a.colours['live-edge'], zones.right.panel),
-        'LIVE’s actual frame',
-      ).toBeGreaterThanOrEqual(3);
       expect(low).toEqual([]);
     });
+
+  /*
+   * As the window draws them (alpha.31), with the paints Main sends (appearance-service.ts now()): outside the columns, in
+   * dialogs and menus, the state paints are this file's own over the Console's surfaces, and the live row is its tint on the
+   * column's own (console-look30.css). Every one of the 55 and every sample of one's own, by the words' same limit.
+   */
+  it('as drawn, words at 4.5:1 on every state outside the columns and on the live row: the 55 and one’s own', () => {
+    const console30 = readFileSync(join(FILE, '..', 'console-look30.css'), 'utf8')
+      .replaceAll(/\/\*[\s\S]*?\*\//gu, '')
+      .replaceAll(/\s+/gu, ' ');
+    expect(console30).toContain(
+      '[data-appearance] body { --color-muted: var(--console-quiet-bg); --color-faint: var(--console-quiet-bg); }',
+    );
+    for (const [step, paint] of [
+      ['ink', 'bg'],
+      ['panel', 's1'],
+      ['panel-2', 's2'],
+      ['panel-3', 's3'],
+    ])
+      expect(console30, `the middle's ${String(step)}`).toContain(
+        `--color-${String(step)}: var(--console-${String(paint)});`,
+      );
+    // Its danger, accent and live words are the full words' colour.
+    expect(console30).toContain(
+      ':is(.text-live, .text-accent, .text-danger, .text-next) { color: var(--color-fg); }',
+    );
+
+    const low: string[] = [];
+    let measured = 0;
+    for (const a of [...APPROVED_APPEARANCES_30, ...OWN_SAMPLES]) {
+      const paints = APPROVED_COLOURS_30.find((entry) => entry.id === a.id)?.t ?? ownPaints31(a);
+      const sent = { ...appearanceVars(a), ...approvedConsoleVars30(paints) } as CssVariables;
+      const quiet = sent['--console-quiet-bg'];
+      const scope = (surfaces: Readonly<Record<string, string | undefined>>) =>
+        computedVariables({
+          ...block(SCOPE),
+          ...block(`${SCOPE}[data-base='${a.base}']`),
+          ...sent,
+          '--color-muted': quiet,
+          '--color-faint': quiet,
+          ...surfaces,
+          ...cascade({
+            [`${SCOPE} :is(body, [data-zone])`]: 3,
+            [`${SCOPE}[data-base='${a.base}'] :is(body, [data-zone])`]: 4,
+          }),
+        });
+      const body = scope({});
+      const panel = body['--color-panel'] ?? '';
+      const middle = scope({
+        '--color-ink': sent['--console-bg'],
+        '--color-panel': sent['--console-s1'],
+        '--color-panel-2': sent['--console-s2'],
+        '--color-panel-3': sent['--console-s3'],
+      });
+      const places = {
+        rest: drawn('var(--state-fill)', body, panel),
+        hover: drawn('var(--state-hover)', body, panel),
+        press: drawn('var(--state-press)', body, panel),
+        row: drawn('var(--state-row)', body, panel),
+        live: drawn('var(--state-live-tint)', middle, drawn('var(--state-live-base)', middle, '')),
+      };
+      for (const [place, ground] of Object.entries(places))
+        for (const word of ['fg', 'muted', 'faint', 'warning-fg', 'success-fg', 'danger-fg'] as const) {
+          measured++;
+          const ratio = contrastRatio(body[`--color-${word}`] ?? '', ground);
+          if (ratio < 4.5) low.push(`${a.name}, ${place} (${ground}): ${word} ${ratio.toFixed(2)}:1`);
+        }
+      expect(places.hover, `${a.name}: hover`).not.toBe(places.rest);
+      expect(places.press, `${a.name}: press`).not.toBe(places.rest);
+      expect(places.press, `${a.name}: press`).not.toBe(places.hover);
+    }
+    expect(measured).toBe((55 + OWN_SAMPLES.length) * 5 * 6);
+    expect(low).toEqual([]);
+  });
 
   /*
    * The two column splitters (the a11y review's A11Y-01, carried into Depth): Depth paints their line itself, over

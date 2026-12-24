@@ -1,11 +1,11 @@
 /** Pure paint functions for rework channels the existing paint core lacks. Value + native geometry in, style/attribute values out. */
 import { ltDashNum29 } from './lt-dash-29';
+import { lerp } from './lerp';
 
 export type Rect29 = readonly [x: number, y: number, width: number, height: number];
 export type Pt29 = readonly [number, number];
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const num = (n: number) => String(Math.round(n * 1e4) / 1e4);
 
 /** unzipProgress: a pathLength=1 open path opens a gap from its middle, leaving both ends. */

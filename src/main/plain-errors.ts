@@ -31,9 +31,9 @@ export const isFull = (error: unknown): boolean =>
 export const driveFull = (then = 'then try again', whose = 'This computer’s drive'): string =>
   `${whose} is full. Free some space on it, ${then}.`;
 
-/** The one sentence for what is not begun, as it would leave less than the space Drashti keeps free. */
+/** The one sentence for what is not begun, as it would leave less than the space Drashti keeps free: 2 GB, never 2.0. */
 export const noRoomTo = (what: string, keptFree: number): string =>
-  `Not enough free disk space to ${what}. Drashti keeps ${formatBytes(keptFree)} free for the show.`;
+  `Not enough free disk space to ${what}. Drashti keeps ${formatBytes(keptFree).replace('.0 ', ' ')} free for the show.`;
 
 /** A file or folder problem, said plainly with what to do, from its Node error code. */
 export function fileProblem(error: unknown, use: FileUse = 'write'): string {

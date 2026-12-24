@@ -3,7 +3,6 @@ import { cx } from '../../ui/cx';
 import { press, tap } from '../taps';
 import type { ClearedLayer } from '../../operator/layer-clears';
 import { type RemoteClear, remoteClears } from './remote-clears';
-import { useMirror } from './mirror-store';
 
 /*
  * The clears (Session 54, D5): the operator window's bottom bar on the phone, in its order with its keys' names
@@ -55,10 +54,9 @@ const TEST_ID: Partial<Record<RemoteClear['action'], string>> = {
  * slide alone, while a PowerPoint or a PDF is live (phone-mode.ts); the rest are no longer offered.
  */
 export function Clears({ state, only }: { state: EngineState | null; only?: readonly ClearedLayer[] }) {
-  const keys = useMirror((s) => s.keys);
   // A phone's Clear slide names no key (a23-review-phoneui's low point: the window's keys are no longer read from a
   // phone, so its own keymap could not be named).
-  const shown = remoteClears(state, keys)
+  const shown = remoteClears(state, null)
     .filter((c) => only === undefined || (c.layer !== undefined && only.includes(c.layer)))
     .map((c) => (only === undefined ? c : { ...c, key: '' }));
   return (

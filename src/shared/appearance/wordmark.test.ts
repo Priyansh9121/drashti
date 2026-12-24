@@ -2,14 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { contrastRatio, deltaE00, VISIONS } from '../contrast';
 import type { Appearance } from './appearances';
 import { BLACK, BUILT_IN, WHITE } from './appearances';
+import { OWN_SAMPLES } from './own-samples.fixture';
 import { appearanceVars } from './vars';
 import { BRAND, GUJARATI_NAME, headerGrounds, wordmarkColours } from './wordmark';
 
 /*
  * The Gujarati name beside "Drashti" (alpha.28, Signature 3; the owner: "Yes, દૃષ્ટિ (Recommended)"): velvet maroon
  * behind a throne-gold rule, measured from his opening photo, wherever they read on an appearance's top bar; brand
- * only, never taken for LIVE. Its words at 4.5:1 and its rule at 3:1 on every point of the top bar and a live look's
- * touch, as the top bar's own words and controls are measured (rules.ts).
+ * only, never taken for LIVE. Its words at 4.5:1 and its rule at 3:1 on every point of the top bar, as the top bar's own
+ * words and controls are measured (rules.ts).
  */
 
 const apart = (x: string, y: string) => Math.min(...VISIONS.map((v) => deltaE00(x, y, v)));
@@ -34,7 +35,7 @@ describe('the Gujarati name in the top bar (alpha.28, Signature 3)', () => {
     });
   });
 
-  it.each(BUILT_IN.map((a) => [a.name, a] as const))(
+  it.each([...BUILT_IN, ...OWN_SAMPLES].map((a) => [a.name, a] as const))(
     '%s: its name reads at 4.5:1 and its rule is seen at 3:1 on every point of the top bar, and neither is taken for LIVE when it is the brand’s',
     (_name, a: Appearance) => {
       const { name, rule } = wordmarkColours(a);

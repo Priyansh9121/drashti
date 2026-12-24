@@ -70,18 +70,8 @@ const TABLE: Record<string, string> = {
   'rail-hover': '2px',
   'dur-thread': '180ms',
   thread: '2px',
-  // Live appearances (Session 60, the owner's Q60-36 (3)): slow loops in the header, on a sine curve.
-  'dur-look-fade': '1200ms',
-  'dur-look-drift': '40000ms',
-  'dur-look-glow': '4800ms',
-  'dur-look-petal': '12000ms',
-  'dur-look-puff': '16000ms',
-  'dur-look-rain': '1600ms',
-  'dur-look-kite': '30000ms',
-  'dur-look-cloud': '72000ms',
-  'stagger-look': '2400ms',
+  // The light over a shiny top bar (Session 60), on a sine curve.
   'ease-look': 'cubic-bezier(0.37, 0, 0.63, 1)',
-  'ease-look-steady': 'linear',
 };
 
 /** The window's own code: every .ts and .tsx under src/renderer/src but the audience screens'. */
@@ -164,8 +154,6 @@ describe('motion in the interface is tokens', () => {
       join('help', 'WhatIsThis.tsx'),
       join('operator', 'StatusBar.tsx'),
       join('operator', 'RecoveryBanner.tsx'),
-      // Kept, unused since alpha.28's Today (P8), until the owner says it may go (his no-deletion rule).
-      join('operator', 'StartHere.tsx'),
       join('setup', 'Welcome.tsx'),
       // alpha.28 pipgaps (beb6f071d), after the owner's "remove picture in picture from right side. only keep on top."
       // (11 Dec 2026 ~18:27): Picture in Picture's window is its panel now, so its ? is in that window's header, and
@@ -173,8 +161,8 @@ describe('motion in the interface is tokens', () => {
       // preload's own windows (checked below), so Off and reduced motion stop it there as in the operator window.
       join('pip', 'PipAsk.tsx'),
     ]);
-    // alpha.28 UI pass, P8: Start here is kept, unused; Today is simply there.
-    const ONE_AFTER_ANOTHER = new Set([join('operator', 'StartHere.tsx'), join('setup', 'Welcome.tsx')]);
+    // Start here, unused since Today (alpha.28, P8), is gone since alpha.31.
+    const ONE_AFTER_ANOTHER = new Set([join('setup', 'Welcome.tsx')]);
     // Lively (Session 40), the owner's choice beside Calm: a playlist's cards just opened arrive one after another,
     // and a folded panel's insides as it opens; never a show control, never while the show changes (ui/motion.ts).
     // alpha.24 (uimotion): a tab's panel arrives as another tab is chosen (Lively), in ui/Tabs.tsx.

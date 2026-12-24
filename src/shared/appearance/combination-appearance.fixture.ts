@@ -76,7 +76,6 @@ export function combinationAppearance(entry: DraftCombination): Appearance {
     'strip-2': zone('left', 'band'),
     layer: zone('bar', 'surface'),
     'layer-edge': zone('bar', 'edge'),
-    band: Object.freeze([]),
   });
   const appearance: Appearance = Object.freeze({
     id: entry.id,

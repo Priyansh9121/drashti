@@ -63,7 +63,6 @@ const CALM_OUT: readonly LtKey29[] = [
 ];
 
 export const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
-export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const pct = (n: number) => `${(100 * n).toFixed(3)}%`;
 
 /** A band-pixel offset from this band's own place. */

@@ -460,9 +460,18 @@ export function capitalize(line: string): string {
 /** Whether the text has Gujarati or Devanagari letters to transliterate. */
 export const hasIndic = (text: string): boolean => /[ऀ-ॿ઀-૿]/u.test(text);
 
-/** A spelling's letters only, without accent marks or the usual variations ("w" and "v", "sh" and "s"...). */
-function skeleton(text: string): string {
-  return text
+/** A line as its spelling is compared: its letters only, and how many of each. */
+export interface Spelling {
+  letters: string;
+  each: Uint8Array;
+}
+
+/** Letters enough to tell by: a paragraph on one line goes by its beginning. */
+const TOLD_BY = 100;
+
+/** Words in Latin letters, without accent marks or the usual variations ("w" and "v", "sh" and "s"...). */
+export function spellingOf(latin: string): Spelling {
+  const letters = latin
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
     .toLowerCase()
@@ -474,33 +483,55 @@ function skeleton(text: string): string {
     .replace(/([ckstdpgjb])h/gu, '$1')
     .replace(/z/gu, 'j')
     .replace(/q/gu, 'k')
-    .replace(/f/gu, 'p');
+    .replace(/f/gu, 'p')
+    .slice(0, TOLD_BY);
+  const each = new Uint8Array(26);
+  for (let i = 0; i < letters.length; i++) {
+    const at = letters.charCodeAt(i) - 97;
+    each[at] = (each[at] ?? 0) + 1;
+  }
+  return { letters, each };
 }
 
-/** How many single-letter changes turn one into the other. */
-function distance(a: string, b: string): number {
-  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+/** Whether one is turned into the other by at most so many changes of a single letter. */
+function within(most: number, a: string, b: string): boolean {
+  const row = Uint16Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {
-    const next = [i];
-    for (let j = 1; j <= b.length; j++)
-      next[j] = Math.min(
-        (row[j] ?? 0) + 1,
-        (next[j - 1] ?? 0) + 1,
-        (row[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1),
+    let slant = i - 1;
+    let least = i;
+    row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const up = row[j] ?? 0;
+      const here = Math.min(
+        up + 1,
+        (row[j - 1] ?? 0) + 1,
+        slant + (a.charCodeAt(i - 1) === b.charCodeAt(j - 1) ? 0 : 1),
       );
-    row = next;
+      least = Math.min(least, here);
+      slant = up;
+      row[j] = here;
+    }
+    // It only grows from here.
+    if (least > most) return false;
   }
-  return row[b.length] ?? 0;
+  return (row[b.length] ?? 0) <= most;
 }
 
 /**
- * Whether a line in Latin letters reads like a Gujarati or Hindi line (its
- * transliteration, however it is spelt), rather than other words such as
- * its meaning: plain transliteration has no accent marks to tell it by.
+ * Whether a line in Latin letters reads like a Gujarati or Hindi line in its plain transliteration (however it is
+ * spelt), rather than other words such as its meaning: plain transliteration has no accent marks to tell it by.
  */
-export function readsLike(latin: string, indic: string): boolean {
-  const a = skeleton(latin);
-  const b = skeleton(transliterate(indic, 'plain'));
-  if (a.length < 2 || b.length < 2) return false;
-  return 1 - distance(a, b) / Math.max(a.length, b.length) >= 0.6;
+export function readsLike(latin: Spelling, indic: Spelling): boolean {
+  const lengths = [latin.letters.length, indic.letters.length];
+  if (Math.min(...lengths) < 2) return false;
+  const most = Math.floor(Math.max(...lengths) * 0.4 + 1e-9);
+  // Letters one has more of than the other must all change: enough to tell most lines of another language.
+  let more = 0;
+  let fewer = 0;
+  latin.each.forEach((n, i) => {
+    const by = n - (indic.each[i] ?? 0);
+    if (by > 0) more += by;
+    else fewer -= by;
+  });
+  return more <= most && fewer <= most && within(most, latin.letters, indic.letters);
 }

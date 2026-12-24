@@ -34,7 +34,7 @@ import { choiceCard, ChosenMark } from '../ui/choice';
 import { cx } from '../ui/cx';
 import { Dialog } from '../ui/Dialog';
 import { Sparkles } from '../ui/icons';
-import { inSight31 } from '../ui/in-sight31';
+import { watching31, type Watching31 } from '../ui/in-sight31';
 import { motionOff } from '../ui/motion';
 import { whenFree } from '../ui/when-free';
 import { transitionNote31 } from '../ui/TransitionOptions30';
@@ -661,7 +661,15 @@ const STILL: Partial<Record<TransitionKind, number>> = {
 };
 
 /** The picture of one change: still, or playing it again and again (once while anything is live). */
-const Sample = memo(function Sample({ kind, playing }: { kind: TransitionKind; playing: boolean }) {
+const Sample = memo(function Sample({
+  kind,
+  playing,
+  watching,
+}: {
+  kind: TransitionKind;
+  playing: boolean;
+  watching: Watching31;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const draw = useRef<Draw | null>(null);
   // Only what is in sight is drawn at all: seventy pictures would hold up a slow computer as the gallery opens.
@@ -670,20 +678,15 @@ const Sample = memo(function Sample({ kind, playing }: { kind: TransitionKind; p
     const node = box.current;
     if (!node || seen) return;
     let cancel: (() => void) | undefined;
-    const watching = new IntersectionObserver(
-      (said) => {
-        cancel?.();
-        cancel = inSight31(said) ? whenFree(() => flushSync(() => setSeen(true))) : undefined;
-      },
-      // A row ahead of the scrolling, so it comes into sight drawn.
-      { root: node.closest('.tg31-scroll'), rootMargin: '160px' },
-    );
-    watching.observe(node);
+    const leave = watching(node, (inSight) => {
+      cancel?.();
+      cancel = inSight ? whenFree(() => flushSync(() => setSeen(true))) : undefined;
+    });
     return () => {
       cancel?.();
-      watching.disconnect();
+      leave();
     };
-  }, [seen]);
+  }, [seen, watching]);
   useEffect(() => {
     const node = box.current;
     if (!node || !seen) return;
@@ -813,6 +816,8 @@ export function TransitionGallery31({
   const mouse = useRef('');
   /** The one that moves, and the one the words under the gallery are about: that stays between two tiles. */
   const [pointed, setPointed] = useState<string | null>(null);
+  // A row ahead of the scrolling, so a sample comes into sight drawn.
+  const [watching] = useState(() => watching31('.tg31-scroll', 160));
   const [told, setTold] = useState(value);
   const [stop, setStop] = useState(value);
   const still = motionOff();
@@ -926,7 +931,7 @@ export function TransitionGallery31({
               <div className="tg31-tiles">
                 {group.kinds.map((kind) => (
                   <button key={kind} {...tile(kind)} {...choiceCard(kind === value, 'tg31-tile')}>
-                    <Sample kind={kind} playing={kind === pointed && !still} />
+                    <Sample kind={kind} playing={kind === pointed && !still} watching={watching} />
                     <span className="tg31-name">
                       <span>{names.get(kind)}</span>
                       <ChosenMark chosen={kind === value} />
