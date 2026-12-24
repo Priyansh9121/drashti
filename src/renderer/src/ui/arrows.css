@@ -161,7 +161,7 @@ svg.lucide-arrow-up-right {
     translate: calc(var(--arrow-turn) * -0.6px) calc(var(--arrow-turn) * 1.4px);
   }
   & > .arrow-light {
-    stroke: var(--console-set-ring, currentColor);
+    color: var(--console-set-ring, currentColor);
     stroke-width: 1.75;
     stroke-dasharray: 9px 40px;
     stroke-dashoffset: calc(9px - var(--arrow-run) * 16px);
