@@ -59,7 +59,7 @@ function start(db: Db) {
     fromOperator: () => true,
     operatorWindow: () => null,
     pictureExtensions: () => ['png'],
-    importPicture: () => Promise.resolve(null),
+    keepPicture: () => Promise.resolve(null),
     changed: () => undefined,
     idleRotationWas: () => was,
     log: (line) => {

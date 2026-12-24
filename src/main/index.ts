@@ -544,6 +544,7 @@ import {
   quickPinsSchema,
   readQuickBar,
 } from '../shared/quick-bar';
+import { registerMadeBackgrounds } from './library/made-backgrounds';
 import { QR_TEXT_MAX, qrSlideName, qrSlidePresentation, qrWords } from './library/qr-slide';
 import { pageSlidePresentation } from './library/page-slide';
 import type { MadeSlidePlace, MakeSlideResult, SlidePlace } from '../shared/page-part';
@@ -6008,6 +6009,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     edits.delete(c);
   // The slide editor's picture import joins the same queue, as does a lower third's logo (alpha.28).
   edits.delete(IPC.slideEditor.addPicture);
+  edits.delete(IPC.library.keepBackground);
   edits.delete(IPC.lowerThirds.pickLogo);
   // Its file reads and queued import finish before playlistFileWrite takes the library’s write lock.
   edits.delete(IPC.playlists.importM3u);
@@ -7293,18 +7295,18 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     return done;
   });
   /**
-   * A picture Drashti made (a QR code, a PDF page's part) kept in the library through an import as any picture is,
-   * from a temporary file: its media id, or null.
+   * A picture Drashti made (a QR code, a PDF page's part, a painted background, a quote) kept in the library through an
+   * import as any picture is, from a temporary file: its media id, or null.
    */
   const keepMadePicture = async (
-    png: Uint8Array,
+    picture: Uint8Array,
     fileName: string,
     prefix: string,
   ): Promise<string | null> => {
     const dir = await fsPromises.mkdtemp(join(tmpdir(), prefix));
     try {
       const file = join(dir, fileName);
-      await fsPromises.writeFile(file, png);
+      await fsPromises.writeFile(file, picture);
       const done = await importPaths([file], {});
       const made = done.ok
         ? importRepo.report(done.run.id)?.items.find((i) => i.sourcePath === file)?.target
@@ -7315,6 +7317,15 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       await fsPromises.rm(dir, { recursive: true, force: true }).catch(() => undefined);
     }
   };
+  registerMadeBackgrounds({
+    allowed: (e, presentationId) =>
+      presentationId === null
+        ? fromOperator(e)
+        : editorWindow.isPage(e.sender) &&
+          mayEditSlides(presentationId) &&
+          presentations.content(presentationId) !== null,
+    keep: (jpeg, fileName) => keepMadePicture(jpeg, fileName, 'drashti-background-'),
+  });
   // New › QR code… (Session 55, Part 8, G): the code made offline, since alpha.20 in the QR worker and read back first
   // (with the logo in the middle when the window asks, Q60-28), kept as a picture in the library through an import as
   // any picture is, and one slide holding it large, with the words under it unless the window leaves them off.
@@ -7897,12 +7908,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     fromOperator,
     operatorWindow: () => operatorWindow,
     pictureExtensions: () => IMPORTABLE_EXTENSIONS.filter((ext) => mediaKindOf(`x.${ext}`) === 'image'),
-    importPicture: async (file) => {
-      const done = await importPaths([file], {});
-      if (!done.ok) return null;
-      const made = importRepo.report(done.run.id)?.items.find((i) => i.sourcePath === file)?.target;
-      return made?.kind === 'media' ? made.id : null;
-    },
+    keepPicture: (png, name) => keepMadePicture(png, `${name}.png`, 'drashti-quote-'),
     changed: (view) => {
       sendToOperator(IPC.wallpapers.changed, view);
       // The phones list them too (Session 55, Part 9).

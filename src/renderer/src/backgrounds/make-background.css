@@ -1,0 +1,184 @@
+/* Make a background (MakeBackground.tsx): the 22 on the left, the chosen one large beside them. */
+.made-window {
+  width: min(80rem, 100%);
+  height: min(50rem, 100%);
+}
+
+.made-body {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 20px;
+  overflow: hidden;
+  padding-block: 0;
+}
+
+.made-tiles {
+  display: grid;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  align-content: start;
+  gap: 12px;
+  padding: 16px 12px 16px 4px;
+}
+
+.made-tile {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  border-radius: 8px;
+  color: var(--color-fg);
+  text-align: start;
+}
+
+.made-tile-picture {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 8px;
+  outline: 1px solid var(--color-line);
+  outline-offset: -1px;
+}
+
+.made-tile:hover .made-tile-picture {
+  outline-color: var(--color-field);
+}
+
+.made-tile[aria-checked='true'] .made-tile-picture {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.made-tile-name {
+  overflow: hidden;
+  padding-inline: 2px;
+  font-size: 13px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.made-tile[aria-checked='true'] .made-tile-name {
+  font-weight: 700;
+}
+
+.made-side {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  padding-block: 16px;
+}
+
+.made-sample {
+  position: relative;
+  container-type: inline-size;
+  /* The whole picture in its own shape, whatever that is, with the choices under it in sight. */
+  width: min(100%, var(--shape) * 52vh);
+  align-self: center;
+  aspect-ratio: var(--shape);
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  box-shadow: var(--shadow-overlay);
+}
+
+.made-words {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  max-width: none !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2em;
+  font-size: 7.4cqi;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.made-words[data-words='light'] {
+  text-shadow: 0 0.04em 0.12em rgb(0 0 0 / 60%);
+}
+
+.made-words span {
+  font-size: 0.5em;
+  font-weight: 500;
+}
+
+.made-progress {
+  position: absolute;
+  inset: auto 12px 12px;
+}
+
+.made-line {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.made-name {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.made-label {
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+.made-colours {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.made-colour {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 50%;
+}
+
+.made-colour span {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  outline: 1px solid var(--color-line-strong);
+  outline-offset: -1px;
+}
+
+.made-colour[aria-checked='true'] span {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.made-colour:disabled {
+  opacity: 0.5;
+}
+
+/* One picture comes up over the one before it. */
+.made-arrives {
+  animation: made-arrives 200ms ease-out;
+}
+
+@keyframes made-arrives {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .made-tile[aria-checked='true'] .made-tile-picture,
+  .made-colour[aria-checked='true'] span {
+    outline-color: Highlight;
+  }
+}

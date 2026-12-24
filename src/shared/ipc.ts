@@ -28,6 +28,7 @@ import type { ControllerArea, ControllerReply, ControllerRequest, EngineSeen } f
 import type { VideoCaptionChoice, VideoCaptionResult } from './video-captions';
 import type { YouTubeListResult, YouTubeResult, YouTubeScheduleInput, YouTubeStatus } from './youtube';
 import type { KirtanBundleExportRequest, KirtanBundleExportResult } from './kirtan-bundles';
+import type { MadeBackground } from './made-backgrounds';
 import type { SlidePictureResult } from './slide-picture';
 import type { PdfPageSource, InsertPdfPagesResult, LinkPdfPageResult } from './slide-edit';
 import type { PdfJob, PdfPage, PdfPageReceipt, PdfDone } from './editable-source';
@@ -597,6 +598,8 @@ export const IPC = {
     setQrChoices: 'library:qr-set-choices',
     /** Download…: the code as a PNG and an SVG, where the person chooses (operator window only). */
     downloadQr: 'library:qr-download',
+    /** Make a background (alpha.31): a painted picture kept in the library, for a wallpaper or a presentation's slides. */
+    keepBackground: 'library:keep-background',
     restoreRevision: 'library:restore-revision',
     legacyPresentations: 'library:legacy-presentations',
     getPresentation: 'library:get-presentation',
@@ -1776,6 +1779,10 @@ export interface InvokeContract {
   [IPC.library.keepQrLogo]: { args: [name: string, png: Uint8Array]; result: QrChoicesResult };
   [IPC.library.setQrChoices]: { args: [change: QrChoicesChange]; result: QrChoicesResult };
   [IPC.library.downloadQr]: { args: [text: string, options: { logo: boolean }]; result: QrDownloadResult };
+  [IPC.library.keepBackground]: {
+    args: [background: MadeBackground, presentationId: string | null];
+    result: SlidePictureResult;
+  };
   [IPC.library.restoreRevision]: { args: [revisionId: string]; result: RevisionResult };
   [IPC.library.legacyPresentations]: { args: []; result: { id: string; name: string }[] };
   [IPC.playlists.tree]: { args: []; result: PlaylistNode[] };

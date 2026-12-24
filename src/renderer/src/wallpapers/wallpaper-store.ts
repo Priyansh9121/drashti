@@ -133,6 +133,19 @@ export async function chooseWallpaper(id: string | null): Promise<void> {
   settled(await api().choose(id));
 }
 
+/** A picture in the library made the wallpaper in use (Make a background's Use it); one Undo takes both back. */
+export async function putUpAsWallpaper(mediaId: string): Promise<void> {
+  const before = useWallpapers.getState().view?.chosenId ?? null;
+  const added = await api().add([mediaId], null);
+  const [id] = settled(added) ? added.ids : [];
+  if (id === undefined) return;
+  await chooseWallpaper(id);
+  pushRemoval({
+    text: `“${wallpaperOf(id)?.name ?? 'The background'}” is the wallpaper`,
+    restore: inParts([() => api().choose(before), () => api().remove(id)]),
+  });
+}
+
 /** Rename one (asked, with Undo, as a file's: Session 58, X3). */
 export function renameWallpaper(wallpaper: Wallpaper): void {
   askRenameWithUndo('the wallpaper', wallpaper.name, (to) => api().rename(wallpaper.id, to));
