@@ -78,6 +78,7 @@ it('a part begins with its sound: Trim, a sound’s Trim, Export clip (one part,
       },
     },
     input,
+    '/work',
   );
   const clip = { source: film, shape: 'source', info } as const;
   // Each made file, and where in the film what is heard in it at each of these moments must be.

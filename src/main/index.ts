@@ -3,6 +3,7 @@ import './launch-guard';
 import { LiveHealth } from './system/live-health';
 import { parseLiveHealthReport } from '../shared/live-health-report';
 import { pageOf } from '../shared/bridge-page';
+import { keyboardStays } from './windows/keyboard-stays';
 import { OperatorToolWindows } from './windows/operator-tool-windows';
 import { OwnWindowWords } from './windows/own-window-words';
 import { handleToolWindowsClose } from './windows/tool-windows-close';
@@ -42,7 +43,6 @@ import {
   crashReporter,
   dialog,
   globalShortcut,
-  nativeImage,
   nativeTheme,
   powerMonitor,
   powerSaveBlocker,
@@ -101,6 +101,7 @@ import { idSchema } from '../shared/model-schema';
 import { z } from 'zod';
 import type { OutputContext, ScreenRole, ScreensSaid } from '../shared/screens';
 import { missingFontsIn } from '../shared/screens';
+import { saidWith } from '../shared/screens-said';
 import { drawnGeometry } from '../shared/screen-geometry';
 import { NO_STAGE_SCREEN, type ScreenSwitch, stageDevicesPaired, switchFor } from '../shared/screen-switches';
 import type { MessageResult } from '../shared/messages';
@@ -186,7 +187,7 @@ import {
   UPDATE_DEADLINE_MS,
   watchQuit,
 } from './quit-deadline';
-import { UncaughtErrors } from './uncaught';
+import { SHOW_FAULT, UncaughtErrors } from './uncaught';
 import { UpdateService } from './update/update-service';
 import { electronUpdateFetch } from './update/electron-fetch';
 import { defaultInstaller } from './update/installer';
@@ -554,13 +555,8 @@ import { RunningOrderPrinter, runningOrderLines } from './running-order';
 import { printWaits } from '../shared/print-waits';
 import { WordsPrinter } from './words-print';
 import { isReportId, readReportDraft } from '../shared/report';
-import { type HeldPicture, ReportService } from './report/report-service';
-import {
-  blankPrivateParts,
-  blankPrivatePartsInBlocks,
-  PRIVATE_PARTS_SCRIPT,
-  takePrivately,
-} from './report/private-parts';
+import { ReportService } from './report/report-service';
+import { takeWindow } from './report/window-picture';
 import { ErrorReports } from './error-reports/service';
 import { ErrorReportRuntime } from './error-reports/runtime';
 import { automaticIdentity } from './error-reports/identity';
@@ -1441,6 +1437,8 @@ const watchdog = new RendererWatchdog(
   },
   undefined,
   crashFilesKept,
+  undefined,
+  keyboardStays,
 );
 // Screens never sleep or dim while an output is showing, or the stream is on air or recording (Session 31).
 const sleepGuard = new SleepGuard(powerSaveBlocker, (held) => {
@@ -2587,6 +2585,9 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     },
     {
       clockStep: () => clockSteps.take(),
+      onFault: (step, error) => {
+        uncaught(`${SHOW_FAULT} (${step})`, `the show went on past a fault (${step})`).came(error);
+      },
       defaultTransition: () => defaultTransition(settings),
       looks: { start: () => lookService?.start() ?? NO_LOOK },
       // Simple Mode refuses Pro Mode's commands, from the window, a phone or the API alike.
@@ -4261,13 +4262,16 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   // A display plugged in is used at once, asking nothing: the first not the controls' shows the audience picture,
   // the next the stage; what it did is said in one line, with Change… (and once, how to extend when the computer
   // mirrors). Kept for a window that opens after it was said.
-  let lastSaid: ScreensSaid | null = null;
+  let saidNow: readonly ScreensSaid[] = [];
   /** The lines said so far: each its own number, whoever said it (the displays plugged in, Stage: alpha.22). */
   let saidCount = 0;
+  const hearSaid = (next: ScreensSaid | null): void => {
+    saidNow = saidWith(saidNow, next);
+    sendToPage(operatorWindow, IPC.screens.said, next);
+  };
   const sayScreens = (said: Omit<ScreensSaid, 'id'>): void => {
     saidCount += 1;
-    lastSaid = { ...said, id: saidCount };
-    sendToPage(operatorWindow, IPC.screens.said, lastSaid);
+    hearSaid({ ...said, id: saidCount });
   };
   const autoScreens = new AutoScreens({
     on: autoScreensOn,
@@ -4289,9 +4293,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       sayScreens(said);
     },
     mirroringEnded: () => {
-      if (lastSaid?.kind !== 'mirroring') return;
-      lastSaid = null;
-      sendToPage(operatorWindow, IPC.screens.said, null);
+      hearSaid(null);
     },
     mirroredOnto: () => displayIds.mirroredOnto(),
     platform: process.platform,
@@ -7570,7 +7572,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     if (!fromOperator(e) || !operatorWindow) return notBackupsOperator;
     const picked = await dialog.showOpenDialog(operatorWindow, {
       title: 'Back Up Into',
-      message: 'Choose where scheduled backups go: a USB drive or another disk is best.',
+      message: 'Choose where scheduled backups go: a USB stick or another drive is best.',
       buttonLabel: 'Choose',
       properties: ['openDirectory', 'createDirectory', 'promptToCreate'],
     });
@@ -10292,14 +10294,14 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     fromOperator(e) ? screens.setAdjusting(screenId, on) : notAllowed,
   );
   // What the screens did by themselves (Session 55), for a window that opened after it was said, until it is closed.
-  handle(IPC.screens.lastSaid, (e) => (fromOperator(e) ? lastSaid : null));
+  handle(IPC.screens.lastSaid, (e) => (fromOperator(e) ? saidNow : []));
   // The Stage preview (alpha.22): opened, or brought forward, from the Stage screen panel.
   handle(IPC.screens.openStagePreview, (e) => {
     if (fromOperator(e)) openStagePreview();
     return null;
   });
   handle(IPC.screens.saidClosed, (e, id) => {
-    if (fromOperator(e) && lastSaid?.id === id) lastSaid = null;
+    if (fromOperator(e)) saidNow = saidNow.filter((s) => s.id !== id);
     return null;
   });
   handle(IPC.screens.uncoverOperator, (e) => {
@@ -11718,79 +11720,14 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     if (isLetIn() && !reportsLetIn) reports.wake();
     reportsLetIn = isLetIn();
   });
-  /**
-   * The operator window as it is now, before Report a Problem draws: its pixels and a small copy, with what the page
-   * marks private (the chat's words and names, alpha.23) blanked in both; no picture when the page cannot say where.
-   */
-  const captureOperator = async (): Promise<HeldPicture | null> => {
-    const win = operatorWindow;
-    if (!win || win.isDestroyed()) return null;
-    try {
-      const contents = win.webContents;
-      const held = await takePrivately(
-        () => contents.executeJavaScript(PRIVATE_PARTS_SCRIPT, true) as Promise<unknown>,
-        () => contents.capturePage(),
-      );
-      if (!held) return null;
-      const image = held.taken;
-      if (image.isEmpty()) return null;
-      // A Retina window's picture is at twice its size in points: its pixels at the scale they were taken.
-      for (const scaleFactor of [...image.getScaleFactors(), 1]) {
-        const { width, height } = image.getSize(scaleFactor);
-        const pixels = image.toBitmap({ scaleFactor });
-        if (width > 0 && height > 0 && pixels.length === width * height * 4) {
-          const picture = blankPrivateParts(
-            {
-              width,
-              height,
-              pixels: new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.length),
-              order: capturedPixelOrder(),
-            },
-            held.parts,
-          );
-          // The small copy from the blanked pixels, never from the picture as taken.
-          const blanked = nativeImage.createFromBitmap(Buffer.from(picture.pixels), {
-            width,
-            height,
-            scaleFactor,
-          });
-          // Its private boxes blanked again in its own pixels, out to whole JPEG blocks, so each comes back exactly grey
-          // (private-parts.ts JPEG_BLOCK; rc1 run 48043492249, wifi-qr.spec.ts:361). Encoded from those pixels alone.
-          const resized = blanked.resize({ width: 320, quality: 'good' });
-          let small = resized;
-          for (const smallScale of [...resized.getScaleFactors(), 1]) {
-            const size = resized.getSize(smallScale);
-            const bitmap = resized.toBitmap({ scaleFactor: smallScale });
-            if (size.width > 0 && size.height > 0 && bitmap.length === size.width * size.height * 4) {
-              const again = blankPrivatePartsInBlocks(
-                {
-                  width: size.width,
-                  height: size.height,
-                  pixels: new Uint8Array(bitmap.buffer, bitmap.byteOffset, bitmap.length),
-                  order: capturedPixelOrder(),
-                },
-                held.parts,
-              );
-              small = nativeImage.createFromBitmap(Buffer.from(again.pixels), {
-                width: size.width,
-                height: size.height,
-                scaleFactor: smallScale,
-              });
-              break;
-            }
-          }
-          return { picture, thumb: `data:image/jpeg;base64,${small.toJPEG(70).toString('base64')}` };
-        }
-      }
-      return null;
-    } catch {
-      return null;
-    }
-  };
+  /** The operator window as it is now, before Report a Problem draws (report/window-picture.ts). */
+  const captureOperator = async () =>
+    operatorWindow && !operatorWindow.isDestroyed() ? takeWindow(operatorWindow.webContents) : null;
   const notLetIn = { ok: false as const, message: 'Report a Problem works once this computer is let in.' };
   handle(IPC.report.open, async (e) =>
     fromOperator(e) && isLetIn() ? reports.opened(await captureOperator()) : notLetIn,
   );
+  handle(IPC.report.picture, (e) => (fromOperator(e) ? reports.picture() : null));
   handle(IPC.report.close, (e) => {
     if (fromOperator(e)) reports.closed();
     return true;

@@ -19,7 +19,7 @@ export interface TrimCopyInput {
   alpha?: boolean;
   startMs: number;
   endMs: number;
-  progress?: (fraction: number | null) => void;
+  progress?: (fraction: number) => void;
   waiting?: (note: string | null) => void;
 }
 

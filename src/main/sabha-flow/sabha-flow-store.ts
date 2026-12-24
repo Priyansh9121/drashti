@@ -108,7 +108,8 @@ const EDIT_MOVED = 'The Sabha flow’s list has changed since: nothing was chang
 const EDIT_NOT_LIST = 'This Sabha flow has no read list to change: its page is shown instead.';
 const EDIT_BAD = 'That item can’t be kept: give it a number, and keep each part shorter.';
 const EDIT_FULL = `The Sabha flow holds at most ${String(SABHA_FLOW_LIMITS.maxItems)} items.`;
-const EDIT_NOT_KEPT = 'Drashti couldn’t keep that change to the Sabha flow: check there is room on the disk.';
+const EDIT_NOT_KEPT =
+  'Drashti couldn’t keep that change to the Sabha flow: check there is room on the drive.';
 const CANCELLED = 'Cancelled.';
 
 /**
@@ -216,7 +217,7 @@ export class SabhaFlowStore {
       await drop();
       return {
         ok: false,
-        message: 'Drashti could not keep a copy of the PDF: check there is room on the disk.',
+        message: 'Drashti could not keep a copy of the PDF: check there is room on the drive.',
       };
     }
     if (stopped()) {
@@ -273,7 +274,7 @@ export class SabhaFlowStore {
         await drop();
         return {
           ok: false,
-          message: 'Drashti could not keep the Sabha flow: check there is room on the disk.',
+          message: 'Drashti could not keep the Sabha flow: check there is room on the drive.',
         };
       }
       this.current = next;

@@ -313,6 +313,34 @@ describe('a deck’s own soundtrack or a slide’s own sound plays over the musi
     expect(playing(engine)).toBeNull();
   });
 
+  it('Back and Oops take a slide’s own sound off with its slide, the music playing on, as with no music under it', () => {
+    for (const under of [true, false])
+      for (const type of ['back', 'oops'] as const) {
+        const { engine, elapse } = setup();
+        if (under) engine.dispatch({ type: 'playMusic', music, index: 0 });
+        engine.dispatch(goLive('cued', 1, 'i-cued'));
+        const was = playing(engine);
+        elapse(1000);
+        engine.dispatch({ type: 'next' });
+        expect(under ? playing(engine)?.over?.mediaId : playing(engine)?.mediaId).toBe('cue2');
+        engine.dispatch({ type });
+        expect(slideId(engine)).toBe('c2');
+        expect(playing(engine), type).toEqual(was);
+      }
+    // The one before it, on since its own slide, is back over the music; and one that was on all along goes on.
+    const { engine, elapse } = setup();
+    engine.dispatch({ type: 'playMusic', music, index: 0 });
+    engine.dispatch(goLive('cued', 0, 'i-cued'));
+    const first = playing(engine);
+    elapse(1000);
+    engine.dispatch({ type: 'next' });
+    engine.dispatch({ type: 'next' });
+    engine.dispatch({ type: 'back' });
+    expect(playing(engine)).toEqual(first);
+    engine.dispatch({ type: 'back' });
+    expect([slideId(engine), playing(engine)]).toEqual(['c1', first]);
+  });
+
   it('a deck’s own soundtrack plays over the music across its slides, then the music plays alone', () => {
     const { engine, elapse } = setup();
     engine.dispatch({ type: 'playMusic', music, index: 0 });

@@ -294,8 +294,8 @@ export type ReportOpened =
       crash: { count: number; bytes: number } | null;
       /** The days the log keeps, newest first (alpha.21, logs (c)): the periods offered for the diagnostics. */
       logDays: string[];
-      /** The window as it was when Report a Problem opened (a small copy), or null. */
-      picture: { thumb: string; width: number; height: number } | null;
+      /** The size of the picture of the window as it was when Report a Problem opened (its small copy comes after), or null. */
+      picture: { width: number; height: number } | null;
       /** On a node (x49): the Main it is paired with, through which its reports go; null on Main. */
       via: string | null;
       waiting: number;

@@ -73,7 +73,7 @@ describe.each(APPROVED_COLOURS_30.map((c) => [`${c.id} ${c.name}`, c] as const))
   });
 
   it('is never green, aqua, purple or pink, in any value: its lights and its metal too', () => {
-    const seen = Object.entries(c.t).flatMap(([key, value]) =>
+    const seen = Object.entries(c.t as Record<string, string>).flatMap(([key, value]) =>
       inside(value)
         .filter(banned)
         .map((colour) => `${key} ${colour}`),

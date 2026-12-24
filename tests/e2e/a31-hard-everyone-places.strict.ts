@@ -134,7 +134,7 @@ const zoomTo = (page: Page, factor: number) =>
   );
 
 /** The keyboard's ring on each kind of control these eyes have not met yet. */
-let ringsRead: string[] = [];
+const ringsRead: string[] = [];
 async function rings(
   page: Page,
   cdp: CDPSession,
@@ -399,7 +399,7 @@ test('a button pressed, lit and switched off, in every colour', async () => {
     for (const kind of (await kindsOn(page, '#root')).filter((k) => k.button)) {
       const { missed, ...seen } = await statesOf(page, kind);
       if (missed) faults.push(`${id}: ${kind.name} was not pressed: ${missed}`);
-      for (const [state, share] of Object.entries(seen) as [string, number][]) {
+      for (const [state, share] of Object.entries(seen)) {
         read.push(`${id} ${state} ${(share * 100).toFixed(1)}  ${kind.name}`);
         if (share < 0.03)
           faults.push(`${id}: ${kind.name} looks the same ${state} or not (${(share * 100).toFixed(1)} %)`);

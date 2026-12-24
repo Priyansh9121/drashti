@@ -66,6 +66,10 @@ describe('the Stream panel’s pieces, warmed unseen', () => {
     expect(withIcons).toContain('<svg');
     expect(withIcons).toContain('animate-spin');
     expect(plain).not.toContain('<svg');
+    // The new look's own two, drawn plainly as the panel opened (stream-panel-warm.spec.ts :107, 24 Dec): a box's inset
+    // shadow hardly blurred, and the bead of a switch (buttons31.css: the track's mark, the bead straight in it).
+    expect(plain).toContain('box-shadow:inset 0 1px 1px #000');
+    expect(plain).toMatch(/<span data-toggle-track=""[^>]*><span class="[^"]*\brounded-full"/u);
   });
 
   it('can’t be reached or read out, has no button, and its words are none of the panel’s', () => {
