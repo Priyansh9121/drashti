@@ -39,7 +39,7 @@ import {
 import { findSlide, mapElements, setShapeFill } from './ops';
 import { Divider, GROUP_ROW, NamedTool, NumberTool, Tool } from './RibbonParts';
 import { SlideTransition } from './SlideTransition';
-import { useWords } from './use-words';
+import { USUAL_FONT, useWords } from './use-words';
 
 /*
  * The one row of tools always in sight (alpha.31; the owner: "even a laymen should understand"). It follows what is
@@ -249,7 +249,7 @@ function WordTools() {
               apply({ font: e.target.value || null });
             }}
           >
-            <option value="">The language’s own</option>
+            <option value="">{USUAL_FONT}</option>
             {shown.font && !(LOWER_THIRD_FONTS as readonly string[]).includes(shown.font) && (
               <option value={shown.font}>{shown.font}</option>
             )}
