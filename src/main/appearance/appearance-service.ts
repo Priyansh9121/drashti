@@ -23,6 +23,7 @@ import {
   type OwnAppearance,
 } from '../../shared/appearance/derive';
 import { isSlow } from '../../shared/appearance/moving';
+import { AS_THE_COLOUR, isSwitchStyle, switchStyleFor } from '../../shared/appearance/switches';
 import { appearanceVars } from '../../shared/appearance/vars';
 import { IPC } from '../../shared/ipc';
 import { cleanRenameName } from '../../shared/rename-name';
@@ -253,6 +254,7 @@ export class AppearanceService {
       chip: this.deps.chip?.() ?? 'unknown',
       // Every appearance is drawn in the Depth look (styles/look-depth.css).
       depth: true,
+      switches: this.settings.switches ?? switchStyleFor(approved),
     };
   }
 
@@ -266,15 +268,18 @@ export class AppearanceService {
   }
 
   view(): AppearanceView {
+    const shown = this.shown().id;
     return {
       choice: this.settings.choice,
-      shown: this.shown().id,
+      shown,
       list: this.list(),
       own: this.settings.own,
       motion: this.settings.motion,
       layout: this.settings.layout,
       arrangement: this.settings.arrangement,
       moving: this.settings.moving,
+      switches: this.settings.switches,
+      coloursSwitches: switchStyleFor(APPROVED_COLOURS_30.find((entry) => entry.id === shown)?.t),
       // Only the ones there are: one's own deleted, or a built-in one taken out, is simply not starred.
       favourites: this.settings.favourites.filter((id) => this.list().some((a) => a.id === id)),
     };
@@ -289,6 +294,19 @@ export class AppearanceService {
     this.keep();
     this.tell();
     this.deps.say(`Appearance: moving ${on ? 'on' : 'off'}`);
+    return true;
+  }
+
+  /** Choose how the on/off switches are drawn (alpha.31), or as the colour has them, in every window at once. */
+  setSwitches(choice: string): boolean {
+    if (choice !== AS_THE_COLOUR && !isSwitchStyle(choice)) return false;
+    const switches = choice === AS_THE_COLOUR ? undefined : choice;
+    // As it is already: no file is written, and no window told.
+    if (switches === this.settings.switches) return true;
+    this.settings = { ...this.settings, switches };
+    this.keep();
+    this.tell();
+    this.deps.say(`Appearance: switches ${switches ?? 'as the colour'}`);
     return true;
   }
 

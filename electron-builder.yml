@@ -55,6 +55,7 @@ extraResources:
       - screenshots/access-stopped.png
       - screenshots/add-video-dialog.png
       - screenshots/appearance-motion.png
+      - screenshots/appearance-switches.png
       - screenshots/appearance-window.png
       - screenshots/audio-save-m4a.png
       - screenshots/audio-trim-dialog.png
