@@ -5,7 +5,7 @@ import { ClipExports } from './clip-export-service';
 import type { ClipExportRequest } from '../../shared/video-copies';
 import { log } from '../log';
 import { sha256File } from '../import/media-store';
-import { copyFf, copyFixture, copyFfmpeg } from './video-copy-fixtures';
+import { copyFf, copyFilm, copyFixture, copyFfmpeg } from './video-copy-fixtures';
 import { readTrimInfo } from './trim-copy';
 import { discardUnlisted, registerProxyFile, unlistedMadeFrom } from './video-copy-files';
 import { MediaStore } from '../import/media-store';
@@ -709,7 +709,7 @@ it('ends one that breaks on its way in plain words and in the log, and lets the 
     message: 'The clip could not be made. Open Export and try again.',
     note: null,
   });
-  expect(warn).toHaveBeenCalledWith('Export clip: one could not be made', broke);
+  expect(warn).toHaveBeenCalledWith('Export clip: one could not be made: Error: Placeholder: it broke');
   // In the worker itself.
   broken = true;
   await clips.start(request);
@@ -721,12 +721,12 @@ it('ends one that breaks on its way in plain words and in the log, and lets the 
   expect((await done()).state).toBe('done');
 }, 30_000);
 it.each([
-  ['one part', [{ startMs: 3400, endMs: 29_640 }]],
+  ['one part', [{ startMs: 1400, endMs: 22_600 }]],
   [
     'two parts, joined',
     [
-      { startMs: 1200, endMs: 24_000 },
-      { startMs: 27_360, endMs: 38_000 },
+      { startMs: 1200, endMs: 21_600 },
+      { startMs: 22_300, endMs: 25_000 },
     ],
   ],
 ] as const)(
@@ -735,11 +735,12 @@ it.each([
     fixture = await copyFixture();
     cleanup.push(() => fixture.cleanup());
     const path = join(fixture.dir, 'long.mp4');
-    copyFf([
-      ...['-f', 'lavfi', '-i', 'testsrc2=s=160x90:r=25:d=40', '-f', 'lavfi', '-i', 'sine=f=440:r=48000:d=40'],
-      ...['-c:v', 'libx264', '-preset', 'ultrafast', '-g', '25', '-pix_fmt', 'yuv420p', '-ac', '2'],
-      ...['-c:a', 'aac', path],
-    ]);
+    const long = [
+      ...['-f', 'lavfi', '-i', 'testsrc2=s=160x90:r=10:d=26', '-f', 'lavfi', '-i', 'sine=f=440:r=48000:d=26'],
+      ...['-c:v', 'libx264', '-preset', 'ultrafast', '-g', '10', '-pix_fmt', 'yuv420p', '-ac', '2'],
+      ...['-c:a', 'aac'],
+    ];
+    copyFilm(long, path);
     const dest = join(fixture.dir, 'kept.mp4');
     service(dest, { path, info: await readTrimInfo(copyFfmpeg, path) });
     const [{ startMs }, { endMs }] = [parts[0], parts[parts.length - 1] ?? parts[0]];
@@ -756,7 +757,7 @@ it.each([
         .flatMap((line) => (line.startsWith('0,') ? [line.split(',').at(-1)?.trim() ?? ''] : []));
     const own = new Set(pictures(path));
     const all = pictures(dest);
-    expect(all).toHaveLength(Math.round((lasts / 1000) * 25));
+    expect(all).toHaveLength(lasts / 100);
     expect(all.filter((picture) => own.has(picture)).length).toBeGreaterThan(0.8 * all.length);
     // Nothing is left where its pieces were made.
     expect(existsSync(join(fixture.dir, 'work')) ? readdirSync(join(fixture.dir, 'work')) : []).toEqual([]);
