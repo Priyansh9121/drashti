@@ -67,8 +67,9 @@ void main() {
   // A thin sheet runs before it over the old slide, with a fine bright lip of its own.
   float ran = smoothstep(-.17, .25, uMove.x);
   float f = d + ran * (.150 + .034 * sin(vAt.x * 3.1 - uMove.y * 4. + 2.) + .014 * sin(vAt.x * 7.3 + uMove.y * 5.));
-  float film = smoothstep(-px, px, f) * uMove.z, brim = 1. - clamp(f / .055, 0., 1.);
-  vec4 a = old(vAt - into * film * (brim * brim * .032 + .0035 * sin(f * 70. - uMove.y * 9.)), film * brim);
+  float over = smoothstep(-px, px, f), film = over * uMove.z, brim = 1. - clamp(f / .055, 0., 1.);
+  vec4 bent = old(vAt - into * uMove.z * (brim * brim * .032 + .0035 * sin(f * 70. - uMove.y * 9.)), uMove.z * brim);
+  vec4 a = mix(old(vAt, 0.), bent, over);
   a = lit(a, film * (.62 * lamp * lamp * exp(-pow((f - .009) / .0055, 2.)) + .10 * brim + .05));
   a = lit(a, -(.34 * exp(min(d, 0.) * 24.) + .22 * (1. - film) * exp(min(f, 0.) * 40.)) * uMove.z);
   color = mix(a, b, smoothstep(-px, px, d));
