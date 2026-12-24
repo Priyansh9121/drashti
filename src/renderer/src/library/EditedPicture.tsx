@@ -18,6 +18,36 @@ type Picture = VideoEditRecipe['picture'];
 /** The blurred fill's own small picture, across: it is blurred, so no more of it is seen. */
 const BEHIND_WIDTH = 320;
 
+/**
+ * What the display is given for a video's value, 0 to 1. macOS shows a BT.709 video by a curve of 1.961, so the values a
+ * filter meets here are not the file's, which FFmpeg reckons with: 40 % more contrast was 6 in 255 off on average.
+ */
+const MAC_CURVE = 1.961;
+const mac = typeof navigator !== 'undefined' && /\bMac/u.test(navigator.userAgent);
+const shown = (v: number) => {
+  if (!mac) return v;
+  const light = v ** MAC_CURVE;
+  return light <= 0.0031308 ? 12.92 * light : 1.055 * light ** (1 / 2.4) - 0.055;
+};
+/** And back: the file's value for what the display is given. */
+const filed = (v: number) => {
+  if (!mac) return v;
+  return (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4) ** (1 / MAC_CURVE);
+};
+const table = (of: (v: number) => number) =>
+  Array.from({ length: 33 }, (_, at) => of(at / 32).toFixed(4)).join(' ');
+const [TO_FILE, TO_DISPLAY] = [table(filed), table(shown)];
+
+function Curve({ values }: { values: string }) {
+  return (
+    <feComponentTransfer>
+      <feFuncR type="table" tableValues={values} />
+      <feFuncG type="table" tableValues={values} />
+      <feFuncB type="table" tableValues={values} />
+    </feComponentTransfer>
+  );
+}
+
 /** The changes to its colours, as one matrix each: the tone, then the colour (none that changes nothing). */
 function colourSteps(picture: Picture): string[] {
   const steps: string[] = [];
@@ -81,9 +111,11 @@ export function EditedPicture({
       {steps.length > 0 && (
         <svg aria-hidden="true" className="absolute h-0 w-0">
           <filter id={id} x="0" y="0" width="1" height="1" colorInterpolationFilters="sRGB">
+            <Curve values={TO_FILE} />
             {steps.map((values, at) => (
               <feColorMatrix key={at} type="matrix" values={values} />
             ))}
+            <Curve values={TO_DISPLAY} />
           </filter>
         </svg>
       )}
@@ -137,7 +169,7 @@ function Behind({ video, blur }: { video: RefObject<HTMLVideoElement | null>; bl
       const height = Math.round((width * from.videoHeight) / from.videoWidth);
       if (to.height !== height) to.height = height;
       const soft = (blur * width) / from.videoWidth;
-      ctx.filter = `blur(${String(soft)}px) brightness(${String(VIDEO_FILL.light)})`;
+      ctx.filter = `blur(${String(soft)}px) brightness(${String(shown(VIDEO_FILL.light))})`;
       // A little larger first: its edges go on under the blurred edges of the second.
       const over = Math.ceil(soft * 3);
       ctx.drawImage(from, -over, -over, width + 2 * over, height + 2 * over);

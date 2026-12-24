@@ -86,8 +86,10 @@ const CONTROLS: [string, (dialog: Locator) => Promise<unknown>][] = [
   ['flip across', (d) => press(d, 'Flip across')],
   ['flip up and down', (d) => press(d, 'Flip up and down')],
   ['zoom', (d) => type(d, { [level('Zoom')]: 150 })],
-  ['move', (d) => type(d, { [level('Move left or right')]: 20, [level('Move up or down')]: -15 })],
+  ['zoom and move', (d) => type(d, { [level('Zoom')]: 150, [level('Move left or right')]: 20 })],
+  ['move', (d) => type(d, { [level('Move up or down')]: -15 })],
   ['brighter', (d) => type(d, { [level('Brightness')]: 30 })],
+  ['darker', (d) => type(d, { [level('Brightness')]: -30 })],
   ['more contrast', (d) => type(d, { [level('Contrast')]: 40 })],
   ['less contrast', (d) => type(d, { [level('Contrast')]: -40 })],
   ['brighter with less contrast', (d) => type(d, { [level('Brightness')]: 40, [level('Contrast')]: -40 })],
@@ -135,19 +137,22 @@ test('Edit Video…: the picture beside the controls is the hall’s, for each o
     await ready(preview);
     const box = dialog.locator('.aspect-video').first();
     await press(dialog, 'Picture');
-    const report: string[] = [];
-    for (const [name, move] of CONTROLS) {
+    // The Mac may change its display's colours in the middle (it did, on a low battery): a control that met that is
+    // measured again. With no such change the original has to stay as it was at first.
+    await app.evaluate(({ screen }) => {
+      const seen = globalThis as { displayChanges?: number };
+      seen.displayChanges = 0;
+      screen.on('display-metrics-changed', () => (seen.displayChanges = (seen.displayChanges ?? 0) + 1));
+    });
+    const changes = () => app.evaluate(() => (globalThis as { displayChanges?: number }).displayChanges ?? 0);
+    const back = dialog.getByRole('group', { name: 'Private preview file' }).getByRole('button').first();
+    const measure = async (move: (dialog: Locator) => Promise<unknown>) => {
       await press(dialog, 'Reset edits');
-      // Taken anew each time: a window that goes to another display has that one's colours from then on.
-      const plain = await colours(win, box);
       await move(dialog);
       const here = await colours(win, box);
-      expect.soft(apart(here, plain).mean, `${name}: it shows at once`).toBeGreaterThan(2);
       const held = dialog.getByRole('button', { name: 'Hold to see the original' });
       await held.dispatchEvent('pointerdown');
-      expect
-        .soft(apart(await colours(win, box), plain).mean, `${name}: the original, held`)
-        .toBeLessThan(0.5);
+      const original = await colours(win, box);
       await held.dispatchEvent('pointerup');
       await press(dialog, 'Save');
       await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
@@ -159,15 +164,28 @@ test('Edit Video…: the picture beside the controls is the hall’s, for each o
       await made.evaluate((v: HTMLVideoElement) => (v.controls = false));
       await ready(made);
       const hall = await colours(win, box);
-      const { mean, most } = apart(here, hall);
-      report.push(`${name}: ${mean.toFixed(1)} on average, ${String(most)} at most (of 255)`);
-      // The file's colours are changed before the display makes its own of them, the window's after: at most 2 or 3 in
-      // 100 apart, on strong colours, which no eye tells in two pictures. Where only the shape changes, the same.
-      const coloured = /bright|contrast|colour|everything/u.test(name);
-      expect.soft(mean, `${name}: as the hall’s, on average`).toBeLessThan(coloured ? 7 : 2);
-      expect.soft(most, `${name}: as the hall’s, all but 1 in 50`).toBeLessThan(coloured ? 15 : 13);
-      await dialog.getByRole('group', { name: 'Private preview file' }).getByRole('button').first().click();
+      await back.click();
       await ready(preview);
+      return { here, original, hall };
+    };
+    const report: string[] = [];
+    let plain = await colours(win, box);
+    let met = await changes();
+    for (const [name, move] of CONTROLS) {
+      let seen = await measure(move);
+      for (let again = 0; again < 3 && (await changes()) !== met; again++) {
+        met = await changes();
+        report.push(`${name}: the display changed meanwhile, measured again`);
+        await press(dialog, 'Reset edits');
+        plain = await colours(win, box);
+        seen = await measure(move);
+      }
+      const { mean, most } = apart(seen.here, seen.hall);
+      report.push(`${name}: ${mean.toFixed(1)} on average, ${String(most)} at most (of 255)`);
+      expect.soft(apart(seen.here, plain).mean, `${name}: it shows at once`).toBeGreaterThan(2);
+      expect.soft(apart(seen.original, plain).mean, `${name}: the original, held`).toBeLessThan(0.5);
+      expect.soft(mean, `${name}: as the hall’s, on average`).toBeLessThan(3);
+      expect.soft(most, `${name}: as the hall’s, all but 1 in 50`).toBeLessThan(10);
     }
     console.log(report.join('\n'));
   } finally {
