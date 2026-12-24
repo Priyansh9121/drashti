@@ -80,7 +80,7 @@ If the colour you had is no longer in the list, Drashti has opened in the new on
 
 **What it is.** How the on and off switches in Drashti's own windows are drawn. There are 13: **Plain**, **Glass**, **Ink**, **Snow globe**, **Mercury**, **Dot lamps**, **Rolling stone**, **Tide**, **Neon**, **Power core** and **Eclipse**, and two for a children's sabha, **Paper crane** and **Sleepy ball**.
 
-In every one, off has the knob at the left, in the shade, and on has it at the right, lit. With **Motion** set to **Bold**, one moves once when you press it with the mouse, then stands still. By key, and while anything is live, it changes at once. **Black-out**, **LIVE**, **Pro** and **Simple** and the show's other controls never change with them.
+In every one, off has the knob at the left, in the shade, and on has it at the right, lit. With **Motion** set to **Bold**, a drawn one moves once when you press it with the mouse, then stands still. By key, and while anything is live, it changes at once. **Black-out**, **LIVE**, **Pro** and **Simple** and the show's other controls never change with them.
 
 **When you would use it.** For the pleasure of it. Until you choose, Drashti uses the ones that suit the colour.
 

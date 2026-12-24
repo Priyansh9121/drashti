@@ -73,6 +73,17 @@
       0 2px 4px rgb(0 0 0 / 42%);
   }
   &[data-moves]::before {
-    transition: opacity 200ms linear;
+    transition: opacity var(--a30-move) var(--a30-out);
+  }
+}
+/* Its bead widens under the finger and travels from that width, as a plain switch's knob does (smooth31.css). */
+@container style(--a30-hand: yes) {
+  [data-console-choice-toggle][data-hand31]:is([data-hand31='yes'], [data-hand31='down']):not(
+      :disabled
+    ):active
+    [data-switch-face='glass']
+    > span {
+    scale: var(--a31-knob-pressed) 1;
+    transition: scale var(--a30-press) var(--a30-out);
   }
 }
