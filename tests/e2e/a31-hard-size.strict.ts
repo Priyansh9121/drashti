@@ -204,6 +204,24 @@ const shows = (count: number, whole: boolean, name = '') =>
     { polling: 100, timeout: 120_000 },
   );
 
+/**
+ * A press of a tool's button until the first of its rows is there. By the mouse at the place it has now, and waited for
+ * by the page itself, once a frame: a locator's click and an expect() look through the whole window several times, about
+ * half of what was measured here with a list of 120,000 elements beside it.
+ */
+async function toolPressed(tool: 'timers' | 'messages', row: string): Promise<() => Promise<void>> {
+  const box = await win.getByTestId(`tool-rail-${tool}`).boundingBox();
+  if (!box) throw new Error(`the button of ${tool} is not in sight`);
+  return async () => {
+    await win.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await win.waitForFunction(
+      ({ tool, row }) => document.querySelector(`[data-tool-body="${tool}"] [data-testid="${row}"]`),
+      { tool, row },
+      { polling: 'raf' },
+    );
+  };
+}
+
 const figures = new Map<number, Record<string, Cost>>();
 const held = new Map<number, Record<string, number>>();
 
@@ -361,24 +379,12 @@ for (const share of SHARES)
       took['a playlist put back'] = await cost(3, list('restore', 1), list('remove', 0));
       await list('restore', 1)();
 
-      took['the timers open'] = await cost(
-        3,
-        async () => {
-          await openSection(win, 'timers');
-          await expect(win.getByTestId('timer-row').first()).toBeVisible();
-        },
-        () => openSection(win, 'audio'),
-      );
+      const toAudio = () => openSection(win, 'audio');
+      await toAudio();
+      took['the timers open'] = await cost(3, await toolPressed('timers', 'timer-row'), toAudio);
       await openSection(win, 'timers');
       drawn['the timers'] = await elements();
-      took['the messages open'] = await cost(
-        3,
-        async () => {
-          await openSection(win, 'messages');
-          await expect(win.getByTestId('message-row').first()).toBeVisible();
-        },
-        () => openSection(win, 'audio'),
-      );
+      took['the messages open'] = await cost(3, await toolPressed('messages', 'message-row'), toAudio);
       await openSection(win, 'messages');
       drawn['the messages'] = await elements();
 
