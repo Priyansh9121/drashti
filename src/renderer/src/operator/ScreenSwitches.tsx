@@ -35,7 +35,10 @@ import { GROUP_WORDS } from './top-bar';
  * modes (Simple Mode's only way to change them, and only on). When an output covers these controls, it asks the same, large (Session 51, S2-2).
  */
 
-const KEY: Record<ScreenSwitch, OperatorAction> = { audience: 'toggleAudience', stage: 'toggleStage' };
+export const SWITCH_KEY: Record<ScreenSwitch, OperatorAction> = {
+  audience: 'toggleAudience',
+  stage: 'toggleStage',
+};
 
 /** The screens each covers, as the tooltips say them. */
 const WHOSE: Record<ScreenSwitch, string> = {
@@ -129,7 +132,12 @@ function SwitchButton({
     </>
   );
   return (
-    <Tooltip content={switchTip(which, on)} kbd={shortcutText(KEY[which], platform)} side="bottom">
+    <Tooltip
+      content={switchTip(which, on)}
+      kbd={shortcutText(SWITCH_KEY[which], platform)}
+      side="bottom"
+      pointer={!iconWords}
+    >
       {/* Its name is read out with its state (a switch, on or off); On and Off are there for the eye, in words.
           Not a show control (no `instant`): the header is decoration, and no show control sits on it; still all the
           same (SWITCH_STILL). */}
@@ -143,6 +151,9 @@ function SwitchButton({
         disabled={disabled}
         data-testid={`switch-${which}`}
         data-on={on ? 'true' : 'false'}
+        // The light lies on it while it is on; off, it has the warning's own box.
+        data-follow-row31={on ? '' : undefined}
+        data-card={iconWords ? which : undefined}
         className={cx(SWITCH_STILL, SWITCH_SIZE)}
         onClick={() => void toggleSwitch(which).then(say)}
       >
@@ -219,8 +230,8 @@ function Asking({ which, covered, platform }: { which: ScreenSwitch; covered: bo
       <div id={textId} className="space-y-2 text-sm text-muted">
         <p>{SWITCH_OFF_WORDS[which]}</p>
         <p>
-          The show carries on. {name} On ({shortcutText(KEY[which], platform)}) puts them back where they
-          were.
+          The show carries on. {name} On ({shortcutText(SWITCH_KEY[which], platform)}) puts them back where
+          they were.
         </p>
         {covered && (
           <p data-testid="screen-switch-covered">

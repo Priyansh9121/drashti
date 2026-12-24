@@ -9,7 +9,7 @@ import {
   WHITE,
   type Appearance,
 } from '../../../shared/appearance/appearances';
-import { switchStyleOf } from '../../../shared/appearance/switches';
+import { AS_THE_COLOUR, switchStyleOf } from '../../../shared/appearance/switches';
 import { SwitchesChoice } from './SwitchesChoice';
 import { Button } from '../ui/Button';
 import { listCard } from '../ui/cards';
@@ -20,7 +20,7 @@ import { SectionTitle } from '../ui/SectionTitle';
 import { TextInput } from '../ui/Field';
 import { Copy, Search } from '../ui/icons';
 import { Notice } from '../ui/Notice';
-import { radioKeys, radioTabIndex } from '../ui/radio';
+import { onePress, radioKeys, radioTabIndex } from '../ui/radio';
 import { Toggle } from '../ui/Toggle';
 import { TrashButton } from '../ui/TrashButton';
 import { CardPreview, DepthPreview } from './DepthPreview';
@@ -148,7 +148,7 @@ export function MotionChoice({ motion }: { motion: InterfaceMotion }) {
         role="radiogroup"
         aria-labelledby={titleId}
         className="grid gap-2 sm:grid-cols-3"
-        onKeyDown={radioKeys(ids, motion, choose)}
+        onKeyDown={onePress(radioKeys(ids, motion, choose))}
       >
         {MOTIONS.map((m, i) => {
           const checked = m.id === motion;
@@ -352,7 +352,10 @@ export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
         {/* The short settings first (AP2): they sat under all the cards. */}
         <MotionChoice motion={view?.motion ?? 'calm'} />
         <MovingChoice on={view?.moving ?? true} shown={shown} />
-        <SwitchesChoice chosen={switchStyleOf(view?.switches)} />
+        <SwitchesChoice
+          chosen={view?.switches ?? AS_THE_COLOUR}
+          colours={switchStyleOf(view?.coloursSwitches)}
+        />
         <SectionTitle id="appearance-choose">Colours</SectionTitle>
         {/* The favourite heart beside the search, naming the one shown (AP2): it sat far below the card it stars. */}
         <div className="flex items-center gap-2">
@@ -389,8 +392,10 @@ export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
           role="radiogroup"
           aria-labelledby="appearance-choose"
           className="space-y-4"
-          onKeyDown={radioKeys(ids, chosen, choose, (id, group) =>
-            group.querySelector<HTMLElement>(`[role="radio"][data-choice="${id}"]`),
+          onKeyDown={onePress(
+            radioKeys(ids, chosen, choose, (id, group) =>
+              group.querySelector<HTMLElement>(`[role="radio"][data-choice="${id}"]`),
+            ),
           )}
           data-testid="appearance-choices"
         >

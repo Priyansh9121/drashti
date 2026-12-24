@@ -159,7 +159,12 @@ function PlainPicture({
 }
 
 /** The colour an animation's numbers have of their own, where that is not its gold. */
-const OWN_COLOR: Partial<Record<TimerShow, string>> = { drums: '#fff8e6', neon: '#ff7a12' };
+const OWN_COLOR: Partial<Record<TimerShow, string>> = {
+  drums: '#fff8e6',
+  neon: '#ff7a12',
+  mercury: '#dfe3ea',
+  crystal: '#eaf1fa',
+};
 
 /** An animation as a small picture; until that is drawn, its time in plain numbers, so no choice is ever empty. */
 function ShowPicture({

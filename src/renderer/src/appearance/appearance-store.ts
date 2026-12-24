@@ -11,7 +11,7 @@ import type {
   Layout,
   OwnAppearance,
 } from '../../../shared/appearance/appearances';
-import type { SwitchStyle } from '../../../shared/appearance/switches';
+import type { ChosenSwitches } from '../../../shared/appearance/switches';
 import { revealColours31 } from '../motion/window-change31';
 
 /*
@@ -136,8 +136,8 @@ export async function starAppearance(id: string, on: boolean): Promise<void> {
 }
 
 /** How the on/off switches are drawn (alpha.31), in every one of Drashti's own windows at once. */
-export async function chooseSwitches(style: SwitchStyle): Promise<void> {
-  const result = await window.drashti.appearance.setSwitches(style);
+export async function chooseSwitches(choice: ChosenSwitches): Promise<void> {
+  const result = await window.drashti.appearance.setSwitches(choice);
   useAppearance.setState({ problem: result.ok ? null : result.message });
   await refresh();
 }

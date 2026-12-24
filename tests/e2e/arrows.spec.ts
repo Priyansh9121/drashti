@@ -1,0 +1,164 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { settled } from './a11y';
+import { chooseMenuItem, importAndGetIds, openSection, type PageGlobals } from './helpers';
+import { makeTestTone } from './test-media';
+import { launchMotionApp } from './ui29-operator-motion-native';
+import { sizeOperatorWindow } from './window-size';
+
+/*
+ * How arrows move (src/renderer/src/ui/arrows.css, motion/arrows.ts): paint in their own place, for the mouse alone, and
+ * nothing of it left. Their shapes are ui/arrows.test.ts's.
+ */
+
+type Watched = typeof globalThis & { arrowsGone?: string[] };
+/** The arrows that go from now on, by their icons' names, and the rows that glide. */
+async function watch(win: Page): Promise<void> {
+  await win.evaluate(() => {
+    const w = globalThis as Watched;
+    if (w.arrowsGone) {
+      w.arrowsGone = [];
+      return;
+    }
+    w.arrowsGone = [];
+    const own = Object.getOwnPropertyDescriptor(Element.prototype, 'animate')?.value as Element['animate'];
+    Element.prototype.animate = function (this: Element, frames, options) {
+      if (Array.isArray(frames) && frames[0] && '--arrow-run' in frames[0])
+        w.arrowsGone?.push([...this.classList].filter((name) => name.startsWith('lucide-')).join(' '));
+      else if (this.hasAttribute('data-track-id')) w.arrowsGone?.push('a row');
+      return own.call(this, frames, options);
+    };
+  });
+}
+const gone = (win: Page) => win.evaluate(() => (globalThis as Watched).arrowsGone);
+/** No second arrow, no mark and nothing running: the window at rest. */
+const atRest = (win: Page) =>
+  expect
+    .poll(() =>
+      win.evaluate(() => [
+        document.querySelectorAll('[data-arrow], [data-next]').length,
+        [...document.querySelectorAll('svg')].flatMap((svg) => svg.getAnimations({ subtree: true })).length,
+      ]),
+    )
+    .toEqual([0, 0]);
+const boxOf = async (part: Locator) => {
+  const box = await part.boundingBox();
+  if (!box) throw new Error('It is not on screen');
+  return box;
+};
+
+test('↗ lifts off under the mouse and its button stands; Help’s underline takes 200 ms; keyboard and Reduced are still', async () => {
+  const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
+  try {
+    await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
+    for (const id of ['bar-lower-thirds', 'open-pip']) {
+      const button = win.getByTestId(id),
+        arrow = button.locator('[data-opens-window]');
+      const box = await boxOf(button);
+      await watch(win);
+      await button.hover();
+      await expect(arrow).toHaveCSS('--arrow-turn', '1');
+      expect(await gone(win)).toEqual(['lucide-arrow-up-right']);
+      expect(await boxOf(button)).toEqual(box);
+      await win.mouse.move(5, 5);
+      await expect(arrow).toHaveCSS('--arrow-turn', '0');
+      await atRest(win);
+    }
+    await chooseMenuItem(app, 'manual');
+    const dialog = win.getByRole('dialog', { name: 'Drashti Manual', exact: true });
+    await expect(dialog).toBeVisible();
+    // It grows to its size as it opens, its links with it: their places are read once it is there.
+    await settled(win);
+    const link = dialog.locator('nav button[data-help-text-link30]').first(),
+      words = link.locator('[data-help-link-words30]');
+    const box = await link.boundingBox();
+    await link.hover();
+    await expect
+      .poll(() => words.evaluate((n) => new DOMMatrix(getComputedStyle(n, '::after').transform).a))
+      .toBe(1);
+    expect(await link.boundingBox()).toEqual(box);
+    expect(await words.evaluate((n) => getComputedStyle(n, '::after').transitionDuration)).toBe('0.2s');
+    await win.keyboard.press('Tab');
+    expect(await words.evaluate((n) => new DOMMatrix(getComputedStyle(n, '::after').transform).a)).toBe(0);
+    await win.emulateMedia({ reducedMotion: 'reduce' });
+    await link.hover();
+    expect(await words.evaluate((n) => new DOMMatrix(getComputedStyle(n, '::after').transform).a)).toBe(0);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Up in a list: its arrow goes, for the mouse alone, and the rows stand; live, only what is pressed moves', async () => {
+  const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
+  try {
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-arrows-'));
+    const tones = await importAndGetIds(
+      win,
+      ['one', 'two', 'three', 'four'].map((name) =>
+        makeTestTone(join(dir, `Placeholder tone ${name}.wav`), { seconds: 1 }),
+      ),
+    );
+    await win.evaluate(async (ids) => {
+      const { music } = (globalThis as PageGlobals).drashti;
+      const list = await music.create('Placeholder arrows');
+      if (!list.ok || list.id === undefined) throw new Error(list.ok ? 'no list' : list.message);
+      await music.addTracks(list.id, ids, null);
+    }, tones);
+    await openSection(win, 'audio');
+    await win.getByTestId('music-playlist').filter({ hasText: 'Placeholder arrows' }).click();
+    const list = win.getByTestId('music-tracks');
+    const rows = list.getByTestId('music-track');
+    await expect(rows).toHaveCount(4);
+    const order = () => rows.evaluateAll((all) => all.map((row) => row.getAttribute('data-track-id')));
+    const before = await order();
+    const up = rows.nth(2).getByRole('button', { name: 'Up', exact: true });
+    await up.scrollIntoViewIfNeeded();
+    await settled(win);
+    await watch(win);
+    await up.click();
+    const [first, second, third, ...rest] = before;
+    await expect.poll(order).toEqual([first, third, second, ...rest]);
+    // The rows are at their places at once.
+    expect(await gone(win)).toEqual(['lucide-arrow-up']);
+    await atRest(win);
+
+    // By key the same is done, and nothing moves.
+    await watch(win);
+    await rows.nth(1).getByRole('button', { name: 'Down', exact: true }).focus();
+    await win.keyboard.press('Enter');
+    await expect.poll(order).toEqual(before);
+    expect(await gone(win)).toEqual([]);
+    await atRest(win);
+
+    // Something is live: an arrow pointed at stands still, and one that is pressed still answers.
+    await win.evaluate(() =>
+      (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'setBlackout', on: true }),
+    );
+    await expect(win.getByTestId('blackout-button')).toHaveAttribute('data-lit', 'true');
+    const pip = win.getByTestId('open-pip');
+    await watch(win);
+    await pip.hover();
+    // The button itself is the mouse's (once the show's change is 0.8 s old): the arrow could have gone then.
+    await expect
+      .poll(async () => {
+        await pip.hover({ position: { x: 8, y: 8 } });
+        await pip.hover();
+        return pip.getAttribute('data-hand31');
+      })
+      .toBe('yes');
+    expect(await gone(win)).toEqual([]);
+    await up.click();
+    await expect.poll(order).not.toEqual(before);
+    expect(await gone(win)).toEqual(['lucide-arrow-up']);
+    await atRest(win);
+
+    await win.emulateMedia({ reducedMotion: 'reduce' });
+    await watch(win);
+    await up.click();
+    expect(await gone(win)).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});

@@ -151,7 +151,12 @@
   gap: 2px;
 }
 
+/* The round key stands half past its edge (AllTools.tsx); the tools scroll in a box of their own. */
+.arrangement-slot[data-arrangement-slot='rail'] {
+  overflow: visible;
+}
 [data-arrangement-tools='rail'] {
+  position: relative;
   height: 100%;
   min-height: 0;
 }

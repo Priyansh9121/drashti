@@ -33,7 +33,7 @@
     /* The quiet keys, most of those in the other windows: the same enamel, thinned over the panel. Of the panel's stuff
        alone they were plain grey beside the others. */
     &
-      :where([data-variant='ghost']:not(.placed-tool-trigger, .placed-tool-more), [data-key31='quiet']):where(
+      :where([data-variant='ghost'], [data-key31='quiet']):where(
         :not(:hover, [aria-pressed='true'], [aria-checked='true'])
       ) {
       --k3-face-a: color-mix(in oklab, var(--console-k1) 60%, var(--console-s2));
@@ -53,13 +53,6 @@
     /* 3. What is chosen or open. */
     --console-rail-ring: var(--console-ch);
 
-    /* The ten tools: black glass, or white, so that their metal shows. */
-    & .placed-tools {
-      --k3-face-a: light-dark(#ffffff, color-mix(in oklab, var(--console-s3), #ffffff 12%));
-      --k3-face-b: light-dark(var(--console-s1), var(--console-s2));
-      --k3-foot: light-dark(var(--console-s2), var(--console-s1));
-    }
-
     /* 4. What is pointed at: a row takes a wash of the colour (an empty place's tile wears it too). */
     &,
     & [data-zone] {
@@ -74,8 +67,6 @@
           [data-variant='secondary'],
           [data-variant='strong'],
           [data-variant='ghost'],
-          .placed-tool-trigger[data-variant],
-          .placed-tool-more[data-variant],
           .today-tile,
           [data-key31],
           [data-testid='layer-bar'] [data-console-button30],
@@ -88,7 +79,8 @@
           [data-variant='warning'],
           [data-lit='true'],
           [data-muted='true'],
-          [data-console-choice-group] :not([data-key31])
+          [data-console-choice-group] :not([data-key31]),
+          [data-top-keys] *
         ):hover {
         --k3-face-a: var(--console-h1);
         --k3-face-b: var(--console-h2);
@@ -99,7 +91,11 @@
       }
       &
         [data-header]
-        [data-variant][data-variant='ghost']:not(:disabled, [data-console-choice-group] *):hover {
+        [data-variant][data-variant='ghost']:not(
+          :disabled,
+          [data-console-choice-group] *,
+          [data-top-keys] *
+        ):hover {
         background-image: linear-gradient(
           180deg,
           var(--console-h1) 0%,

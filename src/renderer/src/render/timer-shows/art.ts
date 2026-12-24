@@ -63,6 +63,26 @@ async function decoded(file: string): Promise<ImageBitmap> {
   return createImageBitmap(image);
 }
 
+/** As large as this (pixels), a picture takes the graphics chip some milliseconds to get. */
+const LARGE = 1_000_000;
+const laid = new WeakSet<ImageBitmap>();
+/** Lays on a sheet nobody sees the next large picture of a show that the chip has not had; whether there was one. */
+export function layNext(on: CanvasRenderingContext2D, show: TimerShow): boolean {
+  const next = arts.get(show)?.made?.find((one) => one.width * one.height >= LARGE && !laid.has(one));
+  if (!next) return false;
+  laid.add(next);
+  on.setTransform(1, 0, 0, 1, 0, 0);
+  on.drawImage(next, 0, 0, on.canvas.width, on.canvas.height);
+  // Asked for as a picture, the sheet is drawn now, and not with the next one.
+  void createImageBitmap(on.canvas).then(
+    (made) => {
+      made.close();
+    },
+    () => undefined,
+  );
+  return true;
+}
+
 function close(own: Art): void {
   for (const picture of own.made ?? []) picture.close();
   own.made = own.coming = null;

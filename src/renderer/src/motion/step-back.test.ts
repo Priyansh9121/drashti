@@ -3,7 +3,8 @@ import { noteShowChange } from '../engine/show-changed';
 
 const may = vi.hoisted(() => ({ play: true }));
 vi.mock('./showpiece31', () => ({ showpiece31: () => may.play }));
-import { boxForward, layerOver, originIn, standAllForward, STEP_BACK, stepBack } from './step-back';
+import { boxForward } from './box-forward';
+import { layerOver, originIn, standAllForward, STEP_BACK, stepBack } from './step-back';
 
 /** A part of the window that is drawn at once as large as it was asked to be, and whose movements end when told. */
 class Part {

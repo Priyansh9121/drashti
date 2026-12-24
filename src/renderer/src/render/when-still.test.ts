@@ -73,18 +73,26 @@ describe('what is drawn while the show stands still', () => {
     expect(seen.turns).toBeGreaterThan(before);
   });
 
-  it('has the code of the older lower thirds read in one turn', async () => {
+  it('has the code of the older lower thirds read, and then one drawn outside the page, once', async () => {
     const segmented = vi.spyOn(Intl, 'Segmenter');
+    const drawn: string[] = [];
+    vi.doMock('react-dom/client', () => ({
+      createRoot: (box: unknown) => ({
+        render: ({ props }: { props: { id: string } }) => drawn.push(`${props.id} in ${String(box)}`),
+        unmount: () => drawn.push('gone'),
+      }),
+    }));
+    Object.assign(document, { createElement: () => 'a box of its own' });
     const { authoredAhead30 } = await import('./authored-lower-third-30');
     authoredAhead30();
     await vi.advanceTimersByTimeAsync(2900);
     expect(segmented).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(200);
-    expect(segmented).toHaveBeenCalled();
-    segmented.mockClear();
+    while (segmented.mock.calls.length === 0) await vi.advanceTimersByTimeAsync(1);
+    expect(drawn).toEqual([]);
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(segmented).not.toHaveBeenCalled();
+    expect(drawn).toEqual(['MX-01 in a box of its own', 'gone']);
     segmented.mockRestore();
+    vi.doUnmock('react-dom/client');
   });
 
   it('draws nothing more once it is not wanted', async () => {

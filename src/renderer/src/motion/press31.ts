@@ -1,5 +1,5 @@
 import type { Box31 } from './console-choice-motion30';
-import { boxForward } from './step-back';
+import { boxForward } from './box-forward';
 
 /*
  * The control last pressed by the mouse, with its place and its look as it was pressed: what a dialog grows out of and

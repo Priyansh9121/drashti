@@ -325,6 +325,7 @@ export function WordsGroup({
             size="sm"
             label="Kinds of bullet"
             aria-haspopup="menu"
+            aria-expanded={listMenu?.kind === 'bullets'}
             disabled={none}
             data-testid="words-bullets-menu"
             className="w-6!"
@@ -349,6 +350,7 @@ export function WordsGroup({
             size="sm"
             label="Kinds of numbering"
             aria-haspopup="menu"
+            aria-expanded={listMenu?.kind === 'numbers'}
             disabled={none}
             data-testid="words-numbers-menu"
             className="w-6!"

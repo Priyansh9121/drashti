@@ -1,13 +1,15 @@
 import { Fragment, useEffect, useId, useState } from 'react';
 import {
+  AS_THE_COLOUR,
   CHILDREN_SWITCHES,
   SWITCH_NAMES,
   SWITCH_STYLES,
+  type ChosenSwitches,
   type SwitchStyle,
 } from '../../../shared/appearance/switches';
 import { ChosenMark, choiceCard } from '../ui/choice';
 import { Button } from '../ui/Button';
-import { radioKeys, radioTabIndex } from '../ui/radio';
+import { onePress, radioKeys, radioTabIndex } from '../ui/radio';
 import { SectionTitle } from '../ui/SectionTitle';
 import { Track } from '../ui/Toggle';
 import { GlassTrack } from '../ui/switches/GlassTrack';
@@ -17,14 +19,16 @@ import { chooseSwitches } from './appearance-store';
 /*
  * Switches, in the Appearance window (alpha.31, the owner's film of toggles): every one of them large, and each works. A
  * press turns it on and makes it this computer's; pressed again, it goes off and on, to be tried as often as one likes,
- * and stays the one chosen. A first row of them stands over the colours, and one press shows all.
+ * and stays the one chosen. First of all stands As the colour, chosen until another is: a volunteer who changes the
+ * colour with the time of day keeps the switches made for it. A first row stands over the colours; one press shows all.
  */
 
+const CHOICES: readonly ChosenSwitches[] = [AS_THE_COLOUR, ...SWITCH_STYLES];
 /** How many stand in the first row. */
 const FIRST = 4;
 /** The first row: the first of the list, and the chosen one if it is not among them. */
-export function firstSwitches(chosen: SwitchStyle): readonly SwitchStyle[] {
-  const first = SWITCH_STYLES.slice(0, FIRST);
+export function firstSwitches(chosen: ChosenSwitches): readonly ChosenSwitches[] {
+  const first = CHOICES.slice(0, FIRST);
   return first.includes(chosen) ? first : [...first.slice(0, -1), chosen];
 }
 
@@ -55,21 +59,21 @@ function Picture({ style, on, moves }: { style: SwitchStyle; on: boolean; moves:
   );
 }
 
-export function SwitchesChoice({ chosen }: { chosen: SwitchStyle }) {
+export function SwitchesChoice({ chosen, colours }: { chosen: ChosenSwitches; colours: SwitchStyle }) {
   const titleId = useId();
   /** The one pressed last, and whether it stands on or off now; until one is, the chosen one is on. */
-  const [tried, setTried] = useState<{ style: SwitchStyle; on: boolean } | null>(null);
+  const [tried, setTried] = useState<{ choice: ChosenSwitches; on: boolean } | null>(null);
   const [all, setAll] = useState(false);
   // The row stays as it opened: one chosen in it does not move the others about.
   const [first] = useState(() => firstSwitches(chosen));
-  const styles = all ? SWITCH_STYLES : first;
+  const choices = all ? CHOICES : first;
   // One a frame, so the window opens at once and they come into it one after another.
   useEffect(() => {
     let next = 0;
     const bring = (i: number) => {
-      const style = styles[i];
-      if (style === undefined) return;
-      bringSwitches(style);
+      const choice = choices[i];
+      if (choice === undefined) return;
+      bringSwitches(choice === AS_THE_COLOUR ? colours : choice);
       next = requestAnimationFrame(() => {
         bring(i + 1);
       });
@@ -78,11 +82,11 @@ export function SwitchesChoice({ chosen }: { chosen: SwitchStyle }) {
     return () => {
       cancelAnimationFrame(next);
     };
-  }, [styles]);
-  const press = (style: SwitchStyle) => {
-    const again = tried ? tried.style === style : style === chosen;
-    setTried({ style, on: again ? !(tried?.on ?? true) : true });
-    if (style !== chosen) void chooseSwitches(style);
+  }, [choices, colours]);
+  const press = (choice: ChosenSwitches) => {
+    const again = tried ? tried.choice === choice : choice === chosen;
+    setTried({ choice, on: again ? !(tried?.on ?? true) : true });
+    if (choice !== chosen) void chooseSwitches(choice);
   };
   return (
     <section aria-labelledby={titleId} className="space-y-2" data-testid="appearance-switches">
@@ -107,35 +111,41 @@ export function SwitchesChoice({ chosen }: { chosen: SwitchStyle }) {
         role="radiogroup"
         aria-labelledby={titleId}
         className="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-2"
-        onKeyDown={radioKeys(styles, chosen, press)}
+        onKeyDown={onePress(radioKeys(choices, chosen, press))}
       >
-        {styles.map((style, i) => (
-          <Fragment key={style}>
-            {all && style === CHILDREN_SWITCHES[0] ? (
+        {choices.map((choice, i) => (
+          <Fragment key={choice}>
+            {all && choice === CHILDREN_SWITCHES[0] ? (
               <p className="col-span-full pt-1 text-xs font-bold text-muted">For a children’s sabha</p>
             ) : null}
             <button
               type="button"
               role="radio"
-              aria-checked={style === chosen}
-              tabIndex={radioTabIndex(style === chosen, i, styles.includes(chosen))}
+              aria-checked={choice === chosen}
+              tabIndex={radioTabIndex(choice === chosen, i, choices.includes(chosen))}
               data-testid="appearance-switches-choice"
-              data-switches-choice={style}
+              data-switches-choice={choice}
               onClick={() => {
-                press(style);
+                press(choice);
               }}
-              {...choiceCard(style === chosen, 'flex flex-col items-center gap-1.5 p-1.5')}
+              {...choiceCard(choice === chosen, 'flex flex-col items-center gap-1.5 p-1.5')}
             >
               <Picture
-                style={style}
-                on={tried ? tried.style === style && tried.on : style === chosen}
-                moves={tried?.style === style}
+                style={choice === AS_THE_COLOUR ? colours : choice}
+                on={tried ? tried.choice === choice && tried.on : choice === chosen}
+                moves={tried?.choice === choice}
               />
               <span className="flex w-full items-center gap-2 px-1">
                 <span className="min-w-0 flex-1 truncate text-sm font-bold text-fg">
-                  {SWITCH_NAMES[style]}
+                  {choice === AS_THE_COLOUR ? (
+                    <>
+                      As the colour <span className="font-normal text-muted">({SWITCH_NAMES[colours]})</span>
+                    </>
+                  ) : (
+                    SWITCH_NAMES[choice]
+                  )}
                 </span>
-                <ChosenMark chosen={style === chosen} />
+                <ChosenMark chosen={choice === chosen} />
               </span>
             </button>
           </Fragment>
