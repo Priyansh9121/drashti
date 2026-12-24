@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   COMBINE_TRANSITION_MS,
   type CombineInto,
@@ -10,8 +10,9 @@ import { insetCard } from '../ui/cards';
 import { Button, IconButton } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field, Select } from '../ui/Field';
-import { ArrowDown, ArrowUp } from '../ui/icons';
+import { ArrowDown, ArrowUp, Trash2 } from '../ui/icons';
 import { Progress } from '../ui/Progress';
+import { focusQuietly } from '../ui/quiet-focus';
 import { Checkbox } from '../ui/Toggle';
 import { Truncate } from '../ui/Truncate';
 import {
@@ -50,6 +51,16 @@ export function Combine({
   into: CombineInto | null;
 }) {
   const [order, setOrder] = useState(initial);
+  /** Where a video was just removed: the keyboard goes to the row in its place, on its Remove, or an arrow of two left. */
+  const removedAt = useRef<number | null>(null);
+  const rows = useRef<HTMLOListElement>(null);
+  useLayoutEffect(() => {
+    if (removedAt.current === null) return;
+    const row = rows.current?.children[Math.min(removedAt.current, order.length - 1)];
+    removedAt.current = null;
+    const key = [...(row?.querySelectorAll<HTMLElement>('button:enabled') ?? [])].at(-1);
+    if (key) focusQuietly(key);
+  }, [order]);
   const playlists = usePlaylists((s) => s.tree);
   const destinations = playlists.filter(acceptsCombinedVideo);
   const [playlistId, setPlaylistId] = useState(into?.playlistId ?? '');
@@ -121,8 +132,9 @@ export function Combine({
     >
       <div className="space-y-3">
         <p className="text-sm text-muted">
-          They play one after the other, in this order, as one new video. Your own videos stay as they are.
-          While a video or a sound plays, the stream is on air or a recording goes on, it waits.
+          They play one after the other, in this order, as one new video. Your own videos stay as they are
+          {initial.length > 2 && ', and one you remove here stays in Media'}. While a video or a sound plays,
+          the stream is on air or a recording goes on, it waits.
         </p>
         {jobs.length > 0 && (
           <ul className="space-y-2" aria-label="Combines">
@@ -182,7 +194,7 @@ export function Combine({
           </ul>
         )}
         {leftWords(left) && <p className="text-sm text-warning-fg">{leftWords(left)}</p>}
-        <ol className="space-y-1" aria-label="Videos, in the order they play">
+        <ol ref={rows} className="space-y-1" aria-label="Videos, in the order they play">
           {order.map((video, at) => (
             <li
               key={video.id}
@@ -219,6 +231,18 @@ export function Combine({
                 disabled={at === order.length - 1}
                 onClick={() => setOrder((now) => moved(now, at, 1))}
               />
+              {initial.length > 2 && (
+                <IconButton
+                  icon={Trash2}
+                  size="sm"
+                  label={`Remove “${video.name}”${order.length > 2 ? '' : ': two videos are the fewest to combine'}`}
+                  disabled={order.length <= 2}
+                  onClick={() => {
+                    removedAt.current = at;
+                    setOrder((now) => now.filter((v) => v !== video));
+                  }}
+                />
+              )}
             </li>
           ))}
         </ol>
