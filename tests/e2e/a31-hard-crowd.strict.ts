@@ -2242,6 +2242,32 @@ test(`${String(HOLDS)} times a row in the hand while the show goes on and others
     let away: string[] = [];
     const marks = win.locator('[data-console-drag-ghost30], [data-console-native-drag30]');
 
+    // Held still over the lower half of the fourth row's name as another hand takes the third out: the list goes up
+    // under the hand, with no move of the mouse to say so, and the row let go of there lands after the fifth.
+    const [, second, third, fourth] = (await sight('playlist-item')).rows;
+    if (!second || !third || !fourth) throw new Error('four rows are not in sight');
+    const spot = fourth.y + 0.3 * fourth.high;
+    await win.mouse.move(second.x, second.y);
+    await win.mouse.down();
+    await win.mouse.move(second.x + 10, second.y + 12, { steps: 4 });
+    await win.mouse.move(fourth.x, spot, { steps: 3 });
+    await expect(marks.first(), 'the second row is in the hand').toBeAttached();
+    await others('removeItems', [third.id]);
+    await expect
+      .poll(async () => {
+        const fifth = (await sight('playlist-item')).rows.find((r) => r.id === made.items[4]);
+        return fifth ? Math.abs(fifth.y - fourth.y) : null;
+      }, 'the fifth row is under the hand now')
+      .toBeLessThan(1);
+    await win.mouse.up();
+    const [one = '', two = '', , ...rest] = made.items;
+    await settle(
+      [one, ...rest.slice(0, 2), two, ...rest.slice(2)],
+      'a row let go of over the fifth lands after it, though the hand kept still as the list went up under it',
+    );
+    await others('restoreItems', [third.id]);
+    await expect.poll(async () => (await kept()).length).toBe(made.items.length);
+
     for (let turn = 1; turn <= HOLDS && Date.now() < UNTIL; turn++) {
       const did: string[] = [];
       const said = (what: string) => `seed ${String(SEED)}, hold ${String(turn)}, ${did.join(', ')}: ${what}`;

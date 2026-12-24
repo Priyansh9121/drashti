@@ -130,9 +130,9 @@ export function carry31(
   };
   const up = (e: PointerEvent) => {
     e.stopImmediatePropagation();
-    const moved = e.clientX !== hand.clientX || e.clientY !== hand.clientY;
+    // Asked once more: the list may have gone on, or changed, under a hand that kept still.
     hand = e;
-    if (moved || !over?.isConnected) hover();
+    hover();
     end(!gone());
   };
   const key = (e: KeyboardEvent) => {
