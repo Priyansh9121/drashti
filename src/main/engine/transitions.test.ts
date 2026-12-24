@@ -51,7 +51,8 @@ describe('transitions', () => {
     const { engine, source, setDefault } = setup();
     const universes: Transition = { kind: 'universes', durationMs: 2800 };
     source.set('u', [textSlide('u1', 'One'), textSlide('u2', 'Two'), textSlide('u3', 'Three')], [], {
-      transitions: [null, universes, null],
+      // The first is a cut: pressed while a change still runs, this one is a Fade (asPressed).
+      transitions: [{ kind: 'cut', durationMs: 0 }, universes, null],
       transition: dissolve(600),
     });
     engine.dispatch({ type: 'goLive', presentationId: 'u', slideIndex: 0 });
