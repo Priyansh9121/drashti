@@ -6,7 +6,7 @@ import { CONSOLE_MOTION30, CONSOLE_OUT30 } from '../motion/console-motion30';
 import { showAsked31 } from '../motion/show-asked31';
 import { flourish31 } from '../motion/showpiece31';
 import { chunk31 } from '../ui/chunk31';
-import { type Box31, from31 } from '../ui/follow-light31';
+import { type Box31, from31 } from '../ui/follow-light';
 import { type PointedRow, type PointedRules, usePointedRow } from '../ui/pointed-row';
 import type { TopCardId } from './TopCard';
 import './top-cards.css';

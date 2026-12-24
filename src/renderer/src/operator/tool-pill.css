@@ -1,7 +1,7 @@
 /*
  * The tools stand in one slim pill of glass (alpha.31, the owner's film of a side panel, 25 Dec), each its icon with its
  * name under it, in place of ten boxes: the pane, a fine line where one kind of tool ends, and one lit piece of glass, the
- * open tool's. What is pointed at lies under the light that goes with the mouse (ui/follow-light31.css). Painted once:
+ * open tool's. What is pointed at lies under the light that goes with the mouse (ui/follow-light.css). Painted once:
  * one gradient, and lines without a blur. The colours of glass say what it is made of (styles/glass-material.css).
  */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
@@ -11,7 +11,7 @@
       background-image: none;
       box-shadow: none;
     }
-    & .placed-tools[data-tool-placement='rail'] {
+    & :is(.placed-tools[data-tool-placement='rail'], .tool-panel) {
       --pill-line: var(
         --glass-line,
         color-mix(in oklab, var(--console-set-ring, var(--console-ln)) 42%, var(--console-s1))
@@ -20,8 +20,7 @@
         --glass-lit,
         light-dark(#ffffff, color-mix(in oklab, var(--console-set-top, #ffffff) 55%, var(--console-s1)))
       );
-      & [role='toolbar'] {
-        border-radius: calc(11px + var(--room-rail-padding));
+      & :is([role='toolbar'], .tool-panel-pane) {
         background-image: linear-gradient(
           180deg,
           light-dark(#ffffff, color-mix(in oklab, var(--console-s3), #ffffff 5%)),
@@ -33,6 +32,30 @@
           inset 0 0 0 1px var(--pill-line),
           inset 0 -2px 0 light-dark(rgb(30 30 40 / 10%), rgb(0 0 0 / 40%));
       }
+      & [role='toolbar'] {
+        border-radius: calc(11px + var(--room-rail-padding));
+      }
+      & .tool-panel-pane {
+        border-color: transparent;
+        background-color: var(--console-s1);
+      }
+      & :is(.placed-tool-trigger, .tool-panel-row)[data-chosen] {
+        background-image: linear-gradient(
+          180deg,
+          light-dark(
+            color-mix(in oklab, var(--console-rail-ring) 14%, #ffffff),
+            color-mix(in oklab, var(--console-rail-ring) 34%, var(--console-s2))
+          ),
+          light-dark(
+            color-mix(in oklab, var(--console-rail-ring) 28%, var(--console-s2)),
+            color-mix(in oklab, var(--console-rail-ring) 16%, var(--console-s2))
+          )
+        );
+        box-shadow:
+          inset 0 1px 0 light-dark(rgb(255 255 255 / 90%), rgb(255 255 255 / 45%)),
+          inset 0 0 0 1px var(--console-rail-ring),
+          inset 0 -2px 0 light-dark(rgb(30 30 40 / 16%), rgb(0 0 0 / 34%));
+      }
       & .placed-tool-trigger {
         color: var(--console-tx);
         &[data-tool-group]:not(:first-child)::before {
@@ -43,21 +66,6 @@
           background: var(--pill-line);
         }
         &[data-chosen] {
-          background-image: linear-gradient(
-            180deg,
-            light-dark(
-              color-mix(in oklab, var(--console-rail-ring) 14%, #ffffff),
-              color-mix(in oklab, var(--console-rail-ring) 34%, var(--console-s2))
-            ),
-            light-dark(
-              color-mix(in oklab, var(--console-rail-ring) 28%, var(--console-s2)),
-              color-mix(in oklab, var(--console-rail-ring) 16%, var(--console-s2))
-            )
-          );
-          box-shadow:
-            inset 0 1px 0 light-dark(rgb(255 255 255 / 90%), rgb(255 255 255 / 45%)),
-            inset 0 0 0 1px var(--console-rail-ring),
-            inset 0 -2px 0 light-dark(rgb(30 30 40 / 16%), rgb(0 0 0 / 34%));
           font-weight: 700;
         }
       }
@@ -76,7 +84,7 @@
 .placed-tool-trigger[data-told] .placed-tool-name > :first-child {
   opacity: 0;
 }
-/* In its place, as every icon under the light (ui/follow-light31.css); pressed, icon and name give; the words roll. */
+/* In its place, as every icon under the light (ui/follow-light.css); pressed, icon and name give; the words roll. */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   html[data-console-motion30='on']
     body:not([data-by-key])

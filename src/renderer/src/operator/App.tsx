@@ -85,6 +85,7 @@ import {
 } from './LazyDialogs';
 import { showReport } from '../help/report-store';
 import { showManual } from '../help/manual-store';
+import { toggleToolPanel } from './tool-panel-store';
 import { toolDockStore } from './tool-dock-store';
 import { toolForMenu } from './live-tools';
 import { RecoveryBanner } from './RecoveryBanner';
@@ -312,6 +313,10 @@ function ProApp({ info }: { info: AppInfo | null }) {
       }
       if (action === 'foldPlaylists') {
         toggleLeftColumn();
+        return;
+      }
+      if (action === 'allTools') {
+        toggleToolPanel();
         return;
       }
       void runAction(action, { openScreens, showKeys: showKeysSheet });

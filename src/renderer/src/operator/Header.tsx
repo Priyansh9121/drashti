@@ -273,7 +273,7 @@ export function Header({
         data-crowded={crowded ? 'true' : undefined}
       >
         {/* The keys that open something and say how it stands lie in one tray of the bar's own glass (alpha.31), a light
-              going with the mouse from one to the next (ui/follow-light31.ts) and one card under them (TopCards.tsx),
+              going with the mouse from one to the next (ui/follow-light.ts) and one card under them (TopCards.tsx),
               which names what stands as its icon alone (top-bar.ts). */}
         <div ref={keys} data-top-keys="" data-follow31="" data-follow31-live="">
         {auxiliaryControls}

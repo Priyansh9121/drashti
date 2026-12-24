@@ -505,7 +505,7 @@ function PlacedToolRail({
     if (placement === 'rail')
       return (
         // A place in the one pill (tool-pill.css), no key of its own: the light goes from one to the next
-        // (ui/follow-light31.ts), and the name under the icon turns into what goes on there. No tip beside it: it would
+        // (ui/follow-light.ts), and the name under the icon turns into what goes on there. No tip beside it: it would
         // lie over LIVE, Up next or Next.
         <button
           key={id}

@@ -15,6 +15,7 @@ import { SoundDeskConnected } from '../sound/SoundDeskConnected';
 import { Header } from './Header';
 import { LiveLines } from './LivePreview';
 import { LiveMonitor } from './ArrangementLive';
+import { AllTools } from './AllTools';
 import { ArrangementTools } from './ArrangementTools';
 import { ToolDock } from './ToolDock';
 import { ToolRail } from './ToolRail';
@@ -77,6 +78,7 @@ export function ArrangementLiveTools({
         const tools = (
           <ArrangementTools placement={placement}>
             <ToolRail {...navigation} placement={placement} compact={compact} />
+            {placement === 'rail' && <AllTools platform={platform} {...navigation} />}
           </ArrangementTools>
         );
         return (

@@ -1,0 +1,124 @@
+/*
+ * The tools' whole panel (ToolPanel.tsx): the slim column's own pane of glass, grown wide. The pane is a part of its own
+ * under the rows, so that it can grow by transform alone. Painted once: one gradient, and lines without a blur.
+ */
+.all-tools-key {
+  z-index: 3;
+  top: 10px;
+  left: 0;
+  translate: -50% 0;
+}
+.tool-panel {
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  width: 280px;
+  flex-direction: column;
+  padding: 8px;
+  color: var(--color-fg);
+}
+.tool-panel-pane {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 16px;
+  background: var(--color-panel-3);
+  box-shadow: var(--shadow-overlay);
+}
+.tool-panel-find {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  & svg {
+    position: absolute;
+    left: 10px;
+    pointer-events: none;
+    color: var(--color-muted);
+  }
+  & input {
+    width: 100%;
+    padding-left: 30px;
+    border-radius: 10px;
+  }
+}
+.tool-panel-list {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  margin-top: 6px;
+  overflow: hidden auto;
+  & h3 {
+    padding: 8px 10px 4px;
+    color: var(--color-muted);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 12px;
+  }
+}
+.tool-panel-row {
+  position: relative;
+  display: flex;
+  height: 36px;
+  align-items: center;
+  gap: 6px;
+  border-radius: 10px;
+  padding-right: 6px;
+}
+.tool-panel-open {
+  display: flex;
+  min-width: 0;
+  height: 100%;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  border-radius: inherit;
+  padding: 0 4px 0 6px;
+  text-align: start;
+  font-size: 13px;
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+  }
+}
+.tool-panel-name {
+  flex: 1;
+  white-space: nowrap;
+}
+.tool-panel-now {
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tool-panel-row[data-chosen] .tool-panel-name {
+  font-weight: 700;
+}
+/* Close: a line where one kind ends, in place of its name. */
+.tool-panel[data-room='close'] {
+  padding: 6px;
+  & .tool-panel-row {
+    height: 32px;
+  }
+  & .tool-panel-list {
+    margin-top: 4px;
+  }
+  & h3 {
+    height: 5px;
+    padding: 0;
+    overflow: hidden;
+    color: transparent;
+    background: linear-gradient(var(--color-line), var(--color-line)) 50% 50% / calc(100% - 20px) 1px no-repeat;
+  }
+  & :first-child > h3 {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  .tool-panel-row[data-chosen] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

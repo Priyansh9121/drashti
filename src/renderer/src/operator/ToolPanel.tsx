@@ -1,0 +1,273 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { KeyboardEvent } from 'react';
+import { useEngine } from '../engine/engine-store';
+import { answering31, byKey31, play31 } from '../motion/answers31';
+import { CONSOLE_MOTION30, CONSOLE_OUT30 } from '../motion/console-motion30';
+import { flourish31 } from '../motion/showpiece31';
+import { engineNow } from '../render/clock';
+import { Button } from '../ui/Button';
+import { TextInput } from '../ui/Field';
+import { type Box31, from31 } from '../ui/follow-light';
+import { ToolIdentityIcon } from '../ui/Identity';
+import { Search } from '../ui/icons';
+import { leaveTransient } from '../ui/transient-motion';
+import { dispatch } from './actions';
+import { TOOL_BY_ID, TOOL_GROUPS } from './live-tools';
+import type { ToolDockNavigationProps } from './tool-dock-navigation';
+import type { ToolId } from './tool-dock-state';
+import { useToolStatuses } from './ToolDockStatus';
+import { toolDeed } from './tool-deeds';
+import { panelPlace } from './tool-panel-place';
+import { foldToolPanel } from './tool-panel-store';
+import { ToolWords } from './ToolWords';
+import './tool-panel.css';
+
+/** What else a tool is looked for by. */
+const ALSO: Record<ToolId, string> = {
+  audio: 'sound music kirtan player playlist volume',
+  stage: 'speaker message note',
+  messages: 'notice words announcement screens',
+  chat: 'phones talk crew',
+  timers: 'clock countdown stopwatch time minutes',
+  'lower-thirds': 'names titles captions 3rds',
+  'video-inputs': 'camera capture hdmi live',
+  'qr-code': 'link scan website address',
+  midi: 'keyboard pads keys',
+  osc: 'network desk remote',
+};
+/** Every word that is typed begins one of the tool's. */
+export function toolAnswers(id: ToolId, typed: string): boolean {
+  const words = `${TOOL_BY_ID[id].name} ${ALSO[id]}`.toLowerCase().split(' ');
+  return typed
+    .toLowerCase()
+    .trim()
+    .split(/\s+/u)
+    .every((part) => words.some((word) => word.startsWith(part)));
+}
+
+const LIVE = "[data-arrangement-slot='live']";
+const LEVELS = "[data-arrangement-slot='desk']";
+const MIDDLE = "[data-arrangement-slot='middle']";
+/** The rows under Next, a waiting cue and the warnings. */
+const UNDER = '[data-live-lower]';
+const KEY = '.all-tools-key';
+const boxOf = (part: string) => document.querySelector(part)?.getBoundingClientRect();
+const px = (n: number) => `${String(n)}px`;
+
+type Needs = Parameters<typeof panelPlace>[3];
+/** How tall it is with every tool in it: it keeps that size while one searches. */
+function needsOf(panel: HTMLElement): Needs {
+  const tall = (room: string) => {
+    panel.dataset['room'] = room;
+    return panel.offsetHeight;
+  };
+  return { roomy: tall('roomy'), close: tall('close') };
+}
+/** Lays the panel where it may stand now, and says where its column was, if it grew from there. */
+function lay(panel: HTMLElement, needs: Needs): Box31 | null {
+  const column = boxOf("[data-tool-placement='rail'] [role='toolbar']");
+  const middle = boxOf(MIDDLE);
+  if (!column || !middle) return null;
+  const place = panelPlace(
+    column,
+    { top: boxOf(UNDER)?.top ?? Infinity, bottom: boxOf(LEVELS)?.top ?? 0 },
+    middle,
+    needs,
+  );
+  panel.dataset['room'] = place.room;
+  Object.assign(panel.style, { left: px(place.left), top: px(place.top), height: px(place.height) });
+  return place.joined
+    ? { left: column.left, top: place.top, width: column.width, height: place.height }
+    : null;
+}
+
+const FADE = { duration: 120, easing: CONSOLE_OUT30 } as const;
+const ROW = { duration: 170, easing: CONSOLE_OUT30, fill: 'backwards' } as const;
+
+/** The column's pane grows to the panel's, and the rows come out of a blur, each just behind the one above it. */
+function openOut(panel: HTMLElement, column: Box31 | null): void {
+  if (!answering31()) return;
+  if (!flourish31()) {
+    play31(panel, [{ opacity: 0 }, { opacity: 1 }], FADE);
+    return;
+  }
+  const from = column
+    ? { transform: from31(column, panel.getBoundingClientRect()), opacity: 1 }
+    : { transform: 'translateX(24px)', opacity: 0 };
+  const pane = panel.querySelector('.tool-panel-pane');
+  if (pane)
+    play31(pane, [from, { transform: 'none', opacity: 1 }], {
+      duration: CONSOLE_MOTION30.handoff,
+      easing: CONSOLE_OUT30,
+    });
+  panel.querySelectorAll('.tool-panel-find, .tool-panel-row, h3').forEach((row, i) => {
+    play31(
+      row,
+      [
+        { opacity: 0, filter: 'blur(6px)', transform: 'translateX(18px)' },
+        { opacity: 1, filter: 'blur(0px)', transform: 'none' },
+      ],
+      { ...ROW, delay: i * 5 },
+    );
+  });
+}
+
+/**
+ * Every tool with its whole name, what goes on in it, and the one thing most often done to that (tool-deeds.ts). A row
+ * opens its tool as its place in the column does, and folds the panel; so does a press anywhere else, which does what it
+ * always does.
+ */
+export function ToolPanel({
+  eligible,
+  selected,
+  statuses,
+  onSelect,
+}: Pick<ToolDockNavigationProps, 'eligible' | 'selected' | 'statuses' | 'onSelect'>) {
+  const panel = useRef<HTMLElement>(null);
+  const [typed, setTyped] = useState('');
+  const state = useEngine((s) => s.state);
+  const running = useToolStatuses(eligible, statuses);
+  const groups = useMemo(
+    () =>
+      TOOL_GROUPS.map(({ name, tools }) => ({
+        name,
+        tools: tools.filter((id) => eligible.includes(id) && toolAnswers(id, typed)),
+      })).filter(({ tools }) => tools.length > 0),
+    [eligible, typed],
+  );
+  const first = groups[0]?.tools[0];
+
+  useLayoutEffect(() => {
+    const node = panel.current;
+    if (!node) return;
+    const needs = needsOf(node);
+    openOut(node, lay(node, needs));
+    // By mouse the keyboard stays with the show, whose keys go on.
+    if (byKey31(document)) node.querySelector('input')?.focus({ preventScroll: true });
+    // Where what stands under Next grows (a cue waits, a warning), the panel gives way.
+    const again = new ResizeObserver(() => {
+      lay(node, needs);
+    });
+    for (const part of [LIVE, UNDER, LEVELS, MIDDLE]) {
+      const seen = document.querySelector(part);
+      if (seen) again.observe(seen);
+    }
+    return () => {
+      again.disconnect();
+      if (node.contains(document.activeElement))
+        document.querySelector<HTMLElement>(`${KEY} button`)?.focus({ preventScroll: true });
+      leaveTransient(node, 'pop');
+    };
+  }, []);
+  useEffect(() => {
+    const outside = (event: PointerEvent) => {
+      if (event.target instanceof Element && !event.target.closest(`${KEY}, #all-tools`)) foldToolPanel();
+    };
+    const escape = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape' || document.querySelector('[aria-modal="true"]')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      foldToolPanel();
+    };
+    window.addEventListener('pointerdown', outside, true);
+    window.addEventListener('keydown', escape, true);
+    return () => {
+      window.removeEventListener('pointerdown', outside, true);
+      window.removeEventListener('keydown', escape, true);
+    };
+  }, []);
+
+  const open = (id: ToolId) => {
+    const byKeyboard = panel.current?.contains(document.activeElement) && byKey31(document);
+    if (selected !== id) onSelect(id);
+    // Its place in the column has the keyboard next, as a press there would leave it.
+    if (byKeyboard)
+      document.querySelector<HTMLElement>(`[data-testid='tool-rail-${id}']`)?.focus({ preventScroll: true });
+    foldToolPanel();
+  };
+  const keys = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    const stops = [...(panel.current?.querySelectorAll<HTMLElement>('input, .tool-panel-open') ?? [])];
+    const row = event.target instanceof Element ? event.target.closest('.tool-panel-row') : null;
+    const at = stops.findIndex((stop) => stop === event.target || row?.contains(stop));
+    if (at < 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    stops[(at + (event.key === 'ArrowDown' ? 1 : -1) + stops.length) % stops.length]?.focus();
+  };
+
+  return (
+    <section
+      ref={panel}
+      id="all-tools"
+      aria-label="All tools"
+      data-testid="all-tools"
+      className="tool-panel"
+      onKeyDown={keys}
+    >
+      <i className="tool-panel-pane" />
+      <div className="tool-panel-find">
+        <Search size={14} aria-hidden="true" />
+        <TextInput
+          type="search"
+          aria-label="Find a tool"
+          placeholder="Find a tool…"
+          spellCheck={false}
+          value={typed}
+          onChange={(event) => {
+            setTyped(event.target.value);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && first) open(first);
+          }}
+        />
+      </div>
+      <div className="tool-panel-list" data-follow31="" data-follow31-live="">
+        {groups.map(({ name, tools }) => (
+          <div key={name} role="group" aria-label={name}>
+            <h3 aria-hidden="true">{name}</h3>
+            {tools.map((id) => {
+              const deed = toolDeed(id, state, engineNow());
+              return (
+                <div
+                  key={id}
+                  className="tool-panel-row"
+                  data-follow-row31=""
+                  data-chosen={selected === id ? '' : undefined}
+                >
+                  <button
+                    type="button"
+                    className="tool-panel-open"
+                    data-testid={`all-tools-${id}`}
+                    aria-current={selected === id ? 'true' : undefined}
+                    onClick={() => {
+                      open(id);
+                    }}
+                  >
+                    <ToolIdentityIcon id={id} icon={TOOL_BY_ID[id].icon} size={24} />
+                    <span className="tool-panel-name">{TOOL_BY_ID[id].name}</span>
+                    <span className="tool-panel-now">
+                      <ToolWords id={id} status={running.find((status) => status.toolId === id)} />
+                    </span>
+                  </button>
+                  {deed && (
+                    <Button
+                      size="sm"
+                      instant
+                      aria-label={deed.says}
+                      data-testid={`all-tools-${id}-key`}
+                      onClick={() => void dispatch(deed.command)}
+                    >
+                      {deed.label}
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ))}
+        {!first && <p className="px-3 py-2 text-xs text-muted">No tool of that name</p>}
+      </div>
+    </section>
+  );
+}

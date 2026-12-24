@@ -43,7 +43,7 @@ export function toolWords(id: ToolId, status: ToolDockStatus | undefined): strin
 }
 
 /** The timer to name of those that run: the countdown with the least left, or what counts up. No clock. */
-function runningTimer(timers: readonly TimerState[], now: number): TimerState | null {
+export function runningTimer(timers: readonly TimerState[], now: number): TimerState | null {
   const left = (timer: TimerState) => (countsDown(timer) ? timerValue(timer, now) : Infinity);
   return timers
     .filter((timer) => timer.kind !== 'clock' && isRunning(timer))
