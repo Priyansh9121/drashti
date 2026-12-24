@@ -211,14 +211,15 @@ const end = (ctx: CanvasRenderingContext2D, f: ShowFrame, past: number, own: End
       }
       on.list('uDrops[0]', 3, drops);
       useForm(chip, f, 1, '1');
-      on.set('uLess', EMPTY * smooth(between(gathers, 0, 0.55)), 0);
+      // All of it, where its strokes meet and more stands too.
+      on.set('uLess', 2.2 * EMPTY * smooth(between(gathers, 0, 0.62)), 0);
       on.set('uNeck', 0.0022);
     }
     on.set('uHas', gathers < 1 ? 1 : 0, 0, many);
-    const [half, tall] = [wide, high].map((v) => Math.max(v, 0.55 * h * (1 - gathers)) + 0.1 * f.h) as [
-      number,
-      number,
-    ];
+    // Room for the number too, as long as something of it stands.
+    const stands = 1 - smooth(between(gathers, 0.5, 1));
+    const half = Math.max(wide, 0.55 * h * stands) + 0.1 * f.h;
+    const tall = Math.max(high, Math.max(0.55 * h, middle.y - y) * stands) + 0.1 * f.h;
     const [first, last] = [own.time[0], own.time[own.time.length - 1]];
     const [from, to] = [middle.x - half, middle.x + half];
     const over = (left: number, right: number): void => {

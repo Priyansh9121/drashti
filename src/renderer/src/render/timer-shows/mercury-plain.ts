@@ -134,23 +134,26 @@ export function endOf(ctx: CanvasRenderingContext2D, f: ShowFrame, past: number)
   // Drawn together it rings a little, wide and high by turns.
   const rings =
     0.09 * Math.exp(-Math.max(0, t - 430) / 210) * Math.cos((t - 430) / 62) * smooth(between(t, 200, 430));
-  const r = 0.185 * f.h * mix(0.25, 1, smooth(gathers));
+  // Where a message comes, the ball is small, low, and a line sooner: nothing of it stays behind the words.
+  const [large, sooner] = f.message ? [0.105, 540] : [0.185, 0];
+  const r = large * f.h * mix(0.25, 1, smooth(gathers));
   const row = f.text === '' ? [] : cells(f);
   const longest = lineIn(f, row);
   // It falls, longer as it goes, and runs out along the glass until it is a line.
-  const falls = between(t, 1080, 1400) ** 2;
-  const goes = between(t, 1400, 2150);
+  const later = t + sooner;
+  const falls = between(later, 1080, 1400) ** 2;
+  const goes = between(later, 1400, 2150);
   const long = 0.14 * Math.sin(Math.PI * falls);
   const wide = mix(r * (1 + rings - long), longest, 1 - (1 - goes) ** 3);
   const high = goes > 0 ? mix((r * r) / wide, 0.0105 * f.h, smooth(goes)) : r * (1 - rings + long);
-  const from = Math.min(numbers.y + numbers.h / 2, foot - 1.2 * r);
+  const from = f.message ? foot - 1.3 * r : Math.min(numbers.y + numbers.h / 2, foot - 1.2 * r);
   const down = foot - Math.max(...row.map(footOf));
   return {
     ...{ cell, foot, wide, high, t, gathers, longest },
     middle: { x: numbers.x + numbers.w / 2, y: mix(from, foot - high, falls) },
-    lit: smooth(between(t, 1500, 2300)),
+    lit: smooth(between(later, 1500, 2300)),
     time: row.map((one) => ({ ...one, y: one.y + down })),
-    rises: settle(between(t, 1620, 2350)),
+    rises: settle(between(later, 1620, 2350)),
   };
 }
 
