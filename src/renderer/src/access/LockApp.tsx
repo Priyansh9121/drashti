@@ -305,7 +305,13 @@ export function LockApp() {
         ) : (
           news.message && !news.message.field && <Said view={news} read />
         )}
-        <form className="space-y-3" data-testid="access-token-form" noValidate onSubmit={redeem}>
+        <form
+          className="space-y-3"
+          data-lock-taken={taken ? '' : undefined}
+          data-testid="access-token-form"
+          noValidate
+          onSubmit={redeem}
+        >
           {gmailField(gmail === '')}
           <Field
             label="Token"

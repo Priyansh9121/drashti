@@ -70,6 +70,26 @@ const glassOf = (paints: ApprovedColour30['t'] | null | undefined) =>
 export const glassWith = (id: string) => glassOf(APPROVED_COLOURS_30.find((entry) => entry.id === id)?.t);
 
 /**
+ * A bar of glass in small: its own shades, read at the places of the brushed metal that Next has in these small pictures,
+ * so that it is no new way of drawing (tests/e2e/measured-ways.ts).
+ */
+function smallBar(hdi: string) {
+  const stops = [...hdi.matchAll(/(#\w{6}|rgba\([^)]*\)) (\d+)%/gu)].map(([, paint = '', place]) => ({
+    paint,
+    place: Number(place),
+  }));
+  const shades = [0, 16, 34, 52, 70, 86, 100].map((place) => {
+    const after = stops.find((stop) => stop.place >= place);
+    const before = stops.findLast((stop) => stop.place <= place);
+    if (!after || !before || after === before)
+      return `${(after ?? before)?.paint ?? 'transparent'} ${String(place)}%`;
+    const share = Math.round(((place - before.place) / (after.place - before.place)) * 100);
+    return `color-mix(in srgb,${after.paint} ${String(share)}%,${before.paint}) ${String(place)}%`;
+  });
+  return `linear-gradient(100deg,${shades.join(',')})`;
+}
+
+/**
  * What one of glass is made of, as much of each as its window has: the ground with its light, the second colour, and a
  * little of the loud one.
  */
@@ -166,7 +186,9 @@ export function AppearancePreview({
         style={{
           backgroundColor: d.header,
           backgroundImage: gradient === 'none' ? undefined : gradient,
-          ...(metal && { '--picture-bar': metal.hdi }),
+          ...(metal && {
+            '--picture-bar': glass && !glass.hdi.startsWith('var(') ? smallBar(glass.hdi) : metal.hdi,
+          }),
           borderColor: c.line,
         }}
       >

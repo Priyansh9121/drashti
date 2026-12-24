@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { type AccessReason, type AccessView, LOCK_REASON_TITLE, LOCK_TITLE } from '../../../shared/access';
+import type { AccessReason, AccessView } from '../../../shared/access';
 import { lockMood, lockStep, lockTitle, tokenTaken } from './lock-steps';
+import { LOCK_REASON_TITLE, LOCK_TITLE } from './lock-titles';
 
 /** The view of a computer never let in, and what a test says of it. */
 const view = (more: Partial<AccessView> = {}): AccessView => ({

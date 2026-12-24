@@ -1,5 +1,6 @@
-import { type AccessView, LOCK_REASON_TITLE, LOCK_TITLE } from '../../../shared/access';
+import type { AccessView } from '../../../shared/access';
 import type { WorldMood } from './AccessWorld';
+import { LOCK_REASON_TITLE, LOCK_TITLE } from './lock-titles';
 
 /*
  * What the access page's one card shows (alpha.31): worked out from the main process's view and from what the person
