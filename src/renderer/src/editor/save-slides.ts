@@ -28,7 +28,7 @@ export async function saveSlides({ force = false, stay = false }: Saving = {}): 
     if (!stay) closeSlideEditor();
     return;
   }
-  useEditor.setState({ saving: true, problem: null, conflict: null });
+  useEditor.setState({ saving: true, sent: s.doc, problem: null, conflict: null });
   const { saveSlides: send } = window.drashti.library;
   const { presentationId } = s.open;
   // Over somebody else's change all of it goes: what Main has is then not what was opened.
@@ -112,7 +112,7 @@ function goOnFrom(saved: EditDoc, now: SlidesNow): void {
   useEditor.setState({
     saving: false,
     doc,
-    opened: settled(saved),
+    opened: settled(s.sent ?? saved),
     stamp: now.stamp,
     look: now.look,
     slideId: shown,

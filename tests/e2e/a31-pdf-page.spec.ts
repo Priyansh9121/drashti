@@ -177,7 +177,8 @@ test('a page of a PDF stays its own picture in the hall and in a saved PDF, with
   const before = await hall('page-1-before');
   const paper = where(before, light);
   const { ed, editor } = await edit();
-  await ring(ed, [0.1, 0.3], [0.7, 0.36]);
+  // A ring goes round what it is drawn over: wide of it on every side, and here still on the page.
+  await ring(ed, [0.25, 0.3], [0.65, 0.36]);
   await expect(editor.getByTestId('editor-note')).toHaveCount(0);
   keep('page-2-editor', await ed.screenshot());
   const drawn = ringOn(...both(await editorPage(ed)));

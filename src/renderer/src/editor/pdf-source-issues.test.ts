@@ -5,12 +5,14 @@ import type {
   EditSourceRequest,
   EditSourceUpdate,
   EditSlide,
+  SaveSlidesResult,
 } from '../../../shared/slide-edit';
 import { commit, isDirty, openSlideEditor, startEditing, undo, useEditor } from './editor-store';
 import { PAGE_WRITTEN_ANEW } from '../../../shared/page-picture';
 import { WORDS_AS_PRINTED, WORDS_STAY } from '../../../shared/pdf-word-font';
 import type { SlideElement, TextElement } from '../../../shared/model';
-import { addSlideAfter, changeSlide, copySlide, newSlide } from './ops';
+import { addSlideAfter, changeSlide, copySlide, newSlide, removeSlides } from './ops';
+import { saveSlides } from './save-slides';
 
 const doc: EditDoc = {
   presentationId: 'placeholder-pdf',
@@ -273,6 +275,45 @@ describe('a page still being read from its PDF (Session 57, C2 part 1)', () => {
     deliver({ pages: [{ ...page, elements: [picture] } as EditSlide], settled: [imported.id] });
     startEditing('printed');
     expect(useEditor.getState()).toMatchObject({ editing: null, note: WORDS_STAY });
+  });
+
+  it('is saved, with nothing left to save, when its words arrive while another page is saved', async () => {
+    const other = { ...newSlide(null), id: 'other-page' };
+    const deliver = await openPreparing({
+      ...importedDoc,
+      groups: [{ ...group, slides: [imported, other] }],
+    });
+    let answer: ((result: SaveSlidesResult) => void) | undefined;
+    window.drashti.library.saveSlides = () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      });
+    commit(changeSlide(now(), other.id, { notes: 'Placeholder notes' }));
+    const saving = saveSlides({ stay: true });
+    deliver({ pages: [page], settled: [imported.id] });
+    const { look } = useEditor.getState();
+    if (!answer || !look) throw new Error('Nothing was sent.');
+    answer({ ok: true, revisionId: 'revision', now: { stamp: 'next', look, ids: [], own: [] } });
+    await saving;
+    expect(shown()[0]?.elements).toEqual([own]);
+    expect(isDirty(useEditor.getState())).toBe(false);
+  });
+
+  it('has its words when Undo brings it back, though it was deleted and that was saved before they came', async () => {
+    const other = { ...newSlide(null), id: 'other-page' };
+    const deliver = await openPreparing({
+      ...importedDoc,
+      groups: [{ ...group, slides: [imported, other] }],
+    });
+    const { look } = useEditor.getState();
+    if (!look) throw new Error('The editor did not open.');
+    window.drashti.library.saveSlides = () =>
+      Promise.resolve({ ok: true, revisionId: 'revision', now: { stamp: 'next', look, ids: [], own: [] } });
+    commit(removeSlides(now(), [imported.id]));
+    await saveSlides({ stay: true });
+    deliver({ pages: [page], settled: [imported.id] });
+    undo();
+    expect(shown()[0]?.elements).toEqual([own]);
   });
 
   it('takes marks while its own words are still read, and puts those in under them', async () => {

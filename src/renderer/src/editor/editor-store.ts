@@ -64,6 +64,8 @@ export interface EditorView {
   doc: EditDoc | null;
   /** The document as it was opened: anything else has changes to save. */
   opened: EditDoc | null;
+  /** The document of the last save, with the words of its pages that were read since it was sent. */
+  sent: EditDoc | null;
   stamp: string;
   look: SlideLook | null;
   unreadable: number;
@@ -129,6 +131,7 @@ const closed: EditorView = {
   problem: null,
   doc: null,
   opened: null,
+  sent: null,
   stamp: '',
   look: null,
   unreadable: 0,
@@ -310,8 +313,11 @@ function applySourceUpdate(update: EditSourceUpdate): void {
     return;
   }
   const pages = new Map(update.pages.map((page) => [page.id, page]));
+  // Undo may still have a page that was deleted before the last save.
+  const docs = [...s.past.flatMap((entry) => (isOutside(entry) ? [] : entry)), s.opened];
   const before = new Map(
-    slidesOf(s.opened)
+    docs
+      .flatMap(slidesOf)
       .filter((slide) => pages.has(slide.id))
       .map((slide) => [slide.id, slide]),
   );
@@ -365,6 +371,7 @@ function applySourceUpdate(update: EditSourceUpdate): void {
   useEditor.setState({
     doc,
     opened: withPages(s.opened),
+    sent: s.sent && withPages(s.sent),
     gesture: s.gesture ? withPages(s.gesture) : null,
     past: s.past.map(step),
     future: s.future.map(step),
