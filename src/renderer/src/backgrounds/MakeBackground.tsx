@@ -311,6 +311,7 @@ export function MakeBackground({
           <div className="made-line">
             <span className="made-label" id="made-colours">
               Colours: {COLOURS[colours]}
+              {words === 'dark' && ', for dark words'}
             </span>
             <div
               role="radiogroup"

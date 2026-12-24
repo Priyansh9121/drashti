@@ -58,13 +58,20 @@ export type Painter = (stage: Stage) => Row;
 
 const PAINTERS: Record<BackgroundKind, Painter> = { ...cloth, ...light, ...drawn, ...pictures };
 
-/** Where words stand: 1 over the middle two thirds, falling to 0 towards the edge along a soft round-cornered shape. */
+/**
+ * Where words stand: 1 over the middle 60 % each way, falling to 0 towards the edge along a soft round-cornered shape.
+ * What shines (a sun, the white of a cloud) gives way only close to the words, or it would be a dull sun.
+ */
 const PLACES = 1024;
-const MIDDLE = Float32Array.from({ length: PLACES * 2 + 1 }, (_, i) =>
-  ease(0.99, 0.66, (i / PLACES) ** 0.25),
-);
-/** How far out a row or a column is: 0 in the middle, 1 at the edge, to the fourth power. */
-const out4 = (at: number): number => (at * 2 - 1) ** 4;
+const falling = (power: number, from: number, to: number) => ({
+  /** How far out a row or a column is: 0 in the middle, 1 at the edge, to that power. */
+  out: (count: number) =>
+    Float32Array.from({ length: count }, (_, i) => (((i + 0.5) / count) * 2 - 1) ** power),
+  words: Float32Array.from({ length: PLACES * 2 + 1 }, (_, i) => ease(to, from, (i / PLACES) ** (1 / power))),
+});
+const GROUND = falling(4, 0.72, 0.99);
+const LIGHTS = falling(8, 0.66, 0.82);
+const SHINES = Float32Array.from({ length: STEPS }, (_, i) => ease(0.68, 0.86, i / (STEPS - 1)));
 
 /** A last touch of even noise under one step of colour, so a slow dark sweep shows no bands on a projector. */
 const SPECK = 128;
@@ -78,7 +85,7 @@ export function paint(
   tell: (part: number) => void = () => undefined,
 ): Uint8ClampedArray<ArrayBuffer> {
   const { width, height, colours, seed, kind } = ask;
-  const tables = tablesOf(colours, !ask.source);
+  const tables = tablesOf(colours);
   const row = PAINTERS[kind]({
     width,
     height,
@@ -93,7 +100,10 @@ export function paint(
   const out = new Uint8ClampedArray(width * height * 4);
   const own = new Float32Array(width);
   const second = new Float32Array(width);
-  const across = Float32Array.from({ length: width }, (_, x) => out4((x + 0.5) / width));
+  const [across, across2] = [GROUND.out(width), LIGHTS.out(width)];
+  const [downs, downs2] = [GROUND.out(height), LIGHTS.out(height)];
+  // A picture of the library may be bright all over: nothing in it is a light.
+  const lights = ask.source ? 0 : 1;
   const speck = specks(seed);
   const top = STEPS - 1;
   const dusk = tables.words === 'light' ? 0.32 : 0;
@@ -102,11 +112,16 @@ export function paint(
     if ((y & 63) === 0) tell(0.5 + (y / height) * 0.5);
     second.fill(0);
     row(y, own, second);
-    const down = out4((y + 0.5) / height);
+    const down = downs[y] ?? 0;
+    const down2 = downs2[y] ?? 0;
     const speckRow = (y & (SPECK - 1)) * SPECK;
     for (let x = 0; x < width; x++, o += 4) {
-      const i = ((clamp(own[x] ?? 0) * top + 0.5) | 0) * 3;
-      const words = MIDDLE[(((across[x] ?? 0) + down) * PLACES) | 0] ?? 0;
+      const step = (clamp(own[x] ?? 0) * top + 0.5) | 0;
+      const i = step * 3;
+      let words = GROUND.words[(((across[x] ?? 0) + down) * PLACES) | 0] ?? 0;
+      const shines = (SHINES[step] ?? 0) * lights;
+      if (shines > 0 && words > 0)
+        words += ((LIGHTS.words[(((across2[x] ?? 0) + down2) * PLACES) | 0] ?? 0) - words) * shines;
       const free = 1 - words;
       let r = (a[i] ?? 0) * free + (am[i] ?? 0) * words;
       let g = (a[i + 1] ?? 0) * free + (am[i + 1] ?? 0) * words;

@@ -390,7 +390,7 @@ const graphite: Painter = (s) => {
 /** How wide a blade is, from its foot to its tip. */
 const TAPER = Float32Array.from({ length: 64 }, (_, i) => (1 - i / 63) ** 0.7);
 
-/** Long grass late in the day, seen from among it: gold air behind, and the nearest blades at the sides with the sun in them. */
+/** Dry grass at dusk, seen from among it: the last light low at one side, and the nearest blades golden in it. */
 const grass: Painter = (s) => {
   const { width, height, k } = s;
   const wide = width / k;
@@ -401,7 +401,7 @@ const grass: Painter = (s) => {
   const slow = layered(softNoise(s.seed + 3), 3, 0.45);
   const side = turned(s.seed) ? 0 : 1;
   /** The sun stands low outside the picture, to one side. */
-  const sun = (u: number, v: number) => Math.exp(-far((u - side) * 1.5, (v - 0.3) * 0.8) * 1.9);
+  const sun = (u: number, v: number) => Math.exp(-far((u - side) * 1.7, (v - 0.62) * 1.5) * 2.4);
   const back = new Field(width, height, Math.max(3, Math.round(height / 120)), (px, py) => {
     const v = py / height;
     return (
@@ -415,12 +415,12 @@ const grass: Painter = (s) => {
   }
   // From the far ones, hardly darker than the air, to the nearest, dark with a bright edge.
   const layers = [
-    { count: 900, high: 330, thick: 3.2, low: 0.2, tip: 0.26, lit: 0.12 },
-    { count: 700, high: 430, thick: 5, low: 0.14, tip: 0.27, lit: 0.34 },
-    { count: 420, high: 560, thick: 8, low: 0.08, tip: 0.27, lit: 0.55 },
-    { count: 190, high: 760, thick: 14, low: 0.04, tip: 0.2, lit: 0.75 },
+    { count: 900, high: 330, thick: 3.2, low: 0.18, tip: 0.36, lit: 0.12, gold: 0.5 },
+    { count: 700, high: 430, thick: 5, low: 0.14, tip: 0.44, lit: 0.26, gold: 0.75 },
+    { count: 420, high: 560, thick: 8, low: 0.09, tip: 0.5, lit: 0.34, gold: 0.9 },
+    { count: 190, high: 760, thick: 14, low: 0.05, tip: 0.42, lit: 0.46, gold: 0.95 },
   ];
-  layers.forEach(({ count, high, thick, low, tip, lit: gain }, n) => {
+  layers.forEach(({ count, high, thick, low, tip, lit: gain, gold }, n) => {
     for (let i = 0; i < count; i++) {
       if ((i & 63) === 0) s.tell((n + i / count) / layers.length);
       const u = -0.04 + s.next() * 1.08;
@@ -439,7 +439,7 @@ const grass: Painter = (s) => {
         thick * (0.6 + s.next() * 0.6) * k,
         low,
         tip + light * gain,
-        clamp(light * 1.5 + 0.15),
+        clamp(gold + light),
         gain,
       );
       // Some of the tall ones carry their seeds, in two rows below the tip.
@@ -456,7 +456,7 @@ const grass: Painter = (s) => {
             turn,
             size * 1.55 * full,
             tip + 0.08 + light * (gain + 0.12),
-            clamp(light * 1.5 + 0.35),
+            clamp(gold + light + 0.1),
           );
         }
       }
@@ -502,7 +502,12 @@ const grass: Painter = (s) => {
         const off = (x + 0.5 - mid) * (side ? -1 : 1);
         const cover = clamp(half + 0.5 - Math.abs(off));
         if (cover > 0)
-          put(y * width + x, shade * (off < 0 ? 1 + 0.3 * gain : 1 - 0.45 * gain), warm * up, cover);
+          put(
+            y * width + x,
+            shade * (off < 0 ? 1 + 0.3 * gain : 1 - 0.45 * gain),
+            warm * (0.35 + 0.65 * up),
+            cover,
+          );
       }
     }
   }

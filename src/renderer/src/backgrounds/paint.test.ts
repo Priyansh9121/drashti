@@ -44,30 +44,55 @@ describe('a painted background', () => {
     }
   });
 
+  /** Each place of the middle, `part` of the picture each way. */
+  function* middle({ width, height }: Ask, part: number): Generator<[at: number, x: number, y: number]> {
+    const edge = (1 - part) / 2;
+    for (let y = Math.ceil(height * edge); y < height * (1 - edge); y++)
+      for (let x = Math.ceil(width * edge); x < width * (1 - edge); x++) yield [(y * width + x) * 4, x, y];
+  }
+
   /** How much of the middle its words read on at 7:1, before their own shadow is counted: 0 to 1. */
-  const reads = (asked: Ask): number => {
-    const { width, height, colours } = asked;
-    const pixels = paint(asked);
+  const reads = (asked: Ask, pixels: Uint8ClampedArray, part: number): number => {
     const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) =>
-      Number.parseInt(WORDS[wordsOn(colours)].slice(i, i + 2), 16),
+      Number.parseInt(WORDS[wordsOn(asked.colours)].slice(i, i + 2), 16),
     );
     const words = brightness(r, g, b) + 0.05;
     let read = 0;
     let places = 0;
-    for (let y = Math.ceil(height / 6); y < (height * 5) / 6; y++)
-      for (let x = Math.ceil(width / 6); x < (width * 5) / 6; x++) {
-        const i = (y * width + x) * 4;
-        const ground = brightness(pixels[i] ?? 0, pixels[i + 1] ?? 0, pixels[i + 2] ?? 0) + 0.05;
-        places++;
-        if (Math.max(words / ground, ground / words) >= 7) read++;
-      }
+    for (const [i] of middle(asked, part)) {
+      const ground = brightness(pixels[i] ?? 0, pixels[i + 1] ?? 0, pixels[i + 2] ?? 0) + 0.05;
+      places++;
+      if (Math.max(words / ground, ground / words) >= 7) read++;
+    }
     return read / places;
   };
 
-  it.each(BACKGROUND_KINDS)('%s: words read at 7:1 on 95 % of its middle, in every colour', (kind) => {
-    for (const colours of coloursOf(kind))
-      expect(reads(ask(kind, { colours, width: 640, height: 360 })), colours).toBeGreaterThanOrEqual(0.95);
-  });
+  /** How much of it is green, olive to teal: a colour the owner keeps out. */
+  const green = (pixels: Uint8ClampedArray): number => {
+    let count = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      const [r = 0, g = 0, b = 0] = pixels.subarray(i, i + 3);
+      const most = Math.max(r, g, b);
+      const colour = most - Math.min(r, g, b);
+      if (most <= 36 || colour <= 14) continue;
+      const hue = most === r ? (g - b) / colour : most === g ? 2 + (b - r) / colour : 4 + (r - g) / colour;
+      if (hue > 0.78 && hue < 3.17) count++;
+    }
+    return (count * 4) / pixels.length;
+  };
+
+  it.each(BACKGROUND_KINDS)(
+    '%s: words read at 7:1 all over its middle 60 %, in every colour, and none is green',
+    (kind) => {
+      for (const colours of coloursOf(kind)) {
+        const asked = ask(kind, { colours, width: 640, height: 360 });
+        const pixels = paint(asked);
+        expect(reads(asked, pixels, 0.6), colours).toBe(1);
+        expect(reads(asked, pixels, 2 / 3), colours).toBeGreaterThanOrEqual(0.95);
+        expect(green(pixels), colours).toBeLessThan(0.01);
+      }
+    },
+  );
 
   it.each(FROM_A_PICTURE)(
     '%s: words read as well on it made from a picture, all light in its middle',
@@ -78,11 +103,31 @@ describe('a painted background', () => {
         return x > 10 && x < 80 && y > 10 && y < 80 ? 255 - (i % 4) * 9 : 60 + ((x * 7 + y) % 40);
       });
       const source = sourceOf(photo, side, side);
-      for (const colours of coloursOf(kind))
-        expect(
-          reads(ask(kind, { colours, width: 640, height: 360, source })),
-          colours,
-        ).toBeGreaterThanOrEqual(0.95);
+      for (const colours of coloursOf(kind)) {
+        const asked = ask(kind, { colours, width: 640, height: 360, source });
+        const pixels = paint(asked);
+        expect(reads(asked, pixels, 0.6), colours).toBe(1);
+        expect(reads(asked, pixels, 2 / 3), colours).toBeGreaterThanOrEqual(0.95);
+      }
+    },
+  );
+
+  it.each(['mosaic', 'letters'] as const)(
+    '%s: its flowers, rings and ridges keep clear of the words',
+    (kind) => {
+      for (const seed of [7, 8, 9]) {
+        const asked = ask(kind, { seed, width: 640, height: 360 });
+        const pixels = paint(asked);
+        const patches = new Map<string, number[]>();
+        for (const [i, x, y] of middle(asked, 0.6)) {
+          const key = `${String(x >> 5)} ${String(y >> 5)}`;
+          const patch = patches.get(key) ?? [];
+          patch.push(((pixels[i] ?? 0) + (pixels[i + 1] ?? 0) + (pixels[i + 2] ?? 0)) / 3);
+          patches.set(key, patch);
+        }
+        const tones = [...patches.values()].map((p) => p.reduce((sum, v) => sum + v, 0) / p.length);
+        expect(Math.max(...tones) - Math.min(...tones)).toBeLessThan(20);
+      }
     },
   );
 

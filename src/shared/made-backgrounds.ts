@@ -12,8 +12,7 @@ export const COLOURS = {
   gold: 'Gold',
   charcoal: 'Charcoal',
   ivory: 'Ivory',
-  /** The two that nature needs: grass, and the sky by day. */
-  meadow: 'Meadow',
+  /** For the sky by day. */
   day: 'Daylight',
 } as const;
 export type BackgroundColours = keyof typeof COLOURS;
@@ -58,7 +57,7 @@ const FIRST: Record<BackgroundKind, BackgroundColours> = {
   blueprint: 'blue',
   halftone: 'saffron',
   grainy: 'red',
-  grass: 'meadow',
+  grass: 'evening',
   dithered: 'evening',
   paper: 'ivory',
   contour: 'ivory',

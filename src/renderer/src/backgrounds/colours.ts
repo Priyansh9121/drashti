@@ -7,8 +7,7 @@ import { clamp, ease, mix } from './noise';
  * (0 to 1) and how much of the second light is there; only here does it become colours, so all of them keep the family.
  *
  * Words stand on them. In the middle the ground is never brighter than white words can be read on at 7:1 (or, on Ivory,
- * darker than dark words can): the row is pressed together under that line there, never cut off. Only its far end, which
- * the painters keep for fine lines and glints, may shine through.
+ * darker than dark words can): the row is pressed together under that line there, never cut off.
  */
 
 interface Family {
@@ -45,11 +44,6 @@ const FAMILIES: Record<BackgroundColours, Family> = {
     own: ['#6b5230', '#cdba94', '#e9dec9', '#f0e7d6', '#f5eee1', '#f8f3e9', '#fbf7ef', '#fdfbf6', '#ffffff'],
     second: ['#8a5d17', '#dcb263', '#f0d9a6', '#faecce', '#fffbef'],
     words: 'dark',
-  },
-  meadow: {
-    own: ['#0e0f03', '#38340b', '#6b5d18', '#c4a748', '#f8eec4'],
-    second: ['#1a0f02', '#63420a', '#b07a18', '#f3bf52', '#fff3d0'],
-    words: 'light',
   },
   day: { own: ['#0a2148', '#154a8f', '#2f78c2', '#a3cdf0', '#ffffff'], second: WARM, words: 'light' },
 };
@@ -130,11 +124,8 @@ const DARKEST = 7 * (brightness(0x15, 0x17, 0x1c) + 0.05) - 0.05 + 0.01;
 const brightnessAt = (t: Float32Array, i: number): number =>
   brightness(t[i * 3] ?? 0, t[i * 3 + 1] ?? 0, t[i * 3 + 2] ?? 0);
 
-/**
- * The same table with every height pressed to the side of the line words need; `glints`: but for the very brightest,
- * which are few in what is drawn here and may be the whole of a picture of the library's.
- */
-function underWords(free: Float32Array, words: Family['words'], glints: boolean): Float32Array {
+/** The same table with every height pressed to the side of the line words need. */
+function underWords(free: Float32Array, words: Family['words']): Float32Array {
   const out = new Float32Array(free.length);
   let edge = 0;
   if (words === 'light') {
@@ -152,9 +143,7 @@ function underWords(free: Float32Array, words: Family['words'], glints: boolean)
         : words === 'light'
           ? knee + room * (1 - Math.exp(-past / room))
           : knee - room * (1 - Math.exp(-past / room));
-    const at = i / (STEPS - 1);
-    const shines = glints && words === 'light' ? ease(0.7, 0.92, at) * 0.8 : 0;
-    const k = clamp(Math.round(mix(j, i, shines)), 0, STEPS - 1) * 3;
+    const k = clamp(Math.round(j), 0, STEPS - 1) * 3;
     out[i * 3] = free[k] ?? 0;
     out[i * 3 + 1] = free[k + 1] ?? 0;
     out[i * 3 + 2] = free[k + 2] ?? 0;
@@ -171,11 +160,10 @@ export interface Tables {
   secondMiddle: Float32Array;
 }
 
-const made = new Map<string, Tables>();
+const made = new Map<BackgroundColours, Tables>();
 
-export function tablesOf(colours: BackgroundColours, glints: boolean): Tables {
-  const key = `${colours} ${String(glints)}`;
-  const have = made.get(key);
+export function tablesOf(colours: BackgroundColours): Tables {
+  const have = made.get(colours);
   if (have) return have;
   const { own, second, words } = FAMILIES[colours];
   const a = table(own);
@@ -184,10 +172,10 @@ export function tablesOf(colours: BackgroundColours, glints: boolean): Tables {
     words,
     own: a,
     second: b,
-    ownMiddle: underWords(a, words, glints),
-    secondMiddle: underWords(b, words, glints),
+    ownMiddle: underWords(a, words),
+    secondMiddle: underWords(b, words),
   };
-  made.set(key, tables);
+  made.set(colours, tables);
   return tables;
 }
 

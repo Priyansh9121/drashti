@@ -63,7 +63,7 @@ function drawnBy(
 function evening(seed: number): Source {
   const next = randomFrom(seed ^ 0x77e1);
   const noise = layered(softNoise(seed), 4);
-  const sun = turned(seed) ? 0.08 + next() * 0.04 : 0.88 + next() * 0.04;
+  const sun = turned(seed) ? 0.05 + next() * 0.03 : 0.92 + next() * 0.03;
   const low = 0.4 + next() * 0.05;
   const shore = 0.6;
   const sky = (u: number, v: number): [number, number] => {
@@ -95,19 +95,22 @@ function evening(seed: number): Source {
   });
 }
 
-/** A lotus from above, laid in a corner, row upon row of petals; a smaller one across from it. */
+/** A lotus from above, laid in a corner, row upon row of petals; a smaller one across from it. Both keep clear of the words. */
 function lotus(seed: number): Source {
   const next = randomFrom(seed ^ 0x10705);
   const noise = layered(softNoise(seed), 3);
   const flip = turned(seed);
   const flowers = [
-    { x: flip ? 0.03 : 1.75, y: 0.97, r: 0.66 },
-    { x: flip ? 1.76 : 0.02, y: 0.02, r: 0.38 },
+    { x: flip ? -0.03 : 1.808, y: 1.03, r: 0.41 },
+    { x: flip ? 1.79 : -0.012, y: -0.01, r: 0.34 },
   ];
   return drawnBy(960, 540, (u, v) => {
     const x = u * 1.778;
     let t = 0.12 + 0.08 * noise(x * 2.2, v * 2.2) + 0.1 * ease(0.9, 0, far(x, v));
     let w = 0;
+    // A line of gold all round, as such a floor has.
+    const rim = Math.min(x, 1.778 - x, v, 1 - v);
+    if (rim > 0.082 && rim < 0.103) [t, w] = [0.5, 1];
     for (const f of flowers) {
       const away = far(x - f.x, v - f.y) / f.r;
       if (away > 1.2) continue;
@@ -185,23 +188,34 @@ function fields(seed: number): Source {
   });
 }
 
-/** The sun half risen at one side, its rays right across. */
-function rays(seed: number): Source {
-  const next = randomFrom(seed ^ 0x5a17);
-  const noise = layered(softNoise(seed), 3);
+/** A valley at sunrise: ridge before ridge, high at both sides and low under the words, the sun over one of them. */
+function valley(seed: number): Source {
+  const noise = layered(softNoise(seed), 4);
   const flip = turned(seed);
-  const count = 26 + Math.floor(next() * 3) * 2;
+  const ridges = [0, 1, 2, 3].map((n) => {
+    const top = (u: number) => {
+      const side = ease(0.56, 1.04, Math.abs(u - 0.5) * 2);
+      const peaks = noise(u * (3.4 + n) + n * 17, n * 5 + 2);
+      return 0.83 + n * 0.05 - side * (0.5 - n * 0.115) - peaks * (0.03 + 0.24 * side);
+    };
+    return Float32Array.from({ length: 962 }, (_, i) => top((i - 0.5) / 960));
+  });
   return drawnBy(960, 540, (u, v) => {
-    const dx = (flip ? 1 - u : u) * 1.778 - 0.02;
-    const dy = v - 1.02;
-    const away = far(dx, dy);
-    if (away < 0.36) return [1 - 0.5 * ease(0.2, 0.36, away), 1];
-    if (away < 0.41) return [0.02, 0];
-    const turn = (Math.atan2(dy, dx) / 6.28319) * count;
-    const wide = Math.abs(turn - Math.round(turn)) * 2;
-    const long = Math.round(turn) & 1 ? 0.95 : 1.55;
-    const ray = ease(0.62, 0.36, wide) * ease(long + 0.5, long * 0.4, away);
-    return [clamp(0.06 + 0.86 * ray + 0.12 * noise(u * 5, v * 5)), clamp(1.5 - away)];
+    const x = flip ? u : 1 - u;
+    const i = Math.round(u * 960);
+    const near = Math.exp(-x * 2.6);
+    for (let n = 3; n >= 0; n--) {
+      const top = ridges[n]?.[i] ?? 1;
+      if (v < top) continue;
+      // The slope that faces the sun is lit; each ridge sinks into the haze before the next.
+      const slope = ((ridges[n]?.[i + 1] ?? top) - top) * 960 * (flip ? -1 : 1);
+      const lit = ease(-1.6, 1.5, slope);
+      const deep = Math.exp((top - v) * (9 - n));
+      return [0.1 + deep * (0.3 + 0.5 * lit) * (0.7 + 0.5 * near), clamp(near * 1.5 * deep + 0.15)];
+    }
+    const sun = far((x - 0.085) * 1.778, v - 0.15);
+    if (sun < 0.095) return [1 - 0.25 * ease(0.03, 0.095, sun), 1];
+    return [clamp(0.42 * Math.exp((0.095 - sun) * 9)), 1];
   });
 }
 
@@ -505,7 +519,7 @@ const mosaic: Painter = (s) => {
       const r = (n: number) => chance(i, j, s.seed + n);
       const x = (i + 0.5) * cell;
       const y = (j + 0.5) * cell;
-      const gold = r(5) > 0.965;
+      const gold = r(5) > 0.985;
       return {
         x: x + (r(0) - 0.5) * 1.7,
         y: y + (r(1) - 0.5) * 1.7,
@@ -747,8 +761,8 @@ const SIGNS: readonly (readonly number[])[] = [
 /** A picture written in signs, a fuller one where it is lighter, and whole squares where it is brightest. */
 const letters: Painter = (s) => {
   const { width, k } = s;
-  const look = lookAt(s, rays);
-  const dot = Math.max(1, Math.round(2.6 * k));
+  const look = lookAt(s, valley);
+  const dot = Math.max(1, Math.round(2 * k));
   const wide = dot * 7;
   const high = dot * 10;
   const columns = Math.ceil(width / wide);
@@ -781,7 +795,7 @@ const letters: Painter = (s) => {
       if (n === 10) on = column >= -1 && row >= -1 && column < 5 && row < 8 ? 1 : 0;
       else if (row >= 0 && row < 7 && column >= 0 && column < 5)
         on = ((SIGNS[n]?.[row] ?? 0) >> (4 - column)) & 1;
-      own[x] = ground + on * (0.14 + (tone[i] ?? 0) * 0.5) * s.ink;
+      own[x] = ground + on * (0.21 + (tone[i] ?? 0) * 0.5) * s.ink;
       second[x] = on * (warm[i] ?? 0);
     }
   };
