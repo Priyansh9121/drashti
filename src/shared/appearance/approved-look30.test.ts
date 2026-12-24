@@ -134,7 +134,7 @@ describe('the owner’s colours: nineteen of glass, 53 shiny ones and two simple
       expect(least(down, t), `${id}: down the tools`).toBeGreaterThanOrEqual(1.35);
       expect(vars['--console-ems'], `${id}: the metal its keys take their light from`).toBe(t.ems);
     }
-    expect(light).toBe(21);
+    expect(light).toBe(30);
   });
   it('gives each part of every colour a paint of its own, and every key words that read', () => {
     // The owner, 23 Dec: "use multiple colours maybe 5-6 different colours, (different for buttons, toggle, hover, etc.)".
