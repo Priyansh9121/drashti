@@ -131,13 +131,13 @@ float letters(vec2 at, float soft) {
   vec2 e = step(vec2(0), at) * step(at, vec2(1));
   return textureLod(uText, at, soft).a * e.x * e.y;
 }
-/** Towards the letter, as long as it is steep there: taken from a ring of places \`wide\` pixels round. */
-vec2 slope(vec2 at, float wide) {
-  vec2 px = wide / vec2(textureSize(uText, 0)), s = vec2(0);
+/** Towards the letter, as long as it is steep there: taken from a ring of places \`wide\` round it (a share of the plate). */
+vec2 slope(vec2 at, vec2 wide) {
+  vec2 s = vec2(0);
   for (int i = 0; i < 8; i++) {
     float a = float(i) * .7853982;
     vec2 d = vec2(cos(a), sin(a));
-    s += d * letters(at + d * px, .6);
+    s += d * letters(at + d * wide, .6);
   }
   return s * .25;
 }

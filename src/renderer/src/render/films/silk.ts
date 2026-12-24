@@ -185,7 +185,9 @@ void main() {
     float r = length(k), leaf = 3.6 + 2.6 * abs(cos(atan(k.y, k.x) * 2.));
     zari = max(smoothstep(px, 0., abs(max(abs(k.x), abs(k.y)) - 8.6) - 1.2), smoothstep(px * .8, 0., r - leaf) - smoothstep(px * .7, 0., r - 1.4));
   }
-  float woven = smoothstep(px, -px, abs(e - 18.5) - 9.);
+  float woven = smoothstep(1., -1., (abs(e - 18.5) - 9.) / min(px, 5.));
+  // Drawn small (a tile of the studio), its threads are finer than a pixel: an even gold, not stripes.
+  zari = mix(zari, woven * .55, smoothstep(3.6, 8., px));
   vec3 gn = normalize(n + vec3(sin(m.x * 2.1) * .12 - .10, sin(m.y * 2.1) * .12 - .42, 0));
   vec3 g = gold(gn) * mix(uAccent * 1.3, vec3(1), .45);
   g = mix(g, vec3(1., .92, .70), clamp(shine * .5 + gloss * .3, 0., 1.)) * mix(.5, 1., valley);

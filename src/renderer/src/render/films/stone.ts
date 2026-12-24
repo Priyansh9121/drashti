@@ -150,7 +150,7 @@ void main() {
     t = letters(w, 0.) * done;
     // Small letters are cut finer, or their edges would fill them.
     float fine = step(uUnder, m.y);
-    n = normalize(n + vec3(slope(w, mix(2.4, 1.3, fine)), 0) * mix(1.7, 1., fine) * done);
+    n = normalize(n + vec3(slope(w, mix(2.4, 1.3, fine) / uPage), 0) * mix(1.7, 1., fine) * done);
     deep = t;
     // A lip round each cut: what is cut away in the first light shows raw and bright.
     c = mix(c, uInk, t * .97);

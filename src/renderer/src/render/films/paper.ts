@@ -161,7 +161,7 @@ void main() {
     vec2 w = m / uPage;
     float t = letters(w, 0.) * uSaid;
     // Pressed in: the paper goes down towards a letter, so its far edges face the light.
-    n = normalize(n + vec3(slope(w, 1.8), 0) * .7 * uSaid + vec3(f * .7, f * .5, 0));
+    n = normalize(n + vec3(slope(w, 1.8 / uPage), 0) * .7 * uSaid + vec3(f * .7, f * .5, 0));
     c = uGround * (1. + f * .55);
     // A line of gold leaf round the sheet, pressed in as well.
     vec2 e2 = min(m, uPlate.zw - m);
