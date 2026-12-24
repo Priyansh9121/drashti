@@ -33,7 +33,7 @@ const drawn = (
 describe('the length a slide layer draws (and shows as data-transition-ms)', () => {
   it('an added kind the policy draws as a dissolve runs the 500 ms Fade, however long it was asked', () => {
     for (const ms of [100, 620, 4000]) {
-      expect(drawn('crash-zoom', ms, 'calm')).toEqual({ kind: 'dissolve', ms: 500 });
+      expect(drawn('crash-zoom', ms, 'calm', { reduced: true })).toEqual({ kind: 'dissolve', ms: 500 });
       expect(drawn('whip-pan', ms, 'calm', { reduced: true })).toEqual({ kind: 'dissolve', ms: 500 });
       expect(drawn('whip-pan', ms, 'bold', { reduced: true })).toEqual({ kind: 'dissolve', ms: 500 });
     }
@@ -124,8 +124,8 @@ describe('a change whose drawing failed', () => {
     const failures = effectFailed(none, 'whirlwind', 'kind', 'a@1');
     expect(drawnAt(failures, 'b@2')).toEqual(all.filter((kind) => kind !== 'whirlwind'));
     expect(effectFailed(failures, 'whirlwind', 'kind', 'c@3').kinds).toEqual(['whirlwind']);
-    expect(effects).toContain(
-      "onFailure(kind, shader === 'whirlwind' || shader === 'universes' ? 'kind' : 'chip')",
+    expect(effects).toMatch(
+      /onFailure\(\s*kind,\s*shader === 'whirlwind' \|\| shader === 'universes' \|\| isHallMove\(shader\)\s*\? 'kind'\s*: 'chip',?\s*\)/u,
     );
     expect(effects).toContain("onFailure(kind, 'slide')");
   });

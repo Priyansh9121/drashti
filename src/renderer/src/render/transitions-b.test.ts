@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TransitionKind } from '../../../shared/model';
 import { TRANSITION_KINDS } from '../../../shared/model';
 import type { Size } from '../../../shared/scaling';
-import { CATALOGUE_TRANSITIONS, HELD_FADES31 } from '../../../shared/transition-registry';
+import { CATALOGUE_TRANSITIONS } from '../../../shared/transition-registry';
 import { resolveTransitionKind } from './catalogue-motion';
 import type { PartFrame, TransitionPartsFrame } from './transition-parts';
 import { transitionBFrame } from './transitions-b';
@@ -75,7 +75,7 @@ describe.each(OWNED)('%s catalogue frames', (kind, durationMs) => {
         expect(part.clip === '' || /^inset\([\d.%\s]+\)$/u.test(part.clip)).toBe(true);
       }
       expect(frame.flash).toBeGreaterThanOrEqual(0);
-      expect(frame.flash).toBeLessThanOrEqual(0.36);
+      expect(frame.flash).toBeLessThanOrEqual(0.16);
     }
   });
 
@@ -85,8 +85,8 @@ describe.each(OWNED)('%s catalogue frames', (kind, durationMs) => {
       const calm = { movement: 'calm' as const, interfaceMotion };
       const reduced = { ...bold, prefersReducedMotion: true };
       expect(resolveTransitionKind(kind, bold)).toBe(kind);
-      // alpha.31: chosen, it plays on a Calm screen too, but for the two that throw a white flash.
-      expect(resolveTransitionKind(kind, calm)).toBe(HELD_FADES31.includes(kind) ? 'dissolve' : kind);
+      // alpha.31: chosen, it plays on a Calm screen too.
+      expect(resolveTransitionKind(kind, calm)).toBe(kind);
       expect(resolveTransitionKind(kind, reduced)).toBe('dissolve');
     }
   });
@@ -180,25 +180,33 @@ describe('T10–T18 camera vocabulary moves words and ornaments at separate dept
     expect(sample('speed-line-wipe', 620 / 630).words.in.transform).toBe('');
   });
 
-  it('T17 slams words from 180%, uses one 30% flash, and falls back to Line cascade on a kirtan', () => {
+  it('T17 slams words from 180%, throws one soft light, and falls back to Line cascade on a kirtan', () => {
     expect(sample('crash-zoom', 60 / 420).words.in).toEqual({
       opacity: 0,
       transform: 'scale(1.8)',
       clip: '',
     });
     expect(sample('crash-zoom', 60 / 420).ornaments.in.transform).toBe('scale(1.25)');
-    expect(sample('crash-zoom', 190 / 420).flash).toBeCloseTo(0.3, 12);
+    expect(sample('crash-zoom', 190 / 420).flash).toBeCloseTo(0.16, 12);
     expect(resolveTransitionKind('crash-zoom', { movement: 'bold', kirtan: true })).toBe('line-cascade');
   });
 
-  it('T18 cuts words on frame zero with a 105% settle while pictures still dissolve', () => {
+  it('T18 cuts words on frame zero with a 105% settle and a small shake while pictures still dissolve', () => {
     const first = sample('impact-cut', 0);
     expect(first.words.in).toEqual({ opacity: 1, transform: 'scale(1.05)', clip: '' });
     expect(first.words.out).toEqual(hidden);
     expect(first.ornaments.in.transform).toBe('scale(1.02)');
     expect(first.ornaments.out).toEqual(hidden);
     expect(first.pictures).toEqual({ in: 0, out: 1 });
-    expect(sample('impact-cut', 1 / 300).flash).toBeCloseTo(0.36, 12);
+    expect(sample('impact-cut', 1 / 300).flash).toBeCloseTo(0.16, 12);
+    // The shake: both ways, never more than a hundredth of the height, and still by the time it can be read.
+    const across = Array.from({ length: 301 }, (_, ms) =>
+      Number(/translate\((-?[\d.e-]+)px/u.exec(sample('impact-cut', ms / 300).words.in.transform)?.[1] ?? 0),
+    );
+    expect(Math.max(...across)).toBeGreaterThan(5);
+    expect(Math.min(...across)).toBeLessThan(-2);
+    expect(Math.max(...across.map(Math.abs))).toBeLessThan(10.8);
+    expect(Math.max(...across.slice(240).map(Math.abs))).toBeLessThan(0.6);
   });
 });
 
@@ -233,9 +241,9 @@ describe('flat transition effects', () => {
   });
 
   it.each([
-    ['crash-zoom', 420, 0.3],
-    ['impact-cut', 300, 0.36],
-  ] as const)('%s flashes once for at most 160ms at catalogue pace', (kind, duration, peak) => {
+    ['crash-zoom', 420, 0.16],
+    ['impact-cut', 300, 0.16],
+  ] as const)('%s throws its light once, for at most 160ms at catalogue pace', (kind, duration, peak) => {
     let segments = 0;
     let lit = 0;
     let previous = false;

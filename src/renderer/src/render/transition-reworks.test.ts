@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import fixture from './__fixtures__/transition-reworks-approved-r3.json';
 import { PHASE2_TRANSITIONS } from '../../../shared/phase2-transition-registry';
 import { TRANSITION_KINDS } from '../../../shared/model';
-import { TRANSITION_REWORK_SOURCE_SHA256, TRANSITION_REWORKS } from '../../../shared/transition-reworks-29';
+import { HALL_DEPTHS } from '../../../shared/hall-moves';
+import {
+  isTransitionRework,
+  TRANSITION_REWORK_SOURCE_SHA256,
+  TRANSITION_REWORKS,
+} from '../../../shared/transition-reworks-29';
 import { transitionReworkFrame, transitionReworkSnapshot } from './transition-reworks';
 import { catalogueFrame } from './catalogue-paint';
 import { resolveTransitionKind } from './catalogue-motion';
@@ -35,10 +40,17 @@ describe('the reviewed R3 structures and owner-directed word timing preserve the
       );
     },
   );
-  it.each(['barn-doors-v', 'zoom-through'] as const)(
-    'uses the existing Fade if the real3D rework %s has no GPU',
-    (kind) => {
-      expect(resolveTransitionKind(kind, { movement: 'bold', gpuAvailable: false })).toBe('dissolve');
+  it.each(HALL_DEPTHS)(
+    'draws $kind, the other two, as whole slides on the graphics chip, and as the existing Fade without one',
+    ({ kind }) => {
+      for (const movement of ['bold', 'calm'] as const) {
+        expect(resolveTransitionKind(kind, { movement })).toBe(kind);
+        expect(resolveTransitionKind(kind, { movement, gpuAvailable: false })).toBe('dissolve');
+      }
+      const frame = catalogueFrame(kind, 0.3, { width: 1280, height: 720 });
+      expect(frame).not.toHaveProperty('rework');
+      expect(frame.gpu).toBe(kind);
+      expect(transitionReworkSnapshot(kind, 0.3)).toBeUndefined();
     },
   );
   it('does not leave the old per-unit translation running under stationary native-word entry', () => {
@@ -51,9 +63,12 @@ describe('the reviewed R3 structures and owner-directed word timing preserve the
   });
   it('pins the approved source and retains all40 new IDs and the27 original slots', () => {
     expect(fixture.sourceSha256).toBe(TRANSITION_REWORK_SOURCE_SHA256);
-    expect(PHASE2_TRANSITIONS).toHaveLength(47);
-    expect(TRANSITION_KINDS).toHaveLength(74);
-    expect(new Set(TRANSITION_KINDS).size).toBe(74);
+    expect(fixture.items.map((item) => item.id).filter((kind) => !isTransitionRework(kind))).toEqual(
+      HALL_DEPTHS.map((item) => item.kind),
+    );
+    expect(PHASE2_TRANSITIONS).toHaveLength(53);
+    expect(TRANSITION_KINDS).toHaveLength(80);
+    expect(new Set(TRANSITION_KINDS).size).toBe(80);
     expect(TRANSITION_KINDS.slice(67)).toEqual([
       'gold-dust',
       'photo-tunnel',
@@ -62,6 +77,12 @@ describe('the reviewed R3 structures and owner-directed word timing preserve the
       'whirlwind',
       'universes',
       'curved-reveal',
+      'liquid',
+      'fluted-glass',
+      'ink-in-water',
+      'lens',
+      'silk-curtain',
+      'dawn',
     ]);
   });
   it.each(fixture.items)('publishes the approved name/tier/pace for $id', (item) => {
@@ -71,10 +92,13 @@ describe('the reviewed R3 structures and owner-directed word timing preserve the
       durationMs: item.defaultMs,
     });
   });
-  it.each(fixture.items)('ports the approved abstract geometry and native word poses for $id', (item) => {
-    for (const sample of item.sampleFrames)
-      expect(transitionReworkSnapshot(item.id, sample.p)).toEqual(sample);
-  });
+  it.each(fixture.items.filter((item) => isTransitionRework(item.id)))(
+    'ports the approved abstract geometry and native word poses for $id',
+    (item) => {
+      for (const sample of item.sampleFrames)
+        expect(transitionReworkSnapshot(item.id, sample.p)).toEqual(sample);
+    },
+  );
   it.each(TRANSITION_REWORKS)(
     'seeks $kind deterministically, keeps pictures untransformed, and restores words',
     (item) => {

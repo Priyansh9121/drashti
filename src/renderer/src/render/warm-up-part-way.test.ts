@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { isDeckNativeTransition } from '../../../shared/deck-transition';
+import { isHallMove } from '../../../shared/hall-moves';
 import { MOVEMENTS } from '../../../shared/looks';
 import { TRANSITION_KINDS } from '../../../shared/model';
 import { isPhase2Transition } from '../../../shared/phase2-transition-registry';
@@ -30,7 +31,7 @@ describe('the warm-up, part-way where it looks', () => {
     for (const movement of MOVEMENTS)
       for (const kind of TRANSITION_KINDS.filter((k) => k !== 'cut')) {
         // Drawn on Calm as on Bold where it is chosen (alpha.31), and warmed once.
-        if (movement === 'calm' && WORD_MOVES31.includes(kind)) continue;
+        if (movement === 'calm' && (WORD_MOVES31.includes(kind) || isHallMove(kind))) continue;
         const scene = scenes.find((s) => s.key === `${kind}/${movement}`);
         const layer = scene?.state(true, AT).layers.slide;
         const asked = layer?.transition;

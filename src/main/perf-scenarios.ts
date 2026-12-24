@@ -54,7 +54,7 @@ import { sw } from './switches';
  *   and a Max takeover. Every lower-thirds scenario plays its rows on screens moving Bold.
  * - transitions-29 (the scope audit's row 13; main/perf-animations.ts): after the import, every alpha.29 slide
  *   transition that moves only in Pro or Max, on screens moving Bold, each pressed three times: the frames each screen
- *   drew over its whole length.
+ *   drew over its whole length. transitions-more: the same for "Water, glass and light".
  *
  * Any of them with DRASHTI_PERF_CPU_THROTTLE=<rate> (2 to 20; the alpha.29 scope audit's local runs used 4): every
  * page that draws the show and the operator window are slowed that many times over from when the measured part begins
@@ -89,6 +89,7 @@ export const PERF_SCENARIOS = [
   'lower-thirds-29-pro',
   'lower-thirds-29-max',
   'transitions-29',
+  'transitions-more',
   'animations',
 ] as const;
 export type PerfScenario = (typeof PERF_SCENARIOS)[number];
@@ -473,7 +474,8 @@ export function startScenario(name: PerfScenario, deps: ScenarioDeps): ScenarioR
     case 'lower-thirds-29-max':
       return lowerThirdsScenario(deps, name, rowRange(sw('DRASHTI_PERF_ROWS')));
     case 'transitions-29':
-      return transitions29Scenario(deps);
+    case 'transitions-more':
+      return transitions29Scenario(deps, name);
     case 'animations':
       return animationsScenario(deps);
   }

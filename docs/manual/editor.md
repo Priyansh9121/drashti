@@ -131,17 +131,29 @@ Simple Mode has **Translation status…** to read the saved checks. It cannot wr
 3. Press **Comes on with**: **Slide changes** opens, with a small picture of each change. Point at one to see it move, then click the one you want.
 4. Press **Preview** to see it.
 
-**Slide changes** shows **The presentation’s** and **Cut (at once)** at its top, then the **Big moments**, then the others in groups (**Fade**, **Move**, **Reveal**, **Light**, **Depth**, **Words** and **Special**). The line at its foot says what to know about the one you point at. The arrow keys go from one to the next, and **Enter** chooses it. The same window opens from a presentation's **Slides come on with**, a deck slide's transition and a Repeat Slides playlist's **Transition**. With **Motion** set to **Reduced**, its pictures keep still.
+**Slide changes** shows **The presentation’s** and **Cut (at once)** at its top, then **Water, glass and light**, then the **Big moments**, then the others in groups (**Fade**, **Move**, **Reveal**, **Light**, **Depth**, **Words** and **Special**). The line at its foot says what to know about the one you point at. The arrow keys go from one to the next, and **Enter** chooses it. The same window opens from a presentation's **Slides come on with**, a deck slide's transition and a Repeat Slides playlist's **Transition**. With **Motion** set to **Reduced**, its pictures keep still.
 
 ![Slide changes: point at a picture to see it move](../screenshots/slide-changes.png)
 
-There are 74 changes to choose from, and the hall's screens play the one you choose. **Taking** sets how many seconds it takes; many, such as **Wipe**, **Push** and **Zoom**, are over in about a second in the hall, even if **Taking** says more. Pictures always fade, except in **Slide**, the Big moments and **Curved reveal**.
+There are 80 changes to choose from, and the hall's screens play the one you choose. **Taking** sets how many seconds it takes; many, such as **Wipe**, **Push** and **Zoom**, are over in about a second in the hall, even if **Taking** says more. Pictures always fade, except in **Slide**, **Water, glass and light**, the Big moments, **Curved reveal**, **Depth shutters** and **Nested frame passage**.
 
-Some are a plain **Fade** in the hall:
+On a slow computer, or one set to reduce motion, most are a plain **Fade** in the hall.
 
-- Most of them, on a slow computer or one set to reduce motion.
-- Always **Crash zoom**, **Impact cut** and **Soft flare**, whose light would flash too often when **Next** is pressed quickly.
-- Always **Ripple**, **Noise dissolve**, **Curtain**, **Page turn**, **Particles to words**, **Swirl**, **Pixels settle**, **Depth shutters** and **Nested frame passage**, which LIVE could not show as the hall would play them.
+LIVE shows a plain **Fade** while the hall plays the change itself for these:
+
+- **Water, glass and light** and the **Big moments**.
+- **Ripple**, **Noise dissolve**, **Curtain**, **Page turn**, **Particles to words**, **Swirl**, **Pixels settle**, **Depth shutters** and **Nested frame passage**.
+
+Press **Next** again while one of these still plays (a Big moment apart), and the slide after it comes with a plain **Fade**, so quick presses never flicker.
+
+**Water, glass and light** are six calm changes of the whole slide, its picture too. Each takes about a second, and its words can be read well before that:
+
+- **Liquid**: the next slide rises like clear water.
+- **Fluted glass**: upright glass draws the old slide aside.
+- **Ink in water**: the next slide blooms through the old one.
+- **Lens**: a clear lens passes, and the next slide is behind it.
+- **Silk curtain**: a fold of light silk is drawn across.
+- **Dawn**: light comes up from below, and the next slide stands in it.
 
 The six **Big moments** are **Gold dust**, **Photo tunnel**, **Through a letter**, **Line drawing**, **Whirlwind** and **Through the universes**. They play only on a slide you choose them for.
 

@@ -233,32 +233,7 @@ function sample(index: number, p: number): ReworkSnapshot {
       );
       break;
     }
-    case 9:
-      for (let n = 0; n < 2; n++) {
-        const x = n ? 648 : 192,
-          width = n ? 440 : 448;
-        commands.push(
-          command(
-            `depth-panel-${n}`,
-            'extruded-quad',
-            {
-              points: [
-                [x, 264],
-                [x + width, 264],
-                [x + width, 436],
-                [x, 436],
-              ],
-              depth: 18 + n * 6,
-              hinge: n ? 'right' : 'left',
-              rotateY: round((n ? 1 : -1) * 88 * u),
-              colourSide: 'look-ground',
-            },
-            1 - u,
-          ),
-        );
-      }
-      break;
-    case 10: {
+    case 9: {
       const r = 1600 * u,
         cut = 520 * (1 - u);
       const arc = (cx: number, cy: number, rx: number, ry: number, reverse: boolean) =>
@@ -280,7 +255,7 @@ function sample(index: number, p: number): ReworkSnapshot {
       commands.push(ellipse('lens-rim', 640, 520 - 180 * u, r, r * 0.85, a * 0.25));
       break;
     }
-    case 11: {
+    case 10: {
       const point = (column: number, row: number) => [
         192 + column * 224 + (column > 0 && column < 4 ? 8 * a * Math.sin(row + p * Math.PI) : 0),
         168 + row * 24 + (row > 0 && row < 3 ? 12 * a * Math.sin(column * 1.3 + p * Math.PI * 2) : 0),
@@ -305,7 +280,7 @@ function sample(index: number, p: number): ReworkSnapshot {
         );
       break;
     }
-    case 12:
+    case 11:
       for (let n = 0; n < 9; n++) {
         const x = 152 + n * 116,
           y = n % 2 ? 460 : 236;
@@ -320,7 +295,7 @@ function sample(index: number, p: number): ReworkSnapshot {
         );
       }
       break;
-    case 13: {
+    case 12: {
       const angle = -Math.PI / 2 + 2 * Math.PI * ease(p);
       commands.push(
         command(
@@ -339,34 +314,7 @@ function sample(index: number, p: number): ReworkSnapshot {
       );
       break;
     }
-    case 14:
-      for (let n = 0; n < 3; n++) {
-        const inset = n * 20,
-          x = 168 + inset,
-          y = 236 + inset,
-          w = 944 - inset * 2,
-          h = 228 - inset * 2;
-        commands.push(
-          command(
-            `open-volume-${n}`,
-            'extruded-frame',
-            {
-              x,
-              y,
-              width: w,
-              height: h,
-              edge: 5 + n * 2,
-              depth: 20,
-              z: n * 36,
-              cameraZ: round(560 - 96 * u),
-              cameraX: round(16 * a),
-            },
-            a,
-          ),
-        );
-      }
-      break;
-    case 15:
+    case 13:
       for (let n = 0; n < 3; n++) {
         const skew = (n - 1) * 18 * a,
           y = 444 + n * 10;
@@ -384,7 +332,7 @@ function sample(index: number, p: number): ReworkSnapshot {
         );
       }
       break;
-    case 16:
+    case 14:
       for (let n = 0; n < 2; n++) {
         const width = n ? 672 : 880,
           x = (1280 - width) / 2,
@@ -396,7 +344,7 @@ function sample(index: number, p: number): ReworkSnapshot {
         );
       }
       break;
-    case 17:
+    case 15:
       for (let n = 0; n < 7; n++) {
         const x = 220 + n * 124,
           release = ease((p - 0.25 - n * 0.012) / 0.25),
@@ -485,7 +433,6 @@ export function approvedReworkFrame(
       kind: metadata.kind,
       commands: snapshot.decoration,
       wordProgress,
-      ...('scene' in metadata ? { scene: metadata.scene } : {}),
     },
   };
 }

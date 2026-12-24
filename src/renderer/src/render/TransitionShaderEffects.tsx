@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { isBigMoment30 } from '../../../shared/big-moments30';
+import { drawsWholeSlides, isHallMove } from '../../../shared/hall-moves';
 import type { Size } from '../../../shared/scaling';
 import type {
   Phase2TransitionKind,
@@ -50,6 +50,7 @@ export function TransitionShaderEffects({
     if (!hostElement || !canvas.current) return;
     const roots = (refs: (RefObject<HTMLDivElement | null> | undefined)[]) =>
       refs.map((ref) => ref?.current ?? null).filter((node): node is HTMLDivElement => node !== null);
+    const whole = drawsWholeSlides(shader);
     const binding = bindTransitionShader({
       host: hostElement,
       canvas: canvas.current,
@@ -60,22 +61,21 @@ export function TransitionShaderEffects({
       active: true,
       visible: true,
       gpu,
-      // These two alone need WebGL2: a chip that refuses it still draws every other change.
-      onFailure: () => onFailure(kind, shader === 'whirlwind' || shader === 'universes' ? 'kind' : 'chip'),
+      // Whirlwind, Through the universes and "Water, glass and light" need WebGL2: a chip that refuses it still draws
+      // every other change.
+      onFailure: () =>
+        onFailure(
+          kind,
+          shader === 'whirlwind' || shader === 'universes' || isHallMove(shader) ? 'kind' : 'chip',
+        ),
       onCaptureFailure: () => onFailure(kind, 'slide'),
-      incoming: () =>
-        roots([...(isBigMoment30(shader) ? [incomingPictures] : []), incomingOrnaments, incoming]),
-      outgoing: () =>
-        roots([...(isBigMoment30(shader) ? [outgoingPictures] : []), outgoingOrnaments, outgoing]),
-      ...(shader === 'letter-portal'
-        ? { outgoingShape: () => roots([outgoing]), outgoingBackground: () => roots([outgoingPictures]) }
-        : {}),
-      ...(shader === 'gold-dust' ||
-      shader === 'line-drawing' ||
-      shader === 'photo-tunnel' ||
-      shader === 'whirlwind'
+      // One that draws whole slides is given their pictures too.
+      incoming: () => roots([...(whole ? [incomingPictures] : []), incomingOrnaments, incoming]),
+      outgoing: () => roots([...(whole ? [outgoingPictures] : []), outgoingOrnaments, outgoing]),
+      ...(shader === 'letter-portal' ? { outgoingShape: () => roots([outgoing]) } : {}),
+      ...(whole && !isHallMove(shader) && shader !== 'universes'
         ? {
-            incomingBackground: () => roots([incomingPictures]),
+            ...(shader === 'letter-portal' ? {} : { incomingBackground: () => roots([incomingPictures]) }),
             outgoingBackground: () => roots([outgoingPictures]),
           }
         : {}),
