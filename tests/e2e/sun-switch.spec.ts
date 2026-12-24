@@ -33,7 +33,7 @@ async function rests(win: Page, pill: Locator, name: string): Promise<void> {
   await expect(win.locator('html')).toHaveAttribute('data-appearance', id);
   await expect(stop(pill, name)).toBeChecked();
   await expect(win.locator("[data-showpiece31='day']")).toHaveCount(0);
-  // Its knob stands there: as wide as a stop and a bit, over the middle of it.
+  // Its knob stands there: over the middle of the stop, at the two ends a twelfth of one further in (the pill's rim).
   await expect
     .poll(async () => {
       const [knob, at] = await Promise.all([
@@ -42,7 +42,7 @@ async function rests(win: Page, pill: Locator, name: string): Promise<void> {
       ]);
       return knob && at ? Math.abs(knob.x + knob.width / 2 - at.x - at.width / 2) / at.width : 1;
     })
-    .toBeLessThan(0.06);
+    .toBeLessThan(0.1);
 }
 interface Way {
   /** How many crossings were laid over the window, the most at one time, and whether one took a press. */
