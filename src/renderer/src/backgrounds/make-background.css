@@ -1,7 +1,7 @@
 /* Make a background (MakeBackground.tsx): the 22 on the left, the chosen one large beside them. */
 .made-window {
   width: min(80rem, 100%);
-  height: min(50rem, 100%);
+  height: min(46rem, 100%);
 }
 
 .made-body {
@@ -71,7 +71,9 @@
   flex-direction: column;
   gap: 12px;
   overflow-y: auto;
-  padding-block: 16px;
+  /* Room for its buttons' shadows, which a scrolling box cuts off. */
+  margin-inline: -8px;
+  padding: 16px 8px;
 }
 
 .made-sample {
