@@ -4,7 +4,7 @@ import { holdStill, launchApp, operatorPage, operatorReady, type PageGlobals } f
 
 /*
  * The Sound desk's two levels are round knobs (alpha.31, sound/LevelKnob.tsx): turned by a drag up and down or round, by
- * the wheel, by the keys and by a typed number; a double-click is full. The Mute keys and all else in the desk stand where
+ * the wheel, by the keys and by a typed number; a double-click changes nothing. The Mute keys and all else in the desk stand where
  * they stood. Quiet: no sound is played.
  */
 
@@ -103,8 +103,25 @@ test('a level is turned by the hand, the wheel, a key and a number, and its lamp
       return audio(win);
     })
     .toBeGreaterThan(35);
-  await slider.dblclick();
+
+  // Turned down from louder, then double-clicked by accident, in its middle and on its loud side, the hand not quite
+  // still: it is never louder than before the first press, for that cannot be taken back in a hall.
+  await win.keyboard.press('End');
   await expect.poll(() => audio(win)).toBe(100);
+  await win.mouse.down();
+  for (let by = 6; by <= 72; by += 6) await win.mouse.move(x, y + by);
+  await win.mouse.up();
+  await expect.poll(() => audio(win)).toBe(40);
+  for (const aside of [0, 14]) {
+    await win.mouse.move(x + aside, y);
+    for (const clickCount of [1, 2]) {
+      await win.mouse.down({ clickCount });
+      await win.mouse.move(x + aside + clickCount - 1, y - 1);
+      await win.mouse.up({ clickCount });
+    }
+    await holdStill(async () => (await audio(win)) === 40, 500, 'a double-click never makes the hall louder');
+    await expect(slider).toHaveValue('40');
+  }
   expect((await levels(win))?.video).toEqual({ level: 1, muted: false });
   await expectNoSeriousA11yIssues(win, 'the sound’s knobs', '[data-testid="sound-levels"]');
   await app.close();

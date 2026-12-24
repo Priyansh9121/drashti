@@ -171,9 +171,6 @@ export function useKnob(level: number, turn: (level: number) => void) {
         letGo();
       },
       onLostPointerCapture: letGo,
-      onDoubleClick: () => {
-        if (drawn()) turnTo(100);
-      },
       onBlur: () => {
         setTyped(null);
       },

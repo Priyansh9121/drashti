@@ -31,7 +31,7 @@ import '../operator/layout-live.css';
 const NAMES: Readonly<Record<SoundKind, string>> = { audio: 'Audio', video: 'Video' };
 
 /** How a round level is turned, said beside it as the window says all such things. */
-const KNOB_WORDS = 'Drag up for louder. Double-click for 100%. Or click it, type a number and press Enter.';
+const KNOB_WORDS = 'Drag up for louder. Or click it, type a number and press Enter.';
 
 /** How long a level just moved shows where the hand left it, before the engine's word on it (ms). */
 const SETTLE_MS = 600;
