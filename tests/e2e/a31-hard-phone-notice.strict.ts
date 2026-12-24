@@ -95,15 +95,15 @@ for (const engine of ['chromium', 'webkit'] as const)
         const at = `${String(width)} x ${String(height)}`;
         await page.setViewportSize({ width, height });
         const clear = page.getByTestId('remote-clear-slide');
-        // The page is laid out anew for each size: its places are taken once they stand still and a finger reaches them.
+        // The page is laid out anew for each size: its places are taken once they stand still.
         let before: string[] = [];
         await expect(async () => {
           await clear.scrollIntoViewIfNeeded({ timeout: 2000 });
           const was = before;
           before = await places(buttons);
           expect(before).toEqual(was);
-          expect(before.join('\n'), at).not.toMatch(/covered|not there/u);
         }).toPass({ timeout: 20_000 });
+        expect(before.join('\n'), at).not.toMatch(/covered|not there/u);
         await clear.click();
         await expect(said, at).toBeVisible();
         expect.soft(await places(buttons), `${at}, with the words up`).toEqual(before);
