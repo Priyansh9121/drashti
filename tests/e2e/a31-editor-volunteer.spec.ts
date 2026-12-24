@@ -487,9 +487,9 @@ test('the few tools fit from 1024 to 1920 wide and nothing in them is cut off, w
           ),
         )
         .map((el) => `cut: ${el.textContent}`);
-      return [row, top, line].flatMap((part) => {
+      const controls = [row, top, line].flatMap((part) => {
         const own = part.getBoundingClientRect();
-        return [...words, ...part.querySelectorAll('button, select, input:not([aria-hidden])')]
+        return [...part.querySelectorAll('button, select, input:not([aria-hidden])')]
           .filter((el) => el.getClientRects().length > 0)
           .filter((el) => {
             const r = el.getBoundingClientRect();
@@ -501,8 +501,9 @@ test('the few tools fit from 1024 to 1920 wide and nothing in them is cut off, w
               (el instanceof HTMLButtonElement && el.scrollWidth > el.clientWidth + 1)
             );
           })
-          .map((el) => el.getAttribute('data-testid') ?? el.textContent ?? el.tagName);
+          .map((el) => el.getAttribute('data-testid') ?? el.textContent);
       });
+      return [...words, ...controls];
     }, tools);
   for (const size of [
     { width: 1024, height: 645 },
