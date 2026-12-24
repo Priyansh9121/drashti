@@ -4,7 +4,7 @@
 
 ## The Help menu
 
-**What it is.** **Drashti Manual…** (this manual), **Guides…** (the operator's, the presenter's, the admin's and the setup day's guides), **Show Help** (the **Help** switch at the end of the bar along the bottom, below, ticked while it is on), **Keyboard Shortcuts…**, **Report a Problem…**, on the access-list owner's computer **Automatic Error Reports…** (the admin's guide, section 30), **Save Diagnostics** (the log of today, yesterday, the last 7 days or one day) and **Check for Updates…**
+**What it is.** **Drashti Manual…** (this manual), **Guides…** (the operator's, the presenter's, the admin's and the setup day's guides), **Show Help** (the **Help** switch at the end of the bar along the bottom, below, ticked while it is on), **Keyboard Shortcuts…**, **Report a Problem…**, on the access-list owner's computer **Automatic Error Reports…** (the admin's guide, section 30), **Save Diagnostics** (the log of today, yesterday, the last 7 days or one day) **Check for Updates…** and **About Drashti**, which says the version.
 
 **When you would use it.** Whenever you need help, or after a problem.
 
@@ -73,9 +73,10 @@ It works in both modes and on a node. A node hands its report to the Main it is 
 
 **How:**
 
-1. Choose **Help**, then **Save Diagnostics**, then the day the problem was: **Today…**, **Yesterday…**, **The Last 7 Days…**, or **One Day** and the day (Drashti keeps each day's log for 30 days). A file appears on the Desktop.
-2. Leave **Include crash files** unticked unless you are asked for them.
-3. Send the file with the time and what you saw. For a problem on a node's screens, save its diagnostics there too, and send both files.
+1. Choose **Help**, then **Save Diagnostics**, then the day the problem was: **Today…**, **Yesterday…**, **The Last 7 Days…**, or **One Day** and the day (Drashti keeps each day's log for 30 days).
+2. A file appears on the Desktop. A second one in the same minute is named **(2)**.
+3. Leave **Include crash files** unticked unless you are asked for them.
+4. Send the file with the time and what you saw. For a problem on a node's screens, save its diagnostics there too, and send both files.
 
 ![Ready? before the sabha](../screenshots/ready.png)
 

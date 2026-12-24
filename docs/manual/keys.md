@@ -18,11 +18,11 @@ Every show action has a key, so the show can be run from the keyboard alone. The
 
 ## Keys for the show
 
-When a control disappears or becomes disabled while it has the keyboard, focus stays in its part of the operator window; press Tab to continue from there. Esc closes a dialog and returns to what opened it, or to that part of the window if its button has gone.
+When a button goes away while it has the keyboard, press **Tab** to go on from the same part of the window. Esc closes a dialog and returns to what opened it, or to that part of the window if its button has gone.
 
-**Today** (since alpha.28), the middle's welcome, takes none of the show keys: they work at once while it shows. **Esc** leaves it when nothing else takes the key, as a pick on the left or opening a playlist does, and **Drashti**, at the top left, brings it back. The keys are the same in every colour.
+**Today**, the middle's welcome, takes none of the show keys: they work at once while it shows. **Esc** leaves it when nothing else takes the key, as a pick on the left or opening a playlist does, and **Drashti**, at the top left, brings it back. The keys are the same in every colour.
 
-**What it is.** The keys for running a sabha, written as your computer writes them: a column for Windows, one for a Mac with Apple silicon and one for a Mac with Intel. They work while no field has the keyboard (click an empty part of the window first). A presentation clicker’s **Page Down** and **Page Up** work while you type in a field of one line or have a menu open too (since alpha.31).
+**What it is.** The keys for running a sabha, written as your computer writes them: a column for Windows, one for a Mac with Apple silicon and one for a Mac with Intel. They work while no field has the keyboard (click an empty part of the window first). A presentation clicker’s **Page Down** and **Page Up** work also while you type in a field of one line, have a menu open or drag a row.
 
 **When you would use it.** All through the sabha.
 
@@ -339,7 +339,7 @@ To zoom the Sabha flow with the mouse, hold **Ctrl** (**⌘** on a Mac) and turn
 
 ### A keyboard on a phone or tablet
 
-A phone has no time bar since alpha.23. These are its only keys.
+These are a phone's only keys.
 
 | What it does                                                             | Every computer      |
 | ------------------------------------------------------------------------ | ------------------- |
