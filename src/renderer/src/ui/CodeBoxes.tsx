@@ -209,8 +209,9 @@ export function CodeBoxes({
     };
   }, [state]);
 
+  // Before the next effect: where nothing moves it calls this at once, and the last drawing's knew of no yes yet.
   const taken = useRef(onTaken);
-  useEffect(() => {
+  useLayoutEffect(() => {
     taken.current = onTaken;
   });
   useLayoutEffect(() => {
