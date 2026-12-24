@@ -5,12 +5,13 @@ import { Dialog } from '../ui/Dialog';
 import { AlertTriangle, CircleCheck } from '../ui/icons';
 import { ConsoleIcon30 } from '../ui/ConsoleButtonPaint30';
 import { cx } from '../ui/cx';
+import { ReadySlip } from './ReadySlip';
 import { checkReady, closeReady, useReady } from './ready-store';
 
 /*
  * Ready? (Session 55, Part 8, H): each line green (nothing to do) or amber, with what to do; Test sound on the sound
  * line (the Setup wizard's test tone, to the chosen output) and Find missing media… on the files line; what it cannot
- * check, under them.
+ * check, under them. The lines are printed on a paper slip (ReadySlip.tsx).
  */
 
 async function testSound(): Promise<void> {
@@ -29,16 +30,18 @@ function Line({ line, missing }: { line: ReadyLine; missing: string[] }) {
       className={cx(
         'flex gap-3 px-3',
         // What needs a look stands in a box, and first; the rest is a plain list (alpha.31: eight boxes alike hid the two).
-        line.ok
-          ? 'py-1 text-fg'
-          : 'rounded-md border border-l-4 border-warning border-l-warning bg-warning-bg py-2 text-warning-fg',
+        line.ok ? 'py-1' : 'py-2',
       )}
+      data-slip-line=""
+      data-slip-look={line.ok ? undefined : ''}
       data-testid={`ready-${line.id}`}
       data-ready={line.ok ? 'green' : 'amber'}
       data-unknown={line.unknown === true ? 'true' : undefined}
     >
-      <ConsoleIcon30 icon={Icon} size={18} className={cx('mt-0.5 shrink-0', line.ok && 'text-success')} />
-      <div className="min-w-0 flex-1">
+      <span data-slip-ink="" className="mt-0.5 shrink-0">
+        <ConsoleIcon30 icon={Icon} size={18} className={line.ok ? 'text-success' : undefined} />
+      </span>
+      <div data-slip-ink="" className="min-w-0 flex-1">
         {/* Each part its own box (P0's Ek/Rekha fit sweep: a wrapped inline span's box spans both lines and meets the
             title's), so the said words wrap on their own. */}
         <p className="flex flex-wrap gap-x-1 text-sm">
@@ -124,11 +127,13 @@ export function ReadyDialog() {
           </p>
         )}
         {report !== null && (
-          <ul className="flex flex-col gap-1.5" data-testid="ready-lines">
-            {[...look, ...lines.filter((l) => l.ok)].map((line) => (
-              <Line key={line.id} line={line} missing={report.missingMediaIds} />
-            ))}
-          </ul>
+          <ReadySlip at={report.at} good={lines.length - amber} all={lines.length}>
+            <ul className="flex flex-col gap-1.5" data-testid="ready-lines">
+              {[...look, ...lines.filter((l) => l.ok)].map((line) => (
+                <Line key={line.id} line={line} missing={report.missingMediaIds} />
+              ))}
+            </ul>
+          </ReadySlip>
         )}
       </div>
       <div className="mt-3 text-sm text-muted" data-testid="ready-cannot-check">
