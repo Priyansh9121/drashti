@@ -241,7 +241,7 @@ svg[data-fold-chevron] {
         transition-property: --arrow-turn;
       }
     }
-    & svg:is([aria-haspopup='menu'] *, select + *) {
+    & svg.lucide-chevron-down:is([aria-haspopup='menu'] *, select + *) {
       transition: transform 120ms var(--ease-out);
     }
   }
