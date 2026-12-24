@@ -23,7 +23,6 @@ import {
   LT_CALM_LOOP_MS_29,
   LT_CALM_OUT_MS_29,
   LT_CALM_TAKEOVER_MS_29,
-  lerpRect,
   ornamentOp,
   partRect,
   phaseMs,
@@ -31,6 +30,7 @@ import {
   type Part29,
 } from './rw1b-geometry';
 import { ltOutFromLoop29 } from './out-from-loop';
+import { lerpRect } from '../lerp';
 
 export const SIDEBAR_PUSH_ID = 'sidebar-push';
 export const SIDEBAR_PUSH_SHA256 = '68b04dce4687b90966be0b7a07a2170dac2c8397abd036f46750d77cd7cb072d';

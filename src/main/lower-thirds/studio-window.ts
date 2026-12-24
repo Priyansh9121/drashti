@@ -5,13 +5,12 @@ import type { EngineState } from '../../shared/engine/state';
 import { IPC } from '../../shared/ipc';
 import {
   type LowerThird,
-  STUDIO_CLOSED_SIMPLE,
-  STUDIO_KEPT_SIMPLE,
   type StudioCloseReason,
   type StudioClosing,
   type StudioOpen,
   STUDIO_TITLE,
 } from '../../shared/lower-thirds';
+import { STUDIO_CLOSED_SIMPLE, STUDIO_KEPT_SIMPLE } from '../../shared/lower-third-words';
 import { idSchema } from '../../shared/model-schema';
 import type { StudioLiveMessage } from '../../shared/studio-live';
 import { ownWindowKey } from '../access/access-list-window';
@@ -111,11 +110,10 @@ export class LowerThirdsStudio {
     });
     win.webContents.on('before-input-event', (event, input) => {
       const own = ownWindowKey(input, process.platform);
-      if (own === null) return;
+      // Undo and Redo go on to its page and the menu, which asks the window with the keyboard (ui/edit-undo.ts).
+      if (own === null || own === 'undo' || own === 'redo') return;
       event.preventDefault();
-      if (own === 'undo') win.webContents.undo();
-      else if (own === 'redo') win.webContents.redo();
-      else if (own === 'close') win.close();
+      if (own === 'close') win.close();
     });
     // With changes not saved, closing waits for its page's question (as Drashti quits, it closes all the same).
     win.on('close', (event) => {
@@ -169,6 +167,11 @@ export class LowerThirdsStudio {
   /** True for the studio's own page. */
   isPage(contents: WebContents | null): boolean {
     return contents !== null && pageAlive(this.win) && contents.id === this.win.webContents.id;
+  }
+
+  /** Its window, when it is open and has the keyboard (the application menu's Undo and Redo go to it then). */
+  focused(): BrowserWindow | null {
+    return pageAlive(this.win) && this.win.isFocused() ? this.win : null;
   }
 
   /** Tell its page the lower thirds as they are now. */

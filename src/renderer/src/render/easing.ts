@@ -60,5 +60,3 @@ export const seg = (
   length: number,
   ease: (p: number) => number = EASE.linear,
 ): number => ease(clamp01(length > 0 ? (t - start) / length : 1));
-
-export const lerp = (a: number, b: number, p: number): number => a + (b - a) * p;

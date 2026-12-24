@@ -1,7 +1,7 @@
 import type { BrowserWindow, MessageBoxOptions, MessageBoxReturnValue, OpenDialogOptions } from 'electron';
 import { dialog } from 'electron';
 import { existsSync, statSync } from 'node:fs';
-import { basename, isAbsolute, join, relative } from 'node:path';
+import { basename, join } from 'node:path';
 import { leftOutText } from '../../shared/backups';
 import { formatBytes } from '../../shared/format';
 import type { TaskProgress } from '../../shared/app-info';
@@ -24,6 +24,7 @@ import {
 import { isDamage, type Pages } from './pages';
 import type { FileUse } from '../plain-errors';
 import { driveFull, errorCode, fileProblem, isFull } from '../plain-errors';
+import { isInsideOrSame } from '../media/contained';
 
 /*
  * File > Back Up Library… and Restore Library…: the questions the operator
@@ -62,10 +63,6 @@ const messageBox = (ui: BackupUi, options: MessageBoxOptions): Promise<MessageBo
   return parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options);
 };
 
-const inside = (child: string, parent: string) => {
-  const rel = relative(parent, child);
-  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
-};
 const bytesOf = (file: string) => (existsSync(file) ? statSync(file).size : 0);
 
 let busy = false;
@@ -107,7 +104,7 @@ async function backUpFlow(ui: BackupUi): Promise<void> {
   });
   const into = pick.canceled ? undefined : pick.filePaths[0];
   if (!into) return;
-  if (inside(into, ui.mediaDir) || inside(into, ui.userData)) {
+  if (isInsideOrSame(ui.mediaDir, into) || isInsideOrSame(ui.userData, into)) {
     await messageBox(ui, {
       type: 'warning',
       message: 'Choose a folder outside Drashti’s own data folder',
@@ -190,7 +187,7 @@ async function backUpInto(ui: BackupUi, into: string): Promise<void> {
       type: 'warning',
       message: 'There is not enough room there',
       detail: `The backup needs ${formatBytes(needed)}, and ${formatBytes(usable)} can be used there${
-        reserve > GiB ? ' (Drashti keeps 2 GB free on its own disk)' : ''
+        reserve > GiB ? ' (Drashti keeps 2 GB free on its own drive)' : ''
       }. Choose another drive${withMedia ? ', or leave out the media' : ''}.`,
       buttons: ['OK'],
     });

@@ -18,11 +18,11 @@ Every show action has a key, so the show can be run from the keyboard alone. The
 
 ## Keys for the show
 
-When a control disappears or becomes disabled while it has the keyboard, focus stays in its part of the operator window; press Tab to continue from there. Esc closes a dialog and returns to what opened it, or to that part of the window if its button has gone.
+When a button goes away while it has the keyboard, press **Tab** to go on from the same part of the window. Esc closes a dialog and returns to what opened it, or to that part of the window if its button has gone.
 
-**Today** (since alpha.28), the middle's welcome, takes none of the show keys: they work at once while it shows. **Esc** leaves it when nothing else takes the key, as a pick on the left or opening a playlist does, and **Drashti**, at the top left, brings it back. The keys are the same in every colour.
+**Today**, the middle's welcome, takes none of the show keys: they work at once while it shows. **Esc** leaves it when nothing else takes the key, as a pick on the left or opening a playlist does, and **Drashti**, at the top left, brings it back. The keys are the same in every colour.
 
-**What it is.** The keys for running a sabha, written as your computer writes them: a column for Windows, one for a Mac with Apple silicon and one for a Mac with Intel. They work while no field has the keyboard (click an empty part of the window first).
+**What it is.** The keys for running a sabha, written as your computer writes them: a column for Windows, one for a Mac with Apple silicon and one for a Mac with Intel. They work while no field has the keyboard (click an empty part of the window first). A presentation clicker’s **Page Down** and **Page Up** work also while you type in a field of one line, have a menu open or drag a row.
 
 **When you would use it.** All through the sabha.
 
@@ -36,7 +36,7 @@ When a control disappears or becomes disabled while it has the keyboard, focus s
 
 ### The operator window, in Pro Mode and Simple Mode
 
-**Space on a button.** Space presses a button reached with **Tab**, as **Enter** does. On the show’s own controls (slide rows, Next, Back, Black-out and the clears), the sound levels’ mute switches and the Simple/Pro switch, Space stays **Next**. Space stays **Next** on a button clicked with the mouse too. A menu or dialog keeps its own keys.
+**Space on a button.** Space presses a button reached with **Tab**, as **Enter** does. On the show’s own controls (slide rows, Next, Back, Black-out and the clears), the sound levels’ mute switches and the Simple/Pro switch, Space stays **Next**. Space stays **Next** on a button clicked with the mouse too. A menu or dialog keeps its own keys; a clicker’s stay **Next** and **Back** in a menu and in a dialog’s field of one line.
 
 Simple Mode has no keys for Screens, Search, the quick bar, Remove, Move or Go on a cued video; there **Ctrl+1** and **Ctrl+2** (**⌘1** and **⌘2** on a Mac) only turn the screens on, and Undo puts back what Clear all took down.
 
@@ -142,22 +142,23 @@ In the Appearance window, **Motion** is a choice of one: the arrows choose **Bol
 | Close a dialog, a menu or a tooltip                                     | **Esc**                                       |
 | Tabs, and choices of one: the next, the one before, the first, the last | **←**, **→**, **↑**, **↓**, **Home**, **End** |
 
-| What it does                                                                                    | Windows                                                             | Mac with Apple silicon                                      | Mac with Intel                                              |
-| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------- |
-| Move through the window, part by part, and back                                                 | **Tab**, **Shift+Tab**                                              | **Tab**, **⇧Tab**                                           | **Tab**, **⇧Tab**                                           |
-| Press the button or switch the keyboard is on                                                   | **Enter**                                                           | **↩**                                                       | **↩**                                                       |
-| In an open menu: up and down, the first, the last, and choose                                   | **↑**, **↓**, **Home**, **End**, **Enter**, **Space**               | **↑**, **↓**, **Home**, **End**, **↩**, **Space**           | **↑**, **↓**, **Home**, **End**, **↩**, **Space**           |
-| A divider between panels: move it (four times as far with Shift), to its ends, back to its size | **←**, **→**, **↑**, **↓**, **Shift**, **Home**, **End**, **Enter** | **←**, **→**, **↑**, **↓**, **⇧**, **Home**, **End**, **↩** | **←**, **→**, **↑**, **↓**, **⇧**, **Home**, **End**, **↩** |
+| What it does                                                                                                                  | Windows                                                             | Mac with Apple silicon                                              | Mac with Intel                                                      |
+| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Move through the window, part by part, and back                                                                               | **Tab**, **Shift+Tab**                                              | **Tab**, **⇧Tab**                                                   | **Tab**, **⇧Tab**                                                   |
+| Press the button or switch the keyboard is on                                                                                 | **Enter**                                                           | **↩**                                                               | **↩**                                                               |
+| In an open menu: up and down, the first, the last, and choose                                                                 | **↑**, **↓**, **Home**, **End**, **Enter**, **Space**               | **↑**, **↓**, **Home**, **End**, **↩**, **Space**                   | **↑**, **↓**, **Home**, **End**, **↩**, **Space**                   |
+| A divider between panels: move it (four times as far with Shift), to its ends, back to its size                               | **←**, **→**, **↑**, **↓**, **Shift**, **Home**, **End**, **Enter** | **←**, **→**, **↑**, **↓**, **⇧**, **Home**, **End**, **↩**         | **←**, **→**, **↑**, **↓**, **⇧**, **Home**, **End**, **↩**         |
+| New message, New timer, Picture in Picture, the Lower Thirds studio and the Access List: the show’s F-keys act on the screens | **F1** to **F3**, **F5**, **F6**, **F9**, **F12**                   | **F1** to **F3**, **F5**, **F6**, **F9**, **F12** (fn or Touch Bar) | **F1** to **F3**, **F5**, **F6**, **F9**, **F12** (fn or Touch Bar) |
 
 ### LIVE’s time bar, and the audio’s
 
-| What it does                     | Every computer             |
-| -------------------------------- | -------------------------- |
-| Back 5 seconds                   | **←**, **↓**               |
-| On 5 seconds                     | **→**, **↑**               |
-| Back or on 30 seconds            | **Page Down**, **Page Up** |
-| To the start or the end          | **Home**, **End**          |
-| Let go of a drag, moving nothing | **Esc**                    |
+| What it does                            | Every computer             |
+| --------------------------------------- | -------------------------- |
+| Back 5 seconds                          | **←**, **↓**               |
+| On 5 seconds                            | **→**, **↑**               |
+| Back or on 30 seconds, reached with Tab | **Page Down**, **Page Up** |
+| To the start or the end                 | **Home**, **End**          |
+| Let go of a drag, moving nothing        | **Esc**                    |
 
 | What it does                                | Windows              | Mac with Apple silicon | Mac with Intel |
 | ------------------------------------------- | -------------------- | ---------------------- | -------------- |
@@ -195,6 +196,7 @@ In the Appearance window, **Motion** is a choice of one: the arrows choose **Bol
 | Close the editor (it asks first when something is not saved)                                  | **Ctrl+W**                                        | **⌘W**                                                              | **⌘W**                                                              |
 | Move the chosen thing a pixel; with Shift, ten                                                | **←**, **→**, **↑**, **↓**, **Shift**             | **←**, **→**, **↑**, **↓**, **⇧**                                   | **←**, **→**, **↑**, **↓**, **⇧**                                   |
 | Choose the next thing, or the one before                                                      | **Tab**, **Shift+Tab**                            | **Tab**, **⇧Tab**                                                   | **Tab**, **⇧Tab**                                                   |
+| To the tools of the chosen thing                                                              | **Alt+F10**                                       | **⌥F10** (fn or Touch Bar)                                          | **⌥F10** (fn or Touch Bar)                                          |
 | Type in the chosen text box                                                                   | **Enter**                                         | **↩**                                                               | **↩**                                                               |
 | Choose everything                                                                             | **Ctrl+A**                                        | **⌘A**                                                              | **⌘A**                                                              |
 | Bold, italic, underline                                                                       | **Ctrl+B**, **Ctrl+I**, **Ctrl+U**                | **⌘B**, **⌘I**, **⌘U**                                              | **⌘B**, **⌘I**, **⌘U**                                              |
@@ -241,15 +243,16 @@ In the Appearance window, **Motion** is a choice of one: the arrows choose **Bol
 | ------------ | -------------- |
 | Close it     | **Esc**        |
 
-| What it does         | Windows   | Mac with Apple silicon | Mac with Intel |
-| -------------------- | --------- | ---------------------- | -------------- |
-| Go to the time typed | **Enter** | **↩**                  | **↩**          |
+| What it does             | Windows                | Mac with Apple silicon | Mac with Intel     |
+| ------------------------ | ---------------------- | ---------------------- | ------------------ |
+| Go to the time typed     | **Enter**              | **↩**                  | **↩**              |
+| Hold to see the original | **Space** or **Enter** | **Space** or **↩**     | **Space** or **↩** |
 
 ### The picture editor and cropping
 
 | What it does                                                | Windows                               | Mac with Apple silicon            | Mac with Intel                    |
 | ----------------------------------------------------------- | ------------------------------------- | --------------------------------- | --------------------------------- |
-| Hold for before: the picture as it was, while held          | **Space** or **Enter**                | **Space** or **↩**                | **Space** or **↩**                |
+| Hold to see the original                                    | **Space** or **Enter**                | **Space** or **↩**                | **Space** or **↩**                |
 | Move the crop box; with Shift, its right side or its bottom | **←**, **→**, **↑**, **↓**, **Shift** | **←**, **→**, **↑**, **↓**, **⇧** | **←**, **→**, **↑**, **↓**, **⇧** |
 
 ### Stage layouts
@@ -277,7 +280,7 @@ In the Appearance window, **Motion** is a choice of one: the arrows choose **Bol
 
 ### The Sabha flow and Picture in Picture…
 
-The Picture in Picture window opens from the top bar, or from the **Tools** menu. Tab reaches its source, layout, corner and size choices; the arrows move within a choice. **Go live in Picture in Picture** puts the box up, **Swap big and small** changes the pictures over, and **Go off** takes only the box off. Opened with the keyboard, the window starts on the chosen source. While nothing in it has the keyboard, the show’s keys work from there as in Drashti’s main window, with a box up or not: **Space** and **→** are **Next**, **←** is **Back**. That is so when the mouse opens it, after **Go live in Picture in Picture**, and after a press there with the mouse while the box is up. **Tab** gives the keys back to the window. With Help on, its **?** opens a card: Esc closes that card before closing the window.
+The Picture in Picture window opens from the top bar, or from the **Tools** menu. Tab reaches its source, layout, corner and size choices; the arrows move within a choice. **Go live in Picture in Picture** puts the box up, **Swap big and small** changes the pictures over, and **Go off** takes only the box off. Opened with the keyboard, the window starts on the chosen source. While nothing in it has the keyboard, the show’s keys work from there as in Drashti’s main window, with a box up or not: **Space** and **→** are **Next**, **←** is **Back**. That is so when the mouse opens it, after **Go live in Picture in Picture**, and after a press there with the mouse while the box is up. **Tab** gives the keys back to the window, but a clicker’s stay the show’s there except in a list. With Help on, its **?** opens a card: Esc closes that card before closing the window.
 
 To zoom the Sabha flow with the mouse, hold **Ctrl** (**⌘** on a Mac) and turn the wheel, or pinch.
 
@@ -336,7 +339,7 @@ To zoom the Sabha flow with the mouse, hold **Ctrl** (**⌘** on a Mac) and turn
 
 ### A keyboard on a phone or tablet
 
-A phone has no time bar since alpha.23. These are its only keys.
+These are a phone's only keys.
 
 | What it does                                                             | Every computer      |
 | ------------------------------------------------------------------------ | ------------------- |

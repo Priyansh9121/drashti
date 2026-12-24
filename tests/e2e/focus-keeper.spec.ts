@@ -294,11 +294,11 @@ const TOOL_TAB_CONTROLS: Record<ExpectedLiveTool, readonly LiveTabFixtureControl
     { key: 'stage-audience-choice', selector: 'select[aria-label="Timer for the audience"]' },
     {
       key: 'stage-audience-start',
-      selector: '[data-testid="stage-audience-timer"] button[aria-label="Start"]',
+      selector: `[data-testid="stage-audience-timer"] ${worded('Start')}`,
     },
     {
       key: 'stage-audience-reset',
-      selector: '[data-testid="stage-audience-timer"] button[aria-label="Reset"]',
+      selector: `[data-testid="stage-audience-timer"] ${worded('Reset')}`,
     },
     {
       key: 'stage-audience-show',
@@ -316,6 +316,7 @@ const TOOL_TAB_CONTROLS: Record<ExpectedLiveTool, readonly LiveTabFixtureControl
   chat: [
     { key: 'chat-open-logs', selector: '[data-testid="chat-open-logs"]' },
     { key: 'chat-clear', selector: '[data-testid="chat-clear"]', disabled: true },
+    { key: 'chat-open-phones', selector: worded('Open Phones') },
     { key: 'chat-text-box', selector: '[data-testid="chat-text-box"]' },
     { key: 'chat-send', selector: '[data-testid="chat-send"]', disabled: true },
     { key: 'chat-people-toggle', selector: '[data-testid="chat-people-toggle"]' },
@@ -324,8 +325,8 @@ const TOOL_TAB_CONTROLS: Record<ExpectedLiveTool, readonly LiveTabFixtureControl
     { key: 'open-calendar', selector: '[data-testid="open-calendar"]' },
     { key: 'timer-new', selector: worded('New timer') },
     { key: 'timer-countdown-to-start', selector: worded('Countdown to the start…') },
-    { key: 'timer-start', selector: '[data-testid="timer-row"] button[aria-label="Start"]' },
-    { key: 'timer-reset', selector: '[data-testid="timer-row"] button[aria-label="Reset"]' },
+    { key: 'timer-start', selector: `[data-testid="timer-row"] ${worded('Start')}` },
+    { key: 'timer-reset', selector: `[data-testid="timer-row"] ${worded('Reset')}` },
     { key: 'timer-show', selector: '[data-testid="timer-show"]' },
     { key: 'timer-look-open', selector: '[data-testid="timer-look-open"]' },
     { key: 'timer-edit', selector: `[data-testid="timer-row"] ${worded('Edit')}` },

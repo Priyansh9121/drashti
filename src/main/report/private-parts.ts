@@ -79,6 +79,9 @@ function blankBoxes(
   block: number,
 ): CapturedPicture {
   const pixels = new Uint8Array(picture.pixels);
+  // A row at a time, a pixel being one word: one by one it held Main a quarter of a second for a large window's chat.
+  const words = new Uint32Array(pixels.buffer);
+  const [blank = 0] = new Uint32Array(new Uint8Array(BLANK).buffer);
   const { width, height } = picture;
   for (const part of parts) {
     const sx = width / part.width;
@@ -87,9 +90,12 @@ function blankBoxes(
       if (w <= 0 || h <= 0) continue;
       const x0 = Math.floor(Math.max(0, Math.floor(left * sx) - MARGIN) / block) * block;
       const y0 = Math.floor(Math.max(0, Math.floor(top * sy) - MARGIN) / block) * block;
-      const x1 = Math.min(width, Math.ceil((Math.ceil((left + w) * sx) + MARGIN) / block) * block);
+      const x1 = Math.max(
+        x0,
+        Math.min(width, Math.ceil((Math.ceil((left + w) * sx) + MARGIN) / block) * block),
+      );
       const y1 = Math.min(height, Math.ceil((Math.ceil((top + h) * sy) + MARGIN) / block) * block);
-      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) pixels.set(BLANK, (y * width + x) * 4);
+      for (let y = y0; y < y1; y++) words.fill(blank, y * width + x0, y * width + x1);
     }
   }
   return { ...picture, pixels };

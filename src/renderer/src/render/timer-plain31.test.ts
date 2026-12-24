@@ -1,8 +1,8 @@
 import { createElement } from 'react';
-import { prerenderToNodeStream } from 'react-dom/static';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
 import { DEFAULT_TIMER_LOOK } from '../../../shared/timer-look';
-import { AudienceTimerView } from './AudienceTimer';
+import { AudienceTimerView, loadShows } from './AudienceTimer';
 import { holdClock } from './clock';
 import { fontFamilyFor } from './fonts';
 
@@ -23,7 +23,8 @@ afterEach(() => {
 
 it('an animated timer whose code does not come has its time in the font every page has, whatever its own is', async () => {
   holdClock(T0 + 1000);
-  const { prelude } = await prerenderToNodeStream(
+  await expect(loadShows()).rejects.toThrow();
+  const html = renderToStaticMarkup(
     createElement(AudienceTimerView, {
       layer: { timerId: 't1', shownAt: T0 - 10_000 },
       off: null,
@@ -43,8 +44,6 @@ it('an animated timer whose code does not come has its time in the font every pa
       canvas: { width: 1920, height: 1080 },
     }),
   );
-  let html = '';
-  for await (const part of prelude) html += String(part);
   const plain = /<span style="([^"]*)">0:59<\/span>/u.exec(html)?.[1]?.replaceAll('&#x27;', "'");
   expect(plain).toContain(`font-family:${fontFamilyFor(null, null)}`);
 });

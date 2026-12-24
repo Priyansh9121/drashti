@@ -6,7 +6,7 @@ import { somethingLive } from '../engine/something-live';
 import { END_MS } from '../render/timer-shows/frame';
 import { showMoment } from '../render/timer-shows/moment';
 import { artHere } from '../render/timer-shows/art';
-import { drawShow, showReady } from '../render/timer-shows/paint';
+import { drawShow, madeAhead, showReady } from '../render/timer-shows/paint';
 import { whenFree } from '../ui/when-free';
 
 /*
@@ -38,23 +38,31 @@ const AGAIN_MS = 6000;
  * for, as only a few shows keep theirs (render/timer-shows/art.ts).
  */
 let before = Promise.resolve();
-/** `wanted`: not when it is gone, or drawn otherwise, by the time it is its turn. */
-function inTurn(wanted: () => boolean, ready: () => Promise<void>, draw: () => void): void {
+/**
+ * `wanted`: not when it is gone, or drawn otherwise, by the time it is its turn. `made`: all it is drawn from, a little at
+ * a time as the window is free, so that no press waits for the gallery.
+ */
+function inTurn(
+  wanted: () => boolean,
+  ready: () => Promise<void>,
+  made: () => boolean,
+  draw: () => void,
+): void {
   before = before.then(async () => {
     if (!wanted()) return;
     await ready();
-    if (!wanted()) return;
-    await new Promise<void>((done) => {
-      whenFree(() => {
-        try {
-          if (wanted()) draw();
-        } finally {
-          done();
-        }
+    for (let drawn = false as boolean; !drawn && wanted();)
+      await new Promise<void>((next) => {
+        whenFree(() => {
+          drawn = !wanted() || made();
+          if (drawn && wanted()) draw();
+          next();
+        });
       });
-    });
   });
 }
+/** The sheet they are made on, which nobody sees. */
+let aside: CanvasRenderingContext2D | null = null;
 
 export function TimerShowPicture({
   show,
@@ -79,10 +87,13 @@ export function TimerShowPicture({
       shownAt: 0,
       style: null,
     };
-    const draw = (left: number) => {
+    const size = () => {
       const w = Math.round(canvas.clientWidth * window.devicePixelRatio);
+      return [w, Math.round((w * 9) / 16)] as const;
+    };
+    const draw = (left: number) => {
+      const [w, h] = size();
       if (w === 0) return;
-      const h = Math.round((w * 9) / 16);
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
@@ -120,6 +131,11 @@ export function TimerShowPicture({
       inTurn(
         () => wanted,
         ready,
+        () => {
+          const [w, h] = size();
+          aside ??= document.createElement('canvas').getContext('2d');
+          return w === 0 || !aside || madeAhead(aside, show, showMoment(shown, WHOLE_MS - STILL_MS, w, h));
+        },
         () => {
           draw(STILL_MS);
           if (!artHere(show)) again = window.setTimeout(rest, AGAIN_MS);

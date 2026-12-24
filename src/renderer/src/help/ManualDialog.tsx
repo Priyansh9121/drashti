@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Words31 } from '../ui/Answers31';
 import {
-  indexChapter,
-  type IndexedChapter,
   MANUAL_CHAPTERS,
   MANUAL_PRINT_WAITS,
   type ManualChapterId,
@@ -14,18 +12,18 @@ import {
   savedWhere,
   searchManual,
 } from '../../../shared/manual';
-import { type Block, parseMarkdown, passagesOf } from '../../../shared/markdown';
-import { cutText } from '../../../shared/text';
+import { parseMarkdown } from '../../../shared/markdown';
 import { useEngine } from '../engine/engine-store';
-import { useBesideShow31 } from '../engine/show-on31';
 import { useStream } from '../stream/stream-store';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { Dialog } from '../ui/Dialog';
 import { TextInput } from '../ui/Field';
 import { Loading } from '../ui/States';
+import { whenFree } from '../ui/when-free';
+import { Found } from './Found';
 import { GuideText, type PictureOf } from './GuideText';
-import { closeManual, useManual } from './manual-store';
+import { chapterIndex, closeManual, readManual, useManual } from './manual-store';
 
 /*
  * The Drashti Manual (x37, Session 60; the owner's "A, new Manual", 19 Nov 2026): Help › Drashti Manual…, in Pro Mode
@@ -38,19 +36,14 @@ import { closeManual, useManual } from './manual-store';
  * controls, Next or LIVE, which can all be pressed.
  */
 
-interface Loaded {
-  chapters: Record<ManualChapterId, Block[]>;
-  index: IndexedChapter[];
-  sizes: Record<string, [number, number]>;
-}
+const go = (id: ManualChapterId, at: number | null) => {
+  useManual.setState({ chapter: id, passage: at, query: '' });
+};
 
 export function ManualDialog({ allowExport = true }: { allowExport?: boolean } = {}) {
   const open = useManual((s) => s.open);
   return open ? <ManualWindow allowExport={allowExport} /> : null;
 }
-
-/** A passage's words, short enough for a result. */
-const snippet = (text: string) => (text.length > 220 ? `${cutText(text, 217).trimEnd()}…` : text);
 
 /** The manual's pictures, as its chapters write them ("../screenshots/<name>.png"). */
 const manualPicture: PictureOf = (src) => {
@@ -72,7 +65,8 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
   const chapter = useManual((s) => s.chapter);
   const passage = useManual((s) => s.passage);
   const query = useManual((s) => s.query);
-  const [loaded, setLoaded] = useState<Loaded | string | null>(null);
+  const doc = useManual((s) => s.text);
+  const [unread, setUnread] = useState<string | null>(null);
   const [busy, setBusy] = useState<'print' | 'pdf' | null>(null);
   const [said, setSaid] = useState<{ text: string; problem: boolean } | null>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -81,30 +75,41 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
   const layers = useEngine((st) => st.state?.layers ?? null);
   const stream = useStream((st) => st.status);
   const waits = manualPrintWaits(layers, stream);
-  const beside = useBesideShow31();
-  // Every chapter, read once as the window opens (they are small, and the search looks in them all).
+  // Every chapter, read as the window first opens (they are small, and the search looks in them all).
   useEffect(() => {
     let live = true;
-    void window.drashti.manual.read().then((r) => {
-      if (!live) return;
-      if (!r.ok) {
-        setLoaded(r.message);
-        return;
-      }
-      const chapters = {} as Record<ManualChapterId, Block[]>;
-      for (const c of r.chapters) chapters[c.id] = parseMarkdown(c.text);
-      setLoaded({
-        chapters,
-        index: r.chapters.map((c) => indexChapter(c.id, passagesOf(chapters[c.id]))),
-        sizes: r.sizes,
-      });
+    void readManual().then((read) => {
+      if (live && !read.ok) setUnread(read.message);
     });
     return () => {
       live = false;
     };
   }, []);
-  const doc = typeof loaded === 'object' && loaded !== null ? loaded : null;
-  const results = useMemo(() => (doc ? searchManual(doc.index, query) : []), [doc, query]);
+  const blocks = useMemo(
+    () => parseMarkdown(doc?.chapters.find((c) => c.id === chapter)?.text ?? ''),
+    [doc, chapter],
+  );
+  // The search's words of every chapter, each as the window is free.
+  useEffect(() => {
+    const waiting = (doc?.chapters ?? []).map(({ id, text }) => whenFree(() => chapterIndex(id, text)));
+    return () => {
+      for (const forget of waiting) forget();
+    };
+  }, [doc]);
+  const results = useMemo(() => {
+    if (doc === null || query === '') return [];
+    const indexed = doc.chapters.map(({ id, text }) => chapterIndex(id, text));
+    return searchManual(indexed, query).map(({ chapter: id, section, hits }) => {
+      const named = manualChapter(id).title;
+      return {
+        where: section === named ? named : `${named} · ${section}`,
+        hits,
+        onChoose: (at: number) => {
+          go(id, at);
+        },
+      };
+    });
+  }, [doc, query]);
   const title = manualChapter(chapter).title;
   // The passage asked for (a result, a "?"), or the chapter's start, brought into view.
   useEffect(() => {
@@ -114,9 +119,6 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
     if (passage === null) box.scrollTop = 0;
     else box.querySelector(`[data-passage="${String(passage)}"]`)?.scrollIntoView({ block: 'center' });
   }, [passage, chapter, doc, query]);
-  const go = (id: ManualChapterId, at: number | null) => {
-    useManual.setState({ chapter: id, passage: at, query: '' });
-  };
   const run = (kind: 'print' | 'pdf') => {
     setBusy(kind);
     setSaid({ text: kind === 'pdf' ? 'Making the PDF…' : 'Opening the print dialog…', problem: false });
@@ -137,7 +139,7 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
       onClose={closeManual}
       closeLabel="Close the manual"
       testId="manual"
-      besideShow={beside}
+      besideShow
       className="h-[min(48rem,100%)]"
       // No padding of its own, its toolbar edge to edge (alpha.27, ui-dialogs11): marked ! to win, as px-5 and py-4 come
       // later in the sheet than p-0 and won until then (everything in it 20 px in from the title).
@@ -244,44 +246,20 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
                   it.
                 </p>
               )}
-              {results.map((r) => {
-                const named = manualChapter(r.chapter).title;
-                const where = r.section === named ? named : `${named} · ${r.section}`;
-                return (
-                  <section key={`${r.chapter} ${r.section}`} aria-label={where}>
-                    <h3 className="mb-1 text-sm font-semibold text-muted">{where}</h3>
-                    <ul className="space-y-1">
-                      {r.hits.slice(0, 8).map((p) => (
-                        <li key={p.id}>
-                          <button
-                            type="button"
-                            data-testid="manual-hit"
-                            onClick={() => {
-                              go(r.chapter, p.id);
-                            }}
-                            className="w-full rounded-md border border-line px-3 py-2 text-left text-sm hover:bg-panel-2"
-                          >
-                            <span className="block text-xs text-muted">{where}</span>
-                            {snippet(p.text)}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                );
-              })}
+              <Found key={query} parts={results} testId="manual-hit" />
             </div>
           )}
           <div className={cx('max-w-[75ch] pt-3', query !== '' && 'hidden')}>
-            {loaded === null ? (
+            {unread !== null ? (
+              <p role="alert">{unread}</p>
+            ) : doc === null ? (
               <Loading label="Opening the manual…" />
-            ) : typeof loaded === 'string' ? (
-              <p role="alert">{loaded}</p>
             ) : (
               <GuideText
-                blocks={loaded.chapters[chapter]}
+                of={chapter}
+                blocks={blocks}
                 current={passage}
-                sizes={loaded.sizes}
+                sizes={doc.sizes}
                 pictureOf={manualPicture}
               />
             )}

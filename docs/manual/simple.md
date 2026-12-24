@@ -19,7 +19,7 @@ Simple Mode is this window with only what a small sabha with one projector needs
 
 ## Switching to Simple Mode
 
-**What it is.** One double-click on the **Pro / Simple** switch at the top right, with nothing to type. Since alpha.31 it is one switch: its knob slides to the mode you are in. Simple Mode opens the playlist that was open.
+**What it is.** One double-click on the **Pro / Simple** switch at the top right, with nothing to type. Its knob slides to the mode you are in. Simple Mode opens the playlist that was open.
 
 **When you would use it.** When handing the computer to a volunteer.
 
@@ -40,9 +40,10 @@ Simple Mode is this window with only what a small sabha with one projector needs
 **How:**
 
 1. Click a row to put it up, or type its number and press Enter.
-2. Press **Pause** or **Play** on the time bar, or drag it.
-3. **Clear all**, then **Put it back** at once, if you cleared by mistake: it stays 10 seconds. After that, **F9** (Oops) brings it all back.
-4. **F9** (Oops) puts back what was up before the last change.
+2. Press **Back** to undo the last **Next**: what was up before it is up again. If something else has changed since, **Back** shows the slide before.
+3. Press **Pause** or **Play** on the time bar, or drag it.
+4. **Clear all**, then **Put it back** at once, if you cleared by mistake: it stays 10 seconds. After that, **F9** (Oops) brings it all back.
+5. **F9** (Oops) puts back what was up before the last change.
 
 ![Simple Mode's time bar while a placeholder video plays](../screenshots/simple-mode-time-bar.png)
 
@@ -108,7 +109,7 @@ Simple Mode is this window with only what a small sabha with one projector needs
 
 ## A phone in Simple Mode
 
-**What it is.** A paired phone shows the **Sabha flow**, what is on the screens and the **Chat**, with no controls (since alpha.23). Anything else it asks is refused in plain words.
+**What it is.** A paired phone shows the **Sabha flow**, what is on the screens and the **Chat**, with no controls. Anything else it asks is refused in plain words.
 
 **When you would use it.** When a presenter or a volunteer follows the sabha on a phone while this computer runs it in Simple Mode.
 

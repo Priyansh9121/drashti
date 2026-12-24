@@ -43,11 +43,12 @@ import { notCutHere31 } from './curved-reveal31';
 import { sharedRefrainLines } from './slide-parts';
 import { TransitionSweep } from './transition-effects';
 import { TransitionReworkEffects } from './TransitionReworkEffects';
+import { bigMoments } from './big-moments-load';
 import { TransitionShaderEffects } from './TransitionShaderEffects';
 import { reworkRevealMode } from './transition-rework-word-entry';
 import { transitionEffectPageScope } from './transition-rework-binding';
 import { TRANSITION_REWORKS, type TransitionReworkKind } from '../../../shared/transition-reworks-29';
-import { systemPrefersReducedMotion } from '../motion/policy';
+import { usePageReducedMotion } from './page-reduced-motion';
 import { type SlideBacking, slideBacking } from './slide-backing';
 import {
   deckSlideClip,
@@ -869,8 +870,8 @@ export function SlideLayerView({
   covered?: boolean;
   /** Told before each painting which slide is drawn (keyOf): one coming in counts once its pictures can be drawn. */
   onDrawn?: (key: string | null) => void;
-  /** Explicit active preview opt-in. Ordinary operator scenes never construct an effect surface or GPU context. */
-  effectScope?: 'output' | 'preview' | 'operator';
+  /** For a test, which has no page: an output's effects. Else the page says; the operator's own draw none. */
+  effectScope?: 'output' | 'operator';
 }) {
   // A screen that comes along later shows the slide as it is (no fade): the stream's page once its pictures can be drawn.
   const [showing, setShowing] = useState<Showing>(() => firstShowing(layer, engineNow(), picturesFirst));
@@ -893,18 +894,15 @@ export function SlideLayerView({
   const surfaceScope =
     effectScope ?? (typeof document === 'undefined' ? 'operator' : transitionEffectPageScope(document));
   // Each output reads its own comfort preference; the operator's InterfaceMotion is never consulted here.
-  const [reduced, setReduced] = useState(systemPrefersReducedMotion);
-  useEffect(() => {
-    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const changed = () => setReduced(query.matches);
-    changed();
-    query.addEventListener('change', changed);
-    return () => query.removeEventListener('change', changed);
-  }, []);
+  const reduced = usePageReducedMotion();
   // The page's word on a graphics chip, subscribed (B159): told otherwise while this layer is up, it renders again at
   // once, its transitions' GPU effects and its moves without a chip (X11) following, not only at its next render.
   const chipless = useDrawsWithoutChip();
   const chip = useEffectsChip();
+  // What draws the Big moments, ahead, on a page that would draw them.
+  useEffect(() => {
+    if (surfaceScope === 'output' && chip) bigMoments.preload();
+  }, [surfaceScope, chip]);
   const hidden = useWasCovered(covered);
   if (seen !== layer) {
     setSeen(layer);
@@ -1535,7 +1533,6 @@ export function SlideLayerView({
               size={canvas}
               scope={surfaceScope}
               gpu={chip && !effectFailures.gpu}
-              reducedPreview={reduced}
               onFailure={effectFailure}
             />
           )}
@@ -1554,7 +1551,6 @@ export function SlideLayerView({
               size={canvas}
               scope={surfaceScope}
               gpu={chip && !effectFailures.gpu}
-              reducedPreview={reduced}
               onFailure={shaderFailure}
             />
           )}

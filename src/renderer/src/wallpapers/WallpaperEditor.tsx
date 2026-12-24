@@ -79,7 +79,7 @@ export function WallpaperEditor() {
               });
             }}
           >
-            Done
+            Save
           </Button>
         </>
       }
@@ -143,7 +143,7 @@ export function WallpaperEditor() {
           </Button>
         </div>
         <div className="flex flex-wrap gap-4">
-          <Field label="Seconds each" error={secondsWrong}>
+          <Field label="Each picture stays (seconds)" error={secondsWrong}>
             <NumberInput
               data-testid="wallpaper-seconds"
               min={WALLPAPER_SECONDS_MIN}
@@ -155,7 +155,7 @@ export function WallpaperEditor() {
               }}
             />
           </Field>
-          <Field label="Fade (seconds)" error={fadeWrong}>
+          <Field label="Fade into the next (seconds)" error={fadeWrong}>
             <NumberInput
               data-testid="wallpaper-fade"
               min={0}

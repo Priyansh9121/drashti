@@ -18,11 +18,11 @@ import {
   lcaDashFade,
   lcaFromAt,
   lcaPoseAt,
-  lerp,
   registerLca,
   type LcaGeo,
   type LcaItem,
 } from './lca-common';
+import { lerp } from '../lerp';
 
 export const TAB_POP_SLIDE_SHA256 = 'fd2de358a68b85455c482101ac061f87b293ba0ac7fdcb352fc8e85c3c8edb33';
 export const TAB_POP_SLIDE_OUT = keys([

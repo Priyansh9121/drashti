@@ -1,16 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { translationForSource } from '../../shared/prepared-translations';
 import type { SlideElement } from '../../shared/model';
-import type { EditCue, EditDoc } from '../../shared/slide-edit';
+import type { EditCue, EditDoc, SentDoc } from '../../shared/slide-edit';
 import { editorGuidesFromJson, type EditorGuides } from '../../shared/editor-guides';
 import type { ContentRows, CueRow, ElementRow, GroupRow, SlideRow } from '../db/content';
 import { transitionFromJson, transitionToJson } from '../db/content';
 import { elementFromRow } from '../db/presentations';
 import { darkenFromJson, slideDesignFromJson } from '../../shared/model-schema';
-import { masterFromJson } from '../../shared/slide-edit';
+import { isWhole, masterFromJson } from '../../shared/slide-edit';
 import type { DeckSlide } from '../../shared/deck';
 import { deckFromJson } from '../../shared/deck-schema';
 import { documentPageFromJson, pageSizeFromJson } from '../../shared/document-page';
+import { drawnElements, takeGround } from '../../shared/page-picture';
 
 /*
  * The slide editor's document, made from a presentation's stored rows, and
@@ -72,11 +73,13 @@ export function editDocOf(rows: ContentRows, name: string): { doc: EditDoc; unre
       transition: transitionFromJson(s.transition),
       autoAdvanceMs: s.auto_advance_ms,
       macroId: s.macro_id,
-      elements: (elements.get(s.id) ?? []).flatMap((row): SlideElement[] => {
-        const el = elementFromRow(row);
-        if (!el) unreadable++;
-        return el ? [el] : [];
-      }),
+      ...takeGround(
+        (elements.get(s.id) ?? []).flatMap((row): SlideElement[] => {
+          const el = elementFromRow(row);
+          if (!el) unreadable++;
+          return el ? [el] : [];
+        }),
+      ),
       cues: (cues.get(s.id) ?? []).map(cueOf),
       // A deck's slide (Session 54, C2), as its import stored it.
       ...deckOf(s.deck),
@@ -143,7 +146,7 @@ function deckRow(deck: DeckSlide | undefined, old: SlideRow | undefined): { deck
 }
 
 /** The keys of an element's stored data that Drashti knows, per kind (the rest are kept as they are). */
-const PLACEMENT_KEYS = ['groupId', 'flipX', 'flipY', 'motion', 'name', 'hidden'] as const;
+const PLACEMENT_KEYS = ['groupId', 'flipX', 'flipY', 'motion', 'name', 'hidden', 'ofPage'] as const;
 // An optional setting the editor clears, such as a picture clip or video play bar, must stay cleared on save.
 const MEDIA_KEYS = new Set([
   ...PLACEMENT_KEYS,
@@ -249,12 +252,14 @@ export function rowOf(
 /**
  * The presentation's rows with the edited document put in: its groups,
  * slides, elements and cues, its transition and loop. Arrangements keep the
- * groups that are still there; everything else is as it was.
+ * groups that are still there; everything else is as it was. `names` takes the
+ * ids given here to what was new.
  */
 export function applySlideEdit(
   before: ContentRows,
-  doc: EditDoc,
+  doc: SentDoc,
   newId: () => string = randomUUID,
+  names = new Map<string, string>(),
 ): ContentRows {
   // Ids the presentation already has stay; anything new gets an id from here.
   const own = (ids: readonly string[]) => new Set(ids);
@@ -265,14 +270,12 @@ export function applySlideEdit(
     element: own([...before.elements.map((e) => e.id), ...(oldMaster?.elements.map((e) => e.id) ?? [])]),
     cue: own([...before.cues.map((c) => c.id), ...(oldMaster?.cues.map((c) => c.id) ?? [])]),
   };
-  const fresh = new Map<string, string>();
   const idFor = (kind: keyof typeof known, id: string): string => {
     if (known[kind].has(id)) return id;
-    const key = `${kind}:${id}`;
-    let made = fresh.get(key);
+    let made = names.get(id);
     if (!made) {
       made = newId();
-      fresh.set(key, made);
+      names.set(id, made);
     }
     return made;
   };
@@ -281,6 +284,7 @@ export function applySlideEdit(
   const oldElements = new Map(before.elements.map((e) => [e.id, e]));
   const oldCues = new Map(before.cues.map((c) => [c.id, c]));
   const oldElementsBySlide = bySlide(before.elements);
+  const oldCuesBySlide = bySlide(before.cues);
 
   const groups: GroupRow[] = [];
   const slides: SlideRow[] = [];
@@ -292,6 +296,13 @@ export function applySlideEdit(
     g.slides.forEach((s, si) => {
       const slideId = idFor('slide', s.id);
       const old = oldSlides.get(s.id);
+      if (!isWhole(s)) {
+        // Untouched: as it is stored, at its place now.
+        if (old) slides.push({ ...old, group_id: groupId, position: si });
+        elements.push(...(oldElementsBySlide.get(s.id) ?? []));
+        cues.push(...(oldCuesBySlide.get(s.id) ?? []));
+        return;
+      }
       slides.push({
         id: slideId,
         group_id: groupId,
@@ -349,7 +360,7 @@ export function applySlideEdit(
             ? { page_size: null }
             : {}),
       });
-      const list: ElementRow[] = s.elements.map((el) => {
+      const list: ElementRow[] = drawnElements(s).map((el) => {
         const was = oldElements.get(el.id);
         const parsed = was ? elementFromRow(was) : null;
         // Unchanged: the stored row exactly as it was (its own data byte for byte).
@@ -424,12 +435,22 @@ export function applySlideEdit(
   };
 }
 
+/** The rows of these slides alone, with all that is said of the presentation itself. */
+export function rowsOf(rows: ContentRows, slides: ReadonlySet<string>): ContentRows {
+  return {
+    ...rows,
+    slides: rows.slides.filter((s) => slides.has(s.id)),
+    elements: rows.elements.filter((e) => slides.has(e.slide_id)),
+    cues: rows.cues.filter((c) => slides.has(c.slide_id)),
+  };
+}
+
 /** Every media item an edited document uses (elements and cues), to check they are in the library. */
 export function mediaIdsOf(doc: EditDoc): string[] {
   const ids = new Set<string>();
   for (const s of [...doc.groups.flatMap((g) => g.slides), ...(doc.master ? [doc.master] : [])]) {
     if (s.design?.backdrop?.kind === 'picture') ids.add(s.design.backdrop.mediaId);
-    for (const el of s.elements) if (el.kind === 'image' || el.kind === 'video') ids.add(el.mediaId);
+    for (const el of drawnElements(s)) if (el.kind === 'image' || el.kind === 'video') ids.add(el.mediaId);
     for (const c of s.cues) if (c.mediaId) ids.add(c.mediaId);
   }
   return [...ids];

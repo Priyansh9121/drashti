@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Darken, Lang, Rect, SlideDesign, SlideElement, TextRun, TextStyle, Transition } from './model';
+import { SLIDES_MOST } from './model';
 import {
   autoAdvanceSchema,
   darkenSchema,
@@ -12,6 +13,7 @@ import {
 import { VIDEO_INPUT_NAME_MAX } from './video-inputs';
 import type { DeckSlide } from './deck';
 import { deckSlideSchema } from './deck-schema';
+import { isGround } from './page-ground';
 import { editorGuidesSchema, type EditorGuides } from './editor-guides';
 import { documentPageSchema, pageSizeSchema, type DocumentPageRef, type PageSize } from './document-page';
 
@@ -84,6 +86,11 @@ export interface EditSlide {
   macroId: string | null;
   /** Bottom to top. */
   elements: SlideElement[];
+  /**
+   * What a PDF's page lies on, under what is put on it: its picture as the PDF prints it, then a patch at each of its
+   * own words that was changed (page-picture.ts).
+   */
+  ground?: SlideElement[];
   cues: EditCue[];
   /** Guides belong to this slide's editor view, never its rendered picture. */
   guides?: EditorGuides;
@@ -158,10 +165,49 @@ export type EditSlidesResult =
     }
   | { ok: false; message: string };
 
+/** A slide nobody touched since the slides were read or last saved: Main has it. */
+export interface SameSlide {
+  id: string;
+  same: true;
+}
+/** The slides as they are sent to be saved: whole those that were changed, by their id the others. */
+export interface SentDoc extends Omit<EditDoc, 'groups'> {
+  groups: (Omit<EditGroup, 'slides'> & { slides: (EditSlide | SameSlide)[] })[];
+}
+export const isWhole = (slide: EditSlide | SameSlide): slide is EditSlide => !('same' in slide);
+
+/** Only what was changed since `opened`: a page of 400 is saved as one page is. */
+export function onlyChanged(doc: EditDoc, opened: EditDoc | null): SentDoc {
+  // What is said of all the slides together is in each of them.
+  if (!opened || doc.master !== opened.master || doc.width !== opened.width || doc.height !== opened.height)
+    return doc;
+  const had = new Set(slidesOf(opened));
+  return {
+    ...doc,
+    groups: doc.groups.map((group) => ({
+      ...group,
+      slides: group.slides.map((slide) => (had.has(slide) ? { id: slide.id, same: true } : slide)),
+    })),
+  };
+}
+
+/** What the window needs to go on after a save, with the slides it has. */
+export interface SlidesNow {
+  stamp: string;
+  look: SlideLook;
+  /** The library's ids for what was new. */
+  ids: [from: string, to: string][];
+  /** The pages of a file that are Drashti's own from now on, and what is left of their deck. */
+  own: { id: string; deck?: DeckSlide }[];
+}
+
 export type SaveSlidesResult =
-  | { ok: true; revisionId: string }
-  /** `changedElsewhere`: the presentation changed since the editor opened it; saving again with force overwrites that. */
-  | { ok: false; message: string; changedElsewhere?: boolean };
+  | { ok: true; revisionId: string; now: SlidesNow }
+  /**
+   * `changedElsewhere`: the presentation changed since the editor opened it; saving again with force overwrites that.
+   * `sendAll`: Main has not every slide that was only named; all of them whole are taken.
+   */
+  | { ok: false; message: string; changedElsewhere?: boolean; sendAll?: boolean };
 
 /**
  * The slide editor's window (Session 55, Part 17a): a window of its own, so the show goes on in the operator window
@@ -200,7 +246,6 @@ export const copiedElementsSchema: z.ZodType<CopiedElements> = z.object({
 
 // ---- checks for a save arriving over IPC ----------------------------------------------
 
-const MAX_SLIDES = 2_000;
 // As long as an import may bring them in: a name with its number, a section named by a whole line, a talk as notes.
 const nameSchema = z.string().max(2_000);
 
@@ -235,6 +280,9 @@ const cueSchema: z.ZodType<EditCue> = z
     );
   }, 'a video input as the background needs its name, and no file');
 
+/** What lies under a PDF page's words: its picture and the patches on it. */
+export const groundSchema = z.array(slideElementSchema).max(2000).refine(isGround);
+
 const slideSchema: z.ZodType<EditSlide> = z.object({
   documentPage: documentPageSchema.optional(),
   pageSize: pageSizeSchema.optional(),
@@ -252,11 +300,16 @@ const slideSchema: z.ZodType<EditSlide> = z.object({
   autoAdvanceMs: autoAdvanceSchema.nullable(),
   // Documents saved before macro cues have none.
   macroId: idSchema.nullable().default(null),
-  elements: z.array(slideElementSchema).max(500),
+  // Up to 500 read from a PDF's page, and what is put on it.
+  elements: z.array(slideElementSchema).max(1000),
+  ground: groundSchema.optional(),
   cues: z.array(cueSchema).max(100),
   // A deck's slide (Session 54, C2); documents saved before have none.
   deck: deckSlideSchema.optional(),
 });
+
+/** Whether the library takes a slide as it is: what is saved is checked by the same rules. */
+export const canBeSaved = (slide: EditSlide): boolean => slideSchema.safeParse(slide).success;
 
 export function masterFromJson(text: string | null | undefined): EditSlide | undefined {
   if (!text) return undefined;
@@ -268,38 +321,50 @@ export function masterFromJson(text: string | null | undefined): EditSlide | und
   }
 }
 
-export const editDocSchema: z.ZodType<EditDoc> = z
-  .object({
-    presentationId: idSchema,
-    name: nameSchema,
-    width: z.number().int().min(16).max(16384),
-    height: z.number().int().min(16).max(16384),
-    transition: transitionSchema.nullable(),
-    loop: z.boolean(),
-    master: slideSchema.nullable().optional(),
-    groups: z
-      .array(
-        z.object({
-          id: idSchema,
-          name: nameSchema,
-          color: hexColorSchema.nullable(),
-          slides: z.array(slideSchema).max(MAX_SLIDES),
-        }),
-      )
-      // As many as slides: a file may name a section for each.
-      .max(MAX_SLIDES),
-  })
-  .refine((d) => d.groups.reduce((n, g) => n + g.slides.length, 0) <= MAX_SLIDES, 'too many slides')
-  .refine((d) => {
-    // Every id once: groups, slides, elements and cues.
-    const ids = d.groups.flatMap((g) => [
-      g.id,
-      ...g.slides.flatMap((s) => [s.id, ...s.elements.map((e) => e.id), ...s.cues.map((c) => c.id)]),
-    ]);
-    if (d.master)
-      ids.push(d.master.id, ...d.master.elements.map((e) => e.id), ...d.master.cues.map((c) => c.id));
-    return new Set(ids).size === ids.length;
-  }, 'an id is used twice');
+/** The ids of a slide and of all that is in it. */
+export const idsIn = (s: EditSlide | SameSlide): string[] => [
+  s.id,
+  ...(isWhole(s)
+    ? [...(s.ground ?? []).map((e) => e.id), ...s.elements.map((e) => e.id), ...s.cues.map((c) => c.id)]
+    : []),
+];
+
+const docOf = <S extends EditSlide | SameSlide>(slide: z.ZodType<S>) =>
+  z
+    .object({
+      presentationId: idSchema,
+      name: nameSchema,
+      width: z.number().int().min(16).max(16384),
+      height: z.number().int().min(16).max(16384),
+      transition: transitionSchema.nullable(),
+      loop: z.boolean(),
+      master: slideSchema.nullable().optional(),
+      groups: z
+        .array(
+          z.object({
+            id: idSchema,
+            name: nameSchema,
+            color: hexColorSchema.nullable(),
+            slides: z.array(slide).max(SLIDES_MOST),
+          }),
+        )
+        // As many as slides: a file may name a section for each.
+        .max(SLIDES_MOST),
+    })
+    .refine((d) => d.groups.reduce((n, g) => n + g.slides.length, 0) <= SLIDES_MOST, 'too many slides')
+    .refine((d) => {
+      // Every id once: groups, slides, elements and cues.
+      const ids = [
+        ...d.groups.flatMap((g) => [g.id, ...g.slides.flatMap(idsIn)]),
+        ...(d.master ? idsIn(d.master) : []),
+      ];
+      return new Set(ids).size === ids.length;
+    }, 'an id is used twice');
+
+export const editDocSchema: z.ZodType<EditDoc> = docOf(slideSchema);
+export const sentDocSchema: z.ZodType<SentDoc> = docOf(
+  z.union([z.object({ id: idSchema, same: z.literal(true) }).strict(), slideSchema]),
+);
 
 /** Every slide in the editor's order (groups in order, then their slides). */
 export function slidesOf(doc: EditDoc): EditSlide[] {

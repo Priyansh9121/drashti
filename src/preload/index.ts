@@ -63,6 +63,7 @@ const bridge: DrashtiBridge = {
       on(IPC.app.redo, () => {
         listener();
       }),
+    undoTyping: (how) => invoke(IPC.app.undoTyping, how),
     onNotice: (listener) =>
       on(IPC.app.notice, ({ text, mediaId }) => {
         listener(text, mediaId);
@@ -151,6 +152,7 @@ const bridge: DrashtiBridge = {
   },
   report: {
     open: () => invoke(IPC.report.open),
+    picture: () => invoke(IPC.report.picture),
     close: () => invoke(IPC.report.close),
     prepare: (draft) => invoke(IPC.report.prepare, draft),
     discard: (id) => invoke(IPC.report.discard, id),
@@ -243,7 +245,6 @@ const bridge: DrashtiBridge = {
     set: (words) => invoke(IPC.captionClean.set, words),
     importFile: () => invoke(IPC.captionClean.import),
     exportFile: () => invoke(IPC.captionClean.export),
-    onChanged: (listener) => on(IPC.captionClean.changed, listener),
   },
   videoCaptions: {
     view: (mediaId) => invoke(IPC.videoCaptions.view, mediaId),
@@ -1016,14 +1017,7 @@ const OWN_WINDOWS: readonly (string | null)[] = [
 const dom = globalThis as unknown as {
   document: {
     documentElement: AppearanceRoot | null;
-    getAnimations(): {
-      transitionProperty?: string;
-      animationName?: string;
-      playState?: string;
-      pending?: boolean;
-      currentTime?: unknown;
-      cancel(): void;
-    }[];
+    getAnimations(): { transitionProperty?: string; cancel(): void }[];
   };
   MutationObserver: new (seen: () => void) => {
     observe(target: unknown, options: { childList: boolean }): void;
@@ -1090,27 +1084,7 @@ if (OWN_WINDOWS.includes(pageOf(here))) {
     draw(next);
     // getAnimations flushes styles, not pixels. End CSS transitions in this same task so old word colours never
     // interpolate over a newly drawn palette. Script effects (the live Help '?') and decorative loops stay separate.
-    for (const animation of dom.document.getAnimations()) {
+    for (const animation of dom.document.getAnimations())
       if (typeof animation.transitionProperty === 'string') animation.cancel();
-      // Hidden (alpha.27 P1): a live surface's CSS pause waits for a drawn frame, and a natively hidden window may
-      // draw none. A seek to its own time completes a pending pause at once (Web Animations, set the current time), so
-      // each clock holds from the hide. Show plays them on as before: a seek leaves animation-play-state in charge.
-      else if (
-        next.windowVisible === false &&
-        animation.animationName === 'live-surface-drift' &&
-        animation.playState === 'paused' &&
-        animation.pending === true
-      ) {
-        const at = animation.currentTime;
-        // A seek Web Animations refuses (a TypeError: an unresolved time where one is resolved) ends that seek alone:
-        // that clock's pause commits at its next drawn frame, as before P1, and every other clock and the transitions
-        // go on (U16, the hardening note on bbee4a848).
-        try {
-          animation.currentTime = at;
-        } catch {
-          // Nothing more to do for that clock.
-        }
-      }
-    }
   });
 }

@@ -15,6 +15,7 @@ import {
   shownSize,
   turnClockwise,
   turnedSize,
+  typedCrop,
   copySize,
   copyStep,
   cssFilter,
@@ -26,11 +27,13 @@ import {
   lookOf,
   moveRoom,
   PLAIN,
+  pictureLookSchema,
   sharpenKernel,
   sharpenPixels,
   sharpenStep,
   ZOOM_GLIDE_MS,
 } from './picture-look';
+import { PLAIN_VIDEO_EDIT, videoEditRecipeSchema } from './video-edit';
 
 /* A picture's look (Session 26e): kept settings, framing, Auto's levels, the screens' filters, the live zoom. */
 
@@ -229,16 +232,16 @@ describe('crop, turn and flip (Session 55, Part 5)', () => {
     const once = turnClockwise({ ...PLAIN, crop });
     expect(once.turn).toBe(90);
     // The part's top left (0.1, 0.2) is now at the right: x = 1 - (0.2 + 0.4).
-    expect(once.crop?.x).toBeCloseTo(0.4);
+    expect(once.crop.x).toBeCloseTo(0.4);
     expect(once.crop).toMatchObject({ y: 0.1, w: 0.4, h: 0.3 });
     // Four turns are no turn, the part where it was.
     const four = turnClockwise(turnClockwise(turnClockwise(once)));
     expect(four.turn).toBe(0);
-    for (const k of ['x', 'y', 'w', 'h'] as const) expect(four.crop?.[k]).toBeCloseTo(crop[k]);
+    for (const k of ['x', 'y', 'w', 'h'] as const) expect(four.crop[k]).toBeCloseTo(crop[k]);
     // Flipped across, then turned: flipped up and down.
     expect(turnClockwise(flipAcross(PLAIN))).toMatchObject({ turn: 90, flipX: false, flipY: true });
     expect(flipAcross({ ...PLAIN, crop })).toMatchObject({ flipX: true, crop: { x: 0.6, y: 0.2 } });
-    expect(flipUpDown({ ...PLAIN, crop }).crop?.y).toBeCloseTo(0.4);
+    expect(flipUpDown({ ...PLAIN, crop }).crop.y).toBeCloseTo(0.4);
     expect(flipUpDown(flipUpDown(PLAIN)).flipY).toBe(false);
     // A picture turned shows the other way round; cropped, as big as its part.
     expect(turnedSize(photo, 90)).toEqual({ width: 3000, height: 4000 });
@@ -344,4 +347,26 @@ describe('the blurred fill, only where a picture leaves bars (Session 55, Part 5
     expect(leavesBars(null, screen)).toBe(true);
     expect(leavesBars({ width: 72, height: 128 }, null)).toBe(true);
   });
+});
+
+it('a crop typed side by side stays in its picture: what shares it with the side typed makes room', () => {
+  const whole = { x: 0, y: 0, w: 1, h: 1 };
+  expect(typedCrop(whole, 'x', 0.4)).toEqual({ x: 0.4, y: 0, w: 0.6, h: 1 });
+  expect(typedCrop({ x: 0.4, y: 0, w: 0.6, h: 1 }, 'w', 0.8)).toEqual({ x: 1 - 0.8, y: 0, w: 0.8, h: 1 });
+  expect(typedCrop({ x: 0.1, y: 0.2, w: 0.3, h: 0.4 }, 'y', 0.3)).toEqual({ x: 0.1, y: 0.3, w: 0.3, h: 0.4 });
+  expect(typedCrop(whole, 'y', 1)).toEqual({ x: 0, y: 0.95, w: 1, h: 1 - 0.95 });
+});
+
+it('a crop dragged to its smallest is one that Save takes, wherever it stands', () => {
+  const photo = { width: 1600, height: 900 };
+  for (let at = 0; at < 95; at++) {
+    const from = { x: at / 100, y: at / 100, w: 1 - at / 100, h: 1 - at / 100 };
+    const crop = dragCrop(from, 'se', -1, -1, 'free', photo);
+    expect(pictureLookSchema.safeParse({ ...PLAIN, crop }).success, `a picture's, from ${String(at)} %`).toBe(
+      true,
+    );
+    const picture = { ...PLAIN_VIDEO_EDIT.picture, crop };
+    const edit = videoEditRecipeSchema.safeParse({ ...PLAIN_VIDEO_EDIT, picture });
+    expect(edit.success, `a video's, from ${String(at)} %`).toBe(true);
+  }
 });

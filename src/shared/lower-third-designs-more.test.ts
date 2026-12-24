@@ -7,7 +7,8 @@ import { MORE_LOWER_THIRD_DESIGNS } from './lower-third-designs-more';
 import { isOffered, OFFERED_MOTIONS, OFFERED_STYLES } from './lower-third-studio';
 import { LOWER_THIRD_MOTIONS } from './lower-third-styles';
 import { LOWER_THIRD_TEMPLATES } from './lower-third-templates';
-import { lowerThirdInputSchema, shownLines } from './lower-thirds';
+import { lowerThirdInputSchema } from './lower-thirds';
+import { shownLines } from './lower-third-words';
 
 /*
  * The templates made since alpha.17 (Session 58, C14): after alpha.17's 50 (the studio's 10 and the 40 name-and-role

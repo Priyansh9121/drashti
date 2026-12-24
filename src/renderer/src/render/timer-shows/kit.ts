@@ -1,5 +1,5 @@
 import { type Box, END_MS, type ShowFrame } from './frame';
-import { ours, pixelsIn } from './store';
+import { forPictures, inkOf, mayStop, ours, pixelsIn } from './store';
 
 /*
  * What the animated timers share (alpha.31): where each character stands, the metals, a soft light, chance that is the
@@ -202,9 +202,11 @@ export function picture(
     return ours(pictures, known, fewer);
   }
   const made = document.createElement('canvas');
+  // What is made of it in parts goes by its name (store.ts).
+  made.id = name;
   made.width = Math.max(1, Math.round(w));
   made.height = Math.max(1, Math.round(h));
-  const ctx = made.getContext('2d');
+  const ctx = inkOf(made);
   if (ctx) draw(ctx, made.width, made.height);
   pixels += made.width * made.height;
   for (const [old, canvas] of pictures) {
@@ -213,7 +215,9 @@ export function picture(
     pictures.delete(old);
   }
   pictures.set(name, made);
-  return ours(pictures, made, fewer);
+  ours(pictures, made, fewer);
+  mayStop(ctx);
+  return made;
 }
 
 /** The room round a struck character, as a share of its height. */
@@ -315,7 +319,7 @@ export function sheet(w: number, h: number): [HTMLCanvasElement, CanvasRendering
   const c = document.createElement('canvas');
   c.width = Math.max(2, Math.ceil(w));
   c.height = Math.max(2, Math.ceil(h));
-  return [c, c.getContext('2d')];
+  return [c, inkOf(c)];
 }
 /** Up to this many canvas pixels a store keeps more than `most`: six full HD screens, or one timer at many small sizes. */
 const SMALL_ONES = 12e6;
@@ -330,13 +334,14 @@ export function kept<T>(all: Map<string, T>, key: string, most: number, make: ()
   // Newest last.
   all.delete(key);
   all.set(key, ours(all, made));
-  if (have !== undefined || all.size <= most) return made;
-  let pixels = pixelsIn([...all.values()], 4);
+  if (have !== undefined) return made;
+  let pixels = all.size > most ? pixelsIn([...all.values()], 4) : 0;
   for (const [old, one] of all) {
     if (all.size <= most || (pixels <= SMALL_ONES && all.size <= 8 * most)) break;
     pixels -= pixelsIn(one);
     all.delete(old);
   }
+  mayStop();
   return made;
 }
 /** A lamp out of focus: a disc, a little brighter within its rim. */
@@ -377,27 +382,45 @@ export function quiet(ctx: CanvasRenderingContext2D, f: ShowFrame, a: number): v
 }
 
 const sheets = new Map<string, CanvasRenderingContext2D>();
-/** A sheet to lay a part of the picture together on: always handed over empty. */
-export function bench(name: string, w: number, h: number): CanvasRenderingContext2D | null {
+/** Where only the pictures of a frame are wanted, its parts are laid nowhere. */
+const none = new Map<string, CanvasRenderingContext2D>();
+const benches = () => (forPictures() ? none : sheets);
+const asNew = (ctx: CanvasRenderingContext2D): void => {
+  ctx.lineCap = ctx.lineJoin = 'round';
+};
+/** A sheet to lay a part of a frame together on: always handed over empty. */
+export function bench(name: string, wide: number, high: number): CanvasRenderingContext2D | null {
+  const [w, h] = forPictures() ? [1, 1] : [wide, high];
   const key = `${name} ${String(w)} ${String(h)}`;
-  let ctx = sheets.get(key) ?? null;
+  const all = benches();
+  let ctx = all.get(key) ?? null;
   if (!ctx) {
     const c = document.createElement('canvas');
     c.width = w;
     c.height = h;
     ctx = c.getContext('2d');
     if (!ctx) return null;
-    ctx.lineCap = ctx.lineJoin = 'round';
-    if (sheets.size > 12) sheets.clear();
-    sheets.set(key, ctx);
+    asNew(ctx);
+    if (all.size > 12) all.clear();
+    all.set(key, ctx);
   }
-  ours(sheets, ctx);
+  ours(all, ctx);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
   ctx.clearRect(0, 0, w, h);
   return ctx;
 }
+
+/** Their sheets as new: a drawing that stopped half-way may have left one clipped. */
+export const newBenches = (): void => {
+  for (const ctx of benches().values()) {
+    // The same size anew takes every setting from a canvas, and keeps its memory.
+    const { width } = ctx.canvas;
+    ctx.canvas.width = width;
+    asNew(ctx);
+  }
+};
 
 /** Gold as it is seen in a warm light: deeper than METALS.gold, for what is cast or poured. */
 export const RICH_GOLD: Metal = ['#fff0ae', '#fbbd2c', '#ffdf80', '#dd8d10', '#7d4306'];

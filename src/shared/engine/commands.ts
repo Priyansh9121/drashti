@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { CALENDAR_LANGS } from '../calendar';
 import { lowerThirdSchema } from '../lower-thirds';
-import { MESSAGE_SECONDS, messageLookSchema } from '../message-look';
+import { MESSAGE_SECONDS } from '../message-look';
+import { messageLookSchema } from '../message-checks';
 import { STAGE_MESSAGE_SIZES, stageColorSchema } from '../stage-message';
 import { hexColorSchema, idSchema } from '../model-schema';
 import { playingSchema } from './playing';

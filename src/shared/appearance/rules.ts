@@ -1,9 +1,8 @@
 import { contrastRatio, deltaE00, over, VISIONS, type Vision } from '../contrast';
 import type { Appearance, ColourToken, DecorationToken } from './appearances';
-import { BAND_MAX } from './appearances';
 import { brandGold, goldGrounds } from './brand';
 import { hexToOklch } from './oklch';
-import { AMBER_FALLBACK, SIGNAL_MIN } from './signals';
+import { SIGNAL_MIN } from './signals';
 import type { Zone } from './zones';
 import { ZONE_NAMES, ZONE_TOKENS, ZONES } from './zones';
 
@@ -322,7 +321,7 @@ export const DISTANCE_RULES: readonly (readonly [
   ['primary vs success', 'primary', 'success', 7],
   ['primary vs danger', 'primary', 'danger', 7],
   // Session 42: what marks, and the headings' words, are never taken for a state either. ON AIR is read only
-  // from its own badge (violet, filled, with its words), never from an underline or a row's edge, so the second
+  // from its own badge (filled, with its words), never from an underline or a row's edge, so the second
   // colour is not measured against it: White's, its focus ring's blue as before Session 42, is 0.6 from it for
   // a person without working green cones.
   ['second vs live', 'second', 'live', 10],
@@ -453,17 +452,9 @@ export function measureContrast(a: Appearance): Measured[] {
   return rows;
 }
 
-/** The signals' own distance rules, by identity. */
-const SIGNAL_RULE_SET: ReadonlySet<unknown> = new Set(SIGNAL_RULES);
-
-/**
- * Every distance rule, measured on one appearance: the least of the four colour visions. A re-coloured look the
- * owner turned down (signals.ts AMBER_FALLBACK) keeps its amber warning from before alpha.28, so the signals' own
- * rules are not measured on it.
- */
-export function measureDistances(a: Appearance, amber: ReadonlySet<string> = AMBER_FALLBACK): Measured[] {
-  const rules = amber.has(a.id) ? DISTANCE_RULES.filter((r) => !SIGNAL_RULE_SET.has(r)) : DISTANCE_RULES;
-  return rules.map(([what, x, y, min]) => {
+/** Every distance rule, measured on one appearance: the least of the four colour visions. */
+export function measureDistances(a: Appearance): Measured[] {
+  return DISTANCE_RULES.map(([what, x, y, min]) => {
     const each = VISIONS.map((v) => deltaE00(colourOf(a, x), a.colours[y], v));
     const value = Math.min(...each);
     return {
@@ -486,13 +477,13 @@ export const mainStandsApart = (c: Appearance['colours']): boolean =>
   );
 
 /** What an appearance fails, in a line each ("muted on panel: 4.31, at least 7"); empty when it meets them all. */
-export function appearanceProblems(a: Appearance, amber: ReadonlySet<string> = AMBER_FALLBACK): string[] {
+export function appearanceProblems(a: Appearance): string[] {
   const cut = (v: number, places: number) => (Math.floor(v * 10 ** places) / 10 ** places).toFixed(places);
   return [
-    ...[...measureContrast(a), ...measureMoving(a), ...measureBrand(a)]
+    ...[...measureContrast(a), ...measureBrand(a)]
       .filter((m) => !m.ok)
       .map((m) => `${m.what}: ${cut(m.value, 2)}:1, at least ${String(m.min)}:1`),
-    ...measureDistances(a, amber)
+    ...measureDistances(a)
       .filter((m) => !m.ok)
       .map((m) => `${m.what}: ${cut(m.value, 1)} (${m.vision ?? 'usual'}), at least ${String(m.min)}`),
   ];
@@ -518,13 +509,11 @@ export function measureBrand(a: Appearance): Measured[] {
 }
 
 /*
- * More than one colour (Session 42): what an appearance with colours of its own (every built-in one but Black
- * and White, and every one a person makes) has in the decoration's places. A header colour of its own, apart from
- * its panels and window (CIEDE2000 10 at least) and a colour, not a grey (OKLCH chroma 0.04 at least); a band of
- * 2 to 5 colours; headings in a colour (chroma 0.05); and surfaces that carry its hue: the window's chroma 0.018
- * at least, and a dark appearance's panels 0.03 (Black's are 0.006, Saffron's were 0.018 before Session 42).
+ * More than one colour (Session 42): what one a person makes has in the decoration's places. A header colour of its own,
+ * apart from its panels and window (CIEDE2000 10 at least) and a colour, not a grey (OKLCH chroma 0.04 at least);
+ * headings in a colour (chroma 0.05); and surfaces that carry its hue: the window's chroma 0.018 at least, and a dark
+ * appearance's panels 0.03.
  */
-const HEX = /^#[0-9a-f]{6}$/u;
 export const COLOURFUL = { apart: 10, header: 0.04, heading: 0.05, window: 0.018, darkPanels: 0.03 } as const;
 
 /** What an appearance lacks to be more than one colour, in a line each; empty when it has it all. */
@@ -533,8 +522,6 @@ export function decorationLacks(a: Appearance): string[] {
   const c = a.colours;
   const chroma = (hex: string) => hexToOklch(hex).c;
   const lacks: string[] = [];
-  if (d.band.length < 2 || d.band.length > BAND_MAX || !d.band.every((b) => HEX.test(b)))
-    lacks.push(`a band of 2 to ${String(BAND_MAX)} colours (it has ${String(d.band.length)})`);
   if (Math.min(deltaE00(d.header, c.panel), deltaE00(d.header, c.ink)) < COLOURFUL.apart)
     lacks.push('a header colour apart from its panels and window');
   if (chroma(d.header) < COLOURFUL.header) lacks.push('a header in a colour, not a grey');
@@ -543,170 +530,4 @@ export function decorationLacks(a: Appearance): string[] {
   if (a.base === 'dark' && Math.min(chroma(c.panel), chroma(c['panel-2'])) < COLOURFUL.darkPanels)
     lacks.push('panels that carry its hue');
   return lacks;
-}
-
-/*
- * Four hues at least (Session 44; the owner: "mostly one or two colours"): a colourful built-in appearance draws
- * each of its places in a colour of that place's kind, the header, the left column, the middle, the right column,
- * the layer bar, the panels' title strips, the band and the layer buttons, with four hues at least among them, 30°
- * or more apart in OKLCH. A place's colour carries a hue when its chroma is 0.03 at least on a dark appearance
- * (as its panels are measured above) or 0.018 on a light one (its window's); each place gives one hue at most.
- */
-export const HUES = { least: 4, apart: 30, dark: 0.03, light: 0.018 } as const;
-
-/** Each place an appearance draws in colour, with the colours it is drawn in. */
-export function places(a: Appearance): readonly (readonly [string, readonly string[]])[] {
-  const d = a.decoration;
-  const z = a.zones;
-  return [
-    ['the header', [d.header, d['header-2']]],
-    [ZONE_NAMES.left, [z.left.panel]],
-    [ZONE_NAMES.middle, [z.middle.ink, z.middle.panel]],
-    [ZONE_NAMES.right, [z.right.panel]],
-    [ZONE_NAMES.bar, [z.bar.panel]],
-    ['the panels’ title strips', [d.strip, d['strip-2']]],
-    ['the band', d.band],
-    ['the layer buttons', [d.layer]],
-  ];
-}
-
-/** How far apart two hues are, in degrees (0 to 180). */
-export const hueApart = (x: number, y: number): number => {
-  const d = Math.abs(x - y) % 360;
-  return d > 180 ? 360 - d : d;
-};
-
-/** A place's colours that carry a hue, with their hues. */
-function hued(a: Appearance, colours: readonly string[]): { hex: string; h: number }[] {
-  const least = a.base === 'dark' ? HUES.dark : HUES.light;
-  return colours.flatMap((hex) => {
-    const c = hexToOklch(hex);
-    return c.c >= least ? [{ hex, h: c.h }] : [];
-  });
-}
-
-/** The places with no colour of their own (a grey, or the appearance's own surfaces with no hue to them). */
-export function colourlessPlaces(a: Appearance): string[] {
-  return places(a)
-    .filter(([, colours]) => hued(a, colours).length === 0)
-    .map(([place]) => place);
-}
-
-/** The most places that each give a hue of their own, every two 30° apart or more: how many, and which. */
-export function hueCount(a: Appearance): { count: number; chosen: string[] } {
-  const options = places(a).map(([place, colours]) => ({ place, hues: hued(a, colours) }));
-  let best: string[] = [];
-  const walk = (i: number, chosen: { place: string; hex: string; h: number }[]) => {
-    if (chosen.length + (options.length - i) <= best.length) return;
-    if (i === options.length) {
-      best = chosen.map((c) => `${c.place} ${c.hex} (${String(Math.round(c.h))}°)`);
-      return;
-    }
-    const at = options[i];
-    if (at === undefined) return;
-    for (const hue of at.hues)
-      if (chosen.every((c) => hueApart(c.h, hue.h) >= HUES.apart))
-        walk(i + 1, [...chosen, { place: at.place, ...hue }]);
-    walk(i + 1, chosen);
-  };
-  walk(0, []);
-  return { count: best.length, chosen: best };
-}
-
-/*
- * No two alike (Session 60, the owner's Q60-36: every appearance re-tuned "so no two look alike"): how far apart two
- * appearances of a base look, as the OKLab distance (×100; about 2 is just noticeable) between the same fourteen
- * places of each, averaged: the window, panels and cards, the four zones' panels, both ends of the header and of the
- * title strips, the next thing to do, the marks and the headings (x43's audit measure; the surfaces are about 85 % of
- * the window, so it reads the window as a person sees it at a glance). Before Session 60 the closest two, Prabhat and
- * Mehndi, were 3.7 apart; every two of a base are now at least LOOKS_APART.
- */
-export const LOOKS_APART = 7;
-
-/** The fourteen places compared. */
-export const LOOK_PLACES: readonly ((a: Appearance) => string)[] = [
-  (a) => a.colours.ink,
-  (a) => a.colours.panel,
-  (a) => a.colours['panel-2'],
-  (a) => a.zones.left.panel,
-  (a) => a.zones.middle.panel,
-  (a) => a.zones.right.panel,
-  (a) => a.zones.bar.panel,
-  (a) => a.decoration.header,
-  (a) => a.decoration['header-2'],
-  (a) => a.decoration.strip,
-  (a) => a.decoration['strip-2'],
-  (a) => a.colours.primary,
-  (a) => a.decoration.second,
-  (a) => a.decoration.heading,
-];
-
-/** A colour in OKLab. */
-function oklab(hex: string): readonly [number, number, number] {
-  const { l, c, h } = hexToOklch(hex);
-  return [l, c * Math.cos((h * Math.PI) / 180), c * Math.sin((h * Math.PI) / 180)];
-}
-
-/** How far apart two appearances look: the OKLab distance ×100 of their fourteen places, averaged. */
-export function lookApart(a: Appearance, b: Appearance): number {
-  let sum = 0;
-  for (const place of LOOK_PLACES) {
-    const [x, y] = [oklab(place(a)), oklab(place(b))];
-    sum += 100 * Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
-  }
-  return sum / LOOK_PLACES.length;
-}
-
-/**
- * The colour combos' places (alpha.28; the owner's “Yes, allow both”, 12 Dec, to the sheets' “on their coloured
- * places”): a combo keeps Black's or White's own ground, so beside any look of its base it is measured on the five
- * places it colours: both ends of the header, the next thing to do, the marks and the headings. Every two
- * appearances with no combo between them keep all fourteen places.
- */
-const COLOURED_PLACES = [7, 8, 11, 12, 13].flatMap((i) => LOOK_PLACES[i] ?? []);
-
-/** How far apart two appearances look on their coloured places (a colour combo's measure; see COLOURED_PLACES). */
-export function lookApartColoured(a: Appearance, b: Appearance): number {
-  let sum = 0;
-  for (const place of COLOURED_PLACES) {
-    const [x, y] = [oklab(place(a)), oklab(place(b))];
-    sum += 100 * Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
-  }
-  return sum / COLOURED_PLACES.length;
-}
-
-/*
- * A live look's touch over the header (Session 60): a drift's far end, a glow, petals, puffs, rain, kites or clouds
- * draw over the header's colour, under its words and controls, so the header's rules are measured on the touch's
- * colour too: the words at 4.5:1, the focus ring and controls' edges at 3:1, a warning button by its edge or fill.
- * A touch drawn part see-through lies between the header and its colour, and the header is measured at every point
- * already, so its words hold everywhere the touch moves.
- */
-export function measureMoving(a: Appearance): Measured[] {
-  const touch = a.moving?.touch;
-  if (touch === undefined) return [];
-  const d = a.decoration;
-  const c = a.colours;
-  const row = (what: string, fg: string, name: string, min: number): Measured => {
-    const value = contrastRatio(fg, touch);
-    return {
-      what: `${what} on the header’s touch`,
-      colours: `${name} ${fg} on the touch ${touch}`,
-      value,
-      min,
-      source: 'WCAG 1.4.3 and 1.4.11 (appearance/LookMotion.tsx)',
-      ok: value >= min,
-    };
-  };
-  const warning =
-    contrastRatio(c.warning, touch) >= contrastRatio(c['warning-bg'], touch)
-      ? (['warning', c.warning] as const)
-      : (['warning-bg', c['warning-bg']] as const);
-  return [
-    row('words', d['on-header'], 'on-header', 4.5),
-    row('the header’s buttons’ words', d['on-header-muted'], 'on-header-muted', 4.5),
-    row('focus ring', d['header-ring'], 'header-ring', 3),
-    row('control edge', d['header-field'], 'header-field', 3),
-    row('a warning button (its edge or its fill)', warning[1], warning[0], 3),
-  ];
 }

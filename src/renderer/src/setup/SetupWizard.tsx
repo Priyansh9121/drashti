@@ -74,7 +74,7 @@ function ScreensStep() {
   const wentBack = useSetup((s) => s.wentBack);
   return (
     <div className="space-y-3">
-      <p className="text-sm">Audience is what the hall sees; Stage is what the performers see.</p>
+      <p className="text-sm">Audience: what the hall sees. Stage: the performers’ view.</p>
       <div className="flex flex-wrap items-center gap-2">
         <Button
           icon={ScanEye}
@@ -197,14 +197,14 @@ function SoundStep() {
         Where the sound goes, usually the mixer. Play the test tone to hear which is which.
       </p>
       {sound === 'skip' && <Notice tone="info">Skipped: the sound output stays as it is.</Notice>}
-      {/* Each output a 28 px row to press (alpha.27, ui-flows12: 20 px, under the 24 px target), its radio on the
-          words' first line when a long name wraps (the shared Checkbox's way); the rows as far apart as before. */}
-      <fieldset className="space-y-0.5">
+      {/* Each output a 32 px row to press, its radio on the words' first line when a long name wraps (the shared
+          Checkbox's way). */}
+      <fieldset>
         <legend className="sr-only">Sound output</legend>
         {options.map((d) => (
           <label
             key={d.id || 'default'}
-            className="flex min-h-7 items-start gap-2 py-1 text-sm"
+            className="flex min-h-8 items-start gap-2 py-1.5 text-sm"
             data-testid="setup-sound"
           >
             <input
@@ -396,13 +396,11 @@ function FinishStep() {
  * changes until Finish.
  */
 export function SetupWizard({ platform }: { platform: string }) {
-  const open = useSetup((s) => s.open);
   const step = useSetup((s) => s.step);
   const busy = useSetup((s) => s.busy);
   const problem = useSetup((s) => s.problem);
   const askCover = useSetup((s) => s.askCover);
   const finished = useSetup((s) => s.finished);
-  if (!open) return null;
   const name = STEPS[step] ?? 'Welcome';
   const last = step === STEPS.length - 1;
   const skippable = name === 'Screens' || name === 'Sound' || name === 'Stream';
@@ -489,7 +487,7 @@ export function SetupWizard({ platform }: { platform: string }) {
           <div className="space-y-2 text-sm">
             <p>What each display shows, where the sound goes, and the stream’s camera and sound.</p>
             <p className="text-muted">
-              Any step can be skipped, and you can come back at any time: View › Set Up Screens…
+              Any step can be skipped, and the setup can be run again from View › Set Up Screens…
             </p>
             <MoreAbout label="When it changes something">
               <p>Plugged in, the first extra screen shows the audience picture; the next shows the stage.</p>

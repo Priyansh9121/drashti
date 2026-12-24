@@ -980,11 +980,11 @@ test('the operator window browsing a library of several hundred kirtans, its win
         await tryStep(
           rec,
           win,
-          'Edit Video: the Trim timeline dragged across and back (60 moves)',
+          'Edit Video: Move along the video, dragged across and back (60 moves)',
           async () => {
             const slider = dialog.getByRole('slider').first();
             const box = await slider.boundingBox();
-            if (!box) throw new Error('No Trim timeline');
+            if (!box) throw new Error('No Move along the video');
             const y = box.y + box.height / 2;
             await win.mouse.move(box.x + 2, y);
             await win.mouse.down();
@@ -999,7 +999,7 @@ test('the operator window browsing a library of several hundred kirtans, its win
           win,
           'Edit Video: the preview played for 2 s and paused',
           async () => {
-            const play = dialog.getByRole('button', { name: 'Play / pause preview', exact: true });
+            const play = dialog.getByRole('button', { name: /^(?:Play|Pause) the preview$/u });
             await play.click();
             await letTimePass(win, 2000, 'the preview plays meanwhile');
             await play.click();
@@ -1011,7 +1011,7 @@ test('the operator window browsing a library of several hundred kirtans, its win
           win,
           'Edit Video: each section in turn, and back to Trim',
           async () => {
-            for (const s of ['Picture', 'Sound', 'Playback', 'Preparation and export', 'Trim']) {
+            for (const s of ['Picture', 'Sound', 'Speed and fades', 'Export', 'Trim']) {
               await dialog.getByRole('button', { name: s, exact: true }).click();
               await expect(dialog.getByRole('button', { name: s, exact: true })).toHaveAttribute(
                 'aria-pressed',

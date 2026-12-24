@@ -126,4 +126,19 @@ describe('pending words at the editor window’s boundaries', () => {
     expect(closed).toHaveBeenCalledOnce();
     expect(useEditor.getState().askDiscard).toBe(false);
   });
+
+  it('asks before it closes or goes to other slides while a picture or video is still coming in', () => {
+    useEditor.setState({ editing: null, typing: { undo: 0, redo: 0 }, bringing: true });
+    expect(editorHasChanges(useEditor.getState())).toBe(true);
+    closeAsked();
+    expect(useEditor.getState().askDiscard).toBe(true);
+    expect(closed).not.toHaveBeenCalled();
+    useEditor.setState({ askDiscard: false });
+    editAsked({ presentationId: 'other', slideId: null });
+    expect(useEditor.getState().askDiscard).toBe(true);
+    expect(read).not.toHaveBeenCalled();
+    useEditor.setState({ askDiscard: false, bringing: false });
+    closeAsked();
+    expect(closed).toHaveBeenCalledOnce();
+  });
 });

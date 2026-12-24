@@ -95,6 +95,7 @@ function LinkWindow({ audio }: { audio: boolean }) {
       size="md"
       testId="link-paste"
       onClose={submitting ? null : closeLinkDialog}
+      note={text.trim() === '' && 'Paste a link first.'}
       footer={
         <>
           <Button disabled={submitting} onClick={closeLinkDialog}>

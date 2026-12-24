@@ -13,8 +13,11 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { IPC } from '../../shared/ipc';
-import type { EditSlidesResult, SlidesSaved } from '../../shared/slide-edit';
+import type { EditDoc, EditSlide, EditSlidesResult, SlidesSaved } from '../../shared/slide-edit';
+import type { SlideElement } from '../../shared/model';
+import { writeChangedPages } from '../../shared/page-picture';
 import { editDocSchema } from '../../shared/slide-edit';
+import { turnPdfPageRight } from '../../renderer/src/editor/pdf-page-ops';
 import { DEFAULT_THEME } from '../../shared/themes';
 import { PresentationRepo } from '../db/presentations';
 import { SettingsRepo } from '../db/settings';
@@ -213,14 +216,17 @@ describe('real PDF editor copy source protection', () => {
 
 describe('Make a slide… (alpha.21): a PDF page, or a part of it, as a Drashti slide', () => {
   /** The real imported generated PDF opened in the real editor validator, and a PdfEditor around fakes at its edges. */
-  async function opened(many = false) {
+  async function opened(many = false, foot = '') {
     const restoreLocation = fixtureLocation();
     const world = originalWorld();
     let hash = world.hash;
     if (many) {
-      const bytes = makeTestPdf([
-        { width: 960, height: 540, color: [40, 80, 120], text: 'Placeholder first page' },
-        { width: 540, height: 960, color: [80, 120, 40], text: 'Placeholder second page' },
+      const bytes = Buffer.concat([
+        makeTestPdf([
+          { width: 960, height: 540, color: [40, 80, 120], text: 'Placeholder first page' },
+          { width: 540, height: 960, color: [80, 120, 40], text: 'Placeholder second page' },
+        ]),
+        Buffer.from(foot),
       ]);
       writeFileSync(world.source, bytes);
       hash = createHash('sha256').update(bytes).digest('hex');
@@ -377,6 +383,148 @@ describe('Make a slide… (alpha.21): a PDF page, or a part of it, as a Drashti 
       expect((await t.editor.export(t.event, t.imported.id, t.doc, t.stamp)).ok).toBe(true);
       expect(t.run.mock.calls[0]?.[0].pages).toEqual([{ kind: 'original', sourceId: t.hash, page: 0, crop }]);
       expect(readFileSync(t.world.source)).toEqual(t.world.bytes);
+    } finally {
+      await t.clean();
+    }
+  });
+
+  it('takes the original page itself under what was put on it, and prints it only once its own words are changed', async () => {
+    const t = await opened(true);
+    try {
+      const [first, second] = t.doc.groups[0]?.slides ?? [];
+      if (!first || !second) throw new Error('Generated pages missing');
+      const mark: SlideElement = {
+        id: 'placeholder-mark',
+        kind: 'shape',
+        frame: { x: 96, y: 54, width: 192, height: 108 },
+        fill: '#f4c542',
+        cornerRadius: 0,
+        opacity: 0.32,
+        // It comes by a click in the hall; in a PDF it is there.
+        pdfMark: { tool: 'highlight', clickOrder: 1 },
+      };
+      first.elements.push(mark);
+      const turned = turnPdfPageRight(turnPdfPageRight(t.doc, second.id), second.id);
+      t.saveTo(join(t.world.root, 'Placeholder marked.pdf'));
+      expect((await t.editor.export(t.event, t.imported.id, turned, t.stamp)).ok).toBe(true);
+      const pages = t.run.mock.calls[0]?.[0].pages ?? [];
+      expect(pages).toEqual([
+        {
+          kind: 'original',
+          sourceId: t.hash,
+          page: 0,
+          over: expect.objectContaining({
+            width: 960,
+            height: 540,
+            background: null,
+            elements: [mark],
+          }) as unknown,
+        },
+        { kind: 'original', sourceId: t.hash, page: 1, turns: 2 },
+      ]);
+      expect(pages[0]).not.toHaveProperty('over.deck');
+
+      const changed = (change: (slide: EditSlide) => EditSlide) => ({
+        ...t.doc,
+        groups: t.doc.groups.map((group) => ({
+          ...group,
+          slides: group.slides.map((slide) => (slide.id === first.id ? change(slide) : slide)),
+        })),
+      });
+      const exported = async (doc: EditDoc) => {
+        const next = writeChangedPages(t.doc, doc, ({ frame }) => frame.width).doc;
+        expect((await t.editor.export(t.event, t.imported.id, next, t.stamp)).ok).toBe(true);
+        return t.run.mock.calls.at(-1)?.[0].pages[0];
+      };
+      // Words taken off are not left in the file under their patch: the page goes in as a picture of itself.
+      const patched = await exported(
+        changed((slide) => ({
+          ...slide,
+          elements: slide.elements.filter((element) => element.kind !== 'text'),
+        })),
+      );
+      expect(patched).toMatchObject({ kind: 'original', page: 0, pictured: true });
+      const over = patched?.kind === 'original' ? patched.over?.elements : [];
+      expect(over?.filter((element) => element.ofPage === 'patch').length).toBeGreaterThan(0);
+      expect(over?.at(-1)).toMatchObject({ id: mark.id });
+      expect(over?.filter((element) => element.kind === 'text')).toEqual([]);
+      // Those that stay are to be found in it, as they were.
+      const words = first.elements.find((element) => element.kind === 'text');
+      if (!words) throw new Error('Generated words missing');
+      first.elements.push({
+        ...words,
+        id: 'kept',
+        text: 'Kept',
+        frame: { x: 96, y: 400, width: 192, height: 24 },
+      });
+      const one = await exported(
+        changed((slide) => ({ ...slide, elements: slide.elements.filter((element) => element !== words) })),
+      );
+      expect(one?.kind === 'original' && one.over?.elements[0]).toMatchObject({
+        text: 'Kept',
+        ofPage: 'object',
+      });
+      const anew = await exported(changed((slide) => ({ ...slide, background: '#fff3d6' })));
+      expect(anew?.kind).toBe('native');
+    } finally {
+      await t.clean();
+    }
+  });
+
+  it('prints a video as its still picture, and names the page with a clock, which paper cannot show', async () => {
+    const t = await opened(true);
+    try {
+      const [first, second] = t.doc.groups[0]?.slides ?? [];
+      if (!first || !second) throw new Error('Generated pages missing');
+      const frame = { x: 96, y: 54, width: 192, height: 108 };
+      const film: SlideElement = { id: 'film', kind: 'video', frame, mediaId: 'film', fit: 'fit' };
+      t.world.db
+        .prepare(
+          "INSERT INTO media (id, kind, name, path) VALUES ('film', 'video', 'Placeholder film', 'film.mp4')",
+        )
+        .run();
+      first.elements.push(film);
+      t.saveTo(join(t.world.root, 'Placeholder film.pdf'));
+      expect(await t.editor.export(t.event, t.imported.id, t.doc, t.stamp)).toMatchObject({ ok: true });
+      expect(t.run.mock.calls[0]?.[0].pages[0]).toMatchObject({ over: { elements: [film] } });
+      second.elements.push({
+        id: 'clock',
+        kind: 'timer',
+        frame,
+        timerId: 'clock',
+        style: {
+          fontFamily: null,
+          fontSize: 80,
+          fontWeight: 400,
+          color: '#ffffff',
+          align: 'center',
+          verticalAlign: 'middle',
+          lineHeight: 1.2,
+          shadow: false,
+        },
+      });
+      expect(await t.editor.export(t.event, t.imported.id, t.doc, t.stamp)).toMatchObject({
+        ok: false,
+        message: expect.stringContaining('Page 2 has a running clock on it') as unknown,
+      });
+    } finally {
+      await t.clean();
+    }
+  });
+
+  it('takes a picture of a changed page of a PDF its owner locked, over which nothing can be laid', async () => {
+    const t = await opened(true, '% /Encrypt');
+    try {
+      const first = t.doc.groups[0]?.slides[0];
+      if (!first) throw new Error('Generated pages missing');
+      const turned = turnPdfPageRight(t.doc, first.id);
+      t.saveTo(join(t.world.root, 'Placeholder locked.pdf'));
+      expect((await t.editor.export(t.event, t.imported.id, turned, t.stamp)).ok).toBe(true);
+      expect(t.run.mock.calls[0]?.[0].pages).toMatchObject([
+        { kind: 'original', page: 0, turns: 1, pictured: true, over: { elements: [{ ofPage: 'object' }] } },
+        { kind: 'original', page: 1 },
+      ]);
+      expect(t.run.mock.calls[0]?.[0].pages[1]).not.toHaveProperty('pictured');
     } finally {
       await t.clean();
     }
@@ -674,7 +822,7 @@ describe('Make a slide… (alpha.21): a PDF page, or a part of it, as a Drashti 
       expect(await t.editor.export(t.event, t.imported.id, t.doc, t.stamp, [0])).toEqual({
         ok: false,
         message:
-          'No pages are extracted while the stream is on air or recording: extract them once it has stopped.',
+          'Pages can’t be copied out while the stream is on air or recording. Try again once it has stopped.',
       });
       expect(t.run).not.toHaveBeenCalled();
       expect(existsSync(onAir)).toBe(false);
@@ -689,7 +837,7 @@ describe('Make a slide… (alpha.21): a PDF page, or a part of it, as a Drashti 
       expect(await t.editor.export(t.event, t.imported.id, t.doc, t.stamp, [0])).toEqual({
         ok: false,
         message:
-          'The pages were not extracted: the stream went on air or started recording. Extract them again once it has stopped.',
+          'The pages were not copied out: the stream went on air or started recording. Try again once it has stopped.',
       });
       expect(existsSync(starting)).toBe(false);
     } finally {

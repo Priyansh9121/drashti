@@ -1,12 +1,7 @@
 import { nativeTextureSize30 } from './native-texture-size30';
-import { isBigMoment30 } from '../../../shared/big-moments30';
-import { createLineDrawingBackend30 } from './line-drawing30';
-import { createLetterPortalBackend30 } from './letter-portal30';
-import { createPhotoTunnelBackend30 } from './photo-tunnel30';
-import { createGoldDustBackend30 } from './gold-dust30';
-import { createWhirlwindBackend31 } from './whirlwind31';
+import { isBigMoment30, WHIRLWIND_WAITS31 } from '../../../shared/big-moments30';
+import { bigMoments } from './big-moments-load';
 import type { Size } from '../../../shared/scaling';
-import { inSight31 } from '../ui/in-sight31';
 import type {
   Phase2TransitionKind,
   TransitionTextureEffect,
@@ -17,10 +12,13 @@ import {
   type OutputEffectOptions,
   type OutputEffectSession,
 } from './output-effect-session';
+import { watchNativeParts } from './native-parts-watch';
 import { loadThreeBackends, threeBackendsNow } from './three-effects';
+import { laterPiece } from './later-piece';
 import type { nativePartTexture as NativePartTextureCapture } from './native-part-texture';
+const capture = laterPiece(() => import('./native-part-texture'));
 const nativePartTexture: typeof NativePartTextureCapture = async (...args) =>
-  (await import('./native-part-texture')).nativePartTexture(...args);
+  (await capture.load()).nativePartTexture(...args);
 
 export interface ShaderBindingOptions extends OutputEffectOptions {
   host: HTMLDivElement;
@@ -49,19 +47,11 @@ export interface TransitionShaderBinding {
   dispose(): void;
 }
 const bindings = new WeakMap<HTMLDivElement, TransitionShaderBinding>();
-const withoutPaint = (value: string) =>
-  value
-    .split(';')
-    .map((part) => part.trim())
-    .filter(
-      (part) => part && !/^(?:opacity|transform|transform-origin|clip-path|mask|z-index)\s*:/u.test(part),
-    )
-    .join(';');
 
 /**
  * A native pair becomes two textures. The existing output clock is the only source of motion time. With no `factory`,
- * the three.js backend, loaded the first time a binding needs it (three-effects.ts, sc-pstart): until then the binding
- * is pending, as while its pictures are captured.
+ * a Big moment's own backend (big-moments-load.ts) or the three.js one (three-effects.ts), loaded the first time a
+ * binding needs it (sc-pstart): until then the binding is pending, as while its pictures are captured.
  */
 export function bindTransitionShader(
   options: ShaderBindingOptions,
@@ -70,22 +60,14 @@ export function bindTransitionShader(
 ): TransitionShaderBinding | null {
   const nativeMoment = isBigMoment30(options.shader);
   const doc = options.host.ownerDocument;
-  if (
-    options.scope === 'operator' ||
-    !options.active ||
-    !options.visible ||
-    !options.gpu ||
-    (options.scope === 'preview' && options.reducedPreview)
-  )
-    return null;
+  if (options.scope === 'operator' || !options.active || !options.visible || !options.gpu) return null;
   bindings.get(options.host)?.dispose();
   let disposed = false,
     failed = false,
-    superseded = false,
     dirty = true,
     spent = false,
-    asked = false;
-  let intersecting = options.scope !== 'preview' || typeof IntersectionObserver === 'undefined';
+    asked = false,
+    late = false;
   let controller: AbortController | null = null;
   let generation = 0;
   let pending = false;
@@ -144,7 +126,7 @@ export function bindTransitionShader(
     images = null;
   };
   const failure = (reason: 'capture' | 'gpu' = 'gpu') => {
-    if (disposed || failed || superseded) return;
+    if (disposed || failed) return;
     failed = true;
     stopCapture();
     release();
@@ -157,7 +139,7 @@ export function bindTransitionShader(
     if (nativeMoment && images) return;
     dirty = true;
   };
-  const visible = () => !doc.hidden && options.visible && intersecting;
+  const visible = () => !doc.hidden && options.visible;
   const visibility = () => {
     if (!visible()) {
       stopCapture();
@@ -197,7 +179,7 @@ export function bindTransitionShader(
         : Promise.resolve(undefined),
     ]).then(
       ([outgoing, incoming, shape, incomingBackground, outgoingBackground]) => {
-        if (disposed || signal.aborted || requested !== generation || failed || superseded) return;
+        if (disposed || signal.aborted || requested !== generation || failed) return;
         pending = false;
         images = {
           outgoing,
@@ -217,46 +199,12 @@ export function bindTransitionShader(
       },
     );
   };
-  const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(invalidate);
-  resize?.observe(options.host);
-  const mutations =
-    typeof MutationObserver === 'undefined'
-      ? null
-      : new MutationObserver((records) => {
-          if (
-            records.some(
-              (record) =>
-                record.type !== 'attributes' ||
-                record.attributeName !== 'style' ||
-                withoutPaint(record.oldValue ?? '') !==
-                  withoutPaint((record.target as Element).getAttribute('style') ?? ''),
-            )
-          )
-            invalidate();
-        });
-  for (const root of roots())
-    mutations?.observe(root, {
-      childList: true,
-      characterData: true,
-      subtree: true,
-      attributes: true,
-      attributeOldValue: true,
-      attributeFilter: ['style', 'class', 'data-fit'],
-    });
-  const intersection =
-    options.scope === 'preview' && typeof IntersectionObserver !== 'undefined'
-      ? new IntersectionObserver((said) => {
-          intersecting = inSight31(said);
-          visibility();
-        })
-      : null;
-  intersection?.observe(options.host);
+  const unwatch = watchNativeParts(options.host, roots(), invalidate);
   doc.addEventListener('visibilitychange', visibility);
-  doc.fonts.addEventListener('loadingdone', invalidate);
   const binding: TransitionShaderBinding = {
     paint(progress, wordProgress, size) {
       last = { progress, wordProgress, size };
-      if (disposed || superseded || !visible()) return 'inactive';
+      if (disposed || !visible()) return 'inactive';
       if (failed) return 'fallback';
       if ((nativeMoment ? progress : wordProgress) >= 1) {
         if (pending || progress >= 1) stopCapture();
@@ -288,31 +236,15 @@ export function bindTransitionShader(
       if (!images) return 'pending';
       const make =
         factory ??
-        (nativeMoment
-          ? options.shader === 'photo-tunnel'
-            ? createPhotoTunnelBackend30
-            : options.shader === 'letter-portal'
-              ? createLetterPortalBackend30
-              : options.shader === 'line-drawing'
-                ? createLineDrawingBackend30
-                : options.shader === 'whirlwind'
-                  ? createWhirlwindBackend31
-                  : createGoldDustBackend30
+        (isBigMoment30(options.shader)
+          ? bigMoments.now()?.BIG_MOMENT_BACKENDS[options.shader]
           : threeBackendsNow()?.createOutputEffectBackend);
-      if (!make) return 'pending';
+      if (!make || late) return 'pending';
       session ??= createOutputEffectSession(
         {
           ...options,
           visible: true,
           onFailure: failure,
-          onStop(reason) {
-            if (reason === 'superseded') {
-              superseded = true;
-              stopCapture();
-              restore();
-              options.onStop?.(reason);
-            }
-          },
         },
         make,
       );
@@ -374,11 +306,8 @@ export function bindTransitionShader(
       disposed = true;
       stopCapture();
       release();
-      resize?.disconnect();
-      mutations?.disconnect();
-      intersection?.disconnect();
+      unwatch();
       doc.removeEventListener('visibilitychange', visibility);
-      doc.fonts.removeEventListener('loadingdone', invalidate);
       options.canvas.removeEventListener('contextrestored', restored);
       if (bindings.get(options.host) === binding) bindings.delete(options.host);
     },
@@ -389,13 +318,22 @@ export function bindTransitionShader(
   };
   if (nativeMoment) options.canvas.addEventListener('contextrestored', restored);
   bindings.set(options.host, binding);
-  // Its load ending may draw the last supplied clock value, as a capture's does; a failed load fails the effect.
-  if (!factory && !nativeMoment && !threeBackendsNow())
-    loadThreeBackends().then(
+  // Its load ending may draw the last supplied clock value, as a capture's does.
+  const drawLast = () => {
+    if (last && images) binding.paint(last.progress, last.wordProgress, last.size);
+  };
+  if (factory) return binding;
+  if (!nativeMoment) {
+    if (!threeBackendsNow()) loadThreeBackends().then(drawLast, () => failure());
+  } else if (!bigMoments.now())
+    // A Big moment's that comes once the slide is fading in, or not at all (a node or a phone on the mandir's Wi-Fi),
+    // leaves it to that fade: going back to the old slide would be seen. The next asks for it again.
+    bigMoments.load().then(
       () => {
-        if (last && images) binding.paint(last.progress, last.wordProgress, last.size);
+        late = (last?.progress ?? 0) > 2 * WHIRLWIND_WAITS31;
+        drawLast();
       },
-      () => failure(),
+      () => undefined,
     );
   return binding;
 }

@@ -1,4 +1,4 @@
-import { designForStyle30 } from '../../../../shared/lower-third-clock-30';
+import { isLowerThirdStyle30 } from '../../../../shared/lower-third-identity-30';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { animationById } from '../../../../shared/lower-third-animations';
@@ -24,8 +24,8 @@ import {
   LOWER_THIRD_SECONDS,
   LOWER_THIRD_SIZE,
   LOWER_THIRD_WHERE,
-  WHERE_NAMES,
 } from '../../../../shared/lower-thirds';
+import { WHERE_NAMES } from '../../../../shared/lower-third-words';
 import { mediaUrl } from '../../../../shared/media';
 import { systemPrefersReducedMotion } from '../../motion/policy';
 import { useReviewedEnvironment } from '../../render/lower-third-29-environment';
@@ -97,7 +97,7 @@ export function StyleTab() {
           changeLook({ style });
         }}
       />
-      {designForStyle30(look.style) && (
+      {isLowerThirdStyle30(look.style) && (
         <label className="flex items-center gap-2">
           <input
             type="checkbox"
@@ -148,7 +148,7 @@ export function StyleTab() {
           }}
         />
       </Field>
-      {designForStyle30(look.style) && (
+      {isLowerThirdStyle30(look.style) && (
         <label className="flex items-center gap-2">
           <input
             type="checkbox"

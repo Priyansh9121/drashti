@@ -15,6 +15,7 @@ import {
   unit,
 } from './kit';
 import { rough, shadeInto } from './matter';
+import { inParts } from './store';
 
 /*
  * Numbers cast in metal (alpha.31), for the shows that light them: each character's surface is worked out once, round at
@@ -69,22 +70,27 @@ const surface = (f: ShowFrame, cell: Cell, ch: string, c: Casting): HTMLCanvasEl
   const h = Math.round(FINE * (1 + 2 * ROOM));
   const name = ['cast face', f.font, ch, wide, c.metal.join(), c.under, c.round, c.poured].join('|');
   return picture(name, wide, 2 * h, (ctx, w) => {
-    const shape = document.createElement('canvas');
-    shape.width = w;
-    shape.height = h;
-    const read = shape.getContext('2d', { willReadFrequently: true });
-    if (!read) return;
-    read.font = fontOf(f, FINE);
-    put(read, ch, { x: 0, y: (h - FINE) / 2, w, h: FINE });
-    const alpha = read.getImageData(0, 0, w, h).data;
-    const up = new Float32Array(w * h);
-    for (let i = 0; i < up.length; i++) up[i] = (alpha[i * 4 + 3] ?? 0) / 255;
-    const r = Math.max(1, Math.round((c.round * FINE) / 1.7));
-    soften(up, w, h, r);
-    const near = up.map((soft) => (soft > 0.02 ? 1 : 0));
-    for (let i = 0; i < up.length; i++) up[i] = Math.sqrt(Math.max(0, 2 * (up[i] ?? 0) - 1)) * r * 2.3;
-    // Its edge falls off steeply: without this its steps show as a row of dots.
-    soften(up, w, h, 1);
+    const heights = inParts(`${ctx.canvas.id} heights`, () => {
+      const shape = document.createElement('canvas');
+      shape.width = w;
+      shape.height = h;
+      const read = shape.getContext('2d', { willReadFrequently: true });
+      if (!read) return null;
+      read.font = fontOf(f, FINE);
+      put(read, ch, { x: 0, y: (h - FINE) / 2, w, h: FINE });
+      const alpha = read.getImageData(0, 0, w, h).data;
+      const up = new Float32Array(w * h);
+      for (let i = 0; i < up.length; i++) up[i] = (alpha[i * 4 + 3] ?? 0) / 255;
+      const r = Math.max(1, Math.round((c.round * FINE) / 1.7));
+      soften(up, w, h, r);
+      const near = up.map((soft) => (soft > 0.02 ? 1 : 0));
+      for (let i = 0; i < up.length; i++) up[i] = Math.sqrt(Math.max(0, 2 * (up[i] ?? 0) - 1)) * r * 2.3;
+      // Its edge falls off steeply: without this its steps show as a row of dots.
+      soften(up, w, h, 1);
+      return { up, near };
+    });
+    if (!heights) return;
+    const { up, near } = heights;
     const metal = [...c.metal].reverse().map(rgb);
     const warm = rgb(c.under);
     shadeInto(ctx, (x, row, out) => {
@@ -219,9 +225,9 @@ export function castTime(
   f: ShowFrame,
   c: Casting,
   under: number,
-  at: { usual: readonly [Box, number, number]; large: readonly [Box, number, number]; back: number },
+  at: { usual: Box; large: readonly [Box, number, number]; back: number },
 ): void {
-  const [usual, large] = [inked(...at.usual), inked(...at.large)];
+  const [usual, large] = [at.usual, inked(...at.large)];
   const come = smooth(between(f.since, 5, 80));
   const gone = 1 - smooth(between(f.since, 12, 90));
   const white = (1 - unit(f.since / 440)) ** 1.5;

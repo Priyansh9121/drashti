@@ -6,6 +6,7 @@ import type {
   Outline,
   ShapeElement,
   ShapeKind,
+  SlideBackdrop,
   SlideElement,
   TextAlign,
   TextElement,
@@ -14,12 +15,18 @@ import type {
   TimerElement,
   VerticalAlign,
 } from '../../../shared/model';
-import { type EditDoc, type EditSlide, type SlideLook, slidesOf } from '../../../shared/slide-edit';
+import {
+  type EditDoc,
+  type EditSlide,
+  legacyFontOf,
+  type SlideLook,
+  slidesOf,
+} from '../../../shared/slide-edit';
 import { newGroupColor } from '../../../shared/group-colors';
 import { editingCanvas } from '../../../shared/document-page';
 import { readableOn } from '../../../shared/stage-message';
 import { mainLang } from '../../../shared/text-runs';
-import { centerOf, normalizeAngle, type Point, rotatePoint } from './geometry';
+import { boundsOf, centerOf, normalizeAngle, overlaps, type Point, rotatePoint } from './geometry';
 import { freshGroups } from '../../../shared/element-groups';
 import { NEW_TEXT_LINE_HEIGHT } from '../../../shared/model';
 import { DEFAULT_DRAWING } from '../../../shared/shape-path';
@@ -581,6 +588,7 @@ export function copySlide(slide: EditSlide): EditSlide {
     ...structuredClone(slide),
     id: newId(),
     elements: slide.elements.map((el) => ({ ...structuredClone(el), id: newId() })),
+    ...(slide.ground ? { ground: slide.ground.map((el) => ({ ...structuredClone(el), id: newId() })) } : {}),
     cues: slide.cues.map((c) => ({ ...c, id: newId() })),
   };
 }
@@ -645,6 +653,69 @@ export function copySlides(doc: EditDoc, ids: readonly string[]): { doc: EditDoc
   return { doc: next, ids: made };
 }
 
+const textLang = (el: SlideElement) => (el.kind === 'text' ? el.lang : undefined);
+const canShareBox = (el: SlideElement): el is TextElement =>
+  el.kind === 'text' && !el.hidden && el.text.trim() !== '' && legacyFontOf(el) === null;
+
+/** A box with another's words on new lines under its own. */
+function wordsUnder(over: TextElement, el: TextElement): TextElement {
+  const lang = el.lang && el.lang !== over.lang ? { lang: el.lang } : {};
+  const added = (el.runs ?? [{ text: el.text }]).map((r) => ({ ...lang, ...r }));
+  return {
+    ...over,
+    text: `${over.text}\n${el.text}`,
+    ...(over.runs || el.runs || el.lang !== over.lang
+      ? { runs: [...(over.runs ?? [{ text: over.text }]), { text: '\n' }, ...added] }
+      : {}),
+    style: { ...over.style, shrinkToFit: true },
+  };
+}
+
+/** Only slides made here: a PDF's page, or a deck's slide with its steps, stays one of its own. */
+export function canJoinSlides(doc: EditDoc, ids: readonly string[]): boolean {
+  const joining = slidesOf(doc).filter((s) => ids.includes(s.id));
+  return joining.length > 1 && joining.every((s) => !s.documentPage && !s.ground && !s.deck);
+}
+
+/**
+ * Slides made one, on the first of them. Words that would lie over its words go under them in their box (their own
+ * language's, if it is there too), smaller where they would run past it; everything else keeps its place, pictures and
+ * shapes behind the words.
+ */
+export function joinSlides(doc: EditDoc, ids: readonly string[]): EditDoc {
+  const [first, ...others] = slidesOf(doc).filter((s) => ids.includes(s.id));
+  if (!first) return doc;
+  const joined = others.reduce<EditSlide>((into, slide) => {
+    let elements = into.elements;
+    const behind: SlideElement[] = [];
+    for (const el of slide.elements) {
+      const [over] = elements
+        .filter(
+          (w): w is TextElement => canShareBox(w) && canShareBox(el) && overlaps(boundsOf(w), boundsOf(el)),
+        )
+        .sort((a, b) => Number(b.lang === textLang(el)) - Number(a.lang === textLang(el)));
+      if (el.kind !== 'text') behind.push(el);
+      else if (!over) elements = [...elements, el];
+      else elements = elements.map((w) => (w === over ? wordsUnder(over, el) : w));
+    }
+    const words = elements.findIndex((w) => w.kind === 'text');
+    return {
+      ...into,
+      notes: [into.notes, slide.notes].filter(Boolean).join('\n'),
+      elements: elements.toSpliced(Math.max(0, words), 0, ...behind),
+      cues: [...into.cues, ...slide.cues.filter((c) => !into.cues.some((d) => d.kind === c.kind))],
+    };
+  }, first);
+  return mapSlide(
+    removeSlides(
+      doc,
+      others.map((s) => s.id),
+    ),
+    first.id,
+    () => joined,
+  );
+}
+
 /** The colours offered for groups (shared/group-colors.ts): Chorus teal, Verse indigo, no red. */
 
 /** A new group at the end, with one blank slide; returns the slide's id. */
@@ -707,6 +778,21 @@ export function cueSettings(cue: EditSlide['cues'][number]): CueSettings {
   } catch {
     return {};
   }
+}
+
+/** What is behind a slide: a colour, a gradient or a picture; none of them, what the presentation has. */
+export function setBackdrop(
+  doc: EditDoc,
+  slide: EditSlide,
+  value: SlideBackdrop | null,
+  colour: string | null = null,
+): EditDoc {
+  const { backdrop: _old, ...design } = slide.design ?? {};
+  return changeSlide(doc, slide.id, {
+    background: colour,
+    design: { ...design, ...(value ? { backdrop: value } : {}) },
+    cues: slide.cues.filter((c) => c.kind !== 'background'),
+  });
 }
 
 /**

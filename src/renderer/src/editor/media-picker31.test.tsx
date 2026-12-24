@@ -35,6 +35,30 @@ it('opens with every picture’s place, name and button, and asks for no picture
   expect(page).toContain('aria-label="Picture: Placeholder 299"');
   expect(count(page, 'disabled=""')).toBe(1);
   expect(count(page, '<img')).toBe(0);
+  // Four parts each until its picture is near: its place, its button, the picture's box and its name. With 700 in Media
+  // the window stands still as long as there are parts to style.
+  const last = page.slice(page.lastIndexOf('<li>'));
+  expect(last.slice(0, last.indexOf('</li>')).match(/<[a-z]/gu)).toHaveLength(4);
   // One place for the list itself while it is read, and none for each picture.
   expect(count(page, 'data-operator-skeleton30')).toBe(1);
+});
+
+it('with nothing in Media says where to bring some in, with the button for it where its window can', () => {
+  library.media = [];
+  const here = renderToStaticMarkup(
+    <MediaPicker
+      title="Placeholder"
+      picturesOnly
+      importButton="Import files…"
+      onChoose={vi.fn()}
+      onClose={vi.fn()}
+    />,
+  );
+  expect(here).toContain('No pictures in Media yet');
+  expect(here).toContain('Import files…');
+  // The slide editor's window cannot import: it says which one can.
+  const page = drawn();
+  expect(page).toContain('No pictures or videos in Media yet');
+  expect(page).toContain('Import some in Drashti’s main window, under Library. Then choose one here.');
+  expect(page).not.toMatch(/drag/iu);
 });

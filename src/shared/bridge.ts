@@ -1,5 +1,5 @@
 import type { LiveHealthReport } from './live-health-report';
-import type { CaptionCleanCount, CaptionCleanResult, CaptionCleanView } from './caption-clean/words';
+import type { CaptionCleanResult, CaptionCleanView } from './caption-clean/words';
 import type { CaptionWord } from './caption-words';
 import type { SaveVideoEdit, VideoEditResult, VideoEditSnapshot } from './video-edit';
 import type { WirelessCamerasApi } from './wireless-camera-api';
@@ -142,6 +142,7 @@ import type {
   EditSourceRequest,
   EditSourceUpdate,
   SaveSlidesResult,
+  SentDoc,
   SlidesSaved,
 } from './slide-edit';
 import type { RecoveryNotice } from './recovery';
@@ -261,6 +262,8 @@ export interface DrashtiBridge {
     onUndo(listener: () => void): () => void;
     /** Edit > Redo was chosen (operator window). */
     onRedo(listener: () => void): () => void;
+    /** What was typed in this page, taken back or typed again by Chromium itself (ui/edit-undo.ts). */
+    undoTyping(how: 'undo' | 'redo'): Promise<null>;
     /** Something to tell the operator, from the main process. */
     onNotice(listener: (text: string, mediaId?: string) => void): () => void;
     /** What was put back on the screens after Drashti stopped unexpectedly, until dismissed. */
@@ -353,6 +356,7 @@ export interface DrashtiBridge {
    */
   report: {
     open(): Promise<ReportOpened>;
+    picture(): Promise<string | null>;
     close(): Promise<boolean>;
     prepare(draft: ReportDraft): Promise<ReportPrepared>;
     discard(id: string): Promise<boolean>;
@@ -454,7 +458,6 @@ export interface DrashtiBridge {
     set(words: CaptionWord[]): Promise<CaptionCleanResult>;
     importFile(): Promise<CaptionCleanResult>;
     exportFile(): Promise<CaptionCleanResult>;
-    onChanged(listener: (count: CaptionCleanCount) => void): () => void;
   };
   videoCaptions: {
     view(mediaId: string): Promise<VideoCaptionChoice>;
@@ -462,11 +465,6 @@ export interface DrashtiBridge {
     add(mediaId: string): Promise<VideoCaptionResult>;
     onChanged(listener: (change: { mediaId: string; view: VideoCaptionChoice }) => void): () => void;
   };
-
-  /**
-   * Caption and translation models (alpha.22, cap-pack; operator window, Pro Mode): the offline packs on this
-   * computer. The pack's folder or zip is chosen in main's own dialog; never fetched.
-   */
 
   /** Audio playlists (Session 14, operator window). */
   music: {
@@ -621,11 +619,12 @@ export interface DrashtiBridge {
     pdfWorkAllowed(): Promise<boolean>;
     /**
      * Put edited slides back as one change (Undo brings back the copy kept
-     * before it). Refused when the presentation changed since `stamp`, unless forced.
+     * before it). Only the slides changed since then need be whole. Refused when the
+     * presentation changed since `stamp`, unless forced.
      */
     saveSlides(
       presentationId: string,
-      doc: EditDoc,
+      doc: SentDoc,
       stamp: string,
       force?: boolean,
     ): Promise<SaveSlidesResult>;
@@ -858,7 +857,7 @@ export interface DrashtiBridge {
     stopClipExport(jobId: string): Promise<boolean>;
     showClipExport(jobId: string): Promise<null>;
     /**
-     * Combine videos… (alpha.22): the videos (two to ten, in the order they play) joined end to end into one new video
+     * Combine videos… (alpha.22): the videos (two or more, in the order they play) joined end to end into one new video
      * in Media, waiting for an idle moment (operator window, Pro Mode); the combines; and Stop.
      */
     combineVideos(request: CombineRequest): Promise<CombineResult>;
@@ -1303,12 +1302,6 @@ export interface DrashtiBridge {
     slidePlace(): Promise<SlidePlace>;
     /** The operator window: a slide was made in the editor's window (one change for its Undo). */
     onSlideMade(listener: (made: SlideMade) => void): () => void;
-    /** Prepare translations (alpha.22): whether the offline engine can draft this direction here. */
-
-    /** One text box's draft (Pro Mode, off air): a named reader checks it before it can show. */
-
-    /** Stop Prepare translations. */
-
     /**
      * The stream's state, read only (x85's Extract, Replace, Split and Hand-out wait while it is on air or recording):
      * the editor's narrower bridge (ARCH-7) has none of the stream's controls.
@@ -1432,12 +1425,13 @@ export interface DrashtiBridge {
      * `confirm: 'covers-operator'`, as assignDisplay does.
      */
     setJob(displayId: number, job: DisplayJob, options?: CoverOptions): Promise<ScreensResult>;
-    /** What the screens did by themselves (Session 55), last said, or null. */
-    lastSaid(): Promise<ScreensSaid | null>;
+    /** What the screens did by themselves (Session 55), said now (shared/screens-said.ts saidWith). */
+    lastSaid(): Promise<readonly ScreensSaid[]>;
     /** That was closed in the window (or its Change… followed): not said again as the window opens again. */
     saidClosed(id: number): Promise<null>;
     /** The Stage preview window (alpha.22): opened, or brought forward. */
     openStagePreview(): Promise<null>;
+    /** Said anew; null: the computer mirrors its screen no more. */
     onSaid(listener: (said: ScreensSaid | null) => void): () => void;
     removeScreen(screenId: string): Promise<ScreensResult>;
     /** Put one of a node's displays into a group (Session 13). */

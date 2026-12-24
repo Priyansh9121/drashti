@@ -75,6 +75,8 @@ describe('working out an appearance from a base and an accent', () => {
           expect(check.why, accent).toMatch(
             /^This colour is too close to .+\. Use the nearest colour that works, or choose another\.$/u,
           );
+          // It names only what is drawn: no violet for ON AIR and no green for what worked (alpha.31).
+          expect(check.why, accent).not.toMatch(/ON AIR|something worked/u);
           expect(check.nearest, `${accent}: a nearest that works`).not.toBeNull();
           expect(checkAccent(base, check.nearest ?? '').ok, `${accent} -> ${check.nearest ?? ''}`).toBe(true);
         }
@@ -112,7 +114,7 @@ describe('working out an appearance from a base and an accent', () => {
     expect(deriveColours('dark', '#5aa2ff')).toEqual(own.colours);
   });
 
-  it('works out a decoration from the accent too (Session 42): a deep header of its hue, a band, marks apart from every state', () => {
+  it('works out a decoration from the accent too (Session 42): a deep header of its hue, marks apart from every state', () => {
     for (const base of ['dark', 'light'] as const) {
       const own = deriveAppearance({ id: 'own-b', name: 'Placeholder own', base, accent: '#16a3a0' });
       const d = own.decoration;
@@ -122,8 +124,6 @@ describe('working out an appearance from a base and an accent', () => {
         decorationLacks(own).filter((l) => l !== 'panels that carry its hue'),
         base,
       ).toEqual([]);
-      expect(d.band).toHaveLength(3);
-      expect(d.band[0]).toBe(own.colours.primary);
       expect(Math.abs(hexToOklch(d.header).h - hexToOklch('#16a3a0').h)).toBeLessThan(15);
       expect(hexToOklch(d.header).l).toBeLessThan(0.4);
       // The same every time, as the colours are.
@@ -155,6 +155,20 @@ describe('working out an appearance from a base and an accent', () => {
     }
   });
 
+  it('grounds a yellow in cream, never with a tinge of green', () => {
+    for (const base of ['dark', 'light'] as const)
+      for (const accent of ['#fff196', '#ffe45c', '#ffd60a', '#d8c23a']) {
+        const c = deriveColours(base, accent);
+        for (const ground of ['ink', 'panel', 'panel-2', 'panel-3'] as const) {
+          const { c: chroma, h } = hexToOklch(c[ground]);
+          // So near white that a hue is only its rounding: nothing to see.
+          if (chroma < 0.004) continue;
+          expect(h, `${base} ${accent}: ${ground} ${c[ground]}`).toBeLessThan(90);
+          expect(h, `${base} ${accent}: ${ground} ${c[ground]}`).toBeGreaterThan(60);
+        }
+      }
+  });
+
   it('takes a second colour of one’s own (Session 42): kept in its hue, or refused in words with the nearest that works', () => {
     for (const base of ['dark', 'light'] as const) {
       const own = madeAppearance('own-c', 'Placeholder own', base, '#16a3a0', '#3aa0d8');
@@ -172,6 +186,16 @@ describe('working out an appearance from a base and an accent', () => {
       expect(near.nearest).not.toBeNull();
       expect(checkAccent(base, '#16a3a0', near.nearest ?? '').ok, `${base} ${near.nearest ?? ''}`).toBe(true);
     }
+  });
+
+  it('says in plain words why a violet or a green is refused, though nothing is drawn in either', () => {
+    const next = 'Use the nearest colour that works, or choose another.';
+    expect(checkAccent('dark', '#7c3aed').why).toBe(
+      `This colour is too close to a violet that Drashti does not use. ${next}`,
+    );
+    expect(checkAccent('dark', '#00aa65').why).toBe(
+      `This colour is too close to a green that Drashti does not use. ${next}`,
+    );
   });
 
   it('the signals in one’s own appearance (alpha.28, Signature 3): next and a warning mark 3:1 on its surfaces, every two signals 10 apart, round the wheel on both bases', () => {

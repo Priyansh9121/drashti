@@ -33,7 +33,12 @@ it('preserves the entire old warm-up source outside the single four-command bord
   const imported = "import { ToolLine } from './ToolLauncherLine';\n";
   expect(marked.split(imported)).toHaveLength(2);
   expect(marked.split('ListPlus, Search, Video, X')).toHaveLength(2);
+  // Its two tiles that hang on the page lie under a dialog (24 Dec 2026): 3 for 40, their one line each.
+  const under =
+    /^( *)\/\/ Over LIVE's own layers[^\n]*\n *\/\/ the Welcome of a first start\.\n(?= *zIndex: 3,$)|(?<=^ *zIndex: )3(?=,$)/gmu;
+  expect(marked.match(under)).toHaveLength(3);
   const source = marked
+    .replace(under, (found) => (found === '3' ? '40' : ''))
     .replace(warm11, '')
     .replace(launcher, '')
     .replace(imported, '')

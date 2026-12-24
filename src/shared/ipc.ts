@@ -1,5 +1,4 @@
 import type { LiveHealthReport } from './live-health-report';
-import type { CaptionCorrection, CaptionReview } from './caption-coordinator';
 import type { ToolWindowKind } from './tool-windows';
 import type { SaveVideoEdit, VideoEditResult, VideoEditSnapshot } from './video-edit';
 import type {
@@ -82,23 +81,8 @@ import type {
   OpeningResult,
   OpeningView,
 } from './opening';
-import type {
-  CaptionModelId,
-  CaptionSettings,
-  CaptionsStatus,
-  CaptionTiming,
-  LanguageModelLanguage,
-} from './captions';
-import type { ModelPacksStatus, PackImportResult, PackLicenceResult, PackRemoveResult } from './model-packs';
-import type {
-  TranslationDraftRequest,
-  TranslationDraftResult,
-  TranslationEngineStatus,
-  TranslationLanguage,
-} from './prepared-translations';
-import type { CaptionWord, CaptionWordsResult, CaptionWordsView } from './caption-words';
-import type { CaptionCleanCount, CaptionCleanResult, CaptionCleanView } from './caption-clean/words';
-import type { SpeechLanguage } from './speech';
+import type { CaptionWord } from './caption-words';
+import type { CaptionCleanResult, CaptionCleanView } from './caption-clean/words';
 import type { LinkDownloadOptions, LinkKind, LinkResult, LinkView, YouTubeChoice } from './links';
 import type { UpdateResult, UpdateView } from './updates';
 import type { MusicResult, MusicView } from './music';
@@ -120,7 +104,6 @@ import type {
   ShastraTree,
 } from './shastra';
 import type { AccessView } from './access';
-import type { ReadWordsChoice, ReadWordsProgress, ReadWordsResult } from './read-words';
 import type { AppInfo, TaskProgress } from './app-info';
 import type { AudioDevice, AudioOutputState, AudioOutputStatus } from './audio';
 import type { CommandResult, EngineCommand } from './engine/commands';
@@ -163,6 +146,7 @@ import type {
   EditSourceRequest,
   EditSourceUpdate,
   SaveSlidesResult,
+  SentDoc,
   SlidesSaved,
 } from './slide-edit';
 import type { RecoveryNotice } from './recovery';
@@ -298,6 +282,8 @@ export const IPC = {
     undo: 'app:undo',
     /** main -> operator: Edit > Redo was chosen (the slide editor redoes, unless typing). */
     redo: 'app:redo',
+    /** What was typed in the page that asks, taken back or typed again by Chromium (ui/edit-undo.ts). */
+    undoTyping: 'app:undo-typing',
     /** main -> operator: something to tell the operator (for example where diagnostics were saved). */
     notice: 'app:notice',
     /** What was put back on the screens after an unexpected stop, or null. */
@@ -389,7 +375,7 @@ export const IPC = {
   backups: {
     view: 'backups:view',
     save: 'backups:save',
-    /** Choose the folder (a USB drive or another disk); not kept until saved. */
+    /** Choose the folder (a USB stick or another drive); not kept until saved. */
     pickFolder: 'backups:pick-folder',
     runNow: 'backups:run-now',
     /** The status bar's warning about a skipped or stopped backup has been read. */
@@ -490,85 +476,21 @@ export const IPC = {
     open: 'opening:open',
   },
   /**
-   * Caption words (alpha.22, shared/caption-words.ts): the admin's names and terms for live captions, in Pro Mode
-   * only. The list as the Caption Words dialog shows it; a change sends the whole list; Import… and Export… a CSV.
-   */
-  captionWords: {
-    view: 'captionwords:view',
-    set: 'captionwords:set',
-    import: 'captionwords:import',
-    export: 'captionwords:export',
-    /** A language's switch: its words go to the captions engine as hints (Gujarati off until turned on). */
-    setHints: 'captionwords:set-hints',
-  },
-  /**
    * Words left out of captions (alpha.24, QA24-CAPCLEAN-1, shared/caption-clean/words.ts): the admin's own words per
-   * language, in Pro Mode only, as Caption Words; and how many words captions left out since they were turned on.
-   * Drashti's own list never leaves the main process (it is hashes only).
+   * language, in Pro Mode only, as Caption Words. Drashti's own list never leaves the main process (it is hashes only).
    */
   captionClean: {
     view: 'captionclean:view',
     set: 'captionclean:set',
     import: 'captionclean:import',
     export: 'captionclean:export',
-    /** main -> operator: how many words captions left out since they were turned on (a number, never a word). */
-    changed: 'captionclean:changed',
   },
-  /**
-   * Live captions (Session 55, Part 10, shared/captions.ts): in Pro Mode only. A window is never sent a word heard:
-   * only how captions stand, and the lines to draw through the engine's state.
-   */
+  /** A video's own caption files (operator window only): which one shows, and adding one. */
   videoCaptions: {
     view: 'videocaptions:view',
     select: 'videocaptions:select',
     add: 'videocaptions:add',
     changed: 'videocaptions:changed',
-  },
-  captions: {
-    prototypeView: 'captions:prototype-view',
-    setPrototypeOn: 'captions:prototype-set-on',
-    advancePrototype: 'captions:prototype-advance',
-    restartPrototype: 'captions:prototype-restart',
-    correctPrototype: 'captions:prototype-correct',
-    dismissPrototype: 'captions:prototype-dismiss',
-    prototypeChanged: 'captions:prototype-changed',
-    view: 'captions:view',
-    /** Turn captions on or off on this computer (the model downloads once when first turned on). */
-    setOn: 'captions:set-on',
-    setModel: 'captions:set-model',
-    /** The library's settings: the language, the audience screens too, the size and place. */
-    setSettings: 'captions:set-settings',
-    /** Try the model's download again (after no internet). */
-    retry: 'captions:retry',
-    /** A model of its own for a language (alpha.22): choose one Drashti knows (or the general model, null). */
-    setLanguageModel: 'captions:set-language-model',
-    /** Check a language's chosen model file whole again (alpha.22). */
-    checkLanguageModel: 'captions:check-language-model',
-    /** The live timing on this computer (alpha.22). */
-    setTiming: 'captions:set-timing',
-    /** main -> operator: how captions stand changed (a download's progress too). */
-    changed: 'captions:changed',
-    /** main -> operator: File > Live Captions… was chosen. */
-    open: 'captions:open',
-  },
-  /**
-   * Caption and translation models (alpha.22, cap-pack; shared/model-packs.ts): Help › Caption and Translation
-   * Models… (Pro Mode). An offline pack an admin chooses, checked file by file and kept on this computer; never
-   * fetched.
-   */
-  modelPacks: {
-    view: 'modelpacks:view',
-    /** Choose a pack's folder or zip (main's own dialog: the page never gives a path) and import it. */
-    import: 'modelpacks:import',
-    /** Stop the import under way. */
-    cancel: 'modelpacks:cancel',
-    remove: 'modelpacks:remove',
-    /** A licence's own text, from the copy kept. */
-    licence: 'modelpacks:get-licence',
-    /** main -> operator: how the packs stand changed (an import's progress too). */
-    changed: 'modelpacks:changed',
-    /** main -> operator: Help › Caption and Translation Models… was chosen. */
-    open: 'modelpacks:open',
   },
   /**
    * Updates (Session 14, shared/updates.ts): looking, downloading, installing
@@ -663,15 +585,6 @@ export const IPC = {
     /** The rest change presentations (operator window only). */
     saveWords: 'library:save-words',
     newFromWords: 'library:new-from-words',
-    /**
-     * Book OCR (alpha.21): New presentation's Read Words from a Page…: choose pictures or a PDF, read their words (a
-     * PDF's pages asked for), and stop a reading (operator window only).
-     */
-    readWordsChoose: 'library:read-words-choose',
-    readWords: 'library:read-words',
-    stopReadingWords: 'library:stop-reading-words',
-    /** main -> operator: how a reading of words goes (null: it has ended). */
-    readWordsProgress: 'library:read-words-progress',
     /** New › QR code… (Session 55, Part 8, G): a link or words as one slide, the code large and the words under it. */
     newQrSlide: 'library:new-qr-slide',
     /** The QR code… window's choices (Q60-28): the logo kept for the middle, Logo in the middle, the words under it. */
@@ -1131,13 +1044,6 @@ export const IPC = {
     slidePlace: 'slideeditor:slide-place',
     /** main -> operator: a slide was made from a PDF page (for its Undo). */
     slideMade: 'slideeditor:slide-made',
-    /**
-     * Prepare translations (alpha.22, a22-mt): the offline engine's state for a direction, one text box's draft, and
-     * stopping it. Pro Mode's, off air only; drafts are never shown before a named reader checks them.
-     */
-    translationStatus: 'slideeditor:translation-status',
-    translationDraft: 'slideeditor:translation-draft',
-    translationCancel: 'slideeditor:translation-cancel',
   },
   /** OSC settings belong only to this computer's operator window, in Pro Mode. */
   osc: { status: 'osc:status', configure: 'osc:configure', changed: 'osc:changed' },
@@ -1201,7 +1107,7 @@ export const IPC = {
     adjusting: 'screens:adjusting',
     /** A display's job in one click (Session 55): the audience picture, the stage, or Not used. */
     setJob: 'screens:set-job',
-    /** What the screens did by themselves (Session 55), last said: for a window that opened after. */
+    /** What the screens did by themselves (Session 55), said now: for a window that opened after. */
     lastSaid: 'screens:last-said',
     /** The window closed what the screens said (or followed its Change…): not said again as it opens again. */
     saidClosed: 'screens:said-closed',
@@ -1662,6 +1568,8 @@ export const IPC = {
    */
   report: {
     open: 'report:open',
+    /** The small copy of the window's picture, asked for once the dialog is there. */
+    picture: 'report:picture',
     close: 'report:close',
     prepare: 'report:prepare',
     discard: 'report:discard',
@@ -1732,6 +1640,7 @@ export interface InvokeContract {
   [IPC.guides.read]: { args: [id: GuideId]; result: GuideRead };
   [IPC.manual.read]: { args: []; result: ManualRead };
   [IPC.report.open]: { args: []; result: ReportOpened };
+  [IPC.report.picture]: { args: []; result: string | null };
   [IPC.report.close]: { args: []; result: boolean };
   [IPC.report.prepare]: { args: [draft: ReportDraft]; result: ReportPrepared };
   [IPC.report.discard]: { args: [id: string]; result: boolean };
@@ -1753,6 +1662,7 @@ export interface InvokeContract {
   [IPC.app.windowStarted]: { args: [marks: StartMarks]; result: null };
   [IPC.app.recovery]: { args: []; result: RecoveryNotice | null };
   [IPC.app.dismissRecovery]: { args: []; result: null };
+  [IPC.app.undoTyping]: { args: [how: 'undo' | 'redo']; result: null };
   [IPC.app.startNotice]: { args: []; result: string | null };
   [IPC.app.simpleFirstRun]: { args: []; result: boolean };
   [IPC.app.simpleFirstRunSeen]: { args: []; result: null };
@@ -1804,37 +1714,10 @@ export interface InvokeContract {
     args: [mediaId: string, bytes: Uint8Array];
     result: { ok: true } | { ok: false; message: string };
   };
-  [IPC.captions.prototypeView]: { args: []; result: CaptionReview | null };
-  [IPC.captions.setPrototypeOn]: { args: [on: boolean]; result: CaptionReview | null };
-  [IPC.captions.advancePrototype]: { args: []; result: CaptionReview | null };
-  [IPC.captions.restartPrototype]: { args: []; result: CaptionReview | null };
-  [IPC.captions.correctPrototype]: { args: [correction: CaptionCorrection]; result: boolean };
-  [IPC.captions.dismissPrototype]: { args: [identity: Omit<CaptionCorrection, 'text'>]; result: boolean };
-  [IPC.captionWords.view]: { args: []; result: CaptionWordsView };
-  [IPC.captionWords.set]: { args: [words: CaptionWord[]]; result: CaptionWordsResult };
-  [IPC.captionWords.import]: { args: []; result: CaptionWordsResult };
-  [IPC.captionWords.export]: { args: []; result: CaptionWordsResult };
-  [IPC.captionWords.setHints]: { args: [language: SpeechLanguage, on: boolean]; result: CaptionWordsResult };
   [IPC.captionClean.view]: { args: []; result: CaptionCleanView };
   [IPC.captionClean.set]: { args: [words: CaptionWord[]]; result: CaptionCleanResult };
   [IPC.captionClean.import]: { args: []; result: CaptionCleanResult };
   [IPC.captionClean.export]: { args: []; result: CaptionCleanResult };
-  [IPC.captions.view]: { args: []; result: CaptionsStatus };
-  [IPC.captions.setOn]: { args: [on: boolean]; result: CaptionsStatus };
-  [IPC.captions.setModel]: { args: [model: CaptionModelId]; result: CaptionsStatus };
-  [IPC.captions.setSettings]: { args: [settings: CaptionSettings]; result: CaptionsStatus };
-  [IPC.captions.retry]: { args: []; result: CaptionsStatus };
-  [IPC.captions.setLanguageModel]: {
-    args: [language: LanguageModelLanguage, id: string | null];
-    result: CaptionsStatus;
-  };
-  [IPC.captions.checkLanguageModel]: { args: [language: LanguageModelLanguage]; result: CaptionsStatus };
-  [IPC.captions.setTiming]: { args: [timing: CaptionTiming]; result: CaptionsStatus };
-  [IPC.modelPacks.view]: { args: []; result: ModelPacksStatus };
-  [IPC.modelPacks.import]: { args: [kind: 'folder' | 'zip']; result: PackImportResult };
-  [IPC.modelPacks.cancel]: { args: []; result: boolean };
-  [IPC.modelPacks.remove]: { args: [packId: string]; result: PackRemoveResult };
-  [IPC.modelPacks.licence]: { args: [packId: string, file: string]; result: PackLicenceResult };
   [IPC.updates.view]: { args: []; result: UpdateView };
   [IPC.music.view]: { args: []; result: MusicView };
   [IPC.music.create]: { args: [name: string]; result: MusicResult };
@@ -1887,12 +1770,6 @@ export interface InvokeContract {
   [IPC.library.words]: { args: [presentationId: string]; result: WordsResult };
   [IPC.library.saveWords]: { args: [presentationId: string, text: string]; result: SaveWordsResult };
   [IPC.library.newFromWords]: { args: [name: string, text: string]; result: NewFromWordsResult };
-  [IPC.library.readWordsChoose]: { args: []; result: ReadWordsChoice };
-  [IPC.library.readWords]: {
-    args: [fromPage: number | null, toPage: number | null];
-    result: ReadWordsResult;
-  };
-  [IPC.library.stopReadingWords]: { args: []; result: boolean };
   [IPC.library.newQrSlide]: { args: [text: string, options?: QrSlideOptions]; result: NewFromWordsResult };
   [IPC.library.qrChoices]: { args: []; result: QrChoices };
   [IPC.library.pickQrLogo]: { args: []; result: QrPicked };
@@ -2019,7 +1896,7 @@ export interface InvokeContract {
   [IPC.library.pdfWorkAllowed]: { args: []; result: boolean };
   [IPC.library.showExtractedPdfCopy]: { args: [id: string, visible: boolean]; result: boolean };
   [IPC.library.saveSlides]: {
-    args: [presentationId: string, doc: EditDoc, stamp: string, force: boolean];
+    args: [presentationId: string, doc: SentDoc, stamp: string, force: boolean];
     result: SaveSlidesResult;
   };
   [IPC.library.getDefaultTransition]: { args: []; result: Transition };
@@ -2218,15 +2095,6 @@ export interface InvokeContract {
   [IPC.slideEditor.showKey]: { args: [key: string]; result: null };
   [IPC.slideEditor.makeSlide]: { args: [request: MakeSlideRequest]; result: MakeSlideResult };
   [IPC.slideEditor.slidePlace]: { args: []; result: SlidePlace };
-  [IPC.slideEditor.translationStatus]: {
-    args: [from: TranslationLanguage, to: TranslationLanguage];
-    result: TranslationEngineStatus;
-  };
-  [IPC.slideEditor.translationDraft]: {
-    args: [request: TranslationDraftRequest];
-    result: TranslationDraftResult;
-  };
-  [IPC.slideEditor.translationCancel]: { args: []; result: boolean };
   [IPC.slideEditor.close]: { args: []; result: null };
   [IPC.osc.status]: { args: []; result: OscStatus };
   [IPC.osc.configure]: { args: [settings: OscSettings]; result: OscResult };
@@ -2279,7 +2147,7 @@ export interface InvokeContract {
     args: [displayId: number, job: DisplayJob, options?: CoverOptions];
     result: ScreensResult;
   };
-  [IPC.screens.lastSaid]: { args: []; result: ScreensSaid | null };
+  [IPC.screens.lastSaid]: { args: []; result: readonly ScreensSaid[] };
   [IPC.screens.saidClosed]: { args: [id: number]; result: null };
   [IPC.screens.openStagePreview]: { args: []; result: null };
   [IPC.screens.identify]: { args: []; result: null };
@@ -2456,7 +2324,6 @@ export interface EventContract {
   [IPC.appearance.open]: { at: number };
   [IPC.engine.message]: EngineMessage;
   [IPC.library.importProgress]: ImportProgress;
-  [IPC.library.readWordsProgress]: { progress: ReadWordsProgress | null };
   [IPC.library.automaticImportNotice]: AutomaticImportNotice;
   /** `ids`: the presentations a 'presentations' change names (F1, alpha.27); left out, any may have changed. */
   [IPC.library.changed]: { at: number; what: LibraryChange; ids?: string[] };
@@ -2484,12 +2351,6 @@ export interface EventContract {
   [IPC.opening.shown]: { at: number };
   [IPC.opening.open]: { at: number };
   [IPC.videoCaptions.changed]: { mediaId: string; view: VideoCaptionChoice };
-  [IPC.captions.prototypeChanged]: CaptionReview;
-  [IPC.captions.changed]: CaptionsStatus;
-  [IPC.captionClean.changed]: CaptionCleanCount;
-  [IPC.captions.open]: { at: number };
-  [IPC.modelPacks.changed]: ModelPacksStatus;
-  [IPC.modelPacks.open]: { at: number };
   [IPC.updates.changed]: UpdateView;
   [IPC.music.changed]: MusicView;
   [IPC.updates.open]: { at: number };

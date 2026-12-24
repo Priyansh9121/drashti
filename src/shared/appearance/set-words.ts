@@ -1,19 +1,5 @@
-import { luminance, over, WORDS_CONTRAST_MIN } from '../contrast';
-
-/** contrast.ts's contrastRatio, with each colour's luminance worked out once (a set's fits measure thousands). */
-const luminances = new Map<string, number>();
-const lightness = (hex: string): number => {
-  const known = luminances.get(hex);
-  if (known !== undefined) return known;
-  const worked = luminance(hex);
-  if (luminances.size > 4096) luminances.clear(); // a bounded memory: the colours of a few sets at a time
-  luminances.set(hex, worked);
-  return worked;
-};
-const contrastRatio = (a: string, b: string): number => {
-  const [x, y] = [lightness(a.toLowerCase()), lightness(b.toLowerCase())];
-  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
-};
+import { contrastRatio, luminance, over, WORDS_CONTRAST_MIN } from '../contrast';
+import { oklabMix } from './oklab';
 
 /** A mark's least contrast on what is around it (WCAG 1.4.11). */
 const MARK_CONTRAST_MIN = 3;
@@ -35,72 +21,22 @@ export type SetZone = (typeof SET_ZONES)[number];
 /** LIVE's tint over a row (styles/look-depth.css: --state-live-tint), the same red in every set. */
 const LIVE_TINT = '#d42a31';
 
-const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-const gamma = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
-const labs = new Map<string, readonly [number, number, number]>();
-const toLab = (hex: string): readonly [number, number, number] => {
-  const known = labs.get(hex);
-  if (known) return known;
-  const [r, g, b] = [1, 3, 5].map((at) => linear(parseInt(hex.slice(at, at + 2), 16) / 255)) as [
-    number,
-    number,
-    number,
-  ];
-  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
-  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
-  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
-  const lab = [
-    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
-    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
-  ] as const;
-  if (labs.size > 4096) labs.clear();
-  labs.set(hex, lab);
-  return lab;
-};
-
-/** color-mix(in oklab, a share, b), for opaque colours, clipped into sRGB as a browser draws it. */
-export function oklabMix(a: string, share: number, b: string): string {
-  const [x, y] = [toLab(a.toLowerCase()), toLab(b.toLowerCase())];
-  const [L, A, B] = x.map((v, i) => v * share + (y[i] ?? 0) * (1 - share)) as [number, number, number];
-  const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3;
-  const m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3;
-  const s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;
-  return `#${[
-    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
-  ]
-    .map((v) =>
-      Math.round(gamma(Math.min(1, Math.max(0, v))) * 255)
-        .toString(16)
-        .padStart(2, '0'),
-    )
-    .join('')}`;
-}
-
 /**
  * A colour taken toward black or white (whichever reads better on the worst of its grounds: on a mid-tone surface that
  * can be the one nearer the surface), in OKLab, by as little as reaches 4.5:1 on every ground: the colour itself when
- * it already does. The grounds may depend on the paint (a zone's fills are mixed from its own words).
+ * it already does.
  */
-export function readableOn(
-  colour: string,
-  grounds: readonly string[] | ((paint: string) => readonly string[]),
-  least: number = WORDS_CONTRAST_MIN,
-): string {
-  const on = typeof grounds === 'function' ? grounds : () => grounds;
-  const own = on(colour.toLowerCase());
-  const worst = (end: string) => Math.min(...own.map((ground) => contrastRatio(end, ground)));
+function readableOn(colour: string, grounds: readonly string[], least: number = WORDS_CONTRAST_MIN): string {
+  const worst = (end: string) => Math.min(...grounds.map((ground) => contrastRatio(end, ground)));
   const toward = worst('#000000') > worst('#ffffff') ? '#000000' : '#ffffff';
   // A ground not even that end reaches 4.5:1 on (a fill a light base lifts toward a dark zone's white words) is left
   // out: nothing can, so the colour is worked out on the rest. Where the end only just reaches it, so must the colour.
+  const within = grounds
+    .map((ground) => ({ ground, end: contrastRatio(toward, ground) }))
+    .filter(({ end }) => end >= least);
   const reads = (paint: string, needed: number) =>
-    on(paint).every((ground) => {
-      const end = contrastRatio(toward, ground);
-      return end < least || contrastRatio(paint, ground) >= Math.min(needed, end);
-    });
-  if (reads(colour.toLowerCase(), least)) return colour.toLowerCase();
+    within.every(({ ground, end }) => contrastRatio(paint, ground) >= Math.min(needed, end));
+  if (reads(colour, least)) return colour.toLowerCase();
   // The most of the colour that reads, by halves (a mix reads the better the more of the end it takes). A mix is kept a
   // little clear of the line, so a ground worked out a hair differently (a browser's own mix) still holds.
   let reading = 0;
@@ -438,10 +374,10 @@ const worstOn = (colour: string, grounds: readonly string[]) =>
 export function lineBetween(colour: string, grounds: readonly string[], least = MARK_CONTRAST_MIN): string {
   if (worstOn(colour, grounds) >= least) return colour;
   const aim = least + 0.05;
-  const lums = grounds.map((ground) => lightness(ground.toLowerCase())).sort((x, y) => x - y);
+  const lums = grounds.map((ground) => luminance(ground)).sort((x, y) => x - y);
   const worstAt = (at: number) =>
     Math.min(...lums.map((ground) => (Math.max(at, ground) + 0.05) / (Math.min(at, ground) + 0.05)));
-  const own = lightness(colour.toLowerCase());
+  const own = luminance(colour);
   // Where the line clears every ground: an interval's ends are among each ground's two bounds.
   const clear = [
     0,
@@ -461,7 +397,7 @@ export function lineBetween(colour: string, grounds: readonly string[], least = 
     between.reduce((best, at) => (worstAt(at) > worstAt(best) + 1e-9 ? at : best), between[0] ?? 0);
   const end = target < own ? '#000000' : '#ffffff';
   const past = (mixed: string) =>
-    end === '#000000' ? lightness(mixed) <= target : lightness(mixed) >= target;
+    end === '#000000' ? luminance(mixed) <= target : luminance(mixed) >= target;
   let [short, reaching] = [0, 1];
   for (let half = 0; half < 18; half++) {
     const share = (short + reaching) / 2;

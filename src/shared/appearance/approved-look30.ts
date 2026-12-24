@@ -1,7 +1,7 @@
 import { contrastRatio, luminance, over } from '../contrast';
 import approved from './approved-colours30.json';
 import { hexToOklch, oklchToHex } from './oklch';
-import { oklabMix } from './set-words';
+import { oklabMix } from './oklab';
 
 /**
  * The colours: the owner's two simple ones and the shiny ones (23 Dec 2026). A new computer opens in the first dark one,

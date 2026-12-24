@@ -66,13 +66,13 @@ If Drashti asks for a fresh download after an interrupted conversion, try downlo
 2. Click its first slide's row: each **Next** plays its next click.
 3. A notice names any slide that uses the closest effects Drashti can play: check its clicks before going live.
 
-PowerPoint table styles and first-line spacing come across more closely in alpha.20. A deck's own Wipe also sweeps on a computer without a graphics chip. Wheel and Random Bars look closer too; where PowerPoint's own video can be made, a slide using those effects keeps it. Check words, tables and clicks before the sabha, on the screens you use. The original deck stays unchanged. For editing its copy, see **Editing slides**; the admin's guide, **Decks with their animations**, has the effect list.
+Check the words, the tables and the clicks before the sabha, on the screens you use. The original deck stays unchanged. To change Drashti's copy of it, see **Editing slides**; the admin's guide, **Decks with their animations**, has the list of effects.
 
 ![A deck's slide up at its first click, with its slides as rows](../screenshots/deck-live-click.png)
 
 ## Files Drashti converts
 
-**What it is.** A file the screens can't play as it is (some AVI, WMA or HEVC files, say) is converted by itself: Drashti makes a copy that plays and keeps the original. An H.264 video above 4K gets a 4K copy; an interlaced video, such as 1080i, gets a smooth picture. The file says **Converting…** until its copy is ready.
+**What it is.** A file the screens can't play as it is (some AVI, WMA or HEVC files, say) is converted by itself: Drashti makes a copy that plays and keeps the original. A video larger than 4K gets a 4K copy; an older camera's or television's video, such as 1080i, gets a smooth picture. The file says **Converting…** until its copy is ready.
 
 **When you would use it.** It happens by itself: bring such files in before the sabha.
 
@@ -99,7 +99,7 @@ PowerPoint table styles and first-line spacing come across more closely in alpha
 3. Press **Save bundle…** and choose where to save it.
 4. Send the file privately.
 
-A computer that still has alpha.30 refuses the whole bundle when a slide in it uses **Whirlwind** or **Curved reveal**, new in alpha.31. Ask that mandir to update Drashti first, or choose another transition for that slide.
+A computer with an older Drashti refuses the whole bundle when a slide in it uses **Whirlwind** or **Curved reveal**. Ask that mandir to update Drashti first, or choose another transition for that slide.
 
 ![Export kirtan bundle…: placeholder kirtans ticked](../screenshots/manual-kirtan-bundle.png)
 

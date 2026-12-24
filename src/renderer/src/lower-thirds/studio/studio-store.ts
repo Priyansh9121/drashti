@@ -6,7 +6,8 @@ import type {
   StudioCloseReason,
   StudioOpen,
 } from '../../../../shared/lower-thirds';
-import { lowerThirdName, NEW_LOWER_THIRD } from '../../../../shared/lower-thirds';
+import { NEW_LOWER_THIRD } from '../../../../shared/lower-thirds';
+import { lowerThirdName } from '../../../../shared/lower-third-words';
 import type { StudioLiveMessage } from '../../../../shared/studio-live';
 import { nowOpen } from '../../ui/now-open';
 
@@ -34,8 +35,8 @@ interface StudioState {
    * practice show or Simple Mode) why.
    */
   asking: { then: () => void; why?: StudioCloseReason } | null;
-  /** Just deleted, with Undo. */
-  deleted: { ids: string[]; name: string } | null;
+  /** Just deleted, with Undo; `why` its last Undo brought nothing back. */
+  deleted: { ids: string[]; name: string; why?: string } | null;
   /** Changed to play the preview again. */
   play: number;
   /**
@@ -231,7 +232,7 @@ export async function showOrHide(up: boolean): Promise<void> {
   if (!shown.ok) useStudio.setState({ problem: shown.message });
 }
 
-/** Delete the one open; Undo brings it back. */
+/** Delete the one open; Undo brings it back, and opens it again unless a new one was begun meanwhile (a look is enough). */
 export async function remove(): Promise<void> {
   const { id, list, draft } = useStudio.getState();
   if (id === null) {
@@ -256,12 +257,14 @@ export async function undoDelete(): Promise<void> {
   useStudio.setState({ deleted: null });
   const back = await window.drashti.lowerThirds.restore(deleted.ids);
   if (!back.ok) {
-    useStudio.setState({ problem: back.message });
+    // Still offered, unless another has been deleted since.
+    useStudio.setState((s) => ({ deleted: s.deleted ?? { ...deleted, why: back.message } }));
     return;
   }
-  const first = deleted.ids[0];
-  const lt = first === undefined ? undefined : useStudio.getState().list?.find((l) => l.id === first);
-  if (lt) load(lt);
+  // Asked for: the list this window hears of can come after the answer.
+  const lt = (await window.drashti.lowerThirds.list()).find((l) => l.id === deleted.ids[0]);
+  const { saved, draft } = useStudio.getState();
+  if (lt && JSON.stringify(draft) === JSON.stringify(saved ?? fresh())) load(lt);
 }
 
 /** What the window was opened on (its address), or told to open while it is open. */

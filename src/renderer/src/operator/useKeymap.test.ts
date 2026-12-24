@@ -16,6 +16,9 @@ class StandInElement {
     readonly tagName: string,
     readonly isContentEditable = false,
   ) {}
+  closest(_selector: string): unknown {
+    return null;
+  }
 }
 
 let dialogOpen = false;
@@ -229,7 +232,7 @@ class StandInButton extends StandInElement {
   ) {
     super('BUTTON');
   }
-  closest(selector: string): StandInButton | null {
+  override closest(selector: string): StandInButton | null {
     return (selector === '[data-show-control]' && this.showControl) ||
       (selector === '[data-space-next]' && this.spaceNext) ||
       (selector === '[aria-modal="true"]' && this.inDialog)
@@ -329,6 +332,109 @@ describe('Space on a focused button', () => {
     for (const p of presses) onKey(p);
     expect(ran).toEqual(['next', 'next']);
     expect(presses.map((p) => p.taken)).toEqual([true, true]);
+  });
+});
+
+describe('what the mouse was on last: a level, a tick, a list (secread6b, Reading 75)', () => {
+  const field = (tagName: string, type = '') => Object.assign(new StandInElement(tagName), { type });
+  const pressed = (target: object, byTab = false) => {
+    const did: Record<string, OperatorAction | null> = {};
+    for (const key of ['PageDown', 'PageUp', ' ', 'b', 'F1', 'F9', 'ArrowRight', 'ArrowUp', 'Home']) {
+      const ran: OperatorAction[] = [];
+      const press = new Press(key, { target });
+      const onKey = keyListener(
+        'win32',
+        PAGE_KEYMAP,
+        (action) => ran.push(action),
+        () => byTab,
+      );
+      onKey(press);
+      expect(press.taken, key).toBe(ran.length === 1);
+      did[key] = ran[0] ?? null;
+    }
+    return did;
+  };
+  const NONE = Object.fromEntries(
+    ['PageDown', 'PageUp', ' ', 'b', 'F1', 'F9', 'ArrowRight', 'ArrowUp', 'Home'].map((key) => [key, null]),
+  );
+  const F_KEYS = { ...NONE, PageDown: 'next', PageUp: 'previous', F1: 'clearAll', F9: 'oops' };
+
+  it('gives the show its keys: a clicker’s Next never turns the hall’s sound down; a level keeps its arrows', () => {
+    const all = { ...F_KEYS, ' ': 'next', b: 'toggleBlackout' };
+    expect(pressed(field('INPUT', 'range'))).toEqual(all);
+    expect(pressed(field('INPUT', 'checkbox'))).toEqual(all);
+    // A list keeps its letters and Space too: they choose in it.
+    expect(pressed(field('SELECT'))).toEqual(F_KEYS);
+  });
+
+  it('reached with Tab, they keep every key; typed in, all but a clicker’s', () => {
+    for (const target of [field('INPUT', 'range'), field('INPUT', 'checkbox'), field('SELECT')])
+      expect(pressed(target, true)).toEqual(NONE);
+    for (const type of ['text', 'number'])
+      expect(pressed(field('INPUT', type))).toEqual({ ...NONE, PageDown: 'next', PageUp: 'previous' });
+    expect(pressed(field('TEXTAREA'))).toEqual(NONE);
+  });
+
+  it('a dialog open keeps them all from the show, as ever', () => {
+    dialogOpen = true;
+    expect(pressed(field('INPUT', 'range'))).toEqual(NONE);
+  });
+});
+
+describe('a clicker’s Page Down and Page Up while the operator types or has a menu open (24 Dec)', () => {
+  const field = (tagName: string, type = '') => Object.assign(new StandInElement(tagName), { type });
+  const choice = Object.assign(new StandInElement('BUTTON'), {
+    closest: (selector: string) => (selector === '[role="menu"]' ? {} : null),
+  });
+  /** What the show did at a press of each there, and whether each was taken from what has the keyboard. */
+  const clicked = (target: object, more: object = {}) =>
+    ['PageDown', 'PageUp'].map((key) => {
+      const { ran, onKey } = listening('win32');
+      const press = new Press(key, { target, ...more });
+      onKey(press);
+      return [...ran, press.taken];
+    });
+  const SHOWS = [
+    ['next', true],
+    ['previous', true],
+  ];
+  const THEIRS = [[false], [false]];
+
+  it('are Next and Back in a field of one line and in a menu, in a dialog too', () => {
+    for (const open of [false, true]) {
+      dialogOpen = open;
+      for (const type of ['', 'text', 'search', 'number', 'password', 'time'])
+        expect(clicked(field('INPUT', type)), type).toEqual(SHOWS);
+      expect(clicked(choice)).toEqual(SHOWS);
+    }
+  });
+
+  it('held down, move once and never reach the field, the menu or a level the mouse was on', () => {
+    for (const target of [field('INPUT', 'search'), choice, field('INPUT', 'range')])
+      expect(clicked(target, { repeat: true })).toEqual([[true], [true]]);
+    dialogOpen = true;
+    expect(clicked(field('INPUT', 'range'), { repeat: true })).toEqual(THEIRS);
+  });
+
+  it('stay where they do something, and with Shift, Cmd or Ctrl and in an IME’s composition', () => {
+    for (const target of [field('TEXTAREA'), new StandInElement('DIV', true)])
+      expect(clicked(target)).toEqual(THEIRS);
+    for (const more of [{ shiftKey: true }, { ctrlKey: true }, { isComposing: true }, { keyCode: 229 }])
+      expect(clicked(field('INPUT', 'search'), more)).toEqual(THEIRS);
+    dialogOpen = true;
+    for (const target of [field('SELECT'), new StandInButton('Save', false, false, true)])
+      expect(clicked(target)).toEqual(THEIRS);
+  });
+
+  it('alone: every other key of the show stays the field’s and the menu’s', () => {
+    dialogOpen = true;
+    for (const target of [field('INPUT', 'search'), choice])
+      for (const key of [' ', 'ArrowRight', 'ArrowDown', 'b', '.', 'F1', 'F9', 'F12']) {
+        const { ran, onKey } = listening('darwin');
+        const press = new Press(key, { target });
+        onKey(press);
+        expect([ran, press.taken], key).toEqual([[], false]);
+      }
   });
 });
 

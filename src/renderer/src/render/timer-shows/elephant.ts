@@ -524,6 +524,8 @@ function acting(f: ShowFrame, over: boolean): Act {
   return joke(act, ROUND[Math.floor(t / CYCLE) % ROUND.length] ?? 'none', c, f, over);
 }
 
+/** Where his time stands. */
+export const elephantTime = (f: ShowFrame): Box => layout(f).numbers;
 /** Where he is and where the numbers stand: side by side, or, on a tall screen, the numbers `over` him. */
 function layout(f: ShowFrame): {
   x: number;

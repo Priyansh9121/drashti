@@ -3,10 +3,9 @@
  * own window loads this (editor/window/main.tsx).
  *
  * That window loads no look-depth.css, so its controls had no state of their own past bg-panel-2 and bg-panel-3. In
- * White and its eight colour combos those are the panel's own colour, so a ghost tool (most of the ribbon) changed only
- * its words on hover, and a chosen slide's caption had no fill. Here the window gets the same three states the
+ * White those are the panel's own colour, so a ghost tool (most of the ribbon) changed only its words on hover, and a chosen slide's caption had no fill. Here the window gets the same three states the
  * operator's Depth draws (styles/look-depth.css, the light and dark formulas): hover, press and a chosen fill, each a
- * mix of the look's own colours, so all 84 looks have them. Forced colours (Windows' contrast themes) keep the
+ * mix of the look's own colours, so every look has them. Forced colours (Windows' contrast themes) keep the
  * system's own paint: none of this applies there.
  */
 @media not (forced-colors: active) {
@@ -98,8 +97,8 @@
  *
  * The bigger place reaches out of the box only, never into it: grown on every side, it took 11 px of the box's own
  * edge, so a double-click on a box's first line grabbed the handle instead of editing the words (alpha.28 rehearsal
- * 2, editor-source-tools). Each half stops at the handle's middle, which is on the box's edge; the handle itself
- * reaches in 5 px, as before this pass. Drawn in the box's own frame, so it holds when the box is turned.
+ * 2, editor-source-tools). Each half stops at the handle's middle, just outside the box; the handle itself reaches
+ * 5 px in (HANDLE_IN_PX in Canvas.tsx). Drawn in the box's own frame, so it holds when the box is turned.
  */
 [data-editor-handle] {
   background-color: #ffffff;

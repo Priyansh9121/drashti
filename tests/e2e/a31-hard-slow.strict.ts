@@ -49,6 +49,11 @@ import { makeTestVideo } from './test-media';
  *            and its end
  *   ahead    timers with an animation waiting in the library, whose pictures the hall makes while it stands still: Next
  *            pressed just then
+ *   up       such a timer put up over a slide, in the hall and in LIVE, and Next pressed at once: with its pictures made,
+ *            and just made in the library, before they are (A31_SLOW_PICTURES: the hall as it stands then, a picture)
+ *   first    a timer made and put up at once, looked at in every frame of the hall: its time is there from the first
+ *            one on, its animation comes in over it, and nothing stands still meanwhile (A31_SLOW_PICTURES: the hall
+ *            0.3, 1 and 3 s after its first frame, or as A31_SLOW_AT says; how long it stood still is not judged then)
  *   over     lower thirds coming and going over a playing video while Next is pressed
  *   crowd    two audience screens, the stage and the stream's page at once: a video, a lower third and a timer up
  * For each: `answer` the press to the operator window's next painted frame; `sent` to the change leaving Main; `hall` to
@@ -1171,6 +1176,216 @@ test('ahead: Next comes before the pictures of timers that wait', async () => {
         for (let k = 0; k < 6; k++) await next(1, Math.round(3000 + 1500 * random()));
       }),
     );
+  }
+});
+
+test('up: Next comes at once as an animated timer that waited goes up', async () => {
+  const seed = Number(process.env['A31_SLOW_SEED'] ?? '31');
+  console.log(`seed ${String(seed)}`);
+  const random = chance(seed);
+  const kept = process.env['A31_SLOW_PICTURES'];
+  await start(['Main Hall']);
+  await deck(12);
+  await letTimePass(win, 4000, 'the opening’s own work is done');
+  pc.begin();
+  await pc.slow(app);
+  for (const digits of TIMER_SHOWS.filter((s) => only.test(s)))
+    for (const [when, wait] of [
+      ['just made', 300],
+      ['its pictures made', 15_000],
+    ] as const) {
+      const timerId = await win.evaluate(
+        async (look) => {
+          const made = await (globalThis as PageGlobals).drashti.timers.create({
+            name: 'Placeholder timer',
+            kind: 'countdown',
+            durationMs: 300_000,
+            targetTime: null,
+            allowsOverrun: false,
+            look,
+          });
+          if (!made.ok) throw new Error(made.message);
+          return made.id;
+        },
+        { ...DEFAULT_TIMER_LOOK, digits },
+      );
+      await win.getByTestId('slide-thumb').first().click();
+      await letTimePass(win, wait, 'the timer waits in the library');
+      const name = `up ${digits}, ${when}`;
+      judge(
+        name,
+        await measured(name, async () => {
+          await dispatch(win, { type: 'startTimer', timerId });
+          await dispatch(win, { type: 'showAudienceTimer', timerId });
+          await next(1, 150);
+          for (let k = 0; k < 3; k++) await next(1, Math.round(200 + 700 * random()));
+        }),
+      );
+      if (kept !== undefined && when === 'its pictures made') {
+        mkdirSync(kept, { recursive: true });
+        await hall().screenshot({ path: join(kept, `${build}-${digits}.png`) });
+      }
+      await dispatch(win, { type: 'hideAudienceTimer' });
+      await win.evaluate((id) => (globalThis as PageGlobals).drashti.timers.remove(id), timerId);
+    }
+});
+
+/** A colour that none of the shows has in it. */
+const PINK = '#ff3df0';
+/** A frame of a show in the hall: when, how much of its canvas has something on it, and how much of that is pink. */
+type Ink = [at: number, ink: number, pink: number];
+/** Its own canvas, frame by frame from now: the one before it is still fading out. */
+const watchInk = (digits: TimerShow) =>
+  hall().evaluate((show) => {
+    const page = globalThis as unknown as { seen31: Ink[] };
+    const mine: Ink[] = (page.seen31 = []);
+    const small = document.createElement('canvas');
+    small.width = 96;
+    small.height = 54;
+    const ctx = small.getContext('2d', { willReadFrequently: true });
+    const look = (at: number) => {
+      if (page.seen31 !== mine) return;
+      const timer = document.querySelector<HTMLCanvasElement>(`canvas[data-timer-show="${show}"]`);
+      if (ctx && timer && timer.width > 0) {
+        ctx.clearRect(0, 0, 96, 54);
+        ctx.drawImage(timer, 0, 0, 96, 54);
+        const { data } = ctx.getImageData(0, 0, 96, 54);
+        let ink = 0;
+        let pink = 0;
+        for (let i = 3; i < data.length; i += 4) {
+          ink += data[i] ?? 0;
+          const [red = 0, green = 0, blue = 0] = data.subarray(i - 3, i);
+          if (red > 60 && blue > 0.6 * red && green < 0.75 * Math.min(red, blue)) pink++;
+        }
+        mine.push([at, ink / 255, pink]);
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  }, digits);
+
+/** The hall at these moments (s) after the first frame watched, where A31_SLOW_PICTURES asks for its pictures. */
+async function inkPictures(name: string): Promise<void> {
+  const kept = process.env['A31_SLOW_PICTURES'];
+  if (kept !== undefined) {
+    mkdirSync(kept, { recursive: true });
+    for (const s of (process.env['A31_SLOW_AT'] ?? '0.3,1,3').split(',').map(Number)) {
+      const ms = await hall().evaluate(
+        (after) =>
+          new Promise<number>((done) => {
+            const look = () => {
+              const [first] = (globalThis as unknown as { seen31: Ink[] }).seen31;
+              const now = performance.now() - (first?.[0] ?? Infinity);
+              if (now >= after) done(Math.round(now));
+              else requestAnimationFrame(look);
+            };
+            look();
+          }),
+        1000 * s,
+      );
+      const file = `${build}-${name}-${String(ms).padStart(4, '0')}ms.jpg`;
+      await hall().screenshot({ path: join(kept, file), type: 'jpeg', quality: 85, scale: 'css' });
+    }
+  }
+}
+
+/** What was watched, in a line, and judged: nothing that was there is gone in any frame, and none waits long. */
+async function judgeInk(name: string): Promise<void> {
+  const seen = await hall().evaluate(() => (globalThis as unknown as { seen31: Ink[] }).seen31);
+  const from = seen.findIndex(([, ink]) => ink > 5);
+  const its = seen.slice(from);
+  const first: Ink = its[0] ?? [0, 0, 0];
+  const least = its.reduce((a, b) => (b[1] < a[1] ? b : a), first);
+  const gap = Math.max(...its.slice(1).map(([at], i) => at - (its[i]?.[0] ?? at)));
+  const last = its.at(-1)?.[1] ?? 0;
+  // Whole again after it was least: from the first frame if it only ever grew.
+  const there = its.find(([at, ink]) => at >= least[0] && Math.abs(ink - last) < 0.1 * last)?.[0] ?? NaN;
+  console.log(
+    `FIRST ${build} ${name}: ${String(its.length)} frames, empty before ${String(from)}, ink ${String(Math.round(first[1]))} at first, ${String(Math.round(least[1]))} at the least, ${String(Math.round(last))} at last, whole after ${String(Math.round(there - first[0]))} ms, longest between two frames ${String(Math.round(gap))} ms`,
+  );
+  expect.soft(from, `${name}: its time comes up`).toBeGreaterThanOrEqual(0);
+  expect.soft(least[1], `${name}: it was gone for a frame`).toBeGreaterThan(0.8 * first[1]);
+  if (process.env['A31_SLOW_PICTURES'] === undefined)
+    expect.soft(gap, `${name}: the hall stood still`).toBeLessThanOrEqual(LIMIT.hall());
+}
+
+/** The new colour comes, soon and in one step: no frame after it has the old one again. */
+async function judgePink(name: string, asked: number): Promise<void> {
+  const soon = pc.times > 1 ? 5000 : 1000;
+  // Until it has been there for a second, or is not to come any more.
+  const its = await hall().evaluate(
+    (most) =>
+      new Promise<Ink[]>((done) => {
+        const { seen31 } = globalThis as unknown as { seen31: Ink[] };
+        const look = () => {
+          const [first, last] = [seen31[0]?.[0] ?? Infinity, seen31.at(-1)?.[0] ?? 0];
+          const came = seen31.find(([, , pink]) => pink > 20)?.[0] ?? Infinity;
+          if (last - came > 1000 || last - first > most) done(seen31);
+          else requestAnimationFrame(look);
+        };
+        look();
+      }),
+    soon + 4000,
+  );
+  const [first, last] = [its[0]?.[2] ?? 0, its.at(-1)?.[2] ?? 0];
+  const half = Math.max(20, last / 2);
+  const at = its.findIndex(([, , pink]) => pink >= half);
+  const came = (its[at]?.[0] ?? Infinity) - asked;
+  const least = Math.min(...its.slice(at).map(([, , pink]) => pink));
+  console.log(
+    `PINK ${build} ${name}: ${String(first)} at first, ${String(its[at - 1]?.[2])} to ${String(its[at]?.[2])} after ${came.toFixed(0)} ms, ${String(last)} at last, ${String(least)} at the least after that`,
+  );
+  expect.soft(first, `${name}: nothing of it is pink before`).toBeLessThan(20);
+  expect.soft(came, `${name}: the new colour is there (ms)`).toBeLessThanOrEqual(soon);
+  expect.soft(least, `${name}: it went back to the old colour`).toBeGreaterThan(half);
+}
+
+test('first: an animated timer put up as soon as it is made has its time in every frame, and stays whole while another colour is chosen', async () => {
+  await start(['Main Hall']);
+  await deck(3);
+  await letTimePass(win, 4000, 'the opening’s own work is done');
+  pc.begin();
+  await pc.slow(app);
+  for (const digits of TIMER_SHOWS.filter((s) => only.test(s))) {
+    const timer = {
+      name: 'Placeholder timer',
+      kind: 'countdown' as const,
+      durationMs: 300_000,
+      targetTime: null,
+      allowsOverrun: false,
+      look: { ...DEFAULT_TIMER_LOOK, digits },
+    };
+    await watchInk(digits);
+    const timerId = await win.evaluate(async (timer) => {
+      const { timers, engine } = (globalThis as PageGlobals).drashti;
+      const made = await timers.create(timer);
+      if (!made.ok) throw new Error(made.message);
+      await engine.dispatch({ type: 'startTimer', timerId: made.id });
+      await engine.dispatch({ type: 'showAudienceTimer', timerId: made.id });
+      return made.id;
+    }, timer);
+    await inkPictures(digits);
+    await letTimePass(win, pc.times > 1 ? 5000 : 2500, 'its pictures are made and its animation is in');
+    await judgeInk(digits);
+    await watchInk(digits);
+    // A few frames of the old colour are seen first: at full speed the new one is there within a frame or two.
+    await expect
+      .poll(() => hall().evaluate(() => (globalThis as unknown as { seen31: Ink[] }).seen31.length))
+      .toBeGreaterThan(5);
+    const asked = await hall().evaluate(() => performance.now());
+    await win.evaluate(
+      async ({ timerId, timer }) => {
+        const saved = await (globalThis as PageGlobals).drashti.timers.update(timerId, timer);
+        if (!saved.ok) throw new Error(saved.message);
+      },
+      { timerId, timer: { ...timer, look: { ...timer.look, color: PINK } } },
+    );
+    await inkPictures(`${digits}-pink`);
+    await judgePink(digits, asked);
+    // The whole of it stays: in its old colour until all is there in the new one.
+    await judgeInk(`${digits} in another colour`);
+    await dispatch(win, { type: 'hideAudienceTimer' });
+    await win.evaluate((id) => (globalThis as PageGlobals).drashti.timers.remove(id), timerId);
   }
 });
 

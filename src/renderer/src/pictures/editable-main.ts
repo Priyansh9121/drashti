@@ -14,6 +14,8 @@ const MAX_PAGE_MS = 8_000;
  * alpha.16 had no cap per page, and 8 s left a heavy page as its picture when only one or a few were asked.
  */
 const FEW_PAGES = 3;
+/** PDF.js goes round for ever in some damaged files: with no sign from it for so long, these pages stay their pictures. */
+const QUIET_MS = 20_000;
 const PDF_CLEANUP_MS = 250;
 /*
  * How this window shares the processor as it prepares the pages (Session 57). Main runs it at the lowest priority;
@@ -43,6 +45,8 @@ export async function drawEditablePdf(
     useWorkerFetch: false,
     useSystemFonts: false,
     disableFontFace: false,
+    // The fonts' names: bold words stay bold when they are changed.
+    fontExtraProperties: true,
     isOffscreenCanvasSupported: true,
   });
   let total = 0;
@@ -55,11 +59,23 @@ export async function drawEditablePdf(
   let gaveWayAt = performance.now();
   let slice = WORK_SLICE_MS;
   let answeredAt: number | null = null;
+  // Its last sign; none is waited for while Main is asked.
+  let heardAt = performance.now();
+  let hung = false as boolean;
+  let giveUp: ReturnType<typeof setInterval> | undefined;
+  const noAnswer = new Promise<never>((_, reject) => {
+    giveUp = setInterval(() => {
+      if (performance.now() - heardAt < QUIET_MS) return;
+      hung = true;
+      reject(new Error('PDF.js gave no answer.'));
+    }, 1_000);
+  });
+  noAnswer.catch(() => undefined);
   try {
-    const doc = await task.promise;
+    const doc = await Promise.race([task.promise, noAnswer]);
     total = doc.numPages;
     for (const [position, sourceIndex] of job.sourcePages.entries()) {
-      const start = performance.now();
+      const start = (heardAt = performance.now());
       const remainingMs = finishBy - start;
       if (remainingMs <= 0) {
         failed.push(...job.sourcePages.slice(position));
@@ -74,6 +90,7 @@ export async function drawEditablePdf(
       try {
         const checkpoint = async () => {
           checkTime();
+          heardAt = performance.now();
           if (performance.now() - gaveWayAt >= slice) {
             const pausedAt = performance.now();
             await new Promise((resolve) => setTimeout(resolve, GIVE_WAY_MS));
@@ -81,6 +98,7 @@ export async function drawEditablePdf(
             slice = Math.min(MAX_SLICE_MS, Math.max(WORK_SLICE_MS, 4 * (gaveWayAt - pausedAt)));
           } else if (answeredAt !== null && performance.now() - answeredAt < WORK_SLICE_MS) return;
           // The first one also tells Main the page count.
+          heardAt = Infinity;
           if (
             !(await window.drashti.pictures.page({
               mode: 'editable-checkpoint',
@@ -92,15 +110,19 @@ export async function drawEditablePdf(
             preparation.stopped = true;
             throw new Error('Editable source preparation stopped.');
           }
-          answeredAt = performance.now();
+          answeredAt = heardAt = performance.now();
           checkTime();
         };
         await checkpoint();
-        page = await doc.getPage(sourceIndex + 1);
-        const native = await editablePdfPage(doc, page, OPS, {
-          checkpoint,
-          maxAssetBytes: Math.min(job.limits.pageAssetBytes, job.limits.jobAssetBytes - jobBytes),
-        });
+        page = await Promise.race([doc.getPage(sourceIndex + 1), noAnswer]);
+        const native = await Promise.race([
+          editablePdfPage(doc, page, OPS, {
+            checkpoint,
+            maxAssetBytes: Math.min(job.limits.pageAssetBytes, job.limits.jobAssetBytes - jobBytes),
+          }),
+          noAnswer,
+        ]);
+        heardAt = Infinity;
         checkTime();
         const assets = native.assets.map(({ id, png }) => ({ token: id, png }));
         const accepted = await window.drashti.pictures.page({
@@ -111,24 +133,26 @@ export async function drawEditablePdf(
           height: native.height,
           elements: native.elements,
           assets,
-          issues: native.issues,
+          issues: [],
         });
         if (!accepted) break;
         // Main checked again as it took the page (kept it, or kept its saved picture: 'skipped').
         answeredAt = performance.now();
         if (accepted === true) jobBytes += assets.reduce((sum, asset) => sum + asset.png.byteLength, 0);
       } catch {
-        failed.push(sourceIndex);
+        failed.push(...job.sourcePages.slice(position, hung ? undefined : position + 1));
       } finally {
         page?.cleanup();
       }
-      if (preparation.stopped) break;
+      if (preparation.stopped || hung) break;
     }
   } catch {
     error = 'This PDF could not be prepared safely. Saved playback is unchanged.';
   } finally {
-    // Destroy first: no live PDF callbacks may outlast the terminal reply/window cleanup.
-    await task.destroy().catch(() => undefined);
+    clearInterval(giveUp);
+    // Destroy first: no live PDF callbacks may outlast the terminal reply/window cleanup. One that hangs answers this
+    // no more either: it ends with its window.
+    if (!hung) await task.destroy().catch(() => undefined);
   }
   await window.drashti.pictures.done({
     mode: 'editable-source',

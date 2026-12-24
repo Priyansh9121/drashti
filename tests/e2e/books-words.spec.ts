@@ -221,7 +221,8 @@ test('the operator window: the Books tab, its dialogs, notices and errors, a pas
   const card = (name: string) => win.getByTestId('playlist-item').filter({ hasText: name });
   await expect(card('Placeholder Granth 14').getByTestId('item-what')).toHaveText('Passage from a book');
   const slot = card('Placeholder reading slot');
-  await expect(slot).toContainText('A slot · Books · choose what goes here');
+  await expect(slot.getByTestId('item-what')).toHaveText('Slot · Books');
+  await expect(slot).toContainText('Press to choose what goes here');
   await expect(slot).toHaveAccessibleName(
     'Slot: Placeholder reading slot (Books). Press to choose what goes here.',
   );
@@ -296,7 +297,7 @@ test('the operator window: the Books tab, its dialogs, notices and errors, a pas
   // The menus, as on this computer (menu.test.ts builds them as on the Mac and on Windows).
   const menus = await menuWords(app);
   expect(menus).toContain('Show Books, Templates and Kirtan Details');
-  // No AI since alpha.30 (the owner, 18 Dec 2026; A30-REMOVED-CODE.md): neither its captions nor its helpers.
+  // No AI since alpha.30 (the owner, 18 Dec 2026): neither its captions nor its helpers.
   expect(menus).not.toContain('Live Captions…');
   expect(menus).not.toContain('AI helpers…');
   expect(menus.filter((w) => /shastra/iu.test(w))).toEqual([]);

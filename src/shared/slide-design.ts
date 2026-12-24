@@ -8,6 +8,8 @@ import { slideCanvas, sourcePaperForCrop } from './document-page';
 import { fitElements } from './slide-size';
 import type { Size } from './scaling';
 import { withPdfMarkMotion } from './pdf-mark-motion';
+import { ofGround } from './page-ground';
+import { drawnElements } from './page-picture';
 
 /** Resolve the one master once, before sending a slide to any screen, node, phone or stream. */
 export function composeSlide(
@@ -27,7 +29,8 @@ export function composeSlide(
   const behind = design?.skipMaster ? null : numberedPdfMaster(master, pageIndex);
   const backdrop =
     design?.backdrop ?? (slide.background === null && !ownsBackground ? behind?.design?.backdrop : undefined);
-  if (!design && !behind) return nativeDeck ? { ...own, fullSlide: true } : own;
+  const ground = own.elements.filter(ofGround);
+  if (!design && !behind) return nativeDeck || ground.length > 0 ? { ...own, fullSlide: true } : own;
   const masterElements = behind?.elements.filter((element) => !element.hidden) ?? [];
   return {
     ...own,
@@ -36,6 +39,8 @@ export function composeSlide(
     ...(behind
       ? {
           elements: [
+            // The words of every page lie over a PDF page's own ground.
+            ...ground,
             ...fitElements(masterElements, masterCanvas ?? slide, slide).map((el) => {
               if (el.kind !== 'text') return el;
               if (!el.name?.startsWith(PDF_HANDOUT_PREFIX)) return { ...el, everyScreen: true };
@@ -58,7 +63,7 @@ export function composeSlide(
                 style: { ...el.style, fontSize: original.style.fontSize * Math.min(sx, sy) },
               };
             }),
-            ...own.elements,
+            ...own.elements.filter((element) => !ofGround(element)),
           ],
           masterElementIds: masterElements.map((el) => el.id),
         }
@@ -72,7 +77,7 @@ export function renderEditedSlide(doc: EditDoc, slide: EditSlide, wholePage = fa
     id: slide.id,
     ...slideCanvas(slide, doc),
     background: slide.background,
-    elements: slide.elements,
+    elements: drawnElements(slide),
     ...(slide.darken ? { darken: slide.darken } : {}),
     ...(slide.deck ? { deck: slide.deck } : {}),
   };

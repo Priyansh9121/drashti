@@ -6,7 +6,7 @@ Under the live picture are two levels, **Audio** and **Video**, and under them t
 
 **What it is.** Lists of sounds that play one after another, with short fades, whatever goes on the screens.
 
-The new timing, Find and M3U controls are in Pro Mode.
+**Ends at**, **Find in audio playlist**, and playlist files (M3U) are in Pro Mode.
 
 **When you would use it.** For music before the sabha, or between its parts.
 
@@ -16,7 +16,7 @@ The new timing, Find and M3U controls are in Pro Mode.
 2. Drag sounds onto a list to add them.
 3. Press **Play** to start a list; **Pause** stops it where it is. A list stopped part-way plays on from that track.
 4. Click a track to play from it.
-5. **Clear audio** along the bottom, or **F5**, stops any sound.
+5. **Clear audio** along the bottom, or **F5**, stops any sound. After a wrong press, **Oops** (**F9**) brings the music back, or takes off music started by mistake.
 
 **Shuffle** plays the tracks in a drawn order from the next Play. **Repeat** goes round again at the end. While an audio playlist plays, **Ends at** follows its remaining tracks and their start and end points; **Goes round** appears with Repeat on. An end time waits while paused or while a length is not yet known.
 
@@ -28,7 +28,7 @@ Audio’s **+ › Import** accepts an M3U file as well as sounds. An M3U makes a
 
 ## Trimming audio
 
-**What it is.** A new AAC audio file in M4A, encoded at 192 kbps, containing the part you choose. The original file stays unchanged.
+**What it is.** A new sound file (M4A) with only the part you choose. The original file stays unchanged.
 
 **When you would use it.** To keep a short part of a longer recording ready for tonight’s playlist.
 
@@ -85,7 +85,7 @@ This does not crop a new copy. For framing and blurred fill saved for the next s
 
 ## Muting
 
-**What it is.** The switch beside each level. Green **Sound on** plays; red **Muted** silences it at once. A status card says **Audio muted** or **Video muted** while it is.
+**What it is.** The switch beside each level. With **Sound on** it plays; red **Muted** silences it at once. A status card says **Audio muted** or **Video muted** while it is.
 
 **When you would use it.** When a video's own sound should not reach the hall, or the music must stop for a moment without losing its place.
 

@@ -5,6 +5,8 @@
  */
 /** How long after the last press nobody is. */
 const QUIET_MS = 1000;
+/** Until when a window has only just started, where one can ask for more. */
+const STARTED_MS = 60_000;
 /** A pointer that only moves, never still, is waited for no longer than this at a time. */
 const MOVES_MS = 5000;
 const IDLE_WITHIN_MS = 2000;
@@ -22,8 +24,11 @@ function used(event: Event): void {
   else pressedAt = pageNow();
 }
 
-/** Once nobody has pressed for a moment (counted from the first call at the earliest), and the window is idle. */
-export function handsOff(): Promise<void> {
+/**
+ * Once nobody has pressed for a moment (counted from the first call at the earliest), and the window is idle. In the
+ * window's first minute that moment is `atStartMs`.
+ */
+export function handsOff(atStartMs = QUIET_MS): Promise<void> {
   if (pressedAt === null) {
     pressedAt = pageNow();
     for (const use of USES) window.addEventListener(use, used, { capture: true, passive: true });
@@ -32,10 +37,14 @@ export function handsOff(): Promise<void> {
   return new Promise((resolve) => {
     const look = () => {
       const now = pageNow();
-      const left = Math.max(pressedAt ?? 0, now < movesUntil ? movedAt : 0) + QUIET_MS - now;
+      const left =
+        Math.max(pressedAt ?? 0, now < movesUntil ? movedAt : 0) +
+        (now < STARTED_MS ? atStartMs : QUIET_MS) -
+        now;
       // eslint-disable-next-line no-restricted-syntax -- paces the unseen warm-up's drawing: no frame waits on it
       if (left > 0) setTimeout(look, left);
       else
+        // eslint-disable-next-line no-restricted-syntax -- the same: it says when nobody presses, and draws nothing
         requestIdleCallback(
           () => {
             resolve();

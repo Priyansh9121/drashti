@@ -37,7 +37,7 @@ describe('the free figure in a keeps-2-GB refusal (B23)', () => {
       for (const row of cases) {
         free = row.free;
         expect(service.trimSpaceProblem(source, dir, 4000, 1000)).toBe(
-          `This cut needs about 1.5 KB, and only ${row.said} GB is free on this disk (Drashti keeps 2 GB free). Free up some space, then save it again.`,
+          `This cut needs about 1.5 KB, and only ${row.said} GB is free on this drive (Drashti keeps 2 GB free). Free up some space, then save it again.`,
         );
       }
     } finally {
@@ -62,7 +62,7 @@ describe('the free figure in a keeps-2-GB refusal (B23)', () => {
         recording.start(dir);
         await recording.stop();
         expect(notice).toHaveBeenCalledExactlyOnceWith(
-          `Sound recording stopped: only ${row.said} GB is free on that disk, and Drashti keeps 2 GB free.`,
+          `Sound recording stopped: only ${row.said} GB is free on that drive, and Drashti keeps 2 GB free.`,
         );
       }
     } finally {
@@ -84,7 +84,7 @@ describe('the free figure in a keeps-2-GB refusal (B23)', () => {
       free = row.free;
       pipeline.record(join(tmpdir(), 'Placeholder refused.mkv'), KEEP_FREE_BYTES);
       expect(seen.value?.recording.message).toBe(
-        `The recording stopped: only ${row.said} GB is free on that disk, and Drashti keeps 2 GB free. The stream goes on.`,
+        `The recording stopped: only ${row.said} GB is free on that drive, and Drashti keeps 2 GB free. The stream goes on.`,
       );
     }
   });

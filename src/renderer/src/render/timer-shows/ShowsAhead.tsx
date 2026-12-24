@@ -10,19 +10,20 @@ import { drawsWithoutChip } from '../chipless';
 import { framesAhead, showChanged, showStands, sinceChange } from './ahead';
 import type { ShowFrame } from './frame';
 import { keepAhead } from './let-go';
-import { canvasSize, drawShow, hidden, showReady } from './paint';
+import { canvasSize, hidden, madeAhead, showReady } from './paint';
 
 /*
  * The pictures of the library's animated timers, made before one goes up (alpha.31, ahead.ts), at the very size this
- * page has them: one frame at a time, one show after another, while the page has nothing to do, and never while a video
- * plays in it, something of the show moves or has just changed, or a timer's animation is up.
+ * page has them: a few of a frame's pictures at a time (store.ts drawnWithin), one show after another, while the page has
+ * nothing to do, so that a press never waits long for them; and never while a video plays in it, something of the show
+ * moves or has just changed, or a timer's animation is up.
  */
 
 /** The newest ones of the library, at the most: the shows keep about as many pictures. */
 const MOST_TIMERS = 3;
-/** How long a page that is busy is left alone before it is looked at again, and the pause after each frame. */
+/** How long a page that is busy is left alone before it is looked at again, and the pause after each few pictures. */
 const BUSY_MS = 1000;
-const PAUSE_MS = 60;
+const PAUSE_MS = 20;
 
 const busy = (): boolean => hidden() || !showStands(document, sinceChange(engineNow()));
 
@@ -130,23 +131,20 @@ export function ShowsAhead({
         return 'more';
       }
       if (!ready) return 'more';
-      const frame = frames.shift();
+      const [frame] = frames;
       sheet ??= document.createElement('canvas').getContext('2d');
       if (frame && sheet) {
-        const { canvas: own } = sheet;
-        if (own.width !== frame.w || own.height !== frame.h) {
-          own.width = frame.w;
-          own.height = frame.h;
-        }
-        drawShow(sheet, show, frame);
+        if (!madeAhead(sheet, show, frame)) return 'more';
         // Asked for as a picture, the graphics chip draws it now, and not as the timer goes up; nobody waits for it.
-        void createImageBitmap(own).then(
-          (made) => {
-            made.close();
-          },
-          () => undefined,
-        );
+        if (!drawsWithoutChip())
+          void createImageBitmap(sheet.canvas).then(
+            (made) => {
+              made.close();
+            },
+            () => undefined,
+          );
       }
+      frames.shift();
       if (frames.length > 0) return 'more';
       frames = null;
       ids.shift();

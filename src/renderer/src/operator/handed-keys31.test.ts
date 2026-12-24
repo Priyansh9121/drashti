@@ -2,7 +2,7 @@ import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SIMPLE_KEYMAP, withoutSingleKeys } from '../../../shared/keymap';
 import { PipWindow } from '../pip/PipWindow';
-import { giveKeysBack31, handShowKeys31, hearShowKeys31 } from './handed-keys31';
+import { giveKeysBack31, handShowFKeys31, handShowKeys31, hearShowKeys31 } from './handed-keys31';
 import { keyListener } from './useKeymap';
 
 /*
@@ -65,7 +65,10 @@ class Part {
   constructor(
     readonly tagName: string,
     readonly ownerDocument: { activeElement: unknown },
+    readonly type = '',
+    readonly inMenu = false,
   ) {}
+  closest = () => (this.inMenu ? this : null);
 }
 const doc = { activeElement: null as unknown, body: null as unknown, documentElement: null };
 const body = new Part('BODY', doc);
@@ -85,7 +88,15 @@ const run = vi.fn();
 
 /** Pressed there: what the show did, and whether the key was still that window's own. */
 function press(key: string, held: object = {}): { did: unknown[]; own: boolean } {
-  const event = { key, shiftKey: false, metaKey: false, ctrlKey: false, altKey: false, repeat: false };
+  const event = {
+    key,
+    target: doc.activeElement,
+    shiftKey: false,
+    metaKey: false,
+    ctrlKey: false,
+    altKey: false,
+    repeat: false,
+  };
   const taken = vi.fn();
   hears['keydown']?.({ ...event, ...held, preventDefault: taken, stopPropagation: () => undefined });
   return {
@@ -142,23 +153,31 @@ it('gives back nothing where the keyboard has gone on to something else', () => 
   giveKeysBack31(button as unknown as HTMLElement);
   expect(SHOW.map((key) => press(key))).toEqual(SHOW.map(() => ({ did: [], own: true })));
 });
-it('nothing has the keyboard there: the show has it. A choice or a button: the F-keys alone', () => {
+it('nothing has the keyboard there: the show has it. A choice or a button: the F-keys and a clicker’s alone', () => {
   expect(all()).toEqual(DOES);
+  for (const at of [button, new Part('INPUT', doc, 'checkbox')]) {
+    doc.activeElement = at;
+    expect([press('PageDown').did, press('PageUp').did]).toEqual([['next'], ['previous']]);
+  }
   doc.activeElement = button;
-  expect(all()).toEqual(['clearAll', 'oops']);
+  expect(all()).toEqual(['next', 'previous', 'clearAll', 'oops']);
 });
-it('the keyboard opened it: no key is the show’s until something there has the keyboard, or a press of the mouse', () => {
+it('the keyboard opened it: Space and the arrows wait until something there has the keyboard, or a press of the mouse; no other press is lost', () => {
   const opened = () => {
     for (const stop of stops.splice(0, 1)) stop();
     doc.activeElement = body;
     stops.unshift(handShowKeys31(win as unknown as Window, () => up, true));
   };
-  const none = SHOW.map(() => ({ did: [], own: true }));
+  const meant = [' ', 'ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'];
+  const none = () => {
+    expect(meant.map((key) => press(key))).toEqual(meant.map(() => ({ did: [], own: true })));
+    expect(all()).toEqual(['next', 'previous', 'toggleBlackout', 'clearAll', 'oops']);
+  };
   opened();
-  expect(SHOW.map((key) => press(key))).toEqual(none);
+  none();
   // Tab with nowhere to go gives it to nothing.
   press('Tab');
-  expect(SHOW.map((key) => press(key))).toEqual(none);
+  none();
   // On the chosen kind, which keeps its arrows; left by it, as at any other time.
   doc.activeElement = button;
   hears['focusin']?.({});
@@ -170,10 +189,10 @@ it('the keyboard opened it: no key is the show’s until something there has the
   expect(all()).toEqual(DOES);
   // The page says which opened it, and hears of it again (below), from its first line.
   expect(page).toMatch(
-    /handShowKeys31\([^;]*byKeyboardFrom\(window\.location\.search\),\s*window\.drashti\.tools\.onByKeyboard,?\s*\);/u,
+    /handShowKeys31\([^;]*byKeyboardFrom\(window\.location\.search\),\s*\((\w+)\) => window\.drashti\.tools\.onByKeyboard\(\1\),?\s*\);/u,
   );
 });
-it('open already, the keyboard brings it forward: no key is the show’s until something there has the keyboard', () => {
+it('open already, the keyboard brings it forward: Space and the arrows wait until something there has the keyboard', () => {
   for (const stop of stops.splice(0, 1)) stop();
   let asked = () => undefined as unknown;
   const heard = (listener: () => void) => {
@@ -187,10 +206,10 @@ it('open already, the keyboard brings it forward: no key is the show’s until s
   expect(press('ArrowRight')).toEqual({ did: [], own: true });
   hears['focusin']?.({});
   expect(all()).toEqual(DOES);
-  // On something already: its own keys are kept, and the F-keys stay the show's.
+  // On something already: its own keys are kept, and the F-keys and a clicker's stay the show's.
   doc.activeElement = button;
   asked();
-  expect(all()).toEqual(['clearAll', 'oops']);
+  expect(all()).toEqual(['next', 'previous', 'clearAll', 'oops']);
   // After Go live, which gave its keys back and is where the keyboard was left: taken off it, so the chosen kind gets it.
   const live = Object.assign(new Part('BUTTON', doc), { blur: () => (doc.activeElement = body) });
   doc.activeElement = live;
@@ -233,6 +252,39 @@ it('the main window judges it as its own: the single letters turned off, a dialo
   expect([press('b').did, press('F1').did]).toEqual([[], ['clearAll']]);
   dialog = {};
   expect(all()).toEqual([]);
+});
+
+it('New message, New timer, the Lower Thirds studio and the Access List: the F-keys alone, whatever has the keyboard; a clicker’s in a field of one line and a menu', () => {
+  for (const stop of stops.splice(0, 1)) stop();
+  const channels = Channel.all.size;
+  handShowFKeys31(win as unknown as Window);
+  for (const at of [body, field, button]) {
+    doc.activeElement = at;
+    expect(all()).toEqual(['clearAll', 'oops']);
+    expect(press('b')).toEqual({ did: [], own: true });
+    expect(press('F1')).toEqual({ did: ['clearAll'], own: false });
+    expect(press('F1', { repeat: true })).toEqual({ did: [], own: false });
+    for (const held of [{ metaKey: true }, { shiftKey: true }, { altKey: true }])
+      expect(press('F9', held)).toEqual({ did: [], own: true });
+    expect(press('F4')).toEqual({ did: [], own: true });
+  }
+  for (const at of [new Part('INPUT', doc, 'text'), new Part('BUTTON', doc, '', true)]) {
+    doc.activeElement = at;
+    expect(all()).toEqual(['next', 'previous', 'clearAll', 'oops']);
+    expect(press('PageDown', { repeat: true })).toEqual({ did: [], own: false });
+  }
+  // Several lines, a list, a level and the Access List's rows use them.
+  for (const [tag, type] of [['TEXTAREA'], ['SELECT'], ['INPUT', 'range'], ['BUTTON']] as const) {
+    doc.activeElement = new Part(tag, doc, type);
+    expect(press('PageDown')).toEqual({ did: [], own: true });
+  }
+  for (const channel of [...Channel.all].slice(channels)) channel.close();
+  const pages = import.meta.glob<string>(
+    ['../tools/main.tsx', '../lower-thirds/studio/main.tsx', '../access-list/main.tsx'],
+    { query: '?raw', import: 'default', eager: true },
+  );
+  expect(Object.keys(pages)).toHaveLength(3);
+  for (const text of Object.values(pages)) expect(text).toMatch(/^handShowFKeys31\(window\);$/mu);
 });
 
 type View = ReactElement<Record<string, unknown>>;

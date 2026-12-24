@@ -154,6 +154,8 @@ export interface TextStyle {
   clipToBox?: boolean;
   /** Preserve only explicit breaks in a source text box that does not wrap. */
   noWrap?: boolean;
+  /** How wide its one line is drawn, 1 as its letters are: as wide as the PDF has it, where its own letters were. */
+  stretch?: number;
   writingMode?: 'vertical-rl' | 'vertical-lr' | 'sideways-lr';
   textOrientation?: 'upright';
 }
@@ -249,6 +251,8 @@ interface ElementBase {
   flipX?: boolean;
   flipY?: boolean;
   motion?: ElementMotion;
+  /** Of a PDF's page itself, not put on it: its picture, or one of its own objects (shared/page-picture.ts). */
+  ofPage?: 'picture' | 'patch' | 'object';
 }
 
 export interface TableCell {
@@ -257,6 +261,11 @@ export interface TableCell {
   rowSpan: number;
   columnSpan: number;
 }
+
+/** The most letters and runs one text box holds (model-schema.ts): one with more could not be read back. */
+export const TEXT_MOST = { letters: 20_000, runs: 2_000 };
+/** As many slides as one presentation is made of, whether its words are typed, pasted or brought in. */
+export const SLIDES_MOST = 2_000;
 
 export interface TextElement extends ElementBase {
   kind: 'text';

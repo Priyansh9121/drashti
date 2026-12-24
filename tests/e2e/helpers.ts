@@ -17,8 +17,7 @@ import type { AccessStandIn } from '../access-standin';
 import { type AccessOptions, letInBeforeStart, sayIfFirstCheckMissed } from './access';
 import type { EngineState } from '../../src/shared/engine/state';
 import { sayCrashIps } from './crash-ips';
-import { instanceLines, logLines } from './log-lines';
-import { layoutSwitch } from './layouts';
+import { instanceLines, logLines, showFaults } from './log-lines';
 import { LeftRunning } from './left-running';
 import { selectLiveTool } from './live-tools';
 import { pEvidenceWanted } from './p-evidence';
@@ -122,9 +121,8 @@ export async function launchApp(
   const userData = userDataDir ?? mkdtempSync(join(tmpdir(), 'drashti-e2e-'));
   const version = extraEnv['DRASHTI_TEST_VERSION'];
   const lock = await letInBeforeStart(userData, version ? { version, ...access } : access);
-  // A run with classic scrollbars (C014): DRASHTI_E2E_CLASSIC_SCROLLBARS=1 asks AppKit for them in this process only,
-  // as the BASICS launcher's classic11 runs do (ui29-arrangement-helpers.ts launchQaApp); the Mac's own setting stays
-  // as it is. Only a Mac has that request, and no CSS scrollbar stands in for it.
+  // A run with classic scrollbars (C014): DRASHTI_E2E_CLASSIC_SCROLLBARS=1 asks AppKit for them in this process only;
+  // the Mac's own setting stays as it is. Only a Mac has that request, and no CSS scrollbar stands in for it.
   const classic = process.env['DRASHTI_E2E_CLASSIC_SCROLLBARS'] === '1';
   if (classic && process.platform !== 'darwin')
     throw new Error('DRASHTI_E2E_CLASSIC_SCROLLBARS asks AppKit for classic scrollbars: this Mac only');
@@ -170,8 +168,6 @@ export async function launchApp(
       ...crashFilesHere(),
       // And its log, line by line, from its first (alpha.21).
       ...logCopyHere(),
-      // The Layout a fit spec's test starts in (alpha.28 UI pass, tests/e2e/layouts.ts): none unless it names one.
-      ...layoutSwitch(running?.annotations ?? []),
       // The stand-in list and this computer's pretend hardware id (Session 54).
       ...lock.env,
       ...extraEnv,
@@ -192,6 +188,7 @@ export async function launchApp(
     app.once('close', () => leftRunning.closed(app));
   }
   sayIfItStops(app, launchedAt);
+  redOnAShowFault(app, userData);
   sayIfQuittingIsSlow(app, userData, launchedAt);
   // A first access check with no answer, said in the test's output (Session 55, question 36).
   sayIfFirstCheckMissed(app, userData);
@@ -430,6 +427,15 @@ function sayIfItStops(app: ElectronApplication, launchedAt: number): void {
   });
 }
 
+/** As Drashti goes: a fault the show went on from fails its test all the same (showFaults). */
+function redOnAShowFault(app: ElectronApplication, userData: string): void {
+  app.process().once('exit', () => {
+    const faults = showFaults(userData);
+    if (currentTest()) expect.soft(faults, 'faults in Drashti’s log that the show went on from').toEqual([]);
+    else if (faults.length > 0) console.log(faults.join('\n'));
+  });
+}
+
 /**
  * Press "Use this display" on a display row. If that display holds the
  * operator window, Drashti asks first; agree, as a test needs the output.
@@ -659,12 +665,14 @@ export async function killApp(app: ElectronApplication): Promise<void> {
 
 /**
  * Stop only Drashti's main process dead, as a crash of it would (Session 31): never the programs it started
- * (on Windows too: no /T), which a crash leaves running. Answers once that process has gone.
+ * (on Windows too: no /T), which a crash leaves running. Answers once that process has gone. `moment`: waited for
+ * first, and the stop comes at once after it.
  */
-export async function killMainOnly(app: ElectronApplication): Promise<void> {
+export async function killMainOnly(app: ElectronApplication, moment?: () => Promise<void>): Promise<void> {
   killed.add(app);
   // Drashti's own main process (on Windows CI the process Playwright started is not it).
   const pid = await app.evaluate(() => process.pid);
+  await moment?.();
   if (process.platform === 'win32')
     spawnSync(join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'taskkill.exe'), [
       '/PID',

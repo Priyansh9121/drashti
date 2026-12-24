@@ -42,6 +42,9 @@ const inkRight = (f: ShowFrame, text: string, time: Box): number => {
   return last ? last.x + last.w * 0.94 : f.w / 2;
 };
 
+/** Where the time stands. */
+export const chicksTime = (f: ShowFrame): Box => inked(...sceneOf(f).time);
+
 export function sceneOf(f: ShowFrame): Scene {
   const { w, h, numbers: n } = f;
   const tall = h > w * 1.1;

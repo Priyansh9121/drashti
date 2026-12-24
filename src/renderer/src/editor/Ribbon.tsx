@@ -24,8 +24,7 @@ import {
 } from '../ui/icons';
 import { commit, currentLook, useEditor, useEditorLook } from './editor-store';
 import { arrangementUnits } from './arrange-ops';
-import type { Arrange } from './ops';
-import { addGroup, addSlideAfter, arrange, changeSlide, findSlide } from './ops';
+import { addGroup, addSlideAfter, changeSlide, findSlide } from './ops';
 import { NewTimerSlideDialog } from './NewTimerSlide';
 import { finishTextEditing } from './TextBoxEditor';
 import { Cluster, Divider, GROUP_ROW, Tool } from './RibbonParts';
@@ -74,7 +73,7 @@ export function InsertGroup({ pictures, onSound }: { pictures: Pictures; onSound
           icon={ImagePlus}
           testId="add-picture-file"
           disabled={!slide || pictures.busy}
-          title="Choose a picture file from this computer"
+          title="Choose a picture or video file from this computer"
           onClick={pictures.fromComputer}
         >
           Picture from computer…

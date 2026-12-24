@@ -1,5 +1,5 @@
 import { expect, type ElectronApplication, type Page, test } from '@playwright/test';
-import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { flowTablePage, makeFlowPdf } from '../../src/main/documents/testing/sabha-flow-pdfs';
 import { placeholderComputer } from '../access-core';
@@ -158,6 +158,10 @@ export interface Place {
 /** Never pressed: what leaves this computer, ends Drashti, changes what it is, or writes outside the test's folder. */
 const NEVER =
   /\bquit\b|print|sign out|sign in|check (for|now|again)|install|download|restart|as a node|back up library|restore library|diagnostics|^send/iu;
+/** In the menu, by its exact words: what opens a window of the Mac's own, which no page has (macsOwnOpens). */
+const MACS_OWN = new Set(['Automatic Error Reports…']);
+/** And Save Diagnostics' three: each saves a file on the Desktop, which here is a folder of the test's (savesOnDesktop). */
+const SAVES = new Set(['Today…', 'Yesterday…', 'The Last 7 Days…']);
 /** Not pressed either where the words do not say, with "…", that it asks first. */
 const NOT_UNASKED =
   /broadcast|start (stream|record)|^record|^start$|start again|transfer|back ?up now|^restore|website|e-?mail|delete|remove|throw away|clear all|empty the|simple mode$|pro mode$|^simple|^pro$|get wi-?fi|open logs|show in f|reveal|turn (on|off) phones|turn on\b|copy|dismiss|^minimi|^maximi/iu;
@@ -174,6 +178,8 @@ const called = (t: Thing) => `${t.role} ${t.testid} “${t.name}”`;
 
 export class Walk {
   readonly problems: string[] = [];
+  /** The Desktop of the walk's app: never this computer's. */
+  private desktop = '';
   readonly notes: string[] = [];
   readonly met: string[] = [];
   private readonly kinds = new Map<string, Set<string>>();
@@ -195,7 +201,7 @@ export class Walk {
   ) {
     this.until = Date.now() + MINUTES * 60_000;
   }
-  get late(): boolean {
+  late(): boolean {
     return Date.now() > this.until;
   }
   bad(where: string, what: string): void {
@@ -206,6 +212,11 @@ export class Walk {
   /** Through every room asked for, and everything they open; what was met and what was wrong, kept and told. */
   async everywhere(name: string, out: string): Promise<void> {
     test.setTimeout((MINUTES + 5) * 60_000);
+    // Nothing the walk presses writes on this computer's own Desktop.
+    mkdirSync((this.desktop = join(out, 'desktop')), { recursive: true });
+    await this.app.evaluate(({ app }, dir) => {
+      app.setPath('desktop', dir);
+    }, this.desktop);
     for (const room of await roomsOf(this.app, this.win))
       if (only?.includes(room.name) ?? true) await this.room(room);
     const part = (title: string, lines: readonly string[]) =>
@@ -215,14 +226,14 @@ export class Walk {
       [part('wrong', this.problems), part('met', this.met), part('notes', this.notes)].join('\n'),
     );
     console.log(
-      `${name}: ${String(this.met.length)} places, ${String(this.problems.length)} faults${this.late ? ', OUT OF TIME' : ''}`,
+      `${name}: ${String(this.met.length)} places, ${String(this.problems.length)} faults${this.late() ? ', OUT OF TIME' : ''}`,
     );
     expect(this.problems).toEqual([]);
     expect(this.met.length, 'places walked').toBeGreaterThan(0);
   }
   /** A room a walk starts from, and everything it opens. */
   private async room(room: Room): Promise<void> {
-    if (this.late) return;
+    if (this.late()) return;
     try {
       const at = await room.go();
       if (room.menus) await this.menus(room.name);
@@ -291,9 +302,19 @@ export class Walk {
     ms: number,
     act: () => Promise<unknown>,
   ): Promise<Place | null> {
-    const before = new Set((await this.over(page)).map((o) => o.root));
+    // What a window of its own opens may stand in the main one: Picture in Picture's layouts do.
+    const pages = [...new Set([page, this.win])];
+    const overAll = async () =>
+      (
+        await Promise.all(
+          pages.map(async (p) =>
+            p.isClosed() ? [] : (await this.over(p)).map((o) => ({ ...o, page: p, on: p.url() + o.root })),
+          ),
+        )
+      ).flat();
+    const before = new Set((await overAll()).map((o) => o.on));
     const windows = new Set(this.app.windows());
-    const fresh = async () => (await this.over(page)).filter((o) => !before.has(o.root)).at(-1);
+    const fresh = async () => (await overAll()).filter((o) => !before.has(o.on)).at(-1);
     const window = () => this.app.windows().find((w) => !windows.has(w));
     await act();
     await this.waits(
@@ -315,7 +336,7 @@ export class Walk {
     if (page.isClosed()) return null;
     await this.settled(page);
     const over = await fresh();
-    return over ? { ...over, page, trail } : null;
+    return over ? { ...over, trail } : null;
   }
 
   /** Whether there is more here than this place had before; and what there is, kept. */
@@ -328,7 +349,7 @@ export class Walk {
   }
   private presses(t: Thing, own: boolean): boolean {
     if (NEVER.test(t.name) || NEVER.test(t.testid.replace(/-/gu, ' '))) return false;
-    if (/…$/u.test(t.name) || t.popup !== '' || /^(tab|summary)$/u.test(t.role) || OPENS.test(t.testid))
+    if (t.name.endsWith('…') || t.popup !== '' || /^(tab|summary)$/u.test(t.role) || OPENS.test(t.testid))
       return true;
     if (own && ASKS.test(t.name)) return true;
     return (
@@ -347,12 +368,12 @@ export class Walk {
     // "Pro, covered" is Pro again, and a PDF's slide editor the one words have: only what is new in it is pressed.
     const its = root.startsWith('[data-a31') ? key : (key.split(', ')[0] ?? key);
     await kitIn(page);
-    if (this.late || !this.isNew(place, await everyThing(page, root))) return;
+    if (this.late() || !this.isNew(place, await everyThing(page, root))) return;
     this.met.push(`${trail}  =>  ${key}`);
     await this.look(place);
     if (depth <= 0) return;
     if (!place.menu) await this.rightMenus({ ...place, root }, depth);
-    for (let n = 0; n < 200 && !this.late && !page.isClosed(); n++) {
+    for (let n = 0; n < 200 && !this.late() && !page.isClosed(); n++) {
       if (!(await this.stands(page, root))) {
         // Its choice closed it: opened again, for the next one.
         const back = await again?.();
@@ -367,7 +388,7 @@ export class Walk {
       if (!(await focusOn(page, next.id))) continue;
       const press = () => page.keyboard.press(next.role === 'input:checkbox' ? 'Space' : 'Enter');
       const way = `${trail} > ${next.testid || next.name}`;
-      const inner = await this.opens(page, way, /…$/u.test(next.name) || next.popup ? 1500 : 350, press);
+      const inner = await this.opens(page, way, next.name.endsWith('…') || next.popup ? 1500 : 350, press);
       if (inner) {
         const reopen = async () =>
           (await focusOn(page, next.id)) ? this.opens(page, way, 1500, press) : null;
@@ -395,7 +416,7 @@ export class Walk {
     for (const t of await everyThing(page, root)) {
       const kind = `${key}|${t.testid || t.role}`;
       // Two without one: this kind has none. Six with one: a list's rows are all alike by now.
-      if (this.late || !t.inSight || (this.asked.get(kind) ?? 0) >= 6) continue;
+      if (this.late() || !t.inSight || (this.asked.get(kind) ?? 0) >= 6) continue;
       const way = `${trail} > the menu of ${t.testid || t.name}`;
       const taken = () =>
         page.evaluate((id) => {
@@ -405,7 +426,7 @@ export class Walk {
           const ask = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, ...at });
           return el ? !el.dispatchEvent(ask) : false;
         }, t.id);
-      let took = false;
+      let took = false as boolean;
       const byMouse = await this.opens(page, way, 60, async () => (took = await taken()));
       this.asked.set(kind, (this.asked.get(kind) ?? 0) + (took ? 1 : 3));
       if (!byMouse?.menu) continue;
@@ -429,7 +450,17 @@ export class Walk {
   private async menus(name: string): Promise<void> {
     const { win } = this;
     for (const { id, label } of await menuItems(this.app)) {
-      if (this.late || NEVER.test(label)) continue;
+      if (this.late() || NEVER.test(label)) continue;
+      if (MACS_OWN.has(label)) {
+        if (!(await macsOwnOpens(this.app, id)))
+          this.bad(`${name} > ${label}`, 'no window of the Mac’s own opened');
+        continue;
+      }
+      if (SAVES.has(label)) {
+        if (!(await this.savesOnDesktop(id)))
+          this.bad(`${name} > ${label}`, 'no file on the Desktop, or nobody is told of it');
+        continue;
+      }
       await win.getByRole('button', { name: /^Next/u }).first().focus();
       await kitIn(win);
       const had = await focusNow(win);
@@ -442,6 +473,22 @@ export class Walk {
       await this.go(place, (this.how.depth ?? 4) - 1, open);
       await this.leave(place, had, win, 'body');
     }
+  }
+
+  /** Whether this item of the menu saves one file on the Desktop, and says so with the file's name. */
+  private async savesOnDesktop(id: string): Promise<boolean> {
+    for (const old of readdirSync(this.desktop)) rmSync(join(this.desktop, old));
+    await chooseMenuItem(this.app, id);
+    const told = async () => {
+      const [file, ...more] = readdirSync(this.desktop);
+      const notice = this.win.getByRole('alert').filter({ hasText: `saved on the Desktop: ${file ?? ''}` });
+      return file !== undefined && more.length === 0 && (await notice.count()) > 0;
+    };
+    await expect
+      .poll(told, { timeout: 15_000 })
+      .toBe(true)
+      .catch(() => undefined);
+    return told();
   }
 
   /** Closed with Esc, as a person would; and the keyboard is back on what opened it. */
@@ -483,6 +530,36 @@ export class Walk {
     if (!now) this.bad(key, `closed, and the keyboard is nowhere (it came from ${called(opener)})`);
     else if ((await everyThing(from, base)).some((t) => t.id === opener.id))
       this.bad(key, `closed, and the keyboard is on ${called(now)}, not back on ${called(opener)}`);
+  }
+}
+
+/** Whether this item of the menu asks a question in a window of the Mac's own; answered Cancel. */
+async function macsOwnOpens(app: ElectronApplication, id: string): Promise<boolean> {
+  type Own = typeof globalThis & { a31Own?: { asked: number; back: () => void } };
+  await app.evaluate(({ dialog }) => {
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- put back as it was, never called apart from it
+    const { showMessageBox } = dialog;
+    const own = { asked: 0, back: () => void Object.assign(dialog, { showMessageBox }) };
+    (globalThis as Own).a31Own = own;
+    Object.assign(dialog, {
+      showMessageBox: (...args: { cancelId?: number }[]) => {
+        own.asked++;
+        return Promise.resolve({ response: args.at(-1)?.cancelId ?? 0, checkboxChecked: false });
+      },
+    });
+  });
+  const asked = () => app.evaluate(() => (globalThis as Own).a31Own?.asked ?? 0);
+  try {
+    await chooseMenuItem(app, id);
+    await expect
+      .poll(asked, { timeout: 5000 })
+      .toBeGreaterThan(0)
+      .catch(() => undefined);
+    return (await asked()) > 0;
+  } finally {
+    await app.evaluate(() => {
+      (globalThis as Own).a31Own?.back();
+    });
   }
 }
 

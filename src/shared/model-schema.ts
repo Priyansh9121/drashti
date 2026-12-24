@@ -19,6 +19,7 @@ import {
   MAX_LIST_LEVEL,
   MAX_AUTO_ADVANCE_MS,
   MAX_TRANSITION_MS,
+  TEXT_MOST,
   TIMER_AT_ZERO,
   TIMER_FORMATS,
   TRANSITION_KINDS,
@@ -136,6 +137,7 @@ const elementPlacement = {
   flipX: z.boolean().optional(),
   flipY: z.boolean().optional(),
   motion: elementMotionSchema.optional(),
+  ofPage: z.enum(['picture', 'patch', 'object']).optional(),
 };
 const gradientStops = z
   .array(z.object({ offset: num.min(0).max(1), color: hexColorSchema }))
@@ -155,8 +157,8 @@ const cropSchema = z
   .object({
     x: num.min(0).max(1),
     y: num.min(0).max(1),
-    width: num.min(0.01).max(1),
-    height: num.min(0.01).max(1),
+    width: num.min(0.0001).max(1),
+    height: num.min(0.0001).max(1),
   })
   .refine((r) => r.x + r.width <= 1.000001 && r.y + r.height <= 1.000001, 'crop is outside the picture');
 
@@ -209,13 +211,14 @@ export const textStyleSchema: z.ZodType<TextStyle> = z.object({
   spaceAtTextEdges: z.boolean().optional(),
   clipToBox: z.boolean().optional(),
   noWrap: z.boolean().optional(),
+  stretch: num.min(0.1).max(10).optional(),
   writingMode: z.enum(['vertical-rl', 'vertical-lr', 'sideways-lr']).optional(),
   textOrientation: z.literal('upright').optional(),
 });
 
 export const textRunSchema: z.ZodType<TextRun> = z.object({
   // As much as a text element's own words: one language or one look may go all through them.
-  text: z.string().max(20_000),
+  text: z.string().max(TEXT_MOST.letters),
   font: z.string().max(200).nullable().optional(),
   size: num.positive().max(2000).optional(),
   color: hexColorSchema.optional(),
@@ -288,10 +291,10 @@ export const slideElementSchema: z.ZodType<SlideElement> = z.discriminatedUnion(
     kind: z.literal('text'),
     frame: rectSchema,
     rotation: rotationSchema,
-    text: z.string().max(20_000),
+    text: z.string().max(TEXT_MOST.letters),
     lang: langSchema.nullable(),
     style: textStyleSchema,
-    runs: z.array(textRunSchema).max(2000).optional(),
+    runs: z.array(textRunSchema).max(TEXT_MOST.runs).optional(),
     opacity: num.min(0).max(1).optional(),
     everyScreen: z.boolean().optional(),
     translations: preparedTranslationsSchema.optional(),

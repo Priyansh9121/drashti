@@ -10,7 +10,7 @@ import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { Dialog } from '../ui/Dialog';
 import { KeepChangesDialog, linesChanged, SAVES_LIBRARY, savesLive } from '../ui/KeepChanges';
-import { Textarea, TextInput } from '../ui/Field';
+import { Field, Textarea, TextInput } from '../ui/Field';
 import { htmlLang } from '../render/lang';
 import { Notice } from '../ui/Notice';
 import { TabPanel, Tabs } from '../ui/Tabs';
@@ -21,8 +21,8 @@ import { MoreAbout } from '../ui/MoreAbout';
 
 /** How many groups and slides the words make, as the operator types. */
 function Count({ text }: { text: string }) {
-  const parsed = useMemo(() => parseLyrics(text), [text]);
-  const slides = parsed.groups.reduce((n, g) => n + g.slides.length, 0);
+  const parsed = useMemo(() => parseLyrics(text, undefined, true), [text]);
+  const slides = parsed.groups.reduce((n, g) => n + g.slides.length, parsed.droppedSlides);
   return (
     <span data-testid="words-count">
       {plural(parsed.groups.length, 'group')} · {plural(slides, 'slide')}
@@ -231,16 +231,17 @@ export function WordsEditor({ platform }: { platform: string }) {
       }
     >
       {open.mode === 'new' && (
-        <TextInput
-          aria-label="Name"
-          placeholder="Name, for example the kirtan’s first line"
-          value={name}
-          maxLength={200}
-          autoFocus
-          onChange={(e) => {
-            useWords.setState({ name: e.target.value });
-          }}
-        />
+        <Field label="Name">
+          <TextInput
+            placeholder="For example the kirtan’s first line"
+            value={name}
+            maxLength={200}
+            autoFocus
+            onChange={(e) => {
+              useWords.setState({ name: e.target.value });
+            }}
+          />
+        </Field>
       )}
       {tracks && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -293,7 +294,7 @@ export function WordsEditor({ platform }: { platform: string }) {
             </Notice>
           ) : (
             <div className="space-y-1">
-              <p className="text-sm text-muted">
+              <p className="text-sm text-pretty text-muted">
                 A blank line starts a new slide. A name in square brackets, such as [Verse 1], starts a group.
               </p>
               <MoreAbout label="More about groups and slides">
@@ -305,19 +306,20 @@ export function WordsEditor({ platform }: { platform: string }) {
               </MoreAbout>
             </div>
           )}
-          <Textarea
-            aria-label="Words"
-            data-testid="words-text"
-            value={loading ? 'Loading…' : text}
-            readOnly={readOnly || loading}
-            spellCheck={false}
-            autoFocus={open.mode === 'edit'}
-            onChange={(e) => {
-              useWords.setState({ text: e.target.value });
-            }}
-            onKeyDown={onKeyDown}
-            className="min-h-[45vh] flex-1 resize-none text-base leading-relaxed"
-          />
+          <Field label="Words" className="min-h-0 flex-1">
+            <Textarea
+              data-testid="words-text"
+              value={loading ? 'Loading…' : text}
+              readOnly={readOnly || loading}
+              spellCheck={false}
+              autoFocus={open.mode === 'edit'}
+              onChange={(e) => {
+                useWords.setState({ text: e.target.value });
+              }}
+              onKeyDown={onKeyDown}
+              className="min-h-[45vh] flex-1 resize-none text-base leading-relaxed"
+            />
+          </Field>
         </AllWordsPanel>
       )}
       {problem && <Notice tone="danger">{problem}</Notice>}

@@ -34,7 +34,10 @@ export function focusOrigin(later: (fn: () => void) => void): FocusOrigin {
   let pointing = false;
   return {
     keyDown(key) {
-      if (key !== 'Tab' || tabbing) return;
+      if (key !== 'Tab') return;
+      // A press before it is over, whether or not its timer has run: on a slow computer the next keys go before it.
+      pointing = false;
+      if (tabbing) return;
       tabbing = true;
       later(() => {
         tabbing = false;

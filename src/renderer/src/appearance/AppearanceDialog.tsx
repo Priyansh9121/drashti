@@ -2,7 +2,6 @@ import { LiquidHeart30 } from '../ui/LiquidHeart30';
 import { useId, useState } from 'react';
 import type { AppearanceView, InterfaceMotion, OwnAppearance } from '../../../shared/appearance/appearances';
 import {
-  APPEARANCE_FAMILIES,
   BLACK,
   familyOf,
   FOLLOW,
@@ -22,8 +21,7 @@ import { Notice } from '../ui/Notice';
 import { radioKeys, radioTabIndex } from '../ui/radio';
 import { Toggle } from '../ui/Toggle';
 import { TrashButton } from '../ui/TrashButton';
-import { AppearancePreview } from './AppearancePreview';
-import { DepthPreview } from './DepthPreview';
+import { CardPreview, DepthPreview } from './DepthPreview';
 import { ArrangementChoice } from './ArrangementChoice';
 import { MotionPreview } from './MotionPreview';
 import {
@@ -50,7 +48,7 @@ import { burst31 } from '../motion/burst31';
  * one's own deleted (asked first); a built-in one can't be.
  *
  * alpha.28 UI pass (P6, reports/ui29/audit/tools.md AP2–AP8): the short settings first (Interface motion and Moving,
- * which sat under all 84 cards), then the looks; the star beside the search; one choice card for every choice, whose
+ * which sat under all the cards), then the looks; the star beside the search; one choice card for every choice, whose
  * chosen mark has its own slot (choosing resizes nothing) and whose note always holds two lines; Follow the computer
  * over two columns, its two pictures full size; and the chosen look the keyboard's first stop as the sheet opens.
  */
@@ -79,9 +77,8 @@ interface Choice {
   family: string | null;
 }
 
-/** The families in the window's order (Session 60), favourites first and one's own last. */
+/** The starred ones' group, first (Session 60); the families follow in the list's order, one's own last. */
 const FAVOURITES = 'Favourites';
-const GROUP_ORDER: readonly string[] = [FAVOURITES, ...APPEARANCE_FAMILIES, OWN_FAMILY];
 
 /**
  * Moving: On / Off (Session 60, the owner's safety rule): whether a live appearance's touch moves at all, and what
@@ -259,11 +256,7 @@ export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
             choices: ordinary.filter((choice) => choice.family === OWN_FAMILY),
           },
         ]
-      : [
-          ...GROUP_ORDER.filter((name) => name !== OWN_FAMILY),
-          ...families.filter((name) => !GROUP_ORDER.includes(name)),
-          OWN_FAMILY,
-        ].map((name) => ({
+      : [FAVOURITES, ...families.filter((name) => name !== OWN_FAMILY), OWN_FAMILY].map((name) => ({
           key: name,
           name,
           choices:
@@ -304,11 +297,7 @@ export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
         }}
         {...choiceCard(checked, cx('flex flex-col gap-2 p-2', c.id === FOLLOW && 'col-span-2'))}
       >
-        {c.appearance ? (
-          <AppearancePreview appearance={c.appearance} depth />
-        ) : (
-          <FollowPreview defaults={view?.list} />
-        )}
+        {c.appearance ? <CardPreview appearance={c.appearance} /> : <FollowPreview defaults={view?.list} />}
         <span className="flex min-w-0 items-center gap-2">
           <span className="min-w-0 flex-1 truncate font-bold text-fg" title={c.name}>
             {c.name}
@@ -349,7 +338,7 @@ export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
           {pending && 'Applying colours…'}
         </p>
         <ArrangementChoice arrangement={arrangement} onChoose={chooseArrangement} />
-        {/* The short settings first (AP2): they sat under all 84 cards. */}
+        {/* The short settings first (AP2): they sat under all the cards. */}
         <MotionChoice motion={view?.motion ?? 'calm'} />
         <MovingChoice on={view?.moving ?? true} shown={shown} />
         <SectionTitle id="appearance-choose">Colours</SectionTitle>

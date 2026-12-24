@@ -2,11 +2,13 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { log } from '../log';
 import type { DetailsRow } from '../media/media-details';
 import type { CopyOptions, FitResult } from './convert-service';
 import type { MediaInfo } from './plan';
 import type { ProxyComputer } from './proxy-plan';
 import { ProxyService, type ProxyDeps } from './proxy-service';
+import { toldOf } from './video-copy-fixtures';
 
 /*
  * review3/video4k's N3 on N34 (alpha.27): the idle scan reads each video's header, and wrote the whole kept list twice
@@ -75,7 +77,7 @@ function library(computer: ProxyComputer, kept: unknown = null) {
       reads += 1;
       const done = (async (): Promise<FitResult> => {
         await Promise.resolve();
-        const verdict = copy.inspect?.(HD, { words: HD_WORDS, more: [] });
+        const verdict = copy.inspect?.(HD, toldOf(HD_WORDS));
         return verdict === false
           ? { ok: true, copy: null }
           : { ok: false, message: 'Placeholder: not expected.' };
@@ -113,7 +115,7 @@ function library(computer: ProxyComputer, kept: unknown = null) {
   const busy = (now: boolean) => {
     idle = !now;
   };
-  return { service, saves, reads: () => reads, asks: () => asks, add, busy, close };
+  return { service, conversions, saves, reads: () => reads, asks: () => asks, add, busy, close };
 }
 const lastSaved = (saves: unknown[]) =>
   (saves[saves.length - 1] ?? []) as { mediaId: string; readyId: string }[];
@@ -154,6 +156,29 @@ describe('the idle scan writes the kept list together, not once or twice per vid
     lib.service.close();
     expect(lib.saves).toHaveLength(written + 1);
   });
+});
+
+it('one whose copy cannot even be asked for fails in plain words and in the log, and the next is read (alpha.31)', async () => {
+  vi.useFakeTimers();
+  const lib = library(TWO_CORES);
+  const warn = vi.spyOn(log, 'warn').mockReturnValue(undefined);
+  cleanup.push(() => warn.mockRestore());
+  const broke = new Error('Placeholder: it broke');
+  vi.spyOn(lib.conversions, 'saveCopy').mockImplementationOnce(() => {
+    throw broke;
+  });
+  lib.service.resume();
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(lib.service.get('v0')).toMatchObject({
+    proxy: {
+      state: 'failed',
+      message: 'Drashti could not keep this lighter copy. Check its file and free space, then Retry.',
+    },
+  });
+  expect(warn).toHaveBeenCalledWith(
+    expect.stringMatching(/^A lighter copy could not be kept: Error: Placeholder: it broke \(Error at /u),
+  );
+  expect(lib.reads()).toBeGreaterThan(1);
 });
 
 describe('once every video is read, the idle scan rests (review3/video4k N3 on N34)', () => {

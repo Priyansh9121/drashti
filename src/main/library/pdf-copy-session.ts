@@ -4,7 +4,14 @@ import { readFile } from 'node:fs/promises';
 import { constants, setPriority } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import type { CapturedPicture, PdfCopyJob, PdfCopyPage, PdfPrintPage } from '../../shared/pdf-copy';
+import {
+  MAX_PDF_COPY_BYTES,
+  type CapturedPicture,
+  type PdfCopyJob,
+  type PdfCopyPage,
+  type PdfPrintPage,
+} from '../../shared/pdf-copy';
+import type { RenderSlide } from '../../shared/model';
 import { PICTURE_ASSET_NAME, type PictureAssetKind } from '../../shared/pictures';
 import type { Size } from '../../shared/scaling';
 
@@ -23,7 +30,7 @@ const finishedSchema = z.object({
   id: z.uuid(),
   data: z
     .instanceof(Uint8Array)
-    .refine((data) => data.length > 8 && data.length <= LIMIT)
+    .refine((data) => data.length > 8 && data.length <= MAX_PDF_COPY_BYTES)
     .optional(),
   pages: z
     .array(
@@ -112,7 +119,7 @@ export class PdfCopySession {
     signal: AbortSignal,
   ): Promise<Uint8Array | CapturedPicture | null> {
     if (!plan.pages.length || plan.pages.length > MAX_PAGES) return null;
-    if (plan.sources.reduce((total, source) => total + source.data.length, 0) > 256 * 1024 * 1024)
+    if (plan.sources.reduce((total, source) => total + source.data.length, 0) > MAX_PDF_COPY_BYTES)
       return null;
     const ids = new Set(plan.sources.map((source) => source.id));
     for (const page of plan.pages) {
@@ -121,13 +128,10 @@ export class PdfCopySession {
         (!ids.has(page.sourceId) || !Number.isInteger(page.page) || page.page < 0)
       )
         return null;
+      const sheet = sheetOf(page);
       if (
-        page.kind === 'native' &&
-        (page.slide.deck ||
-          page.slide.width < 16 ||
-          page.slide.height < 16 ||
-          page.slide.width > 14_400 ||
-          page.slide.height > 14_400)
+        sheet &&
+        (sheet.deck || sheet.width < 16 || sheet.height < 16 || sheet.width > 14_400 || sheet.height > 14_400)
       )
         return null;
     }
@@ -177,7 +181,7 @@ export class PdfCopySession {
         taken: false,
         captures: 0,
         captureBytes: 0,
-        next: nextNative(plan.pages, 0),
+        next: nextSheet(plan.pages, 0),
         printing: false,
         fresh: null,
       };
@@ -208,6 +212,11 @@ export class PdfCopySession {
     return active;
   }
 
+  /** Whether this is the hidden page now printing. */
+  prints(sender: WebContents): boolean {
+    return this.own(sender) !== null;
+  }
+
   job(sender: WebContents): PdfCopyJob | null {
     const active = this.own(sender);
     if (!active || active.taken) return null;
@@ -236,11 +245,11 @@ export class PdfCopySession {
       if (active.job.picture) active.finish(null);
       return null;
     };
-    const page = active.job.pages[index];
-    if (page?.kind !== 'native') return refuse();
+    const sheet = sheetOf(active.job.pages[index]);
+    if (!sheet) return refuse();
     const { width, height } = active.pictureViewport ?? {
-      width: Math.ceil(page.slide.width * (4 / 3)),
-      height: Math.ceil(page.slide.height * (4 / 3)),
+      width: Math.ceil(sheet.width * (4 / 3)),
+      height: Math.ceil(sheet.height * (4 / 3)),
     };
     // Bound viewport and screenshot memory as well as compressed output bytes.
     if (width * height > 4_000_000) return refuse();
@@ -300,8 +309,7 @@ export class PdfCopySession {
       active.fresh
     )
       return null;
-    const page = active.job.pages[index];
-    if (page?.kind !== 'native') return null;
+    if (!sheetOf(active.job.pages[index])) return null;
     active.printing = true;
     try {
       // The hidden page uses point-sized CSS paper and the common native slide renderer.
@@ -348,15 +356,15 @@ export class PdfCopySession {
       active.fresh?.index !== index
     )
       return null;
-    const page = active.job.pages[index];
-    if (page?.kind !== 'native') return null;
+    const sheet = sheetOf(active.job.pages[index]);
+    if (!sheet) return null;
     const fresh = active.fresh;
     active.fresh = null;
     active.printing = true;
     try {
-      const bytes = await this.deps.normalize(fresh.data, checked.data, page.slide, active.signal);
+      const bytes = await this.deps.normalize(fresh.data, checked.data, sheet, active.signal);
       if (this.own(sender) !== active || bytes.length > LIMIT) return null;
-      active.next = nextNative(active.job.pages, index + 1);
+      active.next = nextSheet(active.job.pages, index + 1);
       return bytes;
     } catch {
       active.finish(null);
@@ -429,7 +437,11 @@ export class PdfCopySession {
   }
 }
 
-function nextNative(pages: PdfCopyPage[], start: number): number {
-  for (let index = start; index < pages.length; index++) if (pages[index]?.kind === 'native') return index;
+/** What of a page is printed: all of it, or what was put on a page of the original. */
+const sheetOf = (page: PdfCopyPage | undefined): RenderSlide | undefined =>
+  page?.kind === 'native' ? page.slide : page?.over;
+
+function nextSheet(pages: PdfCopyPage[], start: number): number {
+  for (let index = start; index < pages.length; index++) if (sheetOf(pages[index])) return index;
   return pages.length;
 }

@@ -3,7 +3,8 @@ import type { Movement } from '../../../shared/looks';
 import type { TimerElement, TimerFormat } from '../../../shared/model';
 import { stageTimerText } from '../../../shared/stage-timer';
 import { changedAt, inLastMinute, type TimerState } from '../../../shared/timers';
-import { EASE, lerp, seg } from './easing';
+import { EASE, seg } from './easing';
+import { lerp } from '../../../shared/lerp';
 
 /*
  * A Timer on a slide as the screens draw it (Session 50), as pure functions of the timer and the engine's

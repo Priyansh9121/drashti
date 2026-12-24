@@ -12,6 +12,7 @@ import { codecGateOn, codecWants, slowComputer, type ProxyComputer } from './pro
 import type * as ProxyServiceModule from './proxy-service';
 import type { ProxyDeps } from './proxy-service';
 import { copiesTestComputer, registerVideoCopies, type VideoCopyIpcDeps } from './video-copies-ipc';
+import { toldOf } from './video-copy-fixtures';
 
 /*
  * N34 S2 (alpha.27): DRASHTI_TEST_DECODE_HARDWARE=none, the tests-only switch tests/e2e/video-copies.spec.ts starts
@@ -166,7 +167,7 @@ async function copyService(computer: ProxyComputer) {
     saveCopy(_source: string, _dest: string, _info: MediaInfo, copy: CopyOptions) {
       const done = (async (): Promise<FitResult> => {
         await Promise.resolve();
-        const verdict = copy.inspect?.(SPEC_FILE, { words: SPEC_WORDS, more: [] });
+        const verdict = copy.inspect?.(SPEC_FILE, toldOf(SPEC_WORDS));
         if (verdict === false) return { ok: true, copy: null };
         if (typeof verdict === 'string') return { ok: false, message: verdict };
         started += 1;

@@ -5,9 +5,10 @@ import { expect } from '@playwright/test';
  * Dragging with the mouse in a test (Session 26a): pressed on the source, moved
  * a few pixels in small steps (Chromium starts an HTML5 drag only once the
  * pointer has moved), then to the target and released, as the operator's hand
- * does. Playwright's Electron drag is Chromium's own drag, replayed through
- * the DevTools protocol, not a native macOS or Windows drag session: what it
- * proves is that the page starts the drag, keeps it and takes the drop.
+ * does. The control window carries its rows itself (alpha.31,
+ * playlists/carry31.ts), so this is what the hand does there; in the slide
+ * editor it is Chromium's own drag, replayed through the DevTools protocol,
+ * not a native macOS or Windows drag session.
  *
  * When Chromium cancels a drag (the row it started from changed under the
  * pointer as it started), Playwright's next move waits for ever: this fails

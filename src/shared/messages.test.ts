@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { parseEngineCommand } from './engine/commands';
 import type { MessageTemplate } from './messages';
-import { fillMessage, messageTemplateSchema, templateFields } from './messages';
+import { fillMessage, templateFields } from './messages';
+import { messageTemplateSchema } from './message-checks';
 
 const car: MessageTemplate = { id: 'car', name: 'Car', template: 'Car {plate} please move', fields: {} };
 

@@ -7,7 +7,8 @@ import { familyKey } from '../../../shared/font-families';
  * while a slide changes, as the page's words are laid out again.
  */
 
-const AGAIN_MS = [2000, 10_000, 30_000] as const;
+/** How long after each failure it is asked for again; a later piece of a page's code too (later-piece.ts). */
+export const AGAIN_MS = [2000, 10_000, 30_000] as const;
 const THEN_EVERY_MS = 60_000;
 /** While a slide changes, looked at again this soon. */
 const CHANGING_MS = 500;

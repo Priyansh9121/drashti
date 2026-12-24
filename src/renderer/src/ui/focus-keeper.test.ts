@@ -284,20 +284,66 @@ describe('the operator focus keeper', () => {
     expect(region.hasAttribute('data-focus-kept')).toBe(true);
   });
 
-  it('recovers a removed item action in its region while its list and other items remain', () => {
-    const region = page.node('section', { 'aria-label': 'Playlist: Placeholder' });
+  it('goes to the row that came in the place of the one deleted, never to one of its keys', () => {
+    const region = page.node('section', { 'aria-label': 'Lower thirds' });
     const list = page.node('ul', { tabindex: '-1' }, region);
-    const row = page.node('li', {}, list);
-    const remove = page.node('button', {}, row);
-    const other = page.node('button', {}, page.node('li', {}, list));
+    const rows = ['one', 'two', 'three'].map((name) => {
+      const row = page.node('li', { 'data-select-id': name }, list);
+      return { row, trash: page.node('button', { 'data-testid': 'placeholder-delete' }, row) };
+    });
+    // Under the rows, no row: “Add a video…”.
+    page.node('button', {}, page.node('li', {}, list));
+    const [one, two, three] = rows;
+    if (!one || !two || !three) throw new Error('no rows');
     keeper.installFocusKeeper();
-    remove.focus();
-    row.remove();
+    // The next one, the one before when the last went, and with one of two left still not its Delete.
+    two.trash.focus();
+    two.row.remove();
     page.settle();
-    expect(list.isConnected).toBe(true);
-    expect(other.isConnected).toBe(true);
+    expect(page.activeElement).toBe(three.row);
+    expect(three.row.hasAttribute('data-focus-kept')).toBe(true);
+    three.trash.focus();
+    expect(three.row.hasAttribute('tabindex')).toBe(false);
+    three.row.remove();
+    page.settle();
+    expect(page.activeElement).toBe(one.row);
+    // A list whose chosen row alone has a Delete: the next one is chosen as this one goes.
+    one.trash.focus();
+    const chosenNext = page.node('li', { 'data-select-id': 'next' }, list);
+    one.row.remove();
+    page
+      .node('button', { 'data-testid': 'placeholder-delete' }, chosenNext)
+      .setAttribute('aria-label', 'next');
+    page.settle();
+    expect(page.activeElement).toBe(chosenNext);
+    // The last of all: its part of the window.
+    chosenNext.remove();
+    page.settle();
     expect(page.activeElement).toBe(region);
-    expect(list.hasAttribute('data-focus-kept')).toBe(false);
+  });
+
+  it('goes to the row in the place of a whole deck deleted from one of its slides', () => {
+    const list = page.node('ul', {}, page.node('section', { 'aria-label': 'Playlist: Placeholder' }));
+    const deck = page.node('li', {}, list);
+    const slide = page.node('button', {}, page.node('li', {}, page.node('ul', {}, deck)));
+    const next = page.node('li', {}, list);
+    keeper.installFocusKeeper();
+    slide.focus();
+    deck.remove();
+    page.settle();
+    expect(page.activeElement).toBe(next);
+  });
+
+  it('never takes the same key of something else for the one that went, in no list too', () => {
+    const main = page.node('main');
+    const gone = page.node('button', { 'data-testid': 'placeholder-delete' }, main);
+    const other = page.node('button', { 'data-testid': 'placeholder-delete' }, main);
+    keeper.installFocusKeeper();
+    gone.focus();
+    gone.remove();
+    page.settle();
+    expect(other.isConnected).toBe(true);
+    expect(page.activeElement).toBe(main);
   });
 
   it('leaves a moved item the usable focus its list restores during the grace period', () => {

@@ -1,21 +1,7 @@
-import type { SlideElement } from '../../../shared/model';
 import type { EditDoc } from '../../../shared/slide-edit';
-import { slidesOf } from '../../../shared/slide-edit';
 import { editingCanvas } from '../../../shared/document-page';
-import { findSlide, mapSlide, removeSlide } from './ops';
-
-/** Turn a native element around the page, keeping its own local content intact. */
-function turnedElement(element: SlideElement, pageHeight: number): SlideElement {
-  const { frame, rotation: originalRotation, ...content } = element;
-  const cx = frame.x + frame.width / 2;
-  const cy = frame.y + frame.height / 2;
-  const rotation = ((((originalRotation ?? 0) + 90) % 360) + 360) % 360;
-  return {
-    ...content,
-    frame: { ...frame, x: pageHeight - cy - frame.width / 2, y: cx - frame.height / 2 },
-    ...(rotation ? { rotation } : {}),
-  };
-}
+import { turnedElement } from '../../../shared/page-turn';
+import { findSlide, mapSlide } from './ops';
 
 /** One real content edit; conversion/history is applied by the caller's commit. */
 export function turnPdfPageRight(doc: EditDoc, slideId: string): EditDoc {
@@ -45,6 +31,7 @@ export function turnPdfPageRight(doc: EditDoc, slideId: string): EditDoc {
         : {}),
     },
     elements: page.elements.map((element) => turnedElement(element, size.height)),
+    ...(page.ground ? { ground: page.ground.map((element) => turnedElement(element, size.height)) } : {}),
     ...(page.guides
       ? {
           guides: {
@@ -54,14 +41,4 @@ export function turnPdfPageRight(doc: EditDoc, slideId: string): EditDoc {
         }
       : {}),
   }));
-}
-
-/** Structural page removal preserves source occurrence identity on all survivors. */
-export function deletePdfPage(doc: EditDoc, slideId: string): { doc: EditDoc; show: string } | null {
-  if (doc.master?.id === slideId || findSlide(doc, slideId)?.documentPage?.ext !== 'pdf') return null;
-  const pages = slidesOf(doc);
-  const at = pages.findIndex((page) => page.id === slideId);
-  const next = pages[at + 1] ?? pages[at - 1];
-  if (!next) return null;
-  return { doc: removeSlide(doc, slideId), show: next.id };
 }

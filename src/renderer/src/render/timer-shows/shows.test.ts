@@ -2,8 +2,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type AudienceTimerLook, DEFAULT_TIMER_LOOK, TIMER_SHOWS } from '../../../../shared/timer-look';
 import type { TimerState } from '../../../../shared/timers';
 import { type DrawShow, END_MS, type ShowFrame } from './frame';
+import type * as Kit from './kit';
 import { showMoment, standing } from './moment';
 import type * as Shows from './shows';
+
+/** The places of characters a show asked for in its last drawing, while they are noted. */
+const placed = vi.hoisted(() => ({ on: false, all: [] as Kit.Cell[][] }));
+vi.mock('./kit', async (own) => {
+  const kit = await own<typeof Kit>();
+  const cells: typeof Kit.cells = (...of) => {
+    const made = kit.cells(...of);
+    if (placed.on) placed.all.push(made);
+    return made;
+  };
+  return { ...kit, cells };
+});
 
 /*
  * The animated timers, each held to what every one must be (alpha.31): the same picture for the same moment on
@@ -30,6 +43,8 @@ interface FakeCanvas extends Noted {
   wrong: Set<string>;
   /** How often a filter or a shadow was set on it, or its pixels read or written: too dear for each frame. */
   dear: number;
+  /** How often it was drawn on in all, whatever was cleared away since. */
+  calls: number;
   /** Every character on it, written or laid there as a picture. */
   says: Set<string>;
   context: CanvasRenderingContext2D;
@@ -170,7 +185,15 @@ function fakeCanvas(width = 300, height = 150): FakeCanvas {
   };
   const set: Record<string, unknown> = { globalAlpha: 1, globalCompositeOperation: 'source-over', font: '' };
   const size = { width, height };
-  const canvas = { names: [], marks: [], whole: 0, wrong, dear: 0, says: new Set() } as unknown as FakeCanvas;
+  const canvas = {
+    names: [],
+    marks: [],
+    whole: 0,
+    wrong,
+    dear: 0,
+    calls: 0,
+    says: new Set(),
+  } as unknown as FakeCanvas;
   const emptied = () => {
     canvas.says = new Set();
     canvas.names = [];
@@ -212,7 +235,9 @@ function fakeCanvas(width = 300, height = 150): FakeCanvas {
     if (name.endsWith('ImageData'))
       return (...args: unknown[]) => {
         canvas.dear++;
-        write(canvas, name, name === 'putImageData' ? args.slice(1) : args, tell);
+        // Room for pixels is no drawing: a picture made in parts has it from the canvas it was begun on.
+        const on = name === 'createImageData' ? { names: [], marks: [], whole: 0 } : canvas;
+        write(on, name, name === 'putImageData' ? args.slice(1) : args, tell);
         const [w = 1, h = 1] = args.slice(-2).map(Number);
         return name === 'putImageData'
           ? undefined
@@ -220,6 +245,7 @@ function fakeCanvas(width = 300, height = 150): FakeCanvas {
       };
     if (name.startsWith('create')) return (...args: unknown[]) => noted(name, args, tell);
     return (...args: unknown[]) => {
+      canvas.calls++;
       // Cleared whole, it is a new picture: one a show draws into again each frame.
       if (name === 'clearRect' && args[0] === 0 && args[1] === 0)
         if (Number(args[2]) >= size.width && Number(args[3]) >= size.height) emptied();
@@ -492,6 +518,59 @@ describe.each(TIMER_SHOWS)('%s', { timeout: 90_000 }, (name) => {
   });
 
   // As the number of each of the last ten seconds comes, all look: what is made anew in each frame of that is a jerk.
+  // Given another colour while it is up, it is drawn in the old one until all is made in the new one: both by turns.
+  it('keeps nothing for one colour alone: drawn in two by turns, neither has to be made again', async () => {
+    const show = (await justOpened())[name];
+    const [old, next] = [{}, { color: '#ff5a4f' }].map((look) =>
+      frameOf({ name: '', left: 242_400, look }, 1920, 1080),
+    );
+    const work = (...frames: (ShowFrame | undefined)[]): number => {
+      const all = () => page.made.reduce((sum, c) => sum + c.calls, 0);
+      const before = all();
+      for (const frame of frames) if (frame) draw(show, frame);
+      return all() - before;
+    };
+    work(old, next);
+    const alone = [work(old, old), work(next, next)];
+    work(old);
+    expect(work(next, old, next, old)).toBe((alone[0] ?? 0) + (alone[1] ?? 0));
+  });
+
+  it('has its time where the time alone stands while its pictures are made', async () => {
+    const show = (await justOpened())[name];
+    const { TIMES } = await import('./shows');
+    const { cells } = await import('./kit');
+    const row = (all: readonly Kit.Cell[], high = true) =>
+      all.map(({ ch, x, y, w, h }) =>
+        [ch, ...[x, w, h, high ? y : 0].map((v) => Math.round(v * 100))].join(' '),
+      );
+    for (const [w, h, look, durationMs] of [
+      [1920, 1080, {}, 300_000],
+      [1920, 1080, { label: 'Placeholder ends in' }, 300_000],
+      [1920, 1080, { size: 3 }, 300_000],
+      [1920, 1080, {}, 3_900_000],
+      [1440, 1080, {}, 300_000],
+      [1080, 1920, {}, 300_000],
+      [499, 281, {}, 300_000],
+    ] as const) {
+      const frame = frameOf({ name: '', at: 1700, look, timer: { durationMs } }, w, h);
+      placed.all = [];
+      placed.on = true;
+      const { context } = draw(show, frame);
+      placed.on = false;
+      const alone = TIMES[name]?.(frame, context) ?? cells(frame);
+      expect(alone.map(({ ch }) => ch).join('')).toBe(frame.text);
+      for (const { x, y, w: wide, h: tall } of alone) {
+        expect(Math.min(x, y, frame.w - x - wide, frame.h - y - tall * 0.9)).toBeGreaterThan(-0.05 * h);
+        expect(tall).toBeGreaterThan(0.15 * Math.min(w, h));
+      }
+      // These two have a row of their own (rowOf), which the time alone is given; two lay theirs on what is under it.
+      if (name === 'cubes' || name === 'drums') continue;
+      const high = name !== 'lion' && name !== 'race';
+      expect(placed.all.map((all) => row(all, high))).toContainEqual(row(alone, high));
+    }
+  });
+
   it('makes its pictures once for each of its last ten seconds, not in every frame as the number comes', async () => {
     const show = (await justOpened())[name];
     const at = (left: number) => draw(show, frameOf({ name: '', left }, 1920, 1080));
@@ -560,6 +639,7 @@ describe.each(TIMER_SHOWS)('%s', { timeout: 90_000 }, (name) => {
         decode = () => Promise.resolve();
       },
     );
+    vi.stubGlobal('fetch', () => Promise.resolve({ blob: () => Promise.resolve({}) }));
     vi.stubGlobal('createImageBitmap', () =>
       Promise.resolve({ width: 512, height: 512, getContext: () => null, close: () => undefined }),
     );
@@ -577,6 +657,44 @@ describe.each(TIMER_SHOWS)('%s', { timeout: 90_000 }, (name) => {
     expect(own).toHaveBeenCalledTimes(2 * MOMENTS.length);
     said.mockRestore();
     vi.useRealTimers();
+  });
+
+  it('made ahead a little at a time, is the same as drawn at once, and stops after each picture or part', async () => {
+    const frame = frameOf({ name: '', left: 45_000 }, 1280, 720);
+    const at = async (ms: number) => {
+      const show = (await justOpened())[name];
+      const { drawnWithin, isLater } = await import('./store');
+      // A clock that only goes by what is made: a millisecond each time it is asked.
+      let clock = 0;
+      const now = vi.spyOn(performance, 'now').mockImplementation(() => clock++);
+      const longest = { turns: 0, asked: 0 };
+      let whole = false;
+      try {
+        while (!whole && longest.turns < 3000) {
+          const from = clock;
+          whole = drawnWithin(ms, () => {
+            try {
+              show(fakeCanvas(frame.w, frame.h).context, frame);
+              return true;
+            } catch (error) {
+              if (!isLater(error)) throw error;
+              return false;
+            }
+          });
+          longest.turns++;
+          longest.asked = Math.max(longest.asked, clock - from);
+        }
+      } finally {
+        now.mockRestore();
+      }
+      expect(whole).toBe(true);
+      return { ...longest, canvas: draw(show, frame) };
+    };
+    const once = await at(Infinity);
+    const slowly = await at(200);
+    expect(differ(once.canvas, slowly.canvas)).toBeNull();
+    expect(once.turns).toBe(1);
+    expect(slowly.asked).toBeLessThanOrEqual(202);
   });
 
   it('never shows a part of the time before as one digit goes: the noughts of 10:00 not without its 1', async () => {
@@ -889,7 +1007,7 @@ it(
   async () => {
     const { cubes } = await justOpened();
     const cut: string[] = [];
-    const make = document.createElement.bind(document) as unknown as () => FakeCanvas;
+    const make = (Reflect.get(document, 'createElement') as unknown as () => FakeCanvas).bind(document);
     vi.spyOn(document, 'createElement').mockImplementation((() => {
       const canvas = make();
       const own = canvas.context;
@@ -905,7 +1023,7 @@ it(
             const [high, low] = [(line - tall) / canvas.height, line / canvas.height];
             // The line let in is 0.052 of the glass from its edges.
             if (key === 'fillText' && /\d/u.test(args[0]) && !(high > 0.055 && low < 0.945))
-              cut.push(`${String(digitsTall)}, ${args[0]}: ${high.toFixed(3)} to ${low.toFixed(3)}`);
+              cut.push(`${String(digitsTall)}, ${String(args[0])}: ${high.toFixed(3)} to ${low.toFixed(3)}`);
             (way as (...given: unknown[]) => void)(...args);
           };
         },

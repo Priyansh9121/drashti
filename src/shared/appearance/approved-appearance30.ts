@@ -70,8 +70,8 @@ export function approvedAppearance30(entry: ApprovedColour30): Appearance {
     ...(t.p4 !== 'transparent'
       ? {
           moving: {
-            words:
-              'five lights drift behind the panels, their colours always changing, and one runs along the metal under the top bar',
+            // No longer than the others' words: the Appearance window has two lines' room for them.
+            words: 'lights drift behind the panels and along the top bar',
             kinds: ['light', 'blaze', 'sweep'],
           },
         }
@@ -96,7 +96,6 @@ export function approvedAppearance30(entry: ApprovedColour30): Appearance {
       'strip-2': t.s1,
       layer: t.s2,
       'layer-edge': t.fr,
-      band: [],
     },
   };
 }

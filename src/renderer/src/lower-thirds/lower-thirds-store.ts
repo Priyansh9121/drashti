@@ -1,6 +1,10 @@
 import { create } from 'zustand';
 import type { LowerThird, StudioOpen } from '../../../shared/lower-thirds';
-import { lowerThirdName, STUDIO_CLOSED_PRACTICE, STUDIO_KEPT_PRACTICE } from '../../../shared/lower-thirds';
+import {
+  lowerThirdName,
+  STUDIO_CLOSED_PRACTICE,
+  STUDIO_KEPT_PRACTICE,
+} from '../../../shared/lower-third-words';
 import { describeSome, pushRemoval } from '../library/undo';
 import { dispatch, useNotice } from '../operator/actions';
 import { stopPractice, usePractice } from '../practice/practice-store';

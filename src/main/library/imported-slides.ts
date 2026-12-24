@@ -4,7 +4,7 @@ import { sourceTimingPages, withSourceTiming, withSourceVideoShapes } from '../.
 import { freshGroups } from '../../shared/element-groups';
 import { masterContribution, renderEditedSlide } from '../../shared/slide-design';
 import { fitElements } from '../../shared/slide-size';
-import type { InsertPdfPagesResult, LinkPdfPageResult } from '../../shared/slide-edit';
+import type { InsertPdfPagesResult, LinkPdfPageResult, SlidesNow } from '../../shared/slide-edit';
 import { mkdir, mkdtemp, rm, stat } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
@@ -18,6 +18,9 @@ import {
   type PreparedSourcePage,
 } from '../../shared/editable-source';
 import { fitPage } from '../../shared/pictures';
+import { ofGround } from '../../shared/page-ground';
+import { changedBefore, turnsOfPage } from '../../shared/page-picture';
+import { turnedPage } from '../../shared/page-turn';
 import { editDocSchema, type EditDoc, type EditSlide } from '../../shared/slide-edit';
 import type { ContentRows } from '../db/content';
 import type { Db } from '../db/database';
@@ -25,7 +28,8 @@ import { unavailableSourceReader, type SourceReader } from '../documents/source-
 import { unavailableSourceWrite, type SourceCommitGuard, type SourceWrite } from '../documents/source-write';
 import { MediaStore, type MediaStoreOptions } from '../import/media-store';
 import { OriginalsStore, type OriginalDescriptor } from '../import/originals-store';
-import { editDocOf, sameData } from './slides';
+import { editDocOf, rowsOf, sameData } from './slides';
+import { asSaved } from '../../shared/as-saved';
 
 const allSlides = (doc: EditDoc) => doc.groups.flatMap((group) => group.slides);
 const contentOf = (slide: EditSlide, copied = false) => {
@@ -37,6 +41,7 @@ const contentOf = (slide: EditSlide, copied = false) => {
           return { ...element, ...(groupId ? { groupId: groups.get(groupId) } : {}) };
         })
       : slide.elements,
+    ground: copied ? slide.ground?.map(({ id: _id, ...element }) => element) : slide.ground,
     background: slide.background,
     darken: slide.darken,
     design: slide.design,
@@ -50,15 +55,11 @@ const contentOf = (slide: EditSlide, copied = false) => {
 const sameSource = (a: DocumentPageRef | undefined, b: DocumentPageRef | undefined) =>
   !!a && !!b && a.sha256 === b.sha256 && a.ext === b.ext && a.page === b.page;
 
-function bakedObject(
-  element: MediaElement,
-  source: PreparedSourcePage,
-  slide: EditSlide,
-  doc: EditDoc,
-): MediaElement | null {
+/** The picture an import kept of a whole page: it fills the slide. */
+function savedPagePicture(slide: EditSlide, doc: EditDoc): MediaElement | undefined {
   const canvas = documentCanvas(slide.documentPage, doc);
-  const picture = slide.elements.find(
-    (item) =>
+  return slide.elements.find(
+    (item): item is MediaElement =>
       item.kind === 'image' &&
       !item.hidden &&
       !item.crop &&
@@ -67,7 +68,16 @@ function bakedObject(
       Math.abs(item.frame.width - canvas.width) <= 1 &&
       Math.abs(item.frame.height - canvas.height) <= 1,
   );
-  if (picture?.kind !== 'image') return null;
+}
+
+function bakedObject(
+  element: MediaElement,
+  source: PreparedSourcePage,
+  slide: EditSlide,
+  doc: EditDoc,
+): MediaElement | null {
+  const picture = savedPagePicture(slide, doc);
+  if (!picture) return null;
   // Existing page pictures include the letterbox. Map the source rectangle through the same fit.
   const { frame } = element;
   const rad = ((element.rotation ?? 0) * Math.PI) / 180;
@@ -136,6 +146,8 @@ interface PreparedEditor {
   doc: EditDoc;
   inserted: Set<string>;
   linked: Map<string, { page: EditSlide; nativeIds: Set<string> }>;
+  /** Pages deleted by a save while the editor is open, as they were stored: Undo there brings them back. */
+  gone: Map<string, EditSlide>;
 }
 
 export interface PdfEditorProgress {
@@ -151,6 +163,77 @@ export interface PdfEditorProgress {
 const sourceIndices = (slides: EditSlide[]) => [
   ...new Set(slides.flatMap((slide) => (slide.documentPage ? [slide.documentPage.page] : []))),
 ];
+
+/**
+ * A PDF's page with its picture as the PDF prints it, its own objects beside it: as first imported, or with what was put
+ * on it before. Null for a page with no such picture.
+ */
+function withPagePicture(
+  slide: EditSlide,
+  objects: SlideElement[],
+  native: PreparedSourcePage,
+  doc: EditDoc,
+): EditSlide | null {
+  const ref = slide.documentPage;
+  const own = objects.map((element): SlideElement => ({ ...element, ofPage: 'object' }));
+  const size = { width: native.width, height: native.height };
+  if (slide.ground) {
+    const { ground } = slide;
+    // Turned, or of another size, since: its objects go where its picture went.
+    const paper = slideCanvas(slide, doc);
+    const turns = Math.round((ground[0]?.rotation ?? 0) / 90) % 4;
+    const turned = turnedPage({ ...size, elements: own }, turns);
+    let placed = fitElements(turned.elements, turned, paper);
+    const frame = ground[0]?.frame;
+    if (frame && turnsOfPage(slide, paper) === null) {
+      // On paper made larger or smaller round it.
+      const [width, height] = turns % 2 ? [frame.height, frame.width] : [frame.width, frame.height];
+      const [x, y] = [frame.x + (frame.width - width) / 2, frame.y + (frame.height - height) / 2];
+      placed = fitElements(turned.elements, turned, { width, height }).map((element) => ({
+        ...element,
+        frame: { ...element.frame, x: element.frame.x + x, y: element.frame.y + y },
+      }));
+    }
+    // One that was changed before is what was put in its place: its patch lies there.
+    const changed = changedBefore(placed, ground);
+    return {
+      ...slide,
+      elements: [...placed.filter((each) => !changed.has(each)), ...slide.elements],
+    };
+  }
+  const picture = savedPagePicture(slide, doc);
+  const fit = picture && fitPage(native.width, native.height, picture.frame.width, picture.frame.height);
+  if (!ref || !fit) return null;
+  return {
+    ...slide,
+    ground: [
+      {
+        id: picture.id,
+        kind: 'image',
+        // The picture is of a whole screen, the page in its middle, on whole pixels: its place is theirs exactly.
+        frame: {
+          x: (fit.x - (picture.frame.width - native.width * fit.scale) / 2) / fit.scale,
+          y: (fit.y - (picture.frame.height - native.height * fit.scale) / 2) / fit.scale,
+          width: fit.w / fit.scale,
+          height: fit.h / fit.scale,
+        },
+        mediaId: picture.mediaId,
+        crop: {
+          x: fit.x / picture.frame.width,
+          y: fit.y / picture.frame.height,
+          width: fit.w / picture.frame.width,
+          height: fit.h / picture.frame.height,
+        },
+        fit: 'stretch',
+        ofPage: 'picture',
+      },
+    ],
+    elements: own,
+    background: native.background,
+    documentPage: { ...ref, ...size },
+    pageSize: size,
+  };
+}
 
 /** Native working copies belong to an editor stamp; they never replace stored playback merely on open. */
 export class ImportedSlides {
@@ -249,7 +332,7 @@ export class ImportedSlides {
       for (const slide of slides)
         if (
           slide.documentPage &&
-          !slide.documentPage.edited &&
+          (!slide.documentPage.edited || slide.ground) &&
           !(slide.deck?.motion && slide.deck.steps.length === 0)
         ) {
           const ref = slide.documentPage;
@@ -371,12 +454,17 @@ export class ImportedSlides {
                   );
                   return [];
                 });
+                const objects = nativePageElements(slide, elements, doc, native).map((element) => ({
+                  ...element,
+                  id: `${slide.id}-${element.id}`,
+                }));
+                if (ref.ext === 'pdf') {
+                  const page = withPagePicture(slide, objects, native, doc);
+                  if (page) return page;
+                }
                 return {
                   ...slide,
-                  elements: nativePageElements(slide, elements, doc, native).map((element) => ({
-                    ...element,
-                    id: `${slide.id}-${element.id}`,
-                  })),
+                  elements: objects,
                   background: native.background,
                   documentPage: { ...slide.documentPage, width: native.width, height: native.height },
                   ...(ref.ext === 'pdf' ? { pageSize: { width: native.width, height: native.height } } : {}),
@@ -480,7 +568,9 @@ export class ImportedSlides {
               throw new Error('Source preparation cancelled.');
           }
           if (failed)
-            issues.push('Some source pages could not be prepared and stay as their saved pictures.');
+            issues.push(
+              'Some pages could not be opened for editing. They stay pictures, and show as before.',
+            );
         } catch {
           if (!allowed()) throw new Error('Source preparation cancelled.');
           issues.push(
@@ -506,6 +596,7 @@ export class ImportedSlides {
       doc,
       inserted: new Set(),
       linked: new Map(),
+      gone: new Map(),
     });
     while (this.prepared.size > 8) {
       const oldest = this.prepared.keys().next().value;
@@ -530,8 +621,7 @@ export class ImportedSlides {
     if (source.unreadable)
       return {
         ok: false,
-        message:
-          'Some objects in that PDF cannot be copied. Open it in Edit slides and review its limits first.',
+        message: 'Some things on that PDF’s pages cannot be copied. Open it in Edit slides to see which.',
       };
     const prepared = await this.prepare(sourceRows, source.doc, sourceStamp, guard);
     return this.adoptInsertion(baseline, prepared, guard);
@@ -546,12 +636,14 @@ export class ImportedSlides {
             doc: structuredClone(cached.doc),
             inserted: new Set(cached.inserted),
             linked: new Map(cached.linked),
+            gone: new Map(cached.gone),
           }
         : {
             stamp,
             doc: editDocOf(targetRows, targetName).doc,
             inserted: new Set<string>(),
             linked: new Map(),
+            gone: new Map<string, EditSlide>(),
           };
     return baseline;
   }
@@ -565,7 +657,7 @@ export class ImportedSlides {
     if (!original.length || original.length > 400 || baseline.inserted.size + original.length > 400)
       return {
         ok: false,
-        message: 'Insert at most 400 PDF pages at a time. Save and reopen the editor before adding more.',
+        message: 'At most 400 pages can be added at a time. Save, open Edit slides again, then add more.',
       };
     if (
       original.some(
@@ -577,18 +669,21 @@ export class ImportedSlides {
     )
       return {
         ok: false,
-        message:
-          'The PDF source pages are not ready to copy. Restore its original and reopen it in Edit slides first.',
+        message: 'That PDF’s pages cannot be copied: its file is missing. Bring it back from a backup first.',
       };
     const pages = original.map((page): EditSlide => {
       const rendered = renderEditedSlide(prepared.doc, page);
+      // Its picture stays its own, and its objects stay beside it.
+      const drawn = rendered.elements.filter((element) => !ofGround(element));
+      const objects = page.ground ? page.elements.filter((element) => element.ofPage === 'object') : [];
       const masterUsed = !!prepared.doc.master && !page.design?.skipMaster;
       const id = randomUUID();
       const { deck: _deck, sourceOccurrenceId: _occurrence, ...content } = page;
       return {
         ...content,
         id,
-        elements: freshGroups(rendered.elements.map((element) => ({ ...element, id: randomUUID() }))),
+        elements: freshGroups([...objects, ...drawn].map((element) => ({ ...element, id: randomUUID() }))),
+        ...(page.ground ? { ground: page.ground.map((each) => ({ ...each, id: randomUUID() })) } : {}),
         cues: page.cues.map((cue) => ({ ...cue, id: randomUUID() })),
         background: rendered.background,
         darken: rendered.darken ?? null,
@@ -613,7 +708,7 @@ export class ImportedSlides {
     }
     first.slides.push(...pages);
     if (!editDocSchema.safeParse(baseline.doc).success)
-      return { ok: false, message: 'These pages exceed the editor limits. Insert a smaller PDF instead.' };
+      return { ok: false, message: 'There is too much on those pages. Choose a PDF with fewer pages.' };
     if (guard.signal.aborted || !guard.allowed()) throw new Error('Source preparation cancelled.');
     for (const page of pages) baseline.inserted.add(page.id);
     this.prepared.delete(baseline.doc.presentationId);
@@ -665,7 +760,8 @@ export class ImportedSlides {
         retainOutput ||= count.retainOutput === true;
         return {
           ok: false,
-          message: 'That PDF could not be prepared. Save an unprotected PDF copy and choose it again.',
+          message:
+            'That PDF could not be read. If it asks for a password, save it without one and choose it again.',
         };
       }
       if (!allowed()) throw new Error('Source preparation cancelled.');
@@ -679,7 +775,7 @@ export class ImportedSlides {
         return {
           ok: false,
           message:
-            'Insert at most 400 PDF pages at a time. Save the PDF in smaller parts, or save and reopen the editor before adding more.',
+            'At most 400 pages can be added at a time. Choose a PDF with fewer pages, or save, open Edit slides again and add more.',
         };
       const doc: EditDoc = {
         presentationId: sourceId,
@@ -832,6 +928,36 @@ export class ImportedSlides {
     };
   }
 
+  /**
+   * Slides sent whole are stored now, under a new stamp: what was prepared for the editor goes on with it, so nothing is
+   * read again. A page that is Drashti's own from now on, or new, is what was sent, under the library's ids. What is
+   * not in it any more is kept as it was stored in `before`, for Undo.
+   */
+  saved(sent: EditDoc, before: ContentRows, left: ReadonlySet<string>, from: string, now: SlidesNow): void {
+    const cached = this.prepared.get(sent.presentationId);
+    if (cached?.stamp !== from) return;
+    cached.stamp = now.stamp;
+    for (const page of allSlides(editDocOf(rowsOf(before, left), '').doc)) cached.gone.set(page.id, page);
+    for (const { id, documentPage } of allSlides(sent)) {
+      cached.inserted.delete(id);
+      if (documentPage) cached.linked.delete(id);
+    }
+    const pages = new Map(allSlides(cached.doc).map((page) => [page.id, page]));
+    const own = new Set(now.own.map((page) => page.id));
+    const settled = allSlides(asSaved(now)(sent));
+    allSlides(sent).forEach(({ id }, at) => {
+      const slide = settled[at];
+      const page = pages.get(id);
+      if (!slide || (page && slide.id === id && !own.has(id))) return;
+      if (!page) cached.doc.groups[0]?.slides.push(structuredClone(slide));
+      else {
+        // The very same object: a page still being read behind takes its own words in under what was put on it.
+        for (const key of Object.keys(page)) Reflect.deleteProperty(page, key);
+        Object.assign(page, structuredClone(slide));
+      }
+    });
+  }
+
   /** Restore untouched original rows; only actual object edits save the prepared native page. */
   forSave(
     before: ContentRows,
@@ -842,7 +968,10 @@ export class ImportedSlides {
     const doc = structuredClone(edited);
     const prepared = cached?.stamp === stamp ? allSlides(cached.doc) : [];
     const native = new Map(prepared.map((slide) => [slide.id, slide]));
-    const storedDoc = editDocOf(before, edited.name).doc;
+    const asked = new Set(
+      allSlides(doc).flatMap((slide) => [slide.id, slide.sourceOccurrenceId ?? slide.id]),
+    );
+    const storedDoc = editDocOf(rowsOf(before, asked), edited.name).doc;
     const stored = new Map(allSlides(storedDoc).map((slide) => [slide.id, slide]));
     for (const slide of allSlides(doc)) {
       const old = before.slides.find((row) => row.id === slide.id);
@@ -905,7 +1034,10 @@ export class ImportedSlides {
       )
         return { ok: false, message: 'Reopen the editor before saving these imported pages.' };
       const copied = !old;
-      const saved = stored.get(original.id) ?? (cached?.inserted.has(original.id) ? original : undefined);
+      const saved =
+        stored.get(original.id) ??
+        cached?.gone.get(original.id) ??
+        (cached?.inserted.has(original.id) ? original : undefined);
       const matches = (basis: EditSlide, basisDoc: EditDoc) =>
         sameData(slideCanvas(basis, basisDoc), slideCanvas(slide, doc)) &&
         sameData(masterContribution(basisDoc, basis), masterContribution(doc, slide)) &&
@@ -915,13 +1047,20 @@ export class ImportedSlides {
         if (!saved)
           return { ok: false, message: 'The original page is no longer available. Reopen the editor.' };
         // Only the prepared objects are restored; notes, position, hide, guides and transitions still save.
+        const { ground } = slide;
+        delete slide.ground;
         if (copied) {
           const groups = new Map<string, string>();
           slide.elements = saved.elements.map((element) => {
             if (element.groupId && !groups.has(element.groupId)) groups.set(element.groupId, randomUUID());
             const groupId = element.groupId ? groups.get(element.groupId) : undefined;
-            return { ...element, id: randomUUID(), ...(groupId ? { groupId } : {}) };
+            // The page's own picture is the one the editor has: marked later, it is still that one in the hall.
+            const i = original.ground?.findIndex((each) => each.id === element.id) ?? -1;
+            const id = ground?.[i]?.id ?? randomUUID();
+            return { ...element, id, ...(groupId ? { groupId } : {}) };
           });
+          if (saved.ground)
+            slide.ground = saved.ground.map((each, i) => ({ ...each, id: ground?.[i]?.id ?? randomUUID() }));
           slide.cues = saved.cues.map((cue) => ({ ...cue, id: randomUUID() }));
           if (saved.deck) {
             const drashti = slide.deck?.drashti;
@@ -933,7 +1072,10 @@ export class ImportedSlides {
               ...(stepTransitions ? { stepTransitions: structuredClone(stepTransitions) } : {}),
             };
           } else delete slide.deck;
-        } else slide.elements = saved.elements;
+        } else {
+          slide.elements = saved.elements;
+          if (saved.ground) slide.ground = saved.ground;
+        }
         slide.background = saved.background;
         slide.darken = saved.darken;
         slide.design = saved.design;

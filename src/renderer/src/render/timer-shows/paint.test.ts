@@ -6,6 +6,7 @@ import { reportRenderError } from '../../ui/render-errors';
 import type { ShowFrame } from './frame';
 import { canvasSize, drawShow } from './paint';
 import { SHOWS } from './shows';
+import { drawnBy, drawnWithin, inParts, mayStop } from './store';
 
 const both = (seen: number, width: number, height: number) =>
   [false, true].map((small) => {
@@ -116,6 +117,26 @@ describe('an animated timer whose drawing fails', () => {
     ]);
   });
 
+  it('that only stops, its time being over, has not failed: nothing is said, and it goes on when it is drawn again', () => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    let made = 0;
+    vi.spyOn(SHOWS, 'fuse').mockImplementation(() => {
+      while (made < 3) {
+        made++;
+        mayStop();
+      }
+    });
+    const { ctx, wrote } = paper();
+    const turns = [1, 2, 3, 4].map(() => drawnWithin(0, () => drawShow(ctx, 'fuse', FRAME)));
+    expect(turns).toEqual([false, false, false, true]);
+    expect(wrote).toEqual([]);
+    // As a screen draws it, it never stops.
+    made = 0;
+    expect(drawShow(ctx, 'fuse', FRAME)).toBe(true);
+    expect(made).toBe(3);
+    expect(said).not.toHaveBeenCalled();
+  });
+
   it('leaves nothing of it over the time, in a browser that cannot reset a canvas (Safari before 17)', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     /** A canvas with a browser's own stack: a clip, where it was moved to and its alpha are saved with the rest. */
@@ -186,5 +207,42 @@ describe('an animated timer whose drawing fails', () => {
       expect(drawn, `${String(w)} x ${String(h)}`).toHaveBeenCalledTimes(times);
       expect(wrote.join('')).toBe(times === 0 ? '0:45' : '');
     }
+  });
+});
+
+describe('a long picture made in parts for a moment that is still to come', () => {
+  it('goes on where it stopped, whatever this and other timers draw in between', () => {
+    let parts = 0;
+    let begun = 0;
+    // Each turn is over after one part.
+    const turn = () => {
+      try {
+        return drawnWithin(-1, () => {
+          drawnBy('lotus', () => {
+            inParts(
+              'petals',
+              () => begun++,
+              5,
+              () => {
+                parts++;
+              },
+            );
+          });
+          return true;
+        });
+      } catch {
+        return false;
+      }
+    };
+    for (let i = 0; i < 6; i++) {
+      turn();
+      // A frame of the lotus that is up, and a turn of another timer whose pictures are all here.
+      drawnBy('lotus', () => undefined);
+      drawnWithin(1000, () => {
+        drawnBy('volcano', () => undefined);
+        return true;
+      });
+    }
+    expect({ begun, parts }).toEqual({ begun: 1, parts: 5 });
   });
 });

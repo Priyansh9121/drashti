@@ -1,27 +1,35 @@
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { Rect, ShapeElement, SlideElement, TextElement, TextRun } from '../../../shared/model';
 import { groupedSelection } from '../../../shared/element-groups';
 import type { EditDoc, EditSlide } from '../../../shared/slide-edit';
 import { legacyFontOf } from '../../../shared/slide-edit';
-import { editingCanvas } from '../../../shared/document-page';
+import { editingCanvas, sourcePaperForCrop } from '../../../shared/document-page';
+import { cropRenderedPage } from '../../../shared/pdf-page-crop';
+import { WORDS_AS_PRINTED } from '../../../shared/pdf-word-font';
 import { useMedia } from '../library/library-store';
 import { shortcutKey } from '../operator/useKeymap';
 import { MediaStill } from '../render/MediaStill';
 import { darkensBehind, ElementView, SlideBackdropView } from '../render/SlideView';
+import { openedForTyping } from '../../../shared/page-picture';
 import { renderEditedSlide } from '../../../shared/slide-design';
+import { widthOfWords } from '../render/words-width';
 import { TranslitSourceContext } from '../render/lang';
 import { translitSource } from '../../../shared/tracks';
 import { MeasureContext, type MeasureReport } from '../render/measure';
 import { useElementSize } from '../render/useElementSize';
+import { guideLine } from '../boxes/guide-line';
 import { foldNow, slidePad, useEditorFold } from './editor-fold';
 import {
   allowSourceContent,
   beginGesture,
   commit,
+  currentLook,
   endGesture,
+  noteMade,
   revokeSourceContent,
+  sayDone,
   select,
   startEditing,
   tell,
@@ -61,6 +69,7 @@ import { finishTextEditing, TextBoxEditor } from './TextBoxEditor';
 import { writes } from './typed-key';
 import { SafeAreas } from './SafeAreas';
 import { connectSafeAreas } from './safe-areas-store';
+import { slideWord } from './slide-actions';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { dragsOver } from '../ui/drags-over';
@@ -69,8 +78,9 @@ import { isMenuKey, menuBelow, menuPlace, type MenuPlace } from '../ui/Menu';
 import { addTextBox } from './AddTools';
 import { EditorLine } from './EditorLine';
 import { scaleFor, zoomBy, zoomScroll } from './zoom';
-import { pdfMark } from './pdf-marks';
-import type { PdfCanvasTool } from './pdf-marks';
+import { pdfMark, pdfWords } from './pdf-marks';
+import { markMade } from './PdfTools';
+import type { PdfMarkTool } from './pdf-marks';
 import { elementDescription } from './objects';
 import { ObjectMenu } from './ObjectMenu';
 import {
@@ -98,8 +108,12 @@ const SNAP_PX = 8;
 /** Moves under this (screen pixels) are a click, not a drag. */
 const DRAG_PX = 3;
 const CLICK_DISTANCE_PX = 6;
+/** A second press this soon after the first makes a double-click of them. */
+const DOUBLE_CLICK_MS = 500;
 /** Handles, screen pixels. */
 const HANDLE_PX = 14;
+/** As much of one as lies on the box: more hid the first line of a small one, and took the double-click on it. */
+const HANDLE_IN_PX = 5;
 /** Handles in the middle of a side only where the side is this long on the screen, or they hide what they are round. */
 const SIDE_HANDLE_PX = 44;
 
@@ -108,13 +122,13 @@ interface PdfPointerGesture {
   pointerId: number;
   slideId: string;
   before: EditDoc;
-  tool: PdfCanvasTool;
+  tool: PdfMarkTool;
   points: Point[];
 }
 interface PdfPointerPreview {
   slideId: string;
   before: EditDoc;
-  tool: PdfCanvasTool;
+  tool: PdfMarkTool;
   element: ShapeElement;
 }
 
@@ -124,8 +138,9 @@ interface ObjectClick {
   picked: string;
   pressed: string;
   individual: boolean;
-  /** It was already the one thing chosen. */
+  /** It was already the one thing chosen; `fast`: by the first press of a double-click. */
   again: boolean;
+  fast: boolean;
 }
 
 type Drag =
@@ -182,9 +197,12 @@ const keepMeasure: MeasureReport = (id, measured) => {
 
 export function Canvas({
   platform,
+  doing,
   onPictureDrop,
 }: {
   platform: string;
+  /** What the editor is busy with, said in the line under the slide. */
+  doing: string | null;
   onPictureDrop: (file: File, at: Point) => void;
 }) {
   // View › Show Safe Areas: its switch, from the main process.
@@ -265,7 +283,9 @@ export function Canvas({
     slideId: string;
     target: string | null;
   } | null>(null);
-  const lastClick = useRef<(ObjectClick & { slide: EditSlide; selection: readonly string[] }) | null>(null);
+  const lastClick = useRef<
+    (ObjectClick & { slide: EditSlide; selection: readonly string[]; time: number }) | null
+  >(null);
   const firstClick = useRef<{ slide: EditSlide; pressed: string | null } | null>(null);
   /** Where words were clicked: the first letter typed goes in there. */
   const typeAt = useRef<{ id: string; at: Point } | null>(null);
@@ -285,7 +305,13 @@ export function Canvas({
   /** When Paste in place's keys went down: the paste event that same press can also make is not a second paste. */
   const pastedInPlaceAt = useRef<number | null>(null);
   const slide = doc ? findSlide(doc, slideId) : undefined;
-  if (!doc || !slide) return <div ref={area} className="min-w-0 flex-1 bg-ink" />;
+  // A PDF's page lies on its own picture. Its words are there to be chosen and read out; the one typed in is seen, over
+  // a patch.
+  const opened = useMemo(
+    () => (slide && editing ? openedForTyping(slide, editing, widthOfWords) : slide),
+    [slide, editing],
+  );
+  if (!doc || !slide || !opened) return <div ref={area} className="min-w-0 flex-1 bg-ink" />;
   const pageSize = slide.pageSize ?? editingCanvas(slide.documentPage, doc);
 
   // Fitted to the area, as the editor always opened; zoomed, a size of its own (Session 55, Part 17a). The room round
@@ -302,8 +328,15 @@ export function Canvas({
   const left = Math.max(pad, (size.width - width) / 2);
   const top = Math.max(pad, (size.height - height) / 2);
   const elements = slide.elements;
-  const visible = elements.filter((el) => !el.hidden);
+  const { ground, elements: over } = opened;
+  const visible = over.filter((el) => !el.hidden);
+  const drawn = ground ? visible.filter((el) => !el.ofPage) : visible;
   const rendered = renderEditedSlide(doc, slide, true);
+  const kept = cropRenderedPage(
+    rendered,
+    slide.documentPage?.crop,
+    sourcePaperForCrop(slide.documentPage, slide.pageSize),
+  );
   const fixedIds = new Set(rendered.masterElementIds);
   const fixed = rendered.elements.filter((el) => fixedIds.has(el.id) && !el.hidden);
   // The words the whole-picture darkening goes under: the first box with any, or a Timer (Session 50).
@@ -378,6 +411,16 @@ export function Canvas({
       const now = useEditor.getState();
       if (!now.doc || now.slideId !== slide.id || !now.pdfTool) return;
       stage.current?.focus();
+      if (now.pdfTool === 'write') {
+        const look = currentLook();
+        if (!look) return;
+        const box = pdfWords(slide, pageSize, pagePoint(e), look);
+        useEditor.setState({ pdfTool: null });
+        noteMade(box.id);
+        commit(addElement(now.doc, slide.id, box), { select: [box.id] });
+        startEditing(box.id);
+        return;
+      }
       pdfPointer.current = {
         id: newId(),
         pointerId: e.pointerId,
@@ -506,6 +549,7 @@ export function Canvas({
               pressed,
               individual: insideSelectedGroup || picked !== pressed,
               again: now.selection.length === 1 && now.selection[0] === pressed,
+              fast: repeat && e.timeStamp - previous.time < DOUBLE_CLICK_MS,
             },
       };
       return;
@@ -672,10 +716,10 @@ export function Canvas({
       }
       const made = pdfMark(mark.tool, mark.points, mark.id);
       const extent = made ? Math.max(made.frame.width, made.frame.height) * scale : 0;
-      if (made && extent >= DRAG_PX)
+      if (made && extent >= DRAG_PX) {
         commit(addElement(mark.before, mark.slideId, made), { select: [made.id] });
-      else revokeSourceContent(mark.slideId);
-      useEditor.setState({ pdfTool: null });
+        sayDone(markMade(mark.tool));
+      } else revokeSourceContent(mark.slideId);
       return;
     }
     const d = drag.current;
@@ -702,14 +746,19 @@ export function Canvas({
         // Words clicked once more are typed in there, slowly or fast (other words under them: those are chosen, as
         // before); an empty box at once, as it says.
         if (d.click.again || (words.text.trim() === '' && !legacyFontOf(words))) {
-          startEditing(pressed, at);
+          startEditing(pressed, d.click.fast ? { ...at, word: true } : at);
           return;
         }
         typeAt.current = { id: pressed, at };
       }
       if (individual) select([picked], { expandGroups: false });
       else if (d.ids.length > 1) select([picked]);
-      lastClick.current = { ...d.click, slide, selection: useEditor.getState().selection };
+      lastClick.current = {
+        ...d.click,
+        slide,
+        selection: useEditor.getState().selection,
+        time: e.timeStamp,
+      };
       return;
     }
     endGesture();
@@ -742,7 +791,8 @@ export function Canvas({
     const target = textBoxes.some((box) => box.id === pressed)
       ? pressed
       : hitTest(textBoxes, pointOf(e), CLICK_DISTANCE_PX / scale);
-    if (target) startEditing(target, { x: e.clientX, y: e.clientY });
+    // Words that are only a picture say why nothing is typed.
+    startEditing(target ?? pressed ?? '', { x: e.clientX, y: e.clientY, word: true });
   };
 
   const openObjectMenu = (at: MenuPlace, point?: Point) => {
@@ -778,6 +828,18 @@ export function Canvas({
       openObjectMenu(menuBelow(e.currentTarget));
       return;
     }
+    // To the tools of what is chosen: Tab and Shift+Tab choose the slide's next thing or the one before on their way out.
+    if (e.key === 'F10' && e.altKey) {
+      e.preventDefault();
+      [
+        ...document.querySelectorAll<HTMLElement>(
+          '[data-testid="quick-tools"] button:enabled, [data-testid="inspector"] :is(button, input, select):enabled',
+        ),
+      ]
+        .find((tool) => tool.checkVisibility())
+        ?.focus();
+      return;
+    }
     const mod = platform === 'darwin' ? e.metaKey : e.ctrlKey;
     // The letter of a Cmd (Ctrl) key: with a Gujarati or Hindi layout, the Latin one in its place (hunt S3-3).
     const letter = shortcutKey(e).toLowerCase();
@@ -806,18 +868,19 @@ export function Canvas({
       }
       return;
     }
-    if (e.key === 'Enter' && single?.kind === 'text') {
+    const words = single?.kind === 'text' || single?.name === WORDS_AS_PRINTED ? single : undefined;
+    if (e.key === 'Enter' && words) {
       e.preventDefault();
-      startEditing(single.id);
+      startEditing(words.id);
       return;
     }
     // Typing with words chosen changes them, where they were clicked (at their end when chosen another way): the key
     // itself goes to the box, which has the keyboard by then. Backspace after a click takes out a letter, never the box.
     const clicked = typeAt.current?.id === single?.id ? typeAt.current : null;
-    if (single?.kind === 'text' && (writes(e, platform === 'darwin') || (e.key === 'Backspace' && clicked))) {
+    if (words && (writes(e, platform === 'darwin') || (e.key === 'Backspace' && clicked))) {
       typeAt.current = null;
       flushSync(() => {
-        startEditing(single.id, clicked?.at ?? null);
+        startEditing(words.id, clicked?.at ?? null);
       });
       return;
     }
@@ -921,8 +984,8 @@ export function Canvas({
         <div
           ref={stage}
           role="application"
-          aria-roledescription="slide"
-          aria-label="The slide. Tab chooses the next element, the arrow keys move it (Shift for ten pixels), Enter types in a text box, Delete removes. Shift plus F10 opens the object menu. Copy, Cut and Paste work on elements; Shift with Paste puts them exactly where they were."
+          aria-roledescription={slideWord(doc)}
+          aria-label={`The ${slideWord(doc)}. Tab chooses the next element, the arrow keys move it (Shift for ten pixels), Enter types in a text box, Delete removes. Shift plus F10 opens the object menu, Alt plus F10 goes to its tools. Copy, Cut and Paste work on elements; Shift with Paste puts them exactly where they were.`}
           aria-describedby="editor-canvas-status"
           tabIndex={0}
           data-testid="editor-canvas"
@@ -992,6 +1055,9 @@ export function Canvas({
             >
               {background?.mediaId && <CueStill mediaId={background.mediaId} props={background.props} />}
               <SlideBackdropView slide={rendered} />
+              {ground?.map((el) => (
+                <ElementView key={el.id} el={el} media="still" />
+              ))}
               {fixed.length > 0 && (
                 <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} data-master-content="">
                   {fixed.map((el) => [
@@ -1012,7 +1078,16 @@ export function Canvas({
                 slide's transliteration is of, for its words' lang (Sessions 31–36, I18N-4). */}
               <TranslitSourceContext.Provider value={translitSource(visible)}>
                 <MeasureContext.Provider value={keepMeasure}>
-                  {visible.map((el) => [
+                  {ground && (
+                    <div data-page-words="" style={{ opacity: 0 }}>
+                      {visible.map(
+                        (el) =>
+                          el.ofPage &&
+                          el.kind === 'text' && <ElementView key={el.id} el={el} media="still" />,
+                      )}
+                    </div>
+                  )}
+                  {drawn.map((el) => [
                     // Darkening behind the words (Sessions 31–36, SLD-3), as the screens draw it.
                     el.id === wholeUnder ? wholeDarkening : null,
                     el.id === editing && el.kind === 'text' ? (
@@ -1033,6 +1108,22 @@ export function Canvas({
                   ])}
                 </MeasureContext.Provider>
               </TranslitSourceContext.Provider>
+              {/* Over what is cut off this page: the screens and a saved PDF leave it out. */}
+              {kept.pageCrop && (
+                <div
+                  data-testid="page-cut"
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    left: kept.pageCrop.x,
+                    top: kept.pageCrop.y,
+                    width: kept.width,
+                    height: kept.height,
+                    boxShadow: `0 0 0 ${String(pageSize.width + pageSize.height)}px rgb(0 0 0 / 60%)`,
+                    pointerEvents: 'none',
+                  }}
+                />
+              )}
             </div>
             {visiblePdfDraft && (
               <div
@@ -1043,7 +1134,10 @@ export function Canvas({
                 <ElementView el={visiblePdfDraft} media="still" />
               </div>
             )}
-            <Selection elements={selected} scale={scale} handles={!editing && single !== undefined} />
+            {/* While a mark's tool is on a drag draws; the last mark's handles come as the tool goes. */}
+            {!pdfTool && (
+              <Selection elements={selected} scale={scale} handles={!editing && single !== undefined} />
+            )}
             {aids.grid && (
               <svg
                 data-testid="editor-grid"
@@ -1156,7 +1250,7 @@ export function Canvas({
           {status}
         </p>
       </div>
-      <EditorLine chosen={selected} empty={empty} fit={fit} />
+      <EditorLine doing={doing} chosen={selected} empty={empty} cut={kept.pageCrop !== undefined} fit={fit} />
       {objectMenu?.slideId === slide.id && (
         <ObjectMenu
           at={objectMenu.at}
@@ -1214,6 +1308,85 @@ function useMediaKind(mediaId: string): 'image' | 'video' | null {
   return kind === 'image' || kind === 'video' ? kind : null;
 }
 
+/** The handles of a box on the slide, the same size on the screen at every zoom (`px`: a screen pixel, on the slide). */
+function Handles({
+  name = 'handle',
+  shown,
+  turns,
+  width,
+  height,
+  px,
+}: {
+  name?: string;
+  shown: readonly Handle[];
+  /** Whether it can be turned: the round one above it. */
+  turns: boolean;
+  width: number;
+  height: number;
+  px: number;
+}) {
+  const size = HANDLE_PX * px;
+  const round = size * 1.3;
+  const look = {
+    position: 'absolute',
+    ['--handle-px' as string]: `${String(px)}px`,
+    border: `${px}px solid var(--color-selection)`,
+    pointerEvents: 'auto',
+  } as const;
+  /** Along a side: what is left of it lies outside the box, and only HANDLE_IN_PX on the words at its edge. */
+  const along = (at: number, length: number) =>
+    at * length - size / 2 + (2 * at - 1) * (size / 2 - HANDLE_IN_PX * px);
+  return (
+    <>
+      {shown.map((h) => (
+        <span
+          key={h}
+          data-handle={h}
+          data-editor-handle={h}
+          data-testid={`${name}-${h}`}
+          style={{
+            ...look,
+            left: along(HANDLE_AT[h].x, width),
+            top: along(HANDLE_AT[h].y, height),
+            width: size,
+            height: size,
+            borderRadius: 2 * px,
+            cursor: CURSOR[h],
+          }}
+        />
+      ))}
+      {turns && (
+        <>
+          <span
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: width / 2 - px / 2,
+              top: -28 * px,
+              width: px,
+              height: 28 * px,
+              background: 'var(--color-selection)',
+            }}
+          />
+          <span
+            data-handle="rotate"
+            data-editor-handle="rotate"
+            data-testid={`${name}-rotate`}
+            style={{
+              ...look,
+              left: width / 2 - round / 2,
+              top: -28 * px - round / 2,
+              width: round,
+              height: round,
+              borderRadius: '50%',
+            }}
+          />
+        </>
+      )}
+    </>
+  );
+}
+
 /** Outlines round the selected elements, and handles to resize and turn one. */
 function Selection({
   elements,
@@ -1238,7 +1411,6 @@ function Selection({
                 (h) =>
                   h.length === 2 || (h === 'n' || h === 's' ? f.width : f.height) * scale >= SIDE_HANDLE_PX,
               );
-        const size = HANDLE_PX * px;
         return (
           <div
             key={el.id}
@@ -1255,57 +1427,7 @@ function Selection({
               pointerEvents: 'none',
             }}
           >
-            {shown.map((h) => (
-              <span
-                key={h}
-                data-handle={h}
-                data-editor-handle={h}
-                data-testid={`handle-${h}`}
-                style={{
-                  position: 'absolute',
-                  left: HANDLE_AT[h].x * f.width - size / 2,
-                  top: HANDLE_AT[h].y * f.height - size / 2,
-                  width: size,
-                  height: size,
-                  ['--handle-px' as string]: `${String(px)}px`,
-                  border: `${px}px solid var(--color-selection)`,
-                  borderRadius: 2 * px,
-                  cursor: CURSOR[h],
-                  pointerEvents: 'auto',
-                }}
-              />
-            ))}
-            {handles && (
-              <>
-                <span
-                  aria-hidden="true"
-                  style={{
-                    position: 'absolute',
-                    left: f.width / 2 - px / 2,
-                    top: -28 * px,
-                    width: px,
-                    height: 28 * px,
-                    background: 'var(--color-selection)',
-                  }}
-                />
-                <span
-                  data-handle="rotate"
-                  data-editor-handle="rotate"
-                  data-testid="handle-rotate"
-                  style={{
-                    position: 'absolute',
-                    left: f.width / 2 - (size * 1.3) / 2,
-                    top: -28 * px - (size * 1.3) / 2,
-                    width: size * 1.3,
-                    height: size * 1.3,
-                    borderRadius: '50%',
-                    ['--handle-px' as string]: `${String(px)}px`,
-                    border: `${px}px solid var(--color-selection)`,
-                    pointerEvents: 'auto',
-                  }}
-                />
-              </>
-            )}
+            <Handles shown={shown} turns={handles} width={f.width} height={f.height} px={px} />
           </div>
         );
       })}
@@ -1318,7 +1440,6 @@ function GroupBox({ elements, scale }: { elements: SlideElement[]; scale: number
   const box = unionOf(elements.map((el) => boundsOf(el)));
   if (!box) return null;
   const px = 1 / scale;
-  const size = HANDLE_PX * px;
   return (
     <div
       data-testid="group-box"
@@ -1332,53 +1453,7 @@ function GroupBox({ elements, scale }: { elements: SlideElement[]; scale: number
         pointerEvents: 'none',
       }}
     >
-      {HANDLES.map((h) => (
-        <span
-          key={h}
-          data-handle={h}
-          data-editor-handle={h}
-          data-testid={`group-handle-${h}`}
-          style={{
-            position: 'absolute',
-            left: HANDLE_AT[h].x * box.width - size / 2,
-            top: HANDLE_AT[h].y * box.height - size / 2,
-            width: size,
-            height: size,
-            ['--handle-px' as string]: `${String(px)}px`,
-            border: `${px}px solid var(--color-selection)`,
-            borderRadius: 2 * px,
-            cursor: CURSOR[h],
-            pointerEvents: 'auto',
-          }}
-        />
-      ))}
-      <span
-        aria-hidden="true"
-        style={{
-          position: 'absolute',
-          left: box.width / 2 - px / 2,
-          top: -28 * px,
-          width: px,
-          height: 28 * px,
-          background: 'var(--color-selection)',
-        }}
-      />
-      <span
-        data-handle="rotate"
-        data-editor-handle="rotate"
-        data-testid="group-handle-rotate"
-        style={{
-          position: 'absolute',
-          left: box.width / 2 - (size * 1.3) / 2,
-          top: -28 * px - (size * 1.3) / 2,
-          width: size * 1.3,
-          height: size * 1.3,
-          borderRadius: '50%',
-          ['--handle-px' as string]: `${String(px)}px`,
-          border: `${px}px solid var(--color-selection)`,
-          pointerEvents: 'auto',
-        }}
-      />
+      <Handles name="group-handle" shown={HANDLES} turns width={box.width} height={box.height} px={px} />
     </div>
   );
 }
@@ -1399,7 +1474,7 @@ function GuideLines({
   const grab = editable ? 8 * px : px;
   const line = {
     position: 'absolute',
-    background: editable ? 'transparent' : 'var(--color-guide)',
+    ...(editable ? {} : guideLine(px)),
     pointerEvents: editable ? 'auto' : 'none',
   } as const;
   return (
@@ -1428,7 +1503,7 @@ function GuideLines({
                 top: 0,
                 width: px,
                 height: '100%',
-                background: 'var(--color-guide)',
+                ...guideLine(px),
               }}
             />
           )}
@@ -1458,7 +1533,7 @@ function GuideLines({
                 left: 0,
                 height: px,
                 width: '100%',
-                background: 'var(--color-guide)',
+                ...guideLine(px),
               }}
             />
           )}

@@ -25,8 +25,6 @@ import { undoRemoval } from '../library/undo';
 import { ArrangementWallpapers } from '../wallpapers/ArrangementWallpapers';
 import { dropFolders, loadTree, openImportDestination, watchPlaylists } from '../playlists/playlist-store';
 import { Flying31 } from '../playlists/Flying31';
-import { ScreensPanel } from '../screens/ScreensPanel';
-import { ScreensDashboard } from '../nodes/ScreensDashboard';
 import { closeDashboard, useNodes } from '../nodes/nodes-store';
 import { connectScreens, useScreens } from '../screens/screens-store';
 import { cancelAsk, connectScreenSwitches } from './screen-switches-store';
@@ -47,6 +45,7 @@ import { ArrangementLiveTools } from './ArrangementLiveTools';
 import { useArrangementColumnState } from './arrangement-column-state';
 import { JumpBox } from './JumpBox';
 import { FileMenu } from '../files/FileMenu';
+import { answerUndo } from '../ui/edit-undo';
 import { holdOpening } from '../ui/motion';
 import { StoppedScreens } from '../screens/StoppedScreens';
 import { EngineUnread } from './EngineUnread';
@@ -73,6 +72,10 @@ import {
   EditVideoDialog,
   EventsOutDialog,
   OpeningDialog,
+  PipLayoutEditor,
+  ScreensDashboard,
+  ScreensPanel,
+  SetupWizard,
   SoundPictureDialog,
   StreamPanel,
   StreamSettings,
@@ -92,8 +95,6 @@ import { ScreenSwitchAsk } from './ScreenSwitches';
 import { TimersPanel } from './TimersPanel';
 import { MessagesPanel } from './MessagesSection';
 import { StageLayoutEditor } from '../stage/LazyStageLayoutEditor';
-import { PipLayoutEditor } from '../pip-layouts/PipLayoutEditor';
-import { undoStage, useStageLayouts } from '../stage/stage-layouts-store';
 import { connectSound } from '../sound/sound-store';
 import { setMidiHandler, startMidi } from '../midi/midi-store';
 import { MidiDialogHost } from '../midi/MidiTool';
@@ -123,7 +124,6 @@ import { SimpleApp } from '../simple/SimpleApp';
 import { SimpleFeaturesDialog } from '../simple/SimpleFeaturesDialog';
 import { connectSimpleFeatures } from '../simple/simple-features-store';
 import { connectStageColours } from './stage-colours';
-import { SetupWizard } from '../setup/SetupWizard';
 import { openSetup } from '../setup/setup-store';
 import { connectNetwork, useNetwork } from '../network/network-store';
 import { ChatSection } from '../chat/ChatSection';
@@ -167,16 +167,15 @@ function useConnections(setInfo: (info: AppInfo) => void): void {
     void startMidi();
     // The window opens settled with what its first data shows (ui/motion.ts).
     void Promise.allSettled([loadLibrary(), loadTree()]).then(firstData);
-    // Edit > Undo: in a text field the window undoes the typing itself; elsewhere it brings back
+    // Edit > Undo: in a field with something typed, the typing (ui/edit-undo.ts); elsewhere it brings back
     // the last removal, or in Simple Mode puts back what Clear all took down while Put it back is offered, else (Session
     // 55, Part 18: Simple Mode deletes, renames and drags its playlist's rows too) brings back the last of those.
-    const offUndo = window.drashti.app.onUndo(() => {
-      if (isTyping(document.activeElement)) return;
-      // The stage layout editor's own steps (Session 55). (The slide editor has a window of its own since Session 55,
-      // Part 17a, its Undo its own.)
-      if (useStageLayouts.getState().open) void undoStage();
-      else if (useMode.getState().mode === 'simple') void undoSimple();
-      else void undoRemoval();
+    const offUndo = answerUndo({
+      undo: () => {
+        // From a field never the hall: what Clear all took down comes back by its own button there.
+        if (useMode.getState().mode === 'simple' && !isTyping(document.activeElement)) void undoSimple();
+        else void undoRemoval();
+      },
     });
     // Slides saved in the slide editor's window (Session 55, Part 17a): one change for Undo here.
     const offEditorSaves = connectSlideEditorSaves();

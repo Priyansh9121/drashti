@@ -1,7 +1,7 @@
 import { RollNumber30 } from '../ui/RollNumber30';
 import { GlideDetails30 } from '../ui/GlideDetails30';
 import { importPlaylistFile, M3uReport } from './m3u-actions';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, DragEvent, MouseEvent } from 'react';
 import type { PlaylistNode } from '../../../shared/playlists';
 import { Badge } from '../ui/Badge';
@@ -31,6 +31,7 @@ import { Notice } from '../ui/Notice';
 import { rowClass } from '../ui/ListRow';
 import { glideHighlight } from '../ui/motion';
 import { EmptyState } from '../ui/States';
+import { useRowsDrawn } from '../ui/rows-drawn';
 import { useScrolls } from '../ui/scrolls';
 import { Tooltip } from '../ui/Tooltip';
 import { TabPanel, Tabs } from '../ui/Tabs';
@@ -261,6 +262,12 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
     }
     return out;
   }, [tree, closed]);
+  // Up to the open or chosen one, or one being named, at once; the rest a few a turn (alpha.31).
+  const drawn = useRowsDrawn(
+    'tree',
+    rows.length,
+    rows.findLastIndex(({ node }) => [selectedNodeId, openId, renaming].includes(node.id)),
+  );
 
   const openMenu = (e: MouseEvent, node: PlaylistNode) => {
     e.preventDefault();
@@ -439,7 +446,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
           )}
         >
           <BoxOverlay box={box.box} as="li" />
-          {rows.map(({ node, depth }) => {
+          {rows.slice(0, drawn).map(({ node, depth }) => {
             const open = node.isFolder && !closed.includes(node.id);
             // 7 px and the row's 1 px edge: its icon 8 px in, on the headings' icon line (left audit A4).
             const indent = { paddingLeft: 7 + depth * 14 };
@@ -985,7 +992,7 @@ function TemplateList() {
                   data-testid="template-node"
                   className={cx(
                     rowClass({}),
-                    'flex min-h-9 min-w-0 flex-1 items-center gap-1.5 px-2 text-sm',
+                    'flex min-h-9 min-w-0 flex-1 items-center gap-1.5 px-2 py-1 text-left text-sm',
                   )}
                   onClick={() => void openPlaylist(t.id)}
                   onContextMenu={(e) => {
@@ -999,9 +1006,14 @@ function TemplateList() {
                   }}
                 >
                   <BookTemplate size={16} aria-hidden="true" className="shrink-0 text-muted" />
-                  <Truncate text={t.name} className="flex-1" />
-                  <span className="shrink-0 text-xs text-muted tabular-nums">
-                    <RollNumber30 value={t.itemCount} />
+                  {/* Its whole name, on a second line where it must: two templates' names begin alike. */}
+                  <span className="min-w-0 flex-1">
+                    <span title={t.name} className="line-clamp-2 leading-normal [overflow-wrap:anywhere]">
+                      {t.name}
+                    </span>
+                    <span className="block text-xs text-muted tabular-nums">
+                      <RollNumber30 value={t.itemCount} /> {t.itemCount === 1 ? 'row' : 'rows'}
+                    </span>
                   </span>
                 </button>
                 <Button
@@ -1039,7 +1051,13 @@ function TemplateList() {
  * with folders, as in Pro Mode, and smart playlists"): Simple Mode's, the same playlists, folders and smart playlists,
  * without what is Pro Mode's (templates and slots, Repeat Slides made, sharing, Practise, Duplicate).
  */
-export function PlaylistPanel({ platform, simple = false }: { platform: string; simple?: boolean }) {
+export const PlaylistPanel = memo(function PlaylistPanel({
+  platform,
+  simple = false,
+}: {
+  platform: string;
+  simple?: boolean;
+}) {
   const view = usePlaylists((s) => s.view);
   const problem = usePlaylists((s) => s.problem);
   return (
@@ -1067,4 +1085,4 @@ export function PlaylistPanel({ platform, simple = false }: { platform: string; 
       )}
     </div>
   );
-}
+});

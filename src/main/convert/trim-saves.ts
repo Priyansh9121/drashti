@@ -7,6 +7,7 @@ import type { CopyOptions, FitResult } from './convert-service';
 import type { MediaInfo } from './plan';
 import { freeFileName, keyframeArgs, mp4Problem, readKeyframes, savedFileName, trimArgs } from './trim';
 import { ffmpegEnv } from '../stream/worker/ffmpeg-env';
+import { errorLine } from '../plain-errors';
 import { letGo } from '../system/let-go';
 import { audioTrimArgs, audioTrimEstimatedBytes } from './trim-copy';
 
@@ -198,7 +199,7 @@ export class TrimSaves {
     this.jobs = [...this.jobs.filter(going), ...this.jobs.filter((j) => !going(j)).slice(-KEEP), job];
     // It can start at once (nothing else going): the job is in the list before it says anything.
     const audioId = audio ? randomUUID() : '';
-    const { id, done } = this.deps.saveCopy(video.path, dest, info, {
+    const copy: CopyOptions = {
       args: (tmp) =>
         audio
           ? audioTrimArgs(
@@ -238,14 +239,23 @@ export class TrimSaves {
       waiting: (note) => {
         update({ state: 'waiting', note });
       },
-    });
-    job.id = id;
+    };
+    let queued: ReturnType<TrimSavesDeps['saveCopy']>;
+    try {
+      queued = this.deps.saveCopy(video.path, dest, info, copy);
+    } catch (error) {
+      this.deps.log('warn', `A part could not be saved: ${errorLine(error)}`);
+      const message = 'This part could not be saved. Save it again.';
+      update({ id: randomUUID(), state: 'failed', note: null, message });
+      return { ok: false, message };
+    }
+    job.id = queued.id;
     this.deps.changed(this.list());
     this.deps.log(
       'info',
       audio ? 'An audio part is being saved as M4A' : 'A video’s part is being saved as an MP4',
     );
-    void done.then(async (result) => {
+    void queued.done.then(async (result) => {
       if (!result.ok) {
         update({ state: result.stopped ? 'stopped' : 'failed', message: result.message, progress: null });
         return;

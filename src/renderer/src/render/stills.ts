@@ -170,6 +170,19 @@ async function drain(): Promise<void> {
   busy = false;
 }
 
+/** Once this video's still is made, or cannot be: a page that prints waits for it. */
+export function stillSettled(mediaId: string): Promise<void> {
+  return new Promise((resolve) => {
+    const look = () => {
+      if (!states.has(mediaId)) return;
+      off();
+      resolve();
+    };
+    const off = subscribe(look);
+    look();
+  });
+}
+
 /** A thumbnail found no still for this video: make one (at most once per file while Drashti runs). */
 export function requestStill(mediaId: string): void {
   if (asked.has(mediaId)) return;

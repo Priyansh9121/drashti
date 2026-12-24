@@ -1,9 +1,7 @@
-import { z } from 'zod';
-import { CALENDAR_LANGS, type CalendarLang } from './calendar';
+import type { CalendarLang } from './calendar';
 import type { MessageItem, MessagePart } from './engine/state';
-import { keptLook, MESSAGE_SECONDS, type MessageLook, messageLookSchema } from './message-look';
+import { keptLook, type MessageLook } from './message-look';
 import { cutText } from './text';
-import { cleanNameSchema } from './rename-name';
 
 /*
  * Messages (PLAN.md 4.3): templates with fields, such as "Car {plate}
@@ -115,38 +113,3 @@ export function fillMessage(
 
 /** The id a template's message has on the messages layer (showing it again replaces it). */
 export const messageItemId = (templateId: string): string => `message:${templateId}`;
-
-// ---- checks for requests arriving over IPC ----------------------------------------
-
-const fieldSchema: z.ZodType<MessageField> = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('text') }).strict(),
-  z.object({ kind: z.literal('timer'), timerId: z.string().min(1).max(128) }).strict(),
-  z.object({ kind: z.literal('samvat'), lang: z.enum(CALENDAR_LANGS) }).strict(),
-]);
-
-export const messageTemplateSchema: z.ZodType<MessageTemplateFields> = z
-  .object({
-    name: cleanNameSchema(80),
-    template: z.string().trim().min(1).max(300),
-    fields: z
-      .record(z.string().min(1).max(40), fieldSchema)
-      .refine((f) => Object.keys(f).length <= 20, 'too many fields'),
-    // Session 55 (Part 15): its look and its time up, each left out for the standard.
-    look: messageLookSchema.optional(),
-    seconds: z.number().int().min(MESSAGE_SECONDS.min).max(MESSAGE_SECONDS.max).optional(),
-  })
-  .strict();
-
-/** A template put back as it was (Undo of a change or a removal, Session 55): its id too. */
-export const keptTemplateSchema: z.ZodType<MessageTemplate> = z
-  .object({
-    id: z.string().min(1).max(128),
-    name: z.string().trim().min(1).max(80),
-    template: z.string().trim().min(1).max(300),
-    fields: z
-      .record(z.string().min(1).max(40), fieldSchema)
-      .refine((f) => Object.keys(f).length <= 20, 'too many fields'),
-    look: messageLookSchema.optional(),
-    seconds: z.number().int().min(MESSAGE_SECONDS.min).max(MESSAGE_SECONDS.max).optional(),
-  })
-  .strict();

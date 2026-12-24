@@ -28,7 +28,6 @@ import {
   bandRect,
   calmKeys,
   clamp01,
-  lerpRect,
   loopTrackMs,
   nameRect,
   outgoing,
@@ -38,6 +37,7 @@ import {
   wordGround,
 } from './lifecycle-lnd-29';
 import { ltOutFromLoop29 } from './out-from-loop';
+import { lerpRect } from '../lerp';
 
 const ID = 'name-first';
 const reviewed = reviewedLowerThird(ID);

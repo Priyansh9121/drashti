@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { animateTouch } from './LookMotion';
+import touches from './LookMotion.tsx?raw';
 
 describe('native touch timelines', () => {
+  it('uses browser Web Animations without an animation-library import', () => {
+    expect(touches).not.toMatch(/animejs|gsap|three\b/u);
+    expect(touches).toContain('.animate(');
+    expect(touches).toContain('.cancel()');
+  });
   it('holds a completed fade at its last opacity and fills staggered waits without per-frame script', () => {
     const cancel = vi.fn();
     const running = { cancel } as unknown as Animation;

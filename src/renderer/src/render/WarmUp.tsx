@@ -46,12 +46,15 @@ import {
   structuralWarmSlot,
   structuralWarmTurns,
 } from '../ui/structure-warm-up';
+import { bigMoments } from './big-moments-load';
+import { effectsChip } from './capability';
 import { resolveTransitionDuration } from './catalogue-motion';
 import { engineNow, pauseClock } from './clock';
 import { deckTransitionFrame } from './transition-frame';
 import { drawBeforeFrames, framesOnTime, STEADY_FRAMES } from './frames-on-time';
 import { LowerThirdView } from './LowerThirdView';
 import { MediaUrls } from './media-urls';
+import { Calm } from './AudienceTimer';
 import { Scene } from './Scene';
 import {
   OFF_GRID,
@@ -415,6 +418,14 @@ export async function warmTemplateDesignsOnceDrawn29(): Promise<void> {
 export async function warmLowerThirdDrawing(page: WarmPage): Promise<void> {
   if (page === 'live') await loadLowerThirdDrawingOnceDrawn();
   else await loadLowerThirdDrawing().catch(() => undefined);
+}
+
+/**
+ * What draws the Big moments (its own chunk, big-moments-load.ts) before a hall screen's or the stream's warm-up, which
+ * paints each of them part-way, draws. The LIVE picture, and a page without a graphics chip, paint none.
+ */
+export async function warmBigMoments(page: WarmPage): Promise<void> {
+  if (page !== 'live' && effectsChip()) await bigMoments.load().catch(() => undefined);
 }
 
 /**
@@ -979,6 +990,15 @@ export function warmScenes(): WarmScene[] {
     draw: (during, at, canvas, matte) =>
       during ? <WarmFlares at={at} canvas={canvas} matte={matte} /> : null,
     pages: ['output', 'stream'],
+  });
+  // The calm behind an animated timer's words, whose two masks no other scene lays over each other (alpha.31, traced:
+  // 285 ms as the first such timer went up on a new computer).
+  list.push({
+    key: 'timer-calm',
+    look: look('calm'),
+    offset: OFF_GRID,
+    state: () => base,
+    draw: () => <Calm color="#ffffff">0</Calm>,
   });
   // A deck's own Wipe again half a pixel off the grid (Session 58, review-c2 MEDIUM-2), once: its mask drawn as an
   // anti-aliased rect, a kind of drawing of its own (warm-up-deck.ts OFF_GRID). A 4:3 deck's Cover likewise, between
@@ -1778,6 +1798,7 @@ export function WarmUp({
       ...images.map((img) => img.decode().catch(() => undefined)),
       page === 'live' ? warmTemplateDesignsOnceDrawn29() : warmTemplateDesigns29(),
       warmLowerThirdDrawing(page),
+      warmBigMoments(page),
     ]).then(async () => {
       if (gives) await handsOff();
       if (!live || finished.current) return;

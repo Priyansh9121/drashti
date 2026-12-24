@@ -5,13 +5,8 @@ import { resolveLowerThirdTier } from '../../../../shared/lower-third-tier-29';
 import type { Movement } from '../../../../shared/looks';
 import type { LowerThirdInput } from '../../../../shared/lower-thirds';
 import { engineNow } from '../../render/clock';
-import {
-  liveLength29,
-  LowerThirdView,
-  outAnimationOf,
-  unitCount,
-  useLowerThirdDrawn,
-} from '../../render/LowerThirdView';
+import { liveLength29, LowerThirdView, useLowerThirdDrawn } from '../../render/LowerThirdView';
+import { outAnimationOf, unitCount } from '../../render/lower-third-units';
 import { useReviewedEnvironment } from '../../render/lower-third-29-environment';
 import { ScreenPictures } from '../../render/picture-looks';
 import { useElementSize } from '../../render/useElementSize';

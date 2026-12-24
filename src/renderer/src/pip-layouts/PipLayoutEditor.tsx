@@ -17,6 +17,7 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { Dialog } from '../ui/Dialog';
+import { ownUndo } from '../ui/edit-undo';
 import { ColorInput, Field, TextInput } from '../ui/Field';
 import { CopyPlus, FilePlus, Trash2, Undo2 } from '../ui/icons';
 import { KeepChangesDialog } from '../ui/KeepChanges';
@@ -37,7 +38,6 @@ import {
   lastPipStep,
   movePipBox,
   newPipLayoutShown,
-  openPipLayouts,
   savePipLayout,
   showPipLayout,
   undoPipLayout,
@@ -178,16 +178,7 @@ export function PipLayoutEditor({ platform = '' }: { platform?: string }) {
   const [ask, setAsk] = useState<
     null | { why: 'close' } | { why: 'switch'; to: string } | { why: 'new' } | { why: 'duplicate' }
   >(null);
-  // Edit layouts… in any window (the Picture in Picture window's, when it joins): main asks this window to open it.
-  useEffect(
-    () =>
-      window.drashti.pip.onEditLayouts(({ layoutId }) => {
-        openPipLayouts(layoutId);
-      }),
-    [],
-  );
   useEffect(() => {
-    if (!s.open) return;
     const key = (event: KeyboardEvent) => {
       if (!(event.target instanceof Element)) return;
       const dialog = event.target.closest('[aria-modal="true"]');
@@ -199,9 +190,12 @@ export function PipLayoutEditor({ platform = '' }: { platform?: string }) {
       }
     };
     document.addEventListener('keydown', key);
-    return () => document.removeEventListener('keydown', key);
-  }, [s.open]);
-  if (!s.open) return null;
+    const off = ownUndo({ undo: undoPipLayout });
+    return () => {
+      document.removeEventListener('keydown', key);
+      off();
+    };
+  }, []);
   const e = s.editing;
   const dirty = isPipLayoutDirty(s);
   const shown = e ?? findPipLayout(s.shownId, s.own) ?? BUILT_IN_PIP_LAYOUTS[0];

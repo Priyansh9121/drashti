@@ -5,6 +5,8 @@ import { readFile, stat } from 'node:fs/promises';
 import { idSchema } from '../../shared/model-schema';
 import { editDocSchema, slidesOf, type EditDoc } from '../../shared/slide-edit';
 import { renderEditedSlide } from '../../shared/slide-design';
+import { slideCanvas } from '../../shared/document-page';
+import { turnsOfPage } from '../../shared/page-picture';
 import { z } from 'zod';
 import { cutText } from '../../shared/text';
 import type { MadeSlidePlace, MakeSlideResult, PagePart } from '../../shared/page-part';
@@ -33,7 +35,7 @@ export interface PdfEditorDeps {
   /**
    * Whether the stream is on air or recording: no batch of parts is made then (x82's Make slides from many parts), nor
    * pages extracted to a new PDF or an extracted PDF's Undo and Redo (x85), and one being made stops (cancelBatch).
-   * The single Make a slide… and Save a PDF copy… go on, as before (QA21-TAKEPDF-1 A). The one off-air guard: Main's
+   * The single Make a slide… and Save as PDF… go on, as before (QA21-TAKEPDF-1 A). The one off-air guard: Main's
    * allowed() says nothing about the stream.
    */
   onAir?: () => boolean;
@@ -92,9 +94,7 @@ export class PdfEditor {
     const extracting = rawPages !== undefined;
     if (extracting && this.onAir()) return Promise.resolve(failed(PDF_PAGES_ON_AIR));
     if (this.stopped || this.active || this.historyWork || !this.deps.allowed(event))
-      return Promise.resolve(
-        failed('A PDF copy is already being made, or this editor is no longer available.'),
-      );
+      return Promise.resolve(failed('A PDF is being saved already. Wait until it is done, then try again.'));
     const id = idSchema.safeParse(rawId),
       checked = editDocSchema.safeParse(rawDoc);
     if (
@@ -104,7 +104,7 @@ export class PdfEditor {
       typeof rawStamp !== 'string' ||
       rawStamp.length > 1024
     )
-      return Promise.resolve(failed('Reopen the editor before saving a PDF copy.'));
+      return Promise.resolve(failed('Close this window and open it again, then choose Save as PDF.'));
     const validated = this.deps.validate(id.data, checked.data, rawStamp);
     if (!validated.ok) return Promise.resolve(validated);
     let snapshot = validated.doc;
@@ -161,15 +161,15 @@ export class PdfEditor {
   ): Promise<PdfCopyResult> {
     let publishedName: string | undefined;
     try {
-      if (!current()) return failed('The editor changed. Reopen it before saving a PDF copy.');
+      if (!current()) return failed('Close this window and open it again, then choose Save as PDF.');
       const output = await this.deps.chooseOutput(event, doc.name);
-      if (!output) return { ok: false, cancelled: true, message: 'Saving the PDF copy was cancelled.' };
-      if (!current()) return failed('The presentation or editor changed. Choose Save a PDF copy again.');
+      if (!output) return { ok: false, cancelled: true, message: 'The PDF was not saved.' };
+      if (!current()) return failed('The pages changed meanwhile. Choose Save as PDF again.');
       const plan = await this.plan(doc, current);
-      if (!current()) return failed('Saving the PDF copy was cancelled.');
+      if (!current()) return failed('The PDF was not saved.');
       const bytes = await this.deps.session.run(plan, current, signal);
       if (!bytes || !current())
-        return failed('The PDF copy could not be generated safely. The original is unchanged.');
+        return failed('The PDF could not be made. The pages here are as they were. Try again.');
       // Protect retained originals by file identity as well as by subtree, including outside hardlinks.
       const external = this.deps.db
         .prepare(
@@ -202,63 +202,88 @@ export class PdfEditor {
           ok: true,
           name: publishedName,
           undoMessage:
-            'The new PDF was saved, but it changed before Undo could be prepared. The changed file is left alone.',
+            'The new PDF is saved. Undo cannot take it away: another program has changed it since.',
         };
       if (error instanceof PdfEditorError) return failed(error.message);
       if (error instanceof PdfCopyError && (error.code === 'source-limit' || error.code === 'output-exists'))
         return failed(error.message);
-      return failed(
-        'The PDF copy could not be saved safely. Choose a new file that is not one of the original files and not in Drashti’s own media folder.',
-      );
+      return failed('The PDF could not be saved there. Give it a new name, in a folder such as Documents.');
     }
   }
 
   private async plan(doc: EditDoc, current: () => boolean): Promise<Omit<PdfCopyJob, 'id'>> {
     const slides = doc.groups.flatMap((group) => group.slides);
     if (!slides.length || slides.length > 400)
-      throw new PdfEditorError('A PDF copy needs between 1 and 400 pages. Save larger documents in parts.');
+      throw new PdfEditorError(
+        'A PDF can have 400 pages at most. Copy some of the pages out, and save them on their own.',
+      );
     const originals = new OriginalsStore(this.deps.db, this.deps.mediaDir);
     const retained = originals.list();
     const sources = new Map<string, Uint8Array>();
+    const locked = new Set<string>();
     const pages: PdfCopyJob['pages'] = [];
     let sourceBytes = 0;
     for (const slide of slides) {
       if (!current()) throw new Error('Cancelled.');
       const ref = slide.documentPage;
-      if (ref?.ext === 'pdf' && !ref.edited && (!doc.master || slide.design?.skipMaster)) {
+      const rendered = renderEditedSlide(doc, slide, true);
+      const untouched = !ref?.edited && (!doc.master || slide.design?.skipMaster);
+      // Marks, a hand-out's words and turns leave the page itself as it is: the original's page, with them over it.
+      const turns = rendered.darken || rendered.backdrop ? null : turnsOfPage(slide, slideCanvas(slide, doc));
+      // Printed at rest: what comes by a click is there.
+      const { deck: _deck, ...still } = rendered;
+      const over = {
+        ...still,
+        background: null,
+        elements: rendered.elements.filter((each) => each.ofPage !== 'picture'),
+      };
+      if (over.elements.some((element) => element.kind === 'timer'))
+        throw new PdfEditorError(
+          `${ref ? 'Page' : 'Slide'} ${String(slides.indexOf(slide) + 1)} has a running clock on it, and paper cannot show one. Take it off, then save as PDF; Undo puts it back.`,
+        );
+      const printed = { kind: 'native' as const, slide: still, ...(ref?.crop ? { crop: ref.crop } : {}) };
+      if (ref?.ext === 'pdf' && (untouched || turns !== null)) {
         if (!sources.has(ref.sha256)) {
           const descriptor = retained.find(
             (original) => original.sha256 === ref.sha256 && original.ext === 'pdf',
           );
           if (!descriptor)
             throw new PdfEditorError(
-              'An original PDF file is missing. Restore it from a backup before saving this copy.',
+              'The PDF these pages came from is missing. Bring it back from a backup, then save.',
             );
           const file = await originals.resolve(descriptor);
           if (!file || !current() || (await stat(file)).size > 128 * 1024 * 1024)
-            throw new PdfEditorError('An original PDF file is missing or larger than 128 MB.');
+            throw new PdfEditorError('The PDF these pages came from is missing, or larger than 128 MB.');
           const data = new Uint8Array(await readFile(file));
           sourceBytes += data.length;
           if (!current() || sourceBytes > 256 * 1024 * 1024)
             throw new PdfEditorError(
-              'The original PDFs together are larger than 256 MB. Save this document in smaller parts.',
+              'The PDFs these pages came from are larger than 256 MB together. Copy some pages out, and save them on their own.',
             );
           sources.set(ref.sha256, data);
+          if (Buffer.from(data.buffer, data.byteOffset, data.length).includes('/Encrypt'))
+            locked.add(ref.sha256);
         }
+        // Nothing can be laid over a page of a PDF its owner locked, nor over words that were taken off.
+        const pictured =
+          !untouched &&
+          (locked.has(ref.sha256) || over.elements.some((element) => element.ofPage === 'patch'));
+        // Its other words go along, to be found and copied there as before.
+        if (pictured)
+          over.elements.unshift(
+            ...slide.elements.filter((element) => element.ofPage === 'object' && element.kind === 'text'),
+          );
         pages.push({
           kind: 'original',
           sourceId: ref.sha256,
           page: ref.page,
+          ...(!untouched && turns ? { turns } : {}),
+          ...(pictured || (!untouched && over.elements.length) ? { over } : {}),
+          ...(pictured ? { pictured } : {}),
           ...(ref.crop ? { crop: ref.crop } : {}),
         });
       } else {
-        const rendered = renderEditedSlide(doc, slide, true);
-        if (rendered.elements.some((element) => element.kind === 'video' || element.kind === 'timer'))
-          throw new PdfEditorError(
-            'A page contains video or a live timer. Remove that moving element before saving a PDF copy.',
-          );
-        const { deck: _deck, ...still } = rendered;
-        pages.push({ kind: 'native', slide: still, ...(ref?.crop ? { crop: ref.crop } : {}) });
+        pages.push(printed);
       }
     }
     return { pages, sources: [...sources].map(([id, data]) => ({ id, data })) };
@@ -266,7 +291,7 @@ export class PdfEditor {
 
   /**
    * Make a slide… (alpha.21, the owner's "add a slide button to create a slide in drashti"): the editor's page as it
-   * now looks (unsaved changes too), printed as a one-page PDF the way Save a PDF copy prints it (an unchanged page
+   * now looks (unsaved changes too), printed as a one-page PDF the way Save as PDF prints it (an unchanged page
    * straight from the retained original), its part drawn from that at the hall's picture size, and kept as a slide
    * in the library (in the open playlist when asked). The presentation being edited is never changed.
    */
@@ -275,7 +300,7 @@ export class PdfEditor {
     const keepSlide = this.deps.keepSlide;
     if (this.stopped || this.active || !drawPart || !keepSlide || !this.deps.allowed(event))
       return Promise.resolve(
-        failed('Drashti is making a PDF copy or a slide already: try again in a moment.'),
+        failed('Drashti is saving a PDF or making a slide already. Try again in a moment.'),
       );
     const asked = makeSlideSchema.safeParse(raw);
     if (!asked.success)

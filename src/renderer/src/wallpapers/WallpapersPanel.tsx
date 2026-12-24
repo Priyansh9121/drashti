@@ -21,11 +21,13 @@ import {
   Download,
   FileQuestion,
   ImagePlus,
+  Import,
   Repeat2,
-  Upload,
   Wallpaper as WallpaperIcon,
   X,
 } from '../ui/icons';
+import { nearing31 } from '../ui/in-sight31';
+import { Near31 } from '../ui/Near31';
 import { useScrolls } from '../ui/scrolls';
 import { EmptyState, Loading } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
@@ -55,6 +57,9 @@ import './wallpaper-panel.css';
  * right-click menu (Part 14) has Use as the wallpaper, Edit wallpaper… (its pictures, their seconds and the fade),
  * Rename… and Delete…, each with Undo.
  */
+
+/** The tiles' one watcher: each draws its picture as it comes near, not every one of a hundred as the picker opens. */
+const nearing = nearing31('ul', 400);
 
 /** A drag the wallpapers take: files from the computer, or media from the library. */
 const takes = (e: DragEvent): boolean => hasFiles(e) || dragKind(e) === 'media';
@@ -187,10 +192,10 @@ export function WallpaperTileView({
           )}
         >
           {shown ? (
-            <>
+            <Near31 nearing={nearing} className="absolute inset-0">
               <MediaStill mediaId={shown.mediaId} media="image" />
               <OperatorSkeleton30 identity={`wallpaper-${wallpaper.id}-${shown.mediaId}`} />
-            </>
+            </Near31>
           ) : (
             <span
               data-testid="wallpaper-missing"
@@ -395,7 +400,7 @@ export function WallpapersPanel({
         <Button
           size="sm"
           className={picker ? undefined : 'ml-auto @max-[224px]/wallpapers:px-1'}
-          icon={picker ? Upload : ImagePlus}
+          icon={picker ? Import : ImagePlus}
           data-testid="wallpapers-import"
           // Its title begins with its name, as it may show its icon alone (middlehelp; the top bar's rule).
           title="Import…: bring pictures in as wallpapers"

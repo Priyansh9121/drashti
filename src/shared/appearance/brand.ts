@@ -88,8 +88,8 @@ export function brandGold(a: Appearance): BrandGold {
   if (known !== undefined) return known;
   const other = a.base === 'dark' ? 'light' : 'dark';
   const gold = [...GOLD_SHADES[a.base], ...GOLD_SHADES[other]].find((c) => tickProblems(a, c).length === 0);
-  const own = FALLBACK.map((t) => a.colours[t]).find((c) => tickProblems(a, c).length === 0);
-  const tick = gold ?? own ?? a.colours.fg;
+  const tick =
+    gold ?? FALLBACK.map((t) => a.colours[t]).find((c) => tickProblems(a, c).length === 0) ?? a.colours.fg;
   const result: BrandGold = {
     tick,
     gold: gold !== undefined,

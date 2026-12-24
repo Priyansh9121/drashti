@@ -11,6 +11,7 @@ import { originalWorld } from '../import/testing/original-fixture';
 import { ImportedSlides } from '../library/imported-slides';
 import { editDocOf } from '../library/slides';
 import type { PreparedSourcePage } from '../../shared/editable-source';
+import { WORDS_AS_PRINTED } from '../../shared/pdf-word-font';
 import type { SourceReader } from './source-reader';
 import { sourceWrite } from './source-write';
 import {
@@ -20,6 +21,10 @@ import {
   clippedWordsPdf,
   formWordsPdf,
   longTextEffectPdf,
+  manyShapesPdf,
+  rowInOneOrderPdf,
+  tableInRowOrdersPdf,
+  thickenedWordsPdf,
   maskedWordsPdf,
   nonIsolatedGroupPdf,
   paintedClipEffectPdf,
@@ -297,12 +302,57 @@ describe('whole paint on PDF effect pages', () => {
     await withPage(unusedBlendModePdf(), (doc, page) => expectFullPaint(doc, page, 1));
   });
 
-  it('avoids dependency recording on thousands of text glyphs', async () => {
+  it('offers both places of a row painted by one order, or keeps both as they are printed', async () => {
+    await withPage(rowInOneOrderPdf('Placeholder hall'), async (doc, page) => {
+      const { elements } = await editablePdfPage(doc, page, pdfjs.OPS);
+      expect(elements).toMatchObject([{ text: '9:00 am' }, { text: 'Placeholder hall' }]);
+      expect(new Set(elements.map((element) => element.id)).size).toBe(2);
+    });
+    await withPage(rowInOneOrderPdf('Pl?ce'), async (doc, page) => {
+      const { elements } = await editablePdfPage(doc, page, pdfjs.OPS);
+      expect(elements).toMatchObject([{ kind: 'image', name: WORDS_AS_PRINTED }]);
+      expect(elements[0]?.frame.width).toBeGreaterThan(90);
+    });
+  });
+
+  it('has hundreds of small drawings as one picture between two lines, and the lines to change', async () => {
+    await withPage(manyShapesPdf(600), async (doc, page) => {
+      const { elements } = await editablePdfPage(doc, page, pdfjs.OPS);
+      expect(elements).toMatchObject([{ kind: 'image' }, { text: 'Placeholder' }, { kind: 'image' }]);
+    });
+    // A colour laid over the first ones is under the last ones.
+    const cover = 'q 40 0 0 40 0 0 cm BI /IM true /W 1 /H 1 /BPC 1 ID \0 EI Q';
+    await withPage(manyShapesPdf(600, cover), async (doc, page) => {
+      const { elements } = await editablePdfPage(doc, page, pdfjs.OPS);
+      expect(elements).toHaveLength(3);
+    });
+  });
+
+  it('has letters made bold by their own outline as bold ones, and others with an outline as printed', async () => {
+    await withPage(thickenedWordsPdf('0 0 0'), async (doc, page) => {
+      const { elements } = await editablePdfPage(doc, page, pdfjs.OPS);
+      expect(elements).toMatchObject([{ text: 'Placeholder', style: { fontWeight: 700 } }]);
+    });
+    await withPage(thickenedWordsPdf('1 0 0'), async (doc, page) => {
+      const { elements } = await editablePdfPage(doc, page, pdfjs.OPS);
+      expect(elements).toMatchObject([{ kind: 'image', name: WORDS_AS_PRINTED }]);
+    });
+  });
+
+  it('leaves a page of more than 500 lines as its picture', async () => {
+    await withPage(tableInRowOrdersPdf(80), async (doc, page) => {
+      await expect(editablePdfPage(doc, page, pdfjs.OPS)).rejects.toThrow('too many separately painted');
+    });
+  });
+
+  it('reads thousands of text glyphs as their lines, without dependency recording', async () => {
     await withPage(longTextEffectPdf(1100), async (doc, page) => {
       const render = vi.spyOn(page, 'render');
       try {
-        await expect(editablePdfPage(doc, page, pdfjs.OPS)).rejects.toThrow('too many separately painted');
-        expect(render).toHaveBeenCalledTimes(1);
+        const { elements } = await editablePdfPage(doc, page, pdfjs.OPS);
+        // One line; it runs over the page's edge, so it stays as it is printed.
+        expect(elements.map((element) => element.kind)).toEqual(['image']);
+        expect(render).toHaveBeenCalledTimes(2);
         expect(render.mock.calls[0]?.[0].recordOperations).not.toBe(true);
       } finally {
         render.mockRestore();
@@ -500,7 +550,7 @@ describe('long and complex generated PDFs', () => {
                 writeFileSync(file, asset.png);
                 return { token: asset.id, file, kind: 'image' as const };
               });
-              pages.push({ ...result, sourceIndex, assets, background: '#ffffff' });
+              pages.push({ ...result, sourceIndex, assets, background: '#ffffff', issues: [] });
             } catch {
               failed.push(sourceIndex);
             } finally {
@@ -525,7 +575,7 @@ describe('long and complex generated PDFs', () => {
       expect(after[1]?.elements).toEqual(saved[1]?.elements);
       expect(after[1]?.background).toBe(saved[1]?.background);
       expect(prepared.issues).toContain(
-        'Some source pages could not be prepared and stay as their saved pictures.',
+        'Some pages could not be opened for editing. They stay pictures, and show as before.',
       );
       expect(repo.content(id)).toEqual(rows);
       expect(readFileSync(world.source)).toEqual(source);
@@ -544,15 +594,36 @@ describe('long and complex generated PDFs', () => {
         if (grouped) {
           expect(words).not.toContain(PDF_GROUP_WORDS);
           expect(result.assets).toHaveLength(1);
-          expect(
-            result.issues.some((issue) =>
-              /transparency group.*picture|picture.*transparency group/u.test(issue),
-            ),
-          ).toBe(true);
+          expect(result.elements).toContainEqual(
+            expect.objectContaining({ kind: 'image', name: WORDS_AS_PRINTED }),
+          );
         } else {
           expect(words).toContain(PDF_GROUP_WORDS);
-          expect(result.issues.some((issue) => issue.includes('transparency group'))).toBe(false);
+          expect(result.elements.filter((element) => element.name)).toEqual([]);
         }
+      });
+    },
+  );
+
+  it.each([
+    ['Noto Sans', '/BaseFont /Helvetica >>', 907.2],
+    ['Noto Serif', '/BaseFont/Times-Roman>>', 912.2],
+  ] as const)(
+    'keeps a title in the middle of its page, in letters with feet where the PDF has them: %s',
+    async (family, named, x) => {
+      const pdf = effectDeckPdf([
+        [
+          `BT /F1 20 Tf ${x} 100 Td (Placeholder) Tj ET`,
+          'BT /F1 10 Tf 20 60 Td (First line) Tj ET',
+          'BT /F1 10 Tf 20 40 Td (Next line that is long) Tj ET',
+        ],
+      ]);
+      const bytes = Buffer.from(pdf.toString('latin1').replace('/BaseFont /Helvetica >>', named), 'latin1');
+      await withPage(bytes, async (doc, page) => {
+        const { elements } = await editablePdfPage(doc, page, pdfjs.OPS);
+        const styles = elements.flatMap((element) => (element.kind === 'text' ? [element.style] : []));
+        expect(styles.map(({ fontFamily }) => fontFamily)).toEqual([family, family, family, family]);
+        expect(styles.map(({ align }) => align)).toEqual(['center', 'left', 'left', 'left']);
       });
     },
   );

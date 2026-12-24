@@ -22,6 +22,7 @@ import {
   tone,
   unit,
 } from './kit';
+import { shadeInto, tint } from './matter';
 
 /*
  * The old film: a cinema's leader as a precious thing. Warm paper light between two running film edges, a golden hand
@@ -63,12 +64,11 @@ function soft(
   at: (x: number, y: number, n: number) => readonly [number, number, number, number],
 ): HTMLCanvasElement {
   return picture(name, w, h, (ctx) => {
-    const img = ctx.createImageData(w, h);
-    for (let n = 0; n < w * h; n++) {
-      const [r, g, b, a] = at(((n % w) / w) * 2 - 1, (Math.floor(n / w) / h) * 2 - 1, n);
-      img.data.set([r, g, b, 255 * unit(a)], n * 4);
-    }
-    ctx.putImageData(img, 0, 0);
+    shadeInto(ctx, (x, y, out) => {
+      const [r, g, b, a] = at((x / w) * 2 - 1, (y / h) * 2 - 1, y * w + x);
+      tint(out, r, g, b);
+      out[3] = 255 * unit(a);
+    });
   });
 }
 
@@ -456,6 +456,13 @@ function age(ctx: CanvasRenderingContext2D, f: ShowFrame, gate: Gate, rise: numb
   ctx.restore();
 }
 
+/** Where its time stands. */
+export function filmTime(f: ShowFrame): Box {
+  const { paper, x } = gateOf(f);
+  const w = paper.w * 0.81;
+  return { ...f.numbers, x: x - w / 2, w };
+}
+
 /** The time in lacquer: a character that changes is pulled down into its place as a frame is. */
 function time(
   ctx: CanvasRenderingContext2D,
@@ -800,8 +807,7 @@ export const film: DrawShow = (ctx, f) => {
   }
   dust(ctx, f, gate, rise);
 
-  const room = gate.paper.w * 0.81;
-  const box = { ...f.numbers, x: gate.x - room / 2, w: room };
+  const box = filmTime(f);
   if (last && n === 10 && f.since < 80) {
     // The time that stood there leaves as each number after it does.
     ctx.globalAlpha = 1 - smooth(f.since / 80);

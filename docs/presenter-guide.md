@@ -1,12 +1,12 @@
 # Drashti on your phone or iPad: a guide for presenters
 
-This guide describes **1.0.0-alpha.29**. A phone shows the sabha and, in Pro Mode, moves a PowerPoint or a PDF. Since alpha.23 everything else is done on Drashti's computer.
+A phone shows the sabha and, in Pro Mode, moves a PowerPoint or a PDF. Everything else is done on Drashti's computer.
 
 For anyone who speaks or leads from the front: you see what is on the screens, your notes and the next slide, the **Sabha flow** and the **Chat**, on your phone, your iPad or a laptop. While the Drashti computer is in Pro Mode, you can also put up a PowerPoint or a PDF from the playlist and move through it yourself: the screens follow. It costs nothing and needs no app: it is a page that Drashti itself shows on the mandir's Wi-Fi.
 
 ## What a phone does
 
-Since alpha.23 a phone does less than before, the same for every phone, iPad, laptop or script paired as a Remote:
+A phone does the same few things, whichever phone, iPad or laptop is paired as a Remote:
 
 - **In Simple Mode** (on the Drashti computer): the phone shows the **Sabha flow**, what is on the screens and the **Chat**, with no controls. Nothing on it changes the show.
 - **In Pro Mode**: all of that, and it also puts up a PowerPoint or a PDF (a Keynote deck too) from the playlist open on the phone, moves through it with **Next** and **Back**, and can take its slide off the screens.
@@ -17,8 +17,9 @@ Since alpha.23 a phone does less than before, the same for every phone, iPad, la
 
 1. Join the **mandir's Wi-Fi** (the same network as the Drashti computer, not a guest network).
 2. Ask the operator to pair it. On the Drashti computer they press **Phones** in the header, type a name for your phone (for example "Remote: speaker's iPad"), and press **Pair a Remote device**. A QR code and a six-digit code appear for two minutes.
-3. On your phone or iPad, point the **camera** at the QR code and open the link. (Or open the address the operator reads out, for example `http://192.168.1.20:8740`, and type the code.)
-4. The page says **Connected** at the top. That's it: it stays paired. Next time, just open it again.
+3. The first time on this phone, ask the operator to open **First time on this phone?** under the code. Point your **camera** at the QR code there, open the page and follow its steps. They let your phone trust the Drashti computer, so that nobody else on the Wi-Fi can read what you see.
+4. Now point the camera at the pairing QR code and open the link. (Or open the address the operator reads out, and type the six-digit code.)
+5. The page says **Connected** at the top. That's it: it stays paired. Next time, just open it again.
 
 ## Once: put it on your Home Screen
 
@@ -33,9 +34,9 @@ So it opens like an app, from one tap:
 ![The live picture with your notes under it, on an iPhone](screenshots/phone-remote-notes.png)
 
 - **At the top: what is on the screens now**, with a red LIVE badge (or **Black-out** or **Wallpaper** while one of them covers the picture). With nothing up, it shows the wallpaper the operator chose, as the screens do. Under it are the lines the operator sees under LIVE: **File missing** when the live slide's background or sound is not there, **Moves on by itself in** with the time left when a slide moves on by itself, and **Timer for the audience** with its name while a timer is up on the hall's screens.
-- **Under it: Notes.** Your notes for this slide, and below them the next slide's notes. **Hide notes** and **Show notes** switch them off and on; your phone remembers which. The notes are the slides' own notes in Drashti, the ones the stage screens show: at the Drashti computer, open the presentation in the editor, pick a slide, then choose **Slides**, **Notes…**; it works even with a text box selected. With nothing selected, **Notes** in the Inspector is another way. Notes stay on the phone and stage screens, never the audience picture.
+- **Under it: Notes.** Your notes for this slide, and below them the next slide's notes. **Hide notes** and **Show notes** switch them off and on; your phone remembers which. The notes are the slides' own notes in Drashti, the ones the stage screens show: at the Drashti computer, open the presentation in the editor, pick a slide, turn on **All tools**, then choose **Slides**, **Notes…** With nothing chosen on the slide, **Notes** in the settings at the right is another way. Notes stay on the phone and stage screens, never the audience picture.
 - Under the notes, **Next** says in words what the next press on the computer puts up (the presentation and slide, a deck's click, the next item, or a file that is missing), beside a picture of the next slide.
-- **Sabha flow** (since alpha.23), on the phone in both modes: the sabha's running order that the operator chose on the computer (a PDF, in its **Sabha flow** panel), to read only. **Now** is the item the operator marked as where the sabha is, and **Next up**, larger, is the item after it in full (a video's row with a film mark), or **Last item**. **Open Sabha flow…** shows the **Read list**, each item as "1 · Program · Details · Duration · Presenter" in the PDF's own language with Now and Next up marked and the total at the bottom, and the **PDF page**, with **Larger**, **Smaller** and **Fit** (and **Page** back and forward when it has more than one). It follows the computer: another PDF chosen, Now moved on, an item the operator changed, added or removed (since alpha.27), or the flow removed. When Drashti could not read the PDF's words (a scan, say), it says so and shows the page. Nothing on the phone changes the flow, and it is never on the hall's or the stage screens.
+- **Sabha flow**, on the phone in both modes: the sabha's running order that the operator chose on the computer (a PDF, in its **Sabha flow** panel), to read only. **Now** is the item the operator marked as where the sabha is, and **Next up**, larger, is the item after it in full (a video's row with a film mark), or **Last item**. **Open Sabha flow…** shows the **Read list**, each item as "1 · Program · Details · Duration · Presenter" in the PDF's own language with Now and Next up marked and the total at the bottom, and the **PDF page**, with **Larger**, **Smaller** and **Fit** (and **Page** back and forward when it has more than one). It follows the computer: another PDF chosen, Now moved on, an item the operator changed, added or removed, or the flow removed. When Drashti could not read the PDF's words (a scan, say), it says so and shows the page. Nothing on the phone changes the flow, and it is never on the hall's or the stage screens.
 - **Repeating** under the live picture: slides are going round by themselves (Repeat Slides), started and stopped on the computer.
 
 The operator can always change the screens from the computer; your page follows whatever is up.
@@ -44,7 +45,7 @@ The operator can always change the screens from the computer; your page follows 
 
 **An iPad, or a laptop**, shows the same, with more room side by side.
 
-**Preparing slides, at the Drashti computer.** **Edit slides…** opens a window of its own, in Pro Mode and (from a row’s right-click menu) in Simple Mode: **Words**, **Insert**, **Arrange**, **Design**, **Motion** and **Slides**. It prepares text and lists, tables and cropped pictures, grouped and aligned elements, a background and one shared master, timed effects and the slide order. **Undo** and **Redo** include typing and drags; Save keeps the last words still being typed, and closing or switching presentations asks before losing changes. The show controls remain in the operator window. Older presentations and imported decks keep their playback; the phone follows the authored transitions, element effects and automatic advance in step with the screens. See the operator guide for editing.
+**Preparing slides, at the Drashti computer.** Right-click a presentation and choose **Edit slides…** It opens a window of its own, in Pro Mode and in Simple Mode. Click words to change them, or press **Add words**, **Picture or video** or **Background**. **All tools** shows the rest. **Undo** takes back the last change. Closing asks before anything is lost. The operator's guide, section 10, tells it all.
 
 ## In Pro Mode: a PowerPoint or a PDF from the playlist
 
@@ -74,7 +75,7 @@ The operator can always change the screens from the computer; your page follows 
 - **No buzz or sound for a new chat message**: tap the page once after opening it (phones allow neither before that). An iPhone never buzzes for a web page, and its sound follows the ring switch and the volume. With the phone locked, nothing comes until you open the page again.
 - **"This Chat QR has ended"** after scanning the Chat QR code: it works for 10 minutes after the operator shows it, or until they stop it. Ask them to show it again.
 - **The screen goes dark during the talk**: on an iPhone or iPad, **Settings**, **Display & Brightness**, **Auto-Lock**, and choose a longer time for the evening. Put it back afterwards.
-- **A button says it cannot be done**: since alpha.23 the Drashti computer refuses a phone what the rule above does not allow, and the page says which, in one of these:
+- **A button says it cannot be done**: the Drashti computer refuses a phone what the rule above does not allow, and the page says why, in one of these:
   - "Simple Mode is on at Drashti’s computer: this phone shows the Sabha flow, what is on the screens and the chat. Run the show on the computer." The computer is in Simple Mode, where a phone has no controls.
   - "From a phone, only a PowerPoint or a PDF goes up. Put this up on the computer." A kirtan, words, a passage from Books or Repeat Slides: the operator puts it up.
   - "From a phone, only a playlist’s PowerPoints and PDFs are listed. Find the rest of the library on Drashti’s computer." The library, its search and Books are on the computer.

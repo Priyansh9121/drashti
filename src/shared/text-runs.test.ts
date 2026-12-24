@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { slideElementSchema, textRunSchema } from './model-schema';
 import { detectLang, mainLang, mergeRuns, runsText, withDetectedLangs } from './text-runs';
+import { transliterate } from './translit';
+
+const SAID = ['ઘર', 'મંદિર', 'સવાર', 'પાણી', 'નમૂના', 'પંક્તિ', 'દિવસ'];
+/** Made-up lines, no two alike. */
+const GUJARATI_LINE = (i: number) =>
+  [i, i * 3 + 1, Math.floor(i / 7), Math.floor(i / 3) + 2].map((n) => SAID[n % SAID.length]).join(' ');
 
 describe('detectLang', () => {
   it('tells the scripts apart', () => {
@@ -124,5 +130,41 @@ describe('plain transliteration beside its words', () => {
       'hi',
       'translit',
     ]);
+  });
+
+  it('finds the transliteration in a long text too: under its line, or after all the lines', () => {
+    const lines = Array.from({ length: 40 }, (_, i) => [
+      GUJARATI_LINE(i),
+      transliterate(GUJARATI_LINE(i), 'plain'),
+    ]);
+    const langs = (text: string[]) =>
+      withDetectedLangs([{ text: text.join('\n') }]).flatMap((r) =>
+        r.text
+          .trim()
+          .split('\n')
+          .map(() => r.lang),
+      );
+    expect(langs(lines.flatMap(([gu = '', latin = '']) => [gu, latin, 'Home and temple']))).toEqual(
+      lines.flatMap(() => ['gu', 'translit', 'en']),
+    );
+    expect(langs([...lines.map(([gu = '']) => gu), ...lines.map(([, latin = '']) => latin)])).toEqual([
+      ...lines.map(() => 'gu'),
+      ...lines.map(() => 'translit'),
+    ]);
+  });
+
+  // Every line held against every other took over ten seconds, with Main standing still.
+  it('is quick with two languages by turns and no empty line, and with a paragraph of each', () => {
+    const paragraph = 'મંદિર ઘર સવાર પાણી '.repeat(500);
+    for (const [text, langs] of [
+      [Array.from({ length: 1000 }, () => 'મંદિર ઘર\nHome now').join('\n'), 2000],
+      [`${paragraph}\n${transliterate(paragraph, 'plain')}`, 2],
+    ] as const) {
+      const began = process.cpuUsage();
+      const runs = withDetectedLangs([{ text }]);
+      expect(process.cpuUsage(began).user / 1000, 'milliseconds of processor').toBeLessThan(500);
+      expect(runs.map((r) => r.lang)).toHaveLength(langs);
+      expect(runs.at(-1)?.lang).toBe(langs === 2 ? 'translit' : 'en');
+    }
   });
 });

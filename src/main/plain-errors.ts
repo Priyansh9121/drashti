@@ -4,6 +4,7 @@
  */
 
 import { formatBytes } from '../shared/format';
+import { placeOf } from './uncaught';
 
 /**
  * What Drashti was doing with the file: reading one it was given (an import, a backup to restore),
@@ -23,6 +24,10 @@ export const errorCode = (error: unknown): string | null =>
     ? error.code
     : null;
 
+/** An error for the log: its code where it has one, as the system's own words may name the file; else its words and place. */
+export const errorLine = (error: unknown): string =>
+  errorCode(error) ?? `${String(error)} (${placeOf(error)})`;
+
 /** The drive is full: the system says so, or a quota, or the library. */
 export const isFull = (error: unknown): boolean =>
   ['ENOSPC', 'EDQUOT', 'SQLITE_FULL'].includes(errorCode(error) ?? '');
@@ -31,9 +36,9 @@ export const isFull = (error: unknown): boolean =>
 export const driveFull = (then = 'then try again', whose = 'This computer’s drive'): string =>
   `${whose} is full. Free some space on it, ${then}.`;
 
-/** The one sentence for what is not begun, as it would leave less than the space Drashti keeps free. */
+/** The one sentence for what is not begun, as it would leave less than the space Drashti keeps free: 2 GB, never 2.0. */
 export const noRoomTo = (what: string, keptFree: number): string =>
-  `Not enough free disk space to ${what}. Drashti keeps ${formatBytes(keptFree)} free for the show.`;
+  `Not enough free space on the drive to ${what}. Drashti keeps ${formatBytes(keptFree).replace('.0 ', ' ')} free for the show.`;
 
 /** A file or folder problem, said plainly with what to do, from its Node error code. */
 export function fileProblem(error: unknown, use: FileUse = 'write'): string {

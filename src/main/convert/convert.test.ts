@@ -74,7 +74,7 @@ it('names the estimated cut and the free space when Trim cannot save', () => {
     log: () => undefined,
   });
   expect(service.trimSpaceProblem(source, dir, 4000, 1000)).toBe(
-    'This cut needs about 1.5 KB, and only 2.0 GB is free on this disk (Drashti keeps 2 GB free). Free up some space, then save it again.',
+    'This cut needs about 1.5 KB, and only 2.0 GB is free on this drive (Drashti keeps 2 GB free). Free up some space, then save it again.',
   );
   free++;
   expect(service.trimSpaceProblem(source, dir, 4000, 1000)).toBeNull();
@@ -305,20 +305,20 @@ describe.skipIf(!ffmpegHere(ffmpeg))('converting media, with FFmpeg', () => {
     dir = mkdtempSync(join(tmpdir(), 'drashti-convert-'));
     const mediaDir = join(dir, 'Media');
     mkdirSync(join(mediaDir, 'in'), { recursive: true });
-    // Long enough to cancel while it runs.
+    // Long enough to cancel while it runs: twenty times the same second.
+    const second = join(dir, 'second.mov');
     make([
       '-f',
       'lavfi',
       '-i',
-      'testsrc2=s=1280x720:r=30',
-      '-t',
-      '20',
+      'testsrc2=s=1280x720:r=30:d=1',
       '-c:v',
       'prores_ks',
       '-profile:v',
       '3',
-      join(mediaDir, 'in', 'long.mov'),
+      second,
     ]);
+    make(['-stream_loop', '19', '-i', second, '-c', 'copy', join(mediaDir, 'in', 'long.mov')]);
     db = openDatabase(join(dir, 'drashti.sqlite'));
     db.prepare(
       "INSERT INTO media (id, kind, name, path, playable) VALUES ('m', 'video', 'long.mov', 'in/long.mov', 0)",
@@ -409,7 +409,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))('converting media, with FFmpeg', () => {
     const done = service.fitHeight(source, out, {
       maxHeight: 1080,
       waiting: (note) => notes.push(note),
-      progress: (fraction) => (most = Math.max(most, fraction ?? 0)),
+      progress: (fraction) => (most = Math.max(most, fraction)),
     });
     // On air: once FFmpeg has read what the file holds, it waits and says why, and makes nothing however often it looks
     // again (x58: a fixed 2.5 s raced FFmpeg's read on a busy computer).
