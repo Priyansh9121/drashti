@@ -20,6 +20,7 @@ const watchMoves = (lock: Page) =>
   lock.evaluate(() => {
     const moves: { part: string; ms: number }[] = [];
     (globalThis as Watched).lockMoves = moves;
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called on the part it was asked of, with call()
     const play = Element.prototype.animate;
     Element.prototype.animate = function (frames, options) {
       const part = [...this.attributes].find((a) => a.name.startsWith('data-lock-'))?.name;

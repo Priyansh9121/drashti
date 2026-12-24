@@ -1,3 +1,6 @@
+import type { Box31 } from './console-choice-motion30';
+import { boxForward } from './step-back';
+
 /*
  * The control last pressed by the mouse, with its place and its look as it was pressed: what a dialog grows out of and
  * folds back into (pour31.ts), and where the ring of work just done goes out from (pulse31.ts). Kept because by then the
@@ -108,10 +111,10 @@ const seen = (control: HTMLElement): boolean =>
  * Where what was pressed stands now: itself, or, once a menu or a dialog has closed over it, what opened that. Null where
  * neither is in sight any more.
  */
-export function pressStands31(press: Pressed31): { control: HTMLElement; box: DOMRect } | null {
+export function pressStands31(press: Pressed31): { control: HTMLElement; box: Box31 } | null {
   for (let at: Pressed31 | null = press; at; at = at.home) {
     if (seen(at.control)) {
-      const box = at.control.getBoundingClientRect();
+      const box = boxForward(at.control);
       if (box.width > 0 && box.height > 0) return { control: at.control, box };
     }
     // It went, and its dialog is still over what opened that.

@@ -140,6 +140,7 @@ export function LowerThirdsPanel({ platform }: { platform: string }) {
             aria-label="Lower thirds"
             data-testid="lower-thirds"
             data-targets-box31=""
+            data-follow31=""
             className="relative max-h-64 space-y-1 overflow-y-auto focus:outline-none"
             onPointerDown={operateOnly ? undefined : box.onPointerDown}
             onKeyDown={(e) => {

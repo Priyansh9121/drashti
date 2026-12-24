@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { stepBack } from '../motion/step-back';
 import { useElementSize } from '../render/useElementSize';
 import { usePersistentState } from '../ui/persist';
 import { COLUMN_SPLITTER_SPACE, Splitter } from '../ui/Splitter';
@@ -200,6 +201,9 @@ export function LeftColumn({
   const split = useRef<HTMLDivElement>(null);
   const { height } = useElementSize(split);
   const [share, setShare] = usePersistentState('layout.playlists', PLAYLISTS.initial, isNumber);
+  // Under the Library or Sabha flow they step back a touch (alpha.31).
+  const lists = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => (covered && lists.current ? stepBack(lists.current) : undefined), [covered]);
   const usable = Math.max(1, height);
   const topHeight = Math.round(clamp(share, PLAYLISTS.min, PLAYLISTS.max) * usable);
   return (
@@ -209,7 +213,7 @@ export function LeftColumn({
     <section aria-label="Playlists" data-left-column className="flex min-h-0 flex-1 flex-col">
       {head}
       <div className="relative flex min-h-0 flex-1 flex-col">
-        <div className="flex min-h-0 flex-1 flex-col" inert={covered}>
+        <div ref={lists} className="flex min-h-0 flex-1 flex-col" inert={covered}>
           <div ref={split} className="flex min-h-0 flex-1 flex-col">
             {bottom === null ? (
               <div className="flex min-h-0 flex-1 flex-col">{top}</div>
