@@ -1,0 +1,124 @@
+/*
+ * The access page (LockCard.tsx): a dark sky, whatever the appearance, and on it one card of glass (Eclipse Night's; as
+ * the stop in the operator window, the chosen colour's), nearly solid, so its words are read over anything the sky does. Painted once and still: no blur behind it. Its
+ * edge catches the light from above; the sky says which light that is (--world-glow), and without it the edge is champagne.
+ */
+[data-lock-ground] {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  background-color: #05070d;
+  color: var(--color-fg);
+}
+[data-lock-room] {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  height: 100%;
+  overflow-y: auto;
+  justify-content: center;
+  padding: 20px 16px;
+}
+[data-lock-card] {
+  position: relative;
+  box-sizing: border-box;
+  width: min(100%, 400px);
+  margin: auto 0;
+  padding: 26px 28px 22px;
+}
+/* With room beside it, the card stands right of the middle: the sky has the rest. */
+@media (width >= 700px) {
+  [data-lock-room] {
+    justify-content: flex-end;
+    padding-right: clamp(24px, 24px + (100vw - 760px) * 0.265, 8vw);
+  }
+  [data-lock-card] {
+    width: clamp(372px, 188px + 26.25vw, 440px);
+  }
+}
+/* The least window with everything twice as large: the words have the room, the edges give it. */
+@media (width < 380px) {
+  [data-lock-room] {
+    padding: 8px;
+  }
+  [data-lock-card] {
+    padding: 16px 14px 12px;
+  }
+  [data-lock-room] [data-lock-sign] {
+    display: none;
+  }
+}
+[data-lock-frame] {
+  --lock-light: var(--world-glow, #f3dcae);
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-xl);
+  background:
+    linear-gradient(
+        color-mix(in oklab, var(--color-panel) 95%, transparent),
+        color-mix(in oklab, var(--color-panel) 95%, transparent)
+      )
+      padding-box,
+    linear-gradient(
+        165deg,
+        color-mix(in oklab, var(--lock-light) 85%, transparent),
+        color-mix(in oklab, var(--lock-light) 22%, transparent) 38%,
+        color-mix(in oklab, var(--lock-light) 12%, transparent)
+      )
+      border-box;
+  box-shadow: 0 32px 64px calc(-18px - var(--d-corner-grow, 0px)) rgb(0 0 0 / 80%);
+  transform-origin: 50% 0;
+}
+
+/* One or two fields are all it asks: they are as tall as its buttons. */
+[data-lock-inside] input:not([data-code-field]) {
+  height: 40px;
+  padding: 0 12px;
+  font-size: 15px;
+}
+/* What the token's boxes say under them, right or wrong, has one place. */
+[data-lock-inside] [data-code-row] ~ p {
+  min-height: 2lh;
+}
+
+/* The token is taken: what was asked for goes as its tick is drawn, and the card says one thing. */
+[data-lock-inside] [data-lock-taken] > :first-child,
+[data-lock-inside] [data-lock-taken] > :nth-child(2) > :is(label, p) {
+  opacity: 0;
+  transition: opacity var(--dur-step) var(--ease-in);
+}
+
+/* Waiting for a yes: a letter in a thin ring. The ring's light goes round once each time the list is asked. */
+[data-lock-sign] {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 32%, transparent);
+}
+[data-lock-sign] > svg:last-child {
+  position: absolute;
+  inset: 0;
+}
+
+@media (prefers-contrast: more) {
+  [data-lock-frame] {
+    border-color: var(--color-line-strong);
+    background: var(--color-panel);
+  }
+}
+@media (forced-colors: active) {
+  [data-lock-ground] {
+    background-color: Canvas;
+  }
+  [data-lock-frame] {
+    border-color: CanvasText;
+    background: Canvas;
+  }
+}

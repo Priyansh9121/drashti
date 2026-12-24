@@ -1,0 +1,35 @@
+/* What is in a folder hangs from it on a thin line, each row on a small dot (TreeLines.tsx). */
+.tree-line {
+  position: absolute;
+  z-index: 1;
+  /* Over the 2 px between two rows. */
+  top: -2px;
+  bottom: 0;
+  width: 1px;
+  background: color-mix(in srgb, var(--color-muted) 45%, transparent);
+  pointer-events: none;
+
+  &[data-ends] {
+    bottom: auto;
+    height: calc(var(--tree-row) / 2 + 2px);
+  }
+  &[data-own]::after {
+    content: '';
+    position: absolute;
+    top: calc(var(--tree-row) / 2 - 0.5px);
+    left: -2px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--color-muted);
+  }
+}
+:has(> [aria-current='true'], > * > [aria-current='true']) > .tree-line[data-own]::after {
+  background: var(--console-ac, var(--color-accent));
+}
+@media (forced-colors: active) {
+  .tree-line,
+  .tree-line[data-own]::after {
+    background: CanvasText;
+  }
+}

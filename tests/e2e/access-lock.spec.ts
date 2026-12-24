@@ -46,6 +46,14 @@ async function locked(o: Parameters<typeof launchApp>[2] = {}): Promise<{
 const statusOf = (list: Awaited<ReturnType<typeof launchApp>>['access'], gmail: string) =>
   String(list.list.sheet.find('Access List', 'Gmail', gmail)?.['Status'] ?? '');
 
+/** I Have a Token: the card holds the token's boxes (alpha.31: a step of it, before that a tab). */
+async function tokenBoxes(lock: Page): Promise<void> {
+  const card = lock.getByTestId('access-lock');
+  if ((await card.getAttribute('data-step')) !== 'token') await lock.getByTestId('access-have-token').click();
+  await expect(card).toHaveAttribute('data-step', 'token');
+  await expect(lock.getByTestId('access-token')).toBeVisible();
+}
+
 /** I Have a Token, typed as a person would; answers once the list has been asked. */
 async function useToken(
   lock: Page,
@@ -54,7 +62,7 @@ async function useToken(
   token: string,
 ): Promise<void> {
   const asked = list.calls.filter((c) => c === 'redeem').length;
-  await lock.getByTestId('access-tab-token').click();
+  await tokenBoxes(lock);
   await lock.getByTestId('access-gmail').fill(gmail);
   await lock.getByTestId('access-token').fill(token);
   await lock.getByTestId('access-redeem').click();
@@ -104,7 +112,11 @@ test('a computer not let in opens to the lock screen; Request Access, Approve, a
     // The token came in an email to the person (from the approver's own account, in the list's Google account).
     expect(list.list.mailTo(PLACEHOLDER_PERSON).at(-1)?.subject).toBe('Your Drashti token');
 
-    // The lock screen hears it was approved, and turns to I Have a Token.
+    // It waits, saying what happens next; as it hears it was approved, the card holds the token's boxes.
+    await expect(lock.getByTestId('access-lock')).toHaveAttribute('data-step', 'waiting');
+    await expect(lock.getByRole('heading', { level: 1 })).toHaveText('Waiting for approval');
+    await expect(lock.getByTestId('access-gmail')).toHaveCount(0);
+    await expectNoSeriousA11yIssues(lock, 'the lock screen, waiting for approval');
     await lock.getByTestId('access-check-request').click();
     await expect(lock.getByTestId('access-message')).toContainText('Approved');
     await expect(lock.getByTestId('access-token')).toBeVisible();
@@ -155,7 +167,7 @@ test('Reject tells the person plainly, and nothing more happens; each link works
     expect(app.windows().filter((w) => !w.url().includes('lock.html'))).toEqual([]);
 
     // Asked again: a new request, whose links run out after 7 days (the list's own clock moved on).
-    await lock.getByTestId('access-tab-request').click();
+    await expect(lock.getByTestId('access-lock')).toHaveAttribute('data-step', 'gmail');
     await lock.getByTestId('access-request').click();
     await expect(lock.getByTestId('access-message')).toContainText('emailed');
     const again = list.list.linksFor(PLACEHOLDER_PERSON)?.approve ?? '';
@@ -226,7 +238,7 @@ test('the lock screen fits a small window and says what is wrong on the field it
     await expect(lock.getByText(ACCESS_ERROR_TEXT['bad-gmail'])).toBeVisible();
     await expect(lock.getByTestId('access-gmail')).toHaveAttribute('aria-invalid', 'true');
     await expectNoSeriousA11yIssues(lock, 'the lock screen, a Gmail that is not one');
-    await lock.getByTestId('access-tab-token').click();
+    await tokenBoxes(lock);
     await lock.getByTestId('access-gmail').fill(PLACEHOLDER_PERSON);
     await lock.getByTestId('access-token').fill('ABCD-EFGH');
     await lock.getByTestId('access-redeem').click();
