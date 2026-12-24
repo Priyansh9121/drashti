@@ -593,7 +593,7 @@ export type RestoreOutcome =
   | { restored: false; code: null; message: null }
   | {
       restored: false;
-      code: 'bad-request' | 'copy-failed' | 'swap-failed' | 'put-back' | CheckFailure;
+      code: 'bad-request' | 'copy-failed' | 'swap-failed' | 'put-back' | 'still-copying' | CheckFailure;
       message: string;
     }
   | {
@@ -1227,18 +1227,37 @@ export const restoreWaits = (userData: string): boolean => {
   return letGo === null;
 };
 
-/** applyPendingRestore in a process of its own (backup/worker.ts), once an earlier start's has ended. */
+/**
+ * applyPendingRestore in a process of its own (backup/worker.ts), once an earlier start's has ended. One whose Drashti has
+ * gone stops before it moves anything: so one that still copies after `waitMs` (its drive hangs) is left to itself, and
+ * Drashti opens. One that moves the library already reads no other drive, and is waited for to its end.
+ */
 export function restoreInTurn(
   userData: string,
   options: Parameters<typeof applyPendingRestore>[1],
+  waitMs = 30_000,
 ): RestoreOutcome {
-  const letGo = holdRestore(userData, 0x7fffffff);
-  try {
-    // The Drashti that asked has gone meanwhile: it throws, and the next one's own process does it.
+  let letGo = holdRestore(userData, waitMs);
+  if (!letGo && (existsSync(join(userData, RESTORE_JOURNAL)) || readFromBefore(userData)?.back))
+    letGo = holdRestore(userData, 0x7fffffff);
+  if (!letGo) {
+    takeRequest(userData);
+    return {
+      restored: false,
+      code: 'still-copying',
+      message:
+        'The library was not restored: an earlier Drashti that stopped is still copying a backup in. The library is as it was. Restart the computer, then choose File › Restore Library… again.',
+    };
+  }
+  // Throws once the Drashti that asked has gone: the next one's own process does it, or says why not.
+  const askedStill = () => {
     process.kill(process.ppid, 0);
-    return applyPendingRestore(userData, options);
+  };
+  try {
+    askedStill();
+    return applyPendingRestore(userData, { ...options, askedStill });
   } finally {
-    letGo?.();
+    letGo();
   }
 }
 
@@ -1250,7 +1269,7 @@ export function restoreInTurn(
  */
 export function applyPendingRestore(
   userData: string,
-  options: { schema: number; app: string; now: Date },
+  options: { schema: number; app: string; now: Date; askedStill?: () => void },
 ): RestoreOutcome {
   const back = stoppedRollBack(userData, options.now);
   if (back) return back;
@@ -1306,6 +1325,7 @@ export function applyPendingRestore(
     if (check.pool && check.media) {
       // A scheduled backup: the files it lists, from the pool shared by the backups beside it.
       for (const file of check.pool.files) {
+        options.askedStill?.();
         // Only a plain file really in the pool: never a link to a file of the computer's (security PATH-2).
         const source = join(check.pool.dir, file);
         if (!realPlace(check.pool.dir, source)?.inside || !lstatSync(source).isFile())
@@ -1321,7 +1341,10 @@ export function applyPendingRestore(
       // file it needs, so a listed one reached through a link refuses the whole restore instead (poolRefusal).
       cpSync(join(from, MEDIA), incomingMedia, {
         recursive: true,
-        filter: (source) => !lstatSync(source).isSymbolicLink(),
+        filter: (source) => {
+          options.askedStill?.();
+          return !lstatSync(source).isSymbolicLink();
+        },
       });
     if (check.originals) mergeOriginalSetSync(check.originals.root, incomingMedia, check.originals.set);
     try {
@@ -1395,6 +1418,7 @@ export function applyPendingRestore(
       incoming: { size: copied.size, mtimeMs: copied.mtimeMs },
       attempts: 0,
     };
+    options.askedStill?.();
     writeJournal(p.journal, journal);
   } catch (error) {
     cleanUp(p);
