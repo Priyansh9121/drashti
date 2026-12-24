@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SWITCH_STOPS } from '../../../../shared/appearance/switch-stops';
 import { crossDay, knobWay, windowStyles } from './day-crossing';
-import { beadStand, standAt, standing } from './day-look';
+import { beadStand, paintDay, standAt, standing } from './day-look';
 
 /*
  * The sun switch's crossing: the window as it was lies over the new look from the first frame it is drawn in, and is cut
@@ -119,6 +119,8 @@ beforeEach(() => {
     part.dataset['dayPart'] = name;
     pill.append(part);
   }
+  // It stands at the day, as the window does.
+  paintDay(pill as unknown as Element, standAt(1));
   vi.stubGlobal('performance', { now: () => clock });
   vi.stubGlobal('innerWidth', 1440);
   vi.stubGlobal('innerHeight', 900);
@@ -154,7 +156,7 @@ beforeEach(() => {
     getElementsByTagName: () => ({ length: elements }),
     createElement: () => new Part(),
     querySelector: (what: string) => (what.includes('showpiece31') ? over.at(-1) : null),
-    querySelectorAll: (what: string) => (what === '[data-day-switch]' ? [pill] : []),
+    querySelectorAll: (what: string) => (what.includes('[data-day-switch]') ? [pill] : []),
     body: Object.assign(page, { append: (part: Part) => over.push(part) }),
   });
 });
