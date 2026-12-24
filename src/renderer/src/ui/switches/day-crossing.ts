@@ -93,6 +93,10 @@ function slide(faces: readonly Element[], from: Stand, to: Stand): Promise<void>
 
 /** How long the light is on its way to the farthest corner. */
 const SPREADS = 620;
+/** The answer to the press: with the next frame the light's edge goes out from the knob, so far in so long, by itself. */
+const FIRST_FAR = 90;
+const FIRST_MS = 480;
+const firstAt = (ms: number): number => FIRST_FAR * (1 - (1 - Math.min(1, ms / FIRST_MS)) ** 3);
 /** Its bright edge, as a part of its own picture (window-change31.css). */
 const EDGE = 0.9 * 256;
 /** A window with more in it than this changes at once: to copy it would hold up the press. */
@@ -190,6 +194,8 @@ function drawnIn(id: string, choose: Asked['choose']): Promise<boolean> {
 }
 
 const frame = (): Promise<number> => new Promise((next) => requestAnimationFrame(next));
+/** Once the next frame is on the screen. */
+const onScreen = (): Promise<void> => frame().then(() => new Promise((next) => setTimeout(next)));
 
 /** The light goes out from there; the promise ends as it is gone, with the window in the look it was sent to. */
 function spread(from: DOMRect, own: Light, choose: Asked['choose']): Promise<void> {
@@ -201,21 +207,32 @@ function spread(from: DOMRect, own: Light, choose: Asked['choose']): Promise<voi
       const over = document.querySelector("[data-showpiece31='day']");
       const edge = document.createElement('i');
       edge.dataset['part'] = 'edge';
-      let was: HTMLElement;
+      over?.append(edge);
+      const ring = (r: number) => `translate(${String(x)}px, ${String(y)}px) scale(${String(r / EDGE)})`;
+      const born = performance.now();
+      const first = edge.animate(
+        Array.from({ length: 13 }, (_, i) => ({ transform: ring(near + firstAt((i / 12) * FIRST_MS)) })),
+        { duration: FIRST_MS, easing: CONSOLE_LINEAR30, fill: 'both' },
+      );
+      await onScreen();
+      if (spreading !== own) return;
+      let was: HTMLElement | null = null;
       try {
-        was = windowAsItWas();
+        if (over?.isConnected) was = windowAsItWas();
       } catch {
         // What cannot be copied changes at once: the colour asked for always comes.
+      }
+      if (!was) {
         await drawnIn(own.is, choose);
         return;
       }
-      over?.append(was, edge);
+      over?.prepend(was);
       const draw = (part: number) => {
         const r = near + (far - near) * part ** 1.5;
         const [d, whole] = [r.toFixed(1), `M0 0H${String(innerWidth)}V${String(innerHeight)}H0z`];
         const hole = `M${(x - r).toFixed(1)} ${y.toFixed(1)}a${d} ${d} 0 1 0 ${(2 * r).toFixed(1)} 0a${d} ${d} 0 1 0 ${(-2 * r).toFixed(1)} 0z`;
         was.style.clipPath = `path(evenodd, "${whole}${hole}")`;
-        edge.style.transform = `translate(${String(x)}px, ${String(y)}px) scale(${String(r / EDGE)})`;
+        edge.style.transform = ring(Math.max(r, near + firstAt(performance.now() - born)));
         edge.style.opacity = String(1 - 0.5 * part);
       };
       draw(0);
@@ -232,6 +249,7 @@ function spread(from: DOMRect, own: Light, choose: Asked['choose']): Promise<voi
         last = at;
         if (part >= 1) return;
         if (part <= 0 && own.way < 0) break;
+        first.cancel();
         draw(Math.max(0, part));
       }
       // What went live finds the knob where it belongs.

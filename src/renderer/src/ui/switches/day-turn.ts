@@ -27,16 +27,30 @@ export async function nearDay() {
 
 const plainly = (_choice: string, change: () => Promise<boolean>): Promise<boolean> => change();
 
+/** Say it, but never over another notice: that one may be about the show, this is about a colour. */
+function say(text: string, back?: () => void): void {
+  const { text: stands, undo: ours } = useNotice.getState();
+  if (stands !== null && ours?.text !== stands) return;
+  useNotice.setState({ text, undo: back ? { text, run: back } : null });
+}
+
 /** What was chosen before, in words, and the way back: said for a colour the switch itself cannot bring back. */
 function offerBack(before: AppearanceView): void {
   const now = useAppearance.getState().view;
   if (!now || now.choice === before.choice || stopOf(before.choice) >= 0) return;
   const named = (view: AppearanceView) => view.list.find((colour) => colour.id === view.shown)?.name ?? '';
-  const text =
+  const back = async () => {
+    await chooseAppearance(before.choice);
+    const { view, problem } = useAppearance.getState();
+    // One of their own, deleted since.
+    if (problem !== null) say(`${named(before)} is no longer there: ${named(view ?? now)} stays.`);
+  };
+  say(
     before.choice === FOLLOW
       ? `${named(now)}. Drashti no longer follows the computer.`
-      : `${named(now)}, in place of ${named(before)}.`;
-  useNotice.setState({ text, undo: { text, run: () => void chooseAppearance(before.choice) } });
+      : `${named(now)}, in place of ${named(before)}.`,
+    () => void back(),
+  );
 }
 
 /** Go to a stop: from a press on it, a key, or the knob let go near it (`on`, the switch in the hand). */
