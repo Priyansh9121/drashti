@@ -9324,9 +9324,9 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     const at = startTimeSchema.safeParse(time);
     if (!at.success)
       return { ok: false, message: 'Write the sabha’s time as hours and minutes, for example 19:30.' };
-    // A time already come today would go at once.
+    // A time already come (just after midnight, last night's too) would go at once.
     if (startTimeGone(at.data, Date.now()))
-      return { ok: false, message: 'That time has already come today: write the sabha’s time later today.' };
+      return { ok: false, message: 'That time has already come: write one still to come.' };
     const fields = startCountdownFields(at.data);
     const was = timers.list().find((t) => t.name === START_COUNTDOWN_NAME);
     const id = was ? (timers.update(was.id, fields) ? was.id : null) : timers.create(fields);
