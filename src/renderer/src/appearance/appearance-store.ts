@@ -21,6 +21,8 @@ import { revealColours31 } from '../motion/window-change31';
 
 interface AppearanceWindow {
   open: boolean;
+  /** The colour the sun switch is on its way to (ui/switches/day-turn.ts), until it is there. */
+  going: string | null;
   pending: boolean;
   view: AppearanceView | null;
   /** A choice that could not be made, in words, until the next one works. */
@@ -29,6 +31,7 @@ interface AppearanceWindow {
 
 export const useAppearance = create<AppearanceWindow>(() => ({
   open: false,
+  going: null,
   pending: false,
   view: null,
   problem: null,
@@ -79,12 +82,18 @@ export function closeAppearance(): void {
 
 let pendingChoices = 0;
 
-/** Choose Follow the computer or an appearance: every window changes at once. */
-export async function chooseAppearance(choice: string): Promise<void> {
+/**
+ * Choose Follow the computer or an appearance: every window changes at once. A card's colour is poured over the window;
+ * the sun switch shows its own way there (`show`).
+ */
+export async function chooseAppearance(
+  choice: string,
+  show: (choice: string, change: () => Promise<boolean>) => Promise<unknown> = revealColours31,
+): Promise<void> {
   pendingChoices++;
   useAppearance.setState({ pending: true });
   try {
-    await revealColours31(choice, async () => {
+    await show(choice, async () => {
       const result = await window.drashti.appearance.choose(choice);
       useAppearance.setState({ problem: result.ok ? null : result.message });
       return result.ok;
