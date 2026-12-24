@@ -1,10 +1,9 @@
 import type { CSSProperties } from 'react';
-import { BLACK } from '../../../shared/appearance/appearances';
 import { ACTION_SAFE, MESSAGE_BAND, TITLE_SAFE } from '../../../shared/safe-areas';
 import { cropLines, type Size } from '../../../shared/scaling';
 import type { ScreenGroupConfig } from '../../../shared/screens';
 import { useScreens } from '../screens/screens-store';
-import { guideLine } from '../boxes/guide-line';
+import { GUIDE_COLOURS, guideFrame, guideLine, guideTop, guideWords } from '../boxes/guide-line';
 import { useSafeAreas } from './safe-areas-store';
 
 /*
@@ -38,17 +37,6 @@ const label = (scale: number): CSSProperties => ({
   pointerEvents: 'none',
 });
 
-/**
- * Drawn over the slide, not the window (Sessions 39–40): its marks and words read against the slide whatever
- * the window's appearance, so they keep the dark appearances' accent, warning and danger (a light appearance's
- * darker shades would be lost on a dark slide).
- */
-const OVER_THE_SLIDE = {
-  '--color-accent': BLACK.colours.accent,
-  '--color-warning': BLACK.colours.warning,
-  '--color-danger': BLACK.colours.danger,
-} as CSSProperties;
-
 export function SafeAreas({ slide, scale }: { slide: Size; scale: number }) {
   const on = useSafeAreas((s) => s.on);
   const groups = useScreens((s) => s.snapshot?.groups);
@@ -79,23 +67,11 @@ export function SafeAreas({ slide, scale }: { slide: Size; scale: number }) {
     <div
       data-testid="safe-areas"
       aria-hidden="true"
-      style={{ position: 'absolute', inset: 0, pointerEvents: 'none', ...OVER_THE_SLIDE }}
+      style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
     >
-      <div
-        data-testid="safe-action"
-        style={{
-          ...inset(ACTION_SAFE),
-          border: `${String(px)}px dashed var(--color-guide)`,
-          boxShadow: guideLine(px).boxShadow,
-        }}
-      />
-      <div
-        data-testid="safe-title"
-        style={{ ...inset(TITLE_SAFE), border: `${String(px)}px dashed var(--color-accent)` }}
-      >
-        <span style={{ ...label(scale), left: 0, top: 0, color: 'var(--color-accent)' }}>
-          Words inside here
-        </span>
+      <div data-testid="safe-action" style={{ ...inset(ACTION_SAFE), ...guideFrame(px) }} />
+      <div data-testid="safe-title" style={{ ...inset(TITLE_SAFE), ...guideFrame(px) }}>
+        <span style={{ ...label(scale), ...guideWords(), left: 0, top: 0 }}>Words inside here</span>
       </div>
       <div
         data-testid="guide-message"
@@ -106,10 +82,12 @@ export function SafeAreas({ slide, scale }: { slide: Size; scale: number }) {
           width: w,
           top: messageTop,
           height: h - messageTop,
-          borderTop: `${String(px)}px dashed var(--color-warning)`,
+          ...guideTop(px, GUIDE_COLOURS.message),
         }}
       >
-        <span style={{ ...label(scale), right: 0, top: 0, color: 'var(--color-warning)' }}>A message</span>
+        <span style={{ ...label(scale), ...guideWords(GUIDE_COLOURS.message), right: 0, top: px }}>
+          A message
+        </span>
       </div>
       {cuts.map((c) => (
         <div
@@ -120,13 +98,13 @@ export function SafeAreas({ slide, scale }: { slide: Size; scale: number }) {
           data-x={c.x === null ? undefined : Math.round(c.x)}
           style={{
             position: 'absolute',
-            background: 'var(--color-danger)',
+            ...guideLine(px, GUIDE_COLOURS.cut),
             ...(c.y === null
               ? { left: c.x - px / 2, top: 0, width: px, height: h }
               : { top: c.y - px / 2, left: 0, height: px, width: w }),
           }}
         >
-          <span style={{ ...label(scale), left: 0, top: 0, color: 'var(--color-danger)' }}>
+          <span style={{ ...label(scale), ...guideWords(GUIDE_COLOURS.cut), left: 0, top: 0 }}>
             Cut on “{c.group}”
           </span>
         </div>
