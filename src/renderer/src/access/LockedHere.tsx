@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { type AccessView, LOCK_REASON_TEXT, LOCK_REASON_TITLE } from '../../../shared/access';
+import { type AccessView, LOCK_REASON_TEXT } from '../../../shared/access';
 import { type AppInfo, describeAppInfo } from '../../../shared/app-info';
 import { Button } from '../ui/Button';
 import { LockCard } from './LockCard';
+import { LOCK_REASON_TITLE } from './lock-titles';
 
 /*
  * The operator window while this computer is not let in (Session 54): only in a self-test, which shows its own
