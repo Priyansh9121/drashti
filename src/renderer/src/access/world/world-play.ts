@@ -63,9 +63,11 @@ export async function beginWorld(
       picture(lights, slow ? 4096 : undefined),
       picture(clouds),
     ]);
+    // One a frame: a page in which somebody types never waits for all three.
     for (const [i, name] of (['ground', 'lights', 'weather'] as const).entries()) {
+      await frame();
       const bitmap = pictures[i];
-      if (bitmap && !o.gone()) await scene.lay(name, bitmap, frame);
+      if (bitmap && !o.gone()) scene.lay(name, bitmap);
       bitmap?.close();
     }
     while (!o.gone() && !scene.isMade()) await frame();
