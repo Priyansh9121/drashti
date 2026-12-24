@@ -16,9 +16,9 @@ import {
 } from './day-look';
 
 /*
- * The sun switch's crossing (alpha.31, the owner's eclipse): the knob slides to its stop and its sign changes on the way,
- * while a light spreads from it over the window. Where the light has been the window is in its new look; before it, still
- * in the one it had, every word and key as plain as ever. A second press turns all of it round from where it is.
+ * The sun switch's crossing (alpha.31): the knob slides to its stop and its sign changes on the way, while a light spreads
+ * from it over the window. Where the light has been the window is in its new look; before it, still in the one it had, every
+ * word and key as plain as ever. A second press turns all of it round from where it is.
  *
  * The window itself is in its new look from the press on. What the light has not reached yet is covered by the window as
  * it was: a copy of its parts in a closed root of their own, drawn by the window's own styles and the colours it had, as a
@@ -31,7 +31,7 @@ const LONG = [520, 700, 820, 900] as const;
 /** One step of the drawing every so many ms; between two the graphics chip fills in. */
 const STEP = 36;
 
-/** Where the sun is dark time runs slower, or the eye would miss it. */
+/** Where the shadow comes over the light time runs slower, or the eye would miss it. */
 const slow = (sign: number): number => 1 + 3 * Math.max(0, 1 - Math.abs(sign - 1.6) / 0.3);
 /** Out of the hand at once, and softly to rest. */
 const eased = (t: number): number => 1 - (1 - t) ** 1.6;
