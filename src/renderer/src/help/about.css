@@ -41,9 +41,9 @@
 }
 [data-about-stand] path {
   fill: none;
-  stroke: color-mix(in oklab, var(--color-panel), var(--color-fg) 44%);
   stroke-width: 1.1px;
   stroke-linecap: round;
+  stroke: color-mix(in oklab, var(--color-panel), var(--color-fg) 44%);
 }
 [data-about-stand] [data-face] {
   fill: color-mix(in oklab, var(--color-panel), #000 8%);
@@ -55,10 +55,10 @@
   stroke: color-mix(in oklab, var(--color-panel), var(--color-fg) 24%);
 }
 [data-about-stand] [data-edge] {
-  stroke: var(--console-lit-line, var(--color-accent));
   stroke-width: 1.6px;
   /* A round end would show as a dot before the line begins. */
   stroke-linecap: butt;
+  stroke: var(--console-lit-line, var(--color-accent));
 }
 /* The lit lamps lie side by side in one picture; each takes its own part and stands where its unlit one does (the parts,
    in the picture's 1200 px: LIT in tools/ui-art/build_about_lamps.py). Behind it its light: round the flame, and on the
