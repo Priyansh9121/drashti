@@ -83,6 +83,13 @@
   min-height: 2lh;
 }
 
+/* The token is taken: what was asked for goes as its tick is drawn, and the card says one thing. */
+[data-lock-inside] form:has([data-state='taken']) > :first-child,
+[data-lock-inside] :has(> [data-state='taken']) > :is(label, p) {
+  opacity: 0;
+  transition: opacity var(--dur-step) var(--ease-in);
+}
+
 /* Waiting for a yes: a letter in a thin ring. The ring's light goes round once each time the list is asked. */
 [data-lock-sign] {
   position: relative;
