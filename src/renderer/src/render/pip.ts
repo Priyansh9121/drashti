@@ -5,7 +5,8 @@ import { GROUP_LAYERS } from '../../../shared/looks';
 import { PIP_OUT_MS } from '../../../shared/pip';
 import type { PipLayout } from '../../../shared/pip-layouts';
 import type { Size } from '../../../shared/scaling';
-import { cubicBezier, EASE, lerp, seg } from './easing';
+import { cubicBezier, EASE, seg } from './easing';
+import { lerp } from '../../../shared/lerp';
 import { dissolveCurve } from './transition-frame';
 
 /*

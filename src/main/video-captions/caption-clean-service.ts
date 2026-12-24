@@ -6,8 +6,7 @@ import {
   readCaptionWordsCsv,
   type CaptionWord,
 } from '../../shared/caption-words';
-import type { CaptionsShown } from '../../shared/captions';
-import { cleanCaption, cleanWords, type CleanLookup } from '../../shared/caption-clean/clean';
+import { cleanWords, type CleanLookup } from '../../shared/caption-clean/clean';
 import { CAPTION_CLEAN_HASH_PREFIX, cleanPhraseKey } from '../../shared/caption-clean/key';
 import {
   CAPTION_CLEAN_EN,
@@ -18,27 +17,22 @@ import {
 import {
   addCleanWords,
   parseCleanWords,
-  type CaptionCleanCount,
   type CaptionCleanResult,
   type CaptionCleanView,
 } from '../../shared/caption-clean/words';
-import type { Heard, SpeechLanguage } from '../../shared/speech';
+import type { SpeechLanguage } from '../../shared/speech';
 import type { VideoCaptionTrack } from '../../shared/video-captions';
 import { plural } from '../../shared/text';
 
 /*
  * Words left out of captions (alpha.24, QA24-CAPCLEAN-1; the owner: "sensor bad words accross all 4 languages. do
- * not show them"): live captions and translated captions never show a bad word, on any screen, in the stream or its
- * recording, or in a sound recording's caption draft. The word is simply left out.
+ * not show them"): a video's captions never show a bad word, on any screen, in the stream or its recording. The word is
+ * simply left out.
  *
- * The seam (src/main/index.ts): every phrase heard passes heard() right after the caption words' spelling fixer,
- * before anything else sees it (today's captions, caption AI, the operator's correction panel, the draft); an operator's
- * typed correction passes correction() where it comes in, before the coordinator and the live translator (the captions
- * join, review S1); and every caption passes shown() last, just before the screens (so a translation, after
- * translating, and an operator's correction too). Each word is checked against every language's words: Drashti's own
- * list (hashes only: shared/caption-clean/list.ts), the admin's own (the library, migration 094) and, in tests only,
- * the test switch's placeholder words. A caption that cannot be checked is not shown. The log says counts, never a
- * word; the operator window is told only how many words were left out since captions were turned on.
+ * A track passes track() where it is read for the screens (src/main/index.ts, cleanVideoCaptions). Each word is checked
+ * against every language's words: Drashti's own list (hashes only: shared/caption-clean/list.ts), the admin's own (the
+ * library, migration 094) and, in tests only, the test switch's placeholder words. A caption that cannot be checked is
+ * not shown. The log never says a word.
  */
 
 export type CaptionCleanList = Readonly<Record<SpeechLanguage, readonly string[]>>;
@@ -67,8 +61,6 @@ export interface CaptionCleanDeps {
   /** The system's Open and Save dialogs; null when cancelled. */
   pickImport: () => Promise<string | null>;
   pickExport: (defaultName: string) => Promise<string | null>;
-  /** The count changed: the operator window is told (a number, never a word). */
-  changed: (count: CaptionCleanCount) => void;
   /** The admin's list changed: the screens' video captions are drawn again with it. */
   listChanged?: () => void;
   log: { info(message: string): void; warn(message: string): void };
@@ -100,17 +92,6 @@ export class CaptionCleanService {
   private readonly own: ReadonlySet<string>;
   private readonly ownCounts: Record<SpeechLanguage, number>;
   private readonly hash: (key: string) => string;
-  private leftOut = 0;
-  /** The phrase being heard and how many it leaves out, counted once it is final or the next one starts. */
-  private hearing: { id: string; left: number } | null = null;
-  /**
-   * The hash of the last caption the screens were given that had words left out, so a repaint is not counted again:
-   * never the caption itself (review F3).
-   */
-  private lastShown = '';
-  /** The same for the stage band beside a translation (alpha.24 captions join, J1). */
-  private lastStage = '';
-  private on = false;
   private failedOnce = false;
   private readonly bad: CleanLookup;
   /**
@@ -145,101 +126,10 @@ export class CaptionCleanService {
     return false;
   }
 
-  /** A phrase heard with the bad words left out (each other word as it came); as it came when none is. */
-  heard(h: Heard): Heard {
-    let cleaned: { heard: Heard; left: number };
-    try {
-      cleaned = this.cleanHeard(h);
-    } catch {
-      this.failed();
-      return { ...h, final: false, words: [], text: '' };
-    }
-    this.countHeard(h, cleaned.left);
-    const out = cleaned.heard;
-    // A final phrase left with nothing goes on as an empty partial of its own id (review F4): the hub passes it on
-    // (a final phrase must have words), and what showed of it while it was heard comes off the screens.
-    return out.final && (out.words.length === 0 || out.text === '')
-      ? { ...out, final: false, words: [], text: '' }
-      : out;
-  }
-
-  private cleanHeard(h: Heard): { heard: Heard; left: number } {
-    const words = cleanWords(
-      h.words.map((w) => w.text),
-      this.bad,
-    );
-    const text = cleanCaption(h.text, this.bad);
-    const left = Math.max(words.left, text.left);
-    if (left === 0) return { heard: h, left };
-    const kept = words.kept.map(({ from, text: t }) => {
-      const word = h.words[from];
-      if (!word) throw new Error('A word is missing.');
-      return word.text === t ? word : { ...word, text: t };
-    });
-    // The phrase's text as its words that stay; a partial with no words yet keeps its own text, cleaned.
-    const shownText = h.words.length > 0 ? kept.map((w) => w.text).join(' ') : text.text;
-    return { heard: { ...h, words: kept, text: shownText }, left };
-  }
-
-  /**
-   * An operator's typed correction (alpha.24 captions join, review S1) with the bad words left out as a heard phrase's
-   * are, before anything sees it: apply() (the coordinator) is given the cleaned text, so the live translator, the
-   * operator's review and every screen are too, and says whether it took it. A correction left with nothing is refused,
-   * as an empty one is, and so is one that cannot be checked. Its words left out count once, when it is applied.
-   */
-  correction(text: string, apply: (cleaned: string) => boolean): boolean {
-    let cleaned: { text: string; left: number };
-    try {
-      cleaned = cleanCaption(text, this.bad);
-    } catch {
-      this.failed();
-      return false;
-    }
-    if (cleaned.text.trim() === '') return false;
-    const applied = apply(cleaned.text);
-    if (applied) this.add(cleaned.left);
-    return applied;
-  }
-
-  /**
-   * The lines for the screens with the bad words left out (a line left empty goes), and beside a translation the
-   * stage screens' own band too (alpha.24 captions join, J1: the speaker's words as heard, or an operator's
-   * correction; a band left empty is null). Nothing is shown only when neither has words left.
-   */
-  shown(captions: CaptionsShown | null): CaptionsShown | null {
-    if (captions === null) return null;
-    try {
-      const cleaned = this.cleanLines(captions.lines);
-      const band = captions.stage ?? null;
-      const staged = band === null ? null : this.cleanLines(band.lines);
-      if (cleaned.left === 0 && (staged === null || staged.left === 0)) return captions;
-      // Each band counts once however often it is painted, and not again when only the other one changes.
-      if (cleaned.left > 0)
-        this.lastShown = this.countShown(this.lastShown, captions.language, captions.lines, cleaned.left);
-      if (band !== null && staged !== null && staged.left > 0)
-        this.lastStage = this.countShown(this.lastStage, band.language, band.lines, staged.left);
-      const stage =
-        band === null || staged === null || staged.left === 0
-          ? band
-          : staged.lines.length === 0
-            ? null
-            : { ...band, lines: staged.lines };
-      if (cleaned.lines.length === 0 && (stage === null || stage.lines.length === 0)) return null;
-      return {
-        ...captions,
-        lines: cleaned.lines,
-        ...(captions.stage !== undefined ? { stage } : {}),
-      };
-    } catch {
-      this.failed();
-      return null;
-    }
-  }
-
   /**
    * A video's caption track (a file beside it, a YouTube download's automatic track among them) as the screens show
    * it (the owner: "Yes, clean them too"): each cue with the words left out, its lines and times kept; a cue left with
-   * nothing is dropped, and a cue that cannot be checked is not shown. Never counted. The same object while the track
+   * nothing is dropped, and a cue that cannot be checked is not shown. The same object while the track
    * and the lists are unchanged.
    */
   track(track: VideoCaptionTrack | null): VideoCaptionTrack | null {
@@ -284,20 +174,8 @@ export class CaptionCleanService {
     return { lines: kept.map((l) => l.join(' ')).filter((l) => l !== ''), left: cleaned.left };
   }
 
-  /** Captions turned on or off on this computer: from nothing again each time they are turned on. */
-  captionsOn(on: boolean): void {
-    const was = this.on;
-    this.on = on;
-    if (!on || was) return;
-    this.leftOut = 0;
-    this.hearing = null;
-    this.lastShown = '';
-    this.lastStage = '';
-    this.deps.changed({ leftOut: 0 });
-  }
-
   view(): CaptionCleanView {
-    return { words: this.list, own: { ...this.ownCounts }, leftOut: this.leftOut };
+    return { words: this.list, own: { ...this.ownCounts } };
   }
 
   /** The admin's list, whole, as the dialog sends it after a change: each word checked again. */
@@ -365,33 +243,6 @@ export class CaptionCleanService {
     this.adminKeys = keysOf(this.list.map((w) => w.word));
     this.version += 1;
     this.deps.listChanged?.();
-  }
-
-  /** A phrase counts once: its last revision's words, when it is final or the next phrase starts. */
-  private countHeard(h: Heard, left: number): void {
-    let more = 0;
-    if (this.hearing && this.hearing.id !== h.id) more += this.hearing.left;
-    if (h.final) {
-      more += left;
-      this.hearing = null;
-    } else this.hearing = { id: h.id, left };
-    this.add(more);
-  }
-
-  /**
-   * A caption's band counts once however often the screens are given it again (a repaint, other line breaks): its
-   * hash, to keep as the band's last.
-   */
-  private countShown(last: string, language: SpeechLanguage, lines: readonly string[], left: number): string {
-    const key = captionCleanHash(`${language}\n${lines.join(' ')}`);
-    if (key !== last) this.add(left);
-    return key;
-  }
-
-  private add(more: number): void {
-    if (more === 0) return;
-    this.leftOut += more;
-    this.deps.changed({ leftOut: this.leftOut });
   }
 
   private failed(): void {

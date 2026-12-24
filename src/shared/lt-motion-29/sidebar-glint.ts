@@ -20,14 +20,13 @@ import {
   LT_CALM_OUT_MS_29,
   LT_CALM_TAKEOVER_MS_29,
   fromPanel,
-  lerp,
-  lerpRect,
   ornamentOp,
   partRect,
   phaseMs,
   type Part29,
 } from './rw1b-geometry';
 import { ltOutFromLoop29 } from './out-from-loop';
+import { lerp, lerpRect } from '../lerp';
 
 export const SIDEBAR_GLINT_ID = 'sidebar-glint';
 export const SIDEBAR_GLINT_SHA256 = '2aab59251f899c1df63204ae9d3fbbd318d36fffc76befe65bee23830b42e269';

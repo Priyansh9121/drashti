@@ -31,7 +31,6 @@ export const LND_CALM_OUT_MS = 180;
 export const LND_LINE_HEIGHT = 1.25;
 
 export const clamp01 = (n: number): number => Math.min(1, Math.max(0, n));
-export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 /** Tidy numbers for strings: three decimals, never -0. */
 export const num = (n: number): string => String(Math.round(n * 1000) / 1000 || 0);
 
@@ -42,8 +41,6 @@ export const rect = (x: number, y: number, width: number, height: number): LtRec
   height,
 });
 export const bandRect = (box: LtBox29): LtRect29 => rect(0, 0, box.width, box.height);
-export const lerpRect = (a: LtRect29, b: LtRect29, t: number): LtRect29 =>
-  rect(lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.width, b.width, t), lerp(a.height, b.height, t));
 
 /** The name line's box (a band without measured lines reads as one whole-band name). */
 export const nameRect = (box: LtBox29): LtRect29 => box.lines[0]?.rect ?? bandRect(box);

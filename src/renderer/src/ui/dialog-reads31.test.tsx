@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type * as ReactDom from 'react-dom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfirmDialog, Dialog } from './Dialog';
@@ -14,7 +15,7 @@ import type { TimerKind, TimerState } from '../../../shared/timers';
  */
 
 vi.mock('react-dom', async (all) => ({
-  ...(await all<typeof import('react-dom')>()),
+  ...(await all<typeof ReactDom>()),
   createPortal: (what: ReactNode) => what,
 }));
 

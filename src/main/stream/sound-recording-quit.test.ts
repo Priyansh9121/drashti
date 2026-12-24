@@ -68,7 +68,7 @@ describe('Record sound as Drashti quits (Session 58, X2: the alpha.16 review’s
   /** 100 ms of sound ending now, as the stream's page sends it. */
   const heard = (rec: SoundRecording) => {
     clock += 100;
-    rec.chunk(TONE, clock, clock - 100);
+    rec.chunk(TONE, clock - 100);
   };
 
   async function theFile(): Promise<string> {
