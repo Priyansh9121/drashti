@@ -1,5 +1,5 @@
 import type { ShowFrame } from './frame';
-import { fontOf, remembered, sheet, wideOf } from './kit';
+import { fontOf, remembered, wideOf } from './kit';
 import { wholeOf } from './store';
 
 /*
@@ -159,7 +159,9 @@ function beadsOf(deep: Float32Array, w: number, h: number): Float32Array {
 function* made(f: ShowFrame, ch: string): Generator<undefined, Form> {
   const w = Math.round(wideOf(ch) * FINE) + 2 * ROOM_AT;
   const h = FORM_H;
-  const [, ctx] = sheet(w, h);
+  // Written by the processor: read back from the chip, it would wait for all the chip has to do.
+  const on = Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const ctx = on.getContext('2d', { willReadFrequently: true });
   const cover = new Float32Array(w * h);
   if (ctx) {
     ctx.font = fontOf(f, FINE);

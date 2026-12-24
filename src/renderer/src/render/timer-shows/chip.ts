@@ -82,9 +82,28 @@ function make(): Own | null {
   // program is ready without waiting for it.
   const small = gl.getExtension('EXT_color_buffer_float') !== null;
   const tells = gl.getExtension('KHR_parallel_shader_compile');
-  const programs = new Map<string, { on: WebGLProgram; ready: boolean; paint: Paint }>();
+  const programs = new Map<
+    string,
+    {
+      on: WebGLProgram;
+      places: Map<string, WebGLUniformLocation | null>;
+      ready: boolean;
+      drew: boolean;
+      paint: Paint;
+    }
+  >();
   const pictures = new Map<string, WebGLTexture>();
   const view = [2, 2] as [number, number];
+  // A program's first drawing is put together by the chip only then, and may take it a tenth of a second: until that is
+  // over the page asks the chip nothing, or it would stand still as long.
+  let first: WebGLSync | null = null;
+  const caughtUp = (): boolean => {
+    if (first === null) return true;
+    if (gl.getSyncParameter(first, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
+    gl.deleteSync(first);
+    first = null;
+    return true;
+  };
   return {
     canvas,
     start: (w, h) => {
@@ -101,11 +120,7 @@ function make(): Own | null {
       if (!own) {
         const on = program(gl, points);
         const places = new Map<string, WebGLUniformLocation | null>();
-        const place = (of: string): WebGLUniformLocation | null => {
-          let at = places.get(of);
-          if (at === undefined) places.set(of, (at = gl.getUniformLocation(on, of)));
-          return at;
-        };
+        const place = (of: string): WebGLUniformLocation | null => places.get(of) ?? null;
         const set: Paint['set'] = (of, ...values) => {
           const [a = 0, b = 0, c = 0, d = 0] = values;
           if (values.length === 1) gl.uniform1f(place(of), a);
@@ -122,12 +137,17 @@ function make(): Own | null {
           over: ({ x, y, w, h }) => {
             set('uPlace', x, y, w, h);
             gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+            if (own?.drew !== false) return;
+            own.drew = true;
+            if (first === null) first = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+            gl.flush();
           },
         };
-        programs.set(name, (own = { on, ready: false, paint }));
+        programs.set(name, (own = { on, places, ready: false, drew: false, paint }));
       }
       const { on } = own;
       if (!own.ready) {
+        waitFor(caughtUp);
         if (tells) waitFor(() => gl.getProgramParameter(on, tells.COMPLETION_STATUS_KHR) === true);
         if (gl.getProgramParameter(on, gl.LINK_STATUS) !== true)
           throw new Error(
@@ -137,7 +157,12 @@ function make(): Own | null {
           );
         own.ready = true;
         gl.useProgram(on);
-        for (let i = 0; i < 4; i++) gl.uniform1i(gl.getUniformLocation(on, `uPicture${String(i)}`), i);
+        const many = gl.getProgramParameter(on, gl.ACTIVE_UNIFORMS) as number;
+        for (let i = 0; i < many; i++) {
+          const { name: of = '' } = gl.getActiveUniform(on, i) ?? {};
+          own.places.set(of, gl.getUniformLocation(on, of));
+        }
+        for (let i = 0; i < 4; i++) gl.uniform1i(own.places.get(`uPicture${String(i)}`) ?? null, i);
       }
       gl.useProgram(on);
       own.paint.set('uView', ...view);

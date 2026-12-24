@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const NAMES = ['uView', 'uPlace', 'uPicture0'];
 /** A page whose canvases have a graphics chip that keeps count of what it is asked, and may lose its context. */
 function page() {
   const did = {
@@ -10,6 +11,9 @@ function page() {
     lost: false,
     gone: 0,
     links: true,
+    /** The chip still puts together what it was given. */
+    behind: false,
+    asked: 0,
   };
   const chip = () => {
     did.contexts++;
@@ -20,7 +24,13 @@ function page() {
       createTexture: () => ({ made: ++did.pictures }),
       getAttachedShaders: () => [],
       getProgramInfoLog: () => 'does not link',
-      getProgramParameter: () => did.links,
+      getProgramParameter: (_: unknown, what: string) => {
+        did.asked++;
+        return what === 'ACTIVE_UNIFORMS' ? NAMES.length : did.links;
+      },
+      getActiveUniform: (_: unknown, i: number) => ({ name: NAMES[i] }),
+      fenceSync: () => ({}),
+      getSyncParameter: () => (did.behind ? 'UNSIGNALED' : 'SIGNALED'),
       getUniformLocation: (_: unknown, name: string) => name,
       getExtension: (name: string) =>
         name === 'WEBGL_lose_context' ? { loseContext: () => did.gone++ } : null,
@@ -94,6 +104,30 @@ describe('the graphics chip for timers', () => {
     expect(Array.from({ length: 6 }, draws)).toEqual(Array(6).fill(false));
     expect([did.contexts, did.gone]).toEqual([4, 4]);
     expect(ctx.drawImage).not.toHaveBeenCalled();
+  });
+
+  it('asks nothing of a chip that still puts its first program together, while a show is made ahead', async () => {
+    const did = page();
+    const { onChip } = await import('./chip');
+    const { drawnWithin, isLater } = await import('./store');
+    const both = (): boolean => {
+      try {
+        return onChip(hall(), 100, 100, (chip) => {
+          for (const show of ['one', 'two'])
+            chip.with(show, 'void main() {}').over({ x: 0, y: 0, w: 1, h: 1 });
+        });
+      } catch (error) {
+        expect(isLater(error)).toBe(true);
+        return false;
+      }
+    };
+    did.behind = true;
+    expect(drawnWithin(1000, both)).toBe(false);
+    const { asked } = did;
+    expect([drawnWithin(1000, both), drawnWithin(1000, both), did.asked]).toEqual([false, false, asked]);
+    did.behind = false;
+    expect(drawnWithin(1000, both)).toBe(true);
+    expect([did.programs, did.gone]).toEqual([2, 0]);
   });
 
   it('is not used on a computer that has none or draws without it', async () => {
