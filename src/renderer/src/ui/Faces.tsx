@@ -5,24 +5,21 @@ import { consoleAnswerMotion30 } from './use-console-motion30';
 import './faces.css';
 
 /*
- * Who is connected, at a glance (alpha.31; the owner's recording of 25 Dec): the first letters of three names, one over
- * the other, and how many more. Pointed at or pressed they fan out with the names. The fan lies over the page and takes
- * no press, so nothing beside it moves or is in the way.
+ * Who is connected, at a glance (alpha.31; the owner's recording of 25 Dec): the first letter of three names, one over
+ * the other, and how many more. Pointed at or pressed they fan out where they are, each over its name. The fan lies over
+ * the page and takes no press, so nothing beside it moves or is in the way.
  */
 const FEW = 3;
 const FAN = 6;
 /** How far apart two stand, one over the other and fanned out (faces.css has the same). */
-const STEP = { shut: 16, open: 62 } as const;
+const STEP = { shut: 18, open: 74 } as const;
+const FACE = 24;
 
-/** The first letters of the first and the last word, whole letters in any script. */
-export function initialsOf(name: string): string {
-  const words = name.split(/[\s\-_.,()]+/u).filter((word) => /[\p{L}\p{N}]/u.test(word));
-  const ends = words.length > 1 ? [words[0], words.at(-1)] : words;
-  const letters = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
-  return ends
-    .map((word) => [...letters.segment(word ?? '')][0]?.segment ?? '')
-    .join('')
-    .toLocaleUpperCase();
+/** Its first letter, whole in any script: a second would lie under the next one. */
+export function letterOf(name: string): string {
+  const letters = new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(name);
+  const first = [...letters].find(({ segment }) => /[\p{L}\p{N}]/u.test(segment));
+  return first?.segment.toLocaleUpperCase() ?? '';
 }
 
 /** Where each comes from as the fan opens, in px from where it will stand. */
@@ -42,10 +39,16 @@ function Fan({ names, over }: { names: readonly string[]; over: HTMLElement }) {
     const box = node.getBoundingClientRect();
     const middle = at.left + at.width / 2 - box.width / 2;
     const left = Math.max(4, Math.min(middle, window.innerWidth - box.width - 4));
-    node.style.left = `${String(left)}px`;
-    node.style.top = `${String(at.top - box.height - 6 < 4 ? at.bottom + 6 : at.top - box.height - 6)}px`;
-    if (!consoleAnswerMotion30()) return;
     const faces = [...node.children];
+    // The letters where they lay, one beside the other now, and each name under its own.
+    const face = faces[0]?.getBoundingClientRect().top ?? box.top;
+    const top = Math.min(
+      at.top + (at.height - FACE) / 2 - (face - box.top),
+      window.innerHeight - box.height - 4,
+    );
+    node.style.left = `${String(left)}px`;
+    node.style.top = `${String(top)}px`;
+    if (!consoleAnswerMotion30()) return;
     const plan = { duration: ANSWERS31.grow, easing: MORPH31 };
     play31(node, [{ opacity: 0 }, { opacity: 1 }], plan);
     faces.forEach((face, i) => {
@@ -71,7 +74,7 @@ function Fan({ names, over }: { names: readonly string[]; over: HTMLElement }) {
     >
       {seen.map((name, i) => (
         <span key={`${name}${String(i)}`}>
-          <span data-face="">{initialsOf(name)}</span>
+          <span data-face="">{letterOf(name)}</span>
           <span>{name}</span>
         </span>
       ))}
@@ -114,7 +117,7 @@ export function Faces({ names, what }: { names: readonly string[]; what: string 
       >
         {names.slice(0, FEW).map((name, i) => (
           <span key={`${name}${String(i)}`} data-face="">
-            {initialsOf(name)}
+            {letterOf(name)}
           </span>
         ))}
         {names.length > FEW && <span data-face="">+{names.length - FEW}</span>}
