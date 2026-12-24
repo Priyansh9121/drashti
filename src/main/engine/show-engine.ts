@@ -794,10 +794,19 @@ export class ShowEngine {
     return this.pageTime.of(this.state, this.clockSet);
   }
 
-  /** The slide the show is at, also once it is cleared or deleted: kept with its place for a start after a crash. */
-  slideAt(): string | undefined {
-    const was = this.state.live.presentationId === null ? null : this.seen.get(this.state.live)?.slide;
-    return was?.in[was.at]?.id;
+  /**
+   * For a start after a crash, what the place alone does not say: the slide the show is at, also once it is cleared or
+   * deleted; or, a sound's row live over the slide up and that slide deleted, the place it left.
+   */
+  slideAt(): { slideId?: string; goneAt?: number } {
+    const { live, layers } = this.state;
+    const was = this.seen.get(live)?.slide;
+    const id = was?.in[was.at]?.id;
+    if (!was || id === undefined) return {};
+    if (live.presentationId !== null) return { slideId: id };
+    const under = layers.slide?.slide.id === id ? this.source.order(layers.slide.presentationId, null) : null;
+    const now = under && placeNow(was, under.slides);
+    return now && 'goneAt' in now ? now : {};
   }
 
   /** How far the computer's clock has been set in all, looked at now: the one count of it, said with every message. */
