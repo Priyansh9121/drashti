@@ -22,7 +22,7 @@ When a control disappears or becomes disabled while it has the keyboard, focus s
 
 **Today** (since alpha.28), the middle's welcome, takes none of the show keys: they work at once while it shows. **Esc** leaves it when nothing else takes the key, as a pick on the left or opening a playlist does, and **Drashti**, at the top left, brings it back. The keys are the same in every colour.
 
-**What it is.** The keys for running a sabha, written as your computer writes them: a column for Windows, one for a Mac with Apple silicon and one for a Mac with Intel. They work while no field has the keyboard (click an empty part of the window first).
+**What it is.** The keys for running a sabha, written as your computer writes them: a column for Windows, one for a Mac with Apple silicon and one for a Mac with Intel. They work while no field has the keyboard (click an empty part of the window first). A presentation clicker’s **Page Down** and **Page Up** work while you type in a field of one line or have a menu open too (since alpha.31).
 
 **When you would use it.** All through the sabha.
 
@@ -36,7 +36,7 @@ When a control disappears or becomes disabled while it has the keyboard, focus s
 
 ### The operator window, in Pro Mode and Simple Mode
 
-**Space on a button.** Space presses a button reached with **Tab**, as **Enter** does. On the show’s own controls (slide rows, Next, Back, Black-out and the clears), the sound levels’ mute switches and the Simple/Pro switch, Space stays **Next**. Space stays **Next** on a button clicked with the mouse too. A menu or dialog keeps its own keys.
+**Space on a button.** Space presses a button reached with **Tab**, as **Enter** does. On the show’s own controls (slide rows, Next, Back, Black-out and the clears), the sound levels’ mute switches and the Simple/Pro switch, Space stays **Next**. Space stays **Next** on a button clicked with the mouse too. A menu or dialog keeps its own keys; a clicker’s stay **Next** and **Back** in a menu and in a dialog’s field of one line.
 
 Simple Mode has no keys for Screens, Search, the quick bar, Remove, Move or Go on a cued video; there **Ctrl+1** and **Ctrl+2** (**⌘1** and **⌘2** on a Mac) only turn the screens on, and Undo puts back what Clear all took down.
 
@@ -279,7 +279,7 @@ In the Appearance window, **Motion** is a choice of one: the arrows choose **Bol
 
 ### The Sabha flow and Picture in Picture…
 
-The Picture in Picture window opens from the top bar, or from the **Tools** menu. Tab reaches its source, layout, corner and size choices; the arrows move within a choice. **Go live in Picture in Picture** puts the box up, **Swap big and small** changes the pictures over, and **Go off** takes only the box off. Opened with the keyboard, the window starts on the chosen source. While nothing in it has the keyboard, the show’s keys work from there as in Drashti’s main window, with a box up or not: **Space** and **→** are **Next**, **←** is **Back**. That is so when the mouse opens it, after **Go live in Picture in Picture**, and after a press there with the mouse while the box is up. **Tab** gives the keys back to the window. With Help on, its **?** opens a card: Esc closes that card before closing the window.
+The Picture in Picture window opens from the top bar, or from the **Tools** menu. Tab reaches its source, layout, corner and size choices; the arrows move within a choice. **Go live in Picture in Picture** puts the box up, **Swap big and small** changes the pictures over, and **Go off** takes only the box off. Opened with the keyboard, the window starts on the chosen source. While nothing in it has the keyboard, the show’s keys work from there as in Drashti’s main window, with a box up or not: **Space** and **→** are **Next**, **←** is **Back**. That is so when the mouse opens it, after **Go live in Picture in Picture**, and after a press there with the mouse while the box is up. **Tab** gives the keys back to the window, but a clicker’s stay the show’s there except in a list. With Help on, its **?** opens a card: Esc closes that card before closing the window.
 
 To zoom the Sabha flow with the mouse, hold **Ctrl** (**⌘** on a Mac) and turn the wheel, or pinch.
 
