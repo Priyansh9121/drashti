@@ -262,7 +262,7 @@ export const inTheirPlace = (
 ): Promise<void> =>
   page.evaluate(
     async ({ all, words }) => {
-      const lent = ((globalThis as Lent).a31Lent ??= new Map());
+      const lent = ((globalThis as Lent).a31Lent ??= new Map<Text, { was: string; now: string }>());
       for (const [node, { was, now }] of lent) if (node.data === now) node.data = was;
       lent.clear();
       if (words === null) return;

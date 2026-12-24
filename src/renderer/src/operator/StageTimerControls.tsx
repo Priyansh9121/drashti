@@ -10,7 +10,7 @@ import { useEngine } from '../engine/engine-store';
 import { ClockStyleContext } from '../render/clock-style';
 import { TimerText } from '../render/TimerText';
 import { Truncate } from '../ui/Truncate';
-import { dispatch } from './actions';
+import { TimerKeys } from './TimerKeys';
 import { useOperateOnly } from '../simple/simple-features-store';
 
 /*
