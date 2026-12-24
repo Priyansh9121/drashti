@@ -6,7 +6,7 @@ How Drashti looks on this computer, how it opens, and what it does by itself: ba
 
 **What it is.** Where the parts of the Pro Mode window sit. There is one arrangement, **A Console**: the library on the left, the slides in the middle, LIVE on the right, the ten tools down the far right, and the bar with **Clear all**, **Help** and **Black-out** along the bottom.
 
-The top bar has the date, what is live, **Stream**, **Phones**, **Picture in Picture**, the number of screens, **Screens**, **Audience**, **Stage** and the **Pro** and **Simple** switch. In a narrow window their words give way to icons: rest the mouse on one to read its name. A long line of what is live ends in “…”: rest the mouse on it to read it whole. Simple Mode keeps its own plain window, in the chosen colours.
+The top bar has the date, what is live, **Stream**, **Phones**, **Picture in Picture**, the number of screens, **Screens**, **Audience**, **Stage** and the **Pro** and **Simple** switch. In a narrow window their words give way to icons: rest the mouse on one to read its name. Rest it on any of them for a moment and a small card says how it stands, before you press: whether you are on air and for how long, which phones are connected, what each screen shows now. The card closes by itself as the mouse leaves. A long line of what is live ends in “…”: rest the mouse on it to read it whole. Simple Mode keeps its own plain window, in the chosen colours.
 
 **When you would use it.** There is nothing to choose. You can make the columns wider or narrower to suit the desk.
 

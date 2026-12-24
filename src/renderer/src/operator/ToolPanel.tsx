@@ -82,7 +82,9 @@ function lay(panel: HTMLElement, needs: Needs): Box31 | null {
 }
 
 const FADE = { duration: 120, easing: CONSOLE_OUT30 } as const;
-const ROW = { duration: 170, easing: CONSOLE_OUT30, fill: 'backwards' } as const;
+/** A row begins as the pane has come to where it stands. */
+const ROW_AFTER = 45;
+const ROW = { duration: 140, easing: CONSOLE_OUT30, fill: 'backwards' } as const;
 
 /** The column's pane grows to the panel's, and the rows come out of a blur, each just behind the one above it. */
 function openOut(panel: HTMLElement, column: Box31 | null): void {
@@ -107,7 +109,7 @@ function openOut(panel: HTMLElement, column: Box31 | null): void {
         { opacity: 0, filter: 'blur(6px)', transform: 'translateX(18px)' },
         { opacity: 1, filter: 'blur(0px)', transform: 'none' },
       ],
-      { ...ROW, delay: i * 5 },
+      { ...ROW, delay: ROW_AFTER + i * 4 },
     );
   });
 }

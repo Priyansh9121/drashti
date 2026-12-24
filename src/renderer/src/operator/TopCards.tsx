@@ -122,7 +122,13 @@ export function TopCards({ keys, platform }: { keys: RefObject<HTMLElement | nul
           play31(part, [{ transform: from31(there, here) }, { transform: 'none' }], MOVE);
       });
     const words = node.querySelector('.top-card-words');
-    if (words) play31(words, [{ opacity: 0 }, { opacity: 1 }], FADE);
+    // They wait for the pane to be under them.
+    if (words)
+      play31(words, [{ opacity: 0 }, { opacity: 1 }], {
+        ...FADE,
+        delay: moves ? 70 : 0,
+        fill: 'backwards',
+      });
   }, [of, id, goes, code]);
 
   if (!of?.row.isConnected || !id || !code || !bar || !middle) return null;

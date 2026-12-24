@@ -1,0 +1,162 @@
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { dispatch } from './hall-looks';
+import { launchApp, operatorPage, operatorReady, setUpScreen, type PageGlobals } from './helpers';
+import { PLAYLIST, setUpPlaceholderShow, type PlaceholderShow } from './placeholder-show';
+import { sizeOperatorWindow } from './window-size';
+
+/*
+ * The right side and the bar's keys as the owner's film of 25 Dec has them (alpha.31): what goes on in a tool stands under
+ * its icon, one card goes from key to key, and the tools' column opens to its whole panel. Whatever opens, nothing of the
+ * show is ever covered. Placeholder content only.
+ */
+const LIVE = "[data-arrangement-slot='live']";
+const MIDDLE = "[data-arrangement-slot='middle']";
+const PANEL = '#all-tools';
+/** Never under anything: LIVE with Up next, Back, Next and Oops, the levels, and the bar with Black-out and the clears. */
+const SHOW = [LIVE, "[data-testid='sound-levels']", "[data-arrangement-slot='bar']"];
+
+let app: ElectronApplication;
+let win: Page;
+let show: PlaceholderShow;
+test.beforeEach(async () => {
+  test.setTimeout(120_000);
+  ({ app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' }));
+  win = await operatorPage(app);
+  await operatorReady(win);
+  await setUpScreen(win, 'Main Hall', 0);
+  show = await setUpPlaceholderShow(win);
+  await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
+  await sizeOperatorWindow(app, win, { width: 1440, height: 900 });
+});
+test.afterEach(() => app.close());
+
+/** Which parts of the show lie under `over`. */
+const covered = (over: string) =>
+  win.evaluate(
+    ([top, parts]) => {
+      const a = document.querySelector(top)?.getBoundingClientRect();
+      if (!a) return ['it is not there'];
+      return parts.filter((part) => {
+        const b = document.querySelector(part)?.getBoundingClientRect();
+        return b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      });
+    },
+    [over, SHOW] as const,
+  );
+const timers = () =>
+  win.evaluate(async () => (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.timers);
+
+test('what goes on in a tool stands under its icon as it is pointed at, inside the column', async () => {
+  const tool = win.getByTestId('tool-rail-timers');
+  const now = tool.locator('.placed-tool-now');
+  await expect(now).toHaveCount(0);
+  await tool.hover();
+  await expect(now).toHaveText('none on');
+  const [inside, outside] = [await now.boundingBox(), await tool.boundingBox()];
+  if (!inside || !outside) throw new Error('not drawn');
+  expect(inside.x).toBeGreaterThanOrEqual(outside.x);
+  expect(inside.x + inside.width).toBeLessThanOrEqual(outside.x + outside.width);
+  await expect(win.getByRole('tooltip')).toHaveCount(0);
+
+  const [timer] = await timers();
+  if (!timer) throw new Error('no timer');
+  await dispatch(win, { type: 'startTimer', timerId: timer.id });
+  await expect(now).toHaveText(/^\d+:\d\d left$/u);
+  await win.mouse.move(400, 500);
+  await expect(now).toHaveCount(0);
+
+  // By key too, and its name for a screen reader never changes.
+  await win.keyboard.press('Tab');
+  await tool.focus();
+  await expect(now).toHaveText(/left$/u);
+  await expect(tool).toHaveAccessibleName('Timers');
+});
+
+test('one card goes along the bar’s keys, over the middle alone, and a press does what it always did', async () => {
+  await dispatch(win, { type: 'goLive', presentationId: show.kirtanId, slideIndex: 0 });
+  const card = win.getByTestId('top-card');
+  await win.getByTestId('open-stream').hover();
+  await expect(card).toContainText('Off air');
+  await card.evaluate((node) => {
+    node.dataset['first'] = '';
+  });
+  await win.getByTestId('switch-audience').hover();
+  await expect(card).toContainText('Press to turn the hall’s screens off');
+  await expect(card, 'the same card, in another shape').toHaveAttribute('data-first', '');
+  expect(await covered("[data-testid='top-card']")).toEqual([]);
+  const [box, middle] = [await card.boundingBox(), await win.locator(MIDDLE).boundingBox()];
+  if (!box || !middle) throw new Error('not drawn');
+  expect(box.x).toBeGreaterThanOrEqual(middle.x);
+  expect(box.x + box.width).toBeLessThanOrEqual(middle.x + middle.width);
+  await win.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+
+  await win.getByTestId('open-network').hover();
+  await expect(card).toContainText('Phones');
+  await win.getByTestId('open-network').click();
+  await expect(card).toHaveCount(0);
+  await expect(win.getByTestId('open-network')).toHaveAttribute('data-chosen', '');
+  await win.keyboard.press('Escape');
+  await expect(win.getByTestId('open-network')).not.toHaveAttribute('data-chosen');
+});
+
+test('the tools’ whole panel never covers the show, at any size, and has every tool in sight', async () => {
+  for (const [width, height, joined] of [
+    [1024, 645, false],
+    [1280, 720, false],
+    [1440, 900, false],
+    [1920, 1080, true],
+  ] as const) {
+    await sizeOperatorWindow(app, win, { width, height });
+    await win.getByTestId('all-tools-key').click();
+    await expect(win.locator(PANEL)).toBeVisible();
+    expect(await covered(PANEL), `${String(width)} x ${String(height)}`).toEqual([]);
+    const seen = await win.locator(PANEL).evaluate((panel) => {
+      const list = panel.querySelector('.tool-panel-list');
+      const slot = document.querySelector("[data-arrangement-slot='middle']")?.getBoundingClientRect();
+      return {
+        whole: list !== null && list.scrollHeight <= list.clientHeight,
+        joined: slot !== undefined && panel.getBoundingClientRect().left > slot.right,
+      };
+    });
+    expect(seen).toEqual({ whole: true, joined });
+    await win.keyboard.press('Escape');
+    await expect(win.locator(PANEL)).toHaveCount(0);
+  }
+});
+
+test('a tool is found, opened and used from the whole panel, by mouse and by key', async () => {
+  const panel = win.locator(PANEL);
+  await win.getByTestId('all-tools-key').click();
+  await panel.getByTestId('all-tools-timers-key').click();
+  await expect.poll(async () => (await timers())[0]?.startedAt ?? null).not.toBeNull();
+  await expect(panel.getByTestId('all-tools-timers')).toContainText('left');
+  await expect(panel.getByTestId('all-tools-timers-key')).toHaveText('Pause');
+  await panel.getByTestId('all-tools-lower-thirds').click();
+  await expect(panel).toHaveCount(0);
+  await expect(win.getByTestId('tool-rail-lower-thirds')).toHaveAttribute('aria-expanded', 'true');
+
+  // A press anywhere else folds it, and does what it always does.
+  await win.getByTestId('all-tools-key').click();
+  await dispatch(win, { type: 'goLive', presentationId: show.kirtanId, slideIndex: 0 });
+  await win.getByRole('button', { name: /^Next/u }).first().click();
+  await expect(panel).toHaveCount(0);
+  await expect
+    .poll(() =>
+      win.evaluate(
+        async () => (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.live.slideIndex,
+      ),
+    )
+    .toBe(1);
+
+  await win.keyboard.press('ControlOrMeta+Shift+T');
+  await expect(panel.getByRole('searchbox')).toBeFocused();
+  await win.keyboard.type('camera');
+  await expect(panel.locator('.tool-panel-open')).toHaveCount(1);
+  await win.keyboard.press('ArrowDown');
+  await expect(panel.getByTestId('all-tools-video-inputs')).toBeFocused();
+  await win.keyboard.press('Enter');
+  await expect(panel).toHaveCount(0);
+  await expect(win.getByTestId('tool-rail-video-inputs')).toBeFocused();
+  await expect(win.getByTestId('tool-rail-video-inputs')).toHaveAttribute('aria-expanded', 'true');
+});
