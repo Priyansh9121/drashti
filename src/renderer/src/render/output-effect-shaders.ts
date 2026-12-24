@@ -32,7 +32,7 @@ export const OUTPUT_EFFECT_FRAGMENTS = {
   particles: `vec4 fullest(sampler2D t, vec2 at, vec2 e){ vec4 a = texture2D(t, at + e), b = texture2D(t, at - e);
     vec4 c = texture2D(t, at + vec2(e.x, -e.y)), d = texture2D(t, at + vec2(-e.x, e.y)); a = a.a > b.a ? a : b; c = c.a > d.a ? c : d; return a.a > c.a ? a : c; }
     void main(){ vec2 g = vec2(floor(180.0 * res.x / res.y), 180.0); vec2 cell = floor(vUv * g); vec2 f = fract(vUv * g) - 0.5;
-    vec2 at = (cell + 0.5) / g; float k = p < 0.5 ? p * 2.0 : (1.0 - p) * 2.0; k = k * k * (3.0 - 2.0 * k);
+    vec2 at = (cell + 0.5) / g; float k = smoothstep(0.28, 1.0, p < 0.5 ? p * 2.0 : (1.0 - p) * 2.0);
     float next = step(hash(cell + 4.2), smoothstep(0.36, 0.64, p));
     vec2 drift = vec2(sin(at.y * 9.0 + at.x * 4.0 + 1.3) + sin(at.x * 13.0 - at.y * 6.0), cos(at.x * 11.0 + at.y * 5.0) + sin(at.y * 15.0 + 2.1));
     vec2 off = (drift * 0.035 + vec2(0.05, 0.03) * (1.0 - 2.0 * next) + (vec2(hash(cell + 1.7), hash(cell + 9.1)) - 0.5) * (0.03 + 0.13 * k)) * k;
