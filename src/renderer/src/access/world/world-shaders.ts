@@ -1,7 +1,7 @@
 /*
  * The drawing of the access page's Earth (alpha.31): one triangle over the whole window and, for every point of it, the
  * line of sight followed to the ground, the clouds, the air and the stars. The pictures of the ground, the towns' lights
- * and the clouds are NASA's (LICENSES/earth), laid round our orbit; everything else is worked out here.
+ * and the clouds are NASA's (LICENSES/earth/access-page.md), laid round our orbit; everything else is worked out here.
  *
  * The air is the true one three times thicker (seen from so near it would else be a hair): what its molecules, its haze
  * and its ozone take out of the light is what makes the edge saffron, white and blue at dawn, never a painted colour.

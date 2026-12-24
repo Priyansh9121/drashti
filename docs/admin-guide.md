@@ -88,6 +88,8 @@ A Wi-Fi password remembered for the phones (section 7) stays in the data folder,
 
 If **Request Access** answers "Too many tries for now", requests work again from the next day (from 00:00 UTC).
 
+The Earth turning behind the card is only to look at (drawn from NASA's pictures): on a slower computer it is a still picture, and once this computer is let in, any key goes straight on.
+
 **Quit Drashti** is always there. The owner's own Gmail never uses **Request Access** (the list refuses it): the owner's computer is let in from the Sheet, with **Drashti › Let me in (the owner)…**, which emails the owner a token for **I Have a Token** (`docs/access-setup.md`, section 9).
 
 ![The lock screen once access is approved: the Gmail, and the token from the email in its boxes](screenshots/lock-token.png)
