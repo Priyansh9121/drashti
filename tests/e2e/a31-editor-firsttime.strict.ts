@@ -210,6 +210,19 @@ test('ten everyday jobs, for the first time', async () => {
       `      slides ${String(await thumbs().count())}, words: ${(await slide().innerText()).replace(/\s+/gu, ' ')}`,
     );
   });
+  await job('8. A slide saved as a PDF, or printed', async () => {
+    await press(ed, 'Save as PDF…', button(editor, /PDF/u));
+    await letTimePass(ed, 4000, 'the PDF is made');
+    say(
+      `      said: ${
+        (await editor
+          .getByTestId('editor-note')
+          .textContent()
+          .catch(() => '')) ?? ''
+      }`,
+    );
+    await shot(ed, 'the PDF is made');
+  });
   await job('6. A video put in', async () => {
     await press(ed, 'New slide', editor.getByTestId('slide-new'));
     await chooses(video);
@@ -229,19 +242,6 @@ test('ten everyday jobs, for the first time', async () => {
     );
     await button(editor, /^Redo$/u).click();
   });
-  await job('8. A slide saved as a PDF, or printed', async () => {
-    await press(ed, 'Save as PDF…', button(editor, /PDF/u));
-    await letTimePass(ed, 4000, 'the PDF is made');
-    say(
-      `      said: ${
-        (await editor
-          .getByTestId('editor-note')
-          .textContent()
-          .catch(() => '')) ?? ''
-      }`,
-    );
-    await shot(ed, 'the PDF is made');
-  });
   await job('   back to the Library', async () => {
     await press(ed, 'Save and close', editor.getByTestId('save-slides'));
     await slideEditorClosed(app);
@@ -259,18 +259,23 @@ test('ten everyday jobs, for the first time', async () => {
       );
       await press(win, 'its button', win.getByRole('dialog').first().getByRole('button').last());
     }
-    if ((await win.getByTestId('edit-slides').count()) === 0)
-      await press(
-        win,
-        'its name',
-        win.getByTestId('presentation-list').getByRole('button', { name: /Sunday/u }),
-      );
+    await press(
+      win,
+      'its name',
+      win.getByTestId('presentation-list').getByRole('button', { name: /Sunday/u }),
+    );
     await press(win, 'Edit slides', win.getByTestId('edit-slides'));
     await edits();
-    const words = text(/Placeholder|Welcom/u);
-    await press(ed, 'the words', words);
-    await press(ed, 'the words once more', words);
-    await key(ed, 'End');
+    const line = await text(/Placeholder|Welcom/u)
+      .first()
+      .locator('[data-run]')
+      .first()
+      .boundingBox();
+    if (!line) throw new Error('no words');
+    presses += 1;
+    await ed.mouse.click(line.x + line.width - 2, line.y + line.height / 2);
+    say(`   ${String(presses)}. a click at the end of the line`);
+    await shot(ed, 'a click at the end of the line');
     await type(ed, 'one word', ' changed');
     await press(ed, 'Save and close', editor.getByTestId('save-slides'));
     await slideEditorClosed(app);

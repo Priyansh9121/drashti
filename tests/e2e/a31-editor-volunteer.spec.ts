@@ -301,21 +301,6 @@ test('a bhajan’s slides, by somebody who opens no help: one word gold, two sli
     await expect(slideOf(editor)).toContainText('Placeholder second verse');
   });
 
-  await test.step('a video from this computer, on a slide of its own', async () => {
-    const film = join(dir, 'Placeholder film.mp4');
-    const made = ['-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=25:d=2'];
-    spawnSync(testFfmpeg() ?? '', [...made, '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', film]);
-    await chooses(app, film);
-    await press(editor.getByTestId('slide-new'));
-    await press(editor.getByTestId('quick-picture'));
-    await press(ed.getByRole('menuitem', { name: 'From this computer…' }));
-    await expect(slideOf(editor).locator('[data-element]')).toHaveCount(1, { timeout: 30_000 });
-    await expect(editor.getByTestId('quick-tools')).toHaveAttribute('data-for', 'image');
-    // Turned and stretched like a picture, but nothing is cut off a video here.
-    await expect(editor.getByTestId('quick-crop')).toHaveCount(0);
-    expect(counted()).toBe(3);
-  });
-
   await test.step('all the slides in a PDF, to print or to send', async () => {
     const pdf = join(dir, 'Placeholder bhajan.pdf');
     await app.evaluate(({ dialog }, filePath) => {
@@ -327,6 +312,27 @@ test('a bhajan’s slides, by somebody who opens no help: one word gold, two sli
       timeout: 30_000,
     });
     expect(existsSync(pdf)).toBe(true);
+  });
+  await test.step('a video from this computer, on a slide of its own', async () => {
+    const film = join(dir, 'Placeholder film.mp4');
+    const made = ['-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=25:d=2'];
+    spawnSync(testFfmpeg() ?? '', [...made, '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', film]);
+    await chooses(app, film);
+    await press(editor.getByTestId('slide-new'));
+    await press(editor.getByTestId('quick-picture'));
+    await press(ed.getByRole('menuitem', { name: 'From this computer…' }));
+    await expect(slideOf(editor).locator('[data-element]')).toHaveCount(1, { timeout: 30_000 });
+    await expect(editor.getByTestId('quick-tools')).toHaveAttribute('data-for', 'image');
+    // Its own picture, not a dark box: this window made it.
+    await expect(slideOf(editor).locator('img[data-still]')).toBeVisible();
+    await expect(thumbs(editor).nth(2).locator('img[data-still]')).toBeAttached();
+    // Turned and stretched like a picture, but nothing is cut off a video here.
+    await expect(editor.getByTestId('quick-crop')).toHaveCount(0);
+    expect(counted()).toBe(3);
+    // Paper shows no video: it says which slide has one, and what to do.
+    await ed.keyboard.press('Escape');
+    await editor.getByTestId('quick-pdf').click();
+    await expect(editor.getByTestId('editor-note')).toContainText('Slide 3 has a video');
   });
   await app.close();
 });

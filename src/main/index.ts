@@ -9884,7 +9884,9 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     return importNotices.take();
   });
   handle(IPC.media.saveStill, async (e, mediaId, jpeg) => {
-    if (!fromOperator(e) || typeof mediaId !== 'string' || !MEDIA_ID_PATTERN.test(mediaId)) {
+    // The slide editor too: a video put on a slide from there has no still yet, and was a dark box without one.
+    const from = fromOperator(e) || editorWindow.isPage(e.sender);
+    if (!from || typeof mediaId !== 'string' || !MEDIA_ID_PATTERN.test(mediaId)) {
       return { ok: false as const, message: 'Only the operator window can keep still frames.' };
     }
     const file = media.file(mediaId);

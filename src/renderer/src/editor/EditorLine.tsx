@@ -1,4 +1,5 @@
 import { useEngine } from '../engine/engine-store';
+import { Words31 } from '../ui/Answers31';
 import { Button, IconButton } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { ZoomIn, ZoomOut } from '../ui/icons';
@@ -34,23 +35,27 @@ function hintFor(
 }
 
 /**
- * The one line under the slide (alpha.31): what was just done, else what can be done next; and
+ * The one line under the slide (alpha.31): what is being done, or was just done, else what can be done next; and
  * the zoom, which stood over the slide's corner. While a slide on the screens is shown or changed here, that saving
  * changes it there.
  */
 export function EditorLine({
+  doing,
   chosen,
   empty,
   cut,
   fit,
 }: {
+  /** What is under way, and takes a moment. */
+  doing: string | null;
   chosen: readonly SlideElement[];
   empty: boolean;
   /** Edges are cut off this page: they are darker here, and seen nowhere else. */
   cut: boolean;
   fit: number;
 }) {
-  const said = useEditor((s) => (s.said?.doc === s.doc && !s.editing ? s.said.words : null));
+  const done = useEditor((s) => (s.said?.doc === s.doc && !s.editing ? s.said.words : null));
+  const said = doing ?? done;
   const typing = useEditor((s) => s.editing !== null);
   const pdfTool = useEditor((s) => s.pdfTool);
   const word = useEditor((s) => slideWord(s.doc));
@@ -80,7 +85,7 @@ export function EditorLine({
         className={said && !pdfTool ? 'line-clamp-2 min-w-0 text-fg' : 'sr-only'}
         data-testid="editor-said"
       >
-        {said}
+        {doing ? <Words31>{doing}</Words31> : done}
       </p>
       {pdfTool && <PdfToolLine tool={pdfTool} />}
       {!pdfTool && !said && (

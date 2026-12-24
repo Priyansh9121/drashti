@@ -197,7 +197,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
     return false;
   };
   // The dropped ribbon reaches no lower than the window: it scrolls within it there. Measured again at every render
-  // (the top can gain a row while it is down: Save a PDF copy…, Adding the picture…; a22-review-ribbonfold S3) and
+  // (the top can gain a row while it is down: a notice; a22-review-ribbonfold S3) and
   // as the window changes size.
   useLayoutEffect(() => {
     const box = droppedBox.current;
@@ -467,20 +467,6 @@ function Editor({ platform, name }: { platform: string; name: string }) {
           }}
         />
       )}
-      {pdf.pending === 'save-copy' && !pdf.rowShown && (
-        <p
-          className="border-b border-line px-3 py-1 text-xs text-muted"
-          role="status"
-          data-testid="pdf-pages-pending"
-        >
-          <Words31>Saving the PDF…</Words31>
-        </p>
-      )}
-      {pickingBusy && picking === null && (
-        <p className="border-b border-line px-3 py-1 text-xs text-muted" role="status">
-          <Words31>Bringing it in…</Words31>
-        </p>
-      )}
       {!more && doc && (
         <div
           data-testid="editor-quick"
@@ -646,6 +632,13 @@ function Editor({ platform, name }: { platform: string; name: string }) {
             <div className="relative flex min-w-0 flex-1">
               <Canvas
                 platform={platform}
+                doing={
+                  pdf.pending === 'save-copy' && !pdf.rowShown
+                    ? 'Saving the PDF…'
+                    : pickingBusy && picking === null
+                      ? 'Bringing it in…'
+                      : null
+                }
                 onPictureDrop={(file, at) => {
                   const path = window.drashti.files.pathFor(file);
                   if (path) pictureFromComputer(path, at);
