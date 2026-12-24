@@ -132,10 +132,11 @@ const readRing = (win: Page): Promise<RingRead | null> =>
     // chip holds (its icon, its caption) is its content, not a neighbour of its ring. At the window's last pixel the hit
     // test can return no box at all; a point inside the chip then has the chip and the boxes it stands in under it.
     const box = el.getBoundingClientRect();
-    const paintAt = (x: number, y: number, at: string): { hex: string; by: string } | null => {
+    const paintAt = (x: number, y: number, at: string): { hex: string; by: string; lit?: string } | null => {
       if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return null;
       const layers: { hex: string; alpha: number }[] = [];
       let by = '';
+      let lit: string | undefined;
       const stack: Element[] = document.elementsFromPoint(x, y).filter((b) => b === el || !el.contains(b));
       if (x >= box.left && x < box.right && y >= box.top && y < box.bottom)
         for (let up: Element | null = el; up; up = up.parentElement) if (!stack.includes(up)) stack.push(up);
@@ -143,7 +144,11 @@ const readRing = (win: Page): Promise<RingRead | null> =>
       for (const b of stack) {
         const s = getComputedStyle(b);
         const face = b === el ? faceAt(s.backgroundImage, s.backgroundOrigin, y) : null;
-        if (!face && s.backgroundImage !== 'none') unresolved.push(`${at}: ${named(b)} has an image`);
+        // The still silk of a colour of glass, and the panes over it: read twice, on its ground and on its brightest light.
+        const silk =
+          document.documentElement.dataset['material'] === 'glass' && b.matches('[data-light-ground31]');
+        if (silk) lit = getComputedStyle(document.documentElement).getPropertyValue('--console-w1').trim();
+        else if (!face && s.backgroundImage !== 'none') unresolved.push(`${at}: ${named(b)} has an image`);
         // The face, and the box's own colour under one that lets it through.
         for (const paint of face && face.alpha < 1
           ? [face, read(s.backgroundColor)]
@@ -161,7 +166,7 @@ const readRing = (win: Page): Promise<RingRead | null> =>
       }
       let colour = '#000000';
       for (const layer of layers.reverse()) colour = layer.alpha === 1 ? layer.hex : mix(layer, colour);
-      return { hex: colour, by };
+      return { hex: colour, by, ...(lit === undefined ? {} : { lit }) };
     };
     const style = getComputedStyle(el);
     const width = style.outlineStyle === 'none' ? 0 : Number.parseFloat(style.outlineWidth);
@@ -208,7 +213,8 @@ const readRing = (win: Page): Promise<RingRead | null> =>
       for (const [edge, x, y] of points) {
         const at = `${side} ${edge}`;
         const paint = paintAt(x, y, at);
-        if (paint) neighbours.push({ at, ...paint });
+        if (paint) neighbours.push({ at, hex: paint.hex, by: paint.by });
+        if (paint?.lit) neighbours.push({ at, hex: read(paint.lit).hex, by: 'the silk’s brightest light' });
       }
     }
     return {
