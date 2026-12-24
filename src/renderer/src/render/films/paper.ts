@@ -431,7 +431,7 @@ class Paper implements FilmDrawing {
       go > 0
         ? Math.PI * inOut3(go / 0.17)
         : Math.PI * (1 - inOut3(flapT)) +
-          (flapT > 0.85 ? 0.12 * Math.sin(Math.PI * clamp((flapT - 0.85) / 0.35)) ** 2 : 0);
+          (flapT > 0.85 ? 0.12 * Math.sin(Math.PI * clamp((flapT - 0.85) / 0.29)) ** 2 : 0);
 
     const land = out3(come / 0.18);
     const spin = go > 0 ? 1.5708 * in2((go - 0.2) / 0.15) : -1.15 * (1 - land);

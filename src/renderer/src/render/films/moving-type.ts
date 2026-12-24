@@ -93,6 +93,7 @@ void main() {
 const LAMP = `
 uniform vec3 uLamp;    // where the light is that passes along the row
 uniform float uBright; // how strong it is
+uniform float uPale;   // 1 on a pale plate, where dark letters need less behind them
 `;
 const FACE = `
 ${MATTER}
@@ -170,7 +171,7 @@ void main() {
   float key = max(0., dot(n, LIGHT));
   vec3 c = gold(normalize(n + vec3(-.12, -.42, .30))) * (.46 + key * .80 + near * max(0., dot(n, to)) * 1.4);
   c += vec3(1., .9, .66) * pow(max(0., dot(n, normalize(to + vec3(0, 0, 1)))), 14.) * near * 1.1;
-  c *= mix(1.12, .50, vBack);
+  c *= mix(1.12, .50, vBack) * mix(1., .52, uPale);
   colour = vec4(clamp(c, 0., 1.) * uSaid, uSaid);
 }
 `;
@@ -205,6 +206,7 @@ const SHADE = `
 uniform sampler2D uText;
 uniform vec4 uPlate;
 uniform float uOpen;
+uniform float uPale;
 uniform float uSaid;
 in vec2 vCut;
 in vec2 vAt;
@@ -213,7 +215,7 @@ out vec4 colour;
 void main() {
   vec2 e = min(vAt - uPlate.xy, uPlate.xy + uPlate.zw - vAt);
   float in_ = smoothstep(0., 2., e.x) * smoothstep(0., 2., e.y) * uOpen;
-  colour = vec4(0, 0, 0, texture(uText, vCut).b * .85 * vDark * in_ * uSaid);
+  colour = vec4(0, 0, 0, texture(uText, vCut).b * mix(.85, .34, uPale) * vDark * in_ * uSaid);
 }
 `;
 
@@ -317,6 +319,7 @@ class MovingType implements FilmDrawing {
       go > 0
         ? ramp(go, 0.5, 0.6) * (1 - ramp(go, 0.92, 1))
         : ramp(come, 0.5, 0.56) * (1 - ramp(come, 0.88, 1));
+    const [red, green, blue] = tone(colours.ground);
     const tell = (p: Program) =>
       p
         .use()
@@ -329,6 +332,7 @@ class MovingType implements FilmDrawing {
         .set('uMiddle', name.middle)
         .set('uLamp', mix(start - 260, start + name.width + 420, pass), place.y - 40, 210)
         .set('uBright', bright)
+        .set('uPale', ramp(red * 0.3 + green * 0.59 + blue * 0.11, 0.45, 0.8))
         .set('uSaid', frame.said);
 
     solid.begin(place);

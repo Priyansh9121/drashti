@@ -156,11 +156,14 @@ void main() {
   float edge = pow(1. - abs(n.z), 2.);
   float valley = mix(.42, 1., smoothstep(-.95, .35, vFold));
 
+  // Pale silk has its light already: less is laid on it, and its border is worked deeper.
+  float pale = smoothstep(.45, .85, dot(uGround, vec3(.3, .59, .11)));
+
   // Shot silk: a warm weft under a deep warp, seen where it turns away.
   vec3 deep = uGround * uGround * .55;
   vec3 light = mix(uGround * 1.55, vec3(.62, .72, 1.), .17);
-  vec3 c = mix(deep, uGround * 1.12, smoothstep(.05, .8, lit));
-  c += light * shine * .42 + vec3(.80, .86, 1.) * gloss * .20;
+  vec3 c = mix(deep, uGround * mix(1.12, .98, pale), smoothstep(.05, .8, lit));
+  c += (light * shine * .42 + vec3(.80, .86, 1.) * gloss * .20) * mix(1., .30, pale);
   c += mix(uGround, uAccent, .55) * edge * .34 * lit;
   c *= valley;
 
@@ -186,7 +189,8 @@ void main() {
   vec3 gn = normalize(n + vec3(sin(m.x * 2.1) * .12 - .10, sin(m.y * 2.1) * .12 - .42, 0));
   vec3 g = gold(gn) * mix(uAccent * 1.3, vec3(1), .45);
   g = mix(g, vec3(1., .92, .70), clamp(shine * .5 + gloss * .3, 0., 1.)) * mix(.5, 1., valley);
-  c = mix(c, g * .42, woven * .62);
+  g *= mix(1., .74, pale);
+  c = mix(c, g * .42, woven * mix(.62, .82, pale));
   c = mix(c, g * 1.12, zari * .97);
 
   // The words, thread by thread as the shine reaches them.

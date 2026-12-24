@@ -92,6 +92,7 @@ uniform vec3 uInk;
 uniform vec3 uAccent;
 uniform float uLight;  // how far the light has fallen across it
 uniform float uGone;   // how far it has gone again
+uniform float uUnder; // on the plate, where the name ends and the smaller lines begin
 uniform float uCut;    // where the chisel is, in units across the plate
 uniform float uEdge;   // how strong the chisel's light is
 uniform float uGold;   // how far round the gold has run, 0..1
@@ -147,7 +148,9 @@ void main() {
     vec2 w = m / uPage;
     float done = smoothstep(4., -14., m.x - uCut) * uSaid;
     t = letters(w, 0.) * done;
-    n = normalize(n + vec3(slope(w, 2.4), 0) * 1.7 * done);
+    // Small letters are cut finer, or their edges would fill them.
+    float fine = step(uUnder, m.y);
+    n = normalize(n + vec3(slope(w, mix(2.4, 1.3, fine)), 0) * mix(1.7, 1., fine) * done);
     deep = t;
     // A lip round each cut: what is cut away in the first light shows raw and bright.
     c = mix(c, uInk, t * .97);
@@ -345,6 +348,7 @@ class Stone implements FilmDrawing {
       .set('uAccent', ...tone(colours.light))
       .set('uLight', ramp(come, 0.08, 0.5))
       .set('uGone', ramp(go, 0, 0.62))
+      .set('uUnder', underName(frame.words))
       .set('uCut', phase === 'in' ? mix(first, last, chisel(come)) : place.w * 2)
       .set('uEdge', ramp(come, CUT[0] - 0.03, CUT[0] + 0.03) * (1 - ramp(come, CUT[1] - 0.02, CUT[1] + 0.07)))
       .set('uGroove', ramp(come, 0.26, 0.66))
@@ -397,6 +401,12 @@ class Stone implements FilmDrawing {
     this.dust = { words, mesh };
     return mesh;
   }
+}
+
+/** Just under the name's last row. */
+function underName({ rows, h }: FilmWords): number {
+  const name = rows.filter((row) => row.line === 0).at(-1);
+  return name ? name.baseline + name.size * 0.3 : h;
 }
 
 export const stone: Film = {
