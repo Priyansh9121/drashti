@@ -495,7 +495,9 @@ export function wrongNames(all: readonly Told[]): string[] {
   const NAMELESS_IS_FINE = new Set(['region', 'tabpanel', 'image', 'table', 'grid']);
   for (const t of all) {
     const said = `${t.role} “${t.name.slice(0, 60)}” ${t.dom}`;
-    if (t.name.trim() === '' && !NAMELESS_IS_FINE.has(t.role)) out.push(`no name: ${said} ${t.states}`);
+    // A message of the chat takes the reader's cursor and is read by the words in it, sender and time first (ChatList).
+    if (t.name.trim() === '' && !NAMELESS_IS_FINE.has(t.role) && !t.dom.includes('chat-message'))
+      out.push(`no name: ${said} ${t.states}`);
     if (/\bundefined\b|\bnull\b|\bNaN\b|\[object |\$\{|�/u.test(t.name))
       out.push(`the program's own words: ${said}`);
   }

@@ -155,9 +155,12 @@ export interface Place {
   menu: boolean;
 }
 
-/** Never pressed: what leaves this computer, ends Drashti, changes what it is, or writes outside the test's folder. */
+/**
+ * Never pressed: what leaves this computer, ends Drashti, changes what it is, or writes outside the test's folder; and
+ * what only opens a window of the Mac's own, which no page has (Save Diagnostics' days, Automatic Error Reports…).
+ */
 const NEVER =
-  /\bquit\b|print|sign out|sign in|check (for|now|again)|install|download|restart|as a node|back up library|restore library|diagnostics|^send/iu;
+  /\bquit\b|print|sign out|sign in|check (for|now|again)|install|download|restart|as a node|back up library|restore library|diagnostics|^(today|yesterday|the last 7 days)…$|automatic error reports|^send/iu;
 /** Not pressed either where the words do not say, with "…", that it asks first. */
 const NOT_UNASKED =
   /broadcast|start (stream|record)|^record|^start$|start again|transfer|back ?up now|^restore|website|e-?mail|delete|remove|throw away|clear all|empty the|simple mode$|pro mode$|^simple|^pro$|get wi-?fi|open logs|show in f|reveal|turn (on|off) phones|turn on\b|copy|dismiss|^minimi|^maximi/iu;
@@ -291,9 +294,19 @@ export class Walk {
     ms: number,
     act: () => Promise<unknown>,
   ): Promise<Place | null> {
-    const before = new Set((await this.over(page)).map((o) => o.root));
+    // What a window of its own opens may stand in the main one: Picture in Picture's layouts do.
+    const pages = [...new Set([page, this.win])];
+    const overAll = async () =>
+      (
+        await Promise.all(
+          pages.map(async (p) =>
+            p.isClosed() ? [] : (await this.over(p)).map((o) => ({ ...o, page: p, on: p.url() + o.root })),
+          ),
+        )
+      ).flat();
+    const before = new Set((await overAll()).map((o) => o.on));
     const windows = new Set(this.app.windows());
-    const fresh = async () => (await this.over(page)).filter((o) => !before.has(o.root)).at(-1);
+    const fresh = async () => (await overAll()).filter((o) => !before.has(o.on)).at(-1);
     const window = () => this.app.windows().find((w) => !windows.has(w));
     await act();
     await this.waits(
@@ -315,7 +328,7 @@ export class Walk {
     if (page.isClosed()) return null;
     await this.settled(page);
     const over = await fresh();
-    return over ? { ...over, page, trail } : null;
+    return over ? { ...over, trail } : null;
   }
 
   /** Whether there is more here than this place had before; and what there is, kept. */
