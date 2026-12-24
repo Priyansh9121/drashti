@@ -210,8 +210,14 @@ export class WorldScene {
     this.paint(shot, width, height);
     const done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
+    // Asked again by messages: timers one after another come 4 ms apart, which reads a quick chip as a middling one.
+    const { port1, port2 } = new MessageChannel();
     while (done && !gl.isContextLost() && gl.getSyncParameter(done, gl.SYNC_STATUS) !== gl.SIGNALED)
-      await new Promise((later) => setTimeout(later));
+      await new Promise((later) => {
+        port1.onmessage = later;
+        port2.postMessage(null);
+      });
+    port1.close();
     gl.deleteSync(done);
     return gl.isContextLost() ? Infinity : performance.now() - began;
   }

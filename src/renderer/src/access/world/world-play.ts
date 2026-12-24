@@ -21,7 +21,7 @@ const RATE = { full: 60, battery: 30, behind: 24, slow: 24 } as const;
 const SIZES = [1, 0.72, 0.5] as const;
 const MOST_POINTS = 2_800_000;
 /** The most milliseconds the chip may need for one picture, and for one at the smallest size (24 a second). */
-const MOST_MS = { one: 22, smallest: 38 } as const;
+const MOST_MS = { one: 19, smallest: 36 } as const;
 /** How slowly the picture leans after the pointer. */
 const LEAN_S = 0.9;
 const WRONG_S = 1.4;
