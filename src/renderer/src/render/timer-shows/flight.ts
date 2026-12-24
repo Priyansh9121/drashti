@@ -73,7 +73,7 @@ export const flight: DrawShow = (ctx, f) => {
   layGrey(ctx, way);
   ctx.restore();
 
-  quietLabel(ctx, f, 0.5);
+  quietLabel(ctx, f, 0.25);
   if (f.message) quiet(ctx, f, 0.8 * smooth(between(past, 0, 700)));
   const metal = metalFor(f, IVORY);
   const cast: Casting = {
@@ -85,9 +85,11 @@ export const flight: DrawShow = (ctx, f) => {
     edge: '#7a4a24',
     hot: '#fffaf0',
     poured: 0.05,
+    // The horizon's light on them from the last ten seconds on.
+    lit: last === null && f.past === null ? 0.2 : 0.8,
   };
   const usual = flightTime(f);
-  castTime(ctx, f, cast, 0.1 + 0.4 * smooth(way.dawn) + 0.3 * burn, {
+  castTime(ctx, f, cast, 0, {
     usual,
     large: [usual, h * (labelled(f) ? 0.27 : 0.13), h * 0.63],
     back: f.past !== null && f.past >= END_MS ? 0 : 1500,

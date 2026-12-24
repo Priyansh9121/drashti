@@ -44,23 +44,21 @@ function veil(on: Ctx, ink: string | CanvasGradient, y: number, high: number): v
   on.globalCompositeOperation = 'source-over';
 }
 
-/** The sheet the land is laid together on: larger than the picture, which leans. */
+/** Its sheet is wider than the picture, which leans, and as high as the floor ever is: the horizon is never above 0.39. */
 const ROOM = 0.03;
-function sheetFor({ w, h }: Way): Ctx | null {
-  const on = bench('flight', Math.round(w * (1 + 2 * ROOM)), Math.round(h * (1 + 2 * ROOM)));
-  on?.setTransform(1, 0, 0, 1, Math.round(w * ROOM), Math.round(h * ROOM));
-  return on;
-}
+const HIGH = 0.64 + ROOM;
 
 /** The valley's floor. `flood`: how far the sun's light has come over it, from the horizon (0) to the eye (1). */
 export function layFloor(ctx: Ctx, way: Way, hour: number, flood: number, a: number): void {
-  const on = sheetFor(way);
-  if (!on) return;
   const { w, h, horizon, up, along, aside, near } = way;
+  const left = Math.round(w * ROOM);
+  const on = bench('flight', w + 2 * left, Math.ceil(h * HIGH));
+  if (!on) return;
   const from = Math.max(1, Math.floor((up * near) / FAR));
   const top = Math.round(horizon);
   const to = Math.ceil(h * (1 + ROOM)) - top;
   const middle = w / 2;
+  on.setTransform(1, 0, 0, 1, left, -top);
   on.fillStyle = '#4a4432';
   on.fillRect(-0.05 * w, top, 1.1 * w, from + 1);
   // Woods beyond its sides, where the mountains stand.
@@ -124,10 +122,10 @@ export function layFloor(ctx: Ctx, way: Way, hour: number, flood: number, a: num
   }
   veil(on, air, top, to);
   // Only as much of the sheet as the floor is.
-  const [left, over] = [Math.round(w * ROOM), Math.round(h * ROOM)];
   const { width, height } = on.canvas;
+  const high = Math.min(to, height);
   ctx.globalAlpha = a;
-  ctx.drawImage(on.canvas, 0, top + over, width, height - top - over, -left, top, width, height - top - over);
+  ctx.drawImage(on.canvas, 0, 0, width, high, -left, top, width, high);
   ctx.globalAlpha = 1;
 }
 /** How much of what is so far away is lost in the air. */
@@ -234,11 +232,13 @@ const hill = (name: Hill, hour: number): HTMLCanvasElement | null => {
 /** The air in a mountain's own shape: laid over it as strong as it is far. */
 const airOf = (name: Hill, hour: number): HTMLCanvasElement | null => {
   const from = ART[name];
-  return staying(`flight air ${name}`, from.width, from.height, String(hour), (on) => {
-    on.drawImage(from, 0, 0);
+  // Soft enough at half its size.
+  const [w, h] = [from.width / 2, from.height / 2];
+  return staying(`flight air ${name}`, w, h, String(hour), (on) => {
+    on.drawImage(from, 0, 0, w, h);
     on.globalCompositeOperation = 'source-in';
     on.fillStyle = hueAt(AIR, hour);
-    on.fillRect(0, 0, from.width, from.height);
+    on.fillRect(0, 0, w, h);
   });
 };
 /** So far down its picture lies the range's gap. */
@@ -258,12 +258,14 @@ export function layMountains(ctx: Ctx, way: Way, now: number, t: number, a: numb
     const x = w / 2 - broad / 2 - aside * 0.012 * w;
     ctx.drawImage(range, 0, 0, width, height * GAP, x, horizon - tall, broad, tall);
   }
-  // The land's far edge goes over into it with nothing to see between them.
-  const seam = ctx.createLinearGradient(0, horizon, 0, horizon + 0.07 * h);
-  seam.addColorStop(0, hueAt(AIR, hour, 0.98));
+  // The land's far edge goes over into it with nothing to see between them; by night the sky's edge is lost in it too.
+  const soft = 0.05 * h * (1 - smooth(between(hour, 0.4, 0.62)));
+  const seam = ctx.createLinearGradient(0, horizon - soft, 0, horizon + 0.07 * h);
+  if (soft > 0) seam.addColorStop(0, hueAt(AIR, hour, 0));
+  seam.addColorStop(soft / (soft + 0.07 * h), hueAt(AIR, hour, 0.98));
   seam.addColorStop(1, hueAt(AIR, hour, 0));
   ctx.fillStyle = seam;
-  ctx.fillRect(-0.05 * w, horizon - 1, 1.1 * w, 0.08 * h);
+  ctx.fillRect(-0.05 * w, horizon - soft - 1, 1.1 * w, soft + 0.08 * h);
   const hills = new Map(HILLS.map((name) => [name, [hill(name, hour), airOf(name, hour)] as const]));
   const mists = MISTS.map((name) => [lit(name, MIST.night), lit(name, MIST.dawn)] as const);
   for (const { far, n } of coming(12, 45, along, 307)) {

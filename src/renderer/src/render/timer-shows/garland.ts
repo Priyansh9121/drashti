@@ -98,9 +98,10 @@ export const garland: DrawShow = (ctx, f) => {
     hot: '#fff6d8',
     // Leaf laid on by hand: it lies in small creases.
     poured: 0.52,
+    lit: 0.15,
   };
   const usual = garlandTime(f);
-  castTime(ctx, f, cast, 0.08 + 0.3 * warm, {
+  castTime(ctx, f, cast, 0, {
     usual,
     large: [usual, h * (labelled(f) ? 0.275 : 0.11), h * 0.635],
     back: 1500,
