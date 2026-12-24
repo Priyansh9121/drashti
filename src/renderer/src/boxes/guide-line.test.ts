@@ -1,9 +1,8 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EDITOR } from '../../../shared/appearance/appearances';
 import { neverWanted31 } from '../../../shared/appearance/derive';
 import { contrastRatio } from '../../../shared/contrast';
+import marks from '../editor/SafeAreas.tsx?raw';
 import { GUIDE_COLOURS, GUIDE_EDGE, guideFrame, guideLine, guideTop, guideWords } from './guide-line';
 
 describe('a guide line over a slide', () => {
@@ -49,7 +48,6 @@ describe('the safe-area marks over a slide', () => {
       `${colours.message} 0 4px, ${GUIDE_EDGE} 0 7px`,
     );
     expect(guideWords(colours.cut)).toEqual({ color: colours.cut, background: GUIDE_EDGE });
-    const marks = readFileSync(join(__dirname, '../editor/SafeAreas.tsx'), 'utf8');
     expect(marks).not.toMatch(/var\(--color-|BLACK/u);
     expect(marks.match(/\.\.\.label\(scale\),\s+\.\.\.guideWords\(/gu)).toHaveLength(3);
   });

@@ -232,16 +232,16 @@ describe('crop, turn and flip (Session 55, Part 5)', () => {
     const once = turnClockwise({ ...PLAIN, crop });
     expect(once.turn).toBe(90);
     // The part's top left (0.1, 0.2) is now at the right: x = 1 - (0.2 + 0.4).
-    expect(once.crop?.x).toBeCloseTo(0.4);
+    expect(once.crop.x).toBeCloseTo(0.4);
     expect(once.crop).toMatchObject({ y: 0.1, w: 0.4, h: 0.3 });
     // Four turns are no turn, the part where it was.
     const four = turnClockwise(turnClockwise(turnClockwise(once)));
     expect(four.turn).toBe(0);
-    for (const k of ['x', 'y', 'w', 'h'] as const) expect(four.crop?.[k]).toBeCloseTo(crop[k]);
+    for (const k of ['x', 'y', 'w', 'h'] as const) expect(four.crop[k]).toBeCloseTo(crop[k]);
     // Flipped across, then turned: flipped up and down.
     expect(turnClockwise(flipAcross(PLAIN))).toMatchObject({ turn: 90, flipX: false, flipY: true });
     expect(flipAcross({ ...PLAIN, crop })).toMatchObject({ flipX: true, crop: { x: 0.6, y: 0.2 } });
-    expect(flipUpDown({ ...PLAIN, crop }).crop?.y).toBeCloseTo(0.4);
+    expect(flipUpDown({ ...PLAIN, crop }).crop.y).toBeCloseTo(0.4);
     expect(flipUpDown(flipUpDown(PLAIN)).flipY).toBe(false);
     // A picture turned shows the other way round; cropped, as big as its part.
     expect(turnedSize(photo, 90)).toEqual({ width: 3000, height: 4000 });
