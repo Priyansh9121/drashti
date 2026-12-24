@@ -395,9 +395,18 @@ export function pdfLinesOf(orders: PdfOrders): PdfLine[] {
     if (codes.size > 1) for (const line of own) line.sure = false;
   for (const [at, line] of lines.entries()) {
     if (!wordsOf(line.text).every(likeAWord)) line.sure = false;
-    // A sign that stands by itself is missing somewhere: in the words painted before it, as a rule.
     const last = lines[at - 1];
-    if (last && SIGN.test(line.text)) last.sure = false;
+    if (!last) continue;
+    // A sign that stands by itself is missing somewhere: in the words painted before it, as a rule.
+    if (SIGN.test(line.text)) last.sure = false;
+    // Indian letters right beside or over others, and yet no line with them: a word is broken there.
+    if (
+      INDIAN.test(last.text + line.text) &&
+      Math.abs(line.baseline - last.baseline) < line.size / 2 &&
+      line.end > last.start &&
+      line.start < last.end + line.size * 0.15
+    )
+      last.sure = line.sure = false;
   }
   for (const font of new Set(pieces.map((piece) => piece.font))) {
     const own = pieces.filter((piece) => piece.font === font);

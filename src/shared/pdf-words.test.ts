@@ -159,6 +159,19 @@ describe('the lines of a page', () => {
     expect(read(inFont('a'), ...over(140)).filter(([text]) => text === 'પર મા')).toEqual([['પર મા', false]]);
   });
 
+  it('are not to be changed where Indian letters stand over one another, as a program sets them that cannot join them', () => {
+    // The last letter is painted back over the one before it: a word broken in its middle.
+    expect(read(inFont('a'), at(20, 100), letters('નમન'), at(31, 100), letters('મન'))).toEqual([
+      ['નમન', false],
+      ['મન', false],
+    ]);
+    // Beside one another as two columns are, both are whole.
+    expect(read(inFont('a'), at(20, 100), letters('નમન'), at(60, 100), letters('મન'))).toEqual([
+      ['નમન', true],
+      ['મન', true],
+    ]);
+  });
+
   it('have joined Latin letters as the letters they are', () => {
     expect(read(inFont('a'), at(0, 100), letters('o\uFB03ce'))).toEqual([['office', true]]);
   });
