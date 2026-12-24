@@ -70,6 +70,30 @@ describe('a press of the sun switch', () => {
     });
   });
 
+  it('says so when the colour that Undo would bring back was deleted meanwhile', async () => {
+    const notice = await press('s10', 0);
+    answers = false;
+    const back = notice.getState().undo;
+    // As its key does (StatusBar.tsx).
+    notice.setState({ text: null, undo: null });
+    back?.run();
+    await vi.waitFor(() => {
+      expect(notice.getState().text).toBe('Placeholder colour is no longer there: Palace Sunrise stays.');
+    });
+    expect(notice.getState().undo).toBeNull();
+  });
+
+  it('leaves a notice that stands there, which may be about the show, and takes the place of its own', async () => {
+    const { useNotice } = await import('../../operator/notice-store');
+    useNotice.setState({ text: 'Placeholder words about the show.' });
+    await press('s10', 0);
+    expect(useNotice.getState()).toMatchObject({ text: 'Placeholder words about the show.', undo: null });
+    useNotice.setState({ text: null });
+    await press('s10', 0);
+    await press(FOLLOW, 0);
+    expect(useNotice.getState().text).toBe('Palace Sunrise. Drashti no longer follows the computer.');
+  });
+
   it('that could not be done leaves the colour, and offers no way back from it', async () => {
     answers = false;
     const notice = await press('s10', 0);
