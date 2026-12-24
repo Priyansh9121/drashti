@@ -332,6 +332,51 @@ describe('Space on a focused button', () => {
   });
 });
 
+describe('what the mouse was on last: a level, a tick, a list (secread6b, Reading 75)', () => {
+  const field = (tagName: string, type = '') => Object.assign(new StandInElement(tagName), { type });
+  const pressed = (target: object, byTab = false) => {
+    const did: Record<string, OperatorAction | null> = {};
+    for (const key of ['PageDown', 'PageUp', ' ', 'b', 'F1', 'F9', 'ArrowRight', 'ArrowUp', 'Home']) {
+      const ran: OperatorAction[] = [];
+      const press = new Press(key, { target });
+      const onKey = keyListener(
+        'win32',
+        PAGE_KEYMAP,
+        (action) => ran.push(action),
+        () => byTab,
+      );
+      onKey(press);
+      expect(press.taken, key).toBe(ran.length === 1);
+      did[key] = ran[0] ?? null;
+    }
+    return did;
+  };
+  const NONE = Object.fromEntries(
+    ['PageDown', 'PageUp', ' ', 'b', 'F1', 'F9', 'ArrowRight', 'ArrowUp', 'Home'].map((key) => [key, null]),
+  );
+  const F_KEYS = { ...NONE, PageDown: 'next', PageUp: 'previous', F1: 'clearAll', F9: 'oops' };
+
+  it('gives the show its keys: a clicker’s Next never turns the hall’s sound down; a level keeps its arrows', () => {
+    const all = { ...F_KEYS, ' ': 'next', b: 'toggleBlackout' };
+    expect(pressed(field('INPUT', 'range'))).toEqual(all);
+    expect(pressed(field('INPUT', 'checkbox'))).toEqual(all);
+    // A list keeps its letters and Space too: they choose in it.
+    expect(pressed(field('SELECT'))).toEqual(F_KEYS);
+  });
+
+  it('reached with Tab, or typed in, they keep every key', () => {
+    for (const target of [field('INPUT', 'range'), field('INPUT', 'checkbox'), field('SELECT')])
+      expect(pressed(target, true)).toEqual(NONE);
+    for (const target of [field('INPUT', 'text'), field('INPUT', 'number'), field('TEXTAREA')])
+      expect(pressed(target)).toEqual(NONE);
+  });
+
+  it('a dialog open keeps them all from the show, as ever', () => {
+    dialogOpen = true;
+    expect(pressed(field('INPUT', 'range'))).toEqual(NONE);
+  });
+});
+
 // A window's own keys outside the keymap (alpha.24, hunt S3-3: the slide editor's Save, Find, Undo and Redo, the
 // Access List's Find): with a Gujarati or Hindi layout, Ctrl with the S key says "સ"; read as the S in its place on the
 // keyboard, as the keymap's own keys are (keyplat). With Cmd or Ctrl, anywhere but an IME's composition, as a Latin

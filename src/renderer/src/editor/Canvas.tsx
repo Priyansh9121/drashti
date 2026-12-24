@@ -813,6 +813,18 @@ export function Canvas({
       openObjectMenu(menuBelow(e.currentTarget));
       return;
     }
+    // To the tools of what is chosen: Tab and Shift+Tab choose the slide's next thing or the one before on their way out.
+    if (e.key === 'F10' && e.altKey) {
+      e.preventDefault();
+      [
+        ...document.querySelectorAll<HTMLElement>(
+          '[data-testid="quick-tools"] button:enabled, [data-testid="inspector"] :is(button, input, select):enabled',
+        ),
+      ]
+        .find((tool) => tool.checkVisibility())
+        ?.focus();
+      return;
+    }
     const mod = platform === 'darwin' ? e.metaKey : e.ctrlKey;
     // The letter of a Cmd (Ctrl) key: with a Gujarati or Hindi layout, the Latin one in its place (hunt S3-3).
     const letter = shortcutKey(e).toLowerCase();
@@ -958,7 +970,7 @@ export function Canvas({
           ref={stage}
           role="application"
           aria-roledescription={slideWord(doc)}
-          aria-label={`The ${slideWord(doc)}. Tab chooses the next element, the arrow keys move it (Shift for ten pixels), Enter types in a text box, Delete removes. Shift plus F10 opens the object menu. Copy, Cut and Paste work on elements; Shift with Paste puts them exactly where they were.`}
+          aria-label={`The ${slideWord(doc)}. Tab chooses the next element, the arrow keys move it (Shift for ten pixels), Enter types in a text box, Delete removes. Shift plus F10 opens the object menu, Alt plus F10 goes to its tools. Copy, Cut and Paste work on elements; Shift with Paste puts them exactly where they were.`}
           aria-describedby="editor-canvas-status"
           tabIndex={0}
           data-testid="editor-canvas"

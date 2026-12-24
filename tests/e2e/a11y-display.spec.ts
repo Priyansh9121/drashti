@@ -1,6 +1,6 @@
 import type { ElectronApplication, Page } from '@playwright/test';
 import { chromium, expect, test } from '@playwright/test';
-import { expectNoSeriousA11yIssues } from './a11y';
+import { expectNoSeriousA11yIssues, settled } from './a11y';
 import { NETWORK_ENV, networkOn, pairByQr, pairingCode } from './devices';
 import type { PageGlobals } from './helpers';
 import {
@@ -115,6 +115,8 @@ test('with the text at 200%, every control can still be reached: Pro Mode, a dia
   // Simple Mode.
   await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
   await expect(win.getByTestId('simple-mode')).toBeVisible();
+  // The playlist slides in from the side (alpha.31's Pro / Simple): measured where it stands, not on its way there.
+  await settled(win);
   expect(await unreachable(win, '[data-testid="simple-mode"]'), 'Simple Mode at 200%').toEqual([]);
   await expectNoSeriousA11yIssues(win, 'Simple Mode at 200%');
   await zoom(app, 1);
