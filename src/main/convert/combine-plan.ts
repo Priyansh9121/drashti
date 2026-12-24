@@ -391,8 +391,9 @@ function copied(frame: Frame, n: number): Stretch | null {
   const opens = begins + (frame.into[n] ? covered : 0);
   const from = input.part || frame.into[n] ? starts.find((k) => k.pts >= opens - one / 4) : first;
   const cut = frame.into[n + 1] === true ? stops - covered : stops;
-  // Up to its file's own end when that is where it ends; else up to the last keyframe before.
-  const all = frame.into[n + 1] !== true && (!input.part || lastShown(end) < stops + one / 4);
+  // Up to its file's own end when it ends there; else up to the last keyframe before. (One cut without encoding may
+  // have a picture past the end its file says: a download, a cutting tool.)
+  const all = frame.into[n + 1] !== true && lastShown(end) < stops - one / 2;
   const to = all ? null : ends.findLast((k) => k.pts <= cut + one / 4);
   if (!from || to === undefined) return null;
   if ((to?.pts ?? stops) - from.pts < COPY_LEAST_S) return null;

@@ -86,6 +86,18 @@ describe('combinePlan: what is copied and what is made', () => {
     expect(plan.lengthMs).toBe(36_000);
   });
 
+  it('copies one cut without encoding up to its last keyframe: its last picture stands past the length its file says (x5)', () => {
+    // What a download or a cutting tool leaves: 10.04 s of pictures, and 10 s said.
+    const cut: CombineInput = { ...whole('/media/a.mp4', 10), packets: listed(10) };
+    const [, end] = cut.packets ?? [];
+    end?.splice(-1, 1, { pts: 10, dts: 9.96, key: false });
+    expect(made(combinePlan([cut, whole('/media/b.mp4', 10)]))).toEqual([
+      ['copy', '0', 0, 9],
+      ['make', '0', 9, 10],
+      ['copy', '1', 10, 20],
+    ]);
+  });
+
   it('makes only what a dissolve covers, from the keyframe before it to the one after it', () => {
     const plan = combinePlan([whole('/media/a.mp4', 10), whole('/media/b.mp4', 10)], dissolve);
     expect(made(plan)).toEqual([
