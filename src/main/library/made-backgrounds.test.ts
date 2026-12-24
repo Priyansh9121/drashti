@@ -1,6 +1,7 @@
 import type { IpcMainInvokeEvent } from 'electron';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { IPC } from '../../shared/ipc';
+import { ipcChannelAllowed, PAGE_METHODS, type IpcPage } from '../../shared/ipc-policy';
 import { registerMadeBackgrounds } from './made-backgrounds';
 
 const handlers = vi.hoisted(() => new Map<string, (...args: unknown[]) => unknown>());
@@ -75,4 +76,11 @@ it('says so when the import kept nothing, and gives nothing to a window let go m
   });
   await expect(ask('editor', made, 'deck')).resolves.toMatchObject({ ok: false });
   allowed = before;
+});
+
+it('is asked by the operator window and the slide editor, by no other page', () => {
+  for (const page of Object.keys(PAGE_METHODS) as IpcPage[])
+    expect(ipcChannelAllowed(page, IPC.library.keepBackground), page).toBe(
+      page === 'index' || page === 'slide-editor',
+    );
 });
