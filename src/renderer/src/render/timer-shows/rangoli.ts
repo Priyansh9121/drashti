@@ -581,7 +581,7 @@ export const rangoli: DrawShow = (ctx, f) => {
   if (done) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    // The bloom of its colours: itself, very small, laid large; a lamp's light, so that no blue goes over to violet.
+    // The bloom of its colours: itself, very small, laid large.
     const bloom = picture(`${nameOf(p)} bloom`, w / 14, h / 14, (on, sw, sh) => {
       on.imageSmoothingQuality = 'high';
       on.drawImage(alight(p), 0, 0, sw, sh);
