@@ -29,11 +29,16 @@ export async function saveSlides({ force = false, stay = false }: Saving = {}): 
     return;
   }
   useEditor.setState({ saving: true, problem: null, conflict: null });
-  const { saveSlides: send } = window.drashti.library;
+  const { library } = window.drashti;
   const { presentationId } = s.open;
   // Over somebody else's change all of it goes: what Main has is then not what was opened.
-  let result = await send(presentationId, force ? s.doc : onlyChanged(s.doc, s.opened), s.stamp, force);
-  if (!result.ok && result.sendAll) result = await send(presentationId, s.doc, s.stamp, force);
+  let result = await library.saveSlides(
+    presentationId,
+    force ? s.doc : onlyChanged(s.doc, s.opened),
+    s.stamp,
+    force,
+  );
+  if (!result.ok && result.sendAll) result = await library.saveSlides(presentationId, s.doc, s.stamp, force);
   if (!result.ok) {
     if (!result.changedElsewhere && (await saveTheOthers(s.doc, s.opened, force))) return;
     useEditor.setState(

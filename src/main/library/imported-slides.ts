@@ -1045,7 +1045,7 @@ export class ImportedSlides {
             if (element.groupId && !groups.has(element.groupId)) groups.set(element.groupId, randomUUID());
             const groupId = element.groupId ? groups.get(element.groupId) : undefined;
             // The page's own picture is the one the editor has: marked later, it is still that one in the hall.
-            const id = (element.id === original.pagePicture?.id && picture?.id) || randomUUID();
+            const id = (element.id === original.pagePicture?.id ? picture?.id : undefined) ?? randomUUID();
             return { ...element, id, ...(groupId ? { groupId } : {}) };
           });
           if (saved.pagePicture)
