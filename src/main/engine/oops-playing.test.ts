@@ -545,6 +545,18 @@ describe('Back and Put it back, as they were before', () => {
     expect(at(SOUND)).toBeNull();
   });
 
+  it('Back twice still undoes each Next, the music they bring back at a later track by now', () => {
+    const { elapse, press, at } = setup();
+    press(play(), playItem('i-long'), { type: 'next' }, { type: 'next' });
+    expect([at(VIDEO), at(SOUND)]).toEqual(['clip 0', 'tone 0']);
+    elapse(70_000);
+    press({ type: 'back' });
+    expect(at(SOUND)).toBe('b 10000');
+    press({ type: 'back' });
+    // Not from its start again, as going to its row would.
+    expect(at(VIDEO)).toBe('long 70000');
+  });
+
   it('Put it back is still offered after music was started and taken back', () => {
     const { engine, press, oops, words } = setup();
     press(slide(0), { type: 'clearAll' }, play());
