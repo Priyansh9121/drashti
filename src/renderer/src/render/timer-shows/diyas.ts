@@ -247,9 +247,11 @@ const mask = (tall: boolean): HTMLCanvasElement =>
     }
   });
 
-const rows = remembered<HTMLCanvasElement>((ROWS - NEAR) * 4);
+const rows = remembered<HTMLCanvasElement>((ROWS - NEAR) * 4 + NEAR);
 /** How many ways a row of flames far off burns, one after another; and the one in which all of them stand tall. */
 const WAYS = 3;
+/** The light of a near row alone: its flames are drawn one by one. */
+const HALO = WAYS + 1;
 /** A whole row of flames with their light about them, and where it begins. */
 function rowOf(p: Place, w: number, row: number, way: number): { made: HTMLCanvasElement; y: number } {
   const own = diyasLit().lamps.filter((d) => d.row === row);
@@ -266,14 +268,24 @@ function rowOf(p: Place, w: number, row: number, way: number): { made: HTMLCanva
       const [x, y, m] = [p.x + d.x * p.k, d.y * p.k - from, d.metre * p.k];
       const tall = m * FLAME * (way === WAYS ? 2.4 : 0.86 + 0.28 * chance(i * 7 + way, row));
       ctx.globalAlpha = 0.34;
-      ctx.drawImage(flameLight(), x - m * 0.1, y - m * 0.13, m * 0.2, m * 0.2);
+      const r = m * (way === HALO ? 0.12 : 0.1);
+      ctx.drawImage(flameLight(), x - r, y - m * 0.03 - r, 2 * r, 2 * r);
       ctx.globalAlpha = 1;
-      flameOf(ctx, i * 5 + way * 3, x, y, tall);
+      if (way !== HALO) flameOf(ctx, i * 5 + way * 3, x, y, tall);
     });
     return c;
   });
   return { made, y: from };
 }
+
+/** A glint on the water, laid flat. */
+const glint = (): HTMLCanvasElement =>
+  picture('diyas glint', 64, 16, (ctx, w, h) => {
+    ctx.fillStyle = '#ffb45a';
+    ctx.beginPath();
+    ctx.ellipse(w / 2, h / 2, w / 2 - 1, h / 2 - 1, 0, 0, 7);
+    ctx.fill();
+  });
 
 /** Light behind a cut: white at its heart, gold at its edges. */
 const LIGHT: Metal = ['#fffdf0', '#ffd15e', '#fff2bd', '#f8a626', '#8a4406'];
@@ -425,7 +437,7 @@ export const diyas: DrawShow = (ctx, f) => {
   // Glints on the water, of the flames over it.
   const share = level / LIGHTS.length;
   const water = p.y + SCENE.water * p.k;
-  ctx.fillStyle = '#ffb45a';
+  const bright = glint();
   for (let i = 0; i < 90; i++) {
     const across = (chance(i, 21) - 0.5) * 2;
     const edge = water + 70 * p.k * across ** 2;
@@ -437,17 +449,9 @@ export const diyas: DrawShow = (ctx, f) => {
       (0.1 + 0.5 * share + 0.3 * rise) *
       (1 - 0.6 * deep) *
       Math.sin(f.t / (900 + 700 * chance(i, 23)) + i * 2) ** 4;
-    ctx.beginPath();
-    ctx.ellipse(
-      w / 2 + (across * SCENE.wide * p.k) / 2 + Math.sin(f.t / 2100 + i) * long * 0.3,
-      y,
-      long,
-      Math.max(0.5, (0.8 + 1.5 * deep) * p.k),
-      0,
-      0,
-      7,
-    );
-    ctx.fill();
+    const x = w / 2 + (across * SCENE.wide * p.k) / 2 + Math.sin(f.t / 2100 + i) * long * 0.3;
+    const thick = Math.max(0.5, (0.8 + 1.5 * deep) * p.k);
+    ctx.drawImage(bright, x - long, y - thick, 2 * long, 2 * thick);
   }
   ctx.globalAlpha = 1;
 
@@ -472,7 +476,12 @@ export const diyas: DrawShow = (ctx, f) => {
     }
   }
   ctx.globalAlpha = 1;
-  // The near ones, and those just being lit, one by one.
+  // The near ones, and those just being lit, one by one; the light about a near row that burns whole is one picture.
+  for (let row = 0; row < NEAR; row++) {
+    if (!burns(row)) continue;
+    const { made, y } = rowOf(p, w, row, HALO);
+    ctx.drawImage(made, 0, Math.round(p.y + y));
+  }
   for (const [i, d] of lamps.entries()) {
     if (i > many + FLIGHT / each) break;
     const age = i < BEGUN || all ? Infinity : (many - i) * each;
@@ -487,9 +496,11 @@ export const diyas: DrawShow = (ctx, f) => {
     const come = unit(age / GROW);
     const size = come < 1 ? 1 + 0.5 * Math.sin(come * Math.PI) - (1 - come) ** 3 : 1;
     const tall = m * FLAME * size * (1 + 1.4 * unit(swell(d.row) + rise));
-    ctx.globalAlpha = 0.34 + 0.3 * Math.sin(come * Math.PI) * (come < 1 ? 1 : 0);
-    ctx.drawImage(flameLight(), x - m * 0.12, y - m * 0.15, m * 0.24, m * 0.24);
-    ctx.globalAlpha = 1;
+    if (!burns(d.row)) {
+      ctx.globalAlpha = 0.34 + 0.3 * Math.sin(come * Math.PI) * (come < 1 ? 1 : 0);
+      ctx.drawImage(flameLight(), x - m * 0.12, y - m * 0.15, m * 0.24, m * 0.24);
+      ctx.globalAlpha = 1;
+    }
     flame(ctx, i, x, y, tall, f.t);
   }
   // Sparks on their way from a flame to the next lamp.
