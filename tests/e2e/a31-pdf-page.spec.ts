@@ -354,6 +354,8 @@ test('one changed line is written in its place, in English and in Gujarati; ever
   const ink = where(second, dark, gujarati);
   expect(ink.height, 'one line high').toBeLessThan(gujarati.height);
   await expect(editor.getByTestId('editor-said')).not.toContainText('own letters');
+  // A line as wide as the print has it is not said to run past its box.
+  await expect(editor.getByTestId('thumb-overset')).toHaveCount(0);
 
   await test.step('in a saved PDF the page looks the same, and the old words are not to be found', async () => {
     const copy = join(folder, 'Placeholder changed.pdf');

@@ -574,7 +574,8 @@ export function useShrinkToFit(
         );
       return (
         w.offsetHeight > b.clientHeight + 0.5 ||
-        (noWrap && Math.max(w.offsetWidth, w.scrollWidth) > b.clientWidth + 0.5)
+        // One line of a PDF is drawn narrower or wider than its letters are.
+        (noWrap && Math.max(w.offsetWidth, w.scrollWidth) * (el.style.stretch ?? 1) > b.clientWidth + 0.5)
       );
     };
     // Searched (or, with shrink-to-fit off, only measured) with the other boxes drawn in this commit

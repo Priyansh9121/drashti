@@ -112,7 +112,11 @@ function writtenAs(now: SlideElement, own: SlideElement, widthOf: WidthOf, paper
   const small = fontSize === own.style.fontSize ? Math.min(1, Math.max(SMALLEST, wide)) : 1;
   const written = {
     ...free,
-    frame: { ...free.frame, y: free.frame.y + fontSize * (1 - small) * pdfWordBaseline(fontFamily) },
+    frame: {
+      ...free.frame,
+      y: free.frame.y + fontSize * (1 - small) * pdfWordBaseline(fontFamily),
+      height: free.frame.height * small,
+    },
     style: { ...free.style, fontSize: fontSize * small, noWrap: true, stretch: wide / small },
   };
   return asWideAsItsWords(written, own, widthOf, paper);
