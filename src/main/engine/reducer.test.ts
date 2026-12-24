@@ -85,9 +85,7 @@ describe('reduce', () => {
       expect(s.layers.slide?.transition).toEqual({ kind: 'lens', durationMs: 1000 });
       // Saved with five seconds it is drawn for a second and a half: at rest from then on.
       const long = reduce(initialEngineState(), by(0, 0, 'dawn', 5000));
-      expect(reduce(long, by(1, 1499, 'dawn')).layers.slide?.transition?.kind).toBe(
-        'dissolve',
-      );
+      expect(reduce(long, by(1, 1499, 'dawn')).layers.slide?.transition?.kind).toBe('dissolve');
       expect(reduce(long, by(1, 1500, 'dawn')).layers.slide?.transition?.kind).toBe('dawn');
       // The others the graphics chip draws, the same.
       s = reduce(s, by(1, 1500, 'gl-swirl'));
