@@ -20,7 +20,8 @@ const BEHIND_WIDTH = 320;
 
 /**
  * What the display is given for a video's value, 0 to 1. macOS shows a BT.709 video by a curve of 1.961, so the values a
- * filter meets here are not the file's, which FFmpeg reckons with: 40 % more contrast was 6 in 255 off on average.
+ * filter meets here are not the file's, which FFmpeg reckons with. On a Mac alone: without it 40 % more contrast was
+ * measured 5.7 in 255 off on average (5.9 by this curve), 30 % darker 3.0 (3.6); Windows is not measured yet.
  */
 const MAC_CURVE = 1.961;
 const mac = typeof navigator !== 'undefined' && /\bMac/u.test(navigator.userAgent);
