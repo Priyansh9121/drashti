@@ -1249,9 +1249,13 @@ export function restoreInTurn(
         'The library was not restored: an earlier Drashti that stopped is still copying a backup in. The library is as it was. Restart the computer, then choose File › Restore Library… again.',
     };
   }
-  // Throws once the Drashti that asked has gone: the next one's own process does it, or says why not.
+  // Once the Drashti that asked has gone it ends as if killed: the next start finishes what it left, or says why not.
   const askedStill = () => {
-    process.kill(process.ppid, 0);
+    try {
+      process.kill(process.ppid, 0);
+    } catch {
+      process.exit(1);
+    }
   };
   try {
     askedStill();

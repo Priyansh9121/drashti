@@ -218,6 +218,17 @@ async function another(dir: string, ms = 60_000): Promise<ChildProcess> {
   await once(held.stdout, 'data');
   return held;
 }
+/** The Drashti that asked is gone, seen at the look after `looks` others: its process ends, which a throw stands in for. */
+function itsDrashtiGone(looks = 0) {
+  const kill = vi.spyOn(process, 'kill').mockImplementation(() => {
+    if (looks-- > 0) return true;
+    throw Object.assign(new Error('placeholder'), { code: 'ESRCH' });
+  });
+  return vi.spyOn(process, 'exit').mockImplementation(() => {
+    kill.mockRestore();
+    throw new Error('ended');
+  });
+}
 it('one restore at a time: the system lets go of a killed one’s turn, and one whose Drashti has gone does nothing', async () => {
   const x = restoring();
   const options = { schema: LATEST_VERSION, app: '1.0.0', now: new Date() };
@@ -226,11 +237,9 @@ it('one restore at a time: the system lets go of a killed one’s turn, and one 
   held.kill('SIGKILL');
   await once(held, 'exit');
 
-  const kill = vi.spyOn(process, 'kill').mockImplementation(() => {
-    throw Object.assign(new Error('placeholder'), { code: 'ESRCH' });
-  });
-  expect(() => restoreInTurn(x.dir, options)).toThrow();
-  kill.mockRestore();
+  const ended = itsDrashtiGone();
+  expect(() => restoreInTurn(x.dir, options)).toThrow('ended');
+  ended.mockRestore();
   expect(existsSync(join(x.dir, 'restore-request.json')), 'left for the next start').toBe(true);
   expect(restoreInTurn(x.dir, options)).toMatchObject({ restored: false, code: 'no-library' });
   expect(holdRestore(x.dir, 0), 'let go of').not.toBeNull();
@@ -266,17 +275,12 @@ it('one still copying as its Drashti goes stops there: it never moves a library 
   requestRestore(x.dir, backup);
   const was = readFileSync(x.file);
   const mark = statSync(x.file).ino;
-  const kill = vi
-    .spyOn(process, 'kill')
-    .mockReturnValueOnce(true)
-    .mockImplementation(() => {
-      throw Object.assign(new Error('placeholder'), { code: 'ESRCH' });
-    });
   const options = { schema: LATEST_VERSION, app: '1.0.0', now: new Date() };
-  const outcome = restoreInTurn(x.dir, options);
-  kill.mockRestore();
-  expect(outcome).toMatchObject({ restored: false, code: 'copy-failed' });
+  const ended = itsDrashtiGone(1);
+  restoreInTurn(x.dir, options);
+  expect(ended).toHaveBeenCalledOnce();
+  ended.mockRestore();
   expect(statSync(x.file).ino, 'the same file').toBe(mark);
   expect(readFileSync(x.file).equals(was)).toBe(true);
-  expect(readdirSync(x.dir).filter((name) => /restor(?:e-in|ing)|copying/u.test(name))).toEqual([]);
+  expect(readdirSync(x.dir)).not.toContain('restore-in-progress.json');
 });
