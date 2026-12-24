@@ -510,6 +510,14 @@ it('dissolves between them: the sum less the overlap; one too short for it is cu
     join(fixture.dir, fixture.media.about(cut.mediaId ?? '')?.path ?? ''),
   );
   expect(Math.abs((plain.durationMs ?? 0) - 3000)).toBeLessThanOrEqual(200);
+  // Two files of one name, both too short: said once.
+  await add('one', undefined, '320x180', 1);
+  fixture.db.prepare("UPDATE media SET name='Placeholder second.mp4' WHERE id='one'").run();
+  const both = await started(
+    ask(['source', 'second', 'one'], { transition: 'fade-black', transitionMs: 1500 }),
+  );
+  expect(both.short).toEqual(['Placeholder second.mp4']);
+  expect(combines.stop(both.id)).toBe(true);
 }, 40_000);
 
 it('also saves a copy to the file chosen first, with Export…’s own helper: one encode, the very bytes', async () => {

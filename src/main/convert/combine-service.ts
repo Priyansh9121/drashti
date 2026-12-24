@@ -92,6 +92,10 @@ interface Entry {
 const WAITING_MOST = 5;
 /** A chosen video whose file Media now holds as other bytes (or elsewhere) than when it was chosen. */
 const CHANGED = 'One of the videos changed in Media. Choose them again, then Combine.';
+/** What these are called, by their place in the order: two files of one name are said once. */
+const named = (sources: readonly CombineSource[], places: readonly number[]) => [
+  ...new Set(places.map((at) => sources[at]?.name ?? '')),
+];
 /** One FFmpeg could not read (after its name): which video, and what to do. */
 const UNREADABLE =
   'could not be read all through: its file may be damaged. Play it in Media to check, import it again, or leave it out, then Combine again.';
@@ -244,7 +248,7 @@ export class CombineVideos {
         mediaIds: [...request.mediaIds],
         transition: request.transition,
         transitionMs: request.transitionMs,
-        short: known.short.map((at) => sources[at]?.name ?? ''),
+        short: named(sources, known.short),
         damaged: [],
         stops: [],
         state: 'waiting',
@@ -273,7 +277,6 @@ export class CombineVideos {
     const info: MediaInfo = { durationMs: null, video: null, audio: null };
     const folder = join(this.deps.workDir, job.id);
     const video = new PiecedVideo(folder, choice);
-    const named = (places: readonly number[]) => places.map((at) => sources[at]?.name ?? '');
     const made: {
       info: MediaInfo | null;
       importId: string | null;
@@ -325,7 +328,7 @@ export class CombineVideos {
             })),
           );
           options.lengthMs = Math.max(knownMs, plan.lengthMs);
-          job.stops = named(plan.stops);
+          job.stops = named(sources, plan.stops);
           entry.work = null;
         } catch (error) {
           return error instanceof Error
@@ -345,12 +348,15 @@ export class CombineVideos {
         },
         made: async (pieces) => {
           await video.made(pieces as readonly CombinePiece[]);
-          job.damaged = named([...video.done.damaged].sort((a, b) => a - b));
+          job.damaged = named(
+            sources,
+            [...video.done.damaged].sort((a, b) => a - b),
+          );
         },
         failed: (from) =>
           from.length === 0
             ? 'The combined video did not come out right, so it was not kept. Combine again, or combine fewer videos at once.'
-            : `${from.map((at) => `“${sources[at]?.name ?? ''}”`).join(' or ')} ${UNREADABLE}`,
+            : `“${named(sources, from).join('” or “')}” ${UNREADABLE}`,
       },
       args: (temporary) => video.join(temporary),
       stdout: video.stdout,
