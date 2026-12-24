@@ -99,6 +99,8 @@ function setup() {
     { id: 'i-scored', kind: 'presentation', presentationId: 'scored', arrangementId: undefined },
     { id: 'i-cued', kind: 'presentation', presentationId: 'cued', arrangementId: undefined },
     { id: 'i-late', kind: 'presentation', presentationId: 'late', arrangementId: undefined },
+    { id: 'i-cued-again', kind: 'presentation', presentationId: 'cued', arrangementId: undefined },
+    { id: 'i-scored-again', kind: 'presentation', presentationId: 'scored', arrangementId: undefined },
   ]);
   let clock = 1_000_000;
   const engine = new ShowEngine(source, new RecordingTransport(), () => clock, playlists, {
@@ -403,6 +405,25 @@ describe('a deck’s own soundtrack or a slide’s own sound plays over the musi
       const was = playing(engine);
       engine.dispatch({ type: 'back' });
       expect([slideId(engine), playing(engine)], `${what}: Back`).toEqual(['l1', was]);
+    }
+  });
+
+  it('Back from a deck with a soundtrack of its own to a slide whose own sound was playing brings that sound back', () => {
+    for (const under of [
+      null,
+      { type: 'playMusic', music, index: 0 },
+      sound,
+    ] satisfies (EngineCommand | null)[]) {
+      const { engine, elapse } = setup();
+      if (under) engine.dispatch(under);
+      engine.dispatch(goLive('cued', 2, 'i-cued-again'));
+      const was = playing(engine);
+      expect(was?.over?.mediaId ?? was?.mediaId).toBe('cue2');
+      elapse(1000);
+      engine.dispatch({ type: 'next' });
+      expect(slideId(engine)).toBe('s1');
+      engine.dispatch({ type: 'back' });
+      expect([slideId(engine), playing(engine)], under?.type ?? 'nothing under it').toEqual(['c3', was]);
     }
   });
 
