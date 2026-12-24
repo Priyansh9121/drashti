@@ -189,6 +189,9 @@ vec3 stars(vec3 way, float dim) {
 #else
   const int LAYERS = 4;
 #endif
+  // A star is as wide as a dot or two of the picture: where the dots are larger it gives less light for each, so the
+  // sky is as calm drawn small, or on a screen of one dot a point, as on the finest.
+  float less = sq(min(1.0, size.y / 1280.0));
   for (int i = 0; i < LAYERS; i++) {
     float k = float(i);
     float cells = 9.0 * pow(2.15, k);
@@ -201,7 +204,7 @@ vec3 stars(vec3 way, float dim) {
     float flux = 1.15 * pow(0.36, k) * pow(0.10 + 0.90 * hash(cell * 1.7 + 5.0), -1.05);
     float r = 0.60 + 0.34 * min(flux, 2.2);
     float s = flux * (exp(-dot(d, d) / (r * r)) + 0.020 * min(flux, 1.4) * exp(-length(d) / 3.0));
-    sum += s * mix(mix(vec3(1.0, 0.72, 0.46), vec3(0.66, 0.80, 1.0), smoothstep(0.2, 0.7, fract(b * 17.0))), vec3(1.0), 0.15);
+    sum += less * s * mix(mix(vec3(1.0, 0.72, 0.46), vec3(0.66, 0.80, 1.0), smoothstep(0.2, 0.7, fract(b * 17.0))), vec3(1.0), 0.15);
   }
   return sum * dim * (0.60 + 0.75 * dim);
 }

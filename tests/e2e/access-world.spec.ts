@@ -132,7 +132,8 @@ test('at the yes its light rises, then falls to the very colour Drashti opens in
         const { backgroundColor, opacity } = getComputedStyle(node, '::after');
         return { opacity, itsOwn: backgroundColor === opensIn, dark: backgroundColor === 'rgb(5, 7, 13)' };
       });
-    await expect.poll(sky).toEqual({ opacity: '1', itsOwn: true, dark: false });
+    // Within 2 s: the lock window goes 4 s after the yes, and a wrong colour must be named before that.
+    await expect.poll(sky, { timeout: 2_000 }).toEqual({ opacity: '1', itsOwn: true, dark: false });
   } finally {
     await app.close();
   }
