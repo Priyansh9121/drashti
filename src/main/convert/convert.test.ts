@@ -305,20 +305,20 @@ describe.skipIf(!ffmpegHere(ffmpeg))('converting media, with FFmpeg', () => {
     dir = mkdtempSync(join(tmpdir(), 'drashti-convert-'));
     const mediaDir = join(dir, 'Media');
     mkdirSync(join(mediaDir, 'in'), { recursive: true });
-    // Long enough to cancel while it runs.
+    // Long enough to cancel while it runs: twenty times the same second.
+    const second = join(dir, 'second.mov');
     make([
       '-f',
       'lavfi',
       '-i',
-      'testsrc2=s=1280x720:r=30',
-      '-t',
-      '20',
+      'testsrc2=s=1280x720:r=30:d=1',
       '-c:v',
       'prores_ks',
       '-profile:v',
       '3',
-      join(mediaDir, 'in', 'long.mov'),
+      second,
     ]);
+    make(['-stream_loop', '19', '-i', second, '-c', 'copy', join(mediaDir, 'in', 'long.mov')]);
     db = openDatabase(join(dir, 'drashti.sqlite'));
     db.prepare(
       "INSERT INTO media (id, kind, name, path, playable) VALUES ('m', 'video', 'long.mov', 'in/long.mov', 0)",
