@@ -1,6 +1,7 @@
 import { FINE, formOf, ROOM_AT } from './forms';
 import type { Box, ShowFrame } from './frame';
 import {
+  acrossOf,
   between,
   type Cell,
   cells,
@@ -8,14 +9,13 @@ import {
   fontOf,
   greatBox,
   lastSecond,
-  stoodFor,
   mix,
   picture,
   resting,
   settle,
   smooth,
+  stoodFor,
   underLabel,
-  wideOf,
 } from './kit';
 import { fadeSides, shadeInto, shines, throwsBack } from './matter';
 import { FOOT, studioPicture } from './mercury-metal';
@@ -187,7 +187,7 @@ function cast(f: ShowFrame, ch: string, tall: number): HTMLCanvasElement {
   const room = 2 * ROOM * h;
   return picture(
     `mercury|${f.font}|${ch}|${String(h)}|${inkOf(f)}`,
-    wideOf(ch) * h + room,
+    acrossOf(ch) * h + room,
     h + room,
     (ctx, w, high) => {
       shadeInto(ctx, (px, py, out) => {
@@ -285,7 +285,7 @@ function stand(ctx: CanvasRenderingContext2D, f: ShowFrame, cell: Cell, ch: stri
   if (up <= 0.01) return;
   const made = cast(f, ch, cell.h);
   const room = ROOM * cell.h;
-  const [x, w, h] = [cell.x - room, wideOf(ch) * cell.h + 2 * room, cell.h + 2 * room];
+  const [x, w, h] = [cell.x - room, acrossOf(ch) * cell.h + 2 * room, cell.h + 2 * room];
   const foot = footOf(cell);
   const over = foot - cell.y + room;
   ctx.drawImage(made, x, foot - over * up, w, h * up);

@@ -90,8 +90,8 @@
       translate: 0 calc(-8px * var(--deep31, 2));
       scale: calc(1 - 0.05 * var(--deep31, 2));
       opacity: calc(3 - var(--nth31, 0));
-      border-color: var(--color-line-strong);
-      border-left-color: var(--color-accent);
+      border-color: var(--color-line-strong) var(--color-line-strong) var(--color-line-strong)
+        var(--color-accent);
       pointer-events: none;
       & > * {
         opacity: 0;

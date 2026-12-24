@@ -3,22 +3,23 @@
  * drashti"; ART-DIRECTION.md §4). ui/empty-tile.ts draws Saral's tile, the default; Ek and Rekha re-draw only the tile
  * here. The title is a sentence-case heading in the Layout's title face (font-display; ruling 16:0x). Colours are the
  * look's own tokens, mixed, never fixed, so every look takes them. The arrival's length and Calm's fade are below.
+ * A line figure in the tile's place is drawn alike in all three (ui/line-figure.css).
  * Imported by ui/States.tsx: empty places are in every window, not only the operator's left column.
  */
 @media (forced-colors: none) {
   /* Ek: open and friendly. A larger tile, its warm fill stronger. */
-  :root[data-layout='ek'] [data-empty-tile] {
+  :root[data-layout='ek'] [data-empty-tile]:not([data-line-figure]) {
     width: 3rem;
     height: 3rem;
     background-color: var(--d-hover-strong, var(--color-panel-2));
   }
-  :root[data-layout='ek'] [data-empty=''] > [data-empty-tile] {
+  :root[data-layout='ek'] [data-empty=''] > [data-empty-tile]:not([data-line-figure]) {
     width: 4rem;
     height: 4rem;
   }
 
   /* Rekha: crisp and precise. A square tile drawn by its 1 px rule alone, no fill. */
-  :root[data-layout='rekha'] [data-empty-tile] {
+  :root[data-layout='rekha'] [data-empty-tile]:not([data-line-figure]) {
     border-color: var(--color-line-strong);
     border-radius: 0;
     background-color: transparent;

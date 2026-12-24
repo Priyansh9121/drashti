@@ -1,5 +1,5 @@
 import type { ShowFrame } from './frame';
-import { fontOf, remembered, wideOf } from './kit';
+import { acrossOf, fontOf, remembered } from './kit';
 import { wholeOf } from './store';
 
 /*
@@ -157,7 +157,7 @@ function beadsOf(deep: Float32Array, w: number, h: number): Float32Array {
 
 /** A character's form, a few milliseconds of the work at a time: a page that makes it ahead goes on between them. */
 function* made(f: ShowFrame, ch: string): Generator<undefined, Form> {
-  const w = Math.round(wideOf(ch) * FINE) + 2 * ROOM_AT;
+  const w = Math.round(acrossOf(ch) * FINE) + 2 * ROOM_AT;
   const h = FORM_H;
   // Written by the processor: read back from the chip, it would wait for all the chip has to do.
   const on = Object.assign(document.createElement('canvas'), { width: w, height: h });

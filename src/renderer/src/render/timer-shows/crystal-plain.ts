@@ -2,6 +2,7 @@ import { FACES } from './crystal-cut';
 import { FINE, formOf, ROOM_AT } from './forms';
 import { type Box, END_MS, type ShowFrame } from './frame';
 import {
+  acrossOf,
   between,
   type Cell,
   cells,
@@ -11,13 +12,12 @@ import {
   LABEL_FOOT,
   labelled,
   lastSecond,
-  stoodFor,
   mix,
   picture,
   resting,
   smooth,
+  stoodFor,
   unit,
-  wideOf,
 } from './kit';
 import { fadeSides, shadeInto, shines, throwsBack } from './matter';
 
@@ -96,7 +96,7 @@ function blockOf(f: ShowFrame, all: readonly Cell[]): Block {
 function fitted(f: ShowFrame, text: string, was: string, since: number, most: number): Cell[] {
   const { numbers } = f;
   const [top, foot] = [f.h * (labelled(f) ? LABEL_FOOT + 0.005 : 0.05), 0.95 * f.h];
-  const across = Array.from(text).reduce((sum, ch) => sum + wideOf(ch), 2 * PAST);
+  const across = acrossOf(text) + 2 * PAST;
   const h = Math.min(most, (foot - top) / (2 * TALL), (0.9 * f.w) / across);
   const y = Math.min(foot - TALL * h, Math.max(top + TALL * h, numbers.y + numbers.h / 2));
   return cells({ ...f, text, was, since }, { ...numbers, y: y - h / 2, h });
@@ -278,7 +278,7 @@ function cut(f: ShowFrame, ch: string, tall: number): HTMLCanvasElement {
   const { w: across, at } = formOf(f, ch);
   const room = 2 * ROOM * h;
   const name = `crystal|${f.font}|${ch}|${String(h)}|${f.warn ?? f.color ?? ''}`;
-  return picture(name, wideOf(ch) * h + room, h + room, (ctx, w, high) => {
+  return picture(name, acrossOf(ch) * h + room, h + room, (ctx, w, high) => {
     const deep = (u: number, v: number): number => {
       const [i, j] = [Math.floor(u), Math.floor(v)];
       const [a, b] = [u - i, v - j];
@@ -423,7 +423,7 @@ const lay = (ctx: CanvasRenderingContext2D, made: HTMLCanvasElement, { x, y, a, 
 };
 const layCut = (ctx: CanvasRenderingContext2D, f: ShowFrame, { x, y, h }: Box, ch: string): void => {
   const rim = ROOM * h;
-  ctx.drawImage(cut(f, ch, h), x - rim, y - rim, wideOf(ch) * h + 2 * rim, h + 2 * rim);
+  ctx.drawImage(cut(f, ch, h), x - rim, y - rim, acrossOf(ch) * h + 2 * rim, h + 2 * rim);
 };
 /** The part of the picture above or below `y`. */
 function half(
