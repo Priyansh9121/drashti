@@ -600,7 +600,8 @@ describe('a restore stopped while putting the backup in place is finished at the
     const x = await asked();
     try {
       fail.mode = 'once';
-      fail.at = (op, [file]) => ['rm', 'write'].includes(op) && ends(file, '/restore-request.json');
+      // The drive full as well: nothing can be written beside it either.
+      fail.at = (op, [file]) => ['rm', 'write'].includes(op) && !!file?.includes('/restore-request');
       expect(start(2), 'asked for, so done').toMatchObject({ restored: true });
       expect(start(3), 'still held, and done with').toMatchObject({ restored: false, code: null });
       restart();
@@ -617,7 +618,8 @@ describe('a restore stopped while putting the backup in place is finished at the
     const x = await asked();
     try {
       fail.mode = 'once';
-      fail.at = (op, [file]) => ['rm', 'write'].includes(op) && ends(file, '/restore-request.json');
+      // The drive full as well: nothing can be written beside it either.
+      fail.at = (op, [file]) => ['rm', 'write'].includes(op) && !!file?.includes('/restore-request');
       withdrawRestore(x.dir);
       restart();
       expect(start(2)).toMatchObject({ restored: false, code: null, message: null });

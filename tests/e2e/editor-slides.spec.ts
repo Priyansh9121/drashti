@@ -93,7 +93,7 @@ test('slides and groups: added, copied, moved and removed; labels, notes, cues, 
   // A new group, named and coloured, and the added slide moved into it.
   await editor.getByTestId('group-new').click();
   await editor.getByTestId('group-name').fill('Placeholder Bridge');
-  await editor.getByRole('radio', { name: 'Purple', exact: true }).click();
+  await editor.getByRole('radio', { name: 'Light blue', exact: true }).click();
   await editor.getByTestId('slide-label').fill('Bridge');
   expect(await outline(ed)).toEqual(['Verse: Opening · Added', 'Chorus: ·', 'Placeholder Bridge: Bridge']);
   await editor.getByRole('button', { name: /Slide 3: Added/ }).click();
@@ -167,7 +167,7 @@ test('slides and groups: added, copied, moved and removed; labels, notes, cues, 
   expect(saved).toMatchObject({ transition: { kind: 'dissolve', durationMs: 600 }, loop: true });
   expect(saved.groups?.map((g) => [g.name, g.color, g.slides.map((s) => s.label)])).toEqual([
     ['Verse', '#3e63dd', ['Opening', '']],
-    // Chorus teal (Session 26g: no red among the defaults).
+    // Chorus gold (Session 26g: no red among the defaults).
     ['Chorus', '#ffc53d', ['']],
     ['Placeholder Bridge', '#8ec5ff', ['Bridge', 'Added']],
   ]);

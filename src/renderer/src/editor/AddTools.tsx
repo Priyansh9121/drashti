@@ -24,6 +24,7 @@ import { commit, currentLook, noteMade, sayDone, startEditing, useEditor } from 
 import type { ShapeChoice } from './ops';
 import { addElement, findSlide, newShape, newTextBox, newTimerElement } from './ops';
 import { Tool } from './RibbonParts';
+import { slideWord } from './slide-actions';
 import { finishTextEditing } from './TextBoxEditor';
 
 /*
@@ -36,6 +37,8 @@ export interface Pictures {
   busy: boolean;
   fromComputer: () => void;
   fromLibrary: () => void;
+  /** One from this computer, behind the slide. */
+  behind: () => void;
 }
 
 /** The slide shown, in the document as it is now. */
@@ -66,7 +69,7 @@ export function addShape(choice: ShapeChoice): void {
   if (!s.doc || !look || !at) return;
   const shape = newShape(choice, look, slideCanvas(at, s.doc));
   commit(addElement(s.doc, at.id, shape), { select: [shape.id] });
-  sayDone('The shape is on the slide. Drag it where you want it.');
+  sayDone(`The shape is on the ${slideWord(s.doc)}. Drag it where you want it.`);
 }
 
 function addTimer(timerId: string): void {
@@ -76,7 +79,7 @@ function addTimer(timerId: string): void {
   if (!s.doc || !at) return;
   const el = newTimerElement(timerId, currentLook(), slideCanvas(at, s.doc));
   commit(addElement(s.doc, at.id, el), { select: [el.id] });
-  sayDone('The timer is on the slide. Drag it where you want it.');
+  sayDone(`The timer is on the ${slideWord(s.doc)}. Drag it where you want it.`);
 }
 
 const SHAPES = [
@@ -94,9 +97,9 @@ const ADD = {
   picture: {
     icon: ImagePlus,
     name: 'Picture',
-    big: 'Add picture',
+    big: 'Picture or video',
     testId: 'quick-picture',
-    menu: 'Add a picture',
+    menu: 'Add a picture or video',
   },
   shape: { icon: Shapes, name: 'Shape', big: 'Add shape', testId: 'add-shape', menu: 'Add a shape' },
   timer: { icon: Timer, name: 'Timer', big: 'Add timer', testId: 'add-timer', menu: 'Add a timer' },
@@ -144,7 +147,7 @@ export function AddTool({
   const entries: Record<keyof typeof ADD, () => MenuEntry[]> = {
     all: () => [
       { label: 'Words', icon: Type, onSelect: addTextBox },
-      ...from('Picture f'),
+      ...from('Picture or video f'),
       then('shape'),
       then('timer'),
     ],

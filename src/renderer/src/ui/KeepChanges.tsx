@@ -78,7 +78,7 @@ export function KeepChangesDialog({
       }
     >
       <div id={textId} className="space-y-2 text-sm text-muted">
-        <p>{lost} If you close now, they are thrown away.</p>
+        <p>{lost} If you close now, that is thrown away.</p>
         {live && (
           <p className="font-medium text-warning-fg" data-testid="keep-changes-live">
             {live}

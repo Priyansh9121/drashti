@@ -1,25 +1,29 @@
 import type { TimerShow } from '../../../../shared/timer-look';
 import { chicks } from './chicks';
-import { cubes } from './cubes';
-import { drums } from './drums';
-import { elephant } from './elephant';
-import { film } from './film';
-import { flaps } from './flaps';
-import type { DrawShow } from './frame';
+import { cubes, cubesTime } from './cubes';
+import { drums, drumsTime } from './drums';
+import { elephant, elephantTime } from './elephant';
+import { film, filmTime } from './film';
+import { flaps, flapsTime } from './flaps';
+import type { DrawShow, ShowFrame } from './frame';
 import { fuse } from './fuse';
-import { lion } from './lion';
+import { chicksTime } from './henhouse';
+import { type Cell, cells } from './kit';
+import { lion, lionTime } from './lion';
 import { liquid } from './liquid';
-import { lotus } from './lotus';
-import { mandir } from './mandir';
-import { neon } from './neon';
+import { lotus, lotusTime } from './lotus';
+import { mandir, mandirTime } from './mandir';
+import { neon, neonTime } from './neon';
 import { penguins } from './penguins';
-import { popcorn } from './popcorn';
+import { placeOf } from './penguins-snow';
+import { popcorn, popcornTime } from './popcorn';
 import { race } from './race';
-import { ring } from './ring';
-import { rocket } from './rocket';
-import { sand } from './sand';
+import { groundOf, numbersOn } from './race-toys';
+import { ring, ringTime } from './ring';
+import { rocket, rocketTime } from './rocket';
+import { sand, sandTime } from './sand';
 import { sparks } from './sparks';
-import { volcano } from './volcano';
+import { volcano, volcanoTime } from './volcano';
 
 /** Every animated timer (alpha.31), by its name in shared/timer-look.ts. */
 export const SHOWS: Record<TimerShow, DrawShow> = {
@@ -43,4 +47,25 @@ export const SHOWS: Record<TimerShow, DrawShow> = {
   elephant,
   race,
   penguins,
+};
+
+/** Where the time of a show stands that has it elsewhere than in the middle of its place: for the time alone (paint.ts). */
+export const TIMES: Partial<Record<TimerShow, (f: ShowFrame, ctx: CanvasRenderingContext2D) => Cell[]>> = {
+  volcano: (f) => cells(f, volcanoTime(f)),
+  rocket: (f) => cells(f, rocketTime(f)),
+  cubes: cubesTime,
+  flaps: flapsTime,
+  drums: drumsTime,
+  ring: (f) => cells(f, ringTime(f)),
+  neon: (f) => cells(f, neonTime(f)),
+  sand: (f) => cells(f, sandTime(f)),
+  film: (f) => cells(f, filmTime(f)),
+  lotus: (f) => cells(f, lotusTime(f), 0.02),
+  mandir: (f) => cells(f, mandirTime(f), 0.02),
+  chicks: (f) => cells(f, chicksTime(f)),
+  lion: lionTime,
+  popcorn: (f) => cells(f, popcornTime(f)),
+  elephant: (f) => cells(f, elephantTime(f)),
+  race: (f) => numbersOn(f, groundOf(f), f.numbers.x + f.numbers.w),
+  penguins: (f) => cells(f, placeOf(f).time),
 };

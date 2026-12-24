@@ -9,7 +9,7 @@ import { type Shown, showMoment } from './moment';
 
 /** What has just gone up moves, loads or is about to play for this long at the most. */
 export const QUIET_MS = 3000;
-/** What moves in the show or may at any moment, drawn by the page. Not a video, whose pictures come without the page. */
+/** What moves in the show or may at any moment, but for a video: one frame of these pictures would hold it. */
 const MOVING = [
   '[data-transition]',
   'canvas[data-timer-show]',
@@ -26,8 +26,13 @@ export const showChanged = (now: number): void => {
 export const sinceChange = (now: number): number => now - changedAt;
 
 /** Whether the show on this page stands still, `since` its last change (ms). */
-export const showStands = (page: Pick<Document, 'querySelector'>, since: number): boolean =>
-  Math.abs(since) >= QUIET_MS && page.querySelector(MOVING) === null;
+export const showStands = (
+  page: Pick<Document, 'querySelector' | 'querySelectorAll'>,
+  since: number,
+): boolean =>
+  Math.abs(since) >= QUIET_MS &&
+  page.querySelector(MOVING) === null &&
+  !Array.from(page.querySelectorAll('video')).some((v) => !v.paused && !v.ended);
 
 /** Its time with other digits, until each of the ten has stood in one: a digit is a picture of its own. */
 function everyDigit(f: ShowFrame): ShowFrame[] {

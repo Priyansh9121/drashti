@@ -1,6 +1,7 @@
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { useRef, useState } from 'react';
 import { formatDuration } from '../../../shared/format';
+import { isKeyboardFocused } from '../operator/focus-origin';
 import { cx } from './cx';
 import { barFraction, barSpan, frameKey, keyPress, leftText, timeAt, timeWords } from './time-bar';
 import './time-bar-forced-colors.css';
@@ -13,8 +14,8 @@ import { stillHeld } from './still-held';
  * head; the elapsed time (into the file) before it and the time left (to the end point) after it. Given `onMove`, a
  * click or a drag moves it, once, on release: while dragging, the time under the finger shows above it and the head
  * follows the finger (Esc, or the pointer taken away, moves nothing); and it is a slider for the keyboard (the arrows
- * 5 s, Page Up and Page Down 30 s, Home and End its points), each key a move. Given `onScrub` too (Session 56: LIVE's
- * bar for a video, markers/scrub.ts), the picture follows a drag as an ordinary player's does: once the pointer held on
+ * 5 s, Page Up and Page Down 30 s if reached with Tab, Home and End its points), each key a move. Given `onScrub` too
+ * (Session 56: LIVE's bar for a video, markers/scrub.ts), the picture follows a drag as an ordinary player's does: once the pointer held on
  * the bar has moved a few pixels, each new time under it, and null if the drag is let go of with no move (Esc), to put
  * it back. A hand that is gone with no release heard (alpha.31: a system box took the mouse, or the pointer was taken
  * away) leaves the picture where it followed to: the hall has seen it there. Without `onMove`, the bar only shows. Purely
@@ -184,6 +185,8 @@ export function TimeBar({
     }
     const press = keyPress(e, at, span);
     if (!press) return;
+    // The mouse was on it last: a clicker's Next and Back are the show's, never half a minute of the hall's video.
+    if (e.key.startsWith('Page') && !isKeyboardFocused(e.currentTarget)) return;
     // The bar's keys are its own: the show's keys (the arrows are Next and Back) never hear them. One move a press:
     // a key held down moves nothing more (Session 54's review: before, each repeat was a jump on every screen).
     e.preventDefault();

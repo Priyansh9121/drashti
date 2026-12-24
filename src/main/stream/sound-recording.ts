@@ -341,7 +341,7 @@ export class SoundRecording {
     session.begun = true;
     const audio = samples.subarray(offset);
     if (session.queuedBytes + audio.byteLength > MAX_QUEUED_BYTES) {
-      void this.stop('Sound recording stopped because the disk could not keep up.');
+      void this.stop('Sound recording stopped because the drive could not keep up.');
       return;
     }
     session.lastAudioAt = now;
@@ -396,7 +396,7 @@ export class SoundRecording {
     if (free !== null && free <= this.options.keepFree) {
       const gb = (Math.floor((Math.max(0, free) * 10) / 1024 ** 3) / 10).toFixed(1);
       void this.stop(
-        `Sound recording stopped: only ${gb} GB is free on that disk, and Drashti keeps 2 GB free.`,
+        `Sound recording stopped: only ${gb} GB is free on that drive, and Drashti keeps 2 GB free.`,
       );
       return;
     }

@@ -122,7 +122,7 @@ test('the playlist has the whole middle: a PDF’s and a presentation’s slides
     'Placeholder another slide',
   );
   // Numbered for jumping: 1 and 2 the PDF's, 3 and 4 the words', 5 the video, 6 the picture.
-  await expect(slideRows(win, items.pdf).nth(1)).toHaveAttribute('data-row-number', '2');
+  await expect(slideRows(win, items.pdf).nth(1).getByTestId('row-number')).toHaveText('2');
   await expect(row(win, items.video).getByTestId('playlist-item')).toHaveAttribute('data-row-number', '5');
 
   // One click on the PDF's second page: up at once, from the playlist.

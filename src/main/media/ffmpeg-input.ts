@@ -114,6 +114,29 @@ export function libraryInput(...kinds: [LibraryKind, ...LibraryKind[]]): string[
   ];
 }
 
+/**
+ * A file opened at `seconds` (put before its `-i`). One cut elsewhere without encoding, as download and cutting tools do,
+ * hides a second of sound before its start, and FFmpeg leaves out as much again wherever it lands: a part began silent, or
+ * its sound ran that much ahead of the picture (x5, 24 Dec 2026). What is hidden is never heard anyway, so none is left out.
+ */
+export const openedAt = (seconds: string): string[] => [
+  ...(Number(seconds) > 0 ? ['-flags2:a', '+skip_manual'] : []),
+  ...['-ss', seconds],
+];
+
+/**
+ * FFmpeg's input for pieces Drashti itself has just made, played one after the other (Combine videos…, alpha.31): the
+ * one place FFmpeg reads a list. The list is written by Drashti in its own work folder and names only files there, each
+ * by its whole address (combineList). FFmpeg opens files only, and reads each as an MP4 only, so nothing a library file
+ * holds can send it elsewhere.
+ */
+export function ownPieces(list: string): string[] {
+  return [
+    ...['-protocol_whitelist', 'file', '-format_whitelist', 'concat,mov'],
+    ...['-f', 'concat', '-safe', '0', '-i', list],
+  ];
+}
+
 /*
  * A file read under the name its owner gave it (the lead's N09, alpha.27). A library copy is named by its hash, but
  * import reads a chosen picture before it is copied in (media-store.ts judgePicture). FFmpeg's image2 reader takes a

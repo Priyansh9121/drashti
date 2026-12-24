@@ -75,6 +75,8 @@ interface Job {
   idleOnly: boolean;
   transfer: AbortController;
 }
+/** How long a sweep gathers the copies it finds before it tells of them. */
+const FOUND_TOLD_MS = 2000;
 const failure = (message: string): DisplayResult => ({ ok: false, message });
 const keyOf = (sha: string, size: PixelSize) =>
   `p1-${/^[a-f0-9]{32}/u.exec(sha)?.[0] ?? ''}-${String(size.width)}x${String(size.height)}`;
@@ -112,6 +114,8 @@ export class DisplayCopies {
    */
   private sweepTargets: readonly PixelSize[] | null = null;
   private wake: ReturnType<typeof setTimeout> | null = null;
+  /** Copies found and not told of yet. */
+  private found: ReturnType<typeof setTimeout> | null = null;
   private idleWaiters: (() => void)[] = [];
   constructor(private readonly deps: DisplayDeps) {}
 
@@ -133,10 +137,22 @@ export class DisplayCopies {
     return header;
   }
 
+  /**
+   * One found made already, in a sweep: told with those found within the next moments. Each telling sends every picture's
+   * look to the windows again, so a start that told of each by itself did it as many times as there are pictures.
+   */
+  private foundOne(): void {
+    this.found ??= setTimeout(() => {
+      this.found = null;
+      this.deps.changed();
+    }, FOUND_TOLD_MS);
+  }
+
   private async cached(
     candidate: DisplayCandidate,
     size: PixelSize,
     header: PictureHeader,
+    swept: boolean,
   ): Promise<DisplayFile | null> {
     const key = keyOf(candidate.sha256, size);
     const relative = `${DISPLAY_DIR}/${nameOf(candidate.sha256, size, header.type)}`;
@@ -163,7 +179,10 @@ export class DisplayCopies {
       if (!largest || file.width * file.height >= largest.width * largest.height)
         this.latest.set(candidate.sha256, file);
       valid = true;
-      if (previous?.hash !== file.hash) this.deps.changed();
+      if (previous?.hash !== file.hash) {
+        if (swept) this.foundOne();
+        else this.deps.changed();
+      }
       return file;
     } catch {
       return null;
@@ -213,12 +232,14 @@ export class DisplayCopies {
           `At ${header.size.width.toLocaleString('en')} × ${header.size.height.toLocaleString('en')} it is too large to show safely: save a smaller copy, up to 8,000 × 6,000, then import that.`,
         );
       const key = keyOf(candidate.sha256, size);
-      const cached = await this.cached(candidate, size, header);
+      const cached = await this.cached(candidate, size, header, idleOnly);
       if (cached) return { ok: true, copy: cached };
       if (this.cancelled(signal)) return failure('Picture preparation was cancelled.');
       const free = this.deps.freeBytes?.() ?? diskFreeBytes(this.deps.mediaDir);
       if (free < RESERVE_BYTES + Math.min(MAX_COPY_BYTES, size.width * size.height * 4 + 1024 * 1024))
-        return failure('Not enough disk space to prepare the picture while keeping 2 GiB free for the show.');
+        return failure(
+          'Not enough space on the drive to prepare the picture while keeping 2 GiB free for the show.',
+        );
       let job = this.pending.get(key);
       if (!job) {
         let resolve!: (result: DisplayResult) => void;
@@ -469,7 +490,7 @@ export class DisplayCopies {
       if (free < RESERVE_BYTES + blob.bytes) {
         this.complete(
           job,
-          failure('Not enough disk space to keep the display copy and 2 GiB free for the show.'),
+          failure('Not enough space on the drive to keep the display copy and 2 GiB free for the show.'),
         );
         return true;
       }
@@ -576,6 +597,8 @@ export class DisplayCopies {
     this.stopped = true;
     if (this.wake) clearTimeout(this.wake);
     this.wake = null;
+    if (this.found) clearTimeout(this.found);
+    this.found = null;
     for (const job of [...this.pending.values()])
       this.complete(job, failure('Picture preparation was cancelled.'));
     this.destroyWorker();

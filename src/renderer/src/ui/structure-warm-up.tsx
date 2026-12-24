@@ -465,7 +465,9 @@ function Picture({ picture }: { picture: string }) {
                 position: 'absolute',
                 width: 224,
                 height: 128,
-                zIndex: 40,
+                // Over LIVE's own layers, and under all that opens over the window: at a dialog's 40, it lay black over
+                // the Welcome of a first start.
+                zIndex: 3,
                 pointerEvents: 'none',
                 forcedColorAdjust: 'none',
                 visibility: 'hidden',
@@ -535,7 +537,7 @@ function Picture({ picture }: { picture: string }) {
                 position: 'absolute',
                 width: 224,
                 height: 128,
-                zIndex: 40,
+                zIndex: 3,
                 pointerEvents: 'none',
                 forcedColorAdjust: 'none',
                 visibility: 'hidden',

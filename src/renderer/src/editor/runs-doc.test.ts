@@ -22,6 +22,7 @@ import {
   toggleWords,
   unlistAtStart,
   withRuns,
+  wordAt,
 } from './runs-doc';
 
 const schema = textSchema(() => ({}));
@@ -43,6 +44,18 @@ const box = (runs?: TextRun[], text = runs?.map((r) => r.text).join('') ?? ''): 
     shadow: true,
   },
   ...(runs ? { runs } : {}),
+});
+
+describe('the word a double-click is on', () => {
+  it('is the whole word, Gujarati too, from its first letter to just after its last; no space, and no comma', () => {
+    expect(wordAt('Placeholder golden, line', 14)).toEqual([12, 18]);
+    expect(wordAt('Placeholder golden, line', 12)).toEqual([12, 18]);
+    expect(wordAt('Placeholder golden, line', 18)).toEqual([12, 18]);
+    expect(wordAt('Placeholder golden, line', 24)).toEqual([20, 24]);
+    expect(wordAt('નમૂનાની પહેલી પંક્તિ', 10)).toEqual([8, 13]);
+    expect(wordAt('one  , two', 5)).toBeNull();
+    expect(wordAt('', 0)).toBeNull();
+  });
 });
 
 describe('words in the text editor and back', () => {

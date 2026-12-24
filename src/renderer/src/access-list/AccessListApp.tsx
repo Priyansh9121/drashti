@@ -21,7 +21,7 @@ import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { useDeviceNow } from '../ui/device-now';
 import { TextInput } from '../ui/Field';
-import { Download, ListFilter, Search, UserPlus, Users } from '../ui/icons';
+import { ListFilter, Search, Upload, UserPlus, Users } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { radioKeys, radioTabIndex } from '../ui/radio';
 import { EmptyState, ErrorState, Loading } from '../ui/States';
@@ -341,7 +341,7 @@ export function AccessListApp() {
               Add a Gmail…
             </Button>
             <Button
-              icon={Download}
+              icon={Upload}
               disabled={busy || shown.length === 0}
               title="Saves the rows shown, in their order, as a CSV file"
               data-testid="access-export"

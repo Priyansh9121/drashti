@@ -21,8 +21,7 @@ import { Notice } from '../ui/Notice';
 import { radioKeys, radioTabIndex } from '../ui/radio';
 import { Toggle } from '../ui/Toggle';
 import { TrashButton } from '../ui/TrashButton';
-import { AppearancePreview } from './AppearancePreview';
-import { DepthPreview } from './DepthPreview';
+import { CardPreview, DepthPreview } from './DepthPreview';
 import { ArrangementChoice } from './ArrangementChoice';
 import { MotionPreview } from './MotionPreview';
 import {
@@ -298,11 +297,7 @@ export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
         }}
         {...choiceCard(checked, cx('flex flex-col gap-2 p-2', c.id === FOLLOW && 'col-span-2'))}
       >
-        {c.appearance ? (
-          <AppearancePreview appearance={c.appearance} depth />
-        ) : (
-          <FollowPreview defaults={view?.list} />
-        )}
+        {c.appearance ? <CardPreview appearance={c.appearance} /> : <FollowPreview defaults={view?.list} />}
         <span className="flex min-w-0 items-center gap-2">
           <span className="min-w-0 flex-1 truncate font-bold text-fg" title={c.name}>
             {c.name}

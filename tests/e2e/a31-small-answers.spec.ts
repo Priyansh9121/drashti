@@ -481,10 +481,10 @@ test('Save in Edit Video, pressed by the mouse, has its own ground, edge and sha
     await win.getByTestId('media-row').first().click({ button: 'right' });
     await win.getByRole('menuitem', { name: 'Edit Video…', exact: true }).click();
     const dialog = win.getByTestId('edit-video');
-    await dialog.getByRole('button', { name: 'Playback', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Speed and fades', exact: true }).click();
     const save = dialog.locator('footer [data-variant="primary"]');
     const ground = () => save.evaluate((node) => getComputedStyle(node).backgroundImage);
-    await dialog.getByLabel('Speed').selectOption('2');
+    await dialog.getByLabel('Speed', { exact: true }).selectOption('2');
     await expect(save).toBeEnabled();
     const own = await ground();
     expect(own).toContain('gradient');
@@ -518,7 +518,7 @@ test('Save in Edit Video, pressed by the mouse, has its own ground, edge and sha
 
     // The next change turns it on again, as it was.
     await win.mouse.move(x, y - 200);
-    await dialog.getByLabel('Speed').selectOption('1');
+    await dialog.getByLabel('Speed', { exact: true }).selectOption('1');
     await expect(save).toBeEnabled();
     await expect.poll(ground).toBe(own);
     expect(errors).toEqual([]);

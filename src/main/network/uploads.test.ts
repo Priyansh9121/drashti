@@ -235,7 +235,7 @@ describe('what a phone may add', () => {
     expect(refused.status).toBe(507);
     expect(refused.body['message']).toBe(noRoomWords(2 * GiB));
     expect(noRoomWords(2 * GiB)).toBe(
-      'There is not enough free space on Drashti’s computer for this file: Drashti keeps 2 GB free on its disk for the show.',
+      'There is not enough free space on Drashti’s computer for this file: Drashti keeps 2 GB free on its drive for the show.',
     );
     free = 2 * GiB + 2 * 4000;
     const id = upload(await begin('Placeholder photo.jpg', 4000)).id;

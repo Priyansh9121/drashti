@@ -6,6 +6,7 @@ import { fileStamp, formatBytes } from '../shared/format';
 import type { LinkState, NodeClock, NodeMediaStatus } from '../shared/nodes';
 import type { DisplayInfo, ScreensSnapshot } from '../shared/screens';
 import { cutText } from '../shared/text';
+import { freeFileName } from './convert/trim';
 import type { Db } from './db/database';
 import { ImportRepo } from './db/imports';
 import { type CrashFile, copyCrashFiles, crashFilesLines, KEEP_CRASH_FILES } from './crash-files';
@@ -169,17 +170,17 @@ function crashSections(journal: readonly CrashEntry[], crash: CrashFilesChoice):
 
 /**
  * The file on the Desktop; with crash files ticked, a folder holding the file and the crash files.
- * Returns the file's path, or the folder's. (alpha.21: Save Diagnostics' text is made in the report worker, then
- * written here by Main.)
+ * Returns the file's path, or the folder's. One saved in the same minute stays: the next is named "… (2)".
+ * (alpha.21: Save Diagnostics' text is made in the report worker, then written here by Main.)
  */
 export function writeDiagnosticsFile(dir: string, now: Date, text: string, crash: CrashFilesChoice): string {
   const name = `Drashti diagnostics ${fileStamp(now)}`;
   if (!crash.included || crash.files.length === 0) {
-    const file = join(dir, `${name}.txt`);
-    writeFileSync(file, text, 'utf8');
+    const file = join(dir, freeFileName(dir, `${name}.txt`));
+    writeFileSync(file, text, { encoding: 'utf8', flag: 'wx' });
     return file;
   }
-  const folder = join(dir, name);
+  const folder = join(dir, freeFileName(dir, name));
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, `${name}.txt`), text, 'utf8');
   copyCrashFiles(crash.files, folder);

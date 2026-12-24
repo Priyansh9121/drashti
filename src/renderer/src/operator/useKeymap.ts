@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { KeyBinding, KeyInput, OperatorAction } from '../../../shared/keymap';
 import { actionFor, latinKey, PAGE_KEYMAP, quickSlotFor } from '../../../shared/keymap';
 import { connectFocusOrigin, isKeyboardFocused } from './focus-origin';
-import { hearShowKeys31 } from './handed-keys31';
+import { hearShowKeys31, isShowKey31 } from './handed-keys31';
 import { useKeymapNow } from './single-keys-store';
 
 export function isTyping(target: unknown): boolean {
@@ -80,13 +80,27 @@ function pressesItself(target: unknown, keyboardFocused: (target: unknown) => bo
 }
 
 /**
- * A show button clicked beside a long read (the Manual while the show is on: ui/beside-show31.ts), which has the keyboard
- * since. The show's keys wait while that is open, so Space there is no Next; nor is it the button's: it would press
- * Black-out, Clear all or Back again.
+ * A show button beside an open dialog that has the keyboard all the same (a press takes it none: ui/beside-show31.ts). The
+ * show's keys wait while the dialog is open, so Space there is no Next; nor is it the button's: it would press Black-out,
+ * Clear all or Back again.
  */
 function besideDialog(target: unknown): boolean {
   if (!(target instanceof HTMLElement) || target.tagName !== 'BUTTON') return false;
   return target.closest('[data-show-control]') !== null && target.closest('[aria-modal="true"]') === null;
+}
+
+/**
+ * Whether the show has this key though a level, a tick or a list has the keyboard: the mouse was on it last, and nothing
+ * is typed there. Until alpha.31 a clicker's Next then turned the hall's sound down by ten and left the slide standing,
+ * and B, F1 and F9 did nothing. The arrows stay its own (a level a step on), and a list's letters and Space; reached
+ * with Tab, every key does.
+ */
+function leftByMouse(event: KeyPress, keyboardFocused: (target: unknown) => boolean): boolean {
+  const { key, target } = event;
+  if (!(target instanceof HTMLElement) || keyboardFocused(target)) return false;
+  if (key.startsWith('Arrow') || !isShowKey31(event)) return false;
+  if (target.tagName === 'SELECT') return key.length > 1;
+  return target.tagName === 'INPUT' && ['range', 'checkbox'].includes((target as HTMLInputElement).type);
 }
 
 /** Space alone (no Cmd, Ctrl, Alt or Shift), as Next's key. */
@@ -99,12 +113,12 @@ const plainSpace = (event: KeyPress) =>
 
 /**
  * The window's keydown listener: a press runs its action once, and is taken (its default prevented) when it
- * does. Ignores key repeats (a held key never skips slides), typing in fields, keys a control has used itself
- * (the arrows between tabs or through a menu: Session 15, they also moved the slide on the screens), Space on a
- * button the keyboard put the focus on (pressesItself: the button's own press, a25 item 1), and anything while a
- * dialog is open but Screens and Uncover the controls. A key the application menu shows (the keymap's shownInMenu:
- * ⌘1 and ⌘2, Session 51) is taken even when it is let go by, so the Mac's menu, which acts on any key it shows that
- * the page leaves alone, never acts on it as well. `keyboardFocused` says which focus the keyboard gave (a test's own).
+ * does. Ignores key repeats (a held key never skips slides), typing in fields (a level the mouse was on is none:
+ * leftByMouse), keys a control has used itself (the arrows between tabs or through a menu: Session 15, they also moved
+ * the slide on the screens), Space on a button the keyboard put the focus on (pressesItself: the button's own press, a25
+ * item 1), and anything while a dialog is open but Screens and Uncover the controls. A key the application menu shows
+ * (the keymap's shownInMenu: ⌘1 and ⌘2, Session 51) is taken even when it is let go by, so the Mac's menu, which acts on
+ * any key it shows that the page leaves alone, never acts on it as well. `keyboardFocused` says which focus the keyboard gave (a test's own).
  */
 export function keyListener(
   platform: string,
@@ -122,7 +136,7 @@ export function keyListener(
       event.repeat ||
       event.isComposing ||
       event.keyCode === 229 ||
-      isTyping(event.target) ||
+      (isTyping(event.target) && !leftByMouse(event, keyboardFocused)) ||
       (action !== 'openScreens' && action !== 'uncoverControls' && dialogOpen());
     if (!letGo) {
       event.preventDefault();

@@ -790,13 +790,18 @@ function tubes(
   lay(ch, side, tube ? between(since, RUN_MS * 0.5, RUN_MS * 1.2) : p);
 }
 
+const wide = (text: string): number =>
+  Array.from(text).reduce((sum, ch) => sum + (/\d/u.test(ch) ? 0.62 : 0.3), 0) / 2;
+const middleOf = (s: Scene, h: number): Box => ({ x: s.x - 5 * h, y: s.y - h / 2, w: 10 * h, h });
+const timeIn = (s: Scene, text: string): Box =>
+  middleOf(s, Math.min(capOf(s), (s.a - 56 * s.u) / wide(text)));
+/** Where its time stands. */
+export const neonTime = (f: ShowFrame): Box => timeIn(sceneOf(f), f.text);
+
 function numbers(ctx: CanvasRenderingContext2D, s: Scene): void {
   const { f } = s;
   if (f.text === '') return;
-  const middle = (h: number): Box => ({ x: s.x - 5 * h, y: s.y - h / 2, w: 10 * h, h });
-  const wide = (text: string) =>
-    Array.from(text).reduce((sum, ch) => sum + (/\d/u.test(ch) ? 0.62 : 0.3), 0) / 2;
-  const timeCap = (text: string) => Math.min(capOf(s), (s.a - 56 * s.u) / wide(text));
+  const middle = (h: number): Box => middleOf(s, h);
   const [a, b] = mouth(s);
   const alone = (n: number) => Math.min((0.82 * b) / 0.45, (0.84 * a) / (n > 9 ? 0.72 : 0.44));
   const second = lastSecond(f);
@@ -807,7 +812,7 @@ function numbers(ctx: CanvasRenderingContext2D, s: Scene): void {
     const was = second === 10 ? '' : String(second + 1);
     const list = cells({ ...f, text: String(second), was }, box, second > 9 ? 0.12 : 0);
     if (second === 10 && f.since < DIM_MS)
-      for (const c of cells({ ...f, text: f.was }, middle(timeCap(f.was))))
+      for (const c of cells({ ...f, text: f.was }, timeIn(s, f.was)))
         tubes(ctx, s, c, '', c.ch, 'lit', f.since);
     list.forEach((c, i) => {
       // The nine comes where the ten stood, not in the place of its nought.
@@ -851,7 +856,7 @@ function numbers(ctx: CanvasRenderingContext2D, s: Scene): void {
         );
     return;
   }
-  for (const c of cells(f, middle(timeCap(f.text))))
+  for (const c of cells(f, timeIn(s, f.text)))
     tubes(ctx, s, c, c.ch, c.was, 'lit', c.changed ? f.since : Infinity);
 }
 
