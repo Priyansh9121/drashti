@@ -100,6 +100,8 @@ const DRAG_PX = 3;
 const CLICK_DISTANCE_PX = 6;
 /** Handles, screen pixels. */
 const HANDLE_PX = 14;
+/** As much of one as lies on the box: more hid the first line of a small one, and took the double-click on it. */
+const HANDLE_IN_PX = 5;
 /** Handles in the middle of a side only where the side is this long on the screen, or they hide what they are round. */
 const SIDE_HANDLE_PX = 44;
 
@@ -1214,6 +1216,85 @@ function useMediaKind(mediaId: string): 'image' | 'video' | null {
   return kind === 'image' || kind === 'video' ? kind : null;
 }
 
+/** The handles of a box on the slide, the same size on the screen at every zoom (`px`: a screen pixel, on the slide). */
+function Handles({
+  name = 'handle',
+  shown,
+  turns,
+  width,
+  height,
+  px,
+}: {
+  name?: string;
+  shown: readonly Handle[];
+  /** Whether it can be turned: the round one above it. */
+  turns: boolean;
+  width: number;
+  height: number;
+  px: number;
+}) {
+  const size = HANDLE_PX * px;
+  const round = size * 1.3;
+  const look = {
+    position: 'absolute',
+    ['--handle-px' as string]: `${String(px)}px`,
+    border: `${px}px solid var(--color-selection)`,
+    pointerEvents: 'auto',
+  } as const;
+  /** Along a side: what is left of it lies outside the box, and only HANDLE_IN_PX on the words at its edge. */
+  const along = (at: number, length: number) =>
+    at * length - size / 2 + (2 * at - 1) * (size / 2 - HANDLE_IN_PX * px);
+  return (
+    <>
+      {shown.map((h) => (
+        <span
+          key={h}
+          data-handle={h}
+          data-editor-handle={h}
+          data-testid={`${name}-${h}`}
+          style={{
+            ...look,
+            left: along(HANDLE_AT[h].x, width),
+            top: along(HANDLE_AT[h].y, height),
+            width: size,
+            height: size,
+            borderRadius: 2 * px,
+            cursor: CURSOR[h],
+          }}
+        />
+      ))}
+      {turns && (
+        <>
+          <span
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: width / 2 - px / 2,
+              top: -28 * px,
+              width: px,
+              height: 28 * px,
+              background: 'var(--color-selection)',
+            }}
+          />
+          <span
+            data-handle="rotate"
+            data-editor-handle="rotate"
+            data-testid={`${name}-rotate`}
+            style={{
+              ...look,
+              left: width / 2 - round / 2,
+              top: -28 * px - round / 2,
+              width: round,
+              height: round,
+              borderRadius: '50%',
+            }}
+          />
+        </>
+      )}
+    </>
+  );
+}
+
 /** Outlines round the selected elements, and handles to resize and turn one. */
 function Selection({
   elements,
@@ -1238,7 +1319,6 @@ function Selection({
                 (h) =>
                   h.length === 2 || (h === 'n' || h === 's' ? f.width : f.height) * scale >= SIDE_HANDLE_PX,
               );
-        const size = HANDLE_PX * px;
         return (
           <div
             key={el.id}
@@ -1255,57 +1335,7 @@ function Selection({
               pointerEvents: 'none',
             }}
           >
-            {shown.map((h) => (
-              <span
-                key={h}
-                data-handle={h}
-                data-editor-handle={h}
-                data-testid={`handle-${h}`}
-                style={{
-                  position: 'absolute',
-                  left: HANDLE_AT[h].x * f.width - size / 2,
-                  top: HANDLE_AT[h].y * f.height - size / 2,
-                  width: size,
-                  height: size,
-                  ['--handle-px' as string]: `${String(px)}px`,
-                  border: `${px}px solid var(--color-selection)`,
-                  borderRadius: 2 * px,
-                  cursor: CURSOR[h],
-                  pointerEvents: 'auto',
-                }}
-              />
-            ))}
-            {handles && (
-              <>
-                <span
-                  aria-hidden="true"
-                  style={{
-                    position: 'absolute',
-                    left: f.width / 2 - px / 2,
-                    top: -28 * px,
-                    width: px,
-                    height: 28 * px,
-                    background: 'var(--color-selection)',
-                  }}
-                />
-                <span
-                  data-handle="rotate"
-                  data-editor-handle="rotate"
-                  data-testid="handle-rotate"
-                  style={{
-                    position: 'absolute',
-                    left: f.width / 2 - (size * 1.3) / 2,
-                    top: -28 * px - (size * 1.3) / 2,
-                    width: size * 1.3,
-                    height: size * 1.3,
-                    borderRadius: '50%',
-                    ['--handle-px' as string]: `${String(px)}px`,
-                    border: `${px}px solid var(--color-selection)`,
-                    pointerEvents: 'auto',
-                  }}
-                />
-              </>
-            )}
+            <Handles shown={shown} turns={handles} width={f.width} height={f.height} px={px} />
           </div>
         );
       })}
@@ -1318,7 +1348,6 @@ function GroupBox({ elements, scale }: { elements: SlideElement[]; scale: number
   const box = unionOf(elements.map((el) => boundsOf(el)));
   if (!box) return null;
   const px = 1 / scale;
-  const size = HANDLE_PX * px;
   return (
     <div
       data-testid="group-box"
@@ -1332,53 +1361,7 @@ function GroupBox({ elements, scale }: { elements: SlideElement[]; scale: number
         pointerEvents: 'none',
       }}
     >
-      {HANDLES.map((h) => (
-        <span
-          key={h}
-          data-handle={h}
-          data-editor-handle={h}
-          data-testid={`group-handle-${h}`}
-          style={{
-            position: 'absolute',
-            left: HANDLE_AT[h].x * box.width - size / 2,
-            top: HANDLE_AT[h].y * box.height - size / 2,
-            width: size,
-            height: size,
-            ['--handle-px' as string]: `${String(px)}px`,
-            border: `${px}px solid var(--color-selection)`,
-            borderRadius: 2 * px,
-            cursor: CURSOR[h],
-            pointerEvents: 'auto',
-          }}
-        />
-      ))}
-      <span
-        aria-hidden="true"
-        style={{
-          position: 'absolute',
-          left: box.width / 2 - px / 2,
-          top: -28 * px,
-          width: px,
-          height: 28 * px,
-          background: 'var(--color-selection)',
-        }}
-      />
-      <span
-        data-handle="rotate"
-        data-editor-handle="rotate"
-        data-testid="group-handle-rotate"
-        style={{
-          position: 'absolute',
-          left: box.width / 2 - (size * 1.3) / 2,
-          top: -28 * px - (size * 1.3) / 2,
-          width: size * 1.3,
-          height: size * 1.3,
-          borderRadius: '50%',
-          ['--handle-px' as string]: `${String(px)}px`,
-          border: `${px}px solid var(--color-selection)`,
-          pointerEvents: 'auto',
-        }}
-      />
+      <Handles name="group-handle" shown={HANDLES} turns width={box.width} height={box.height} px={px} />
     </div>
   );
 }

@@ -448,7 +448,14 @@ function Editor({ platform, name }: { platform: string; name: string }) {
         }}
       />
       {translating && (
-        <TranslationDialog readOnly={translationReadOnly} onClose={() => setTranslating(false)} />
+        <TranslationDialog
+          readOnly={translationReadOnly}
+          onClose={() => {
+            // The text made larger while it was open: its button is folded away, under its tab.
+            if (ribbonFolded && !dropped) keyboardTo.current = 'tab';
+            setTranslating(false);
+          }}
+        />
       )}
       {pdf.pending === 'save-copy' && !pdf.rowShown && (
         <p

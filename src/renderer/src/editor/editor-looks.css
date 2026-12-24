@@ -98,8 +98,8 @@
  *
  * The bigger place reaches out of the box only, never into it: grown on every side, it took 11 px of the box's own
  * edge, so a double-click on a box's first line grabbed the handle instead of editing the words (alpha.28 rehearsal
- * 2, editor-source-tools). Each half stops at the handle's middle, which is on the box's edge; the handle itself
- * reaches in 5 px, as before this pass. Drawn in the box's own frame, so it holds when the box is turned.
+ * 2, editor-source-tools). Each half stops at the handle's middle, just outside the box; the handle itself reaches
+ * 5 px in (HANDLE_IN_PX in Canvas.tsx). Drawn in the box's own frame, so it holds when the box is turned.
  */
 [data-editor-handle] {
   background-color: #ffffff;
