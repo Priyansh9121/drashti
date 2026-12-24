@@ -9,7 +9,7 @@ import type {
   TextareaHTMLAttributes,
 } from 'react';
 import { chunk31 } from './chunk31';
-import { consoleChoicePaintOwned30 } from './ConsoleChoicePill';
+import { consoleChoicePaintOwned30 } from './choice-paint-owned';
 import { cx } from './cx';
 import { ChevronDown } from './icons';
 import './level.css';

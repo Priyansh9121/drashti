@@ -6,7 +6,8 @@ import { newMotionNow, whenArrived } from './fold';
 import type { Icon } from './icons';
 import { duration, glideFrom } from './motion';
 import { usePlace31 } from './notice-arrival31';
-import { ConsoleChoicePill, consoleChoicePaintOwned30 } from './ConsoleChoicePill';
+import { consoleChoicePaintOwned30 } from './choice-paint-owned';
+import { ConsoleChoicePill } from './ConsoleChoicePill';
 
 export interface TabItem<T extends string> {
   id: T;
