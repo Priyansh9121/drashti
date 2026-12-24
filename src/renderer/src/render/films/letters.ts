@@ -1,4 +1,4 @@
-import { joinConjuncts, readsRightToLeft } from '../../../../shared/text';
+import { joinConjuncts, letters as wholeLetters, readsRightToLeft } from '../../../../shared/text';
 import { clamp, type FilmRow } from './film';
 import { Mesh } from './solid';
 
@@ -23,7 +23,6 @@ export interface SolidLetters {
 }
 
 const fontOf = (row: FilmRow): string => `${String(row.weight)} ${String(row.size)}px ${row.family}`;
-const segmenter = new Intl.Segmenter('gu', { granularity: 'grapheme' });
 /** A canvas to draw on, its numbers read back; null without a page (a unit test). */
 function penOn(width: number, height: number): CanvasRenderingContext2D | null {
   if (typeof document === 'undefined') return null;
@@ -44,7 +43,7 @@ const measure = (font: string, text: string): TextMetrics | null => {
 export function cutLetters(text: string, font: string): Letter[] {
   const units = readsRightToLeft(text)
     ? [{ segment: text }]
-    : joinConjuncts(segmenter.segment(text)).map(({ segment }) => ({ segment }));
+    : joinConjuncts(wholeLetters()?.segment(text) ?? []).map(({ segment }) => ({ segment }));
   const letters: Letter[] = [];
   let before = '';
   for (const { segment } of units) {
@@ -137,8 +136,7 @@ export function solidLetters(
       const pieces: number[] = [];
       gl.bindTexture(gl.TEXTURE_2D, texture);
       // The first at once: its drawing is made ready with it.
-      const due = (cell: (typeof cells)[number]) =>
-        cell.order[1] <= turn || waiting.length === cells.length;
+      const due = (cell: (typeof cells)[number]) => cell.order[1] <= turn || waiting.length === cells.length;
       for (let cell = waiting.at(-1); cell && due(cell); cell = waiting.at(-1)) {
         const { row, text, left, up, homeX, homeY } = cell;
         waiting.pop();
