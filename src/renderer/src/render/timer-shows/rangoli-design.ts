@@ -24,24 +24,24 @@ interface Part {
   /** How many times it stands round the middle. */
   folds: number;
 }
-export interface Line extends Part {
+interface Line extends Part {
   kind: 'line';
   path: readonly Polar[];
   wide: number;
 }
 /** A field, with what is cut out of it; where it has two colours, the one goes over into the other from its inner end. */
-export interface Field extends Part {
+interface Field extends Part {
   kind: 'field';
   paths: readonly (readonly Polar[])[];
   into?: Ink;
 }
 /** A ring laid all round, each sector's piece from its beginning. */
-export interface Band extends Part {
+interface Band extends Part {
   kind: 'band';
   from: number;
   to: number;
 }
-export interface Dots extends Part {
+interface Dots extends Part {
   kind: 'dots';
   at: readonly Polar[];
   size: number;

@@ -121,7 +121,7 @@ function stand(): Diya[] {
   });
 }
 /** The thousand lamps, in the order they are lit, and by which of them the whole of each row burns. */
-export interface Diyas {
+interface Diyas {
   lamps: readonly Diya[];
   whole: readonly number[];
 }

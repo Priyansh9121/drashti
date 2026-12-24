@@ -10,7 +10,7 @@ import { shadeInto, tint } from './matter';
 const MANY = 8;
 const [WIDE, TALL] = [48, 112];
 /** How wide a flame's picture is to its height. */
-export const FLAME_WIDE = WIDE / TALL;
+const FLAME_WIDE = WIDE / TALL;
 
 const HEAT = [
   [214, 62, 6],

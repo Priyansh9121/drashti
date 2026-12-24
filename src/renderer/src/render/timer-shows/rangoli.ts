@@ -384,7 +384,7 @@ const ground = (p: Floor, rings: number): HTMLCanvasElement =>
     ctx.drawImage(bare, 0, 0);
     ctx.save();
     asFloor(ctx, p);
-    ctx.strokeStyle = 'rgba(255, 246, 228, 0.17)';
+    ctx.strokeStyle = 'rgba(255, 246, 228, 0.25)';
     ctx.lineWidth = Math.max(0.6, 0.0021 * p.size);
     for (const { shape, whole } of parts) if (shape.ring >= rings && shape.kind !== 'band') ctx.stroke(whole);
     const ink = powderInk(ctx, p);

@@ -179,7 +179,7 @@ const ground = (f: ShowFrame, lit: number): HTMLCanvasElement => {
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'lighter';
     glow(ctx, '#ff8a30', f.w / 2, foot, f.w * 0.55, 0.26 * (1 - night));
-    glow(ctx, '#d9600f', f.w / 2, foot, f.w * 0.5, 0.3 * night ** 2);
+    glow(ctx, '#ff6a08', f.w / 2, foot, f.w * 0.5, 0.2 * night ** 2);
     ctx.globalCompositeOperation = 'source-over';
     for (const [at, a] of [
       ['dusk', 1],
@@ -264,7 +264,7 @@ function rowOf(p: Place, w: number, row: number, way: number): { made: HTMLCanva
     ctx.globalCompositeOperation = 'lighter';
     own.forEach((d, i) => {
       const [x, y, m] = [p.x + d.x * p.k, d.y * p.k - from, d.metre * p.k];
-      const tall = m * FLAME * (way === WAYS ? 2.1 : 0.86 + 0.28 * chance(i * 7 + way, row));
+      const tall = m * FLAME * (way === WAYS ? 2.4 : 0.86 + 0.28 * chance(i * 7 + way, row));
       ctx.globalAlpha = 0.34;
       ctx.drawImage(flameLight(), x - m * 0.1, y - m * 0.13, m * 0.2, m * 0.2);
       ctx.globalAlpha = 1;
@@ -486,7 +486,7 @@ export const diyas: DrawShow = (ctx, f) => {
     // It catches, stands up a little too far, and burns.
     const come = unit(age / GROW);
     const size = come < 1 ? 1 + 0.5 * Math.sin(come * Math.PI) - (1 - come) ** 3 : 1;
-    const tall = m * FLAME * size * (1 + 1.1 * unit(swell(d.row) + rise));
+    const tall = m * FLAME * size * (1 + 1.4 * unit(swell(d.row) + rise));
     ctx.globalAlpha = 0.34 + 0.3 * Math.sin(come * Math.PI) * (come < 1 ? 1 : 0);
     ctx.drawImage(flameLight(), x - m * 0.12, y - m * 0.15, m * 0.24, m * 0.24);
     ctx.globalAlpha = 1;

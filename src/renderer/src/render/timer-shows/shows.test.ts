@@ -877,6 +877,8 @@ const EDGES = {
   // A tall one stands whole on its glass.
   cubes: () => Math.max(0.07, edgeIn(1.12 / 1.17)()),
   lion: edgeIn(1.24),
+  rangoli: edgeIn(1.24),
+  diyas: edgeIn(1.32),
 } as const;
 
 /** The highest a digit's upper edge has come in the frame being drawn (px). */
@@ -931,6 +933,8 @@ function highest(show: DrawShow, f: ShowFrame, edge: number): number {
         if (canvas.width !== f.w || canvas.height !== f.h || own.globalAlpha < 0.02) return;
         if (
           made.width === f.w ||
+          // Made small and laid large: a digit's light on the air, without an edge of its own.
+          Math.hypot(a, b) > 4 ||
           !/^(?:\d|10)$/u.test([...((made.says as Set<string> | undefined) ?? [])].join(''))
         )
           return;

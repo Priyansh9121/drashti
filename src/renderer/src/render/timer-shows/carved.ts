@@ -160,7 +160,7 @@ export function drawCarved(
 }
 
 /** A time to lay down: which, where, how strong, and how far it is on its way out after zero (0 to 1). */
-export type LayTime = (f: ShowFrame, box: Box, strength: number, out: number) => void;
+type LayTime = (f: ShowFrame, box: Box, strength: number, out: number) => void;
 /**
  * The time in its box; in a countdown's last ten seconds its number alone in the other, `alone`, which goes in the first
  * `away` ms after zero; and the time again, where one stays, `back` ms after it.
