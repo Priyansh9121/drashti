@@ -459,6 +459,7 @@ import { createPdfCopyWindow } from './library/pdf-copy-window';
 import { openGalleryWindow } from './windows/gallery-window';
 import { createConsoleAppearanceService } from './appearance/appearance-service';
 import { isNewInstall, ownSchema } from './appearance/appearance-file';
+import { ACCESS_PAGE_COLOUR, coloursFor } from './appearance/page-colours';
 import { createOperatorWindow } from './windows/operator-window';
 import { gpuInfoUpdated } from './windows/rendering-gpu';
 import { performanceMode } from './windows/web-preferences';
@@ -1199,17 +1200,9 @@ const appearance = createConsoleAppearanceService({
     log.info(line);
   },
 });
-/** Eclipse Night, on every computer: behind the access page's card it is space (renderer access/LockCard.tsx). */
-const ACCESS_PAGE_COLOUR = 's83';
-handleSync(IPC.appearance.now, (event) => {
-  const url = event.senderFrame?.url ?? '';
-  // The same page with words of what is done to the library (createOpeningWindow) is in the colour chosen, as ever.
-  const access = pageOf(url) === 'lock' && !new URL(url).searchParams.has('doing');
-  return appearance.nowFor(
-    BrowserWindow.fromWebContents(event.sender),
-    access ? ACCESS_PAGE_COLOUR : undefined,
-  );
-});
+handleSync(IPC.appearance.now, (event) =>
+  coloursFor(appearance, BrowserWindow.fromWebContents(event.sender), event.senderFrame?.url ?? ''),
+);
 
 const health = new LiveHealth((line) => log.info(line));
 const healthPages = new Map<number, { at: number; live: boolean }>();
