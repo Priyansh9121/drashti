@@ -133,9 +133,6 @@ const zoomTo = (page: Page, factor: number) =>
     { url: page.url(), factor },
   );
 
-/** In a contrast theme these too were looked at enlarged: whole and plain, the row above only shares an edge with it. */
-const IN_CONTRAST: Record<string, number> = { 'playlist-node': 0.7 };
-
 /** The keyboard's ring on each kind of control these eyes have not met yet. */
 const ringsRead: string[] = [];
 async function rings(
@@ -153,7 +150,7 @@ async function rings(
   const out: string[] = [];
   for (let ring of read) {
     const testid = ring.name.split(' ')[0] ?? '';
-    const enough = contrast ? (IN_CONTRAST[testid] ?? 0.9) : ringLeast(testid);
+    const enough = contrast ? 0.9 : ringLeast(testid);
     // It had the keyboard already, or stands half out of its list's sight: the keyboard itself is put on it, and shown.
     if (ring.share < enough) ring = { ...ring, ...(await ringSeen(page, await thingOf(page, ring.n))) };
     const line = `${ring.share.toFixed(2)} at ${ring.best.toFixed(1)}  ${ring.name}`;
@@ -246,7 +243,8 @@ if (eyes.length > 0)
           writeFileSync(kept(`${way.name} ${key}.png`), shown);
           const { faint, words } = await faintWords(page, root, decodePng(shown));
           read += words;
-          say(faint.map((f) => `too faint: ${f}`));
+          // Zoom's window is one picture (what it is to be, a screen reader's walk below asks): no words, none faint.
+          if (words > 0 || !key.startsWith('window zoom')) say(faint.map((f) => `too faint: ${f}`));
           say(await wordsOnWords(page));
           say(await rings(page, cdp, root, met.get(way.name) ?? new Set(), decodePng(shown)));
           await see(way, page, cdp, false);

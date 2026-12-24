@@ -592,6 +592,8 @@ body.web {
   :is(
     :is([data-testid='live-scroll'], .arrangement-tool-body) *,
     .arrangement-playlist-queue *,
+    :is([data-testid='playlist-tree'], [data-testid='playlist-folders'], [data-testid='presentation-list']) *,
+    [data-testid='slide-thumb'],
     [class*=':-outline-offset-2'],
     [class*='outline-offset-[-2px]']
   ):focus-visible {
