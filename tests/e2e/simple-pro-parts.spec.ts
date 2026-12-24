@@ -506,6 +506,7 @@ test('Edit slides in Simple Mode opens Pro’s slide editor from a row: its save
   // Undo the duplicate. Save the deletion and use Simple Mode's Undo to put the original words back.
   await ed.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(elements).toHaveCount(1);
+  await ed.mouse.click(free.x, free.y);
   await ed.mouse.click(p.x, p.y);
   await ed.keyboard.press('Delete');
   await expect(elements).toHaveCount(0);
