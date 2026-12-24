@@ -1444,6 +1444,20 @@ test('60, 100 and 300 rows: a press reaches the hall and the film there goes on 
         // The same with an operator who presses all the time, one press after the other's answer.
         for (const [what, hold, go] of ACTIONS) {
           if (what.includes('dropped')) await lift();
+          const traced = process.env['A31_TRACE'] === '1' && what === 'they come back';
+          if (traced)
+            await app.evaluate(({ contentTracing }) =>
+              contentTracing.startRecording({
+                included_categories: [
+                  'toplevel',
+                  'devtools.timeline',
+                  'v8',
+                  'blink.user_timing',
+                  'mojom',
+                  'ipc',
+                ],
+              }),
+            );
           let going = true;
           let done = Promise.resolve();
           await new Promise<void>((begun) => {
@@ -1458,6 +1472,11 @@ test('60, 100 and 300 rows: a press reaches the hall and the film there goes on 
             waits.push([name, await pressed(key)]);
           }
           await done;
+          if (traced)
+            await app.evaluate(
+              ({ contentTracing }, to) => contentTracing.stopRecording(to),
+              join(OUT, `back ${String(count)} round ${String(round)}.trace.json`),
+            );
           const slow = waits.filter(([, ms]) => ms > ANSWERED).sort(([, a], [, b]) => b - a);
           tell(
             `${String(count)} rows, ${what}, ${String(waits.length)} presses: to the hall ${top(waits.map(([, ms]) => ms))} ms${slow.map(([name, ms]) => `; ${name} ${ms.toFixed(0)}`).join('')}`,
