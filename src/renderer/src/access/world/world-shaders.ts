@@ -233,6 +233,8 @@ void main() {
   float nearest = -dot(from, way);
   vec3 low = from + way * nearest;
   float tallest = length(low) - 1.0;
+  // The air's own lights begin over one dot of the picture, not between two: else the night's edge is a stair.
+  float past = onGround ? 0.0 : clamp(tallest / (camera.z * nearest), 0.0, 1.0);
   vec3 place = onGround ? from + way * hitGround.x : normalize(low);
 
   const float SUN = 11.0;
@@ -416,7 +418,7 @@ void main() {
     float lit = smoothstep(-0.34, 0.22, dot(normalize(low), sun)) * light.z / light.x;
     // White over the gold at its foot, then blue, deeper and deeper: never the pink of blue laid over red.
     vec3 foot = mix(mix(vec3(0.66, 0.36, 0.08), vec3(0.62, 0.50, 0.30), clamp(lit * 1.4, 0.0, 1.0)), vec3(0.10, 0.25, 0.62), smoothstep(0.004, 0.024, tallest));
-    seen += lit * (foot * 0.62 * exp(-tallest / 0.026) + vec3(0.026, 0.085, 0.280) * 0.62 * exp(-tallest / 0.085) * smoothstep(0.0, 0.020, tallest) + vec3(0.005, 0.020, 0.080) * exp(-tallest / 0.30));
+    seen += past * lit * (foot * 0.62 * exp(-tallest / 0.026) + vec3(0.026, 0.085, 0.280) * 0.62 * exp(-tallest / 0.085) * smoothstep(0.0, 0.020, tallest) + vec3(0.005, 0.020, 0.080) * exp(-tallest / 0.30));
     // Before the sun: its warmth over the edge, where it will come.
     float coming = smoothstep(-0.30, 0.0, sun.y + sqrt(1.0 - 1.0 / sq(1.0 + camera.x))) * light.y;
     behind += coming / light.x * (vec3(1.0, 0.66, 0.30) * 0.60 * exp(-a / 0.080) + vec3(1.0, 0.66, 0.34) * 0.10 * exp(-a / 0.20)) * exp(-tallest / 0.16);
@@ -429,7 +431,7 @@ void main() {
   float dusk = smoothstep(-0.04, -0.36, dot(edgeN, sun));
   seen += vec3(0.036, 0.034, 0.018) * line * dusk * night * light.z;
   // And the blue the moon leaves in it: the edge is never lost.
-  seen += (onGround ? 0.0 : 1.0) * vec3(0.007, 0.028, 0.074) * (exp(-tallest / 0.022) + 0.35 * exp(-tallest / 0.09)) * night * light.z;
+  seen += past * vec3(0.007, 0.028, 0.074) * (exp(-tallest / 0.022) + 0.35 * exp(-tallest / 0.09)) * night * light.z;
 
   // The ring that runs along the edge while Drashti asks.
   if (ring.y > 0.0) {
