@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import {
   COMBINE_TRANSITION_MS,
   type CombineInto,
-  type CombineJob,
   type CombineTransition,
 } from '../../../shared/video-copies';
+import { formatDuration } from '../../../shared/format';
+import { MediaStill } from '../render/MediaStill';
 import { insetCard } from '../ui/cards';
 import { Button, IconButton } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -14,45 +15,31 @@ import { Progress } from '../ui/Progress';
 import { Checkbox } from '../ui/Toggle';
 import { Truncate } from '../ui/Truncate';
 import {
-  addCombineToMenu,
   acceptsCombinedVideo,
   closeCombineVideos,
   combineJobWords,
   combineDestination,
   combineRequest,
   exportWords,
+  followCombines,
+  isGoing,
   leftWords,
+  lengthWords,
   moved,
-  useCombineVideos,
+  stopCombine,
+  useCombines,
   type CombineVideo,
 } from './combine-videos';
-import { setLibraryTab, useMedia } from './library-store';
 import { usePlaylists } from '../playlists/playlist-store';
-
-/**
- * Combine videos… (alpha.22): mounted once; its window opens from Media's right-click menu, or the open playlist's
- * (combine27).
- */
-export function CombineVideosDialog() {
-  const videos = useCombineVideos((s) => s.videos);
-  const left = useCombineVideos((s) => s.left);
-  const into = useCombineVideos((s) => s.into);
-  useEffect(() => addCombineToMenu(), []);
-  return videos ? (
-    <Combine key={videos.map((v) => v.id).join(' ')} initial={videos} left={left} into={into} />
-  ) : null;
-}
+import { showInMedia } from './library-store';
 
 /** The transition's lengths offered: 0.5 to 3 s (COMBINE_TRANSITION_MS), by half seconds. */
 const LENGTHS = [500, 1000, 1500, 2000, 2500, 3000] as const;
 
-/** Show in Media: the window closed, Media open, and the new video the one chosen there. */
-function showInMedia(mediaId: string): void {
-  closeCombineVideos();
-  setLibraryTab('media');
-  useMedia.setState({ marked: [mediaId], anchorId: mediaId });
-}
-
+/**
+ * Combine videos… (alpha.22): its window, from Media's right-click menu or the open playlist's (combine27). Mounted
+ * and loaded by operator/LazyDialogs.tsx.
+ */
 export function Combine({
   initial,
   left,
@@ -74,34 +61,15 @@ export function Combine({
   const [saveCopy, setSaveCopy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [jobs, setJobs] = useState<CombineJob[]>([]);
+  const jobs = useCombines((s) => s.jobs) ?? [];
+  const unread = useCombines((s) => s.unread);
   // Export…'s words, by combine.
   const [exported, setExported] = useState<Record<string, string>>({});
-  useEffect(() => {
-    let wanted = true;
-    const load = () => {
-      void window.drashti.media
-        .combineList()
-        .then((all) => {
-          if (wanted) setJobs(all);
-        })
-        .catch(() => {
-          if (wanted) setMessage('The list of combines could not be read. Open Combine videos… again.');
-        });
-    };
-    load();
-    const timer = setInterval(load, 1000);
-    return () => {
-      wanted = false;
-      clearInterval(timer);
-    };
-  }, []);
+  useEffect(() => void followCombines(), []);
   const ids = order.map((v) => v.id);
   // The same videos in the same order already waiting or combining: not asked twice.
-  const going = jobs.some(
-    (job) =>
-      (job.state === 'waiting' || job.state === 'preparing') && job.mediaIds.join(' ') === ids.join(' '),
-  );
+  const going = jobs.some((job) => isGoing(job) && job.mediaIds.join(' ') === ids.join(' '));
+  const length = lengthWords(order, transition, transitionMs);
   const combine = async () => {
     if (destination === null) {
       setMessage('Choose a playlist for the combined video.');
@@ -114,10 +82,7 @@ export function Combine({
         combineRequest(ids, transition, transitionMs, saveCopy, destination),
       );
       if (!result.ok) setMessage(result.message);
-      else if (result.job) {
-        const job = result.job;
-        setJobs((old) => [...old.filter((item) => item.id !== job.id), job]);
-      }
+      else await followCombines();
     } catch {
       setMessage(
         'The videos could not be queued. Check them and the drive’s free space, then Combine again.',
@@ -156,25 +121,67 @@ export function Combine({
     >
       <div className="space-y-3">
         <p className="text-sm text-muted">
-          They play one after the other, in this order, as one new video added to Media and your chosen
-          playlist. The originals are kept as they are. It waits while a video or a sound plays, the stream is
-          on air or a recording goes on.
+          They play one after the other, in this order, as one new video. Your own videos stay as they are.
+          While a video or a sound plays, the stream is on air or a recording goes on, it waits.
         </p>
-        {leftWords(left) && <p className="text-sm text-warning-fg">{leftWords(left)}</p>}
-        <Field label="Save combined video in playlist">
-          <Select value={playlistId} disabled={busy || going} onChange={(e) => setPlaylistId(e.target.value)}>
-            <option value="">Choose a playlist…</option>
-            {destinations.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        {destinations.length === 0 && (
-          <p className="text-sm text-muted">Create a playlist, then come back to combine your videos.</p>
+        {jobs.length > 0 && (
+          <ul className="space-y-2" aria-label="Combines">
+            {jobs.map((job) => {
+              const [line, ...more] = combineJobWords(job);
+              return (
+                <li
+                  key={job.id}
+                  {...insetCard('space-y-1 p-2 text-sm', false)}
+                  data-testid="combine-videos-job"
+                  data-state={job.state}
+                >
+                  <p role="status" className={job.state === 'failed' ? 'text-danger-fg' : undefined}>
+                    {line}
+                  </p>
+                  {more.map((words) => (
+                    <p key={words} className="text-xs text-muted">
+                      {words}
+                    </p>
+                  ))}
+                  {exported[job.id] && <p className="text-xs text-muted">{exported[job.id]}</p>}
+                  {job.state === 'preparing' && (
+                    <Progress value={job.progress ?? 0} label={`Combining “${job.name}”`} />
+                  )}
+                  {isGoing(job) && (
+                    <p className="text-xs text-muted">
+                      You can close this window: it goes on, and Drashti says when the video is ready.
+                    </p>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    {/* Once the new video is in Media (saving its copy to a file), there is nothing left to stop. */}
+                    {isGoing(job) && job.mediaId === null && (
+                      <Button size="sm" onClick={() => void stopCombine(job.id)}>
+                        Stop
+                      </Button>
+                    )}
+                    {job.state === 'done' && job.mediaId && (
+                      <>
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            closeCombineVideos();
+                            void showInMedia(job.mediaId ?? '');
+                          }}
+                        >
+                          Show in Media
+                        </Button>
+                        <Button size="sm" onClick={() => void exportJob(job.id, job.mediaId ?? '')}>
+                          Export…
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         )}
-
+        {leftWords(left) && <p className="text-sm text-warning-fg">{leftWords(left)}</p>}
         <ol className="space-y-1" aria-label="Videos, in the order they play">
           {order.map((video, at) => (
             <li
@@ -185,7 +192,19 @@ export function Combine({
               <span className="w-5 shrink-0 text-right text-xs text-muted tabular-nums" aria-hidden="true">
                 {at + 1}
               </span>
+              <span
+                aria-hidden="true"
+                data-a11y-picture
+                className="relative aspect-video h-9 shrink-0 overflow-hidden rounded-sm bg-black"
+              >
+                <MediaStill mediaId={video.id} media="video" />
+              </span>
               <Truncate text={video.name} className="min-w-0 flex-1 text-sm" />
+              {video.durationMs ? (
+                <span className="shrink-0 text-xs text-muted tabular-nums">
+                  {formatDuration(video.durationMs)}
+                </span>
+              ) : null}
               <IconButton
                 icon={ArrowUp}
                 size="sm"
@@ -203,6 +222,7 @@ export function Combine({
             </li>
           ))}
         </ol>
+        {length && <p className="text-sm text-muted">{length}</p>}
         {/* The owner, 24 Nov 2026: "transition between 2 merged videos". */}
         <div className="flex flex-wrap gap-3">
           <Field label="Transition">
@@ -230,6 +250,19 @@ export function Combine({
             there: a video between two others needs twice the transition’s length.
           </p>
         )}
+        <Field label="Save combined video in playlist">
+          <Select value={playlistId} disabled={busy || going} onChange={(e) => setPlaylistId(e.target.value)}>
+            <option value="">Choose a playlist first…</option>
+            {destinations.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {destinations.length === 0 && (
+          <p className="text-sm text-muted">Create a playlist, then come back to combine your videos.</p>
+        )}
         {/* The owner, 24 Nov 2026: "export button as well to download". */}
         <div>
           <Checkbox
@@ -238,56 +271,10 @@ export function Combine({
             onChange={(e) => setSaveCopy(e.target.checked)}
           />
         </div>
-        {message && (
+        {(message ?? unread) && (
           <p role="alert" className="text-sm text-danger-fg">
-            {message}
+            {message ?? 'The list of combines could not be read. Open Combine videos… again.'}
           </p>
-        )}
-        {jobs.length > 0 && (
-          <ul className="space-y-2" aria-label="Combines">
-            {jobs.map((job) => {
-              const [line, ...more] = combineJobWords(job);
-              return (
-                <li
-                  key={job.id}
-                  {...insetCard('space-y-1 p-2 text-sm', false)}
-                  data-testid="combine-videos-job"
-                  data-state={job.state}
-                >
-                  <p role="status" className={job.state === 'failed' ? 'text-danger-fg' : undefined}>
-                    {line}
-                  </p>
-                  {more.map((words) => (
-                    <p key={words} className="text-xs text-muted">
-                      {words}
-                    </p>
-                  ))}
-                  {exported[job.id] && <p className="text-xs text-muted">{exported[job.id]}</p>}
-                  {job.state === 'preparing' && (
-                    <Progress value={job.progress ?? 0} label={`Combining “${job.name}”`} />
-                  )}
-                  <div className="flex flex-wrap gap-2">
-                    {/* Once the new video is in Media (saving its copy to a file), there is nothing left to stop. */}
-                    {(job.state === 'waiting' || job.state === 'preparing') && job.mediaId === null && (
-                      <Button size="sm" onClick={() => void window.drashti.media.stopCombine(job.id)}>
-                        Stop
-                      </Button>
-                    )}
-                    {job.state === 'done' && job.mediaId && (
-                      <>
-                        <Button size="sm" onClick={() => showInMedia(job.mediaId ?? '')}>
-                          Show in Media
-                        </Button>
-                        <Button size="sm" onClick={() => void exportJob(job.id, job.mediaId ?? '')}>
-                          Export…
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
         )}
       </div>
     </Dialog>

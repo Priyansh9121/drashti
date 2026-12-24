@@ -142,6 +142,7 @@ import type {
   EditSourceRequest,
   EditSourceUpdate,
   SaveSlidesResult,
+  SentDoc,
   SlidesSaved,
 } from './slide-edit';
 import type { RecoveryNotice } from './recovery';
@@ -261,6 +262,8 @@ export interface DrashtiBridge {
     onUndo(listener: () => void): () => void;
     /** Edit > Redo was chosen (operator window). */
     onRedo(listener: () => void): () => void;
+    /** What was typed in this page, taken back or typed again by Chromium itself (ui/edit-undo.ts). */
+    undoTyping(how: 'undo' | 'redo'): Promise<null>;
     /** Something to tell the operator, from the main process. */
     onNotice(listener: (text: string, mediaId?: string) => void): () => void;
     /** What was put back on the screens after Drashti stopped unexpectedly, until dismissed. */
@@ -615,11 +618,12 @@ export interface DrashtiBridge {
     pdfWorkAllowed(): Promise<boolean>;
     /**
      * Put edited slides back as one change (Undo brings back the copy kept
-     * before it). Refused when the presentation changed since `stamp`, unless forced.
+     * before it). Only the slides changed since then need be whole. Refused when the
+     * presentation changed since `stamp`, unless forced.
      */
     saveSlides(
       presentationId: string,
-      doc: EditDoc,
+      doc: SentDoc,
       stamp: string,
       force?: boolean,
     ): Promise<SaveSlidesResult>;
@@ -852,7 +856,7 @@ export interface DrashtiBridge {
     stopClipExport(jobId: string): Promise<boolean>;
     showClipExport(jobId: string): Promise<null>;
     /**
-     * Combine videos… (alpha.22): the videos (two to ten, in the order they play) joined end to end into one new video
+     * Combine videos… (alpha.22): the videos (two or more, in the order they play) joined end to end into one new video
      * in Media, waiting for an idle moment (operator window, Pro Mode); the combines; and Stop.
      */
     combineVideos(request: CombineRequest): Promise<CombineResult>;

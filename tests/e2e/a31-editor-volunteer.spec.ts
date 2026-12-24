@@ -375,11 +375,6 @@ test('Save leaves the window as it stood: the caret, the slide and Undo; and it 
       id,
     );
     expect(kept?.groups.flatMap((group) => group.slides)).toHaveLength(4);
-    await editor.getByRole('button', { name: 'Undo', exact: true }).click();
-    await expect(slideOf(editor)).not.toContainText('Placeholder words');
-    await expect(state).toHaveText('Not saved yet');
-    await editor.getByRole('button', { name: 'Redo', exact: true }).click();
-    await expect(state).toHaveText('Saved');
   });
 
   await test.step('an arrow and Save at once, as a slow computer hands them on: the caret is where the arrow put it', async () => {
@@ -419,8 +414,57 @@ test('Save leaves the window as it stood: the caret, the slide and Undo; and it 
     await expect.poll(async () => JSON.stringify(await onScreens())).not.toBe(JSON.stringify(before));
     expect((await onScreens())?.id).toBe(before?.id);
   });
-  await ed.keyboard.press(`${mod}+Enter`);
+
+  await test.step('Undo goes back past a Save', async () => {
+    const undo = editor.getByRole('button', { name: 'Undo', exact: true });
+    const many = await thumbs(editor).count();
+    await expect(undo).toBeEnabled();
+    while (await undo.isEnabled()) await undo.click();
+    await expect(thumbs(editor)).toHaveCount(many - 1);
+    await expect(state).toHaveText('Not saved yet');
+    const redo = editor.getByRole('button', { name: 'Redo', exact: true });
+    while (await redo.isEnabled()) await redo.click();
+    await expect(thumbs(editor)).toHaveCount(many);
+    await expect(state).toHaveText('Saved');
+  });
+
+  await test.step('a page of the file deleted comes back two Saves later, and is saved again', async () => {
+    const save = async () => {
+      await ed.keyboard.press(`${mod}+S`);
+      await expect(state).toHaveText('Saved');
+    };
+    // The file's second page: the slide made here stands before it.
+    await thumbs(editor).nth(2).click();
+    await editor.getByTestId('slide-delete').click();
+    await save();
+    await thumbs(editor).nth(1).click();
+    await editor.getByTestId('slide-duplicate').click();
+    await expect(thumbs(editor)).toHaveCount(4);
+    await save();
+    const undo = editor.getByRole('button', { name: 'Undo', exact: true });
+    await undo.click();
+    await undo.click();
+    await expect(thumbs(editor)).toHaveCount(4);
+    await expect(thumbs(editor).nth(2)).toHaveAttribute('aria-current', 'true');
+    await expect(slideOf(editor)).toContainText('Placeholder heading 2');
+    await expect(said(editor)).toHaveText('The last change is taken back.');
+    await expect(state).toHaveText('Not saved yet');
+    await save();
+  });
+  // The window may be gone before the key is let go.
+  await ed.keyboard.press(`${mod}+Enter`).catch((error: unknown) => {
+    if (!ed.isClosed()) throw error;
+  });
   await slideEditorClosed(app);
+  const pages = await win.evaluate(async (id) => {
+    const kept = await (globalThis as PageGlobals).drashti.library.slidesForEdit(id);
+    if (!kept.ok) throw new Error(kept.message);
+    return kept.doc.groups.flatMap((g) =>
+      g.slides.map(({ documentPage: p }) => p && [p.page, p.edited === true]),
+    );
+  }, id);
+  // The file's pages nobody changed play as PowerPoint made them; the one made larger is Drashti's own.
+  expect(pages).toEqual([[0, false], undefined, [1, false], [2, true]]);
   await app.close();
 });
 
@@ -446,9 +490,9 @@ test('the few tools fit from 1024 to 1920 wide and nothing in them is cut off, w
           ),
         )
         .map((el) => `cut: ${el.textContent}`);
-      return [row, top, line].flatMap((part) => {
+      const controls = [row, top, line].flatMap((part) => {
         const own = part.getBoundingClientRect();
-        return [...words, ...part.querySelectorAll('button, select, input:not([aria-hidden])')]
+        return [...part.querySelectorAll('button, select, input:not([aria-hidden])')]
           .filter((el) => el.getClientRects().length > 0)
           .filter((el) => {
             const r = el.getBoundingClientRect();
@@ -460,8 +504,9 @@ test('the few tools fit from 1024 to 1920 wide and nothing in them is cut off, w
               (el instanceof HTMLButtonElement && el.scrollWidth > el.clientWidth + 1)
             );
           })
-          .map((el) => el.getAttribute('data-testid') ?? el.textContent ?? el.tagName);
+          .map((el) => el.getAttribute('data-testid') ?? el.textContent);
       });
+      return [...words, ...controls];
     }, tools);
   for (const size of [
     { width: 1024, height: 645 },

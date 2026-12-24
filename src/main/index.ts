@@ -350,6 +350,7 @@ import { TrimmedVideos } from './db/trimmed';
 import { PlaylistTrims } from './convert/playlist-trims';
 import { conversionsLookAt, SaveWake } from './convert/save-wake';
 import { TRIM_RECORDS_FILE, TrimRecords } from './convert/trim-records';
+import { PIECES_FOLDER } from './convert/pieced-video';
 import { audioTrimEstimatedBytes, queueTrimCopy, readTrimInfo } from './convert/trim-copy';
 import { exportMediaFile } from './convert/export-file';
 import { frameAtOrBefore } from './convert/frame-at';
@@ -3896,12 +3897,13 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       });
     };
   let eventsScreensWas: ScreenState[] | null = [];
-  const manager = new OutputManager({
+  const manager: OutputManager = new OutputManager({
     listDisplays,
     screens: () => screenRepo.screens(),
     saveDisplayKey: (id, key) => {
       screenRepo.setDisplayKey(id, key);
     },
+    others: (key) => screens.others(key),
     openWindow: (config, display) => {
       log.info(
         `Opening output "${config.name}" on ${display.label || display.id} (${display.pixelWidth}x${display.pixelHeight} @ ${display.refreshHz} Hz)`,
@@ -4845,6 +4847,10 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       typeof payload.text === 'string'
     )
       automaticErrorRuntime?.operatorNotice(payload.text);
+  };
+  /** Edit › Undo and Redo: asked in the slide editor's or the studio's window while it has the keyboard, else here. */
+  const askEditing = (channel: typeof IPC.app.undo | typeof IPC.app.redo) => () => {
+    sendToPage(slideEditor?.focused() ?? studio.focused() ?? operatorWindow, channel, { at: Date.now() });
   };
   /** A window went down with changes not saved: the watchdog loads it again, or it closes. */
   const lostIn = (name: string, closes = false) => {
@@ -6613,6 +6619,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
             conversions.saveCopy(source, dest, info, { ...copy, beforePublish }),
         },
         input,
+        join(mediaDir, PIECES_FOLDER),
       ),
     cancel: (id) => conversions.cancelFile(id),
     pendingChanged: (ids) => sendToOperator(IPC.media.preparingTrimsChanged, ids),
@@ -6858,6 +6865,12 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       sendToOperator(IPC.app.notice, { text });
     else startNotice = startNotice ? `${startNotice}\n\n${text}` : text;
   };
+  // Chromium's own list of what was typed, in the page that asks (ui/edit-undo.ts).
+  handle(IPC.app.undoTyping, (e, how) => {
+    if (how === 'redo') e.sender.redo();
+    else e.sender.undo();
+    return null;
+  });
   handle(IPC.app.dismissRecovery, (e) => {
     if (fromOperator(e)) recovery = null;
     return null;
@@ -7018,7 +7031,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   stops.add('slide editor', () => {
     editorWindow.close();
   });
-  // Simple Mode may edit presentations that its playlists hold. An unscoped read lists PDFs for Insert pages.
+  // Simple Mode may edit presentations that its playlists hold. An unscoped read lists PDFs for Add pages.
   const mayEditSlides = (presentationId?: string) =>
     !stops.done &&
     !quitStarted &&
@@ -7113,7 +7126,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     // After the requested PDF pages have opened, the reading behind ends its job whenever the show needs the computer
     // (anything up, or the stream on air or recording), and waits here, outside every queue, until the show is idle.
     showBusy: () => !pdfReadIdle(),
-    // Extract pages… to a new presentation and its Undo/Redo wait off air (x85); everything else here goes on.
+    // Copy pages out… to a new presentation and its Undo/Redo wait off air (x85); everything else here goes on.
     onAir: () => streaming.inUse() || testOnAir,
     waitForPdfIdle: (signal) => {
       if (signal.aborted || pdfReadIdle()) return Promise.resolve(!signal.aborted);
@@ -7173,8 +7186,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     chooseOutput: async (e, name) => {
       const parent = BrowserWindow.fromWebContents(e.sender);
       const options = {
-        title: 'Save a PDF copy',
-        buttonLabel: 'Save copy',
+        title: 'Save as PDF',
+        buttonLabel: 'Save',
         defaultPath: name.replace(/[\\/:*?"<>|]/gu, ' ').trim() + ' copy.pdf',
         filters: [{ name: 'PDF', extensions: ['pdf'] }],
       };
@@ -7188,7 +7201,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     keepSlide: ({ png, name, place }, current) => keepPageSlide(png, name, place, current),
   });
   // Make a slide… (alpha.21, the owner's "add a slide button to create a slide in drashti"): the editor's window (or the
-  // operator window) asks; Pro Mode only, as Save a PDF copy is.
+  // operator window) asks; Pro Mode only, as Save as PDF is.
   handle(IPC.slideEditor.makeSlide, (e, request) => pdfEditor.makeSlide(e, request));
   handle(IPC.slideEditor.slidePlace, (e): SlidePlace => {
     if (!(fromOperator(e) || editorWindow.isPage(e.sender)) || mode !== 'pro') return { playlist: null };
@@ -12148,35 +12161,9 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     reloadOperator: () => {
       operatorWindow?.webContents.reload();
     },
-    undo: {
-      accelerator: acceleratorFor('undo'),
-      run: () => {
-        // The slide editor's window, when it has the keyboard (Session 55, Part 17a): its typing, or its last change.
-        const editing = slideEditor?.focused();
-        if (editing) {
-          editing.webContents.undo();
-          slideEditor?.send(IPC.app.undo, { at: Date.now() });
-          return;
-        }
-        // Undo typing in a text field (as the standard Edit menu would); the page ignores the
-        // message then, and otherwise undoes the last removal.
-        operatorWindow?.webContents.undo();
-        sendToOperator(IPC.app.undo, { at: Date.now() });
-      },
-    },
-    redo: {
-      run: () => {
-        const editing = slideEditor?.focused();
-        if (editing) {
-          editing.webContents.redo();
-          slideEditor?.send(IPC.app.redo, { at: Date.now() });
-          return;
-        }
-        // As Undo: redo typing in a text field.
-        operatorWindow?.webContents.redo();
-        sendToOperator(IPC.app.redo, { at: Date.now() });
-      },
-    },
+    // The window with the keyboard takes back its own: what is typed in its field, or its last change (ui/edit-undo.ts).
+    undo: { accelerator: acceleratorFor('undo'), run: askEditing(IPC.app.undo) },
+    redo: { run: askEditing(IPC.app.redo) },
     uncoverControls: { accelerator: uncoverAccelerator, run: uncover },
     logDays,
     automaticErrorReports:

@@ -10,6 +10,7 @@ import type { Size } from '../../../shared/scaling';
 import type { Guides, Handle, Point, SnapLines } from '../editor/geometry';
 import { HANDLE_AT, HANDLES, resizeFrame, snapLines, snapMove, snapResize } from '../editor/geometry';
 import { useElementSize } from '../render/useElementSize';
+import { guideLine } from './guide-line';
 import { stillHeld } from '../ui/still-held';
 
 /*
@@ -390,7 +391,7 @@ export function BoxCanvas({
                 top: 0,
                 width: px,
                 height: size.height,
-                background: 'var(--color-guide)',
+                ...guideLine(px),
                 pointerEvents: 'none',
               }}
             />
@@ -405,7 +406,7 @@ export function BoxCanvas({
                 left: 0,
                 height: px,
                 width: size.width,
-                background: 'var(--color-guide)',
+                ...guideLine(px),
                 pointerEvents: 'none',
               }}
             />

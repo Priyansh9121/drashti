@@ -337,11 +337,114 @@ test('Combine videos…: two videos chosen in Media, put in order, joined with a
       win.getByTestId('media-item').filter({ hasText: 'Placeholder red + Placeholder blue' }),
     ).toHaveCount(2);
 
+    // The window closed while one waits (the owner, 24 Dec 2026: "basically all other windows should be fast and
+    // efficient as well"): the work goes on, and Drashti says how it goes and when the video is ready.
+    const onAir = (on: boolean) =>
+      app.evaluate(
+        (_electron, on) =>
+          (globalThis as { drashtiTestOnAir?: (on: boolean) => void }).drashtiTestOnAir?.(on),
+        on,
+      );
+    await onAir(true);
+    await red.click();
+    await blue.click({ modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] });
+    await blue.click({ button: 'right' });
+    await win.getByRole('menuitem', { name: 'Combine videos…', exact: true }).click();
+    // What it will be: each video's picture and length, and the new one's.
+    await expect(rows.nth(0).locator('img')).toBeVisible();
+    await expect(rows.nth(0)).toContainText('0:02');
+    await expect(dialog).toContainText('The new video will be about 0:04 long.');
+    await destination.selectOption(playlistId);
+    await dialog.getByRole('button', { name: 'Combine', exact: true }).click();
+    await expect(jobs.nth(2)).toHaveAttribute('data-state', 'waiting');
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(win.getByTestId('combine-progress')).toContainText('Waiting: the stream is on air');
+    await onAir(false);
+    const ready = win.getByTestId('combine-result');
+    await expect(ready).toContainText('Added “Placeholder blue + Placeholder red', { timeout: 90_000 });
+    await ready.getByRole('button', { name: 'Show in Media', exact: true }).click();
+    await expect(chosen).toContainText('Placeholder blue + Placeholder red');
+    await ready.getByRole('button', { name: 'Dismiss', exact: true }).click();
+    await expect(ready).toHaveCount(0);
+
     // The originals unchanged: the files imported from, and Media's own copies.
     expect([digest(first), digest(second)]).toEqual(sources);
     for (const [path, hash] of kept) expect(digest(path), path).toBe(hash);
     await expect(red).toBeVisible();
     await expect(blue).toBeVisible();
+  } finally {
+    await app.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('two videos that fit are joined as they are, and play over the join in Drashti: every picture, none of them broken', async () => {
+  const { app } = await launchApp();
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-combine-fit-'));
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('pro'));
+    const files = [join(dir, 'Placeholder red.mp4'), join(dir, 'Placeholder blue.mp4')] as const;
+    generated(files[0], 'red', '1280x720', 30, 3, true);
+    generated(files[1], 'blue', '1280x720', 30, 3, true);
+    const ids = await importAndGetIds(win, [...files]);
+    const made = await win.evaluate(async (mediaIds) => {
+      const d = (globalThis as PageGlobals).drashti;
+      const list = await d.playlists.create('Placeholder joined', null, false);
+      if (!list.ok) throw new Error(list.message);
+      const into = { playlistId: list.ids[0] ?? '', itemIds: [] };
+      const asked = await d.media.combineVideos({
+        ...{ mediaIds, transition: 'cut', transitionMs: 1000, saveCopy: false, into },
+      });
+      if (!asked.ok) throw new Error(asked.message);
+      for (;;) {
+        const job = (await d.media.combineList()).find((one) => one.id === asked.job?.id);
+        if (!job || job.state === 'failed') throw new Error(job?.message ?? 'No combine.');
+        if (job.state === 'done') return job.mediaId ?? '';
+        await new Promise((ok) => setTimeout(ok, 100));
+      }
+    }, ids);
+    const seen = await win.evaluate(async (id) => {
+      const video = document.createElement('video');
+      video.muted = true;
+      video.src = `drashti-media://media/${id}`;
+      document.body.append(video);
+      const canvas = document.createElement('canvas');
+      const pen = canvas.getContext('2d', { willReadFrequently: true });
+      const colour = () => {
+        pen?.drawImage(video, 0, 0, 1, 1);
+        const [r = 0, , b = 0] = pen?.getImageData(0, 0, 1, 1).data ?? [];
+        return r > b + 100 ? 'red' : b > r + 100 ? 'blue' : 'neither';
+      };
+      const at = async (seconds: number) => {
+        video.currentTime = seconds;
+        await new Promise((ok) => video.addEventListener('seeked', ok, { once: true }));
+        return colour();
+      };
+      await new Promise((ok) => video.addEventListener('loadeddata', ok, { once: true }));
+      // Asked for by its time, on both sides of the join and in the middle of each; then played over the join.
+      const sought = [await at(1.5), await at(4.5), await at(3.05), await at(2.9)];
+      const drawn: { at: number; colour: string }[] = [];
+      const each = (_now: number, { mediaTime }: { mediaTime: number }) => {
+        drawn.push({ at: mediaTime, colour: colour() });
+        video.requestVideoFrameCallback(each);
+      };
+      video.requestVideoFrameCallback(each);
+      await video.play();
+      await new Promise((ok) => video.addEventListener('ended', ok, { once: true }));
+      const { corruptedVideoFrames: broken } = video.getVideoPlaybackQuality();
+      const { duration, error } = video;
+      video.remove();
+      return { sought, drawn, broken, duration, error: error?.code ?? null };
+    }, made);
+    expect(seen).toMatchObject({ sought: ['red', 'blue', 'blue', 'red'], broken: 0, error: null });
+    expect(Math.abs(seen.duration - 6)).toBeLessThanOrEqual(0.06);
+    // Each picture drawn is its own side's: none black, none of the other video.
+    expect(seen.drawn.length).toBeGreaterThan(20);
+    for (const { at, colour } of seen.drawn)
+      expect(colour, `at ${String(at)} s`).toBe(at < 2.99 ? 'red' : 'blue');
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });

@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { frameFacts } from '../convert/combine-plan';
 import { frameAtOrBefore } from '../convert/frame-at';
 import { parseMediaDetails } from '../convert/media-details-parse';
 import { frameRateOf } from '../convert/proxy-plan';
@@ -72,6 +73,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))('a file’s own words are never taken for F
     ['the black and silence at its start and end', (file) => findEdges(ffmpeg, file, 4000, true)],
     ['the keyframe a trim begins at', (file) => keyframeOf(ffmpeg, file, 2400)],
     ['the frame at a moment', (file) => frameAtOrBefore(ffmpeg, file, 2400)],
+    ['its frame rate, its pixels’ shape and turn', (file) => frameFacts(words(file))],
     ['a deck’s movie', (file) => measureMotion(ffmpeg, file)],
   ];
   it.each(readers)('%s', async (_what, read) => {
@@ -181,5 +183,14 @@ describe('FFmpeg’s own lines about a file', () => {
     expect(turnOf('      displaymatrix: rotation of -90.00 degrees')).toBe(270);
     expect(turnOf('      Display Matrix: \n00000000: 0 0 0')).toBeNaN();
     expect(turnOf('    displaymatrix   : rotation of 90.00 degrees')).toBe(0);
+    // Another picture track is turned: not the one that is shown.
+    const second = [
+      '  Stream #0:0[0x1](und): Video: h264 (High), yuv420p, 1920x1080, 30 fps',
+      '  Stream #0:1[0x2](und): Video: h264 (High), yuv420p, 640x360, 30 fps',
+      '    Side data:',
+      '      Display Matrix: rotation of 90.00 degrees',
+    ];
+    expect(turnOf(second.join('\n'))).toBe(0);
+    expect(turnOf([second[0], second[2], second[3], second[1]].join('\n'))).toBe(90);
   });
 });

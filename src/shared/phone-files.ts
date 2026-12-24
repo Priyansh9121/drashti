@@ -30,7 +30,6 @@ export const UPLOAD_RESERVE_BYTES = 2 * 1024 ** 3;
 /** The most a phone sends in one piece; it starts smaller, and sends more at a time on a fast Wi-Fi. */
 export const UPLOAD_PIECE_MAX = 8 * 1024 * 1024;
 export const UPLOAD_PIECE_FIRST = 1024 * 1024;
-export const UPLOAD_PIECE_MIN = 256 * 1024;
 
 /** While the stream is on air or recording, files from phones come at most this fast, so the stream keeps its Wi-Fi. */
 export const UPLOAD_ON_AIR_BYTES_PER_SECOND = 2 * 1024 * 1024;
