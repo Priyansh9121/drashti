@@ -42,7 +42,7 @@ vi.mock('./three-effects', () => ({
 }));
 // The Big moments' own piece, the same way.
 const moments = vi.hoisted(() => ({
-  now: null as unknown,
+  now: null,
   asked: 0,
   arrive: (_piece: unknown): void => undefined,
   refuse: (): void => undefined,
