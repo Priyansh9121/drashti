@@ -182,5 +182,7 @@ export function carry31(
   window.addEventListener('blur', leave, listen);
   window.addEventListener('keydown', key, listen);
   window.addEventListener('scroll', hover, listen);
+  // The other button opens no menu over what is in the hand: it stayed there, with the arrows and Space.
+  window.addEventListener('contextmenu', take, listen);
   window.addEventListener('click', click, true);
 }
