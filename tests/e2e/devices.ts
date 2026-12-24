@@ -1,6 +1,7 @@
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { chromium, devices, expect, webkit } from '@playwright/test';
 import { request } from 'node:http';
+import WebSocket from 'ws';
 import type { DeviceKind } from '../../src/shared/network';
 import type { PageGlobals } from './helpers';
 import { inTime } from './in-time';
@@ -162,4 +163,20 @@ export async function pairToken(win: Page, port: number, kind: DeviceKind, name:
   const paired = await apiCall(port, '/api/v1/pair', { method: 'POST', body: { code } });
   expect(paired.status).toBe(200);
   return String(paired.json['token']);
+}
+
+/** Stage displays that are paired and connected, one line each to close at the end. */
+export async function connectStages(win: Page, port: number, names: readonly string[]): Promise<WebSocket[]> {
+  const lines: WebSocket[] = [];
+  for (const name of names) {
+    const token = await pairToken(win, port, 'stage', name);
+    const line = new WebSocket(`ws://127.0.0.1:${String(port)}/api/v1/feed`);
+    lines.push(line);
+    await new Promise((heard, failed) => {
+      line.once('open', () => line.send(JSON.stringify({ type: 'hello', token })));
+      line.once('message', heard);
+      line.once('error', failed);
+    });
+  }
+  return lines;
 }

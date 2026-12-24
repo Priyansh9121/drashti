@@ -608,7 +608,13 @@ import { VideoCaptionsRepo } from './db/video-captions';
 import { CaptionFileReader } from './video-captions/reader';
 import { registerVideoCaptionIpc } from './video-captions/ipc';
 
-import { type EngineState, nothingUp, rowVideoLive, rowAudioLive } from '../shared/engine/state';
+import {
+  type EngineState,
+  nothingUp,
+  nothingUpButMusic,
+  rowVideoLive,
+  rowAudioLive,
+} from '../shared/engine/state';
 import { saveWaitEndsAt, saveWaitsFor, stageMediaHolds } from '../shared/save-waits';
 import { beginMediaRepointSession, resolveMediaRepoint } from './library/media-repoints';
 import { verifiedRecoveredMedia } from './media/recovered-media';
@@ -6122,7 +6128,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       streaming.inUse() || testOnAir
         ? 'Waits while the stream is on air or recording, then carries on by itself.'
         : null,
-    showBusy: () => !nothingUp(engine.current.layers) || stageMediaHolds(engine.current),
+    showBusy: (butMusic = false) =>
+      !(butMusic ? nothingUpButMusic : nothingUp)(engine.current.layers) || stageMediaHolds(engine.current),
     saveBusy: saveWaits,
     freeBytes: diskFreeBytes,
     changed: (jobs) => {
@@ -11953,6 +11960,14 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     return appearance.setFavourite(id, on)
       ? { ok: true as const }
       : { ok: false as const, message: 'That appearance is no longer here.' };
+  });
+  // How the on/off switches are drawn (alpha.31), this computer's, as the appearance is.
+  handle(IPC.appearance.setSwitches, (e, style) => {
+    if (!fromOperator(e) || typeof style !== 'string')
+      return { ok: false as const, message: 'Only the operator window can change the switches.' };
+    return appearance.setSwitches(style)
+      ? { ok: true as const }
+      : { ok: false as const, message: 'Those switches are not here: choose another.' };
   });
   // The menu's ticks follow the appearance shown (Follow the computer's changes too).
   appearance.onChanged(() => {

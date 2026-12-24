@@ -183,21 +183,33 @@ for (const id of ['s58', 's76', 's75', 's37']) {
                 canvas.width = canvas.height = 1;
                 const ctx = canvas.getContext('2d');
                 if (!ctx) throw new Error('Cannot resolve native rail colours');
-                const colour = (key: string) => {
-                  const value = style.getPropertyValue(key).trim();
+                const colour = (key: string, of = style) => {
+                  const value = of.getPropertyValue(key).trim();
                   if (!value) throw new Error(`Undefined native rail paint: ${key}`);
                   ctx.clearRect(0, 0, 1, 1);
                   ctx.fillStyle = value;
                   ctx.fillRect(0, 0, 1, 1);
                   return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
                 };
+                // alpha.31 (the owner's recording of 25 Dec 2026): each level is a round knob in a ring of lamps.
+                const knob = node.closest('[data-round-level]')?.querySelector('.level-knob');
+                const cap = knob?.querySelector('i')?.getBoundingClientRect();
+                const lamps = [...(knob?.querySelectorAll('circle') ?? [])].map((lamp) => {
+                  const { x, y, width, height } = lamp.getBoundingClientRect();
+                  return {
+                    lit: lamp.hasAttribute('data-lit'),
+                    at: { x, y, width, height },
+                    colour: colour('fill', getComputedStyle(lamp)),
+                  };
+                });
+                if (!knob?.checkVisibility() || !cap) throw new Error('Missing the level’s knob');
                 return {
                   x: rect.x,
                   y: rect.y,
                   width: rect.width,
                   height: rect.height,
-                  fill: colour('--live-level-fill'),
-                  rail: colour('--window-line-strong'),
+                  cap: { x: cap.x, y: cap.y, width: cap.width },
+                  lamps,
                 };
               }),
             );
@@ -332,20 +344,34 @@ for (const id of ['s58', 's76', 's75', 's37']) {
                 `${id} ${width} ${kind}: actual mute SVG has visible 3:1 ink pixels`,
               ).toBeGreaterThanOrEqual(10);
             }
-            for (const rail of railPaint) {
-              for (const [fraction, expected] of [
-                [0.25, rail.fill],
-                [0.75, rail.rail],
-              ] as const) {
-                // alpha.31's groove (the owner, 22 Dec 2026) is 4 px deep under a shade of black, 65 % at its edge: in its
-                // middle, 1.5 px from either edge, that leaves the colour itself at most 5 % darker, never another hue.
-                const actual = pixel(rail.x + rail.width * fraction, rail.y + rail.height / 2);
-                const what = `${id} ${width}: actual slider ${fraction < 0.5 ? 'level' : 'rail'} pixel`;
-                expected.forEach((channel, index) => {
-                  expect(actual[index], what).toBeGreaterThanOrEqual(channel * 0.95 - 2);
-                  expect(actual[index], what).toBeLessThanOrEqual(channel + 2);
-                });
+            for (const { cap, lamps } of railPaint) {
+              const what = `${id} ${width}: actual`;
+              // Half-way: half the lamps burn, one after the other from the left foot to the top.
+              expect(
+                lamps.map((lamp) => lamp.lit),
+                `${what} lamps`,
+              ).toEqual(Array.from({ length: 21 }, (_, at) => at < 11));
+              // Each burning lamp's own colour is truly painted in its place, clear of the ground between ring and knob.
+              const beside = pixel(cap.x + cap.width / 2, cap.y - 2);
+              for (const { at, colour } of lamps.filter((lamp) => lamp.lit)) {
+                const inks = [0.3, 0.5, 0.7].flatMap((x) =>
+                  [0.3, 0.5, 0.7].map((y) => pixel(at.x + at.width * x, at.y + at.height * y)),
+                );
+                const off = Math.min(
+                  ...inks.map((ink) => Math.max(...ink.map((c, i) => Math.abs(c - (colour[i] ?? 0))))),
+                );
+                expect(off, `${what} burning lamp’s colour`).toBeLessThanOrEqual(30);
+                expect(
+                  Math.max(...inks.map((ink) => contrastRatio(hex(ink), hex(beside)))),
+                  `${what} burning lamp on its ground`,
+                ).toBeGreaterThanOrEqual(3);
               }
+              // The mark, straight up half-way, against the knob it stands on.
+              const middle = cap.x + cap.width / 2;
+              expect(
+                contrastRatio(hex(pixel(middle, cap.y + 7)), hex(pixel(middle + 6, cap.y + 7))),
+                `${what} knob’s mark`,
+              ).toBeGreaterThanOrEqual(3);
             }
             const ground = [1, 3, 5].map((at) => parseInt(paint.s1.slice(at, at + 2), 16));
             const nextBox = await tools.nth(1).boundingBox();

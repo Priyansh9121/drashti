@@ -7,7 +7,3 @@
  */
 export const DROP_AREA =
   'rounded-md bg-[var(--d-hover,var(--color-panel-2))] shadow-[inset_0_0_0_2px_var(--color-field)] forced-colors:outline-2 forced-colors:-outline-offset-2';
-
-/** The words over an area while a drop is over it: opaque, on the area's warm fill (DROP_AREA's). */
-export const DROP_COVER =
-  'pointer-events-none flex flex-col items-center justify-center gap-2 p-4 text-center text-sm font-medium text-fg';

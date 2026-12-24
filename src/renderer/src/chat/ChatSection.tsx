@@ -1,17 +1,17 @@
 import { CountWords31 } from '../ui/CountWords31';
-import { UnreadBadge30, useUnreadSource30 } from '../ui/UnreadBadge30';
-import { RollNumber30 } from '../ui/RollNumber30';
+import { useUnreadSource30 } from '../ui/UnreadBadge30';
 import { useChatOpen } from './ChatPop';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { Badge } from '../ui/Badge';
 import { TOOL_ROW } from '../operator/tool-row';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { ConfirmDialog } from '../ui/Dialog';
 import { Textarea } from '../ui/Field';
-import { FolderOpen, MessagesSquare, Send, Trash2 } from '../ui/icons';
+import { FolderOpen, MessagesSquare, Trash2 } from '../ui/icons';
 import { LIVE_SECTION, Panel } from '../ui/Panel';
+import { Faces } from '../ui/Faces';
 import { useScrolls } from '../ui/scrolls';
+import { SendButton, useSending } from '../ui/SendButton';
 import { TurningChevron } from '../ui/TurningChevron';
 import { LineFigure } from '../ui/LineFigure';
 import { EmptyState, Loading } from '../ui/States';
@@ -20,6 +20,7 @@ import { useTimeOfDay } from '../render/useNow';
 import { useDrawerGutter } from '../operator/drawer-gutter';
 import { useOperateOnly } from '../simple/simple-features-store';
 import { ChatList } from './ChatList';
+import { UnreadEnvelope, useUnreadMark } from './UnreadEnvelope';
 import type { ChatInvite, ChatMember, ChatOperatorView } from '../../../shared/chat';
 import { CHAT_OPERATOR_ID } from '../../../shared/chat';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
@@ -108,18 +109,21 @@ export function ChatPeople({
   const chatPhones = members.some((m) => m.kind === 'chat');
   return (
     <div className="space-y-1.5" data-testid="chat-people">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => onOpen(!open)}
-        className="-ml-1 flex min-h-6 items-center gap-0.5 rounded-sm px-1 text-xs text-muted hover:text-fg"
-        data-testid="chat-people-toggle"
-      >
-        <TurningChevron open={open} />
-        <span>
-          <CountWords31 words={`People in the chat (${String(members.length)})`} />
-        </span>
-      </button>
+      <div className="flex min-h-8 items-center justify-between gap-2">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => onOpen(!open)}
+          className="-ml-1 flex min-h-6 items-center gap-0.5 rounded-sm px-1 text-xs text-muted hover:text-fg"
+          data-testid="chat-people-toggle"
+        >
+          <TurningChevron open={open} />
+          <span>
+            <CountWords31 words={`People in the chat (${String(members.length)})`} />
+          </span>
+        </button>
+        {!open && <Faces what="Connected" names={members.filter((m) => m.connected).map(listedName)} />}
+      </div>
       {open && onRemoveAll && (
         // A line of one height with the button or without it, so nothing under it moves (a22-review-chat O-S1).
         <div className="flex h-7 items-center gap-2" data-testid="chat-remove-all-slot">
@@ -248,17 +252,21 @@ function InviteLine({ invite }: { invite: ChatInvite | null }) {
  * show's unless the operator goes back into the box.
  */
 function Composer({ draft, onDraft }: { draft: string; onDraft: (text: string) => void }) {
-  const [sending, setSending] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const sending = useSending();
   const box = useRef<HTMLTextAreaElement>(null);
   const check = composerCheck(draft);
   const lineId = useId();
   const send = async () => {
-    if (!check.canSend || sending) return;
-    setSending(true);
+    if (!check.canSend || busy) return;
+    setBusy(true);
     box.current?.blur();
-    const result = await chatAction((chat) => chat.send(draft));
-    setSending(false);
-    if (result.ok) onDraft('');
+    const went = await sending.send(
+      async () => (await chatAction((chat) => chat.send(draft))).ok,
+      () => document.querySelector('[data-testid="chat-messages-box"] li:last-child'),
+    );
+    setBusy(false);
+    if (went) onDraft('');
   };
   return (
     <form
@@ -296,17 +304,18 @@ function Composer({ draft, onDraft }: { draft: string; onDraft: (text: string) =
           className="min-w-0 flex-1 resize-none px-2 py-1.5"
           data-testid="chat-text-box"
         />
-        <Button
+        <SendButton
           type="submit"
           variant="primary"
           size="sm"
-          icon={Send}
-          disabled={!check.canSend || sending}
+          sending={sending}
+          more={check.canSend}
+          disabled={!check.canSend || busy}
           className="shrink-0"
           data-testid="chat-send"
         >
           Send
-        </Button>
+        </SendButton>
       </div>
       {/* A line of its own, there while nothing is said, so the people under it never move as it comes and goes. */}
       <p
@@ -466,6 +475,7 @@ export function ChatContentsView({
             <ConfirmDialog
               title={DELETE_WORDS.question}
               confirmLabel={DELETE_WORDS.button}
+              forGood
               onCancel={() => setDeleting(null)}
               onConfirm={() => {
                 const id = deleting.id;
@@ -482,6 +492,7 @@ export function ChatContentsView({
             <ConfirmDialog
               title={REMOVE_ALL_WORDS.question}
               confirmLabel={REMOVE_ALL_WORDS.button}
+              forGood
               onCancel={() => setRemovingAll(false)}
               onConfirm={() => {
                 setRemovingAll(false);
@@ -500,6 +511,7 @@ export function ChatContentsView({
               // Its name in the words below, marked private, never in the title (which is the dialog's name too).
               title="Remove this person from the chat?"
               confirmLabel="Remove"
+              forGood
               onCancel={() => setRemoving(null)}
               onConfirm={() => {
                 const who = removing;
@@ -555,7 +567,8 @@ export function ChatSection() {
   const operateOnly = useOperateOnly();
   const unreadCount = useChatUnread();
   useUnreadSource30(unreadCount);
-  const unread = unreadWords(unreadCount);
+  // Where the tools have keys, it is the one on Chat's key that opens (operator/ToolDockStatus.tsx).
+  const mark = useUnreadMark(unreadCount, operateOnly);
   const empty = useChat((s) => (s.view?.messages.length ?? 0) === 0);
   const [clearing, setClearing] = useState(false);
   useEffect(() => {
@@ -575,19 +588,7 @@ export function ChatSection() {
         {...PRIVATE}
         data-testid="section-chat"
         bodyClassName="relative space-y-2 px-3 pb-3"
-        badge={
-          unread && (
-            <UnreadBadge30 count={unreadCount}>
-              <Badge tone="info" className="ml-1" data-testid="chat-unread">
-                <span aria-hidden="true">
-                  <RollNumber30 value={Math.min(99, unreadCount)} />
-                  {unreadCount > 99 ? '+' : null}
-                </span>
-                <span className="sr-only">{`, ${unread.words}`}</span>
-              </Badge>
-            </UnreadBadge30>
-          )
-        }
+        badge={mark && <UnreadEnvelope {...mark} words={unreadWords(unreadCount)?.words} />}
         actions={
           operateOnly ? undefined : (
             <>
@@ -624,6 +625,7 @@ export function ChatSection() {
         <ConfirmDialog
           title="Clear the chat?"
           confirmLabel="Clear chat"
+          forGood
           onCancel={() => setClearing(false)}
           onConfirm={() => {
             setClearing(false);

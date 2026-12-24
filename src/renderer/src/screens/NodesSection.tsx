@@ -11,6 +11,7 @@ import { ConfirmDialog } from '../ui/Dialog';
 import { Plus, Trash2 } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { Checkbox } from '../ui/Toggle';
+import { Faces } from '../ui/Faces';
 import { SectionTitle } from '../ui/Panel';
 import { DisplayRow } from './DisplayRow';
 import { DarkAsk } from './RemoveAsk';
@@ -274,6 +275,7 @@ export function NodesSection({ groups }: { groups: ScreenGroupConfig[] }) {
     <section className="space-y-2" data-testid="nodes-section">
       <div className="flex items-center gap-2">
         <SectionTitle className="flex-1">Nodes (other computers)</SectionTitle>
+        <Faces what="Online" names={(status?.nodes ?? []).filter((n) => n.online).map((n) => n.name)} />
         <Button
           icon={Plus}
           data-testid="pair-node"

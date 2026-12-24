@@ -46,7 +46,7 @@ async function paneDuring(win: Page, act: () => Promise<unknown>): Promise<boole
     const at = globalThis as { a31Pane?: boolean; a31PaneWatch?: MutationObserver };
     at.a31Pane = false;
     at.a31PaneWatch = new MutationObserver(() => {
-      at.a31Pane ||= document.querySelector(pane) !== null;
+      if (document.querySelector(pane)) at.a31Pane = true;
     });
     at.a31PaneWatch.observe(document.body, { childList: true });
   }, PANE);
@@ -274,6 +274,7 @@ test('while something is live the column folds at once, and nothing of the show 
     await win.evaluate(() => {
       const at = globalThis as { a31Moved?: number };
       at.a31Moved = 0;
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- called on the part it was asked of, with apply()
       const animate = Element.prototype.animate;
       Element.prototype.animate = function (...args) {
         if (this.closest('[data-arrangement-slot="left"], [data-left-edge]'))

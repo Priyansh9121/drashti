@@ -42,30 +42,30 @@ interface PageProps extends ComponentPropsWithoutRef<'section'> {
   depth: number;
 }
 export function InnerPages(props: PageProps) {
-  const last = useRef<Gone | null>(null);
-  return <Page key={props.page} {...props} last={last} />;
+  const lastRef = useRef<Gone | null>(null);
+  return <Page key={props.page} {...props} lastRef={lastRef} />;
 }
 
-function Page({ page, depth, last, ...section }: PageProps & { last: RefObject<Gone | null> }) {
+function Page({ page, depth, lastRef, ...section }: PageProps & { lastRef: RefObject<Gone | null> }) {
   const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const node = ref.current;
     if (!node) return;
-    const from = last.current;
-    last.current = null;
+    const from = lastRef.current;
+    lastRef.current = null;
     if (from && from.page !== page) comesIn(node, depth > from.depth, from);
     return () => {
       const goes: Gone = { page, depth, held: node.contains(document.activeElement), copy: null };
-      last.current = goes;
+      lastRef.current = goes;
       goesOut(node, (copy, gone) => {
         goes.copy = { node: copy, gone };
         // The whole panel went with it: nothing comes in its place, so nothing of it stays.
         queueMicrotask(() => {
-          if (last.current === goes) gone();
+          if (lastRef.current === goes) gone();
         });
       });
     };
-  }, [page, depth, last]);
+  }, [page, depth, lastRef]);
   return <section ref={ref} {...section} />;
 }
 

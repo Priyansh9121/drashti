@@ -170,6 +170,16 @@ export const WINDOW_KEYS: readonly WindowKey[] = [
   },
   {
     window: 'Moving round any window: dialogs, menus, tabs and dividers',
+    what: 'A time or a date: up and down change it, left and right go to its next part or day',
+    keys: ARROWS,
+  },
+  {
+    window: 'Moving round any window: dialogs, menus, tabs and dividers',
+    what: '“Hold to delete” and the like: hold the key until it is done, or press it twice',
+    keys: ['Enter', 'Space'],
+  },
+  {
+    window: 'Moving round any window: dialogs, menus, tabs and dividers',
     what: 'A divider between panels: move it (four times as far with Shift), to its ends, back to its size',
     keys: [...ARROWS, 'Shift', 'Home', 'End', 'Enter'],
   },

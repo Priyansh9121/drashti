@@ -102,3 +102,6 @@ export const leftText = (atMs: number, span: BarSpan): string =>
 export function timeWords(atMs: number, span: BarSpan): string {
   return `${formatDuration(atMs)} of ${formatDuration(span.endMs)}, ${formatDuration(leftMs(atMs, span), { roundUp: true })} left`;
 }
+
+/** The box a file's own shape is drawn in (TimeBar's `wave`): stretched to the bar's width. */
+export const WAVE_BOX = { wide: 480, high: 24 } as const;

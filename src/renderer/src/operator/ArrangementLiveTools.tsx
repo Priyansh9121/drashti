@@ -15,6 +15,7 @@ import { SoundDeskConnected } from '../sound/SoundDeskConnected';
 import { Header } from './Header';
 import { LiveLines } from './LivePreview';
 import { LiveMonitor } from './ArrangementLive';
+import { AllTools } from './AllTools';
 import { ArrangementTools } from './ArrangementTools';
 import { ToolDock } from './ToolDock';
 import { ToolRail } from './ToolRail';
@@ -29,6 +30,7 @@ export interface ArrangementLiveToolsProps {
   readonly platform: string;
   readonly run: (action: OperatorAction) => void;
   readonly onOpenScreens: () => void;
+  readonly screensOpen?: boolean;
   readonly onOpenSound: (() => void) | null;
   readonly slots: Pick<ArrangementSlots, 'left' | 'middle' | 'wallpaper' | 'bar' | 'alerts' | 'quickBar'>;
   /** Existing App-owned input-to-audience control; no second LIVE renderer. */
@@ -50,6 +52,7 @@ export function ArrangementLiveTools({
   platform,
   run,
   onOpenScreens,
+  screensOpen = false,
   onOpenSound,
   slots,
   liveAccessory,
@@ -75,6 +78,7 @@ export function ArrangementLiveTools({
         const tools = (
           <ArrangementTools placement={placement}>
             <ToolRail {...navigation} placement={placement} compact={compact} />
+            {placement === 'rail' && <AllTools platform={platform} {...navigation} />}
           </ArrangementTools>
         );
         return (
@@ -102,6 +106,7 @@ export function ArrangementLiveTools({
                 <Header
                   platform={platform}
                   onOpenScreens={onOpenScreens}
+                  screensOpen={screensOpen}
                   arranged
                   day={day}
                   toolPlacement={placement}

@@ -10,6 +10,7 @@ import { apiCall, device, NETWORK_ENV, networkOn, pairByQr, pairingCode, pairTok
 import type { PageGlobals } from './helpers';
 import {
   dropFiles,
+  holdTo,
   launchApp,
   openLibrary,
   operatorPage,
@@ -215,7 +216,7 @@ test('a book loads from its file, again unchanged, and updated; references, nons
     .getByTestId('shastra-texts-dialog')
     .getByRole('button', { name: 'Remove Placeholder Vachan' })
     .click();
-  await win.getByTestId('shastra-remove-confirm').getByRole('button', { name: 'Remove' }).click();
+  await holdTo(win.getByTestId('shastra-remove-confirm'), 'remove');
   await expect(win.getByTestId('shastra-texts-dialog').getByTestId('shastra-text-row')).toHaveCount(1);
   await app.close();
 });
@@ -345,7 +346,7 @@ test('removing a book marks its passages in an open playlist at once, and loadin
     .getByTestId('shastra-texts-dialog')
     .getByRole('button', { name: 'Remove Placeholder Vachan' })
     .click();
-  await win.getByTestId('shastra-remove-confirm').getByRole('button', { name: 'Remove' }).click();
+  await holdTo(win.getByTestId('shastra-remove-confirm'), 'remove');
   await win.getByRole('button', { name: 'Close Books' }).click();
   await expect(card).toContainText('Its book is not loaded');
   // Loaded again: its passage is there again, at once.

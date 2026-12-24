@@ -2,6 +2,8 @@ import { markerTime, type MediaMarkers } from './markers';
 
 export const ANALYSIS_VERSION = 1;
 export const WAVEFORM_BUCKETS = 4096;
+/** A song's, for the music's time line. */
+export const SONG_BUCKETS = 512;
 export const STORY_FRAMES = 20;
 export interface WaveformData {
   durationMs: number;

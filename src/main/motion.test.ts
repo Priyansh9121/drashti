@@ -436,7 +436,7 @@ describe('motion in the interface is tokens', () => {
       [join('operator', 'TimersPanel.tsx')]: 3,
       [join('operator', 'MessagesPanel.tsx')]: 2,
       [join('operator', 'StageControls.tsx')]: 3,
-      [join('music', 'MusicPanel.tsx')]: 4,
+      [join('music', 'MusicPlayer.tsx')]: 5,
       // QA24-UIMOTION-SKIP (answered as recommended, the owner's "till 9:00AM"): what the hall hears, under LIVE and
       // in Audio: the 15 s skips, the time bar's Play and Pause, the marker jumps; and Simple Mode's "… on the
       // audience" (under Audio there, so a fold's copy or a glide could reach it).

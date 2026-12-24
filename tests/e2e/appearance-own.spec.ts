@@ -10,12 +10,13 @@ import { SIMPLE_MODE_REFUSAL } from '../../src/shared/mode';
 import { expectNoSeriousA11yIssues } from './a11y';
 import {
   chooseMenuItem,
+  holdTo,
   launchApp,
-  OWN_APPEARANCE,
   operatorPage,
   operatorReady,
-  relaunchApp,
+  OWN_APPEARANCE,
   type PageGlobals,
+  relaunchApp,
 } from './helpers';
 
 /*
@@ -110,7 +111,7 @@ test('make one’s own, use it, keep it over a restart, then delete it', async (
   await sheet.getByTestId('appearance-own').getByRole('button', { name: 'Delete “Placeholder own”' }).click();
   const confirm = next.getByTestId('appearance-delete-confirm');
   await expect(confirm).toContainText('Drashti follows the computer again');
-  await confirm.getByRole('button', { name: 'Delete' }).click();
+  await holdTo(confirm, 'delete');
   await expect(next.locator('html')).toHaveAttribute(
     'data-appearance',
     new RegExp(`^(${DEFAULT_DARK.id}|${DEFAULT_LIGHT.id})$`, 'u'),

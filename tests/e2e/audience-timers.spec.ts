@@ -13,6 +13,7 @@ import {
   outputPages,
   setUpScreen,
   type PageGlobals,
+  typeTime,
 } from './helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
@@ -202,13 +203,13 @@ test('Countdown to the start: the sabha’s time, counted down over the wallpape
   // A time already come today is refused, with the reason (it would go at once).
   const earlier = new Date(Date.now() - 60_000);
   if (earlier.getDate() === new Date().getDate()) {
-    await start.getByLabel('The sabha’s time').fill(hhmm(earlier));
+    await typeTime(start.getByLabel('The sabha’s time'), hhmm(earlier));
     await start.getByRole('button', { name: 'Show the countdown' }).click();
     await expect(start.getByRole('alert')).toContainText(
       'That time has already come: write one still to come.',
     );
   }
-  await start.getByLabel('The sabha’s time').fill(time);
+  await typeTime(start.getByLabel('The sabha’s time'), time);
   await start.getByRole('button', { name: 'Show the countdown' }).click();
   const onHall = hall.locator('[data-layer="timer"]');
   await expect(onHall).toHaveAttribute('data-over', 'wallpaper');

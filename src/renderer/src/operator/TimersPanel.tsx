@@ -5,7 +5,7 @@ import { TIMER_KIND_NAMES } from '../../../shared/timers';
 import { useEngine } from '../engine/engine-store';
 import { TimerText } from '../render/TimerText';
 import { Button } from '../ui/Button';
-import { TextInput } from '../ui/Field';
+import { Field } from '../ui/Field';
 import { CalendarDays, Monitor, Plus, Timer } from '../ui/icons';
 import { START_COUNTDOWN_NAME } from '../../../shared/timer-look';
 import { TimerKeys } from './TimerKeys';
@@ -19,6 +19,7 @@ import { LineFigure } from '../ui/LineFigure';
 import { EmptyState } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import { useRowsDrawn } from '../ui/rows-drawn';
+import { TimeInput } from '../ui/TimeInput';
 import { dispatch } from './actions';
 import { useOperateOnly } from '../simple/simple-features-store';
 
@@ -120,17 +121,9 @@ function StartCountdown({ onDone }: { onDone: () => void }) {
         A countdown to the sabha’s time over the wallpaper, on the audience and the stage. It goes by itself
         at zero.
       </p>
-      <label className="flex items-center gap-2 text-xs text-muted">
-        The sabha’s time
-        <TextInput
-          aria-label="The sabha’s time"
-          type="time"
-          value={at}
-          onChange={(e) => {
-            setAt(e.target.value);
-          }}
-        />
-      </label>
+      <Field label="The sabha’s time" layout="inline">
+        <TimeInput data-testid="sabha-time" value={at} onChange={setAt} />
+      </Field>
       {problem && (
         <p role="alert" className="text-xs text-warning-fg">
           {problem}

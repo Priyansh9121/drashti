@@ -941,6 +941,11 @@ export function nothingUp(layers: Layers): boolean {
   return LAYER_NAMES.every((layer) => isLayerEmpty(layers, layer)) && !layers.timer;
 }
 
+/** Nothing up but, at most, an audio playlist's music, with no slide's own sound over it: the hall sees nothing. */
+export function nothingUpButMusic(layers: Layers): boolean {
+  return nothingUp(layers.audio?.music && !layers.audio.over ? { ...layers, audio: null } : layers);
+}
+
 /**
  * Whether what the screens show with nothing up stays behind the picture-in-picture box (QA24-WALLBLACK-2, the owner's
  * A): with no box, or one not swapped; a swapped box's own picture fills the main picture instead. The one rule of the
