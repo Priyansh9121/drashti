@@ -10,11 +10,14 @@ export type Vec3 = readonly [number, number, number];
 
 /** The sun's day, and the Earth's own turn under us (true speeds would be 92 minutes for both). */
 export const DAY_S = 60;
-export const TURN_S = 240;
+export const TURN_S = 600;
 /** How far round the orbit we are as the page opens (0 to 1): India under us, large, its towns still lit. */
 const TURN_AT_START = -18 / 360;
-/** The clouds' map stands so that India lies under its clearest sky, and goes its own way, a little ahead of the ground. */
-const CLOUDS_AT_START = TURN_AT_START - 0.044;
+/**
+ * The clouds' map stands so that the lights of India at dawn and of Malaysia, Singapore and Java in the first night lie
+ * under a clear sky, with a third of the sea between them under cloud; it goes a little ahead of the ground.
+ */
+const CLOUDS_AT_START = TURN_AT_START + 69 / 360;
 const CLOUDS_AHEAD = 0.035;
 
 const RAD = Math.PI / 180;

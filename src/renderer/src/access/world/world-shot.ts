@@ -15,7 +15,7 @@ import type { Shot } from './world-scene';
 /** What the moods of the access page do to the picture of a moment; all from numbers, so any moment can be drawn again. */
 
 /** The arrival, in seconds, and the sun's angle at its end: clear over the edge. */
-export const ARRIVAL_S = 1.4;
+export const ARRIVAL_S = 1.15;
 export const ARRIVAL_SUN = 113;
 /** Where its light first shows, on the edge. */
 const FIRST_LIGHT = 122;
@@ -115,10 +115,10 @@ export function shotOf(play: Playing, width: number, height: number): Shot {
     const rise = smooth(s / ARRIVAL_S);
     orbit = {
       height: orbit.height + 0.13 * rise,
-      pitch: mix(orbit.pitch, 27, rise),
+      pitch: mix(orbit.pitch, 31, rise),
       yaw: mix(orbit.yaw, 9, rise),
       roll: mix(orbit.roll, 3, rise),
-      lens: orbit.lens * mix(1, 0.82, rise),
+      lens: orbit.lens * mix(1, 0.92, rise),
     };
     // It comes up from where it stands at the edge already; from any other hour a new one breaks over it, and the old
     // one, on its way there over the sky, is not seen: there is never more than one.

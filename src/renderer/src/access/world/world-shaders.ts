@@ -378,8 +378,8 @@ void main() {
     look += towns * on * night * (1.0 - 0.93 * cloud);
     // The moon's faint light, so the land and the clouds are there in the dark.
     float moon = max(dot(slope, normalize(vec3(0.5, 0.8, -0.35))), 0.0);
-    vec3 dark = vec3(0.0440, 0.1060, 0.2650) * night;
-    look += (0.022 + mix(vec3(dot(c, vec3(0.3, 0.5, 0.2))), c, 0.22) * (1.0 - 0.6 * sea)) * dark * moon * 3.2;
+    vec3 dark = vec3(0.0320, 0.0960, 0.2900) * night;
+    look += (0.022 + mix(vec3(dot(c, vec3(0.3, 0.5, 0.2))), c, 0.22) * (1.0 - 0.6 * sea)) * dark * moon * 1.9;
     look += sea * dark * vec3(0.10, 0.17, 0.26) * (0.35 + 1.6 * pow(max(dot(waves, normalize(normalize(vec3(0.35, 0.75, 0.55)) - way)), 0.0), 14.0));
 
     // ---- the clouds ----
@@ -394,7 +394,7 @@ void main() {
     float edgeOn = smoothstep(-0.05, 0.10, upC);
     vec3 white = dayC * (0.10 + 0.82 * min(self, 1.35)) * edgeOn * (0.45 + 0.55 * max(upC, 0.0)) + fill * 0.75;
     vec3 fluff = white * 0.80 * SUN / PI;
-    fluff += dark * (0.35 + 0.9 * min(self, 1.3)) * 1.1;
+    fluff += dark * vec3(1.25, 1.05, 0.90) * (0.30 + 1.0 * min(self, 1.3)) * 1.35;
     fluff += vec3(1.0, 0.42, 0.14) * sq(glow) * on * night * 0.5;
     for (int i = 0; i < 2; i++) {
       vec2 d = (m - flash[i].xy) * vec2(4.0, 1.0);
@@ -458,24 +458,27 @@ void main() {
     seen += vec3(1.0, 0.93, 0.80) * falling.y * exp(-sq(off / w)) * (trail * trail + 1.2 * exp(-sq((s - head) * l / 0.006)));
   }
 
+  // The arrival, in light: a flood of gold out of the sun, white at its heart, amber where it ends in the night. It lies
+  // over the sky more than over the ground, so the Earth's edge is seen to the end.
+  float full = arrival.z, off = length(view - arrival.xy);
+  if (full > 0.0) {
+    float grow = 0.10 + 0.90 * full, come = smoothstep(0.0, 0.55, full), on = onGround ? 0.30 : 1.0;
+    vec3 gold = vec3(1.0, 0.76, 0.44) * 2.6 * exp(-sq(off / (0.44 * grow))) + vec3(1.0, 0.52, 0.15) * 1.10 * exp(-sq(off / (1.10 * grow))) + vec3(1.0, 0.45, 0.14) * 0.34 * exp(-sq(off / (2.0 * grow)));
+    vec3 sunlit = vec3(1.0, 0.90, 0.72) * 14.0 * exp(-sq(off / (0.030 + 0.110 * full))) * smoothstep(0.0, 0.08, full);
+    seen = seen * (1.0 - 0.65 * on * come * (1.0 - exp(-gold.r * 0.9))) + (gold * come + sunlit) * on / light.x;
+  }
+
   // Gold, white, blue: the light over the edge is never rose, and the last light on the land never a dull red.
   seen.g = max(seen.g, max(0.95 * min(seen.r, seen.b), 0.42 * seen.r));
   float reds = max(seen.r - seen.g, 0.0);
-  seen.b = mix(seen.b, min(seen.b, max(seen.g - 0.5 * reds, 0.2 * seen.g)), smoothstep(0.0, 0.12, reds / (seen.r + 0.0001)));
+  seen.b = mix(seen.b, min(seen.b, max(seen.g - 0.5 * reds, 0.2 * seen.g)), smoothstep(0.0, 0.12, reds / (seen.r + 0.0001)) * (onGround ? 1.0 : exp(-sq(tallest / 0.05))));
 
   seen *= light.x;
-  float full = arrival.z, off = length(view - arrival.xy);
-  seen += mix(vec3(1.0, 0.50, 0.15), vec3(1.0, 0.72, 0.40), full) * (exp2(full * 11.0) - 1.0) * 0.010 / (0.0010 + 0.015 * full + pow(off, mix(2.8, 1.5, full)) * mix(6.5, 0.45, full));
 
   vec3 c = film(seen);
   c = mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0031308)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
-  // The arrival: out of its place on the edge the sun's light fills the window, white at its heart, golden at its rim.
-  if (full > 0.0) {
-    float d = off - full * 1.5;
-    vec3 gold = mix(vec3(0.985, 0.70, 0.33), vec3(1.0, 0.875, 0.62), smoothstep(1.5, 0.35, d));
-    gold = mix(gold, vec3(1.0, 0.975, 0.91), smoothstep(0.55, -1.1, d));
-    c = mix(c, gold, smoothstep(0.80, 1.0, full) * 0.93);
-  }
+  // Never the whole white: nobody who sat before a dark page is dazzled.
+  c *= mix(vec3(1.0), vec3(0.95, 0.86, 0.70), smoothstep(0.15, 0.85, full));
   // A grain of half a step, or the dark sky would stand in bands.
   float r1 = hash(gl_FragCoord.xy + 0.5), r2 = hash(gl_FragCoord.yx + 71.3);
   o = vec4(c + (r1 + r2 - 1.0) / 255.0, 1.0);

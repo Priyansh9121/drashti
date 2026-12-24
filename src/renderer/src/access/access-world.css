@@ -16,6 +16,18 @@
 .access-world > img {
   object-fit: cover;
 }
+/* The arrival's end: the light falls to the ground of the look Drashti opens in, and its window stands there. */
+.access-world::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--world-opens-in, #05070d);
+  opacity: 0;
+}
+.access-world[data-arrived]::after {
+  opacity: 1;
+  transition: opacity 250ms ease-in;
+}
 .access-world[data-mood='still'] > img {
   filter: brightness(0.5);
 }
