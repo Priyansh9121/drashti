@@ -1,5 +1,5 @@
 import type { BackgroundColours } from '../../../shared/made-backgrounds';
-import { clamp, ease, mix } from './noise';
+import { clamp, mix } from './noise';
 
 /*
  * The colours of the made backgrounds. Each family is two rows of colours from its darkest to its brightest: its own,

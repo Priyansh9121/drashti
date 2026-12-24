@@ -97,7 +97,6 @@ function evening(seed: number): Source {
 
 /** A lotus from above, laid in a corner, row upon row of petals; a smaller one across from it. Both keep clear of the words. */
 function lotus(seed: number): Source {
-  const next = randomFrom(seed ^ 0x10705);
   const noise = layered(softNoise(seed), 3);
   const flip = turned(seed);
   const flowers = [
@@ -395,9 +394,8 @@ const clouds: Painter = (s) => {
 
 /** Rows of round dots on a slant, larger where the picture is lighter, as in print. */
 const halftone: Painter = (s) => {
-  const { width, height, k } = s;
+  const { width, k } = s;
   const sweep = (seed: number): Source => {
-    const next = randomFrom(seed ^ 0x3b1);
     const flip = turned(seed);
     const noise = softNoise(seed);
     const w = 320;
