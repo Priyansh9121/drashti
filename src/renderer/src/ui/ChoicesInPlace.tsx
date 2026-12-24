@@ -73,7 +73,35 @@ interface Opened {
   onClose: () => void;
 }
 
-/** A press elsewhere, another window, a scroll under it and Esc close it, as they do the system's own list. */
+const CONTROLS =
+  'button, input, select, textarea, a, label, summary, [role="button"], [role="slider"], [tabindex]';
+/** Whether a control looks out from under it. The show's own are none of these: they answer at once, as ever. */
+function looksOut(target: EventTarget | null, box: DOMRectReadOnly): boolean {
+  const control = target instanceof Element ? target.closest(CONTROLS) : null;
+  if (!control || control.closest('[data-show-control]')) return false;
+  const { left, right, top, bottom } = control.getBoundingClientRect();
+  return left < box.right && right > box.left && top < box.bottom && bottom > box.top;
+}
+/** The rest of this press is nobody's; the next one is its own again. */
+function noOnes(): void {
+  const rest = ['mousedown', 'pointerup', 'mouseup', 'click'];
+  const eat = (event: Event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.type === 'click') stop();
+  };
+  const stop = () => {
+    for (const type of rest) window.removeEventListener(type, eat, true);
+    window.removeEventListener('pointerdown', stop, true);
+  };
+  for (const type of rest) window.addEventListener(type, eat, true);
+  window.addEventListener('pointerdown', stop, true);
+}
+
+/**
+ * A press elsewhere, another window, a scroll under it and Esc close it, as they do the system's own list. On a control it
+ * half covers a press does only that.
+ */
 function useShuts(box: { current: HTMLElement | null }, { select, onClose }: Opened, keys: boolean): void {
   const shut = useRef(onClose);
   useEffect(() => {
@@ -98,11 +126,21 @@ function useShuts(box: { current: HTMLElement | null }, { select, onClose }: Ope
     const stop = onPagePress((target) => {
       if (!mine(target)) shut.current();
     });
+    const press = (event: Event) => {
+      const at = box.current?.getBoundingClientRect();
+      if (!at || mine(event.target) || !looksOut(event.target, at)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      noOnes();
+      shut.current();
+    };
+    window.addEventListener('pointerdown', press, true);
     const heard = ['blur', 'resize', 'scroll'];
     for (const type of heard) window.addEventListener(type, away, true);
     window.addEventListener('keydown', key, true);
     return () => {
       stop();
+      window.removeEventListener('pointerdown', press, true);
       for (const type of heard) window.removeEventListener(type, away, true);
       window.removeEventListener('keydown', key, true);
     };

@@ -6,6 +6,7 @@ import { expectNoSeriousA11yIssues } from './a11y';
 import { cardsShow, catchAt, letGo } from './a31-cards';
 import { apiCall, connectStages, NETWORK_ENV, networkOn, pairToken } from './devices';
 import { chooseMenuItem, letTimePass, openSection, type PageGlobals } from './helpers';
+import { engineState, goLive as goLiveAt, makeSlides } from './placeholder-slides';
 import { launchMotionApp } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
 
@@ -309,6 +310,119 @@ test('a dropdown of a few choices opens in its own key and is a key again; a lon
     await win.keyboard.press('Escape');
     await expect(list).toHaveCount(0);
     await expect(look).toBeVisible();
+  } finally {
+    await app.close();
+  }
+});
+
+test('a press on what an open dropdown half covers only closes it, and a clicker’s Next and Back go on meanwhile', async () => {
+  test.setTimeout(150_000);
+  const { app, win } = await start();
+  try {
+    const slides = await makeSlides(
+      win,
+      'Placeholder keys',
+      Array.from({ length: 6 }, (_, i) => ({ words: `Placeholder words ${String(i + 1)}` })),
+      { kind: 'cut', durationMs: 0 },
+    );
+    const up = async () => {
+      const { slide } = (await engineState(win)).layers;
+      return slide?.presentationId === slides ? slide.slideIndex : null;
+    };
+    await openSection(win, 'stage');
+    const size = win.getByRole('combobox', { name: 'Size of the stage message' });
+    const row = win.getByTestId('choices-row');
+    const list = win.getByTestId('choices-list');
+    await size.scrollIntoViewIfNeeded();
+    await size.hover();
+    await letTimePass(win, 300, 'its code is read as the mouse comes');
+    await size.click();
+    await expect(row).toBeVisible();
+    await letGo(win);
+    await win.keyboard.press('Escape');
+    await expect(row).toHaveCount(0);
+
+    await goLiveAt(win, slides, 2);
+    await expect.poll(up).toBe(2);
+    const chosen = await size.inputValue();
+    for (const [key, slide] of [
+      ['PageDown', 3],
+      ['PageUp', 2],
+    ] as const) {
+      await size.click();
+      await expect(row).toBeVisible();
+      await win.keyboard.press(key);
+      await expect.poll(up, { message: `${key} over a row of choices` }).toBe(slide);
+      await expect(size).toHaveValue(chosen);
+      if (await row.isVisible()) await win.keyboard.press('Escape');
+      await expect(row).toHaveCount(0);
+    }
+    // Next itself is never held up by an open row: one press closes it and is Next.
+    await size.click();
+    await expect(row).toBeVisible();
+    await win.getByTestId('show-next').click();
+    await expect.poll(up).toBe(3);
+    await expect(row).toHaveCount(0);
+
+    // A long one has the keyboard in its search line: a clicker's keys are still the show's.
+    await win.evaluate(() =>
+      (globalThis as PageGlobals).drashti.timers.create({
+        name: 'Placeholder timer',
+        kind: 'countdown',
+        durationMs: 60_000,
+        targetTime: null,
+        allowsOverrun: false,
+      }),
+    );
+    await openSection(win, 'timers');
+    await win
+      .getByTestId('timer-row')
+      .filter({ hasText: 'Placeholder timer' })
+      .getByRole('button', { name: 'How it looks for the audience…' })
+      .click();
+    const look = win.getByTestId('timer-look');
+    const font = look.getByRole('combobox', { name: 'Font' });
+    const face = await font.inputValue();
+    await font.click();
+    await expect(list.getByRole('combobox')).toBeFocused();
+    await win.keyboard.press('PageDown');
+    await expect.poll(up).toBe(4);
+    await win.keyboard.press('PageUp');
+    await expect.poll(up).toBe(3);
+    await expect(list).toBeVisible();
+    await expect(font).toHaveValue(face);
+    await win.keyboard.press('Escape');
+    await expect(list).toHaveCount(0);
+
+    // "Its colour" looks out from under the row of "Time left".
+    const left = look.getByRole('combobox', { name: 'Time left' });
+    const colour = look.locator('input[type="color"]').filter({ visible: true });
+    await left.scrollIntoViewIfNeeded();
+    await left.click();
+    await expect(row).toBeVisible();
+    await letGo(win);
+    const over = await row.boundingBox();
+    const keys = await colour.evaluateAll((all) =>
+      all.map((one) => one.getBoundingClientRect().toJSON() as DOMRect),
+    );
+    const at = keys.findIndex((key) => over && key.top < over.y + over.height && key.bottom > over.y);
+    const key = keys[at];
+    if (!over || !key) throw new Error('no colour beside it');
+    expect(key.left, 'the row lies over a part of it').toBeLessThan(over.x + over.width);
+    expect(key.right - 3, 'and its end looks out').toBeGreaterThan(over.x + over.width);
+    await colour.nth(at).evaluate((one) => {
+      for (const type of ['mousedown', 'mouseup', 'click'])
+        one.addEventListener(type, () => one.toggleAttribute('data-pressed', true));
+    });
+    await win.mouse.click(key.right - 3, key.top + key.height / 2);
+    await expect(row).toHaveCount(0);
+    await letTimePass(win, 200, 'long enough for a press to be heard');
+    await expect(colour.nth(at)).not.toHaveAttribute('data-pressed', '');
+    // The next press is whose it is again.
+    const warns = look.getByRole('checkbox', { name: 'A warning colour near the end' });
+    const was = await warns.isChecked();
+    await warns.click();
+    await expect(warns).toBeChecked({ checked: !was });
   } finally {
     await app.close();
   }
