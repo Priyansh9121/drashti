@@ -321,7 +321,9 @@ void main() {
   float z = vHere.z, a = atan(vHere.x, -vHere.y), day = smoothstep(-.55, .75, cos(a - .95 + .10 * sin(uGo * .02)));
   // The sea's own blue, and fields a little less yellow than the sun makes them.
   land = mix(land, vec3(dot(land, vec3(.3, .6, .1))) * vec3(.95, 1., .92), .16); land = mix(land, vec3(.010, .060, .16), sea * .8);
-  vec3 c = land * mix(vec3(.060, .105, .235), vec3(2.05, 1.72, 1.32), day);
+  // Forests and rivers are the darkest of it, by day and in the evening: they alone get more light.
+  land *= 1. + 1.5 * exp(-dot(land, vec3(.3, .6, .1)) * 14.);
+  vec3 c = land * mix(vec3(.075, .125, .260), vec3(2.05, 1.76, 1.36), day);
   // Water takes the light from the far end; lamps where evening is.
   float glint = soft(vec2(u.x * 900., u.y * 420. + uGo * .4)); c += sea * mix(vec3(.05, .10, .22), vec3(1.25, .80, .42), .35 + .65 * day) * (.02 + .5 * pow(glint, 5.)) * smoothstep(.6, 3.6, z);
   c += vec3(2.9, 1.50, .58) * lamps * lamps * (1. - .94 * day) * 1.1;
