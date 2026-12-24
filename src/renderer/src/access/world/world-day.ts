@@ -42,6 +42,7 @@ const SUN: readonly (readonly [at: number, angle: number])[] = [
   [42, -38],
   [46, -70],
   [49, -96],
+  [50.65, -162],
   [52.3, -228],
   [60, 120.5 - 360],
 ];
