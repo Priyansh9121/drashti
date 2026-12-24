@@ -93,13 +93,14 @@ function uncover(): void {
   });
 }
 
-const FADE = { duration: 120, easing: CONSOLE_OUT30 } as const;
+const FADE = { duration: CONSOLE_MOTION30.hover, easing: CONSOLE_OUT30 } as const;
 const GROW = { duration: CONSOLE_MOTION30.handoff, easing: CONSOLE_OUT30 } as const;
-const ROW = { duration: 120, easing: CONSOLE_OUT30, fill: 'backwards' } as const;
 /**
- * When a row begins (ms), and from how far to the right (px): the pane's edge has passed it by then, so nothing is ever
- * seen beside the pane. The search is as wide as the pane, so it waits for nearly all of it.
+ * When a row begins and how long it comes (ms), and from how far to the right (px): the pane's edge has passed it by then,
+ * so nothing is ever seen beside the pane, and the last one stands a quarter of a second after the press, as in the film.
+ * The search is as wide as the pane, so it waits for nearly all of it.
  */
+const ROW_MS = 120;
 const ROWS = { after: 75, from: 12 } as const;
 const SEARCH = { after: 96, from: 6 } as const;
 
@@ -147,7 +148,7 @@ function openOut(panel: HTMLElement, column: Box31 | null): void {
           { opacity: 0, filter: 'blur(6px)', transform: `translateX(${px(right)})` },
           { opacity: 1, filter: 'blur(0px)', transform: 'none' },
         ],
-        { ...ROW, delay: after + i * 4 },
+        { duration: ROW_MS, easing: CONSOLE_OUT30, fill: 'backwards', delay: after + i * 4 },
       );
     });
   });

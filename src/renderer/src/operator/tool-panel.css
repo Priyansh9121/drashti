@@ -2,12 +2,6 @@
  * The tools' whole panel (ToolPanel.tsx): the slim column's own pane of glass, grown wide. The pane is a part of its own
  * under the rows, so that it can grow by transform alone. Painted once: one gradient, and lines without a blur.
  */
-.all-tools-key {
-  z-index: 3;
-  top: 10px;
-  left: 0;
-  translate: -50% 0;
-}
 .tool-panel {
   position: fixed;
   z-index: 40;

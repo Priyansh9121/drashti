@@ -76,6 +76,13 @@
     }
   }
 }
+/* The round key half on the column's edge (AllTools.tsx): here, as the panel's own sheet comes with the panel. */
+.all-tools-key {
+  z-index: 3;
+  top: 10px;
+  left: 0;
+  translate: -50% 0;
+}
 /* What goes on in the tool pointed at stands in its name's place, in the same room (ToolWords.tsx). */
 .placed-tools[data-tool-placement='rail'] .placed-tool-name {
   display: grid;

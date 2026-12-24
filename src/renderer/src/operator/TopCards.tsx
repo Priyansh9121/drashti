@@ -33,7 +33,7 @@ const WIDEST = 304;
 /** Free of the bar, and of the middle's edges. */
 const FREE = 8;
 const REST = { quiet: 400, live: 600 } as const;
-const FADE = { duration: 120, easing: CONSOLE_OUT30 } as const;
+const FADE = { duration: CONSOLE_MOTION30.hover, easing: CONSOLE_OUT30 } as const;
 const MOVE = { duration: CONSOLE_MOTION30.handoff, easing: CONSOLE_OUT30 } as const;
 
 /** What draws the card, and where each part stood as the pointer went on. */
