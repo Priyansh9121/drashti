@@ -1,9 +1,11 @@
 /* The sign on ON AIR (stream/OnAirBadges.tsx): its arcs take three breaths as the stream goes out, as LIVE's dot does, and rest. */
-:root[data-interface-motion='lively'] [data-on-air-sign] > path {
+:root[data-interface-motion='lively'][data-chip='yes'] [data-on-air-sign] > path {
   animation: on-air var(--dur-breath) steps(38) 3;
 }
 /* The outer arcs after the inner ones. */
-:root[data-interface-motion='lively'] [data-on-air-sign] > :is(:nth-child(2), :nth-child(3)) {
+:root[data-interface-motion='lively'][data-chip='yes']
+  [data-on-air-sign]
+  > :is(:nth-child(2), :nth-child(3)) {
   animation-delay: 300ms;
 }
 @keyframes on-air {
