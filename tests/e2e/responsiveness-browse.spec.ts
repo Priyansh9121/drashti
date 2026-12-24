@@ -999,7 +999,7 @@ test('the operator window browsing a library of several hundred kirtans, its win
           win,
           'Edit Video: the preview played for 2 s and paused',
           async () => {
-            const play = dialog.getByRole('button', { name: 'Play / pause preview', exact: true });
+            const play = dialog.getByRole('button', { name: /^(?:Play|Pause) the preview$/u });
             await play.click();
             await letTimePass(win, 2000, 'the preview plays meanwhile');
             await play.click();
@@ -1011,7 +1011,7 @@ test('the operator window browsing a library of several hundred kirtans, its win
           win,
           'Edit Video: each section in turn, and back to Trim',
           async () => {
-            for (const s of ['Picture', 'Sound', 'Playback', 'Preparation and export', 'Trim']) {
+            for (const s of ['Picture', 'Sound', 'Speed and fades', 'Export', 'Trim']) {
               await dialog.getByRole('button', { name: s, exact: true }).click();
               await expect(dialog.getByRole('button', { name: s, exact: true })).toHaveAttribute(
                 'aria-pressed',

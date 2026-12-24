@@ -28,7 +28,7 @@ function plan(input: TrimCopyInput) {
     id: 'copy',
     done: Promise.resolve({ ok: true, copy: null }),
   }));
-  const job = queueTrimCopy({ saveCopy }, input);
+  const job = queueTrimCopy({ saveCopy }, input, join(tmpdir(), 'work'));
   const call = saveCopy.mock.calls[0];
   if (!call) throw new Error('Trim did not queue a copy');
   const [source, dest, info, copy] = call;

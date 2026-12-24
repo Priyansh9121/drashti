@@ -48,7 +48,7 @@ export function PdfCropDialog({
   const blocked = busy || !offAir;
   const cut = useMemo(() => pagesToCut(doc, slideId, pages, ticked), [doc, slideId, pages, ticked]);
   const without = useMemo(() => withoutEmptyEdge(doc, cut), [doc, cut]);
-  const crop = (edge && without) || dragged;
+  const crop = (edge ? without : null) ?? dragged;
   const put = (next: CropRect, kept: CropShape) => {
     setEdge(false);
     setShape(kept);
@@ -127,7 +127,7 @@ export function PdfCropDialog({
               change={(next) => {
                 if (blocked) return;
                 setEdge(false);
-                setDragged((was) => next((edge && without) || was));
+                setDragged((was) => next((edge ? without : null) ?? was));
               }}
               shape={shape}
               turned={canvas}

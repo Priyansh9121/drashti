@@ -40,6 +40,7 @@ import { StageTemplateDialog } from './StageTemplateDialog';
 import { TypedNumberField } from './TypedNumberField';
 import { MediaPicker } from '../editor/MediaPicker';
 import { useMedia } from '../library/library-store';
+import { ImportFilesButton } from '../library/MediaList';
 import {
   addBox,
   bindStageTimerToBox,
@@ -145,6 +146,7 @@ function BackgroundMediaSettings({ background }: { background: StageBackgroundMe
         <MediaPicker
           title="Stage background picture or video"
           playableOnly
+          importButton={<ImportFilesButton />}
           onChoose={(media) => {
             if (media.kind === 'audio' || media.missing || media.unplayable) return;
             const kind = media.kind;

@@ -1,4 +1,3 @@
-import { useState, useSyncExternalStore } from 'react';
 import { tellShow31 } from '../motion/show-asked31';
 import { useStream } from '../stream/stream-store';
 import { useEngine } from './engine-store';
@@ -22,23 +21,4 @@ export function tellShowOn31(): void {
     useEngine.subscribe(changed);
     useStream.subscribe(changed);
   });
-}
-
-/** Told as the show, the stream or a recording changes. */
-function onShow31(changed: () => void): () => void {
-  const forget = [useEngine.subscribe(changed), useStream.subscribe(changed)];
-  return () => {
-    for (const one of forget) one();
-  };
-}
-
-/**
- * For a dialog that stands beside the show (ui/beside-show31.ts): the show is on, or was since the dialog opened. It moves
- * beside it at once, and never back under its reader.
- */
-export function useBesideShow31(): boolean {
-  const on = useSyncExternalStore(onShow31, showOn31);
-  const [was, setWas] = useState(on);
-  if (on && !was) setWas(true);
-  return on || was;
 }

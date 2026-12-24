@@ -37,8 +37,8 @@ export interface ClipExportDeps {
   current(source: ClipExportSource): boolean;
   pickDest(name: string, container: 'mp4' | 'webm'): Promise<string | null>;
   conversions: Pick<ConvertService, 'saveCopy' | 'cancelFile'>;
-  /** Where the pieces of a clip that is not all encoded again are made (pieced-video.ts); left out: all of it is. */
-  workDir?: string;
+  /** Where the pieces of a clip that is not all encoded again are made (pieced-video.ts). */
+  workDir: string;
   kept: { load(): unknown; save(pending: unknown): void };
   prepareImport(file: string, info: MediaInfo, name: string, signal: AbortSignal): Promise<string>;
   publishImport(mediaId: string): Promise<boolean>;
@@ -356,10 +356,7 @@ export class ClipExports {
           );
     // The original's own picture, as an MP4: what of it is known to be good to copy is not encoded again (alpha.31).
     const kept =
-      this.deps.workDir !== undefined &&
-      !source.args &&
-      request.shape === 'source' &&
-      request.container === 'mp4'
+      !source.args && request.shape === 'source' && request.container === 'mp4'
         ? keptParts(source.path, parts ?? [source], join(this.deps.workDir, job.id), whole)
         : null;
     const copy = this.deps.conversions.saveCopy(source.path, entry.destination, info, {
@@ -381,7 +378,8 @@ export class ClipExports {
           return 'The selected part is outside this video. Choose its start and end again.';
         if (hasAlpha(read) && request.container === 'mp4')
           return 'This video has transparency. Choose WebM to keep it, then Export again.';
-        return kept?.inspect(read, words);
+        kept?.inspect(read, words);
+        return undefined;
       },
       validate: (read) => {
         if (!read.video || !read.durationMs || Math.abs(read.durationMs - lengthMs) > lengthSlackMs)
