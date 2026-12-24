@@ -161,7 +161,7 @@ async function byKeyboard(walked: Walk, place: Place): Promise<void> {
   // Its place is seen: each kind of control once in each surface.
   for (const t of [...reached.values()]) {
     const kind = `${key} ${t.testid || `${t.role} ${t.name.slice(0, 12)}`}`;
-    if (ringed.has(kind) || walked.late) continue;
+    if (ringed.has(kind) || walked.late()) continue;
     ringed.add(kind);
     let seen = await ringSeen(page, t);
     // On a loaded Mac the ring may still have been on its way.
