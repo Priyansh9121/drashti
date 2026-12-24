@@ -150,7 +150,8 @@ test('Esc gives the keyboard back to the opener with its ring but no tooltip, af
       quietly,
     );
 
-    // The tool rail's arrows: the tool they reach shows its tooltip.
+    // The tool rail's arrows: the tool they reach says in its name's place what goes on there (alpha.31; no tip lies over
+    // LIVE beside it).
     const rail = win.getByRole('toolbar', { name: 'Tools' });
     await expect(rail).toBeVisible();
     await rail.locator('[tabindex="0"]').focus();
@@ -162,9 +163,10 @@ test('Esc gives the keyboard back to the opener with its ring but no tooltip, af
     const tool = (await reached.getAttribute('aria-label')) ?? '';
     expect(tool, 'a named tool').not.toBe('');
     await expect(
-      win.locator('[role="tooltip"]:visible').filter({ hasText: tool }),
-      'the tool ArrowDown reached shows its tooltip',
+      reached.locator('.placed-tool-now'),
+      'the tool ArrowDown reached says how it stands',
     ).toBeVisible();
+    await expect(rail.locator('.placed-tool-now'), 'and no other').toHaveCount(1);
   } finally {
     await app.close();
   }

@@ -26,7 +26,7 @@ describe('Picture in Picture in the top bar', () => {
   it('sits after Stream and Phones (or after the tools, where the top bar has them), before Screens, and opens its own window (openPip), never a source by itself', () => {
     // One part since alpha.31 (TopPip, which Simple Mode's top bar draws too), written before the bar: so where the bar
     // draws it is what is read.
-    expect(source).toContain('const pip = <TopPip crowded={crowded} />;');
+    expect(source).toContain('const pip = <TopPip crowded={crowded} card={arranged} />;');
     const from = source.indexOf('const auxiliaryControls = (');
     const header = source.indexOf('<header');
     const at = [
@@ -38,7 +38,7 @@ describe('Picture in Picture in the top bar', () => {
         '{auxiliaryControls}',
         '{!pipInTools && pip}',
         // Screens' count first since alpha.28.1 (in its icon's place), then Screens.
-        '<ScreensSummary onOpen={openDashboard} />',
+        '<ScreensSummary onOpen={openDashboard} card={arranged} />',
         'onClick={onOpenScreens}',
       ].map((mark) => source.indexOf(mark, header)),
     ];

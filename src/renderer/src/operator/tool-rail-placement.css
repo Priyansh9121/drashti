@@ -196,13 +196,26 @@
   }
 }
 :root[data-arrangement='console'] .placed-tools[data-tool-placement='rail'] {
+  box-sizing: border-box;
+  /* The pill stands free of its column's edges (tool-pill.css). */
+  padding: var(--room-rail-free);
   --room-rail-width: 100%;
   --room-rail-align: stretch;
   --room-tool-icon-box: 20px;
   --room-caption-wrap: normal;
   --room-caption-shrink: 0;
 }
-:root[data-arrangement='console'] .placed-tools[data-tool-placement='rail'] [role='toolbar'] > span {
-  display: block;
-  width: 100%;
+:root[data-arrangement='console'] .placed-tools[data-tool-placement='rail'] .placed-tool-trigger {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  font-weight: 500;
+  user-select: none;
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--state-hover);
+    }
+  }
 }

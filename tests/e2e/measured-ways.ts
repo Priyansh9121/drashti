@@ -50,16 +50,16 @@ const WAYS: readonly (readonly [why: string, ways: readonly string[]])[] = [
       'linear-gradient(C, C 46%, C)',
       'a blur round a 10 px corner (C 0px 9px 9px -5px)',
       'a blur round a 8 px corner (C 0px 8px 10px -5px)',
-      // A switch's ball of steel.
+      // A switch's ball of steel, and the glass one's (ui/switches/glass.css), whose last 100% the build leaves out.
       'radial-gradient(62% 62% at 38% 26%, C, C 45%, C 100%)',
+      'radial-gradient(62% 62% at 38% 26%, C, C 45%, C)',
       'a blur round a round px corner (C 0px 2px 4px 0px)',
     ],
   ],
   [
     'metal and plates (shine31.css, look31.css), the opening 113 / 158 and 183 / 169, after a change of colour 80 / 79 and 124 / 85, a playlist’s row chosen first 29 / 38 and 71 / 79',
     [
-      // The metal edge of the rail, and of the row that is next.
-      'linear-gradient(C 0%, C 10%, C 22%, C 36%, C 52%, C 66%, C 80%, C 90%, C 100%)',
+      // The metal edge of the row that is next.
       'linear-gradient(C 0%, C 28%, C 46%, C 64%, C 100%)',
       'linear-gradient(C, C)',
       // The chosen playlist's row: its metal edge over the light on its plate, and that light alone at the row's end.
@@ -123,6 +123,27 @@ const WAYS: readonly (readonly [why: string, ways: readonly string[]])[] = [
       'a blur round a 16 px corner (C 0px 10px 18px -10px)',
       'a blur round a 7 px corner (C 0px 6px 12px -6px)',
     ],
+  ],
+  [
+    // Timed on 25 Dec 2026 in three fresh starts each way, the switch with its whole drawing against the same build with none
+    // of it, beside other runs: the opening 165, 133, 133 / 133, 133, 150, a hand near it 19, 18, 19 / 19, 19, 19, to Night
+    // 68, 33, 33 / 67, 33, 65, to Day 51, 32, 35 / 50, 34, 50, to Dusk 33, 19, 33 / 19, 19, 34, to Sunrise 34, 33, 33 / 33,
+    // 34, 50. Its glass is a picture (assets/day); these three are what is left.
+    'the sun switch (ui/switches), the Appearance window with the large one: first 101, 83, 65 / 67, 66, 83',
+    [
+      // The shade its knob casts.
+      'radial-gradient(closest-side, C 62%, C 84%, C)',
+      // The bead it waits as in another colour, and the light on a stop pointed at.
+      'radial-gradient(60% 60% at 36% 28%, C, C 70%), none',
+      'radial-gradient(closest-side, C, C)',
+    ],
+  ],
+  [
+    // With the light on the tools and the bar's keys and the tools' panel, all at once against the same build with each in
+    // one plain colour, on 25 Dec 2026 in s83, two fresh starts each: the light first on a tool 21, 19 / 19, 19, the card
+    // going to the next key 19, 21 / 22, 21, and again 22, 21 / 19, 20, the panel first open 19, 31 / 23, 23.
+    'the line of light from the top bar’s card to its key (top-cards.css): the card first 19, 19 / 21, 19',
+    ['linear-gradient(to right, C, C 70%)'],
   ],
 ];
 /** Ways allowed in one place alone, by where the readers say it is. */

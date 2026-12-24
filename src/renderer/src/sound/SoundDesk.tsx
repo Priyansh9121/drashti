@@ -19,7 +19,7 @@ export function SoundDesk({ playback, onOpenSound }: SoundDeskProps) {
       <div className="sound-desk__playback">
         <div className="sound-desk__row">{playback}</div>
       </div>
-      <SoundLevels onOpenSound={onOpenSound} />
+      <SoundLevels onOpenSound={onOpenSound} knobs />
     </section>
   );
 }

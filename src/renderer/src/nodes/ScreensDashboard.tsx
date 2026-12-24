@@ -13,8 +13,9 @@ import { RESTARTING_WORDS } from '../../../shared/screens-summary';
 import { useTimeOfDay } from '../render/useNow';
 import { useEngine } from '../engine/engine-store';
 import { DarkAsk, RemoveScreen } from '../screens/RemoveAsk';
+import { SCREEN_STATES } from '../screens/screen-states';
 import { connectScreens, screensAction, useScreens } from '../screens/screens-store';
-import { Badge, type BadgeTone } from '../ui/Badge';
+import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { TextInput } from '../ui/Field';
@@ -33,17 +34,6 @@ import { boxThisComputerOnly, thisComputerOnly } from './this-computer-only';
  * and the version. Identify works in both modes; Simple Mode changes
  * nothing (the main process refuses it too).
  */
-
-const STATE: Record<ScreenState, { text: string; tone: BadgeTone }> = {
-  showing: { text: 'Showing', tone: 'success' },
-  'missing-display': { text: 'Display not connected', tone: 'warning' },
-  unassigned: { text: 'No display', tone: 'neutral' },
-  disabled: { text: 'Off', tone: 'neutral' },
-  // Audience or Stage is off (Session 50): off on purpose, not failed.
-  'switched-off': { text: 'Switched off', tone: 'neutral' },
-  'node-offline': { text: 'Node offline', tone: 'warning' },
-  stopped: { text: 'Stopped', tone: 'danger' },
-};
 
 const timeOf = (iso: string | null) =>
   iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
@@ -112,7 +102,7 @@ export function DisplayCard({
   const known = state
     ? state === 'showing' && restarts !== undefined
       ? { text: RESTARTING_WORDS, tone: 'danger' as const }
-      : STATE[state]
+      : SCREEN_STATES[state]
     : null;
   // Switched off (Session 50): which switch, "Audience off", in the neutral tone of something off on purpose.
   const shown = known && state === 'switched-off' && offWords ? { ...known, text: offWords } : known;

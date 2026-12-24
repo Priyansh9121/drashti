@@ -8,7 +8,7 @@
   html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     body:is(.operator, .editor, [data-console-private30]):not(#k3) {
     /* Half the colour's wash and half its words': seen on the blackest ground, whose own wash is all but black. */
-    --follow31-wash: color-mix(in oklab, var(--console-h2), var(--console-tx) 50%);
+    --follow31-wash: var(--console-hv, color-mix(in oklab, var(--console-h2), var(--console-tx) 50%));
     --follow31: linear-gradient(
       180deg,
       color-mix(in srgb, var(--follow31-wash) 28%, transparent),
@@ -21,11 +21,11 @@
 
     /* Dark keys in a light window: that wash is the keys' and a muddy grey here, so the light has the colour's own glow. */
     &:is([data-base='light'][data-key-tone='own'] *) {
-      --follow31-wash: color-mix(in oklab, var(--console-acb), var(--console-ac) 30%);
+      --follow31-wash: var(--console-hv, color-mix(in oklab, var(--console-acb), var(--console-ac) 30%));
     }
     /* And pale keys in a dark window: all but white, it would take the row's white words with it. */
     &:is([data-base='dark'][data-key-tone='own'] *) {
-      --follow31-wash: color-mix(in oklab, var(--console-s3), var(--console-tx) 50%);
+      --follow31-wash: var(--console-hv, color-mix(in oklab, var(--console-s3), var(--console-tx) 50%));
     }
 
     & > [data-answer-layer31='follow'] {

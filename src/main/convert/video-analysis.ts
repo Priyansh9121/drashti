@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import {
   ANALYSIS_VERSION,
+  SONG_BUCKETS,
   STORY_FRAMES,
   WAVEFORM_BUCKETS,
   type VideoAnalysis,
@@ -30,10 +31,19 @@ const artifactSchema = z.object({
     })
     .nullable(),
   scenes: z.array(z.number().int().positive().max(86_400_000)).max(50),
-  storyboard: z.string().max(MAX_ARTIFACT_BYTES).startsWith('data:image/jpeg;base64,'),
+  /** None for a sound. */
+  storyboard: z.string().max(MAX_ARTIFACT_BYTES).startsWith('data:image/jpeg;base64,').nullable(),
 });
 const visualSchema = artifactSchema.omit({ waveform: true }).extend({ hasAudio: z.boolean() });
 type Visual = z.infer<typeof visualSchema>;
+/** What a sound has beside its waveform: no pictures. */
+const SOUND_ALONE = {
+  version: ANALYSIS_VERSION,
+  durationMs: null,
+  hasAudio: true,
+  scenes: [] as number[],
+  storyboard: null,
+};
 type Queue = (suffix: string, options: CopyOptions) => Promise<string>;
 const keptSchema = z
   .array(
@@ -50,6 +60,8 @@ class AnalysisFailure extends Error {
   }
 }
 interface Entry {
+  /** A sound of the library's: its waveform alone, for the music's time line (alpha.31). */
+  sound: boolean;
   source: string;
   sha: string;
   request: Kept;
@@ -65,10 +77,31 @@ export interface VideoAnalysisDeps {
   conversions: Pick<ConvertService, 'saveCopy' | 'cancelFile'>;
 }
 
-/** FFmpeg's input options and input for the video an analysis reads (its waveform, scenes and contact sheet). */
-export function analysisInput(source: string): string[] {
-  return [...libraryInput('video'), '-i', source];
+/** FFmpeg's input options and input for the file an analysis reads (a video's waveform, scenes and contact sheet; a
+ *  sound's waveform). */
+export function analysisInput(source: string, kind: 'video' | 'audio' = 'video'): string[] {
+  return [...libraryInput(kind), '-i', source];
 }
+
+/** What of the sound is read for a waveform, and into how many parts: a song's time line is a few hundred px wide. */
+const READ = {
+  video: { hertz: 48_000, parts: WAVEFORM_BUCKETS },
+  audio: { hertz: 8_000, parts: SONG_BUCKETS },
+} as const;
+
+/**
+ * How many times faster than it plays a song is read, at most: the disk may be playing that very file, and an old turning
+ * one must never leave a gap in the music. Five minutes take 12 seconds, three hours about 7 minutes, far inside the
+ * conversions' time limit (workMsFor: four times its length and 5 minutes). Not FFmpeg's -readrate: it sleeps after each
+ * small packet, and 25 came out as 2.
+ */
+const SONG_READ_RATE = 25;
+
+/** How many of each are kept: many songs never push the videos' out. `small`: never too large together, only too many. */
+const KEPT = [
+  { names: /^[a-f0-9]{64}-(?:silent|visual|\d+)-v\d+\.json$/u, most: 200, small: false },
+  { names: /^[a-f0-9]{64}-song-v\d+\.json$/u, most: 1000, small: true },
+] as const;
 
 /** Operator-only derived data. All FFmpeg work is owned by conversion's single idle worker. */
 export class VideoAnalysisService {
@@ -83,6 +116,14 @@ export class VideoAnalysisService {
     this.parts = join(this.dir, 'parts');
     mkdirSync(this.parts, { recursive: true });
   }
+  private forget(key: string): void {
+    this.requested.delete(key);
+    try {
+      this.keep();
+    } catch {
+      /* It is asked for once more at the next start. */
+    }
+  }
   /** Called after startup recovery; conversions still enforce show/stream/recording gates. */
   resume(): void {
     try {
@@ -93,8 +134,9 @@ export class VideoAnalysisService {
       /* No previous requests, or a damaged cache. The source and markers are unaffected. */
     }
   }
-  private key(sha: string, audioStream: number | null): string {
-    return `${sha}-${audioStream === null ? 'silent' : String(audioStream)}-v${String(ANALYSIS_VERSION)}`;
+  private key(sha: string, audioStream: number | null, sound: boolean): string {
+    const what = sound ? 'song' : audioStream === null ? 'silent' : String(audioStream);
+    return `${sha}-${what}-v${String(ANALYSIS_VERSION)}`;
   }
   private readSmall(file: string): string {
     if (statSync(file).size > MAX_ARTIFACT_BYTES) throw new Error('Analysis cache is too large.');
@@ -121,18 +163,19 @@ export class VideoAnalysisService {
       !row ||
       row.deleted ||
       row.missing ||
-      row.kind !== 'video' ||
+      (row.kind !== 'video' && row.kind !== 'audio') ||
       !row.path ||
       !row.sha256 ||
       !/^[a-f0-9]{64}$/u.test(row.sha256)
     )
       return {
         ok: false,
-        message: 'This video’s original is unavailable. Restore its file, then try again.',
+        message: `This ${row?.kind === 'audio' ? 'sound' : 'video'}’s original is unavailable. Restore its file, then try again.`,
       };
+    const sound = row.kind === 'audio';
     if (audioStream !== null && (!Number.isInteger(audioStream) || audioStream < 0 || audioStream > 255))
       return { ok: false, message: 'Choose an audio track from this video, then try again.' };
-    const key = this.key(row.sha256, audioStream);
+    const key = this.key(row.sha256, audioStream, sound);
     let entry = this.entries.get(key);
     const cached = this.cached(key);
     if (cached)
@@ -160,12 +203,16 @@ export class VideoAnalysisService {
     }
     if (!entry) {
       if (this.entries.size >= 200) {
-        const removable = [...this.entries].find(
-          ([, value]) => value.state === 'ready' || value.state === 'failed',
-        );
+        const all = [...this.entries];
+        // For a video also a song that still waits, never one being read: it is asked for again when it plays.
+        const removable =
+          all.find(([, value]) => value.state === 'ready' || value.state === 'failed') ??
+          (sound ? undefined : all.find(([, value]) => value.sound && value.state === 'waiting'));
         if (removable) {
-          this.entries.delete(removable[0]);
-          this.requested.delete(removable[0]);
+          const [old, { job }] = removable;
+          this.entries.delete(old);
+          this.requested.delete(old);
+          if (job) this.deps.conversions.cancelFile(job);
         } else
           return {
             ok: false,
@@ -173,6 +220,7 @@ export class VideoAnalysisService {
           };
       }
       entry = {
+        sound,
         source: join(this.deps.mediaDir, row.path),
         sha: row.sha256,
         request: { mediaId, audioStream },
@@ -229,8 +277,9 @@ export class VideoAnalysisService {
       '1',
       '-filter_threads',
       '1',
-      ...analysisInput(entry.source),
+      ...analysisInput(entry.source, entry.sound ? 'audio' : 'video'),
     ];
+    const read = READ[entry.sound ? 'audio' : 'video'];
     const queue = async (suffix: string, options: CopyOptions): Promise<string> => {
       if (!this.current(entry))
         throw new AnalysisFailure('The video changed or was removed. Open its editor again.');
@@ -244,6 +293,10 @@ export class VideoAnalysisService {
           ...options,
           lengthMs: info.durationMs ?? 0,
           waitForShow: true,
+          // The song that plays has its own time line while nothing else is up.
+          besideMusic: entry.sound,
+          // Whatever else is waiting goes first (convert-service.ts, turnOf).
+          background: entry.sound,
           strictPriority: true,
           estimatedBytes: MAX_ARTIFACT_BYTES,
           kind: 'analysis',
@@ -268,17 +321,30 @@ export class VideoAnalysisService {
       return result.copy;
     };
     try {
-      const visual = await this.visual(entry, info, queue, base);
-      info.durationMs = visual.durationMs;
+      const visual = entry.sound ? SOUND_ALONE : await this.visual(entry, info, queue, base);
+      if (visual.durationMs !== null) {
+        info.durationMs = visual.durationMs;
+        entry.durationMs = visual.durationMs;
+      }
       info.audio = visual.hasAudio ? { codec: 'source audio' } : null;
-      entry.durationMs = visual.durationMs;
       let waveform: VideoAnalysis['waveform'] = null;
       if (info.audio && entry.request.audioStream !== null) {
-        let peaks = new WaveformReducer(entry.durationMs, 48000);
+        let peaks = new WaveformReducer(entry.durationMs, read.hertz, read.parts);
         const waveformFile = await queue('waveform.json', {
           lengthMs: entry.durationMs,
+          // A video's length is known from its pictures by now; a sound's is read here.
+          ...(entry.sound
+            ? {
+                mediaKind: 'audio' as const,
+                readArgs: () => base,
+                inspect: (found: MediaInfo) => {
+                  if (!found.durationMs || found.durationMs > 86_400_000) throw new Error('Unknown length.');
+                  entry.durationMs = Math.round(found.durationMs);
+                },
+              }
+            : {}),
           args: () => {
-            peaks = new WaveformReducer(entry.durationMs, 48000);
+            peaks = new WaveformReducer(entry.durationMs, read.hertz, read.parts);
             return [
               ...base,
               '-map',
@@ -289,7 +355,7 @@ export class VideoAnalysisService {
               '-ac',
               '1',
               '-ar',
-              '48000',
+              String(read.hertz),
               '-c:a',
               'pcm_s16le',
               '-f',
@@ -298,13 +364,15 @@ export class VideoAnalysisService {
             ];
           },
           stdout: (chunk) => peaks.push(chunk),
+          // Two bytes each, as pcm_s16le has them.
+          ...(entry.sound ? { stdoutPerSecond: read.hertz * 2 * SONG_READ_RATE } : {}),
           finish: (tmp) => {
             writeFileSync(tmp, JSON.stringify(peaks.finish()));
           },
         });
         waveform = JSON.parse(this.readThenRemove(waveformFile)) as VideoAnalysis['waveform'];
       }
-      const artifact = artifactSchema.parse({ ...visual, waveform });
+      const artifact = artifactSchema.parse({ ...visual, durationMs: entry.durationMs, waveform });
       if (!this.current(entry))
         throw new AnalysisFailure('The video changed or was removed. Open its editor again.');
       const tmp = join(this.dir, `${key}.part`);
@@ -322,6 +390,8 @@ export class VideoAnalysisService {
         error instanceof AnalysisFailure
           ? error.words
           : 'The video could not be prepared. Check its file, then try again.';
+      // A song that cannot be read is not tried at every start: the player asks when it plays.
+      if (entry.sound && !this.closed) this.forget(key);
     }
   }
   private readThenRemove(file: string): string {
@@ -406,18 +476,22 @@ export class VideoAnalysisService {
   }
   private prune(keep: string): void {
     try {
-      const files = readdirSync(this.dir)
-        .filter((name) => /^[a-f0-9]{64}-(?:silent|visual|\d+)-v\d+\.json$/u.test(name))
-        .map((name) => {
-          const stat = statSync(join(this.dir, name));
-          return { name, size: stat.size, mtimeMs: stat.mtimeMs };
-        })
-        .sort((a, b) => b.mtimeMs - a.mtimeMs);
-      let bytes = 0;
-      for (const [at, file] of files.entries()) {
-        bytes += file.size;
-        if ((at >= 200 || bytes > CACHE_BYTES) && file.name !== `${keep}.json`)
-          rmSync(join(this.dir, file.name), { force: true });
+      const all = readdirSync(this.dir);
+      for (const { names, most, small } of KEPT) {
+        const named = all.filter((name) => names.test(name));
+        if (small && named.length <= most) continue;
+        const files = named
+          .map((name) => {
+            const stat = statSync(join(this.dir, name));
+            return { name, size: stat.size, mtimeMs: stat.mtimeMs };
+          })
+          .sort((a, b) => b.mtimeMs - a.mtimeMs);
+        let bytes = 0;
+        for (const [at, file] of files.entries()) {
+          bytes += file.size;
+          if ((at >= most || bytes > CACHE_BYTES) && file.name !== `${keep}.json`)
+            rmSync(join(this.dir, file.name), { force: true });
+        }
       }
     } catch {
       /* Cache trimming can wait; source media is never removed here. */
