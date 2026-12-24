@@ -76,6 +76,8 @@ interface Scene {
   much: number;
   /** The end's own time, which comes to rest. */
   past: number | null;
+  /** How much there is of the glass, its ring and its threads, 0 to 1: a message has the dawn alone behind it. */
+  stays: number;
 }
 
 function sceneOf(f: ShowFrame): Scene {
@@ -92,6 +94,7 @@ function sceneOf(f: ShowFrame): Scene {
     gone,
     much: unit(0.24 + 0.36 * gone + 0.4 * minute ** 1.5),
     past: f.past === null ? null : resting(f.past),
+    stays: f.past !== null && f.message ? 1 - smooth(unit(f.past / 900)) : 1,
   };
 }
 
@@ -201,8 +204,8 @@ export function lit(at: number, gone: number): number {
 function threads(ctx: CanvasRenderingContext2D, s: Scene, much: number, breath: number): void {
   const { f, r } = s;
   const lay = (pic: CanvasImageSource, size: number, turn: number, a: number): void => {
-    if (a <= 0.004) return;
-    ctx.globalAlpha = unit(a);
+    if (a * s.stays <= 0.004) return;
+    ctx.globalAlpha = unit(a) * s.stays;
     ctx.setTransform(1, 0, 0, 1, s.x, s.y);
     // On a tall picture the long ones go up and down.
     ctx.rotate(turn + (f.h > f.w ? Math.PI / 2 : 0));
@@ -367,6 +370,7 @@ function ring(ctx: CanvasRenderingContext2D, s: Scene, breath: number): void {
     ctx.arc(s.x, s.y, R, TOP + TURN * from, TOP + TURN * to);
     ctx.stroke();
   };
+  ctx.globalAlpha = s.stays;
   // Where it has still to go: a hair of gold, and a seat for each of the ten points.
   ctx.strokeStyle = 'rgba(226, 172, 84, 0.38)';
   ctx.lineWidth = Math.max(1, r * 0.004);
@@ -403,7 +407,7 @@ function ring(ctx: CanvasRenderingContext2D, s: Scene, breath: number): void {
       small.globalCompositeOperation = 'source-over';
     }
     ctx.globalCompositeOperation = 'screen';
-    ctx.globalAlpha = unit(0.5 + 0.5 * much + breath);
+    ctx.globalAlpha = unit(0.5 + 0.5 * much + breath) * s.stays;
     ctx.drawImage(small.canvas, s.x - 1.3 * r, s.y - 1.3 * r, 2.6 * r, 2.6 * r);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
@@ -422,7 +426,7 @@ function ring(ctx: CanvasRenderingContext2D, s: Scene, breath: number): void {
     [0.022, 0.55],
     [0.012, 1],
   ] as const) {
-    ctx.globalAlpha = a;
+    ctx.globalAlpha = a * s.stays;
     ctx.strokeStyle = g;
     ctx.lineWidth = Math.max(1.5, r * wide);
     arc(0, gone);
@@ -468,7 +472,7 @@ function points(ctx: CanvasRenderingContext2D, s: Scene): void {
   const { f, r } = s;
   if (f.left === null || f.left > 10_000) return;
   const now = 10_000 - f.left;
-  const rest = s.past === null ? 1 : mix(1, 0.72, smooth(unit(s.past / 1200)));
+  const rest = s.stays * (s.past === null ? 1 : mix(1, 0.72, smooth(unit(s.past / 1200))));
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 10; i++) {
     const since = now - 1000 * i;
@@ -544,7 +548,6 @@ function end(ctx: CanvasRenderingContext2D, s: Scene, past: number): void {
   const lay = (): void => {
     ctx.drawImage(gold, Math.round(s.x - gold.width / 2), Math.round(s.y - gold.height / 2));
   };
-  // Words are laid over the glass: it stays dark.
   if (f.message) return;
   const p = smooth(between(past, 180, 900));
   if (p < 1) time(false);
@@ -616,12 +619,12 @@ export const circle: DrawShow = (ctx, f) => {
   // Words laid over the middle want a dawn behind them, not a noon.
   const calm = f.message && past !== null ? smooth(unit(past / 450)) : 0;
 
-  threads(ctx, s, much * (1 - 0.3 * day) * (1 - 0.45 * calm), breath);
+  threads(ctx, s, much * (1 - 0.3 * day), breath);
   // The night, the morning and the glow of the dawn, laid over them as light.
   ctx.globalCompositeOperation = 'screen';
   ctx.globalAlpha = 1 - 0.6 * day;
   ctx.drawImage(sky(w, h, foot, NIGHT), 0, 0);
-  ctx.globalAlpha = mix(0.14 * much ** 2, 0.8 - 0.45 * calm, day);
+  ctx.globalAlpha = mix(0.14 * much ** 2, 0.8 - 0.3 * calm, day);
   ctx.drawImage(sky(w, h, foot, MORNING), 0, 0);
   const high = Math.max(h * 0.4, w * 0.2) * mix(0.75, 1.1, much);
   ctx.globalAlpha = unit(0.3 + 0.7 * much);
@@ -658,20 +661,25 @@ export const circle: DrawShow = (ctx, f) => {
     ctx.drawImage(hills(w, h, foot, bright), 0, Math.round(foot - 0.03 * h));
   }
   ctx.globalAlpha = 1;
+  // Words stand where the time was: what held it opens and goes, or it would be a dark round before the light.
+  if (s.stays <= 0) return;
   const disc = glass(r);
+  ctx.globalAlpha = s.stays;
   ctx.drawImage(disc, Math.round(s.x - disc.width / 2), Math.round(s.y - disc.height / 2));
-  dawn(ctx, s, much * (1 - 0.3 * calm));
+  ctx.globalAlpha = 1;
+  dawn(ctx, s, much * s.stays);
   if (past === null) numbers(ctx, s);
   else end(ctx, s, past);
-  ring(ctx, s, breath);
-  points(ctx, s);
+  const open = { ...s, r: r * mix(1.12, 1, s.stays) };
+  ring(ctx, open, breath);
+  points(ctx, open);
   if (f.left === null) runner(ctx, s, (f.t / 14_000) % 1, 0.1, 0.16, 0.85);
   else if (past === null) {
     // Its foremost light; and now and then one that runs after it.
     const q = (f.t / 8000) % 1;
     runner(ctx, s, gone * q, 0.055, 0, 0.7 * Math.sin(Math.PI * q) * unit(gone * 6));
     runner(ctx, s, gone, 0.13 * (1 + 0.06 * Math.sin(f.t / 420)), 0, last ? unit(f.left / 10_000) : 1);
-  } else {
+  } else if (!f.message) {
     const q = unit(past / 1500);
     runner(
       ctx,
