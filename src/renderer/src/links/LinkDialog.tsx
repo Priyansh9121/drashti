@@ -13,9 +13,9 @@ import {
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field, Select, TextInput } from '../ui/Field';
+import { Waiting } from '../ui/Waiting';
 import { Checkbox } from '../ui/Toggle';
 import { Download, FolderOpen } from '../ui/icons';
-import { Waiting } from '../ui/Waiting';
 import { closeLinkDialog, connectLinks, importLink, lookLink, stopDownload, useLinks } from './link-store';
 
 /** Metadata is checked on paste; only Download starts a download. */

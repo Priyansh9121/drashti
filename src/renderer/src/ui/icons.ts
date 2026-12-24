@@ -5,13 +5,13 @@
  * buttons have text, or an aria-label and a tooltip (IconButton).
  */
 import { createElement, forwardRef } from 'react';
-import type { LucideIcon, LucideProps } from 'lucide-react';
 import {
   MessageCircle as PlainMessageCircle,
   MessageSquare as PlainMessageSquare,
-  RectangleHorizontal,
   Smartphone as PlainSmartphone,
 } from 'lucide-react';
+import type { LucideIcon, LucideProps } from 'lucide-react';
+import { RectangleHorizontal } from 'lucide-react';
 
 export type { LucideIcon as Icon } from 'lucide-react';
 export { Camera, CircleDot, HardDrive, KeyRound, Mic, Radio, Video, Wifi, WifiOff } from 'lucide-react';
