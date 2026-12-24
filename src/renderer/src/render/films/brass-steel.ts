@@ -16,7 +16,7 @@ function moment(f: FilmFrame) {
   const { ms, phase } = f;
   const w = f.box.w - LEAD + 30;
   const quarter = Math.PI / 2;
-  if (phase === 'rest') return { post: 1, top: 0, low: 0, part: 0, lock: 0, ring: 0, pins: 1, home: 1 };
+  if (phase === 'rest') return { post: 1, top: 0, low: 0, part: 0, lock: 0, ring: 0, pins: 1, home: 0 };
   if (phase === 'in')
     return {
       post: drive(part(ms, 0, 340)),
@@ -190,10 +190,10 @@ export const brassSteel: Film = {
   }),
   make: shaderFilm(GLSL, (f) => {
     const m = moment(f);
-    const breath = f.phase === 'rest' ? part(f.ms, 500, SETTLE) : 0;
+    const breath = f.phase === 'rest' ? part(f.ms, 500, SETTLE) : f.phase === 'in' ? 0 : 1;
     return {
       uSlide: [m.top, m.low, m.part, m.post],
-      uTurn: [m.lock, m.ring, m.pins, m.home * (f.phase === 'in' ? 1 : 0)],
+      uTurn: [m.lock, m.ring, m.pins, m.home],
       uLamp: [mix(-f.box.w * 0.8, f.box.w * 0.8, smooth(breath)), Math.sin(Math.PI * breath)],
     };
   }),

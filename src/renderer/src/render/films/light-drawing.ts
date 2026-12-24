@@ -203,7 +203,7 @@ export const lightDrawing: Film = {
         m.clear,
         -f.box.w / 2 + 14 + LEAD / 2,
         PATH.length,
-        (f.phase === 'rest' ? f.inMs : f.ms) / 1000 + (f.phase === 'out' ? 3 : 0),
+        (f.phase === 'in' ? f.ms : f.phase === 'rest' ? f.inMs : f.inMs + f.ms) / 1000,
       ],
     };
   }),

@@ -68,7 +68,6 @@ export function FilmLowerThird({
   const film = FILMS[id];
   const design = lowerThirdDesign30(id);
   const root = useRef<HTMLDivElement>(null);
-  const place = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const stage = useRef<ReturnType<typeof takeFilmStage>>(null);
@@ -112,6 +111,9 @@ export function FilmLowerThird({
       ? [mix(laid.old.w, laid.now.w, glide), mix(laid.old.h, laid.now.h, glide)]
       : [laid.now.w, laid.now.h];
     const oldWords = next && t < NEW_COME[0];
+    const free = 1920 / scale - w;
+    const side = (1920 * SIDE) / scale;
+    const margin = align === 'left' ? side : align === 'right' ? free - side : free / 2;
     const resting = clock.phase === 'rest' || clock.phase === 'next';
     const frame: FilmFrame = {
       phase: clock.phase === 'next' ? 'rest' : clock.phase,
@@ -124,6 +126,7 @@ export function FilmLowerThird({
         w,
         h,
       },
+      margin: { left: margin, right: free - margin },
       colours,
       opacity,
       words: oldWords && laid.old ? laid.old : laid.now,
@@ -277,7 +280,7 @@ export function FilmLowerThird({
           } as CSSProperties
         }
       >
-        <div ref={place} style={{ position: 'relative', flex: 'none', width: u(wide), height: u(high) }}>
+        <div style={{ position: 'relative', flex: 'none', width: u(wide), height: u(high) }}>
           <canvas
             ref={canvas}
             style={{

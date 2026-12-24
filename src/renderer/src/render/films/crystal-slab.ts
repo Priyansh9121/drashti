@@ -14,7 +14,7 @@ const THICK = 15;
 function moment(f: FilmFrame) {
   const { ms, phase } = f;
   const w = f.box.w / 2;
-  if (phase === 'rest') return { yaw: 0, x: 0, z: 0, tall: 1, run: 9, there: 1, lit: 1 };
+  if (phase === 'rest') return { yaw: 0, x: 0, z: 0, tall: 1, run: 1.6, there: 1, lit: 1 };
   if (phase === 'in') {
     const come = easeOut(part(ms, 0, 1080), 3.4);
     return {
@@ -33,7 +33,7 @@ function moment(f: FilmFrame) {
     x: 0,
     z: 0,
     tall: 1 - easeIn(part(ms, 470, f.outMs), 2.2),
-    run: 9,
+    run: 1.6,
     there: 1 - smooth(part(ms, f.outMs - 60, f.outMs)),
     lit: 1 - smooth(part(ms, 0, 160)),
   };
@@ -109,7 +109,7 @@ vec4 film(vec2 p) {
   float s = (at.x + at.y * 0.35) / h.x - uGlass.y;
   float beam = exp(-s * s * 26.0);
   float trail = exp(-max(-s, 0.0) * 3.0) * step(s, 0.0);
-  light += uLight * beam * (0.20 + 1.1 * sides + 0.3 * turned) + uLight * trail * 0.05 * step(uGlass.y, 2.0);
+  light += uLight * beam * (0.20 + 1.1 * sides + 0.3 * turned) + uLight * trail * 0.05 * smoothstep(1.6, 1.0, uGlass.y);
   // The words are cut into the back of it: a soft light round them, their shadow deeper in.
   float round_ = words(p, 3.4);
   light += uLight * round_ * round_ * (0.10 * uGlass.w + 0.55 * beam + 0.10 * uBreath);

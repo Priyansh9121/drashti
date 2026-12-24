@@ -48,6 +48,8 @@ export interface FilmFrame {
   outMs: number;
   /** The plate, from the top left of the place it is drawn in. */
   box: { x: number; y: number; w: number; h: number };
+  /** From the plate's sides to the picture's own, in units. */
+  margin: { left: number; right: number };
   colours: FilmColours;
   /** How solid the plate is (the look's own setting). */
   opacity: number;

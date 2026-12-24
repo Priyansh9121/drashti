@@ -1,7 +1,16 @@
 import { MAX_EFFECT_POWER_PREFERENCE } from '../../../../shared/capability-profile';
 import { maxEffectsAllowed } from '../capability';
 import { leaveThenRelease } from '../gpu-release';
-import type { Film, FilmDrawing, FilmFrame, FilmKit, FilmPlace, FilmWords } from './film';
+import {
+  mix,
+  smooth,
+  type Film,
+  type FilmDrawing,
+  type FilmFrame,
+  type FilmKit,
+  type FilmPlace,
+  type FilmWords,
+} from './film';
 
 /*
  * The one drawing context a page's films share, whatever is up on it (a hall's one, a gallery's many): made when the
@@ -22,38 +31,51 @@ export interface FilmStage {
   ): boolean;
 }
 
-/** Four smooth repeating noises: the same on every computer, from one seed. */
-function noiseTexture(gl: WebGL2RenderingContext): WebGLTexture {
-  const size = 256;
+/** Four smooth repeating noises, made once a page: the same on every computer, from one seed. */
+function makeNoise(size: number): Uint8Array {
   const data = new Uint8Array(size * size * 4);
   let s = 20261225;
   const chance = () => {
     s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
     return s / 4294967296;
   };
+  const sum = new Float32Array(size * size);
+  const lines = new Float32Array(size * 128);
   for (let c = 0; c < 4; c++) {
-    const sum = new Float32Array(size * size);
-    // Broad shapes to fine grain: each octave a grid of its own, joined smoothly and round the edges.
+    sum.fill(0);
+    let most = 0;
+    // Broad shapes to fine grain: each octave a grid of its own, joined smoothly and round the edges, across and then
+    // down, so that all of it takes a few milliseconds.
     for (let grid = 8 * 2 ** (c % 2), strong = 1; grid <= 128; grid *= 2, strong *= 0.5) {
       const at = Float32Array.from({ length: grid * grid }, chance);
       const step = size / grid;
-      for (let y = 0; y < size; y++)
-        for (let x = 0; x < size; x++) {
-          const [gx, gy] = [Math.floor(x / step), Math.floor(y / step)];
-          const [fx, fy] = [x / step - gx, y / step - gy].map((t) => t * t * (3 - 2 * t)) as [number, number];
-          const v = (ix: number, iy: number) => at[((gy + iy) % grid) * grid + ((gx + ix) % grid)] ?? 0;
-          const top = v(0, 0) + (v(1, 0) - v(0, 0)) * fx;
-          sum[y * size + x] =
-            (sum[y * size + x] ?? 0) + strong * (top + (v(0, 1) + (v(1, 1) - v(0, 1)) * fx - top) * fy - 0.5);
-        }
+      for (let i = 0; i < size; i++) {
+        const g = Math.floor(i / step);
+        const share = smooth(i / step - g);
+        for (let y = 0; y < grid; y++)
+          lines[y * size + i] = mix(at[y * grid + g] ?? 0, at[y * grid + ((g + 1) % grid)] ?? 0, share);
+      }
+      for (let y = 0; y < size; y++) {
+        const g = Math.floor(y / step);
+        const share = smooth(y / step - g);
+        const [upper, lower, row] = [g * size, ((g + 1) % grid) * size, y * size];
+        for (let x = 0; x < size; x++)
+          sum[row + x] =
+            (sum[row + x] ?? 0) + strong * (mix(lines[upper + x] ?? 0, lines[lower + x] ?? 0, share) - 0.5);
+      }
     }
-    let most = 0;
     for (const v of sum) most = Math.max(most, Math.abs(v));
     for (let i = 0; i < sum.length; i++) data[i * 4 + c] = Math.round(127.5 + (127.5 * (sum[i] ?? 0)) / most);
   }
+  return data;
+}
+
+let noise: Uint8Array | null = null;
+function noiseTexture(gl: WebGL2RenderingContext): WebGLTexture {
+  noise ??= makeNoise(256);
   const texture = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, texture);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, noise);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   gl.generateMipmap(gl.TEXTURE_2D);
   return texture;
@@ -95,9 +117,9 @@ function makeStage(): (FilmStage & { users: number; free(): void }) | null {
     gl.compileShader(made);
     return made;
   };
-  let written: { words: FilmWords; pixels: number } | null = null;
+  /** The last few pictures of words, newest first: one leaving and one coming are drawn turn by turn. */
+  const written: { words: FilmWords; pixels: number; ink: WebGLTexture }[] = [];
   const paper = document.createElement('canvas');
-  const ink = gl.createTexture();
   const kit: FilmKit = {
     noise: noiseTexture(gl),
     program(vertex, fragment) {
@@ -115,16 +137,17 @@ function makeStage(): (FilmStage & { users: number; free(): void }) | null {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
     words({ words }, pixels) {
-      if (written?.words !== words || written.pixels !== pixels) {
-        written = { words, pixels };
-        writeWords(paper, words, pixels);
-        gl.bindTexture(gl.TEXTURE_2D, ink);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, paper);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        gl.generateMipmap(gl.TEXTURE_2D);
-      }
+      const there = written.find((one) => one.words === words && one.pixels === pixels);
+      if (there) return there.ink;
+      const ink = (written.length === 3 ? written.pop()?.ink : undefined) ?? gl.createTexture();
+      written.unshift({ words, pixels, ink });
+      writeWords(paper, words, pixels);
+      gl.bindTexture(gl.TEXTURE_2D, ink);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, paper);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.generateMipmap(gl.TEXTURE_2D);
       return ink;
     },
   };

@@ -112,7 +112,8 @@ vec4 film(vec2 p) {
   vec4 n1 = noise(p * vec2(0.00045, 0.0011));
   lean += (n1.xy - 0.5) * 0.09 * in_;
   vec3 n = normalize(vec3(lean, sqrt(max(1.0 - dot(lean, lean), 0.02))));
-  vec3 eye = normalize(vec3(p.x * 0.00055, p.y * 0.0034 - 0.17, -1.0));
+  // Bright where the words stand; the floor's dark line shows only under them.
+  vec3 eye = normalize(vec3(p.x * 0.00055, (p.y / uHalf.y + 0.80) * 0.26, -1.0));
   vec3 metal = room(reflect(eye, n)) * uGround;
   // One long breath of light over the resting metal.
   float glint = (p.x + p.y * 0.55 - uGlint.x) / 150.0;
@@ -158,8 +159,8 @@ export const liquidChrome: Film = {
   }),
   make: shaderFilm(GLSL, (f) => {
     const { half, at, rock, wave, beads } = shape(f);
-    const seconds = (f.phase === 'rest' ? f.inMs : f.ms) / 1000;
-    const breath = f.phase === 'rest' ? part(f.ms, 500, SETTLE) : 0;
+    const seconds = (f.phase === 'in' ? f.ms : f.phase === 'rest' ? f.inMs : f.inMs + f.ms) / 1000;
+    const breath = f.phase === 'rest' ? part(f.ms, 500, SETTLE) : f.phase === 'in' ? 0 : 1;
     return {
       uShape: [half[0] ?? 0, half[1] ?? 0, at[0] ?? 0, at[1] ?? 0],
       uMoves: [rock, wave, beads, seconds],
