@@ -95,7 +95,10 @@
       :is([data-variant], [data-key31], [data-console-button30]):is(:disabled, [aria-disabled='true']):not(
         [data-header] *
       ) {
-      --console-ln: color-mix(in srgb, var(--console-mu) light-dark(84%, 66%), transparent);
+      --console-ln: light-dark(
+        color-mix(in srgb, var(--console-mu) 84%, transparent),
+        color-mix(in srgb, var(--console-mu) 66%, transparent)
+      );
     }
     /* Down: the top lies over its foot, and its own well shows above it. */
     &
