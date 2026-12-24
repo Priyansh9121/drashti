@@ -10,9 +10,9 @@ export type Vec3 = readonly [number, number, number];
 
 /** The sun's day, and the Earth's own turn under us (true speeds would be 92 minutes for both). */
 export const DAY_S = 60;
-export const TURN_S = 360;
-/** How far round the orbit we are as the page opens (0 to 1): the towns of India before us, their dawn about to break. */
-const TURN_AT_START = -34 / 360;
+export const TURN_S = 240;
+/** How far round the orbit we are as the page opens (0 to 1): India under us, large, its towns still lit. */
+const TURN_AT_START = -18 / 360;
 /** The clouds' map stands so that India lies under its clearest sky, and goes its own way, a little ahead of the ground. */
 const CLOUDS_AT_START = TURN_AT_START - 0.044;
 const CLOUDS_AHEAD = 0.035;
@@ -30,17 +30,20 @@ export const between = (a: number, b: number, x: number): number => smooth((x - 
 
 /**
  * The sun's angle from noon in degrees at seconds of the day: ahead of us in the morning (+), behind us in the evening.
- * It breaks over the edge at about 128 and is gone from all we see at -128; slowest where there is most to see.
+ * The page opens as it breaks over the edge (from 122 to 119), the finest moment there is and the one the still
+ * picture shows; it stands high over it in seven seconds, lies long on the sea, and hurries through the night.
  */
 const SUN: readonly (readonly [at: number, angle: number])[] = [
-  [0, 141],
-  [7, 125],
-  [15, 102],
-  [24, 50],
-  [34, -44],
-  [46, -84],
-  [53, -136],
-  [60, 141 - 360],
+  [0, 120.5],
+  [7, 115.5],
+  [12, 106],
+  [16, 94],
+  [29, 58],
+  [37, -26],
+  [46, -70],
+  [50, -96],
+  [54, -224],
+  [60, 120.5 - 360],
 ];
 
 /** The curve through those points that never turns back (Fritsch and Carlson), round the day. */
@@ -181,7 +184,7 @@ export function momentAt(angle: number, turnSeconds: number): Moment {
     clouds: round(CLOUDS_AT_START + turn * (1 + CLOUDS_AHEAD)),
     weather: turnSeconds,
     exposure: mix(2.6, 0.9, day),
-    stars: mix(0.2, 1, a >= 0 ? between(108, 134, a) : between(-84, -126, a)),
+    stars: mix(0.5, 1, a >= 0 ? between(108, 134, a) : between(-84, -126, a)),
     sky: turnSeconds * 0.0042,
   };
 }

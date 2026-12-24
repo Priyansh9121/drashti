@@ -14,9 +14,11 @@ import type { Shot } from './world-scene';
 
 /** What the moods of the access page do to the picture of a moment; all from numbers, so any moment can be drawn again. */
 
-/** The arrival, in seconds, and the sun's angle at its end: just over the edge. */
+/** The arrival, in seconds, and the sun's angle at its end: clear over the edge. */
 export const ARRIVAL_S = 1.4;
-export const ARRIVAL_SUN = 119;
+export const ARRIVAL_SUN = 113;
+/** Where its light first shows, on the edge. */
+const FIRST_LIGHT = 122;
 /** The access has ended: the deep of the night. */
 const ENDED_S = 55;
 /** At most so many points of the window the picture leans after the pointer: the Earth, and the nearest stars more. */
@@ -103,6 +105,8 @@ export function shotOf(play: Playing, width: number, height: number): Shot {
   let angle = sunAngle(seconds);
   let orbit: Orbit = orbitOf(width, height);
   let arrival = 0;
+  let rising = ARRIVAL_SUN;
+  let ownSun = true;
   if (play.arriving) {
     // We rise and swing round towards the edge, and the sun is called to it by the shorter way.
     const { s, from } = play.arriving;
@@ -116,6 +120,11 @@ export function shotOf(play: Playing, width: number, height: number): Shot {
       roll: mix(orbit.roll, 3, rise),
       lens: orbit.lens * mix(1, 0.82, rise),
     };
+    // It comes up from where it stands at the edge already; from any other hour a new one breaks over it, and the old
+    // one, on its way there over the sky, is not seen: there is never more than one.
+    const stood = ((from % 360) + 360) % 360;
+    ownSun = stood > 100 && stood < FIRST_LIGHT;
+    rising = mix(ownSun ? stood : FIRST_LIGHT, ARRIVAL_SUN, smooth(s / (ARRIVAL_S * 0.8)));
     arrival = smooth(s / ARRIVAL_S);
   }
   const point = (2 * orbit.lens) / height;
@@ -129,10 +138,11 @@ export function shotOf(play: Playing, width: number, height: number): Shot {
     orbit: { ...orbit, yaw: orbit.yaw - x * aside, pitch: orbit.pitch - y * aside },
     air: 1 - 0.68 * play.wrong,
     exposure: now.exposure * (play.ended ? 0.5 : 1 - 0.18 * play.wrong),
+    ownSun,
     ring: [mix(0.62, -0.62, round - Math.floor(round)), play.asking, -1],
     flashes: lightningAt(seconds, now.clouds, dark),
     meteor: meteorAt(seconds, dark),
-    arrival: [...(onPicture(sunOf(ARRIVAL_SUN), cameraOf(orbit)) ?? [0, 0]), arrival],
+    arrival: [...(onPicture(sunOf(rising), cameraOf(orbit)) ?? [0, 0]), arrival],
     lean: [(x * LEAN_STARS * point) / 3, (y * LEAN_STARS * point) / 3],
   };
 }

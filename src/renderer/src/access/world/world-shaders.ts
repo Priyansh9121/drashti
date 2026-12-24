@@ -170,28 +170,35 @@ vec3 stars(vec3 way, float dim) {
   vec2 at = vec2(atan(way.z, way.y), asin(clamp(way.x, -1.0, 1.0)));
   vec3 sum = vec3(0.0);
   float px = camera.z;
-  // The galaxy's band, aslant over the upper sky: faint light of stars too far to tell apart, and dark dust before it.
+  // The galaxy's band, aslant over the upper sky: light of stars too far to tell apart, warm at its heart, and thin
+  // lanes of dark dust before it.
   vec2 g = vec2(at.x - turn.z * 0.5, at.y);
   vec2 along = mat2(0.80, -0.60, 0.60, 0.80) * (g - vec2(1.93, 0.16));
-  float puffs = texture(grain, along * vec2(0.30, 0.62) + 0.13).x * 0.6 + texture(grain, along * vec2(0.9, 1.5) + 0.4).z * 0.4;
-  float band = exp(-sq(along.y / (0.115 + 0.035 * sin(along.x * 3.1 + 0.6))));
-  float heart = exp(-sq(along.y / 0.045));
-  float dust = smoothstep(0.45, 0.75, texture(grain, along * vec2(0.42, 1.0) + 0.71).y * 0.8 + 0.42 * exp(-sq((along.y - 0.010 - 0.02 * sin(along.x * 9.0)) / 0.026)));
-  float milk = band * smoothstep(0.35, 0.80, puffs) * (1.0 - 0.80 * dust * band);
-  sum += milk * mix(vec3(0.034, 0.040, 0.053), vec3(0.078, 0.064, 0.050), heart * 0.85);
-  for (int i = 0; i < 4; i++) {
+  vec2 p = along + (texture(grain, along * vec2(0.7, 1.1) + 0.13).xz - vec2(0.62, 0.5)) * 0.075;
+  float puffs = texture(grain, p * vec2(0.55, 1.1)).x * 0.5 + texture(grain, p * vec2(1.7, 2.9) + 0.3).x * 0.3 + texture(grain, p * vec2(4.6, 6.7) + 0.7).z * 0.2;
+  float lanes = texture(grain, p * vec2(0.8, 2.1) + 0.5).y * 0.5 + texture(grain, p * vec2(2.4, 5.2) + 0.9).y * 0.3 + texture(grain, p * vec2(6.5, 10.0)).z * 0.2;
+  float band = exp(-sq(p.y / 0.125)), heart = exp(-sq(p.y / 0.050));
+  float dust = smoothstep(0.36, 0.74, lanes + 0.17 * exp(-sq((p.y - 0.012 - 0.018 * sin(along.x * 7.0)) / 0.024))) * exp(-sq(p.y / 0.085));
+  float milk = band * (0.30 + 0.85 * smoothstep(0.34, 0.86, puffs)) * (1.0 - 0.82 * dust);
+  sum += milk * mix(vec3(0.026, 0.040, 0.078), vec3(0.118, 0.096, 0.078), heart * (0.45 + 0.55 * exp(-sq((along.x + 0.12) / 0.34))));
+#ifdef FINE
+  const int LAYERS = 5;
+#else
+  const int LAYERS = 4;
+#endif
+  for (int i = 0; i < LAYERS; i++) {
     float k = float(i);
     float cells = 9.0 * pow(2.15, k);
     vec2 x = vec2(at.x - turn.z * (0.5 + 0.05 * (3.0 - k)), at.y) * cells + 17.3 * k + lean * (3.0 - k) * cells;
     vec2 cell = floor(x);
     float a = hash(cell + 3.1 * k), b = hash(cell.yx + 41.7 + k), c = hash(cell + 97.3 - k);
-    if (c > 0.42 + 0.5 * band * (1.0 - 0.7 * dust) * step(1.5, k)) continue;
+    if (c > 0.60 + 0.4 * band * (1.0 - 0.8 * dust) * step(1.5, k)) continue;
     vec2 d = (fract(x) - vec2(0.2 + 0.6 * a, 0.2 + 0.6 * b)) / (cells * px);
     // Few are bright, many are faint.
-    float flux = 1.7 * pow(0.30, k) * pow(0.12 + 0.88 * hash(cell * 1.7 + 5.0), -0.9) * 0.5;
-    float r = 0.62 + 0.28 * min(flux, 1.6);
-    float s = flux * (exp(-dot(d, d) / (r * r)) + 0.012 * min(flux, 1.0) * exp(-length(d) / 2.6));
-    sum += s * mix(mix(vec3(1.0, 0.72, 0.46), vec3(0.66, 0.80, 1.0), smoothstep(0.2, 0.7, fract(b * 17.0))), vec3(1.0), 0.3);
+    float flux = 1.15 * pow(0.36, k) * pow(0.10 + 0.90 * hash(cell * 1.7 + 5.0), -1.05);
+    float r = 0.60 + 0.34 * min(flux, 2.2);
+    float s = flux * (exp(-dot(d, d) / (r * r)) + 0.020 * min(flux, 1.4) * exp(-length(d) / 3.0));
+    sum += s * mix(mix(vec3(1.0, 0.72, 0.46), vec3(0.66, 0.80, 1.0), smoothstep(0.2, 0.7, fract(b * 17.0))), vec3(1.0), 0.15);
   }
   return sum * dim;
 }
@@ -267,7 +274,8 @@ void main() {
     float phaseHaze = 0.1193662 * (1.0 - g * g) * m / ((2.0 + g * g) * pow(1.0 + g * g - 2.0 * g * toSun, 1.5));
     seen += SUN * (molecules * AIR_TAKES * phaseAir + hazes * HAZE_TAKES * phaseHaze + all * AIR_TAKES * 0.016);
   }
-  seen *= light.z * (onGround ? 0.72 : 1.0);
+  // Over the ground, away from a low sun, it would be a grey fog: there the land's own warm light is what is seen.
+  seen *= light.z * (onGround ? mix(mix(0.26, 0.60, smoothstep(0.05, 0.75, sun.y)), 0.78, smoothstep(-0.15, 0.45, toSun)) : 1.0);
 
   // ---- the ground and its clouds ----
   float night = light.w;
@@ -345,12 +353,28 @@ void main() {
     float on = smoothstep(0.03, -0.10, up + (hash(floor(m * vec2(720.0, 180.0))) - 0.5) * 0.07);
     float grain1 = 0.25 + 1.5 * texture(grain, m * vec2(592.0, 148.0)).x * grit2.z * 2.0;
     vec3 ember = mix(vec3(1.0, 0.36, 0.085), vec3(1.0, 0.74, 0.42), smoothstep(0.1, 0.95, lamps));
-    vec3 towns = ember * (sq(lamps) * lamps * 2.3 * grain1 + sq(lamps) * 0.32 + lamps * 0.03) + vec3(1.0, 0.40, 0.12) * glow * 0.16;
+    vec3 towns = ember * (sq(lamps) * lamps * 2.3 * grain1 + sq(lamps) * 0.32 + lamps * 0.03) + vec3(1.0, 0.46, 0.16) * glow * 0.20;
+#ifdef FINE
+    // Near us a town is many lamps, not one patch of light: points as close as the picture says it is bright there.
+    vec2 street = m * vec2(9600.0, 2400.0), px1 = fwidth(street);
+    float near = smoothstep(0.75, 0.30, max(px1.x, px1.y));
+    if (near > 0.0) {
+      vec3 points = vec3(0.0);
+      for (int k = 0; k < 2; k++) {
+        vec2 x = street * (k == 0 ? 1.0 : 0.43) + float(k) * 7.7, cell = floor(x);
+        float one = hash(cell), two = hash(cell.yx + 19.0);
+        vec2 d = fract(x) - vec2(0.28 + 0.44 * one, 0.28 + 0.44 * two);
+        float lit1 = step(1.0 - 1.15 * lamps, hash(cell + 53.0));
+        points += lit1 * exp(-dot(d, d) / 0.030) * (0.5 + 3.4 * sq(sq(two))) * mix(vec3(1.0, 0.56, 0.20), vec3(1.0, 0.86, 0.62), one);
+      }
+      towns = mix(towns, towns * 0.42 + points * (0.35 + 1.5 * lamps), near);
+    }
+#endif
     look += towns * on * night * (1.0 - 0.93 * cloud);
     // The moon's faint light, so the land and the clouds are there in the dark.
     float moon = max(dot(slope, normalize(vec3(0.5, 0.8, -0.35))), 0.0);
-    vec3 dark = vec3(0.0250, 0.0360, 0.0600) * night;
-    look += (0.012 + c * (1.0 - 0.6 * sea)) * dark * moon * 1.6;
+    vec3 dark = vec3(0.0360, 0.0740, 0.1750) * night;
+    look += (0.022 + mix(vec3(dot(c, vec3(0.3, 0.5, 0.2))), c, 0.22) * (1.0 - 0.6 * sea)) * dark * moon * 3.2;
     look += sea * dark * vec3(0.10, 0.17, 0.26) * (0.35 + 1.6 * pow(max(dot(waves, normalize(normalize(vec3(0.35, 0.75, 0.55)) - way)), 0.0), 14.0));
 
     // ---- the clouds ----
@@ -379,17 +403,25 @@ void main() {
     // ---- the sky ----
     behind += stars(way, light.y);
     float a = acos(clamp(toSun, -1.0, 1.0));
-    behind += vec3(1.0, 0.96, 0.9) * 260.0 * smoothstep(0.0108, 0.0062, a);
+    behind += (glare.r > 0.0 ? 1.0 : 0.0) * vec3(1.0, 0.96, 0.9) * 260.0 * smoothstep(0.0100, 0.0048, a);
     // The lit air's faint shine into the dark over it.
-    behind += vec3(0.0032, 0.0070, 0.0165) * exp(-tallest / 0.055) * smoothstep(-0.25, 0.30, dot(normalize(low), sun)) * light.z;
+    float lit = smoothstep(-0.34, 0.22, dot(normalize(low), sun)) * light.z / light.x;
+    // White over the gold at its foot, then blue, deeper and deeper: never the pink of blue laid over red.
+    vec3 foot = mix(mix(vec3(0.66, 0.36, 0.08), vec3(0.62, 0.50, 0.30), clamp(lit * 1.4, 0.0, 1.0)), vec3(0.10, 0.25, 0.62), smoothstep(0.004, 0.024, tallest));
+    seen += lit * (foot * 0.62 * exp(-tallest / 0.026) + vec3(0.026, 0.085, 0.280) * 0.62 * exp(-tallest / 0.085) * smoothstep(0.0, 0.020, tallest) + vec3(0.005, 0.020, 0.080) * exp(-tallest / 0.30));
+    // Before the sun: its warmth over the edge, where it will come.
+    float coming = smoothstep(-0.20, 0.0, sun.y + sqrt(1.0 - 1.0 / sq(1.0 + camera.x))) * light.y;
+    behind += coming / light.x * (vec3(1.0, 0.66, 0.30) * 0.60 * exp(-a / 0.080) + vec3(1.0, 0.66, 0.34) * 0.10 * exp(-a / 0.20)) * exp(-tallest / 0.16);
   }
   seen += behind * clear;
 
   // The air's own thin light at night, over the edge.
-  float line = onGround ? 0.0 : exp(-sq((tallest - 0.0195) / 0.0019)) * 1.15 + 0.13 * smoothstep(0.021, 0.004, tallest);
+  float line = onGround ? 0.0 : exp(-sq((tallest - 0.0195) / 0.0021)) * 0.75;
   vec3 edgeN = normalize(low);
   float dusk = smoothstep(-0.04, -0.36, dot(edgeN, sun));
-  seen += vec3(0.0460, 0.0345, 0.0160) * line * dusk * night * light.z;
+  seen += vec3(0.036, 0.034, 0.018) * line * dusk * night * light.z;
+  // And the blue the moon leaves in it: the edge is never lost.
+  seen += (onGround ? 0.0 : 1.0) * vec3(0.007, 0.028, 0.074) * (exp(-tallest / 0.022) + 0.35 * exp(-tallest / 0.09)) * night * light.z;
 
   // The ring that runs along the edge while Drashti asks.
   if (ring.y > 0.0) {
@@ -397,8 +429,9 @@ void main() {
     float d = where - ring.x;
     float head = exp(-sq(d / 0.02)), tail = exp(min(d * ring.z, 0.0) * 5.5) * step(d * ring.z, 0.0);
     float thin = onGround ? smoothstep(0.10, 0.0, -dot(place, way)) * 0.2 : exp(-sq((tallest - 0.004) / 0.0055));
-    // As plain by day, when the eye is nearly closed, as by night.
-    seen += vec3(1.0, 0.66, 0.26) * ring.y * thin * (head * 2.4 + tail * 1.1) * (0.4 + 1.6 / light.x);
+    // Laid over the edge, not added to it: gold is as plain on the white of day as in the night.
+    float run = clamp(ring.y * thin * (head * 1.2 + tail * 0.9), 0.0, 1.0);
+    seen = mix(seen, mix(vec3(1.0, 0.50, 0.10), vec3(1.0, 0.78, 0.42), head) * (1.2 + 1.6 * head) / light.x, run * 0.94);
   }
 
   // The sun's glare: in the eye, over everything, only as much of it as comes past the edge.
@@ -406,8 +439,8 @@ void main() {
   vec3 sx = cross(sun, eye[1]);
   float turnA = atan(dot(way, normalize(sx)), dot(way, normalize(cross(sx, sun))));
   float spikes = pow(abs(cos(turnA * 3.0 + 0.35)), 160.0) * (0.6 + 0.4 * cos(turnA * 2.0)) + 0.22 * pow(abs(cos(turnA * 8.0 + 1.1)), 30.0);
-  float halo = 0.110 / (1.0 + sq(a / 0.013)) + 0.012 * exp(-a / 0.040);
-  seen += glare * (halo + spikes * 0.010 * exp(-a / 0.045)) * vec3(1.0, 0.93, 0.80) + glare * vec3(1.0, 0.78, 0.52) * 0.0017 * exp(-a / 0.20);
+  float halo = 0.230 / (1.0 + sq(a / 0.0125)) + 0.012 * exp(-a / 0.040);
+  seen += glare * (halo + spikes * 0.010 * exp(-a / 0.045)) * vec3(1.0, 0.93, 0.80) + glare * vec3(1.0, 0.57, 0.21) * 0.0078 * exp(-a / 0.095) + glare * vec3(0.20, 0.42, 1.0) * 0.0016 * exp(-a / 0.45);
 
   // A shooting star.
   if (falling.y > 0.0) {
