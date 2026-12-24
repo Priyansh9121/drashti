@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { settled } from './a11y';
 import { launchApp, openLibrary, openSection, operatorPage, operatorReady, setUpScreen } from './helpers';
 import { openEditor, openToolPanel } from './tool-window';
 
@@ -116,10 +117,13 @@ test('held by the mouse until it is full, it is done', async () => {
       .getByRole('button', { name: /^Remove/u })
       .click();
     const key = win.getByTestId('screen-remove-confirm').locator('[data-hold]');
+    await expect(key).toBeVisible();
+    await settled(win);
     const at = await middle(win, '[data-testid="screen-remove-confirm"] [data-hold]');
     await win.mouse.move(at.midX, at.midY);
     await win.mouse.down();
-    // It fills inside the key alone, and is gone when it is full, the button still down.
+    // It fills, also just after the show has changed (the screen above), inside the key alone, and is gone when it is full,
+    // the button still down.
     await expect(key).toHaveAttribute('data-hold', 'held');
     const fill = await key.locator('[data-hold-fill]').boundingBox();
     expect(fill && fill.x >= at.x && fill.x + fill.width <= at.x + at.width).toBe(true);
@@ -136,6 +140,7 @@ test('files over the Library: their kinds, the side they come from, and what let
     const win = await operatorPage(app);
     await operatorReady(win);
     const sheet = await openLibrary(win);
+    await settled(win);
     const at = await sheet.boundingBox();
     if (!at) throw new Error('the Library is not there');
     const files = await win.evaluateHandle(() => {

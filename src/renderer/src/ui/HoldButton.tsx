@@ -6,7 +6,7 @@ import './hold-button.css';
 import type { HoldState } from './hold-press';
 import { HoldPress } from './hold-press';
 import { Trash2 } from './icons';
-import { consolePointerMotion30 } from './use-console-motion30';
+import { consoleAnswerMotion30 } from './use-console-motion30';
 
 const PRESSED = new Set(['Enter', ' ']);
 
@@ -42,7 +42,7 @@ export function HoldButton({
         icon={Trash2}
         data-hold={state}
         onPointerDown={(e) => {
-          if (e.button === 0) press.hold(consolePointerMotion30(), e.timeStamp);
+          if (e.button === 0) press.hold(consoleAnswerMotion30(), e.timeStamp);
         }}
         onPointerUp={(e) => press.letGo(false, e.timeStamp)}
         onPointerLeave={(e) => press.letGo(false, e.timeStamp)}
