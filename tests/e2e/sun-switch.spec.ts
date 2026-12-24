@@ -5,8 +5,8 @@ import { cutOff, sizeOperatorWindow } from './window-size';
 
 /*
  * The sun switch (the owner, 25 Dec 2026: "figure out how we get 4 colours in a toggle"): Sunrise, Day, Dusk and Night in
- * one pill of glass. The colours are the window's at once and a light spreads from the knob over what they were; nothing
- * on the window is ever covered, dimmed or out of reach on the way; a second press turns it round; live, by key and with
+ * one pill of glass. The colours are the window's at once and a light spreads from the knob and takes away what they were;
+ * nothing on the window is ever dimmed or out of reach on the way; a second press turns it round; live, by key and with
  * movement off it is a plain change. Placeholder words only.
  */
 type Action = Parameters<PageGlobals['drashti']['engine']['dispatch']>[0];
@@ -62,9 +62,10 @@ const watch = (win: Page) =>
           if (node instanceof HTMLElement && node.dataset['showpiece31'] === 'day') {
             way.lights++;
             way.most = Math.max(way.most, document.querySelectorAll("[data-showpiece31='day']").length);
-            way.takes ||= [...node.querySelectorAll('*'), node].some(
-              (part) => getComputedStyle(part).pointerEvents !== 'none',
-            );
+            // All over the window, what a press would meet: never the look that is going.
+            for (let x = 8; x < innerWidth; x += 24)
+              for (let y = 8; y < innerHeight; y += 24)
+                way.takes ||= node.contains(document.elementFromPoint(x, y));
           }
     }).observe(document.body, { childList: true });
     new MutationObserver(() => {

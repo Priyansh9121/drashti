@@ -282,4 +282,14 @@ describe('the crossing', () => {
     expect(over).toHaveLength(0);
     expect(choose).toHaveBeenCalledExactlyOnceWith('s83');
   });
+
+  it('changes at once if the window cannot be copied: the colour asked for always comes', async () => {
+    page.cloneNode = () => {
+      throw new Error('no copy');
+    };
+    void press(3);
+    await pass(32);
+    expect(choose).toHaveBeenCalledExactlyOnceWith('s83');
+    expect(lit()).toHaveLength(0);
+  });
 });

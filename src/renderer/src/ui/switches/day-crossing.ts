@@ -100,8 +100,8 @@ const MOST = 6000;
 
 /** The copy's first element, which is to its styles what the document's is to the page's. */
 const FIRST = 'data-day-first';
-/** The page's styles for a copy of the window, each made once. */
-const kept = new Map<CSSStyleSheet, CSSStyleSheet>();
+/** The page's styles for a copy of the window, each made once and gone with its own. */
+const kept = new WeakMap<CSSStyleSheet, CSSStyleSheet>();
 let still: CSSStyleSheet | null = null;
 /** All of them now. The first time takes a moment: it is done as a hand comes near the switch. */
 export function windowStyles(): CSSStyleSheet[] {
@@ -145,7 +145,7 @@ function windowAsItWas(): HTMLElement {
   first.append(body);
   root.append(first);
   const dialog = [...document.querySelectorAll("[aria-modal='true']")].at(-1);
-  const holes = [...document.querySelectorAll('video, [data-day-switch], [data-day-small]')]
+  const holes = [...document.querySelectorAll('video, [data-day-switch], [data-day-key]')]
     // One under a dialog is not in sight.
     .filter((node) => !dialog || dialog.contains(node))
     .map((node) => ({
@@ -199,11 +199,18 @@ function spread(from: DOMRect, own: Light, choose: Asked['choose']): Promise<voi
   const near = from.height / 2;
   const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 40;
   return new Promise((ends) => {
-    lay31('day', [], () => {
+    const run = async () => {
       const over = document.querySelector("[data-showpiece31='day']");
-      const was = windowAsItWas();
       const edge = document.createElement('i');
       edge.dataset['part'] = 'edge';
+      let was: HTMLElement;
+      try {
+        was = windowAsItWas();
+      } catch {
+        // What cannot be copied changes at once: the colour asked for always comes.
+        await drawnIn(own.is, choose);
+        return;
+      }
       over?.append(was, edge);
       const draw = (part: number) => {
         const r = near + (far - near) * part ** 1.5;
@@ -214,26 +221,26 @@ function spread(from: DOMRect, own: Light, choose: Asked['choose']): Promise<voi
         edge.style.opacity = String(1 - 0.5 * part);
       };
       draw(0);
-      const run = async () => {
-        // The copy is drawn in one frame and the new look in the next: together they would be one long one.
-        await frame();
-        if (!(await drawnIn(own.is, choose))) return;
-        let part = 0;
-        let last = performance.now();
-        // Gone from the window: something went live, or another look is on its way.
-        while (over?.isConnected) {
-          const at = await frame();
-          // A long frame, as the new colours are drawn, holds the light up; it never jumps.
-          part += (own.way * Math.min(34, Math.max(0, at - last))) / SPREADS;
-          last = at;
-          if (part >= 1) return;
-          if (part <= 0 && own.way < 0) break;
-          draw(Math.max(0, part));
-        }
-        // What went live finds the knob where it belongs.
-        if (!showpiece31()) for (const move of slides?.moves ?? []) move.finish();
-        if (own.way < 0 && spreading === own) await drawnIn(own.was, choose);
-      };
+      // The copy is drawn in one frame and the new look in the next: together they would be one long one.
+      await frame();
+      if (!(await drawnIn(own.is, choose))) return;
+      let part = 0;
+      let last = performance.now();
+      // Gone from the window: something went live, or another look is on its way.
+      while (over?.isConnected) {
+        const at = await frame();
+        // A long frame, as the new colours are drawn, holds the light up; it never jumps.
+        part += (own.way * Math.min(34, Math.max(0, at - last))) / SPREADS;
+        last = at;
+        if (part >= 1) return;
+        if (part <= 0 && own.way < 0) break;
+        draw(Math.max(0, part));
+      }
+      // What went live finds the knob where it belongs.
+      if (!showpiece31()) for (const move of slides?.moves ?? []) move.finish();
+      if (own.way < 0 && spreading === own) await drawnIn(own.was, choose);
+    };
+    lay31('day', [], () => {
       const whole = run();
       void whole.then(ends, ends);
       return whole;

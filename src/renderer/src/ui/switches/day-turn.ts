@@ -17,7 +17,11 @@ export const stopOf = (id: string | undefined): number => SWITCH_STOPS.findIndex
 /** Its movement is brought, and made ready, as a hand comes near, never as the window opens. */
 export async function nearDay() {
   const crossing = await import('./day-crossing');
-  if (showpiece31()) crossing.windowStyles();
+  try {
+    if (showpiece31()) crossing.windowStyles();
+  } catch {
+    // The crossing itself then changes the colours at once.
+  }
   return crossing;
 }
 
