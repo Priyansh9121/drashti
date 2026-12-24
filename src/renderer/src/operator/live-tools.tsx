@@ -48,6 +48,14 @@ export const TOOL_BY_ID = Object.fromEntries(LIVE_TOOLS.map((entry) => [entry.id
   Record<ToolId, LiveToolDefinition>
 >;
 
+/** The tools in their groups: a fine line parts them in the rail, and each has its name in the rail's open panel. */
+export const TOOL_GROUPS: readonly { readonly name: string; readonly tools: readonly ToolId[] }[] = [
+  { name: 'Sound and stage', tools: ['audio', 'stage'] },
+  { name: 'Messages', tools: ['messages', 'chat'] },
+  { name: 'On the screens', tools: ['timers', 'lower-thirds', 'video-inputs', 'qr-code'] },
+  { name: 'Controllers', tools: ['midi', 'osc'] },
+];
+
 /** The menu's dialog action remains the caller's exactly-once responsibility. This mapping only selects a root. */
 export function toolForMenu(item: DockMenuItem): ToolId {
   if (item === 'add-video-input') return 'video-inputs';

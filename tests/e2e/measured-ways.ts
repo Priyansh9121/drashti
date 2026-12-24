@@ -58,8 +58,7 @@ const WAYS: readonly (readonly [why: string, ways: readonly string[]])[] = [
   [
     'metal and plates (shine31.css, look31.css), the opening 113 / 158 and 183 / 169, after a change of colour 80 / 79 and 124 / 85, a playlist’s row chosen first 29 / 38 and 71 / 79',
     [
-      // The metal edge of the rail, and of the row that is next.
-      'linear-gradient(C 0%, C 10%, C 22%, C 36%, C 52%, C 66%, C 80%, C 90%, C 100%)',
+      // The metal edge of the row that is next.
       'linear-gradient(C 0%, C 28%, C 46%, C 64%, C 100%)',
       'linear-gradient(C, C)',
       // The chosen playlist's row: its metal edge over the light on its plate, and that light alone at the row's end.
@@ -123,6 +122,13 @@ const WAYS: readonly (readonly [why: string, ways: readonly string[]])[] = [
       'a blur round a 16 px corner (C 0px 10px 18px -10px)',
       'a blur round a 7 px corner (C 0px 6px 12px -6px)',
     ],
+  ],
+  [
+    // With the light on the tools and the bar's keys and the tools' panel, all at once against the same build with each in
+    // one plain colour, on 25 Dec 2026 in s83, two fresh starts each: the light first on a tool 21, 19 / 19, 19, the card
+    // going to the next key 19, 21 / 22, 21, and again 22, 21 / 19, 20, the panel first open 19, 31 / 23, 23.
+    'the line of light from the top bar’s card to its key (top-cards.css): the card first 19, 19 / 21, 19',
+    ['linear-gradient(to right, C, C 70%)'],
   ],
 ];
 /** Ways allowed in one place alone, by where the readers say it is. */

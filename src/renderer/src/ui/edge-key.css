@@ -16,22 +16,23 @@
     border: 1px solid light-dark(rgb(24 28 38 / 22%), rgb(0 0 0 / 45%));
     /* The shape and the shadow of a switch's ball, whose drawing was timed (tests/e2e/measured-ways.ts). */
     border-radius: calc(infinity * 1px);
-    background: linear-gradient(#ffffff, #e9eaee);
+    /* To its line's outer edge: from inside the line it would be a picture repeated, another thing to draw. */
+    background: linear-gradient(#ffffff, #e9eaee) border-box;
     color: #16181d;
     box-shadow: 0 2px 4px 0 light-dark(rgb(24 28 38 / 26%), rgb(0 0 0 / 60%));
   }
-  /* What is hit goes on past the edge only: over its own panel it would take from the controls that end beside it. */
+  /* Counted from inside its line. What is hit goes on past the edge only: over its own panel it would take from the controls that end beside it. */
   & button::before {
     content: '';
     position: absolute;
-    inset: -5px -8px -5px 0;
+    inset: -6px -9px -6px -1px;
     border-radius: 16px;
   }
   &[data-side='right'] button::before {
-    inset: -5px 0 -5px -8px;
+    inset: -6px -1px -6px -9px;
   }
   & button:active {
-    background: linear-gradient(#dfe0e5, #eeeff2);
+    background: linear-gradient(#dfe0e5, #eeeff2) border-box;
   }
 
   & button:focus-visible {
