@@ -1,6 +1,5 @@
 import { showQuiet } from '../engine/show-quiet';
 import { installAnswers31 } from '../motion/answers-bindings31';
-import { arrowLeads, arrowRests } from '../motion/arrows';
 import { installConsolePointer30 } from '../motion/console-pointer-bindings30';
 import { stopConsoleAnimations30 } from '../motion/console-transition30';
 import { pointIcons, pressIcons } from '../motion/icon-moves';
@@ -37,6 +36,8 @@ const left = new Map<Element, number>();
 const WAY_BACK_MS = 400;
 /** The give's way down (styles/buttons31.css). */
 const GIVE_MS = 80;
+/** How the arrows go comes with the first hand on a button, so that a window opens without it. */
+const arrows = () => import('../motion/arrows');
 let keyboardEpoch = 0;
 /**
  * The one button the mouse is on, and those it has only just left, for their way back: they alone may swell, shine or
@@ -57,7 +58,7 @@ function handOn(target: EventTarget | null): void {
       was,
       window.setTimeout(() => {
         was.removeAttribute('data-hand31');
-        arrowRests(was);
+        void arrows().then(({ arrowRests }) => arrowRests(was));
         left.delete(was);
       }, WAY_BACK_MS),
     );
@@ -67,7 +68,10 @@ function handOn(target: EventTarget | null): void {
   }
   if (hand && !['yes', 'down'].includes(hand.getAttribute('data-hand31') ?? '') && mayStart(hand)) {
     hand.setAttribute('data-hand31', 'yes');
-    if (active) arrowLeads(hand);
+    if (active)
+      void arrows().then(({ arrowLeads }) => {
+        if (hand && hand === next) arrowLeads(hand);
+      });
   }
 }
 /**

@@ -7,7 +7,6 @@ import {
   stopAnswers31,
   tickBox31,
 } from './answers31';
-import { arrowGoes } from './arrows';
 import { keyed31, rememberPress31 } from './press31';
 
 /*
@@ -183,7 +182,7 @@ export function installAnswers31(doc: Document): () => void {
     if (target?.matches(SEARCHES31)) mayEmpty([target]);
     const button = target?.closest('button');
     if (!button || button.closest('[data-show-control]')) return;
-    arrowGoes(button);
+    void import('./arrows').then(({ arrowGoes }) => arrowGoes(button));
     if (button.matches(ASKS)) {
       const place = refusingPlace31(button);
       if (place && !watching) refusalOf(place);
