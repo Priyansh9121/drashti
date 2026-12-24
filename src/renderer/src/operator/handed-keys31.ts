@@ -34,8 +34,8 @@ const SHOW: ReadonlySet<OperatorAction> = new Set<OperatorAction>([
 
 type Pressed = Pick<KeyInput, 'key' | 'code' | 'shiftKey'>;
 
-/** Whether this is one of them. With Cmd, Ctrl or Alt it is a menu's, or the main window's alone. */
-function isShowKey(press: KeyInput): boolean {
+/** Whether this is one of them (while a row is carried, too: playlists/carry31.ts). With Cmd, Ctrl or Alt it is a menu's, or the main window's alone. */
+export function isShowKey(press: KeyInput): boolean {
   if (press.metaKey || press.ctrlKey || press.altKey) return false;
   const action = actionFor(press, 'darwin', PAGE_KEYMAP);
   return action !== null && SHOW.has(action);
