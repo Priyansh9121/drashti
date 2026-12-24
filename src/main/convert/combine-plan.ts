@@ -23,12 +23,12 @@ import { LISTED, LISTED_ENCODES, type Listed, type Packet, type Written } from '
  *   `copied`) is COPIED, bit for bit; only what a transition covers is made again, from the last keyframe before it to
  *   the first one after it. With plain cuts nothing of it is made again. Any other is made anew, as in alpha.30.
  * - What must be made (another size, codec, rate or colour) is made in pieces of PIECE_S, side by side.
- * - All the sound is made in one piece beside them, on the same clock as the pictures (P, below).
+ * - The sound is made in pieces of two minutes beside them, on the same clock as the pictures.
  * - Then the pieces are joined, copied, into the new file.
  * - All of it is proved before it is called ready (combineProof): the joined file has every picture and sound its pieces
- *   have, each at its moment, and the seconds round every seam are decoded. Not the middle of a copied stretch: it is the
- *   file's own, bit for bit, and plays as it does alone. What does not pass is made again with those videos not copied:
- *   only the wait is longer then.
+ *   have, each at its moment; the seconds round every seam are decoded; and each video's sound at its start, middle and
+ *   end, and a picture of each copied stretch, are its file's own at that moment (same-as-source.ts). What does not pass
+ *   is made again, those videos not copied, or nothing at all: only the wait is longer then.
  * Every video starts on a whole frame of the new video, and its sound on that very moment, so nothing drifts however
  * many are joined. Pieces are named by what they are made of, so none is ever made twice.
  */
