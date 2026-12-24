@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import {
+  chooseMenuItem,
   closeLibrary,
   holdStill,
   importAndGetIds,
@@ -11,17 +12,21 @@ import {
   openSection,
   operatorPage,
   operatorReady,
+  type PageGlobals,
+  showExtras,
+  slidesOf,
 } from './helpers';
 import { engineState, goLive, makeSlides } from './placeholder-slides';
 import { makeTestTone } from './test-media';
 import { clickAlong, dispatch, row } from './time-bar-helpers';
-import { openEditor, openToolPanel } from './tool-window';
+import { editorClosed, openEditor, openToolPanel } from './tool-window';
 
 /*
  * What the mouse was on last never takes the show's keys (alpha.31): until then a clicker's Next after a sound level was
  * clicked turned the hall's sound down by ten and left the slide standing, after LIVE's time bar it sent what plays 30 s
  * back, and after a tick or a list it did nothing. Reached with Tab, each keeps its keys. And the F-keys act from New
- * message's own window.
+ * message's own window. Nor is a clicker's Page Down lost where the operator types or has a menu open: neither has a use
+ * for it.
  */
 const seekTo = async (win: Page) => (await engineState(win)).layers.audio?.seek?.toMs ?? null;
 
@@ -31,6 +36,21 @@ async function reachedWithTab(win: Page, control: Locator): Promise<void> {
   await expect(control).not.toBeFocused();
   await win.keyboard.press('Tab');
   await expect(control).toBeFocused();
+}
+
+/** Twelve slides, and which is on the screens: null with none, or with another presentation's. */
+async function placeholderSlides(win: Page) {
+  const slides = await makeSlides(
+    win,
+    'Placeholder keys',
+    Array.from({ length: 12 }, (_, i) => ({ words: `Placeholder words ${String(i + 1)}` })),
+    { kind: 'cut', durationMs: 0 },
+  );
+  const slideNow = async (page: Page) => {
+    const { slide } = (await engineState(page)).layers;
+    return slide?.presentationId === slides ? slide.slideIndex : null;
+  };
+  return { slides, slideNow };
 }
 
 test('a level, the time bar, a tick and a list clicked: a clicker’s Next is the next slide and none of them moves; reached with Tab they keep their keys; F1 and F9 act from New message', async () => {
@@ -44,12 +64,7 @@ test('a level, the time bar, a tick and a list clicked: a clicker’s Next is th
       hz: 440,
     }),
   ]);
-  const slides = await makeSlides(
-    win,
-    'Placeholder keys',
-    Array.from({ length: 12 }, (_, i) => ({ words: `Placeholder words ${String(i + 1)}` })),
-    { kind: 'cut', durationMs: 0 },
-  );
+  const { slides, slideNow } = await placeholderSlides(win);
   // Chosen in the library too, as an operator's would be: else Next starts the one that is (operator/actions.ts).
   const presentation = (await openLibrary(win))
     .getByTestId('presentation-row')
@@ -57,11 +72,6 @@ test('a level, the time bar, a tick and a list clicked: a clicker’s Next is th
   await presentation.click();
   await expect(presentation).toHaveAttribute('aria-current', 'true');
   await closeLibrary(win);
-  /** Its slide on the screens; null with none, or with another presentation's. */
-  const slideNow = async (page: Page) => {
-    const { slide } = (await engineState(page)).layers;
-    return slide?.presentationId === slides ? slide.slideIndex : null;
-  };
   await goLive(win, slides, 0);
   await expect.poll(() => slideNow(win)).toBe(0);
   let at = 0;
@@ -140,5 +150,91 @@ test('a level, the time bar, a tick and a list clicked: a clicker’s Next is th
   await words.press('F9');
   await expect.poll(() => slideNow(win), { message: 'F9 there is Oops' }).toBe(at);
   await expect(words).toHaveValue('Placeholder message words');
+  await app.close();
+});
+
+test('typing in a field of one line, or a menu open: a clicker’s presses are Next and Back, and the words, the caret and the menu stay as they are', async () => {
+  test.setTimeout(180_000);
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await showExtras(win);
+  const { slides, slideNow } = await placeholderSlides(win);
+  await win.evaluate(async (presentationId) => {
+    const { playlists } = (globalThis as PageGlobals).drashti;
+    const made = await playlists.create('Placeholder Sunday', null, false);
+    if (!made.ok) throw new Error(made.message);
+    await playlists.addItems(made.ids[0] ?? '', null, [{ kind: 'presentation', presentationId }]);
+  }, slides);
+  await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder Sunday' }).click();
+  await slidesOf(win, 'Placeholder keys').first().click();
+  await expect.poll(() => slideNow(win)).toBe(0);
+
+  /** Next, held down, and Back. */
+  const clicker = async (page: Page, where: string) => {
+    for (let held = 0; held < 3; held++) await page.keyboard.down('PageDown');
+    await page.keyboard.up('PageDown');
+    await expect.poll(() => slideNow(win), { message: `Next ${where}` }).toBe(1);
+    await holdStill(async () => (await slideNow(win)) === 1, 300, 'one press, one slide');
+    await page.keyboard.press('PageUp');
+    await expect.poll(() => slideNow(win), { message: `Back ${where}` }).toBe(0);
+  };
+  const clickerWhileTyping = async (page: Page, field: Locator, where: string) => {
+    await field.fill('Placeholder');
+    for (let left = 0; left < 7; left++) await field.press('ArrowLeft');
+    await clicker(page, where);
+    await expect(field).toBeFocused();
+    expect(
+      await field.evaluate((f: HTMLInputElement) => [f.value, f.selectionStart, f.selectionEnd]),
+      where,
+    ).toEqual(['Placeholder', 4, 4]);
+  };
+
+  const playlist = win.getByTestId('open-playlist');
+  await playlist.getByRole('button', { name: 'Find in playlist', exact: true }).click();
+  await clickerWhileTyping(
+    win,
+    playlist.getByRole('textbox', { name: 'Find in playlist', exact: true }),
+    'in the playlist’s search',
+  );
+  const search = (await openLibrary(win)).getByTestId('library-search');
+  await search.fill('Placeholder');
+  await expect(win.getByTestId('search-hit').first()).toBeVisible();
+  await clickerWhileTyping(win, search, 'in the library’s search, its list under it');
+  await closeLibrary(win);
+
+  await win.getByRole('button', { name: 'Playlist actions' }).click();
+  const menu = win.getByRole('menu');
+  await expect(menu).toBeVisible();
+  await clicker(win, 'with a menu open');
+  await expect(menu).toBeVisible();
+  await win.keyboard.press('ArrowDown');
+  await expect(menu.locator(':focus'), 'its arrows are its own').toHaveCount(1);
+  await menu.getByRole('menuitem', { name: 'Save as template…' }).click();
+  const dialog = win.getByTestId('save-template');
+  await clickerWhileTyping(win, dialog.getByTestId('template-name'), 'in a dialog’s name');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+
+  const made = await openEditor(
+    app,
+    (await openToolPanel(win, 'messages')).getByRole('button', { name: 'New message' }),
+    'messages',
+  );
+  const name = made.getByRole('textbox', { name: 'Message name' });
+  await clickerWhileTyping(made, name, 'in New message’s window');
+  await name.fill('');
+  // The window goes on the press, before its answer is back.
+  await name.press('Escape').catch(() => undefined);
+  await editorClosed(app, 'messages');
+
+  await chooseMenuItem(app, 'switch-mode');
+  await expect(win.getByTestId('simple-mode')).toBeVisible();
+  await chooseMenuItem(app, 'manual');
+  await clickerWhileTyping(
+    win,
+    win.getByTestId('manual').getByRole('searchbox', { name: 'Search the manual' }),
+    'in Simple Mode, in the manual’s search',
+  );
   await app.close();
 });
