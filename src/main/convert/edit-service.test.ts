@@ -141,7 +141,7 @@ describe('persisted edited copies share the idle worker', () => {
         'The edited video could not be prepared. Check its file and free space, then Save again.',
       );
     });
-    expect(warn).toHaveBeenCalledWith('An edited video could not be prepared', broke);
+    expect(warn).toHaveBeenCalledWith('An edited video could not be prepared: Error: Placeholder: it broke');
     warn.mockRestore();
     t.setRevision(2);
     service?.wake();

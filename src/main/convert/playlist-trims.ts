@@ -17,6 +17,7 @@ import {
 import type { AudioTrimRowState, TrimMarkerEdits, TrimmedVideos } from '../db/trimmed';
 import { log } from '../log';
 import { isInside } from '../media/contained';
+import { errorLine } from '../plain-errors';
 import type { FitResult } from './convert-service';
 import { TARGET_FORMAT } from './plan';
 import type { MediaInfo } from './plan';
@@ -594,7 +595,7 @@ export class PlaylistTrims {
       void this.finish(row, pending, queued.done, mediaDir, cutStart, endMs, points);
       return undo ? { ok: true, undoId: undo.id } : { ok: true };
     } catch (error) {
-      log.warn('A trim could not be made', error);
+      log.warn(`A trim could not be made: ${errorLine(error)}`);
       return {
         ok: false,
         message:

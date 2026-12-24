@@ -23,6 +23,9 @@ export const errorCode = (error: unknown): string | null =>
     ? error.code
     : null;
 
+/** An error for the log: its code where it has one, as the system's own words may name the file; else its words. */
+export const errorLine = (error: unknown): string => errorCode(error) ?? String(error);
+
 /** The drive is full: the system says so, or a quota, or the library. */
 export const isFull = (error: unknown): boolean =>
   ['ENOSPC', 'EDQUOT', 'SQLITE_FULL'].includes(errorCode(error) ?? '');

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { VideoProxy, VideoProxyResult } from '../../shared/video-copies';
 import { log } from '../log';
 import type { DetailsRow } from '../media/media-details';
+import { errorLine } from '../plain-errors';
 import type { ConvertService } from './convert-service';
 import { DECODE_PROFILE_NAMES, type DecodeProfile } from './decode-hardware';
 import { hasAlpha, type MediaInfo } from './plan';
@@ -548,7 +549,7 @@ export class ProxyService {
         rmSync(result.copy, { force: true });
       }
     } catch (error) {
-      log.warn('A lighter copy could not be kept', error);
+      log.warn(`A lighter copy could not be kept: ${errorLine(error)}`);
       if (found) {
         found.job = null;
         found.snapshot.state = 'failed';

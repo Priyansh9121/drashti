@@ -10,6 +10,7 @@ import {
 } from '../../shared/video-copies';
 import { log } from '../log';
 import type { DetailsRow } from '../media/media-details';
+import { errorLine } from '../plain-errors';
 import {
   combinedName,
   combineJoins,
@@ -269,7 +270,7 @@ export class CombineVideos {
     this.entries.push(entry);
     // Whatever breaks on its way ends that combine, in plain words and in the log: it never stands waiting for good.
     void this.run(entry, choice, known.lengthMs).catch((error: unknown) => {
-      log.warn('Combine videos: one could not be made', error);
+      log.warn(`Combine videos: one could not be made: ${errorLine(error)}`);
       const { job } = entry;
       if (entry.conversionId) this.deps.conversions.cancelFile(entry.conversionId);
       if (job.state !== 'waiting' && job.state !== 'preparing') return;

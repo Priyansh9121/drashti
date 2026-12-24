@@ -333,7 +333,7 @@ describe('trimming a playlist video', () => {
       throw broke;
     });
     expect(await x.service.apply(x.itemId, request)).toMatchObject({ ok: false });
-    expect(warn).toHaveBeenCalledWith('A trim could not be made', broke);
+    expect(warn).toHaveBeenCalledWith('A trim could not be made: Error: Placeholder: it broke');
     warn.mockRestore();
     expect(x.service.list()).toEqual([]);
     expect(await x.service.apply(x.itemId, request)).toEqual({ ok: true });

@@ -9,6 +9,7 @@ import {
 } from '../../shared/video-copies';
 import { safeName } from '../links/names';
 import { log } from '../log';
+import { errorLine } from '../plain-errors';
 import { JOINED_PARTS_ORIGINAL, clipPartsLength } from '../../shared/clip-parts';
 import { clipExportArgs } from './clip-export-plan';
 import { frameFacts } from './combine-plan';
@@ -315,7 +316,7 @@ export class ClipExports {
   /** Whatever breaks on its way ends that export, in plain words and in the log: it never stands waiting for good. */
   private run(entry: ExportEntry): void {
     void this.make(entry).catch((error: unknown) => {
-      log.warn('Export clip: one could not be made', error);
+      log.warn(`Export clip: one could not be made: ${errorLine(error)}`);
       const { job } = entry;
       if (entry.conversionId) this.deps.conversions.cancelFile(entry.conversionId);
       if (job.state !== 'waiting' && job.state !== 'preparing') return;
