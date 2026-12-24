@@ -78,7 +78,7 @@ describe('the gallery of slide changes (alpha.31)', () => {
       expect(transitionNote31(kind), kind).toBe(transitionNote31('wipe'));
     // Where LIVE cannot draw what the hall plays, the note says so: those alone, and none says the hall plays a Fade.
     const unseen = TRANSITION_KINDS.filter((kind) =>
-      transitionNote31(kind)?.includes('LIVE shows a plain Fade'),
+      transitionNote31(kind)?.includes('LIVE shows a Fade'),
     );
     expect([...unseen].sort()).toEqual([...CHIP_MOVES, ...HALL_MOVES.map((item) => item.kind)].sort());
     for (const kind of unseen)

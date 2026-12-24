@@ -1,7 +1,7 @@
 /*
  * The slide changes' gallery (alpha.31, TransitionGallery31.tsx). A tile is a choice card (ui/choice.css: its ring and
  * tick when chosen) worn as a 3D key (styles/buttons31.css) with a small screen let into it. Everything in the screen
- * is measured in the screen's own width (cqw), so a Big moment's tile is the same picture, larger.
+ * is measured in the screen's own width (cqw), so a larger tile is the same picture, larger.
  */
 .tg31-group + .tg31-group {
   margin-top: 20px;
@@ -26,7 +26,8 @@
   gap: 10px;
 }
 .tg31-big .tg31-tiles {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  /* One full row each, six or five in it. */
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
 }
 .tg31-tile {
   display: flex;

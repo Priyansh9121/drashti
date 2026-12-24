@@ -128,7 +128,7 @@ test('the slide changes open as a gallery: Water, glass and light first, then th
         expect(await moving(ed)).toEqual([kind]);
       }
       await tile(ed, 'lens').hover();
-      await expect(note).toContainText('A calm change of the whole slide, its picture too.');
+      await expect(note).toContainText('The whole slide changes, its picture too.');
       // Curved reveal, one of the rest further down.
       const curved = tile(ed, 'curved-reveal');
       await curved.scrollIntoViewIfNeeded();
@@ -141,6 +141,8 @@ test('the slide changes open as a gallery: Water, glass and light first, then th
       await curved.screenshot({ path: test.info().outputPath('curved-moving.png') });
       await tile(ed, 'whirlwind').hover();
       await expect(note).toContainText('Not for a slide with a murti or a saint’s photo.');
+      // The longest of them, whole: the dialog's narrow measure for paragraphs cut it off.
+      expect(await note.evaluate((bar) => bar.scrollHeight - bar.clientHeight)).toBeLessThanOrEqual(1);
       await ed.mouse.move(5, 5);
       await letTimePass(ed, 100, 'the pointer has left');
       expect(await moving(ed)).toEqual([]);

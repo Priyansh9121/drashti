@@ -76,7 +76,7 @@ const EARLIER: Record<string, readonly TransitionKind[]> = {
 };
 /** The registry's names for two of its groups, as a volunteer would say them. */
 const PLAINLY: Record<string, string> = { 'Text-led': 'Words', WebGL: 'Special' };
-/** The gallery's groups, the changes of the whole slide first. */
+/** The gallery's groups, the two that change the whole slide first (.tg31-big). */
 export const TRANSITION_GROUPS31: readonly { name: string; kinds: readonly TransitionKind[] }[] = [
   { name: HALL_MOVES_NAME, kinds: HALL_MOVES.map((item) => item.kind) },
   { name: 'Big moments', kinds: BIG_MOMENTS_30.map((item) => item.kind) },
@@ -966,10 +966,10 @@ export function TransitionGallery31({
               key={group.name}
               role="group"
               aria-label={group.name}
-              className={cx('tg31-group', i === 0 && 'tg31-big')}
+              className={cx('tg31-group', i < 2 && 'tg31-big')}
             >
               <h3 aria-hidden="true">
-                {i === 0 && <Sparkles size={16} />}
+                {i < 2 && <Sparkles size={16} />}
                 {group.name}
               </h3>
               <div className="tg31-tiles">
@@ -987,11 +987,11 @@ export function TransitionGallery31({
           ))}
         </div>
       </div>
-      <p className="tg31-note" data-testid="transition-gallery-note">
+      <div className="tg31-note" data-testid="transition-gallery-note">
         <b>{names.get(told)}</b>
         {length && <span className="tabular-nums">{length / 1000} s</span>}
         <span>{note}</span>
-      </p>
+      </div>
     </Dialog>
   );
 }
