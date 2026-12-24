@@ -62,7 +62,7 @@ test('a newly typed Gujarati letter uses bundled Noto on the page and stays sear
     await s.ed.keyboard.insertText(letters);
     await expect(typing).toHaveText(letters);
     await typing.press('Escape');
-    await expect(s.editor.getByTestId('editor-said')).toContainText('written in Drashti’s own letters');
+    await expect(s.editor.getByTestId('editor-said')).toContainText('in Drashti’s own letters');
     const rendered = s.editor
       .getByTestId('editor-slide')
       .locator('[data-element]')

@@ -94,6 +94,7 @@ export function turnsOfPage(slide: EditSlide, paper: Size): number | null {
 /** Said as it happens. */
 export const PAGE_WRITTEN_ANEW =
   'This page is now written in Drashti’s own letters. Undo brings back the PDF’s.';
+export const LINE_WRITTEN_ANEW = 'This line is now in Drashti’s own letters. Undo brings back the PDF’s.';
 
 /** How wide some words are in Drashti's own letters (measured where there are letters: the editor's window). */
 export type WidthOf = (words: TextElement) => number;
@@ -240,9 +241,9 @@ export function writeChangedPages(
   before: EditDoc,
   next: EditDoc,
   widthOf: WidthOf,
-): { doc: EditDoc; anew: boolean } {
+): { doc: EditDoc; says: string | null } {
   const old = new Map(slidesOf(before).map((slide) => [slide.id, slide]));
-  let anew = false;
+  let says: string | null = null;
   const page = (slide: EditSlide): EditSlide => {
     const was = old.get(slide.id);
     if (!was || slide === was) return slide;
@@ -265,13 +266,19 @@ export function writeChangedPages(
     const changed = changedObjects(was, taken);
     if (changed?.length === 0) return taken;
     const mended = changed && patched(was, taken, changed, widthOf);
-    if (mended) return mended;
-    anew = true;
+    if (mended) {
+      const line = changed.some(
+        ({ id, kind }) => kind === 'text' && taken.elements.some((el) => el.id === id),
+      );
+      if (line) says ??= LINE_WRITTEN_ANEW;
+      return mended;
+    }
+    says = PAGE_WRITTEN_ANEW;
     return writtenAnew(taken, widthOf);
   };
   const groups = next.groups.map((group) => {
     const slides = group.slides.map(page);
     return slides.some((slide, at) => slide !== group.slides[at]) ? { ...group, slides } : group;
   });
-  return { doc: groups.some((group, at) => group !== next.groups[at]) ? { ...next, groups } : next, anew };
+  return { doc: groups.some((group, at) => group !== next.groups[at]) ? { ...next, groups } : next, says };
 }

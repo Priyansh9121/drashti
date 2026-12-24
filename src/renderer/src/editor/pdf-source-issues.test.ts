@@ -8,7 +8,7 @@ import type {
   SaveSlidesResult,
 } from '../../../shared/slide-edit';
 import { commit, isDirty, openSlideEditor, startEditing, stopEditing, undo, useEditor } from './editor-store';
-import { PAGE_WRITTEN_ANEW } from '../../../shared/page-picture';
+import { LINE_WRITTEN_ANEW, PAGE_WRITTEN_ANEW } from '../../../shared/page-picture';
 import { WORDS_AS_PRINTED, WORDS_STAY } from '../../../shared/pdf-word-font';
 import type { SlideElement, TextElement } from '../../../shared/model';
 import { writeAnew } from './AddTools';
@@ -251,7 +251,10 @@ describe('a page still being read from its PDF (Session 57, C2 part 1)', () => {
     change({ elements: [{ ...own, text: 'Placeholder w' }, mark] }, 'typing');
     expect(shown()[0]?.ground?.map((element) => element.ofPage)).toEqual(['picture', 'patch']);
     expect(shown()[0]?.elements.some((element) => element.ofPage)).toBe(false);
-    expect(useEditor.getState().said).toBeNull();
+    expect(useEditor.getState().said).toEqual({ words: LINE_WRITTEN_ANEW, doc: now() });
+    // Said on while the line is typed on.
+    change({ elements: [{ ...own, ofPage: undefined, text: 'Placeholder wo' }, mark] }, 'typing');
+    expect(useEditor.getState().said).toEqual({ words: LINE_WRITTEN_ANEW, doc: now() });
     undo();
 
     change({ background: '#fff3d6' }, 'paper');

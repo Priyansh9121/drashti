@@ -17,7 +17,7 @@ import type { Point } from './geometry';
 import { groupedSelection } from '../../../shared/element-groups';
 import { sizeLook } from '../../../shared/slide-size';
 import { slideCanvas } from '../../../shared/document-page';
-import { PAGE_WRITTEN_ANEW, writeChangedPages } from '../../../shared/page-picture';
+import { LINE_WRITTEN_ANEW, PAGE_WRITTEN_ANEW, writeChangedPages } from '../../../shared/page-picture';
 import { WORDS_AS_PRINTED, WORDS_STAY } from '../../../shared/pdf-word-font';
 import { widthOfWords } from '../render/words-width';
 import { convertSourceContent, SourceConversionGate, sourceContentChanges } from './source-conversion';
@@ -504,10 +504,11 @@ function validSelection(doc: EditDoc, slideId: string | null, ids: readonly stri
 }
 
 /** The page's own words were changed: its line says so, and goes on saying it while they are typed. */
-const sayWrittenAnew = (s: EditorView, doc: EditDoc, anew: boolean): Partial<EditorView> =>
-  anew || (s.said?.words === PAGE_WRITTEN_ANEW && s.said.doc === s.doc)
-    ? { said: { words: PAGE_WRITTEN_ANEW, doc } }
-    : {};
+function sayWrittenAnew(s: EditorView, doc: EditDoc, says: string | null): Partial<EditorView> {
+  const said = s.said?.doc === s.doc ? s.said.words : null;
+  const words = says ?? [PAGE_WRITTEN_ANEW, LINE_WRITTEN_ANEW].find((each) => each === said);
+  return words ? { said: { words, doc } } : {};
+}
 
 /**
  * A step for Undo: the new document, the old one remembered. `coalesce` joins steps with the same key, `withLast` this
@@ -542,7 +543,7 @@ export function commit(
     future: [],
     coalesce: options.coalesce !== undefined ? { key: options.coalesce, at: now } : null,
     selection: validSelection(next, s.slideId, options.select ?? s.selection),
-    ...sayWrittenAnew(s, next, written.anew),
+    ...sayWrittenAnew(s, next, written.says),
   });
 }
 
@@ -575,12 +576,12 @@ export function updateGesture(next: EditDoc): void {
     useEditor.setState({ gesture: null });
     return;
   }
-  const { doc, anew } = writeChangedPages(
+  const { doc, says } = writeChangedPages(
     s.gesture,
     convertSourceContent(next, changedSources),
     widthOfWords,
   );
-  useEditor.setState({ doc, ...sayWrittenAnew(s, doc, anew) });
+  useEditor.setState({ doc, ...sayWrittenAnew(s, doc, says) });
   sourceGate.consume(changedSources);
 }
 

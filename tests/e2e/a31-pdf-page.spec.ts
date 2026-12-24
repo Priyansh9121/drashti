@@ -323,6 +323,9 @@ test('one changed line is written in its place, in English and in Gujarati; ever
     await ed.keyboard.press('Escape');
     await ed.keyboard.press('Escape');
     await expect(page.locator(`[data-page-words] [data-element="${id}"]`)).toHaveCount(0);
+    await expect(editor.getByTestId('editor-said')).toHaveText(
+      'This line is now in Drashti’s own letters. Undo brings back the PDF’s.',
+    );
     keep(`${name}-editor`, await ed.screenshot());
     await editor.getByTestId('save-stay').click();
     await expect(editor.getByTestId('editor-saved')).toHaveText('Saved');
@@ -357,7 +360,6 @@ test('one changed line is written in its place, in English and in Gujarati; ever
   expect(differ(first, second, gujarati), 'points changed beside the Gujarati line').toBe(0);
   const ink = where(second, dark, gujarati);
   expect(ink.height, 'one line high').toBeLessThan(gujarati.height);
-  await expect(editor.getByTestId('editor-said')).not.toContainText('own letters');
   // A line as wide as the print has it is not said to run past its box.
   await expect(editor.getByTestId('thumb-overset')).toHaveCount(0);
 
