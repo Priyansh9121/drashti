@@ -91,7 +91,7 @@ If the colour you had is no longer in the list, Drashti has opened in the new on
 
 In every one, off has the knob at the left, in the shade, and on has it at the right, lit. With **Motion** set to **Bold**, a drawn one moves once when you press it with the mouse, then stands still. By key, and while anything is live, it changes at once. **Black-out**, **LIVE**, **Pro** and **Simple** and the show's other controls never change with them.
 
-**When you would use it.** For the pleasure of it. Until you choose, Drashti uses the ones that suit the colour.
+**When you would use it.** For the pleasure of it. Until you choose, it is **As the colour**: Drashti uses the ones that suit the colour shown, **Glass** or **Plain**, and changes them with it.
 
 **How:**
 
@@ -99,7 +99,7 @@ In every one, off has the knob at the left, in the shade, and on has it at the r
 2. Under **Switches**, press one to try it. It is now every switch in Drashti's own windows.
 3. Press it again, as often as you like, to see it go off and on.
 4. Press **All 13 switches** to see the others.
-5. Choose **Plain** to have the simple ones.
+5. Choose **Plain** to have the simple ones, or **As the colour**, the first, to have the colour's own again.
 
 ![The Appearance window: the switches, each as large as it is to try](../screenshots/appearance-switches.png)
 

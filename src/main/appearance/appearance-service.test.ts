@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -416,9 +416,11 @@ describe('AppearanceService', () => {
       expect(service.choose(id)).toBe(true);
       expect(service.now().switches, id).toBe(own);
     }
+    // The window says that none is chosen, and which the colour has.
+    expect(service.view()).toMatchObject({ switches: undefined, coloursSwitches: 'plain' });
     expect(service.setSwitches('tide')).toBe(true);
     expect(service.now().switches).toBe('tide');
-    expect(service.view().switches).toBe('tide');
+    expect(service.view()).toMatchObject({ switches: 'tide', coloursSwitches: 'plain' });
     expect((sent.at(-1) as { switches: string }).switches).toBe('tide');
     expect(kept(dir)).toMatchObject({ switches: 'tide' });
     // Chosen, it stays whatever the colour, Plain as well.
@@ -430,6 +432,49 @@ describe('AppearanceService', () => {
     expect(createConsoleAppearanceService({ userData: dir, say: () => undefined }).now().switches).toBe(
       'plain',
     );
+  });
+
+  it('Switches as the colour has them: the way back from a chosen one, whose word leaves the file', () => {
+    const dir = fresh();
+    const service = createConsoleAppearanceService({ userData: dir, say: () => undefined });
+    service.start(new Computer(true));
+    service.choose('s76');
+    expect(service.setSwitches('neon')).toBe(true);
+    expect(kept(dir)).toMatchObject({ switches: 'neon' });
+    expect(service.setSwitches('colour')).toBe(true);
+    expect(kept(dir)).not.toHaveProperty('switches');
+    expect(service.now().switches).toBe('plain');
+    // And they go with the colour again: the four-stop switch changes it.
+    service.choose('s82');
+    expect(service.now().switches).toBe('glass');
+    expect(service.view()).toMatchObject({ switches: undefined, coloursSwitches: 'glass' });
+    // A page that keeps to a colour of its own has that one's.
+    expect(service.now('s76').switches).toBe('plain');
+    const next = createConsoleAppearanceService({ userData: dir, say: () => undefined });
+    expect(next.view().switches).toBeUndefined();
+  });
+
+  it('Switches chosen again as they are: no file is written and no window is told', () => {
+    const dir = fresh();
+    const said: string[] = [];
+    const service = createConsoleAppearanceService({ userData: dir, say: (line) => said.push(line) });
+    service.start(new Computer(true));
+    const { win, sent } = aWindow();
+    service.track(win as never);
+    const file = join(dir, APPEARANCE_FILE);
+    // Never chosen, as the colour has them is what there is: not even a file is made for it.
+    said.length = 0;
+    const told = sent.length;
+    expect(service.setSwitches('colour')).toBe(true);
+    expect(existsSync(file)).toBe(false);
+    expect([sent.length, said.length]).toEqual([told, 0]);
+    expect(service.setSwitches('ink')).toBe(true);
+    expect([sent.length, said.length]).toEqual([told + 1, 1]);
+    // What a held key would do: the file is taken away, and nothing puts it back.
+    rmSync(file);
+    for (let i = 0; i < 5; i++) expect(service.setSwitches('ink')).toBe(true);
+    expect(existsSync(file)).toBe(false);
+    expect([sent.length, said.length]).toEqual([told + 1, 1]);
   });
 
   it('Switches there are none of are refused, and ones only a later Drashti knows are Plain, with all else kept', () => {

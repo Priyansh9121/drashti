@@ -1,12 +1,18 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { SWITCH_NAMES, SWITCH_STYLES, type SwitchStyle } from '../../../shared/appearance/switches';
+import {
+  AS_THE_COLOUR,
+  SWITCH_NAMES,
+  SWITCH_STYLES,
+  type ChosenSwitches,
+} from '../../../shared/appearance/switches';
 import { Toggle } from '../ui/Toggle';
 import { firstSwitches, SwitchesChoice } from './SwitchesChoice';
 
 /* Switches in the Appearance window (alpha.31): a first row over the colours, and what a switch is stays as it was. */
 
+const CHOSEN: readonly ChosenSwitches[] = [AS_THE_COLOUR, ...SWITCH_STYLES];
 const cards = (html: string) =>
   [...html.matchAll(/<button\b([^>]*role="radio"[^>]*)>/gu)].map((m) => ({
     style: /data-switches-choice="([a-z-]+)"/u.exec(m[1] ?? '')?.[1],
@@ -16,8 +22,8 @@ const cards = (html: string) =>
 
 describe('Switches in the Appearance window', () => {
   it('opens with one row, the chosen one always in it and the only Tab stop', () => {
-    for (const chosen of SWITCH_STYLES) {
-      const shown = cards(renderToStaticMarkup(createElement(SwitchesChoice, { chosen })));
+    for (const chosen of CHOSEN) {
+      const shown = cards(renderToStaticMarkup(createElement(SwitchesChoice, { chosen, colours: 'glass' })));
       expect(shown.map((c) => c.style)).toEqual([...firstSwitches(chosen)]);
       expect(shown).toHaveLength(4);
       expect(shown.filter((c) => c.chosen).map((c) => c.style)).toEqual([chosen]);
@@ -26,9 +32,26 @@ describe('Switches in the Appearance window', () => {
   });
 
   it('says each one’s name, and has a button for all of them', () => {
-    const html = renderToStaticMarkup(createElement(SwitchesChoice, { chosen: 'tide' }));
-    for (const style of firstSwitches('tide')) expect(html).toContain(`>${SWITCH_NAMES[style]}<`);
+    const html = renderToStaticMarkup(createElement(SwitchesChoice, { chosen: 'tide', colours: 'glass' }));
+    expect(firstSwitches('tide')).toEqual([AS_THE_COLOUR, 'plain', 'glass', 'tide']);
+    for (const style of ['plain', 'glass', 'tide'] as const)
+      expect(html).toContain(`>${SWITCH_NAMES[style]}<`);
     expect(html).toMatch(/aria-expanded="false"[^>]*>(?:<[^>]+>)*All 13 switches/u);
+  });
+});
+
+describe('As the colour', () => {
+  it('is the first card, chosen while none is, and says and shows which the colour has', () => {
+    for (const colours of ['glass', 'plain'] as const) {
+      const html = renderToStaticMarkup(createElement(SwitchesChoice, { chosen: AS_THE_COLOUR, colours }));
+      expect(cards(html).map((card) => [card.style, card.chosen])).toEqual([
+        [AS_THE_COLOUR, true],
+        ['plain', false],
+        ['glass', false],
+        ['ink', false],
+      ]);
+      expect(html.replace(/<[^>]+>/gu, '')).toContain(`As the colour (${SWITCH_NAMES[colours]})Chosen`);
+    }
   });
 });
 
@@ -45,7 +68,7 @@ describe('a switch', () => {
   });
 
   it('keeps the first row at four, whatever a later list holds', () => {
-    const lengths = SWITCH_STYLES.map((style: SwitchStyle) => new Set(firstSwitches(style)).size);
+    const lengths = CHOSEN.map((chosen) => new Set(firstSwitches(chosen)).size);
     expect(new Set(lengths)).toEqual(new Set([4]));
   });
 });
