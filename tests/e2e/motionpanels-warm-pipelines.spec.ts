@@ -140,7 +140,7 @@ for (const scene of [
       await startTrace(app);
       tracing = true;
       const win = await operatorPage(app);
-      if (scene.size) await sizeOperatorWindow(app, win, scene.size);
+      if (scene.size) await sizeOperatorWindow(app, win, scene.size, true);
       await operatorReady(win);
       await expect(win.locator('html')).toHaveAttribute('data-chip', /^(yes|no)$/u);
       if ((await win.locator('html').getAttribute('data-chip')) === 'yes') {
