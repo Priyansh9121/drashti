@@ -81,7 +81,7 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 
 **What it is.** Where Drashti tells you that all is well, or that something needs a look.
 
-- **The number before Screens**, in the top bar: how many screens are showing. It turns yellow or red when a screen is in trouble. Click it to see them all.
+- **The number before Screens**, in the top bar: how many screens are showing. It turns yellow or red when a screen is in trouble.
 - **Status cards** say what to look at, with a button that helps: **Audience off** or **Stage off** with **Turn on**, a new or missing screen with **Change…** or **Set up Stage screen…**, **Audio muted** or **Video muted**, imports, downloads, backups and updates.
 - **The Sound button**, beside the levels: where the sound goes. A yellow ⚠ on it means that its output is not connected.
 - **No access list · 14 days**, last in the top bar: there has been no internet for a while. It counts the days left, then the hours, then the minutes. Rest the mouse on it to read the whole line: **Can’t reach the access list: Drashti keeps working for … more.**

@@ -48,7 +48,7 @@ The library holds everything on this computer that can go on the screens: presen
 
 ![Skip for now's three steps, with Import… first](../screenshots/start-here.png)
 
-A link in a folder to a file somewhere else is skipped, and the import report names it. To bring that file in, choose the file itself.
+A link in a folder to a file somewhere else is left out, and a notice says so. To bring that file in, choose the file itself.
 
 While files come in, a line says how many are done. **Cancel** beside it stops the import at once, even with a slow USB stick. What came in before that stays in the library. You can go on with the show and with your edits meanwhile: an import never changes what is on the screens. When a presentation that is up comes in again, **Up next** shows its new slides, and the next press brings them.
 
