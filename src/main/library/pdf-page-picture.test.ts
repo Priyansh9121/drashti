@@ -6,6 +6,7 @@ import { turnPdfPageRight } from '../../renderer/src/editor/pdf-page-ops';
 import type { SlideElement, TextElement } from '../../shared/model';
 import { editDocSchema, slidesOf, type EditDoc, type EditSlide } from '../../shared/slide-edit';
 import { writeChangedPages } from '../../shared/page-picture';
+import { pdfWordBaseline } from '../../shared/pdf-word-font';
 import { resizePresentation } from '../../shared/slide-size';
 import { PresentationRepo } from '../db/presentations';
 import { sourceWrite } from '../documents/source-write';
@@ -189,13 +190,19 @@ it('writes only the changed line in our letters, over a patch, as wide as the PD
     ...slide,
     elements: slide.elements.map((element) => (element === own ? { ...element, text } : element)),
   }));
-  const stretch = own.frame.width / widthOf(own);
+  // Drashti's letters are wider than the print's: they are smaller, as wide as those by nature, on the same line.
+  const small = own.frame.width / widthOf(own);
+  expect(small).toBeLessThan(1);
   expect(page(next).ground?.map((element) => element.ofPage)).toEqual(['picture', 'patch']);
   const written = page(next).elements.find((element) => element.id === own.id);
   expect(written?.ofPage).toBeUndefined();
-  expect(written).toMatchObject({ text, frame: { x: own.frame.x, y: own.frame.y }, style: { noWrap: true } });
-  expect(written?.kind === 'text' && written.style.stretch).toBeCloseTo(stretch, 6);
-  expect(written?.frame.width).toBeCloseTo(widthOf({ ...own, text }) * stretch, 6);
+  expect(written).toMatchObject({ text, frame: { x: own.frame.x }, style: { noWrap: true, stretch: 1 } });
+  if (written?.kind !== 'text') throw new Error('no line');
+  const lineOf = ({ frame, style }: TextElement) =>
+    frame.y + style.fontSize * pdfWordBaseline(style.fontFamily);
+  expect(written.style.fontSize).toBeCloseTo(own.style.fontSize * small, 6);
+  expect(lineOf(written)).toBeCloseTo(lineOf(own), 6);
+  expect(written.frame.width).toBeCloseTo(widthOf({ ...own, text }) * small, 6);
   expect(page(next, 1)).toBe(page(doc, 1));
   const before = hall();
   save(next, stamp);
@@ -221,7 +228,7 @@ it('keeps a line made longer on its page with narrower letters, which stay lette
   const own = page(doc).elements.find((element) => element.kind === 'text');
   const paper = page(doc).ground?.[0]?.frame;
   if (own?.kind !== 'text' || !paper) throw new Error('no words');
-  const stretch = own.frame.width / widthOf(own);
+  const small = own.frame.width / widthOf(own);
   /** The line with so many letters, as it is written. */
   const long = (letters: number) => {
     const next = changed(doc, (slide) => ({
@@ -233,12 +240,25 @@ it('keeps a line made longer on its page with narrower letters, which stay lette
     return { end: line.frame.x + line.frame.width, stretch: line.style.stretch ?? 1 };
   };
   const right = paper.x + paper.width;
-  const fits = Math.floor((right - own.frame.x) / (own.style.fontSize / 2) / stretch);
-  expect(long(fits - 4).stretch).toBeCloseTo(stretch, 6);
+  const fits = Math.floor((right - own.frame.x) / (own.style.fontSize / 2) / small);
+  expect(long(fits - 4).stretch).toBe(1);
   const longer = long(Math.floor(fits * 1.15));
-  expect(longer.stretch).toBeLessThan(stretch);
+  expect(longer.stretch).toBeLessThan(0.95);
   expect(longer.end).toBeLessThan(right);
   expect(long(fits * 4).stretch).toBe(0.7);
+  // One in the middle of its page grows to both sides, and reaches neither edge.
+  const title = { ...own, style: { ...own.style, align: 'center' as const } };
+  const slide = page(doc);
+  const middle = own.frame.x + own.frame.width / 2;
+  const next = changed(doc, () => ({
+    ...slide,
+    elements: slide.elements.map((el) => (el === own ? { ...title, text: 'a'.repeat(fits) } : el)),
+  }));
+  const line = page(next).elements.find((element) => element.id === own.id);
+  if (!line) throw new Error('no line');
+  expect(line.frame.x + line.frame.width / 2).toBeCloseTo(middle, 4);
+  expect(line.frame.width).toBeGreaterThan(own.frame.width);
+  expect(line.frame.x).toBeGreaterThanOrEqual(paper.x);
 });
 
 it('writes the page anew when its paper is changed, each line as wide as the PDF has it', async () => {

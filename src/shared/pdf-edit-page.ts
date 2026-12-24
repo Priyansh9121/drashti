@@ -863,6 +863,10 @@ export async function editablePdfPage(
     const shape = nativePdfPath(index, path.commands, call, scale, path.fillRule);
     if (shape) native.set(index, shape);
   }
+  /** Alone in the middle of the page, as a title is: it stays there when its words change. */
+  const inTheMiddle = (line: PdfLine) =>
+    Math.abs(line.start + line.end - base.width) < 2 &&
+    lines.every((other) => other === line || Math.abs(other.start - line.start) > line.size * 0.1);
   /** A line as words to change, or null where it has to stay as it is printed. */
   const wordsOf = (line: PdfLine, id: string): TextElement | null => {
     const { start: x, end, baseline, size } = line;
@@ -915,7 +919,9 @@ export async function editablePdfPage(
         ...(look?.italic ? { italic: true } : {}),
       })),
     );
-    const font = pdfWordFont(line.text);
+    const { fallbackName, name = '' } =
+      fontOf(line.letters.find(({ text }) => text.trim())?.font ?? '') ?? {};
+    const font = pdfWordFont(line.text, fallbackName === 'serif' || /krishna/iu.test(name));
     return {
       id,
       kind: 'text',
@@ -933,7 +939,7 @@ export async function editablePdfPage(
         fontSize: size,
         fontWeight: main.weight,
         color: main.color,
-        align: 'left',
+        align: inTheMiddle(line) ? 'center' : 'left',
         verticalAlign: 'top',
         lineHeight: 1,
         shadow: false,

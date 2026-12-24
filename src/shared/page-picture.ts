@@ -2,6 +2,7 @@ import type { Rect, RenderSlide, SlideElement, TextElement } from './model';
 import { common, groundUnder, isGround, ofGround, reachOf } from './page-ground';
 import type { Size } from './scaling';
 import { fitElements } from './slide-size';
+import { pdfWordBaseline } from './pdf-word-font';
 import type { EditDoc, EditSlide } from './slide-edit';
 import { groundSchema, slidesOf } from './slide-edit';
 
@@ -97,19 +98,37 @@ export const PAGE_WRITTEN_ANEW =
 /** How wide some words are in Drashti's own letters (measured where there are letters: the editor's window). */
 export type WidthOf = (words: TextElement) => number;
 
+/** A line's letters are made no smaller than this to be as wide as the print's. */
+const SMALLEST = 0.8;
+
 /** One of the page's own objects as its own on the page: words stay one line, as wide as the PDF has it. */
-function writtenAs(now: SlideElement, own: SlideElement, widthOf: WidthOf, edge: number): SlideElement {
+function writtenAs(now: SlideElement, own: SlideElement, widthOf: WidthOf, paper?: Rect): SlideElement {
   const free = unmarked(now);
   if (free.kind !== 'text' || own.kind !== 'text') return free;
   const width = widthOf(own);
-  const stretch = width > 0 ? Math.min(10, Math.max(0.1, own.frame.width / width)) : 1;
-  return asWideAsItsWords({ ...free, style: { ...free.style, noWrap: true, stretch } }, own, widthOf, edge);
+  const wide = width > 0 ? Math.min(10, Math.max(0.1, own.frame.width / width)) : 1;
+  const { fontFamily, fontSize } = free.style;
+  // Drashti's letters are larger than most: where they are wider than the print's they are smaller first, then narrower.
+  const small = fontSize === own.style.fontSize ? Math.min(1, Math.max(SMALLEST, wide)) : 1;
+  const written = {
+    ...free,
+    frame: { ...free.frame, y: free.frame.y + fontSize * (1 - small) * pdfWordBaseline(fontFamily) },
+    style: { ...free.style, fontSize: fontSize * small, noWrap: true, stretch: wide / small },
+  };
+  return asWideAsItsWords(written, own, widthOf, paper);
 }
 
-/** The right edge of a page that has its picture. */
-function edgeOf({ ground }: EditSlide): number {
-  const page = ground?.[0]?.frame;
-  return page ? page.x + page.width : Infinity;
+/** Where the paper is of a page that has its picture. */
+const paperOf = ({ ground }: EditSlide): Rect | undefined => ground?.[0]?.frame;
+
+/** How wide words may get on the paper, less a hundredth on each side: they grow from an edge, or from their middle. */
+function mostOn(paper: Rect | undefined, from: number, share: number): number {
+  if (!paper) return Infinity;
+  const sides: [number, number][] = [
+    [from - paper.x, share],
+    [paper.x + paper.width - from, 1 - share],
+  ];
+  return Math.min(...sides.map(([room, part]) => (part ? (room - paper.width / 100) / part : Infinity)));
 }
 
 /** Letters are made no narrower than this for a longer line to stay on its page. */
@@ -117,13 +136,13 @@ const NARROWEST = 0.7;
 
 /**
  * A stretched line whose words or look changed is as wide as they are now; one made wider by hand stays so. Where it
- * would run off the page (its right `edge`) its letters are narrower.
+ * would run off the paper its letters are narrower.
  */
 function asWideAsItsWords(
   now: TextElement,
   was: SlideElement | undefined,
   widthOf: WidthOf,
-  edge: number,
+  paper?: Rect,
 ): TextElement {
   const { stretch } = now.style;
   if (stretch === undefined || was?.kind !== 'text' || now.frame.width !== was.frame.width) return now;
@@ -131,10 +150,14 @@ function asWideAsItsWords(
   if (now.text === was.text && same(now.runs, was.runs) && same(look(now.style), look(was.style))) return now;
   const natural = Math.max(1, widthOf(now));
   const { x } = now.frame;
-  const room = now.rotation ? Infinity : Math.max(was.frame.width, edge * 0.99 - x);
-  const narrower = Math.min(stretch, Math.max(room / natural, NARROWEST));
+  const share = { left: 0, center: 0.5, right: 1 }[now.style.align];
+  const most = Math.max(
+    was.frame.width,
+    mostOn(now.rotation ? undefined : paper, x + share * was.frame.width, share),
+  );
+  const narrower = Math.min(stretch, Math.max(most / natural, NARROWEST));
   const width = Math.max(1, natural * narrower);
-  const spare = { left: 0, center: 0.5, right: 1 }[now.style.align] * (was.frame.width - width);
+  const spare = share * (was.frame.width - width);
   return {
     ...now,
     frame: { ...now.frame, x: x + spare, width },
@@ -149,7 +172,7 @@ export function writtenAnew(slide: EditSlide, widthOf: WidthOf): EditSlide {
   return {
     ...rest,
     elements: slide.elements.map((el) =>
-      ownObject(el) ? writtenAs(el, el, widthOf, edgeOf(slide)) : unmarked(el),
+      ownObject(el) ? writtenAs(el, el, widthOf, paperOf(slide)) : unmarked(el),
     ),
   };
 }
@@ -192,7 +215,7 @@ function patched(
     ground,
     elements: now.elements.map((element) => {
       const own = changed.find((each) => each.id === element.id);
-      return own ? writtenAs(element, own, widthOf, edgeOf(now)) : element;
+      return own ? writtenAs(element, own, widthOf, paperOf(now)) : element;
     }),
   };
 }
@@ -224,9 +247,9 @@ export function writeChangedPages(
       const own = had.get(element.id);
       // A copy of the page's own words is put on it, no longer of it.
       if (slide.ground && !own && ownObject(element))
-        return writtenAs(element, element, widthOf, edgeOf(slide));
+        return writtenAs(element, element, widthOf, paperOf(slide));
       return element.kind === 'text' && !element.ofPage
-        ? asWideAsItsWords(element, own, widthOf, edgeOf(slide))
+        ? asWideAsItsWords(element, own, widthOf, paperOf(slide))
         : element;
     });
     const taken = elements.some((element, at) => element !== slide.elements[at])

@@ -228,6 +228,9 @@ function hides(piece: SlideElement, place: Rect): boolean {
   return (Math.abs(twice) / 2) * piece.frame.width * piece.frame.height > place.width * place.height * 0.9999;
 }
 
+/** So far (of the letters' size) a shape or a picture goes on past the paper's edge: no hair of paper is seen there. */
+const PAST = 0.08;
+
 /**
  * What hides one of a page's own objects: the page's ground at its place. Null where it cannot be told from the page:
  * turned askew, or with other words over it.
@@ -246,9 +249,20 @@ export function groundUnder(
   if (!place) return null;
   const id = (n: number) => `${own.id}-ground-${String(n)}`;
   let pieces = [rect(id(0), place, paper)];
+  const past = own.kind === 'text' ? PAST * own.style.fontSize : 0;
+  const wide = {
+    x: place.x - past,
+    y: place.y - past,
+    width: place.width + 2 * past,
+    height: place.height + 2 * past,
+  };
   for (const element of others) {
-    const piece = pieceOf(element, place, id(pieces.length));
-    if (piece) pieces = hides(piece, place) ? [{ ...piece, id: id(0) }] : [...pieces, piece];
+    const piece = pieceOf(element, place, id(0));
+    if (!piece) continue;
+    // One that is seen through would be darker where it lies over itself.
+    const solid = (element.opacity ?? 1) === 1;
+    if (hides(piece, place)) pieces = [piece];
+    else pieces.push({ ...((solid && pieceOf(element, wide, '')) || piece), id: id(pieces.length) });
   }
   return pieces;
 }

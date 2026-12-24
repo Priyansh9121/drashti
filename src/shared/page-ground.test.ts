@@ -92,7 +92,7 @@ it('cuts a shape that reaches only partly under the words, straight and round', 
     '#ffffff',
   ) as SlideElement[];
   expect(paper).toMatchObject({ fill: '#ffffff' });
-  expect(half).toMatchObject({ fill: '#123456', frame: { x: 97, width: 103 } });
+  expect(half).toMatchObject({ fill: '#123456', frame: { x: 95.4, width: 104.6 } });
   const round = box('round', { x: 0, y: 0, width: 200, height: 800 }, '#123456');
   if (round.kind !== 'shape' || !round.path) throw new Error('no path');
   round.path.commands = [
@@ -118,6 +118,15 @@ it('takes the same part of a picture, also of one turned with its page', () => {
   } as SlideElement;
   const [, piece] = groundUnder(own, [picture, own], '#ffffff') ?? [];
   if (piece?.kind !== 'image' || !piece.crop) throw new Error('no piece');
+  // It goes a hair past the paper under it on all sides: on a dark picture that paper's edge would be a light frame.
+  const paper = groundUnder(own, [own], '#ffffff')?.[0]?.frame ?? own.frame;
+  expect(piece.frame.x).toBeCloseTo(paper.x - 1.6, 3);
+  expect(piece.frame.y).toBeCloseTo(paper.y - 1.6, 3);
+  expect(piece.frame.width).toBeCloseTo(paper.width + 3.2, 3);
+  expect(piece.frame.height).toBeCloseTo(paper.height + 3.2, 3);
+  // Not one that is seen through: it would be darker there.
+  const thin = groundUnder(own, [{ ...picture, opacity: 0.5 } as SlideElement, own], '#ffffff')?.[1];
+  expect(thin?.frame).toEqual(paper);
   expect(piece.crop.x * 400).toBeCloseTo(piece.frame.x, 6);
   expect(piece.crop.y * 200).toBeCloseTo(piece.frame.y, 6);
   expect(piece.crop.width * 400).toBeCloseTo(piece.frame.width, 6);

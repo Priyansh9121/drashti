@@ -25,6 +25,8 @@ export interface PdfFont {
   bold?: boolean;
   black?: boolean;
   italic?: boolean;
+  /** The kind of letters it has. */
+  fallbackName?: string;
 }
 type Matrix = readonly [number, number, number, number, number, number];
 /** A page's paint orders as PDF.js lists them, the fonts they name, and how the page lies as it is seen. */

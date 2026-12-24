@@ -604,4 +604,27 @@ describe('long and complex generated PDFs', () => {
       });
     },
   );
+
+  it.each([
+    ['Noto Sans', '/BaseFont /Helvetica >>', 907.2],
+    ['Noto Serif', '/BaseFont/Times-Roman>>', 912.2],
+  ] as const)(
+    'keeps a title in the middle of its page, in letters with feet where the PDF has them: %s',
+    async (family, named, x) => {
+      const pdf = effectDeckPdf([
+        [
+          `BT /F1 20 Tf ${x} 100 Td (Placeholder) Tj ET`,
+          'BT /F1 10 Tf 20 60 Td (First line) Tj ET',
+          'BT /F1 10 Tf 20 40 Td (Next line that is long) Tj ET',
+        ],
+      ]);
+      const bytes = Buffer.from(pdf.toString('latin1').replace('/BaseFont /Helvetica >>', named), 'latin1');
+      await withPage(bytes, async (doc, page) => {
+        const { elements } = await editablePdfPage(doc, page, pdfjs.OPS);
+        const styles = elements.flatMap((element) => (element.kind === 'text' ? [element.style] : []));
+        expect(styles.map(({ fontFamily }) => fontFamily)).toEqual([family, family, family, family]);
+        expect(styles.map(({ align }) => align)).toEqual(['center', 'left', 'left', 'left']);
+      });
+    },
+  );
 });
