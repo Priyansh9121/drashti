@@ -190,6 +190,16 @@ for (const mode of ['pro', 'simple'] as const)
         expect(box.x + box.width, what).toBeLessThanOrEqual(page.width);
         expect(box.y + box.height, what).toBeLessThanOrEqual(page.height);
         expect(page.scrollsDown, what).toBe(false);
+        // A slide of the list is seen, not a strip of it, and no button stands on the words under the slide.
+        const list = await editor.locator('[data-slides-in-view]').boundingBox();
+        expect(list?.height, `${format}, ${mode}: the slide list`).toBeGreaterThanOrEqual(60);
+        const settings = await editor
+          .getByRole('button', { name: 'Settings of what is chosen', exact: true })
+          .boundingBox();
+        const words = await editor.getByTestId('editor-line').locator('p:visible').first().boundingBox();
+        expect(words?.x, `${format}, ${mode}: the words under the slide`).toBeGreaterThanOrEqual(
+          (settings?.x ?? 0) + (settings?.width ?? 0),
+        );
 
         // The ribbon, folded: its group tabs say so, and a tab drops its group's ribbon over the slide.
         const tabs = editor.getByRole('tablist', { name: 'The editor’s groups' }).getByRole('tab');

@@ -4,6 +4,7 @@ import { cx } from '../ui/cx';
 import { ZoomIn, ZoomOut } from '../ui/icons';
 import type { SlideElement } from '../../../shared/model';
 import { useEditor } from './editor-store';
+import { BESIDE_WHEN_NARROW } from './editor-fold';
 import { findSlide } from './ops';
 import { named, slideWord } from './slide-actions';
 import { type Zoom, zoomIn, zoomLabel, zoomOut } from './zoom';
@@ -53,7 +54,10 @@ export function EditorLine({
   };
   return (
     <div
-      className="@container/editor-line flex h-10 shrink-0 items-center gap-2 border-t border-line bg-panel px-3 text-sm leading-tight"
+      className={cx(
+        '@container/editor-line flex h-10 shrink-0 items-center gap-2 border-t border-line bg-panel px-3 text-sm leading-tight',
+        BESIDE_WHEN_NARROW,
+      )}
       data-testid="editor-line"
     >
       <p
