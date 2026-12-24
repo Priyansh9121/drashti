@@ -718,7 +718,11 @@ it('ends one that breaks on its way in plain words and in the log, and lets the 
   expect(await ended('failed')).toMatchObject({
     message: 'Drashti could not prepare this file. Check it and the choices, then try again.',
   });
-  expect(fixture.logged).toContain('A file could not be prepared: Error: Placeholder: the disk did not say');
+  expect(fixture.logged).toContainEqual(
+    expect.stringMatching(
+      /^A file could not be prepared: Error: Placeholder: the disk did not say \(Error at /u,
+    ),
+  );
   await clips.start(request);
   expect((await done()).state).toBe('done');
 }, 30_000);
