@@ -275,33 +275,55 @@ export function laySea(ctx: Ctx, way: Way): void {
   const { w, h, horizon, up } = way;
   const over = smooth(between(up, 6.6, 7.8));
   if (over > 0) {
-    const sea = ctx.createLinearGradient(0, horizon, 0, h);
-    sea.addColorStop(0, '#36528a');
-    sea.addColorStop(0.12, '#2a4377');
+    // It begins above the horizon, out of nothing: no line is ruled across the night.
+    const soft = 0.07 * h;
+    const sea = ctx.createLinearGradient(0, horizon - soft, 0, h);
+    sea.addColorStop(0, 'rgb(54 82 138 / 0)');
+    sea.addColorStop(0.15, 'rgb(50 77 131 / 0.9)');
+    sea.addColorStop(0.27, '#2a4377');
     sea.addColorStop(0.5, '#132450');
     sea.addColorStop(1, '#0a1534');
     ctx.globalAlpha = over;
     ctx.fillStyle = sea;
-    ctx.fillRect(-0.05 * w, horizon, 1.1 * w, h);
+    ctx.fillRect(-0.05 * w, horizon - soft, 1.1 * w, h);
     ctx.globalAlpha = 1;
   }
 }
-/** Within a cloud there is only its grey, and rags of it that fly past. */
+/** Within a cloud: moonlight through it from above, the dark of it below, and rags of both that fly past. */
 export function layGrey(ctx: Ctx, way: Way): void {
   const { w, h, up, near, horizon, along, aside } = way;
-  const deep = Math.exp(-(((up - 6.5) / 0.62) ** 2)) + 0.45 * Math.exp(-(((up - 5.0) / 0.4) ** 2));
+  const thick = Math.exp(-(((up - 6.5) / 0.62) ** 2));
+  const thin = 0.45 * Math.exp(-(((up - 5.0) / 0.4) ** 2));
+  const deep = thick + thin;
   if (deep < 0.02) return;
-  ctx.globalAlpha = 0.34 * deep;
-  ctx.fillStyle = '#33467c';
+  const veil = ctx.createLinearGradient(0, horizon - 0.45 * h, 0, h);
+  veil.addColorStop(0, 'rgb(74 98 158 / 0.1)');
+  veil.addColorStop(0.45, 'rgb(62 84 142 / 0.4)');
+  veil.addColorStop(0.7, 'rgb(20 32 72 / 0.62)');
+  veil.addColorStop(1, 'rgb(6 12 34 / 0.86)');
+  // The land shows through the second, the thin one.
+  ctx.globalAlpha = unit(thick + 0.4 * thin);
+  ctx.fillStyle = veil;
   ctx.fillRect(-0.05 * w, -0.05 * h, 1.1 * w, 1.1 * h);
-  for (const { far, n } of coming(9, 11, along * 2.4, 91)) {
+  for (const { far, n } of coming(14, 11, along * 2.4, 91)) {
     if (far < 0.8 || far > 11) continue;
     const k = near / far;
-    const wide = (3.4 + 2.4 * chance(n, 92)) * k;
-    const x = w / 2 + (7 * (chance(n, 93) - 0.5) - 0.3 * aside) * k;
-    const y = horizon + 2.6 * (chance(n, 94) - 0.42) * k;
-    ctx.globalAlpha = unit(0.75 * deep * smooth(between(far, 11, 6)) * smooth(between(far, 0.8, 2.6)));
-    ctx.drawImage(lit(n % 2 ? 'tornHigh' : 'heapHigh', DEEPER), x - wide / 2, y - wide / 4, wide, wide / 2);
+    const wide = (2.6 + 2.2 * chance(n, 92)) * k;
+    const x = w / 2 + (8 * (chance(n, 93) - 0.5) - 0.3 * aside) * k;
+    const low = chance(n, 94) - 0.42;
+    const y = horizon + 2.9 * low * k;
+    const seen = deep * smooth(between(far, 11, 6)) * smooth(between(far, 0.8, 2.6));
+    // What is over the eye has the moon in it, what is under it lies in the shade of the rest.
+    const moon = 1 - smooth(unit(low * 2.2 + 0.25));
+    const kind = n % 2 ? 'tornHigh' : 'heapHigh';
+    for (const [tint, a] of [
+      [MOONLIT, 0.62 * moon],
+      [DEEPER, 0.7 * (1 - moon)],
+    ] as const) {
+      if (a * seen < 0.01) continue;
+      ctx.globalAlpha = unit(a * seen);
+      ctx.drawImage(lit(kind, tint), x - wide / 2, y - wide / 4, wide, wide / 2);
+    }
   }
   ctx.globalAlpha = 1;
 }
