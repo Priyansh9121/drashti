@@ -560,6 +560,10 @@ export const FRAME_DROPS: readonly string[] = [
   'data-opens-window',
   'data-fold-chevron',
   'data-variant',
+  'data-moves',
+  'data-going',
+  'data-waiting',
+  'data-known',
 ];
 
 /** The attribute a copy and its frame carry a test id as (and the copy's rules name): nothing querying test ids finds them. */

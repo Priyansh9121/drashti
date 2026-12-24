@@ -96,6 +96,11 @@ describe('icons that say what they do', () => {
     ['square-pen', 2, 'M18.375', 'the pen'],
     ['file-text', 3, 'M10 9H8', 'the first line'],
     ['list-ordered', 1, 'M11 5h10', 'the first line'],
+    ['film', 3, 'M3 7.5h4', 'a hole of its edge'],
+    ['film', 5, 'M3 16.5h4', 'a hole of its edge'],
+    ['film', 7, 'M17 7.5h4', 'a hole of its edge, from here on'],
+    ['hard-drive', 1, 'M10 16h.01', 'a light'],
+    ['hard-drive', 4, 'M6 16h.01', 'a light'],
   ])('%s: part %i (%s) is %s', (name, at, holds) => {
     expect(drawn.get(`lucide-${name}`)?.[at - 1]).toContain(holds);
   });

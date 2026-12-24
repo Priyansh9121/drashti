@@ -47,7 +47,6 @@ import {
 import { clickMedia, loadMedia, setDropOnly, shownMedia, useMedia } from './library-store';
 import { mediaView } from './list-views';
 import { SteadyRoom, useSteadyRoom } from '../ui/steady-room';
-import { TimeLeft } from '../ui/TimeLeft';
 import { Waiting } from '../ui/Waiting';
 import { VideoInputsSection } from '../video-inputs/VideoInputsSection';
 import { dayWords } from '../../../shared/play-history';
@@ -138,7 +137,6 @@ function MediaNote({ m, job }: { m: MediaSummary; job: ConversionJob | undefined
   if (job?.state === 'converting' && job.progress !== null)
     return (
       <span className="flex items-center gap-1.5 text-xs text-muted" data-testid="media-note">
-        <Waiting kind="making" size={12} />
         <Progress
           value={job.progress}
           label=""
@@ -149,7 +147,6 @@ function MediaNote({ m, job }: { m: MediaSummary; job: ConversionJob | undefined
         <span className="truncate tabular-nums" title={convertingWords(job)}>
           <Words31>{convertingWords(job)}</Words31>
         </span>
-        <TimeLeft done={job.progress} />
       </span>
     );
   // Waiting its turn, or for the stream to go off air: converting all the same, until it is done (Session 50).

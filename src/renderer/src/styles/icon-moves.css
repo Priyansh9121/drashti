@@ -216,7 +216,7 @@
   transform-origin: 50% 50%;
   animation-name: icon-from;
 }
-.lucide-film[data-moves] > [d$='h4'] {
+.lucide-film[data-moves] > :is(:nth-child(3), :nth-child(5), :nth-child(n + 7)) {
   --m: 0 -4.5px;
   --o: 1;
   animation-name: icon-from;
@@ -269,7 +269,7 @@
 .lucide-wand-sparkles[data-moves] > :nth-child(n + 3),
 .lucide-sparkles[data-moves] > :nth-child(n + 2),
 .lucide-palette[data-moves] > circle,
-.lucide-hard-drive[data-moves] > [d$='h.01'] {
+.lucide-hard-drive[data-moves] > :is(:nth-child(1), :nth-child(4)) {
   --s: 0.3;
   --o: 0.35;
   transform-box: fill-box;
