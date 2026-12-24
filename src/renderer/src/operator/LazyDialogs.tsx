@@ -74,19 +74,16 @@ const PictureEditorNow = pictureEditor.part((m) => m.PictureEditor);
 const Backups = backups.part((m) => m.BackupsForm);
 const Pip = pip.part((m) => m.PipDialog);
 
-/** The window's own until 25 Dec 2026, small and often wanted soon: read in one go, not a second apart. */
-const together = {
-  load: () =>
-    Promise.all(
-      [keysSheet, markers, timerLook, timeField, pictureEditor, pip, backups].map((chunk) => chunk.load()),
-    ),
-};
+/**
+ * The window's own until 25 Dec 2026, and small: all read at its first idle moment, before the others, so that a press
+ * as soon as the window stands there finds them (tests/e2e/late-dialogs.spec.ts).
+ */
+const FIRST = [keysSheet, markers, timerLook, timeField, pictureEditor, pip, backups];
 
 /** In the order they are read ahead: first the one opened when a screen in the hall is wrong. */
 const WARM = [
   screens,
   toolPanel,
-  together,
   appearance,
   streamSettings,
   editVideo,
@@ -109,8 +106,8 @@ const WARM = [
 ];
 
 /**
- * Their chunks, asked for once the operator window has drawn and is idle, after the lower third's drawing (which the
- * first Take needs, render/lower-third-drawing-load.ts) has loaded: the first at the next idle moment then, the others
+ * Their chunks, asked for once the operator window has drawn and is idle, after FIRST and the lower third's drawing (which
+ * the first Take needs, render/lower-third-drawing-load.ts) have loaded: the first at the next idle moment then, the others
  * one by one, giving way to somebody at work in the window (read-ahead31.ts).
  */
 export function useDialogsWarm(): void {
@@ -118,7 +115,8 @@ export function useDialogsWarm(): void {
     if (typeof requestAnimationFrame !== 'function') return;
     let gone = false;
     let cancel = onceDrawnAndIdle(() => {
-      void loadLowerThirdDrawing()
+      void Promise.allSettled(FIRST.map((chunk) => chunk.load()))
+        .then(loadLowerThirdDrawing)
         .catch(() => undefined)
         .then(() => {
           if (gone) return;
