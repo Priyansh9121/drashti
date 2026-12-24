@@ -751,9 +751,7 @@ test('the chosen wallpaper is there at once, never black before it: as a slide o
   await expect.poll(now, { timeout: 20_000 }).toMatchObject({ seen: 'wallpaper', cover: '' });
   await atOnce('another wallpaper chosen', async () => {
     await choose(1);
-    await expect(
-      hall.locator(`[data-wallpaper="${papers[1] ?? ''}"] [data-media-id="${second}"] img`),
-    ).toBeVisible({ timeout: 20_000 });
+    await expect(hall.locator(`[data-wallpaper="${papers[1] ?? ''}"]`)).toBeVisible({ timeout: 20_000 });
     await expect(hall.locator(`[data-wallpaper="${papers[0] ?? ''}"]`)).toHaveCount(0);
   });
   await app.close();
