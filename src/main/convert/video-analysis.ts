@@ -291,7 +291,7 @@ export class VideoAnalysisService {
           waitForShow: true,
           // The song that plays has its own time line while nothing else is up.
           besideMusic: entry.sound,
-          // Whatever the operator asked for goes first.
+          // Whatever else is waiting goes first (convert-service.ts, turnOf).
           background: entry.sound,
           strictPriority: true,
           estimatedBytes: MAX_ARTIFACT_BYTES,

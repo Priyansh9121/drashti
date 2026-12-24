@@ -619,3 +619,77 @@ it('never lets a file somebody asked for wait behind the songs’ shapes, the on
     rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 }, 15_000);
+
+it('takes the songs’ shapes last of all: a lighter copy and a conversion go before forty of them', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-songs-last-'));
+  const db = openDatabase(join(dir, 'library.sqlite'));
+  const source = join(dir, 'now.wma');
+  for (const id of ['now', 'later']) {
+    writeFileSync(join(dir, `${id}.wma`), 'Placeholder source bytes');
+    db.prepare(
+      "INSERT INTO media (id, kind, name, path, playable) VALUES (?, 'audio', 'Placeholder sound', ?, 0)",
+    ).run(id, `${id}.wma`);
+  }
+  const children = fakeEncoders();
+  const logged: string[] = [];
+  const service = new ConvertService({
+    db,
+    mediaDir: dir,
+    ffmpegPath: () => 'placeholder-ffmpeg',
+    busy: () => null,
+    showBusy: () => false,
+    freeBytes: () => 100 * 1024 ** 3,
+    changed: () => undefined,
+    libraryChanged: () => undefined,
+    log: (_level, words) => void logged.push(words),
+    limits: { afterImportMs: 60_000 },
+  });
+  const info = { durationMs: 1000, video: null, audio: null };
+  const began: string[] = [];
+  const copy = (name: string, song: boolean) =>
+    service.saveCopy(source, join(dir, `Placeholder ${name}.m4a`), info, {
+      args: (tmp: string) => {
+        began.push(name);
+        return [tmp];
+      },
+      lengthMs: 1000,
+      waitForShow: true,
+      besideMusic: song,
+      background: true,
+      kind: song ? 'analysis' : 'proxy',
+    });
+  const begun = async (count: number) => {
+    await vi.waitFor(() => expect(children).toHaveLength(count), { timeout: 2500 });
+    return children[count - 1];
+  };
+  try {
+    for (let song = 1; song <= 40; song++) copy(`song ${String(song)}`, true);
+    const song = await begun(1);
+    // A lighter copy of a new video stops the one being read, and goes before the other thirty-nine.
+    const lighter = copy('lighter copy', false);
+    expect(song?.kill).toHaveBeenCalledOnce();
+    song?.child.emit('close', 0);
+    (await begun(2))?.child.emit('close', 0);
+    await expect(lighter.done).resolves.toMatchObject({ ok: true });
+    const again = await begun(3);
+    expect(began).toEqual(['song 1', 'lighter copy', 'song 1']);
+    expect(logged).toContain('A song being analyzed made way for another file: it starts again afterwards');
+    expect(logged.join()).not.toContain('paused for the show');
+
+    // A conversion that still waits its moment after an import stops nothing; one that may go now does.
+    const fix = { kind: 'convert-media' as const, mediaId: 'later', advice: 'Placeholder advice.' };
+    const issue = { severity: 'info' as const, code: 'converting-media', message: 'Placeholder.', fix };
+    expect(service.convertImported({ items: [{ issues: [issue] }] })).toBe(1);
+    expect(again?.kill).not.toHaveBeenCalled();
+    expect(service.convert(['now']).ok).toBe(true);
+    expect(again?.kill).toHaveBeenCalledOnce();
+    again?.child.emit('close', 0);
+    await begun(4);
+    expect(began).toHaveLength(3);
+    expect(service.list().find(({ mediaId }) => mediaId === 'now')?.state).toBe('converting');
+  } finally {
+    service.close();
+    db.close();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+}, 15_000);
