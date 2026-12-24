@@ -247,6 +247,7 @@ export const WINDOW_KEYS: readonly WindowKey[] = [
     what: 'Choose the next thing, or the one before',
     keys: ['Tab', 'Shift+Tab'],
   },
+  { window: 'The slide editor', what: 'To the tools of the chosen thing', keys: ['Alt+F10'] },
   { window: 'The slide editor', what: 'Type in the chosen text box', keys: ['Enter'] },
   { window: 'The slide editor', what: 'Delete what is chosen', keys: ['Delete', 'Backspace'] },
   { window: 'The slide editor', what: 'Choose everything', keys: ['Mod+A'] },
