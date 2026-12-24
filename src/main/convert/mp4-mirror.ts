@@ -1,20 +1,25 @@
 import { closeSync, fstatSync, openSync, readSync } from 'node:fs';
 
-/** More boxes than this beside each other are no camera's: such a file is not looked through further. */
+/** A camera's file has some twenty boxes on the way to its matrices: past this many it is not looked through further. */
 const BOXES_MOST = 1000;
 
 interface Box {
   start: number;
   end: number;
 }
-/** The boxes of this type in [start, end) of an open MP4, by their headers alone (`first`: up to the first one). */
-function boxes(fd: number, type: string, { start, end }: Box, first = false): Box[] {
+/** An open MP4, and how many of its boxes have been looked at. */
+interface Looked {
+  fd: number;
+  boxes: number;
+}
+/** The boxes of this type in [start, end), by their headers alone (`first`: up to the first one). */
+function boxes(looked: Looked, type: string, { start, end }: Box, first = false): Box[] {
   const found: Box[] = [];
   const head = Buffer.alloc(16);
   let at = start;
-  for (let n = 0; at + 8 <= end && !(first && found.length > 0); n++) {
-    if (n === BOXES_MOST) throw new Error('Too many boxes');
-    readSync(fd, head, 0, 16, at);
+  while (at + 8 <= end && !(first && found.length > 0)) {
+    if (++looked.boxes > BOXES_MOST) throw new Error('Too many boxes');
+    readSync(looked.fd, head, 0, 16, at);
     // A length of 1: the real one follows, in 8 bytes; 0: to the end.
     const short = head.readUInt32BE(0);
     const long = short === 1;
@@ -35,15 +40,15 @@ export function shownMirrored(file: string): boolean {
   let fd: number | null = null;
   try {
     fd = openSync(file, 'r');
-    const open = fd;
-    const heads = boxes(open, 'moov', { start: 0, end: fstatSync(open).size }, true)
+    const open = { fd, boxes: 0 };
+    const heads = boxes(open, 'moov', { start: 0, end: fstatSync(fd).size }, true)
       .flatMap((movie) => boxes(open, 'trak', movie))
       .flatMap((track) => boxes(open, 'tkhd', track, true));
     if (heads.length === 0) return true;
     return heads.some(({ start, end }) => {
       const box = Buffer.alloc(88);
       // Version and flags, the times (longer in version 1), then layer, group and volume; the matrix: a b u c d v x y w.
-      if (readSync(open, box, 0, box.length, start) < 80 || end - start < 84) return true;
+      if (readSync(open.fd, box, 0, box.length, start) < 80 || end - start < 84) return true;
       const at = 4 + (box[0] === 1 ? 32 : 20) + 16;
       const [a = 0, b = 0, c = 0, d = 0] = [0, 4, 12, 16].map((n) => box.readInt32BE(at + n));
       return a * d - b * c < 0;

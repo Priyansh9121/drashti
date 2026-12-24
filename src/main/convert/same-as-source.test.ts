@@ -51,6 +51,18 @@ it('a file whose matrices cannot be told counts as mirrored, at once however man
     const from = performance.now();
     expect(shownMirrored(file)).toBe(true);
     expect(performance.now() - from).toBeLessThan(200);
+    // And many inside many: 900 tracks of 900 boxes each (x5).
+    const box = (type: string, inside: Buffer) => {
+      const head = Buffer.alloc(8);
+      head.writeUInt32BE(8 + inside.length);
+      head.write(type, 4, 'latin1');
+      return Buffer.concat([head, inside]);
+    };
+    const track = box('trak', free.subarray(0, 8 * 900));
+    writeFileSync(file, box('moov', Buffer.concat(Array<Buffer>(900).fill(track))));
+    const again = performance.now();
+    expect(shownMirrored(file)).toBe(true);
+    expect(performance.now() - again).toBeLessThan(200);
     writeFileSync(file, 'Placeholder, not a video');
     expect(shownMirrored(file)).toBe(true);
     expect(shownMirrored(join(dir, 'gone.mp4'))).toBe(true);
