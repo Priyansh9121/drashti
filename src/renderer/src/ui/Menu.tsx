@@ -71,18 +71,8 @@ export const MENU_DANGER =
 /** A menu's opener while its menu is open: drawn so, as it is said so (aria-expanded; audit topbar M5). */
 export const MENU_OPEN = 'aria-expanded:bg-[var(--d-hover,var(--color-panel-2))] aria-expanded:text-fg';
 
-const MENU_KEYS = new Set([
-  'ArrowDown',
-  'ArrowUp',
-  'ArrowLeft',
-  'ArrowRight',
-  'Home',
-  'End',
-  'PageUp',
-  'PageDown',
-  ' ',
-  'Enter',
-]);
+/** Its own, never the show's. Page Up and Page Down are not: a clicker's (operator/handed-keys31.ts). */
+const MENU_KEYS = new Set(['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End', ' ', 'Enter']);
 
 /** A menu at a point on the screen, kept inside the window. */
 export function Menu({

@@ -5,20 +5,34 @@
  * halls and washed-out projectors (builtin-themes.test.ts).
  */
 
-const channel = (hex: string, at: number) => {
-  const c = parseInt(hex.slice(at, at + 2), 16) / 255;
+/** How many colours each memory below keeps before it starts again. */
+const KEPT = 4096;
+
+/** A channel's light for each of its 256 values, worked out once: a colour's variables ask for thousands. */
+const LINEAR = Array.from({ length: 256 }, (_, value) => {
+  const c = value / 255;
   return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-};
+});
+const channel = (hex: string, at: number): number => LINEAR[parseInt(hex.slice(at, at + 2), 16)] ?? NaN;
+
+/** Each colour's luminance, worked out once: its words and marks are measured against each other thousands of times. */
+const luminances = new Map<string, number>();
 
 /** The relative luminance of "#rrggbb": 0 for black, 1 for white. */
 export function luminance(hex: string): number {
-  return 0.2126 * channel(hex, 1) + 0.7152 * channel(hex, 3) + 0.0722 * channel(hex, 5);
+  let light = luminances.get(hex);
+  if (light === undefined) {
+    light = 0.2126 * channel(hex, 1) + 0.7152 * channel(hex, 3) + 0.0722 * channel(hex, 5);
+    if (luminances.size > KEPT) luminances.clear();
+    luminances.set(hex, light);
+  }
+  return light;
 }
 
 /** The contrast ratio between two "#rrggbb" colours, either way round. */
 export function contrastRatio(a: string, b: string): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
-  return (hi + 0.05) / (lo + 0.05);
+  const [x, y] = [luminance(a), luminance(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
 /** `top` at `alpha` over `bottom`, mixed in sRGB as browsers draw it ("#rrggbb"). */
@@ -151,9 +165,21 @@ export function deltaE00Lab(
   return Math.sqrt((dL / SL) ** 2 + (dC / SC) ** 2 + (dH / SH) ** 2 + RT * (dC / SC) * (dH / SH));
 }
 
+/** A colour in CIELAB as each vision sees it, worked out once: a signal is measured against many others. */
+const seenLabs = new Map<string, readonly [number, number, number]>();
+function seenLab(hex: string, vision: Vision): readonly [number, number, number] {
+  const key = `${vision}${hex}`;
+  let lab = seenLabs.get(key);
+  if (!lab) {
+    if (seenLabs.size > KEPT) seenLabs.clear();
+    seenLabs.set(key, (lab = toLab(seenWith(hex, vision))));
+  }
+  return lab;
+}
+
 /** CIEDE2000 between two "#rrggbb" colours, as someone with this colour vision sees them. */
 export function deltaE00(a: string, b: string, vision: Vision = 'usual'): number {
-  return deltaE00Lab(toLab(seenWith(a, vision)), toLab(seenWith(b, vision)));
+  return deltaE00Lab(seenLab(a, vision), seenLab(b, vision));
 }
 
 /** The smallest of the four distances, and the colour vision it is in. */

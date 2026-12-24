@@ -104,11 +104,8 @@ it('has no light line where stripes meet: what is under them is of their colour,
 
 it('cuts a shape that reaches only partly under the words, straight and round', () => {
   const own = words('own', {});
-  const [paper, half] = groundUnder(
-    own,
-    [box('half', { x: 0, y: 0, width: 200, height: 800 }, '#123456'), own],
-    '#ffffff',
-  ) as SlideElement[];
+  const [paper, half] =
+    groundUnder(own, [box('half', { x: 0, y: 0, width: 200, height: 800 }, '#123456'), own], '#ffffff') ?? [];
   expect(paper).toMatchObject({ fill: '#ffffff' });
   expect(half).toMatchObject({ fill: '#123456', frame: { x: 95.4, width: 104.6 } });
   const round = box('round', { x: 0, y: 0, width: 200, height: 800 }, '#123456');
@@ -147,7 +144,7 @@ it('takes the same part of a picture, also of one turned with its page', () => {
   expect(under?.frame.x).toBeCloseTo(paper.x + 3.2, 3);
   expect(under?.frame.width).toBeCloseTo(paper.width - 6.4, 3);
   // Not one that is seen through: it would be darker there.
-  const thin = groundUnder(own, [{ ...picture, opacity: 0.5 } as SlideElement, own], '#ffffff') ?? [];
+  const thin = groundUnder(own, [{ ...picture, opacity: 0.5 }, own], '#ffffff') ?? [];
   expect(thin.map(({ frame }) => frame)).toEqual([paper, paper]);
   expect(piece.crop.x * 400).toBeCloseTo(piece.frame.x, 6);
   expect(piece.crop.y * 200).toBeCloseTo(piece.frame.y, 6);

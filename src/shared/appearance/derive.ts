@@ -271,15 +271,25 @@ export function deriveAppearance(own: OwnAppearance): Appearance {
 /** What each state is, in words, for a colour too close to it. */
 const STATE_WORDS: Record<string, string> = {
   live: 'LIVE’s red',
-  onair: 'ON AIR’s violet',
   warning: 'a warning’s yellow',
-  success: 'the green that says something worked',
   danger: 'the red for removing and deleting',
 };
+/** The two still kept away from, though ON AIR and what worked are drawn in the page's own paint (own-paints31.ts). */
+const LEFT_OUT: Record<string, string> = { onair: 'a violet', success: 'a green' };
 
 /** "a", "a and b", "a, b and c". */
 const inWords = (items: readonly string[]) =>
   items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1) ?? ''}`;
+
+/** What a colour is too close to, and what could be mistaken by it, for the states it is near; null when near none. */
+function tooClose(states: readonly string[], taken: string): string | null {
+  const named = (words: Record<string, string>) => [
+    ...new Set(states.map((state) => words[state] ?? '').filter((w) => w !== '')),
+  ];
+  const [near, out] = [named(STATE_WORDS), named(LEFT_OUT)];
+  if (near.length > 0) return `too close to ${inWords(near)}, so ${taken} could be taken for it`;
+  return out.length > 0 ? `too close to ${inWords(out)} that Drashti does not use` : null;
+}
 
 export interface AccentCheck {
   ok: boolean;
@@ -305,28 +315,28 @@ export function checkAccent(base: AppearanceBase, accent: string, second?: strin
   const problems = appearanceProblems(made);
   if (problems.length === 0) return { ok: true, why: '', problems, nearest: null, which: null };
   const which = second !== undefined && problems.every(ofSecond) ? 'second' : 'accent';
-  const near = [
-    ...new Set(
-      measureDistances(made)
-        .filter((m) => !m.ok && ofSecond(m.what) === (which === 'second'))
-        .map((m) => STATE_WORDS[m.what.split(' vs ')[1] ?? ''] ?? ''),
-    ),
-  ].filter((w) => w !== '');
-  if (which === 'second')
+  const states = measureDistances(made)
+    .filter((m) => !m.ok && ofSecond(m.what) === (which === 'second'))
+    .map((m) => m.what.split(' vs ')[1] ?? '');
+  const next = 'Use the nearest colour that works, or choose another.';
+  if (which === 'second') {
+    const close = tooClose(states, 'what it marks');
     return {
       ok: false,
       why:
-        near.length > 0
-          ? `This second colour is too close to ${inWords(near)}, so what it marks could be taken for it. Use the nearest colour that works, or choose another.`
-          : 'Words in this second colour would be too hard to read. Use the nearest colour that works, or choose another.',
+        close === null
+          ? `Words in this second colour would be too hard to read. ${next}`
+          : `This second colour is ${close}. ${next}`,
       problems,
       nearest: second === undefined ? null : nearestSecond(base, accent, second),
       which,
     };
+  }
+  const close = tooClose(states, 'the next thing to do');
   const why =
-    near.length > 0
-      ? `This colour is too close to ${inWords(near)}, so the next thing to do could be taken for it. Use the nearest colour that works, or choose another.`
-      : 'Words on this colour would be too hard to read. Use the nearest colour that works, or choose another.';
+    close === null
+      ? `Words on this colour would be too hard to read. ${next}`
+      : `This colour is ${close}. ${next}`;
   return { ok: false, why, problems, nearest: nearestAccent(base, accent, second), which };
 }
 

@@ -41,12 +41,14 @@ vi.mock('./three-effects', () => ({
   },
 }));
 // The Big moments' own piece, the same way.
-const moments = vi.hoisted(() => ({
-  now: null as unknown,
-  asked: 0,
-  arrive: (_piece: unknown): void => undefined,
-  refuse: (): void => undefined,
-}));
+const moments = vi.hoisted(
+  (): { now: unknown; asked: number; arrive: (piece: unknown) => void; refuse: () => void } => ({
+    now: null,
+    asked: 0,
+    arrive: () => undefined,
+    refuse: () => undefined,
+  }),
+);
 vi.mock('./big-moments-load', () => ({
   bigMoments: {
     now: () => moments.now,

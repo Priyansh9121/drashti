@@ -295,7 +295,7 @@ export function groundUnder(
     const whole = piece.frame.width * piece.frame.height > at.width * at.height * 0.9999;
     // One that is seen through would be darker where nothing is under it.
     const solid = (element.opacity ?? 1) === 1;
-    pieces.unshift((solid && !whole && pieceOf(element, within(hairs - 1), '')) || piece);
+    pieces.unshift((solid && !whole ? pieceOf(element, within(hairs - 1), '') : null) ?? piece);
     if (solid && whole) hairs = Math.min(2, hairs + 1);
   }
   if (stripe || last < 0) pieces.unshift(rect('', within(hairs), stripe ?? paper));

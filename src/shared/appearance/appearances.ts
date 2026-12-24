@@ -10,9 +10,10 @@ import type { ArrangementId } from './arrangements';
  * src/main/contrast.test.ts). The audience screens, the stream's page, the stage display and the phone pages
  * never take one (body.output keeps its own, and body.web is Black, fixed since Session 41: app.css).
  *
- * The states keep their meaning in every appearance: LIVE is always red with its label, ON AIR violet, REC a
- * red dot, a warning kesar yellow, success green, danger red, and the slide editor's guide and selection the same
- * on any slide. Each appearance may tune their shades so they meet the rules on its own surfaces.
+ * The states keep their meaning in every appearance: LIVE is always red with its label, REC a red dot, a warning
+ * kesar yellow, danger red, ON AIR and what worked the page's own paint (alpha.31: own-paints31.ts; the violet and the
+ * green below are only measured against), and the slide editor's guide and selection the same on any slide. Each
+ * appearance may tune their shades so they meet the rules on its own surfaces.
  *
  * alpha.28, Signature 3 (the owner: "mahant swami colours", measured from resources/opening/default.jpg): three
  * signals, each with one meaning. Kumkum red is on the screens now (LIVE), bhagwa is what goes next (`next`), and

@@ -980,11 +980,11 @@ test('the operator window browsing a library of several hundred kirtans, its win
         await tryStep(
           rec,
           win,
-          'Edit Video: the Trim timeline dragged across and back (60 moves)',
+          'Edit Video: Move along the video, dragged across and back (60 moves)',
           async () => {
             const slider = dialog.getByRole('slider').first();
             const box = await slider.boundingBox();
-            if (!box) throw new Error('No Trim timeline');
+            if (!box) throw new Error('No Move along the video');
             const y = box.y + box.height / 2;
             await win.mouse.move(box.x + 2, y);
             await win.mouse.down();

@@ -57,6 +57,7 @@ vi.mock('./edit-video', () => ({
 }));
 vi.mock('../ui/Dialog', () => ({ Dialog: 'dialog' }));
 vi.mock('../ui/Button', () => ({ Button: 'button' }));
+vi.mock('./EditedPicture', () => ({ EditedPicture: 'section' }));
 vi.mock('../ui/Field', () => ({ Field: 'field', TextInput: 'input', Select: 'select', Slider: 'input' }));
 vi.mock('../render/stills', () => ({ refreshStill: () => undefined }));
 vi.mock('../engine/engine-store', () => ({ useEngine: () => null }));
