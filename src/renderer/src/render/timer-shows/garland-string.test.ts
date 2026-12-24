@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import type { ShowFrame } from './frame';
-import { clearOf, lies, LOTUSES, lotusShare, MANY, planOf, ropeOf, shareOf } from './garland-string';
+import type { Box, ShowFrame } from './frame';
+import {
+  clearAlone,
+  clearOf,
+  lies,
+  LOTUSES,
+  lotusShare,
+  MANY,
+  planOf,
+  ropeOf,
+  shareOf,
+} from './garland-string';
 import { cells } from './kit';
 
 const frame = (total: number | null, left = 0, w = 1920, h = 1080): ShowFrame => ({
@@ -92,23 +102,40 @@ describe('the garland', () => {
     [1080, 1920],
     [499, 281],
   ])('leaves a stem of the numbers free beside them at %d by %d, however long the time', (w, h) => {
+    const rope = ropeOf(frame(300_000, 300_000, w, h), planOf(frame(null, 0, w, h)), 0);
+    /** How much is free beside a time that stands in `box`, as a share of its height. */
+    const beside = (text: string, box: (f: ShowFrame) => Box): number => {
+      const f = { ...frame(300_000, 0, w, h), text };
+      const row = cells(f, box(f));
+      const [first, last] = [row[0], row.at(-1)];
+      if (!first || !last) throw new Error('No time');
+      expect(first.h).toBeGreaterThan(0.15 * Math.min(w, h));
+      // Digits are eight tenths of their place, a stem nearly two.
+      const [x0, x1, y1] = [first.x, last.x + last.w, first.y + 0.9 * first.h];
+      const free = Array.from({ length: MANY }, (_, i) => {
+        const { x, y, size } = lies(i, rope);
+        return Math.hypot(Math.max(0, x0 - x, x - x1), Math.max(0, y - y1)) - 0.45 * size;
+      });
+      return Math.min(...free) / first.h;
+    };
+    // Their ink begins a little within their place.
     for (const text of ['2:31', '0:00', '24:58', '1:08:28'])
       for (const middle of [0.325, 0.445]) {
-        const f = { ...frame(300_000, 0, w, h), t: 0, text };
-        const tall = 0.46 * h;
-        const row = cells(f, clearOf(f, { x: 0.08 * w, w: 0.84 * w, y: middle * h - tall / 2, h: tall }));
-        const [first, last] = [row[0], row.at(-1)];
-        if (!first || !last) throw new Error('No time');
-        // Digits are eight tenths of their place, a stem nearly two.
-        const [x0, x1, y1] = [first.x, last.x + last.w, first.y + 0.9 * first.h];
-        const rope = ropeOf(f, planOf({ ...f, left: null }), 0);
-        const free = Array.from({ length: MANY }, (_, i) => {
-          const { x, y, size } = lies(i, rope);
-          return Math.hypot(Math.max(0, x0 - x, x - x1), Math.max(0, y - y1)) - 0.45 * size;
-        });
-        // Their ink begins a little within their place.
-        expect(Math.min(...free) / first.h, text).toBeGreaterThan(0.16);
-        expect(first.h).toBeGreaterThan(0.15 * Math.min(w, h));
+        const [x, tall] = [0.08 * w, 0.46 * h];
+        const box = { x, w: w - 2 * x, y: middle * h - tall / 2, h: tall };
+        expect(
+          beside(text, (f) => clearOf(f, box)),
+          text,
+        ).toBeGreaterThan(0.16);
       }
+    for (const text of ['10', '9', '1'])
+      for (const top of [0.11, 0.275])
+        expect(
+          beside(text, (f) => {
+            const { x, y, w: wide, h: tall } = clearAlone(f, top * h, 0.61 * h);
+            return { x, w: wide, y: y - 0.125 * tall, h: 1.25 * tall };
+          }),
+          text,
+        ).toBeGreaterThan(0.16);
   });
 });
