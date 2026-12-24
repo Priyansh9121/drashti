@@ -1601,10 +1601,12 @@ function cannotOpenLibrary(error: unknown, before = ''): void {
   );
 }
 
-/** Carry out a restore asked for before the restart, if there is one (ids and counts only in the log). */
 /** The small window that says what is done to the library before Drashti opens (library/in-order.ts). */
 let openingWindow: BrowserWindow | null = null;
-/** What came of it `beforehand`, in a process of its own (library/in-order.ts); without that, done here. */
+/**
+ * Carry out a restore asked for before the restart, if there is one (ids and counts only in the log). `beforehand`: what
+ * came of it in a process of its own (library/in-order.ts); without that, it is done here.
+ */
 function pendingRestore(beforehand?: () => RestoreOutcome): RestoreOutcome {
   try {
     const outcome =
