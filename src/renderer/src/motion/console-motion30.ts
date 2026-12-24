@@ -9,6 +9,7 @@ export const CONSOLE_MOTION30 = {
   hover: 160,
   move: 240,
   swap: 240,
+  arrow: 320,
   ring: 420,
   progress: 180,
   handoff: 220,
