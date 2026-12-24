@@ -99,7 +99,7 @@ Check the words, the tables and the clicks before the sabha, on the screens you 
 3. Press **Save bundle…** and choose where to save it.
 4. Send the file privately.
 
-A computer with an older Drashti refuses the whole bundle when a slide in it uses **Whirlwind**, **Through the universes** or **Curved reveal**. Ask that mandir to update Drashti first, or choose another transition for that slide.
+A computer with an older Drashti refuses the whole bundle when a slide in it uses **Whirlwind**, **Through the universes**, **Curved reveal** or one of **Water, glass and light**. Ask that mandir to update Drashti first, or choose another transition for that slide.
 
 ![Export kirtan bundle…: placeholder kirtans ticked](../screenshots/manual-kirtan-bundle.png)
 

@@ -38,7 +38,7 @@ function page() {
       uniform4f: (name: string, ...values: number[]) => {
         set[name] = values;
       },
-      drawArrays: () => did.drawn.push((set.uPlace ?? []).join()),
+      drawArrays: () => did.drawn.push((set['uPlace'] ?? []).join()),
     };
     return new Proxy(known, {
       get: (all, name: string) => all[name] ?? (name === name.toUpperCase() ? name : () => undefined),
@@ -103,7 +103,7 @@ describe('the graphics chip for timers', () => {
     did.lost = true;
     expect(Array.from({ length: 6 }, draws)).toEqual(Array(6).fill(false));
     expect([did.contexts, did.gone]).toEqual([4, 4]);
-    expect(ctx.drawImage).not.toHaveBeenCalled();
+    expect(ctx.drawImage.mock.calls).toEqual([]);
   });
 
   it('asks nothing of a chip that still puts its first program together, while a show is made ahead', async () => {

@@ -400,7 +400,7 @@ for (const size of [
         words: null,
       });
 
-      // Pointed at, it says in its name's place what goes on there, the running timer's own time (alpha.31: a tip beside it
+      // Pointed at, it says under its name what goes on there (in a small window it keeps that to itself), the running timer's own time (alpha.31: a tip beside it
       // lay over LIVE and Next); a screen reader has the whole status. The pointer is still where it pressed Start, so it
       // leaves for LIVE's heading and comes back to the button, as a hand would.
       await win.bringToFront();

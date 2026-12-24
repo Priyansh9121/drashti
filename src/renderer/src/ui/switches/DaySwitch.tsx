@@ -231,7 +231,8 @@ export function DayChoice() {
           ))}
         </div>
       </div>
-      <p className="mx-auto w-fit text-center text-xs text-muted">
+      {/* Two lines' room always: the colours below stay where they are whichever is chosen. */}
+      <p className="mx-auto min-h-[2lh] w-fit text-center text-xs text-muted">
         {stop < 0 && shown
           ? `${shown.name} is chosen now. One press takes you to any time of the day.`
           : (shown?.name ?? '')}

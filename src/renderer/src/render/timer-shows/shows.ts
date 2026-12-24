@@ -1,5 +1,6 @@
 import type { TimerShow } from '../../../../shared/timer-look';
 import { chicks } from './chicks';
+import { circle, circleTime } from './circle';
 import { crystal } from './crystal';
 import { crystalRow } from './crystal-plain';
 import { cubes, cubesTime } from './cubes';
@@ -31,6 +32,7 @@ import { sand, sandTime } from './sand';
 import { sparks } from './sparks';
 import { universes, universesTime } from './universes';
 import { volcano, volcanoTime } from './volcano';
+import { GAP, watch, watchTime } from './watch';
 
 /** Every animated timer (alpha.31), by its name in shared/timer-look.ts. */
 export const SHOWS: Record<TimerShow, DrawShow> = {
@@ -53,6 +55,8 @@ export const SHOWS: Record<TimerShow, DrawShow> = {
   universes,
   mercury,
   crystal,
+  circle,
+  watch,
   chicks,
   lion,
   popcorn,
@@ -78,6 +82,8 @@ export const TIMES: Partial<Record<TimerShow, (f: ShowFrame, ctx: CanvasRenderin
   garland: (f, ctx) => cells(f, garlandTime(f, ctx)),
   universes: universesTime,
   crystal: (f) => crystalRow(f),
+  circle: (f) => cells(f, circleTime(f)),
+  watch: (f) => cells(f, watchTime(f), GAP),
   chicks: (f) => cells(f, chicksTime(f)),
   lion: lionTime,
   popcorn: (f) => cells(f, popcornTime(f)),

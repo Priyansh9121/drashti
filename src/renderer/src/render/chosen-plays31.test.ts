@@ -1,8 +1,8 @@
 /**
  * A change a volunteer chose plays in the hall (alpha.31). Every screen is Calm, and until then 56 kinds that move a
- * slide's words only ever came as the Fade there. Reduced motion, a weak computer, slides drawn as a lower third, the
- * kinds that flash and the ones LIVE cannot show keep the Fade; a deck's own changes and what nobody chose are as they
- * were.
+ * slide's words only ever came as the Fade there. Reduced motion, a weak computer and slides drawn as a lower third keep
+ * the Fade, and so does LIVE for the ones the graphics chip draws; a deck's own changes and what nobody chose are as
+ * they were.
  */
 import { describe, expect, it } from 'vitest';
 import { swings } from '../../../shared/flash';
@@ -10,9 +10,7 @@ import { CUT, TRANSITION_KINDS, type TransitionKind } from '../../../shared/mode
 import { isPhase2Transition, PHASE2_TRANSITIONS } from '../../../shared/phase2-transition-registry';
 import {
   CATALOGUE_TRANSITIONS,
-  CHIP_FADES31,
-  FLASH_FADES31,
-  HELD_FADES31,
+  CHIP_MOVES,
   isAddedTransition,
   WORD_MOVES31,
 } from '../../../shared/transition-registry';
@@ -59,11 +57,13 @@ function hall(
 }
 
 describe('a change the volunteer chose', () => {
-  it('counts the 56 that were only ever a Fade: 44 play, three are held for their flash and nine for LIVE', () => {
-    expect(WORD_MOVES31).toHaveLength(44);
-    expect(FLASH_FADES31).toEqual(['crash-zoom', 'impact-cut', 'soft-flare']);
-    expect([...CHIP_FADES31].sort()).toEqual([
-      'barn-doors-v',
+  it('counts the 54 that move the words and were only ever a Fade: every one plays, seven drawn by the graphics chip', () => {
+    expect(WORD_MOVES31).toHaveLength(54);
+    expect(new Set(WORD_MOVES31).size).toBe(54);
+    expect(WORD_MOVES31).toEqual(
+      expect.arrayContaining(['crash-zoom', 'impact-cut', 'soft-flare', ...CHIP_MOVES]),
+    );
+    expect([...CHIP_MOVES].sort()).toEqual([
       'gl-curtain',
       'gl-noise',
       'gl-page',
@@ -71,10 +71,7 @@ describe('a change the volunteer chose', () => {
       'gl-pixel',
       'gl-ripple',
       'gl-swirl',
-      'zoom-through',
     ]);
-    expect(HELD_FADES31).toHaveLength(12);
-    expect(new Set([...WORD_MOVES31, ...HELD_FADES31]).size).toBe(56);
   });
 
   it('plays as itself in the hall, at its own length', () => {
@@ -102,7 +99,7 @@ describe('a change the volunteer chose', () => {
       { weak: true, gpuAvailable: false },
       { fullSlide: false },
     ])
-      for (const kind of [...WORD_MOVES31, ...HELD_FADES31]) {
+      for (const kind of WORD_MOVES31) {
         const drawn = hall(kind, more);
         expect(drawn.movement, kind).toBe('calm');
         expect(drawn.words, kind).toBeNull();
@@ -110,12 +107,14 @@ describe('a change the volunteer chose', () => {
       }
   });
 
-  it('is the same change, for as long, in LIVE, which draws no 3D or WebGL: so the nine that need them are held', () => {
-    for (const kind of [...WORD_MOVES31, ...HELD_FADES31])
+  it('is the same change, for as long, in LIVE, which draws no 3D or WebGL: there the seven that need them are a Fade', () => {
+    for (const kind of WORD_MOVES31)
       for (const kirtan of [false, true])
-        expect(hall(kind, { gpuAvailable: false }, { kirtan }), kind).toEqual(hall(kind, {}, { kirtan }));
-    for (const kind of HELD_FADES31)
-      expect(hall(kind), kind).toEqual({ kind: 'dissolve', ms: 500, movement: 'calm', words: null });
+        expect(hall(kind, { gpuAvailable: false }, { kirtan }), kind).toEqual(
+          CHIP_MOVES.includes(kind)
+            ? { kind: 'dissolve', ms: 500, movement: 'calm', words: null }
+            : hall(kind, {}, { kirtan }),
+        );
   });
 
   it('is the calm Fade, its words still, where its own drawing failed', () => {
@@ -138,15 +137,22 @@ describe('a change the volunteer chose', () => {
     expect(hall('words')).toEqual({ kind: 'words', ms: 800, movement: 'calm', words: 'words' });
   });
 
-  it('is over in about a second, whatever was saved or paced; its usual pace is never cut', () => {
+  it('is over in about a second, whatever was saved or paced; its usual pace is never cut but in one', () => {
     expect(LONGEST_CHOSEN_MS31).toBe(1100);
     for (const kind of WORD_MOVES31)
       for (const requestedMs of [1500, 10_000])
         expect(hall(kind, {}, { requestedMs }).ms, kind).toBe(LONGEST_CHOSEN_MS31);
     for (const kind of WORD_MOVES31.filter((kind) => isAddedTransition(kind)))
       expect(hall(kind, {}, { requestedMs: 100 }).ms, kind).toBe(300);
-    for (const { kind, durationMs } of CATALOGUE_TRANSITIONS.filter((t) => WORD_MOVES31.includes(t.kind)))
-      expect(hall(kind, {}, { requestedMs: durationMs }).ms, kind).toBe(durationMs);
+    const usual = CATALOGUE_TRANSITIONS.filter((t) => WORD_MOVES31.includes(t.kind));
+    for (const { kind, durationMs } of usual)
+      expect(hall(kind, {}, { requestedMs: durationMs }).ms, kind).toBe(
+        Math.min(durationMs, LONGEST_CHOSEN_MS31),
+      );
+    // Particles to words is made 1.3 s long: its words stand at 600 ms, so only its stillness is cut.
+    expect(usual.filter((t) => t.durationMs > LONGEST_CHOSEN_MS31).map((t) => t.kind)).toEqual([
+      'gl-particles',
+    ]);
     // A kirtan's Word by word, drawn as Line cascade, too.
     expect(hall('words', {}, { kirtan: true, requestedMs: 5000 }).ms).toBe(LONGEST_CHOSEN_MS31);
   });
@@ -160,7 +166,7 @@ describe('what nobody chose here', () => {
 
   it('leaves the default Cut, the Fade and the kinds that always played on Calm as they were', () => {
     expect(CUT.kind).toBe('cut');
-    for (const kind of TRANSITION_KINDS.filter((k) => !WORD_MOVES31.includes(k) && !HELD_FADES31.includes(k)))
+    for (const kind of TRANSITION_KINDS.filter((k) => !WORD_MOVES31.includes(k)))
       expect(playsAsChosen31(kind, HALL), kind).toBe(false);
     expect(hall('dissolve')).toEqual({ kind: 'dissolve', ms: 800, movement: 'calm', words: null });
   });
@@ -177,16 +183,27 @@ describe('the light a change throws over the picture', () => {
   const EVERY_MS = 250;
   const size = { width: 1920, height: 1080 };
 
+  /** Soft flare's own gradient, this far from the middle: its stops, the last 60 % of the way to the corner, as grown. */
+  function glowAt(light: { transform: string; background: string } | undefined, away: number): number {
+    if (!light) return 0;
+    const grown = Number(/scale\(([\d.]+)\)/u.exec(light.transform)?.[1] ?? 1);
+    const at = (100 * away) / (Math.hypot(size.width / 2, size.height / 2) * grown);
+    const stops = [...light.background.matchAll(/rgba\(255,236,200,([\d.]+)\)(?: ([\d.]+)%)?/gu)].map(
+      ([, share, stop]) => [Number(stop ?? 0), Number(share)] as const,
+    );
+    const next = stops.findIndex(([stop]) => stop > at);
+    if (next < 1) return 0;
+    const [[from, strong] = [0, 0], [to, weak] = [0, 0]] = [stops[next - 1], stops[next]];
+    return strong + ((weak - strong) * (at - from)) / (to - from);
+  }
+
   /** How much of its own light a kind lays over the middle ninth of the screen at `p`: its shares, spread over it. */
   function lightOverMiddle(kind: TransitionKind, p: number, ms: number): number[] {
     const frame = catalogueFrame(kind, p, size, ms);
     const cells: number[] = [];
     for (let y = -165; y <= 165; y += 30)
       for (let x = -300; x <= 300; x += 40) {
-        // Soft flare's gradient: 95 % in the middle to nothing at 60 % of the way to the corner, grown by its scale.
-        const grown = Number(/scale\(([\d.]+)\)/u.exec(frame.light?.transform ?? '')?.[1] ?? 1);
-        const reach = 0.6 * Math.hypot(size.width / 2, size.height / 2) * grown;
-        const glow = (frame.light?.opacity ?? 0) * 0.95 * Math.max(0, 1 - Math.hypot(x, y) / reach);
+        const glow = (frame.light?.opacity ?? 0) * glowAt(frame.light, Math.hypot(x, y));
         // Light sweep's band, 18 % of the screen wide, clear at both edges.
         const at = Number(/translateX\((-?[\d.]+)px\)/u.exec(frame.sweep?.transform ?? '')?.[1] ?? -9999);
         const across = (x + size.width / 2 - at) / (size.width * 0.18);
@@ -209,8 +226,27 @@ describe('the light a change throws over the picture', () => {
     return swings(series, FPS).worst;
   }
 
-  it('is more than three flashes in a second for the three held for it, over a photo’s middle tones', () => {
-    for (const kind of FLASH_FADES31) expect(flashes(kind, 0.45), kind).toBeGreaterThan(6);
+  it('was more than three flashes in a second for the three held until 25 Dec: what is counted here can see one', () => {
+    const white = (p: number) => (p < 0.1 ? p * 3.6 : 0.36 * Math.max(0, 1 - (p - 0.1) / 0.4) ** 2);
+    const series = Array.from({ length: FPS + 30 }, (_, i) =>
+      LINEAR(0.45 + 0.55 * white((((i * 1000) / FPS) % EVERY_MS) / 300)),
+    );
+    expect(swings(series, FPS).worst).toBeGreaterThan(6);
+  });
+
+  it('lights a small heart only: Soft flare’s bright part is under a quarter of a ninth of the screen', () => {
+    let largest = 0;
+    for (let p = 0; p <= 1; p += 0.01) {
+      const { light } = catalogueFrame('soft-flare', p, size);
+      let lit = 0;
+      for (let away = 0; away < 700; away += 2) {
+        const share = (light?.opacity ?? 0) * glowAt(light, away);
+        if (LINEAR(0.45 + 0.55 * share) - LINEAR(0.45) >= 0.1) lit += 2 * Math.PI * away * 2;
+      }
+      largest = Math.max(largest, lit / ((size.width * size.height) / 9));
+    }
+    expect(largest).toBeGreaterThan(0.02);
+    expect(largest).toBeLessThan(0.25);
   });
 
   it('is none at all for every change that plays, over a dark slide, a photo and a bright one', () => {

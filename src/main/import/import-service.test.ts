@@ -91,6 +91,45 @@ describe('ImportService', () => {
     expect(workers[1]?.sent[0]).toMatchObject({ type: 'start', baker: true });
   });
 
+  it('lets go of an import by its signal: one that waits never starts, one at work is told to stop', async () => {
+    const { service, workers, mocks } = setup();
+    const [first, second] = [new AbortController(), new AbortController()];
+    const running = service.start(['/one.jpg'], {}, first.signal);
+    const waiting = service.start(['/two.jpg'], {}, second.signal);
+    second.abort();
+    const cancelled = { ok: false, message: 'Cancelled before it started.' };
+    await expect(waiting).resolves.toEqual(cancelled);
+    // The page takes it off its line, where it would stand as waiting for ever.
+    const [queued, over] = mocks.onProgress.mock.calls.slice(-2).map(([said]) => said);
+    expect([queued?.phase, over?.phase]).toEqual(['queued', 'finished']);
+    expect(over?.runId).toBe(queued?.runId);
+    first.abort();
+    const w = workers[0];
+    expect(w?.sent.at(-1)).toEqual({ type: 'cancel', runId: w?.runId });
+    w?.emit({ type: 'finished', run: summary(w.runId) });
+    await expect(running).resolves.toMatchObject({ ok: true });
+    await expect(service.start(['/three.jpg'], {}, second.signal)).resolves.toEqual(cancelled);
+    expect(workers).toHaveLength(1);
+    expect(service.busy).toBe(false);
+  });
+
+  it('tells the page that a run is over when its worker stopped or never started: neither has a last word', async () => {
+    const over = { phase: 'finished', done: 0, total: 0, current: null };
+    const { service, workers, mocks } = setup();
+    const stopped = service.start(['/one.jpg']);
+    const runId = workers[0]?.runId;
+    workers[0]?.exit(1);
+    await expect(stopped).resolves.toMatchObject({ ok: false });
+    expect(mocks.onProgress).toHaveBeenLastCalledWith({ runId, ...over });
+    const none = setup({
+      spawn: () => {
+        throw new Error('Placeholder: no worker');
+      },
+    });
+    await expect(none.service.start(['/one.jpg'])).resolves.toMatchObject({ ok: false });
+    expect(none.mocks.onProgress).toHaveBeenLastCalledWith(expect.objectContaining(over));
+  });
+
   it('runs an import in a worker and passes its messages on', async () => {
     const { service, mocks, workers } = setup();
     const done = service.start(['/lyrics'], { onConflict: 'skip' });

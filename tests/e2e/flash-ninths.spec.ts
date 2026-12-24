@@ -3,8 +3,8 @@ import { expect, test } from '@playwright/test';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { isBigMoment30 } from '../../src/shared/big-moments30';
 import { type LightGrid, ninths, redWatch, swings } from '../../src/shared/flash';
+import { drawsWholeSlides } from '../../src/shared/hall-moves';
 import { TRANSITION_KINDS, type TransitionKind } from '../../src/shared/model';
 import { chosen } from './flash-29';
 import {
@@ -188,10 +188,11 @@ async function framesOf(
     if (t >= ms) await expect(hall.locator('[data-layer="slide"][data-fading="true"]')).toHaveCount(0);
     else await expect(layer).toHaveAttribute('data-fade', Math.max(0, t / ms).toFixed(3));
   };
-  // A Big moment's own drawing is ready before a frame is judged, not the plain fade it stands in for until then; then
+  // A Big moment's own drawing (or one of "Water, glass and light") is ready before a frame is judged, not the plain
+  // fade it stands in for until then; then
   // back to the start, as it is drawn when it is ready in time.
   const ready = async () => {
-    if (!isBigMoment30(drawn)) return;
+    if (!drawsWholeSlides(drawn)) return;
     const moment = hall.locator(`[data-transition-shader="${drawn}"]`);
     // The worlds of this one are made while Next shows the slide. The clock leaps here, and a change whose worlds come
     // after it has begun is left to its fade to the end: so they are waited for at its own first frame.
@@ -199,7 +200,7 @@ async function framesOf(
       await at(0);
       await expect(moment).toBeVisible();
     }
-    await at(Math.round(ms * 0.3));
+    await at(Math.round(ms * 0.15));
     await expect(moment).toBeVisible();
     await at(0);
   };
@@ -308,8 +309,8 @@ for (const kind of KINDS)
               ? join(OUT, name.replace(/[^a-z0-9]+/giu, '-').toLowerCase())
               : undefined;
           const { frames, ms, drawn } = await framesOf(app, win, hall, id, pair, length.fps, pictures);
-          // A Big moment is judged by its own light, never by that of a Fade in its place.
-          if (isBigMoment30(kind)) expect(drawn, name).toBe(kind);
+          // A change of the whole slide is judged by its own light, never by that of a Fade in its place.
+          if (drawsWholeSlides(kind)) expect(drawn, name).toBe(kind);
           const [whole = [], ...quarters] = quartersOf(frames);
           const count = (series: number[]) => swings(series, length.fps).worst;
           const most = { whole: count(whole), quarters: quarters.map(count), ...ninths(frames, length.fps) };

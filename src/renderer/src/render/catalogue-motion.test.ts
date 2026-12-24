@@ -54,11 +54,13 @@ describe('catalogue slide motion selection', () => {
     expect(resolveTransitionKind('refrain-hold', { ...calm, sharedRefrain: true })).toBe('refrain-hold');
   });
 
-  it('keeps Crash zoom, Impact cut and Soft flare a Fade in Calm, on a kirtan or not: they flash (alpha.31)', async () => {
+  it('plays Crash zoom, Impact cut and Soft flare in Calm too, now that none of them is a flash (alpha.31, 25 Dec)', async () => {
     const { resolveTransitionKind } = await selection();
     for (const kind of ['crash-zoom', 'impact-cut', 'soft-flare'] as const)
       for (const kirtan of [true, false])
-        expect(resolveTransitionKind(kind, { movement: 'calm', kirtan }), kind).toBe('dissolve');
+        expect(resolveTransitionKind(kind, { movement: 'calm', kirtan }), kind).toBe(
+          kirtan && kind === 'crash-zoom' ? 'line-cascade' : kind,
+        );
   });
 
   it('maps both word-by-word kinds and Crash zoom on a kirtan to the new Line cascade', async () => {

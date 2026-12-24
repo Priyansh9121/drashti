@@ -122,7 +122,12 @@ describe('the tools’ panel', () => {
 
   describe('what is said of a tool', () => {
     it('is short enough to stand under its icon', () => {
-      for (const id of TOOL_IDS) expect(toolWords(id, undefined).length).toBeLessThanOrEqual(10);
+      const tones = ['running', 'paused', 'attention', 'pending'] as const;
+      for (const toolId of TOOL_IDS)
+        for (const tone of tones)
+          expect(toolWords(toolId, { toolId, tone, label: '', private: false }).length).toBeLessThanOrEqual(
+            10,
+          );
     });
 
     it('has the number of what is counted', () => {

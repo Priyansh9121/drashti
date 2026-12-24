@@ -96,7 +96,7 @@ describe('Through the universes', () => {
       const all = frames(USUAL, aspect);
       for (let i = 1; i < all.length; i++) {
         const [was, is] = [all[i - 1]?.view?.from, all[i]?.view?.from];
-        if (was && is && was.world === is.world)
+        if (was && is?.world === was.world)
           expect(Math.abs(is.roll - was.roll) * 60).toBeLessThan(Math.PI / 2);
       }
     }
@@ -105,7 +105,7 @@ describe('Through the universes', () => {
   it('holds great brightness back for as long as worlds go by, and leaves the old slide its own light', () => {
     for (const f of frames(USUAL)) {
       if (!f.view) continue;
-      if (f.view.through && f.view.through.open > 0) expect(f.view.calm).toBeGreaterThan(2);
+      if ((f.view.through?.open ?? 0) > 0) expect(f.view.calm).toBeGreaterThan(2);
       if (f.view.from.sheet && f.sharp > 0) expect(f.view.calm).toBe(0);
     }
   });
@@ -113,9 +113,12 @@ describe('Through the universes', () => {
 
 describe('what draws it', () => {
   const surface = () => {
-    const pen = new Proxy({} as Record<string, unknown>, {
-      get: (made, key) => (made[String(key)] ??= key === 'isContextLost' ? () => false : vi.fn()),
-    });
+    const pen = new Proxy<Record<string, unknown>>(
+      {},
+      {
+        get: (made, key) => (made[String(key)] ??= key === 'isContextLost' ? () => false : vi.fn()),
+      },
+    );
     const canvas = { width: 0, height: 0, getContext: () => pen } as unknown as HTMLCanvasElement;
     return { canvas, drawn: () => vi.mocked(pen['drawImage'] as () => void).mock.calls as unknown[][] };
   };

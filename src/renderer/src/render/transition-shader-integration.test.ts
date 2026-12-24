@@ -3,14 +3,15 @@ import source from './SlideLayerView.tsx?raw';
 import painter from './catalogue-paint.ts?raw';
 import { TRANSITION_KINDS, TRANSITION_NAMES } from '../../../shared/transition-registry';
 import { PHASE2_TRANSITIONS, phase2TransitionPace } from '../../../shared/phase2-transition-registry';
+import { HALL_DEPTHS } from '../../../shared/hall-moves';
 import { TRANSITION_REWORKS } from '../../../shared/transition-reworks-29';
 import { resolveTransitionDuration } from './catalogue-motion';
 import { transitionReworkFrame } from './transition-reworks';
 
 describe('all72 production transition routes', () => {
   it('registers all18 reviewed structures in their existing slots instead of the old variant names', () => {
-    expect(TRANSITION_KINDS).toHaveLength(74);
-    expect(new Set(TRANSITION_KINDS).size).toBe(74);
+    expect(TRANSITION_KINDS).toHaveLength(80);
+    expect(new Set(TRANSITION_KINDS).size).toBe(80);
     expect(TRANSITION_KINDS.slice(67)).toEqual([
       'gold-dust',
       'photo-tunnel',
@@ -19,6 +20,12 @@ describe('all72 production transition routes', () => {
       'whirlwind',
       'universes',
       'curved-reveal',
+      'liquid',
+      'fluted-glass',
+      'ink-in-water',
+      'lens',
+      'silk-curtain',
+      'dawn',
     ]);
     for (const item of TRANSITION_REWORKS) {
       expect(TRANSITION_NAMES[item.kind]).toBe(item.name);
@@ -26,6 +33,11 @@ describe('all72 production transition routes', () => {
       expect(transitionReworkFrame(item.kind, 0.3, { width: 1280, height: 720 })?.rework.kind).toBe(
         item.kind,
       );
+    }
+    expect(TRANSITION_REWORKS).toHaveLength(16);
+    for (const item of HALL_DEPTHS) {
+      expect(TRANSITION_NAMES[item.kind]).toBe(item.name);
+      expect(PHASE2_TRANSITIONS.find((row) => row.kind === item.kind)).toEqual(item);
     }
     expect(TRANSITION_NAMES['dip-white']).toBe('Prism ignition');
     expect(TRANSITION_NAMES['soft-cut']).toBe('Negative-space bridge');

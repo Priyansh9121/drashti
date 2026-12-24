@@ -68,7 +68,7 @@ body[data-by-key] [data-hold-fill] {
 }
 @media (prefers-reduced-motion: no-preference) {
   html[data-console-motion30='on'] body:not([data-by-key]) [data-hold] {
-    & > [data-hold-fill] span {
+    & [data-hold-moves] {
       transition: translate var(--a30-move) var(--a30-out);
     }
     & svg > path:nth-child(n + 4) {
@@ -76,7 +76,7 @@ body[data-by-key] [data-hold-fill] {
         rotate var(--a30-hover) var(--a30-out),
         translate var(--a30-hover) var(--a30-out);
     }
-    &[data-hold='held'] > [data-hold-fill] span {
+    &[data-hold='held'] [data-hold-moves] {
       transition: translate var(--a30-hold) linear;
     }
     &[data-hold='held'] svg > path:nth-child(n + 4) {

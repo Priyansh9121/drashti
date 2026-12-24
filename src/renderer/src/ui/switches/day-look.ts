@@ -3,9 +3,10 @@
  * and dusk to night. All there is to see is worked out here from where the knob stands, so the knob in the hand, a
  * crossing half-way and a switch at rest are one drawing, and a crossing can turn round from wherever it is.
  *
- * Day to dusk to night is an eclipse: the disc grows and its rays draw in, black with a ring of light and one bright
- * bead; the light comes round from the left until the disc is half light, half dark; and the dark half goes clear and
- * leaves the moon. Sunrise to day is the sun rising clear of its line.
+ * Sunrise to day is the sun rising clear of its line. Day to dusk to night the light goes as the moon's does: the sun draws
+ * its rays in and is a full bright disc; the line of a shadow comes over it from the upper right until it is half light, half
+ * dark; and the same line goes on to the crescent, the dark half gone clear. What is lit is lit all the way: nowhere is there
+ * a dark disc with rays or a ring round it.
  */
 
 /** Where the switch stands: 0 sunrise, 1 day, 2 dusk, 3 night, and all between. */
@@ -55,7 +56,7 @@ const px = (n: number): string => `${String(Math.round(n * 100) / 100)}px`;
 
 /** The knob's step from stop to stop, in hundredths of its own width. */
 const STEP = (96.667 / 108) * 100;
-/** The dark disc is as large as the sun's when it has grown; before, the sun is this much of it. */
+/** The disc is as large as the moon's when it has grown; before, the sun is this much of it. */
 const SUN = 7.8 / 14.7;
 /** The dark goes off to the upper right. */
 const AWAY = { x: 0.726, y: -0.688 };
@@ -66,25 +67,21 @@ const INKS: readonly (readonly [number, number, number])[] = [
   [242, 239, 236],
 ];
 
-/** The dark that lies over the light: how large its circle is, and how far off its middle. */
+/** The dark that lies over the light: how large its circle is, and how far off its middle. Up to the half, all but a line. */
 function bite(sign: number): { r: number; d: number } {
-  const half = ramp(sign, 1.72, 2);
-  if (sign <= 2) {
-    const r = 1 / (1 / 15.2 + (1 / 60 - 1 / 15.2) * half);
-    return { r, d: r - 15.2 * (1 - half) };
-  }
+  if (sign <= 2) return { r: 60, d: 60 + 15.2 * (1 - ramp(sign, 1.4, 2)) };
   const moon = ramp(sign, 2, 2.95);
   const r = 1 / (1 / 60 + (1 / 12.6 - 1 / 60) * moon);
   return { r, d: r + 0.5 * moon };
 }
 
-/** How much of a stop's glass lies over the one before it. By the time the sun is dark, day's has gone. */
+/** How much of a stop's glass lies over the one before it. By the time the shadow comes, day's has gone. */
 const over = (at: number, stop: number): number => ramp(at, stop - 1, stop === 2 ? 1.5 : stop);
 
 /** Every part's look with the switch standing there, by the part's name (DaySwitch.tsx). */
 export function dayLook({ at, sign, glass, knob }: Stand): Record<string, PartLook> {
   const dark = bite(sign);
-  const rays = 1 + 0.17 * ramp(sign, 1, 1.22) - 0.27 * ramp(sign, 1.22, 1.46);
+  const grown = SUN + (1 - SUN) * ramp(sign, 1, 1.4);
   const sinks = ramp(sign, 0, 0.9);
   const ink = Math.min(2, Math.max(0, Math.floor(glass)));
   const inked = (INKS[ink] ?? []).map((c, i) =>
@@ -117,22 +114,22 @@ export function dayLook({ at, sign, glass, knob }: Stand): Record<string, PartLo
       transform: `translateY(${px(17 * sinks)}) scaleX(${seen(1 - 0.45 * sinks)})`,
       opacity: seen(1 - ramp(sign, 0.45, 0.85)),
     },
+    // The dark behind the light: a thin rim round the sun, and what the shadow leaves.
     disc: {
-      transform: `scale(${seen(SUN + (1 - SUN) * ramp(sign, 1, 1.44))})`,
+      transform: `scale(${seen(grown * (1.09 - 0.09 * ramp(sign, 1.2, 1.5)))})`,
       opacity: seen(1 - ramp(sign, 2.05, 2.7)),
     },
-    rays: { transform: `scale(${seen(rays)})`, opacity: seen(1 - ramp(sign, 1.2, 1.3)) },
-    lit: { transform: `scale(${seen(rays)})`, opacity: seen(spell(sign, 1.2, 1.28, 1.5, 1.56)) },
-    // The eclipse.
-    glow: {
-      opacity: seen(ramp(sign, 1.36, 1.5) * (1 - 0.6 * ramp(sign, 1.72, 2) - 0.4 * ramp(sign, 2, 2.5))),
+    rays: {
+      transform: `scale(${seen(1 - 0.4 * ramp(sign, 1, 1.24))})`,
+      opacity: seen(1 - ramp(sign, 1.06, 1.22)),
     },
-    ring: { opacity: seen(spell(sign, 1.34, 1.46, 2.05, 2.7)) },
-    spark: {
-      transform: `scale(${seen(0.4 + 0.6 * ramp(sign, 1.46, 1.58))})`,
-      opacity: seen(spell(sign, 1.46, 1.56, 1.76, 1.92)),
+    light: { transform: `scale(${seen(grown)})` },
+    ring: { opacity: seen(spell(sign, 1.5, 2, 2.05, 2.7)) },
+    // The evening's light runs along the foot of the glass, and is gone into dusk's own.
+    evening: {
+      transform: `translateX(${seen(10 + 90 * ramp(glass, 1, 2))}%)`,
+      opacity: seen(spell(glass, 1.08, 1.4, 1.7, 2)),
     },
-    moon: { opacity: sign > 1.7 ? '1' : '0' },
     bite: {
       transform: `translate(${px(AWAY.x * dark.d)}, ${px(AWAY.y * dark.d)}) scale(${seen(dark.r)})`,
     },

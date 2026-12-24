@@ -594,12 +594,12 @@ export class MediaStore {
     if (hashed.bytes === 0) return emptyFile(path);
     const rel = MediaStore.storedPath(hashed.sha256, extOf(path));
     const target = join(this.dir, rel);
-    const already =
-      newlyStored ||
-      (await stat(target).then(
+    const stored = () =>
+      stat(target).then(
         (s) => s.size === hashed.bytes,
         () => false,
-      ));
+      );
+    const already = newlyStored || (await stored());
     if (!already) {
       const free = this.freeBytes(this.dir);
       if (hashed.bytes + this.reserve > free) {
@@ -660,13 +660,20 @@ export class MediaStore {
     // A screen copy only of a picture that plays as it is (wave-1 full run: a HEIC FFmpeg did not read was turned down
     // here). One to be converted, or one no reader has named, comes in as before L8.
     if (kind === 'image' && picture?.probe.playable === true && this.options.prepareDisplay) {
-      const prepared = await this.options
+      const failed = {
+        ok: false as const,
+        message: 'The picture could not be prepared. Try importing it again.',
+      };
+      const drawn = await this.options
         .prepareDisplay({ path: rel, sha256: hashed.sha256 }, signal)
-        .catch(() => ({
-          ok: false as const,
-          message: 'The picture could not be prepared. Try importing it again.',
-        }));
-      if (!prepared.ok)
+        .catch(() => failed);
+      // The slide editor and an import can have the same picture at once: the one that copied it, let go of just now,
+      // took its file away again (below).
+      const prepared = drawn.ok && !(await stored()) ? failed : drawn;
+      if (!prepared.ok) {
+        // Copied just now, by this stage: with no row to name it, it would stay on this computer's drive for good.
+        if (publication && !this.bySha(hashed.sha256))
+          await rm(target, { force: true }).catch(() => undefined);
         return {
           ok: false,
           issue: {
@@ -676,6 +683,7 @@ export class MediaStore {
             fix: { kind: 'import-again', sourcePath: path },
           },
         };
+      }
     }
     if (picture) return this.stageResult({ kind, name, rel, ...hashed, ...picture }, publication);
     const probe = await probeMedia(target);

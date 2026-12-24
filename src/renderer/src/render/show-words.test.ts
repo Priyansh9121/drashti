@@ -21,7 +21,9 @@ describe('the dark glass round the words over a show whose time stands in it', (
 
   it('is a pill with the same light on its edge, and no smudge: nothing of it fades out', () => {
     const drawn = (glass: boolean) =>
-      renderToStaticMarkup(createElement(Calm, { color: '#ffffff', glass }, 'Placeholder begins in'));
+      renderToStaticMarkup(
+        createElement(Calm, { color: '#ffffff', glass, children: 'Placeholder begins in' }),
+      );
     expect(drawn(false)).toContain('mask-image');
     const pill = drawn(true);
     expect(pill).not.toContain('mask');

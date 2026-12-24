@@ -103,7 +103,7 @@ test('Up in a list: its arrow goes, for the mouse alone, and the rows stand; liv
     await win.evaluate(async (ids) => {
       const { music } = (globalThis as PageGlobals).drashti;
       const list = await music.create('Placeholder arrows');
-      if (!list.ok) throw new Error(list.message);
+      if (!list.ok || list.id === undefined) throw new Error(list.ok ? 'no list' : list.message);
       await music.addTracks(list.id, ids, null);
     }, tones);
     await openSection(win, 'audio');

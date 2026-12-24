@@ -1,12 +1,12 @@
+// eslint-disable-next-line no-restricted-imports -- only this test: a style sheet comes empty to a unit test any other way
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, type Icon } from './icons';
 import { TurningChevron } from './TurningChevron';
 
-const css = readFileSync(join(import.meta.dirname, 'arrows.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
+const css = readFileSync('src/renderer/src/ui/arrows.css', 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
 
 type Point = readonly [number, number];
 /** The strokes a picture is drawn with, whichever end each starts from, in one order. */

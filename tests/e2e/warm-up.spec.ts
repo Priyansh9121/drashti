@@ -3,10 +3,11 @@ import { expect, test } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOWER_THIRD_FONT_CHOICES } from '../../src/shared/lower-third-fonts';
-import { type Movement, MOVEMENTS } from '../../src/shared/looks';
+import { MOVEMENTS } from '../../src/shared/looks';
 import { TRANSITION_KINDS, type TransitionKind } from '../../src/shared/model';
 import { PHASE2_TRANSITIONS } from '../../src/shared/phase2-transition-registry';
-import { HELD_FADES31, isAddedTransition, WORD_MOVES31 } from '../../src/shared/transition-registry';
+import { HALL_MOVES, isHallMove } from '../../src/shared/hall-moves';
+import { isAddedTransition, WORD_MOVES31 } from '../../src/shared/transition-registry';
 import {
   launchApp,
   operatorPage,
@@ -433,21 +434,16 @@ const FADE_500 = 'the 500 ms Fade';
 
 /**
  * How the motion policy draws a kind on a screen that moves `movement` (render/catalogue-motion.ts;
- * reports/ui29/motion/APPROVED-29.json: "no GPU → fallback"). On Calm a kind that is held is the 500 ms Fade
- * (alpha.31, HELD_FADES31, chosen-plays31.test.ts; the ones that play there as on Bold are warmed once, on Bold); so is
- * a WebGL or 3D one where its page draws without the GPU (`gpu`); a refrain is held only where both kirtan slides share
+ * reports/ui29/motion/APPROVED-29.json: "no GPU → fallback"; the ones that play on Calm as on Bold are warmed once, on
+ * Bold). A WebGL or 3D one is the 500 ms Fade where its page draws without the GPU (`gpu`); a refrain is held only
+ * where both kirtan slides share
  * one, else it is a Focus pull (catalogue-motion.test.ts). Every other kind is drawn as itself, for the length it is
- * asked. The six native moments use Fade without a chip; a capable hall must paint each one before its first show.
+ * asked. The native changes of a whole slide use Fade without a chip; a capable hall must paint each one before its
+ * first show.
  */
-function drawnAs(
-  kind: TransitionKind,
-  movement: Movement,
-  gpu: boolean,
-  chip: boolean,
-): TransitionKind | typeof FADE_500 {
+function drawnAs(kind: TransitionKind, gpu: boolean, chip: boolean): TransitionKind | typeof FADE_500 {
   const item = PHASE2_TRANSITIONS.find((i) => i.kind === kind);
-  if (movement === 'calm' && HELD_FADES31.includes(kind)) return FADE_500;
-  if (item && ('shader' in item || 'scene' in item || 'nativeEffect' in item) && !gpu) return FADE_500;
+  if (item && ('shader' in item || 'nativeEffect' in item) && !gpu) return FADE_500;
   // Curved reveal (alpha.31) moves and cuts two whole slides at every frame: a weak computer's is a Fade. It needs no
   // WebGL, so with a chip the LIVE picture draws it as the hall does.
   if (kind === 'curved-reveal' && !chip) return FADE_500;
@@ -456,50 +452,55 @@ function drawnAs(
 
 async function expectNativeWarmPaint(page: Page, scope: string, what: string): Promise<void> {
   const native = PHASE2_TRANSITIONS.filter((item) => 'nativeEffect' in item).map((item) => item.kind);
+  const moves = HALL_MOVES.map((item) => item.kind);
   expect(native).toEqual([
+    'barn-doors-v',
+    'zoom-through',
     'gold-dust',
     'photo-tunnel',
     'letter-portal',
     'line-drawing',
     'whirlwind',
     'universes',
+    ...moves,
   ]);
+  // "Water, glass and light", and the doors and the passage, are drawn on Calm as on Bold, and warmed once.
+  const scenes = MOVEMENTS.flatMap((movement) =>
+    native.filter((kind) => movement !== 'calm' || !isHallMove(kind)).map((kind) => `${kind}/${movement}`),
+  );
   // Before the first show, each native effect must actually paint part-way, not merely advertise its kind.
   await expect
     .poll(
       () =>
         page.evaluate(
-          ({ scope, native, movements }) => {
+          ({ scope, scenes }) => {
             const tree = document.querySelector(scope)?.querySelector('[data-warm-up]')?.shadowRoot;
-            return movements.flatMap((movement) =>
-              native.map((kind) => {
-                const canvas = tree?.querySelector<HTMLCanvasElement>(
-                  `[data-warm-scene="${kind}/${movement}"] canvas[data-transition-shader]`,
-                );
-                if (!canvas || canvas.style.display === 'none' || !canvas.width || !canvas.height)
-                  return false;
-                const context = canvas.getContext('2d');
-                if (!context) return false;
-                for (let y = 1; y < 8; y++)
-                  for (let x = 1; x < 12; x++)
-                    if (
-                      (context.getImageData(
-                        Math.floor((canvas.width * x) / 12),
-                        Math.floor((canvas.height * y) / 8),
-                        1,
-                        1,
-                      ).data[3] ?? 0) > 0
-                    )
-                      return true;
-                return false;
-              }),
-            );
+            return scenes.map((scene) => {
+              const canvas = tree?.querySelector<HTMLCanvasElement>(
+                `[data-warm-scene="${scene}"] canvas[data-transition-shader]`,
+              );
+              if (!canvas || canvas.style.display === 'none' || !canvas.width || !canvas.height) return false;
+              const context = canvas.getContext('2d');
+              if (!context) return false;
+              for (let y = 1; y < 8; y++)
+                for (let x = 1; x < 12; x++)
+                  if (
+                    (context.getImageData(
+                      Math.floor((canvas.width * x) / 12),
+                      Math.floor((canvas.height * y) / 8),
+                      1,
+                      1,
+                    ).data[3] ?? 0) > 0
+                  )
+                    return true;
+              return false;
+            });
           },
-          { scope, native, movements: [...MOVEMENTS] },
+          { scope, scenes },
         ),
-      { message: `${what}: all six native effects painted before first show` },
+      { message: `${what}: every native effect painted before first show` },
     )
-    .toEqual(Array.from({ length: native.length * MOVEMENTS.length }, () => true));
+    .toEqual(scenes.map(() => true));
 }
 
 /**
@@ -529,11 +530,11 @@ async function expectWarmUp(
     for (const kind of TRANSITION_KINDS.filter((k) => k !== 'cut')) {
       const s = scenes.find((x) => x.key === `${kind}/${movement}`);
       // Drawn on Calm as on Bold where it is chosen (alpha.31): warmed once, so the start takes no longer.
-      if (movement === 'calm' && WORD_MOVES31.includes(kind)) {
+      if (movement === 'calm' && (WORD_MOVES31.includes(kind) || isHallMove(kind))) {
         expect(s, `${what}: ${kind} on calm is drawn once, on bold`).toBeUndefined();
         continue;
       }
-      const drawn = drawnAs(kind, movement, gpu, chip);
+      const drawn = drawnAs(kind, gpu, chip);
       if (drawn === FADE_500) {
         // Looked at 4 s into the 10 s the warm-up asks (render/WarmUp.tsx: PART 0.4 of MAX_TRANSITION_MS), its 500 ms
         // Fade is over: the slide come in whole, no transition left. What it draws on air, the Fade, is warmed
