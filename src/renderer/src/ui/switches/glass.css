@@ -27,13 +27,12 @@
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    opacity: 0;
-    background-color: var(--console-tg, var(--color-primary));
+    background-color: transparent;
     box-shadow:
-      inset 0 0 0 1px rgb(255 255 255 / 30%),
-      inset 0 calc(5 * var(--u)) calc(5 * var(--u)) calc(-3 * var(--u)) rgb(255 255 255 / 42%),
-      inset 0 calc(-3 * var(--u)) calc(4 * var(--u)) calc(-2 * var(--u)) rgb(0 0 0 / 34%),
-      0 0 0 1px light-dark(rgb(20 22 30 / 34%), rgb(0 0 0 / 60%));
+      inset 0 0 0 1px transparent,
+      inset 0 calc(5 * var(--u)) calc(5 * var(--u)) calc(-3 * var(--u)) transparent,
+      inset 0 calc(-3 * var(--u)) calc(4 * var(--u)) calc(-2 * var(--u)) transparent,
+      0 0 0 1px transparent;
   }
 
   & > span {
@@ -57,10 +56,16 @@
   }
 
   &[data-on]::before {
-    opacity: 1;
+    background-color: var(--console-tg, var(--color-primary));
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 30%),
+      inset 0 calc(5 * var(--u)) calc(5 * var(--u)) calc(-3 * var(--u)) rgb(255 255 255 / 42%),
+      inset 0 calc(-3 * var(--u)) calc(4 * var(--u)) calc(-2 * var(--u)) rgb(0 0 0 / 34%),
+      0 0 0 1px light-dark(rgb(20 22 30 / 34%), rgb(0 0 0 / 60%));
   }
+  /* Its place is `translate`: `transform` is the movement's own (use-console-toggle30.ts). */
   &[data-on] > span {
-    transform: translateX(calc(20 * var(--u)));
+    translate: calc(20 * var(--u)) 0;
     background: radial-gradient(
       62% 62% at 38% 26%,
       #ffffff,
@@ -73,7 +78,9 @@
       0 2px 4px rgb(0 0 0 / 42%);
   }
   &[data-moves]::before {
-    transition: opacity var(--a30-move) var(--a30-out);
+    transition:
+      background-color var(--a30-move) var(--a30-out),
+      box-shadow var(--a30-move) var(--a30-out);
   }
 }
 /* Its bead widens under the finger and travels from that width, as a plain switch's knob does (smooth31.css). */
