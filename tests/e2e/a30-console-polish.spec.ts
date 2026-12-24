@@ -310,13 +310,14 @@ for (const id of ['s58', 's76', 's75', 's37']) {
             const viewport = await win.evaluate(() => ({ width: innerWidth, height: innerHeight }));
             const box = await tools.first().boundingBox();
             if (!box) throw new Error('Missing native tool target');
-            const pixel = (x: number, y: number) => {
+            const pixelOf = (image: ReturnType<typeof decodePng>) => (x: number, y: number) => {
               const offset =
                 (Math.floor((y * image.height) / viewport.height) * image.width +
                   Math.floor((x * image.width) / viewport.width)) *
                 4;
               return [...image.rgba.slice(offset, offset + 3)];
             };
+            const pixel = pixelOf(image);
             const hex = (channels: readonly number[]) =>
               `#${channels
                 .slice(0, 3)
@@ -411,6 +412,32 @@ for (const id of ['s58', 's76', 's75', 's37']) {
               contrastRatio(line, hex(ground)),
               'real pixels: the pane’s line stands out from the rail’s ground',
             ).toBeGreaterThanOrEqual(1.5);
+            // On that pane the open tool stands out by its ring, and the one pointed at by the light under it.
+            const [open, pointed] = [tools.nth(1), tools.nth(3)];
+            await open.click();
+            await expect(open).toHaveAttribute('data-chosen');
+            await pointed.hover();
+            await expect(pointed).toHaveCSS('background-image', /linear-gradient/u);
+            const lit = pixelOf(
+              decodePng(
+                await win.screenshot({ path: testInfo.outputPath(`${id}-${mode}-${width}-lit.png`) }),
+              ),
+            );
+            const [ring, light] = [await open.boundingBox(), await pointed.boundingBox()];
+            if (!ring || !light) throw new Error('Missing lit tool');
+            const beside = (at: { x: number }, y: number) => hex(lit(at.x - 0.5, y));
+            const half = ring.y + ring.height / 2;
+            expect(
+              contrastRatio(hex(lit(ring.x + 1, half)), beside(ring, half)),
+              'real pixels: the open tool’s ring on the pane',
+            ).toBeGreaterThanOrEqual(3);
+            expect(
+              contrastRatio(hex(lit(light.x + light.width / 2, light.y + 2.5)), beside(light, light.y + 2.5)),
+              'real pixels: the light under the tool pointed at, on the pane',
+            ).toBeGreaterThanOrEqual(1.25);
+            await open.click();
+            await expect(open).not.toHaveAttribute('data-chosen');
+            await win.mouse.move(0, 0);
           }
           await win.screenshot({ path: testInfo.outputPath(`${id}-${mode}-${width}-polish.png`) });
         }
