@@ -805,8 +805,17 @@ export class ShowEngine {
     const id = was?.in[was.at]?.id;
     if (!was || id === undefined) return {};
     if (live.presentationId !== null) return { slideId: id };
-    const under = layers.slide?.slide.id === id ? this.source.order(layers.slide.presentationId, null) : null;
-    const now = under && placeNow(was, under.slides);
+    const { slide } = layers;
+    if (slide?.slide.id !== id) return {};
+    // A library that fails costs the place alone, never the save.
+    const now = this.meanwhile(
+      'reading the place of the slide up',
+      () => {
+        const list = this.source.order(slide.presentationId, null);
+        return list && placeNow(was, list.slides);
+      },
+      null,
+    );
     return now && 'goneAt' in now ? now : {};
   }
 
@@ -3682,8 +3691,8 @@ export class ShowEngine {
    * stepBack); a deck's slide put back while its step still moved shows its last frame. A sound playing across slides
    * plays on as it is (across-slides.ts): Back never stops it, so Next never starts it again.
    */
-  private backLayers(was: Layers): Layers {
-    const layers = keptPlaying(this.withLengths(was), this.state.layers.audio);
+  private backLayers(was: Layers, live: LiveCursor): Layers {
+    const layers = keptPlaying(this.withLengths(was), this.state.layers.audio, live);
     const back = layers.slide;
     if (!back?.slide.deck) return layers;
     const now = this.state.layers.slide;
@@ -3930,7 +3939,7 @@ export class ShowEngine {
         if (last?.toLive === this.state.live && last.toLayers === this.state.layers) {
           this.steps.pop();
           const { live, layers } = this.asNow(last.live, last.layers);
-          const put = this.goesOn(this.backLayers(layers), last.at);
+          const put = this.goesOn(this.backLayers(layers, live), last.at);
           // What the Next before it left is up again, whatever is another in it by now (the words mended, the music at its
           // next track): Back after Back undoes that one too.
           const below = this.steps.at(-1);
