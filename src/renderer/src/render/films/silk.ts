@@ -38,9 +38,6 @@ import {
 /** Where the ring hangs, from the silk's right end, and how wide its opening is. */
 const RING = { off: 58, radius: 54, tube: 6.5, turn: 1.02 };
 
-/** How long the one slow light over the silk lasts. */
-const BREATH = 5200;
-
 const CLOTH = `
 ${CAMERA}
 uniform vec4 uPlate;
@@ -130,7 +127,6 @@ uniform vec3 uAccent;
 uniform float uWoven;  // how far across the words are woven in
 uniform float uOnSilk; // 1 while the words are the silk's own, 0 once the page's stand there
 uniform float uFlat;   // 1 when the words are the page's own plain colour
-uniform float uBreath; // where one slow light passes over it, once it lies still
 uniform float uSolid;
 in vec2 vAt;
 in vec3 vWhere;
@@ -166,9 +162,6 @@ void main() {
   vec3 c = mix(deep, uGround * 1.12, smoothstep(.05, .8, lit));
   c += light * shine * .42 + vec3(.80, .86, 1.) * gloss * .20;
   c += mix(uGround, uAccent, .55) * edge * .34 * lit;
-  // Lying still, one slow light goes over it, broken by the threads.
-  float band = (vAt.x * uPlate.z + (vAt.y - .5) * uPlate.w * .9) / uPlate.z - uBreath;
-  c += light * exp(-band * band * 46.) * (.30 + .16 * noise(m * vec2(.02, .35)));
   c *= valley;
 
   // The border: gold thread along every edge, a row of small diamonds between two lines, wider at the two ends.
@@ -192,7 +185,7 @@ void main() {
   float woven = smoothstep(px, -px, abs(e - 18.5) - 9.);
   vec3 gn = normalize(n + vec3(sin(m.x * 2.1) * .12 - .10, sin(m.y * 2.1) * .12 - .42, 0));
   vec3 g = gold(gn) * mix(uAccent * 1.3, vec3(1), .45);
-  g = mix(g, vec3(1., .92, .70), clamp(shine * .5 + gloss * .3 + exp(-band * band * 46.) * .5, 0., 1.)) * mix(.5, 1., valley);
+  g = mix(g, vec3(1., .92, .70), clamp(shine * .5 + gloss * .3, 0., 1.)) * mix(.5, 1., valley);
   c = mix(c, g * .42, woven * .62);
   c = mix(c, g * 1.12, zari * .97);
 
@@ -352,7 +345,6 @@ class Silk implements FilmDrawing {
       .set('uWoven', ramp(come, 0.42, 0.99))
       .set('uOnSilk', moving(frame) ? 1 : 0)
       .set('uFlat', phase === 'in' ? ramp(come, 0.84, 1) : 1 - ramp(go, 0, 0.2))
-      .set('uBreath', mix(-0.5, 1.6, phase === 'in' ? 0 : phase === 'out' ? 1 : clamp(frame.ms / BREATH)))
       .set('uSolid', opacity)
       .texture('uText', 0, words);
     this.sheet.draw();
@@ -380,7 +372,6 @@ export const silk: Film = {
   pad: [48, 70, 50, 70],
   bleed: [120, 420, 120, 900],
   colours: { ground: '#132266', ink: '#fff4db', light: '#dbab4d' },
-  settleMs: BREATH,
   line: ({ ink }) => ({ color: ink }),
   // While it moves the words are the silk's own threads: they fold with it.
   words: wordsAtRest,

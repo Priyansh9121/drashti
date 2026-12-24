@@ -39,9 +39,6 @@ import {
 /** How thick a letter is. */
 const THICK = 15;
 
-/** How long the one slow light along the row lasts, once it stands. */
-const BREATH = 5200;
-
 /** Where each letter is and how it is turned, from the time alone. */
 const POSE = `
 uniform float uCome;
@@ -262,7 +259,7 @@ void main() {
   // Its edges: lit above and left, gold.
   float rim = smoothstep(2.2, .6, -d);
   float up = smoothstep(b.w, 0., vAt.y - b.y);
-  c = mix(c, uAccent * (.30 + .75 * up * smoothstep(1.15, .0, m.x)), rim * .9);
+  c = mix(c, uAccent * (.46 + .60 * up * smoothstep(1.15, .0, m.x)), rim * .9);
   float s = shade(vAt, b.xy + b.zw * .5 + vec2(9, 14), b.zw * .5, 26.) * .5 * uOpen;
   // The hairline, a bead of light at its end while it runs; a letter that reaches down to it has room.
   float run = uLine.x + uLine.z;
@@ -302,21 +299,16 @@ class MovingType implements FilmDrawing {
 
   paint(frame: FilmFrame, view: FilmPlace): void {
     const { solid, programs } = this;
-    const { colours, opacity, phase } = frame;
+    const { colours, opacity } = frame;
     const place = placeOf(frame, view);
     const { come, go } = progress(frame);
     const name = nameOf(frame.words);
     const letters = this.letters(frame.words, view.pixels);
     const start = place.x + name.x;
     // The light passes along the row as the letters turn, and once more, quicker, as they go.
-    const slow = phase === 'rest' ? clamp(frame.ms / BREATH) : 0;
-    const pass = go > 0 ? ramp(go, 0, 0.95) : slow > 0 ? slow : clamp((come - 0.1) / 0.86);
+    const pass = go > 0 ? ramp(go, 0, 0.95) : clamp((come - 0.1) / 0.86);
     const bright =
-      go > 0
-        ? ramp(go, 0, 0.12) * (1 - ramp(go, 0.8, 1))
-        : slow > 0
-          ? 0.5 * Math.sin(Math.PI * slow) ** 2
-          : ramp(come, 0.04, 0.2) * (1 - ramp(come, 0.86, 1));
+      go > 0 ? ramp(go, 0, 0.12) * (1 - ramp(go, 0.8, 1)) : ramp(come, 0.04, 0.2) * (1 - ramp(come, 0.86, 1));
     const open = out3(come / 0.3) * (1 - ramp(go, 0.6, 0.94));
     const end = place.x + place.w - PAD;
     const from = mix(start, end, ramp(go, 0.5, 1));
@@ -402,7 +394,6 @@ export const movingType: Film = {
   pad: [36, PAD, 40, PAD],
   bleed: [150, 380, 90, 150],
   colours: { ground: '#0e0d0d', ink: '#fff6e3', light: '#f2bd61' },
-  settleMs: BREATH,
   line: ({ ink }) => ({ color: ink }),
   words(frame, line) {
     // The name's letters are the drawing's own while they turn.
