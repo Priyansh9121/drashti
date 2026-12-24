@@ -340,6 +340,8 @@ test('a press on what an open dropdown half covers only closes it, and a clicker
       const { slide } = (await engineState(win)).layers;
       return slide?.presentationId === slides ? slide.slideIndex : null;
     };
+    // In the smallest window there is no room for the row, and the system's own list opens.
+    await sizeOperatorWindow(app, win, { width: 1440, height: 900 });
     await openSection(win, 'stage');
     const size = win.getByRole('combobox', { name: 'Size of the stage message' });
     const row = win.getByTestId('choices-row');
@@ -449,7 +451,8 @@ test('a message pinned to the quick bar rises over the others to the top of Mess
         await messages.create({ name, template: 'Placeholder words', fields: {} });
     });
     await openSection(win, 'messages');
-    const rows = win.getByTestId('message-row');
+    // The made-up library has a message of its own already.
+    const rows = win.getByTestId('message-row').filter({ hasText: /Placeholder [ABC]/u });
     const names = async () =>
       (await rows.allTextContents()).map((words) => /Placeholder ([ABC])/u.exec(words)?.[1] ?? '').join('');
     await expect.poll(names).toBe('ABC');
@@ -565,12 +568,7 @@ test('connected phones are letters one over the other, which fan out over their 
     expect(open.y + open.height).toBeLessThanOrEqual(645);
     expect(open.x).toBeGreaterThanOrEqual(card.x - 1);
     expect(open.x + open.width).toBeLessThanOrEqual(card.x + card.width + 1);
-    // Esc puts it away, and so does going from it.
-    await win.keyboard.press('Escape');
-    await expect(fan).toHaveCount(0);
-    await win.mouse.move(2, 2);
-    await faces.hover();
-    await expect(fan).toBeVisible();
+    // Going from it puts it away.
     await win.mouse.move(2, 2);
     await expect(fan).toHaveCount(0);
     // By the keyboard it is there at once, and Esc puts it away, not the panel.
@@ -581,6 +579,16 @@ test('connected phones are letters one over the other, which fan out over their 
     await win.keyboard.press('Escape');
     await expect(fan).toHaveCount(0);
     await expect(panel).toBeVisible();
+    // Only pointed at, it goes as a tip does: Esc puts it away, and still does what it does here.
+    await panel
+      .getByTestId('device-row')
+      .first()
+      .click({ position: { x: 4, y: 4 } });
+    await faces.hover();
+    await expect(fan).toBeVisible();
+    await win.keyboard.press('Escape');
+    await expect(fan).toHaveCount(0);
+    await expect(panel).toHaveCount(0);
   } finally {
     for (const line of lines) line.close();
     await app.close();

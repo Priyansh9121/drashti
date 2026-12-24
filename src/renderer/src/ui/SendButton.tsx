@@ -28,7 +28,7 @@ export function useSending(): Sending {
   useEffect(() => () => window.clearTimeout(back.current), []);
   const send: Sending['send'] = async (how, lands) => {
     // Its words change; the key, and what stands beside it, keep their places.
-    if (key.current) key.current.style.minWidth = `${String(key.current.offsetWidth)}px`;
+    if (key.current) key.current.style.minWidth = getComputedStyle(key.current).width;
     window.clearTimeout(back.current);
     const slow = window.setTimeout(() => setSays('sending'), AT_ONCE_MS);
     const went = await how().catch(() => false);
