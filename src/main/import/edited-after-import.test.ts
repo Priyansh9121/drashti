@@ -109,26 +109,29 @@ async function broughtIn(name: string, bytes: string | Buffer) {
     writeFileSync(path, i === 0 || typeof bytes !== 'string' ? bytes : `${bytes}\n\nPlaceholder more\n`);
     return path;
   });
-  const run = await runImport({
-    db,
-    media: new MediaStore(db, { dir: mediaDir, freeBytes: () => 1024 ** 4 }),
-    runId: randomUUID(),
-    paths,
-    options: {},
-    progressEveryMs: 0,
-    converters: true,
-    ffmpeg: join(root, 'placeholder-ffmpeg'),
-    drawPdf: () => Promise.resolve({ ok: false, message: 'Nothing is drawn here.' }),
-    // A table or drawing Drashti does not draw itself comes in as its slide's picture.
-    quickLookPictures: (_file, outDir) => {
-      mkdirSync(outDir, { recursive: true });
-      const file = join(outDir, '1.png');
-      writeFileSync(file, editablePicture());
-      const pages = [{ index: 0, file, notes: '' }];
-      return Promise.resolve({ ok: true, width: 1920, height: 1080, pages, total: 1, failed: [] });
-    },
-  });
-  const items = new ImportRepo(db).report(run.id)?.items ?? [];
+  const bring = async (these: string[]) => {
+    const run = await runImport({
+      db,
+      media: new MediaStore(db, { dir: mediaDir, freeBytes: () => 1024 ** 4 }),
+      runId: randomUUID(),
+      paths: these,
+      options: {},
+      progressEveryMs: 0,
+      converters: true,
+      ffmpeg: join(root, 'placeholder-ffmpeg'),
+      drawPdf: () => Promise.resolve({ ok: false, message: 'Nothing is drawn here.' }),
+      // A table or drawing Drashti does not draw itself comes in as its slide's picture.
+      quickLookPictures: (_file, outDir) => {
+        mkdirSync(outDir, { recursive: true });
+        const file = join(outDir, '1.png');
+        writeFileSync(file, editablePicture());
+        const pages = [{ index: 0, file, notes: '' }];
+        return Promise.resolve({ ok: true, width: 1920, height: 1080, pages, total: 1, failed: [] });
+      },
+    });
+    return new ImportRepo(db).report(run.id)?.items ?? [];
+  };
+  const items = await bring(paths);
   const ids = items.flatMap(({ target }) => (target?.kind === 'presentation' ? [target.id] : []));
   expect(ids.length, 'presentations made').toBeGreaterThan(0);
   const deps: Parameters<typeof registerWordsIpc>[0] = {
@@ -152,6 +155,9 @@ async function broughtIn(name: string, bytes: string | Buffer) {
   });
   return {
     ids: [...new Set(ids)],
+    presentations,
+    /** The first file brought in once more. */
+    again: () => bring(paths.slice(0, 1)),
     said: items.flatMap(({ issues }) => issues.map(({ message }) => message)),
     /** Each slide's words as the hall shows them (one that cannot be read back shows nothing). */
     shown: (id: string) =>
@@ -348,4 +354,41 @@ it('words too many for their slide are not saved, wherever they are typed: the s
   expect(handlers.get('kirtans:set-details')?.({}, id, KIRTAN)).toMatchObject({ ok: true });
   expect(handlers.get('kirtans:make-transliteration')?.({}, id, 'plain', 'ask')).toMatchObject(refusal);
   expect(made.shown(id)).toEqual(before);
+});
+
+it('words for more than 2,000 slides are refused, pasted or edited, and nothing is lost', async () => {
+  const verses = (n: number) => many(n, (i) => `Placeholder ${String(i)}\n\n`);
+  const made = await broughtIn('song.txt', verses(2000));
+  const [id = ''] = made.ids;
+  const before = made.shown(id);
+  expect(before).toHaveLength(2000);
+  const all = () => made.presentations.list().length;
+  const there = all();
+  const refusal = (sentence: RegExp) => ({ ok: false, message: expect.stringMatching(sentence) as string });
+  expect(handlers.get('library:new-from-words')?.({}, 'Placeholder', verses(2500))).toMatchObject(
+    refusal(/make 2,500 slides, 500 more than .*nothing was saved.*two presentations/u),
+  );
+  expect(handlers.get('library:save-words')?.({}, id, `Placeholder new\n\n${verses(2000)}`)).toMatchObject(
+    refusal(/make 2,001 slides, 1 more than/u),
+  );
+  expect(made.shown(id)).toEqual(before);
+  expect(all()).toBe(there);
+});
+
+it('a long talk that came in without all its words before gets them when it is imported again', async () => {
+  const text = talk(HINDI, 45_000);
+  const made = await broughtIn('talk.txt', text);
+  const [id = ''] = made.ids;
+  // As alpha.30 took it in: one slide, its words cut, or none to be read.
+  const rows = made.presentations.content(id);
+  if (!rows) throw new Error('It is not in the library.');
+  made.presentations.setContent({ ...rows, slides: rows.slides.slice(0, 1), elements: [] });
+  expect(made.shown(id)).toEqual(['']);
+  const [item] = await made.again();
+  expect(item).toMatchObject({ outcome: 'kept-both' });
+  expect(said(made.shown(item?.target?.kind === 'presentation' ? item.target.id : '').join(''))).toBe(
+    said(text),
+  );
+  // It has them now: brought in once more, it is unchanged.
+  expect(await made.again()).toMatchObject([{ outcome: 'skipped' }]);
 });

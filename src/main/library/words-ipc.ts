@@ -11,7 +11,14 @@ import { log } from '../log';
 import { driveFull, errorCode, isFull } from '../plain-errors';
 import type { Revisions } from './revisions';
 import type { NewSlideLook } from './words';
-import { applyWords, legacyFonts, presentationFromWords, tooManyWords, wordsOf } from './words';
+import {
+  applyWords,
+  legacyFonts,
+  presentationFromWords,
+  tooManySlides,
+  tooManyWords,
+  wordsOf,
+} from './words';
 import { nfc } from '../../shared/nfc';
 
 /*
@@ -83,7 +90,10 @@ export function registerWordsIpc({
           message: `This presentation has text in a legacy font (${fonts.join(', ')}), which cannot be edited as plain text yet.`,
         };
       // In one form, NFC (Sessions 31–36, I18N-6): text enters the library here.
-      const change = applyWords(before, nfc(words.data), lookFor(before.themeId, before));
+      const typed = nfc(words.data);
+      const over = tooManySlides(typed);
+      if (over) return over;
+      const change = applyWords(before, typed, lookFor(before.themeId, before));
       if (!change) return { ok: false, message: 'There are no words to make slides from.' };
       const tooMany = tooManyWords(before, change.rows);
       if (tooMany) return tooMany;
@@ -102,6 +112,9 @@ export function registerWordsIpc({
       const words = wordsSchema.safeParse(text);
       if (!n.success) return { ok: false, message: 'Give the presentation a name.' };
       if (!words.success) return { ok: false, message: 'Those words cannot be saved.' };
+      const typed = nfc(words.data);
+      const over = tooManySlides(typed);
+      if (over) return over;
       // Inserting and applying the default look are one save: neither may be left
       // behind when the other runs out of space (or the app quits between them).
       const id = db.transaction(() => {
@@ -110,7 +123,7 @@ export function registerWordsIpc({
         const input = presentationFromWords(
           libraryId,
           presentations.uniqueName(libraryId, nfc(n.data)),
-          nfc(words.data),
+          typed,
           lookFor(null, size),
           size,
         );

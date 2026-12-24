@@ -855,7 +855,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     kind: SourceKind,
     ref: string | null,
     hash: string,
-    /** The same file imported before is imported again all the same (a deck that can now have its animations). */
+    /** The same file imported before comes in again: a deck can now have its animations, a long text all its words. */
     again?: (id: string) => boolean,
   ): Decided | null => {
     const fileName = basename(file.path);
@@ -872,8 +872,12 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       earlier.find((e) => e.sourceHash === hash) ??
       (earlier.length === 0 ? presentations.findByHash(kind, hash, passOver) : null);
     time('lookup', t);
-    // When a deck can now come in with its animations, keep the earlier pictures and any edits beside it.
+    // When it can now come in with what it lacked, keep the earlier import and any edits beside it.
     if (same && again?.(same.id)) {
+      const [its, was] =
+        kind === 'pictures'
+          ? ['its animations', 'it came in as pictures before']
+          : ['all its words', 'some of them were left out before'];
       const decided = ctx.options.decisions?.[where.sourcePath] ?? ctx.options.onConflict ?? 'keep-both';
       if (decided === 'ask') {
         record({
@@ -881,12 +885,12 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
           outcome: 'conflict',
           name: same.name,
           target: { kind: 'presentation', id: same.id },
-          message: 'It can now come in with its animations: it came in as pictures before.',
+          message: `It can now come in with ${its}: ${was}.`,
           issues: [
             {
               severity: 'warning',
-              code: 'deck-can-animate',
-              message: `${fileName} can now come in with its animations. Replace “${same.name}” with it (what was changed in it since is lost), or keep both?`,
+              code: 'can-bring-more',
+              message: `${fileName} can now come in with ${its}. Replace “${same.name}” with it (what was changed in it since is lost), or keep both?`,
               fix: { kind: 'choose', sourcePath: where.sourcePath },
             },
           ],
@@ -976,7 +980,11 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     phase?: { early: true } | { after: EarlyShown },
   ): Promise<EarlyShown | null> => {
     const base = { sourcePath: where.sourcePath, format: reportFormat(kind), counts: NO_COUNTS };
-    const decided = decidedAlready ?? decideEarlier(file, where, kind, parsed.ref, hash);
+    // A text whose long slides go on in the next came in without the end of them before alpha.31, or as empty slides.
+    const lacksWords = (id: string) =>
+      parsed.issues.some(({ code }) => code === 'goes-on') &&
+      (presentations.content(id)?.slides.length ?? 0) < slideCount(parsed);
+    const decided = decidedAlready ?? decideEarlier(file, where, kind, parsed.ref, hash, lacksWords);
     if (!decided) return null;
     const { latest, choice } = decided;
     if ((kind === 'text' || kind === 'docx') && slideCount(parsed) === 0) {

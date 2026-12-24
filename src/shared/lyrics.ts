@@ -16,7 +16,7 @@
  * Text before the first header goes into a group with no name.
  */
 
-import { TEXT_MOST } from './model';
+import { SLIDES_MOST, TEXT_MOST } from './model';
 import { nfc } from './nfc';
 import { cutText } from './text';
 
@@ -56,8 +56,9 @@ function partsOf(line: string): string[] {
   let rest = nfc(line);
   while (rest.length > TEXT_MOST.letters) {
     const most = cutText(rest, TEXT_MOST.letters);
-    const part = (SENTENCES.exec(most) ?? /^.+ /su.exec(most))?.[0] ?? most;
-    if (part === '') break;
+    // One letter with more marks than that is no letter of any language: it is cut as it comes.
+    const part =
+      (SENTENCES.exec(most) ?? /^.+ /su.exec(most))?.[0] ?? (most || rest.slice(0, TEXT_MOST.letters));
     parts.push(part.trimEnd());
     rest = rest.slice(part.length).trimStart();
   }
@@ -86,7 +87,7 @@ function slidesThatFit(lines: readonly string[]): string[][] {
 }
 
 /** `fit`: words too many for one slide go on in the next. Without, a slide's words stay together, however many. */
-export function parseLyrics(text: string, maxSlides = 2000, fit = false): ParsedLyrics {
+export function parseLyrics(text: string, maxSlides = SLIDES_MOST, fit = false): ParsedLyrics {
   const lines = text
     .replace(/\r\n?/gu, '\n')
     .split('\n')

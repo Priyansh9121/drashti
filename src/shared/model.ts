@@ -260,6 +260,8 @@ export interface TableCell {
 
 /** The most letters and runs one text box holds (model-schema.ts): one with more could not be read back. */
 export const TEXT_MOST = { letters: 20_000, runs: 2_000 };
+/** As many slides as one presentation is made of, whether its words are typed, pasted or brought in. */
+export const SLIDES_MOST = 2_000;
 
 export interface TextElement extends ElementBase {
   kind: 'text';

@@ -1,5 +1,5 @@
 import type { ImportIssue } from '../../../shared/import';
-import type { TextElement, TextRun, TextStyle } from '../../../shared/model';
+import { SLIDES_MOST, type TextElement, type TextRun, type TextStyle } from '../../../shared/model';
 import { mainLang, mergeRuns, withDetectedLangs } from '../../../shared/text-runs';
 import { decodeText } from '../decode';
 import type { LegacyFontUse } from '../legacy-fonts';
@@ -14,7 +14,6 @@ import type { ParsedArrangement, ParsedGroup, ParsedPresentation, ParsedSlide } 
  * paragraphs as the lines, with the runs each line was typed in.
  */
 
-const MAX_SLIDES = 2_000;
 /** Groups without text named one by one; a file of nothing but headings would fill the report. */
 const EMPTY_GROUPS_NAMED = 20;
 
@@ -89,12 +88,12 @@ export function lyricsPresentation(
   issues: ImportIssue[],
   typed?: TypedLines,
 ): ParsedPresentation {
-  const parsed = parseLyrics(text, MAX_SLIDES, true);
+  const parsed = parseLyrics(text, undefined, true);
   if (parsed.droppedSlides > 0) {
     issues.push({
       severity: 'warning',
       code: 'too-many-slides',
-      message: `Only the first ${MAX_SLIDES.toLocaleString('en')} slides were imported; ${parsed.droppedSlides} more were left out.`,
+      message: `Only the first ${SLIDES_MOST.toLocaleString('en')} slides were imported; ${parsed.droppedSlides} more were left out.`,
       fix: null,
     });
   }
@@ -102,7 +101,7 @@ export function lyricsPresentation(
     issues.push({
       severity: 'warning',
       code: 'goes-on',
-      message: `${slidesHave(parsed.goOn)} more words than one slide can hold, so they go on in the next: none is left out. To choose where a slide ends, put an empty line there in the file, then import it again.`,
+      message: `${slidesHave(parsed.goOn)} more words than one slide can hold, so they go on in the next${parsed.droppedSlides > 0 ? '' : ': none is left out'}. To choose where a slide ends, put an empty line there in the file, then import it again.`,
       fix: null,
     });
   for (const name of parsed.emptyGroups.slice(0, EMPTY_GROUPS_NAMED)) {

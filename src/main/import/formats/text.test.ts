@@ -87,6 +87,13 @@ describe('parseLyricsText', () => {
     expect(p.issues.map((i) => i.code)).toEqual(['goes-on']);
   });
 
+  it('says nothing is left out only where nothing is', () => {
+    const p = parse(`${'Placeholder\n\n'.repeat(1998)}${'Placeholder words. '.repeat(4800)}`);
+    expect(p.issues.map((i) => i.code)).toEqual(['too-many-slides', 'goes-on']);
+    expect(p.issues[0]?.message).toContain('left out');
+    expect(p.issues[1]?.message).toMatch(/^Slide 1999 has more words .* go on in the next\. To choose/u);
+  });
+
   it('names presentations after the file', () => {
     expect(nameFromFile('/a/b/Placeholder Song.txt')).toBe('Placeholder Song');
     expect(nameFromFile('C:\\Lyrics\\Other Song.TXT')).toBe('Other Song');

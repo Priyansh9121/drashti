@@ -57,7 +57,7 @@ describe('lyrics as plain text', () => {
     }
     // ...else to the end of a word, where there is one; never inside a letter, however many marks it has.
     expect(lengths('word '.repeat(5000)).slides).toEqual([19_999, 4999]);
-    expect(lengths(`a${'\u0301'.repeat(30_000)}`).slides).toEqual([30_000]);
+    expect(lengths(`a${'\u0301'.repeat(30_000)}`).slides).toEqual([20_000, 10_000]);
     // More looks than one text box holds: a line of each language in turn.
     expect(lengths('एक\none\n'.repeat(1500)).slides).toHaveLength(2);
     expect(lengths('x'.repeat(90_000), 3)).toEqual({
