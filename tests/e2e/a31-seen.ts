@@ -358,7 +358,7 @@ export async function statesOf(
       out.lit = of(rest, await picture());
     });
   // A switch is drawn from what it is, not from what is said of it: it is switched over, and back.
-  if (checked !== null && !kind.off) {
+  if (checked && !kind.off) {
     const over = async (to: string) => {
       await at.click();
       await page.mouse.move(1, 1);

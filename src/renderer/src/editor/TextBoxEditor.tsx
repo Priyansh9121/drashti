@@ -31,6 +31,7 @@ import {
   revokeSourceContent,
   startEditing,
   stopEditing,
+  type TypeAt,
   undo as undoStep,
   useEditor,
 } from './editor-store';
@@ -51,6 +52,7 @@ import {
   toggleWords,
   unlistAtStart,
   withRuns,
+  wordAround,
 } from './runs-doc';
 
 /*
@@ -380,11 +382,12 @@ export function TextBoxEditor({
         },
         // Nothing is dropped in: words are typed or pasted.
         handleDrop: () => true,
-        // The second press of the double-click that opened the box puts the caret there; it chooses no word.
+        // The second press of the double-click that opened the box chooses the word there.
         handleDOMEvents: {
           mousedown: (_view, event) => {
             if (event.detail !== 2 || event.timeStamp - opened > 500) return false;
             event.preventDefault();
+            typeAt({ x: event.clientX, y: event.clientY, word: true });
             return true;
           },
         },
@@ -393,10 +396,14 @@ export function TextBoxEditor({
     view.current = pm;
     active = { view: pm, elementId: el.id, commit: () => commitWords(pm, el.id, slideId) };
     pm.focus();
-    // The caret where the double-click was, or after the last word.
-    const pos = at ? pm.posAtCoords({ left: at.x, top: at.y })?.pos : undefined;
-    const doc = pm.state.doc;
-    pm.dispatch(pm.state.tr.setSelection(TextSelection.create(doc, pos ?? doc.content.size - 1)));
+    // The caret where the click was, or after the last word; the word a double-click was on, chosen.
+    const typeAt = (place: TypeAt | null) => {
+      const pos = place ? pm.posAtCoords({ left: place.x, top: place.y })?.pos : undefined;
+      const { doc, tr } = pm.state;
+      const word = place?.word && pos !== undefined ? wordAround(doc, pos) : null;
+      pm.dispatch(tr.setSelection(word ?? TextSelection.create(doc, pos ?? doc.content.size - 1)));
+    };
+    typeAt(at);
     return () => {
       if (active?.view === pm) active = null;
       pm.destroy();
