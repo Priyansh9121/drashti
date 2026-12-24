@@ -1230,11 +1230,13 @@ test('up: Next comes at once as an animated timer that waited goes up', async ()
     }
 });
 
-/** How much of a show's own canvas in the hall has something on it, frame by frame from now: the one before it is still fading out. */
+/** A frame of a show in the hall: when, how much of its canvas has something on it, and how much more red than green its middle is. */
+type Ink = [at: number, ink: number, red: number];
+/** Its own canvas, frame by frame from now: the one before it is still fading out. */
 const watchInk = (digits: TimerShow) =>
   hall().evaluate((show) => {
-    const page = globalThis as unknown as { seen31: [number, number][] };
-    const mine: [number, number][] = (page.seen31 = []);
+    const page = globalThis as unknown as { seen31: Ink[] };
+    const mine: Ink[] = (page.seen31 = []);
     const small = document.createElement('canvas');
     small.width = 96;
     small.height = 54;
@@ -1247,8 +1249,13 @@ const watchInk = (digits: TimerShow) =>
         ctx.drawImage(timer, 0, 0, 96, 54);
         const { data } = ctx.getImageData(0, 0, 96, 54);
         let ink = 0;
-        for (let i = 3; i < data.length; i += 4) ink += data[i] ?? 0;
-        mine.push([at, ink / 255]);
+        let red = 0;
+        for (let i = 3; i < data.length; i += 4) {
+          ink += data[i] ?? 0;
+          const [x, y] = [((i - 3) / 4) % 96, Math.floor(i / 384)];
+          if (x >= 24 && x < 72 && y >= 14 && y < 34) red += (data[i - 3] ?? 0) - (data[i - 2] ?? 0);
+        }
+        mine.push([at, ink / 255, red / 960]);
       }
       requestAnimationFrame(look);
     };
@@ -1265,7 +1272,7 @@ async function inkPictures(name: string): Promise<void> {
         (after) =>
           new Promise<number>((done) => {
             const look = () => {
-              const [first] = (globalThis as unknown as { seen31: [number, number][] }).seen31;
+              const [first] = (globalThis as unknown as { seen31: Ink[] }).seen31;
               const now = performance.now() - (first?.[0] ?? Infinity);
               if (now >= after) done(Math.round(now));
               else requestAnimationFrame(look);
@@ -1282,10 +1289,10 @@ async function inkPictures(name: string): Promise<void> {
 
 /** What was watched, in a line, and judged: nothing that was there is gone in any frame, and none waits long. */
 async function judgeInk(name: string): Promise<void> {
-  const seen = await hall().evaluate(() => (globalThis as unknown as { seen31: [number, number][] }).seen31);
+  const seen = await hall().evaluate(() => (globalThis as unknown as { seen31: Ink[] }).seen31);
   const from = seen.findIndex(([, ink]) => ink > 5);
   const its = seen.slice(from);
-  const first: [number, number] = its[0] ?? [0, 0];
+  const first: Ink = its[0] ?? [0, 0, 0];
   const least = its.reduce((a, b) => (b[1] < a[1] ? b : a), first);
   const gap = Math.max(...its.slice(1).map(([at], i) => at - (its[i]?.[0] ?? at)));
   const last = its.at(-1)?.[1] ?? 0;
@@ -1294,6 +1301,14 @@ async function judgeInk(name: string): Promise<void> {
   console.log(
     `FIRST ${build} ${name}: ${String(its.length)} frames, empty before ${String(from)}, ink ${String(Math.round(first[1]))} at first, ${String(Math.round(least[1]))} at the least, ${String(Math.round(last))} at last, whole after ${String(Math.round(there - first[0]))} ms, longest between two frames ${String(Math.round(gap))} ms`,
   );
+  // Where its colour jumped, and how much of it was there in the frames on both sides.
+  for (const [i, [at, ink, red]] of its.entries()) {
+    const [, was, before] = its[i - 1] ?? [0, ink, red];
+    if (Math.abs(red - before) > 12)
+      console.log(
+        `INK ${build} ${name}: ${String(Math.round(at - first[0]))} ms, red over green ${before.toFixed(0)} to ${red.toFixed(0)}, ink ${was.toFixed(0)} to ${ink.toFixed(0)}`,
+      );
+  }
   expect(from, `${name}: its time comes up`).toBeGreaterThanOrEqual(0);
   expect(least[1], `${name}: it was gone for a frame`).toBeGreaterThan(0.8 * first[1]);
   if (process.env['A31_SLOW_PICTURES'] === undefined)
