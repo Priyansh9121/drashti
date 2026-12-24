@@ -163,6 +163,81 @@ test('the tools’ whole panel never covers the show, at any size, and has every
   }
 });
 
+test('no round key of a column, nor the panel, ever lies over or under a show control, before the panel was opened or since', async () => {
+  // At the middle and in the four corners of each, whatever is there is itself or what it stands in.
+  const meets = () =>
+    win.evaluate(() => {
+      const named = (el: Element | null) =>
+        el?.getAttribute('data-testid') ??
+        el?.getAttribute('aria-label') ??
+        el?.textContent.trim() ??
+        'nothing';
+      const keys = [
+        ...document.querySelectorAll(
+          "[data-testid='show-back'], [data-testid='show-next'], [data-testid='show-oops'], [data-testid='layer-bar'] [data-show-control], .edge-key button",
+        ),
+      ].filter((el) => el.getBoundingClientRect().width > 0);
+      const wrong = keys.flatMap((el) => {
+        const { left, right, top, bottom, width, height } = el.getBoundingClientRect();
+        // In from a round corner, to where the key itself begins.
+        const round = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius), width / 2, height / 2);
+        const by = 1 + round * (1 - Math.SQRT1_2);
+        return [
+          [left + width / 2, top + height / 2],
+          [left + by, top + by],
+          [right - by, top + by],
+          [left + by, bottom - by],
+          [right - by, bottom - by],
+        ].flatMap(([x = 0, y = 0]) => {
+          const on = document.elementFromPoint(x, y);
+          return on && (el.contains(on) || on.contains(el)) ? [] : [`${named(on)} on ${named(el)}`];
+        });
+      });
+      return { names: keys.map(named), wrong };
+    });
+  const clear = async (when: string) => {
+    const { names, wrong } = await meets();
+    expect(wrong, when).toEqual([]);
+    expect(names, when).toEqual(
+      expect.arrayContaining([
+        'show-back',
+        'show-next',
+        'show-oops',
+        'blackout-button',
+        'left-fold',
+        'all-tools-key',
+      ]),
+    );
+    // Clear all, and the slide's, the background's, the audio's and the messages' own.
+    expect(names.filter((name) => name.startsWith('Clear ')).length, when).toBeGreaterThanOrEqual(5);
+  };
+  const sizes = [
+    [1024, 645],
+    [1280, 720],
+    [1440, 900],
+    [1920, 1080],
+  ] as const;
+  const sheet = win.locator('link[href*="ToolPanel"]');
+  await dispatch(win, { type: 'goLive', presentationId: show.kirtanId, slideIndex: 0 });
+  // The panel's own style sheet comes with the panel. Without it the round key once stood at the column's foot, under
+  // Black-out.
+  for (const [width, height] of sizes) {
+    await sizeOperatorWindow(app, win, { width, height });
+    await clear(`${String(width)} x ${String(height)}, never opened`);
+  }
+  await expect(sheet).toHaveCount(0);
+  for (const [width, height] of sizes) {
+    await sizeOperatorWindow(app, win, { width, height });
+    await win.getByTestId('all-tools-key').click();
+    await expect(win.locator(PANEL)).toBeVisible();
+    await clear(`${String(width)} x ${String(height)}, open`);
+    await win.keyboard.press('Escape');
+    await expect(win.locator(PANEL)).toHaveCount(0);
+    await clear(`${String(width)} x ${String(height)}, shut again`);
+  }
+  await expect(sheet).toHaveCount(1);
+});
+
 test('it opens with every sign it covers in sight all the way, and nothing beside its pane', async () => {
   await sizeOperatorWindow(app, win, { width: 1920, height: 1080 });
   expect(
