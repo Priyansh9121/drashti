@@ -200,7 +200,7 @@ export const LOWER_THIRD_NAMES_30: Readonly<Record<LowerThirdStyle30, string>> =
   'lt30-OB-18': 'Camera shutter',
   'lt30-LG-01': 'Liquid chrome',
   'lt30-LG-02': 'Crystal slab',
-  'lt30-LG-03': 'Eclipse ring',
+  'lt30-LG-03': 'Ring of light',
   'lt30-LG-04': 'Light drawing',
   'lt30-LG-05': 'Gold leaf',
   'lt30-LG-06': 'Brass and steel',

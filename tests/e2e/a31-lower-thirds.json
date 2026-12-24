@@ -985,7 +985,7 @@
   },
   {
     "id": "LG-03",
-    "name": "Eclipse ring",
+    "name": "Ring of light",
     "words": "A ring of light opens round a dark disc; its bright bead runs along and draws the plate out of the dark. The ring stays beside the name, and wanes as it goes.",
     "group": "film",
     "movements": ["in", "next", "out"],

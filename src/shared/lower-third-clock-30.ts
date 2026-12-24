@@ -1075,7 +1075,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
     id: 'LG-03',
     name: LOWER_THIRD_NAMES_30['lt30-LG-03'],
     words:
-      'A ring of light opens round a dark disc; its bright bead runs along and draws the plate out of the dark. The ring stays beside the name, and wanes as it goes.',
+      'A spark draws a ring of light round, then runs out along the edge, and the dark glass and its name are there behind it. The ring stays lit beside the name. Going, the spark runs round once more and takes the light with it.',
     group: 'film',
     movements: ['in', 'next', 'out'],
     inMs: 1800,
