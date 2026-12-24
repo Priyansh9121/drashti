@@ -13,7 +13,6 @@ import { Field, Select } from '../ui/Field';
 import { ArrowDown, ArrowUp, Trash2 } from '../ui/icons';
 import { Progress } from '../ui/Progress';
 import { focusQuietly } from '../ui/quiet-focus';
-import { useListMotion } from '../ui/structure-motion';
 import { Checkbox } from '../ui/Toggle';
 import { Truncate } from '../ui/Truncate';
 import {
@@ -79,7 +78,6 @@ export function Combine({
   const [exported, setExported] = useState<Record<string, string>>({});
   useEffect(() => void followCombines(), []);
   const ids = order.map((v) => v.id);
-  useListMotion(rows, ids, 'videos');
   // The same videos in the same order already waiting or combining: not asked twice.
   const going = jobs.some((job) => isGoing(job) && job.mediaIds.join(' ') === ids.join(' '));
   const length = lengthWords(order, transition, transitionMs);
@@ -202,7 +200,6 @@ export function Combine({
               key={video.id}
               className="flex items-center gap-2 rounded-sm border border-line px-2 py-1"
               data-testid="combine-videos-row"
-              data-structure-row={video.id}
             >
               <span className="w-5 shrink-0 text-right text-xs text-muted tabular-nums" aria-hidden="true">
                 {at + 1}

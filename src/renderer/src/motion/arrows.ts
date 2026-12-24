@@ -11,14 +11,17 @@ const named = (...names: string[]) => `svg:is(${names.map((name) => `.lucide-${n
 /** These say where a press leads as the mouse comes to them. */
 const BACK = named('chevron-left', 'arrow-left', 'corner-left-up');
 const LEADS = `${named('chevron-right', 'arrow-right', 'arrow-up-right')}, ${BACK}`;
-/** These go with what the press moves. */
+/** These go the way the press moves something. */
 const GOES = named(
   ...['chevron-up', 'chevron-down', 'arrow-up', 'arrow-down', 'arrow-up-to-line', 'arrow-down-to-line'],
   ...['a-arrow-up', 'a-arrow-down', 'maximize-2', 'minimize-2', 'undo-2', 'redo-2', 'repeat', 'shuffle'],
 );
 const ROUND = named('rotate-cw', 'rotate-ccw', 'refresh-cw');
-/** A fold's and a menu's stand as what they open does; the Sabha flow's Back and Next are pressed over and over. */
-const STILL = '[data-show-control], [data-arrow-still31], [aria-haspopup], :disabled';
+/**
+ * A fold's and a menu's stand as what they open does; the Sabha flow's Back and Next are pressed over and over; and as a
+ * playlist's row moves, only the pressed button's own give is seen (tests/e2e/motion.spec.ts).
+ */
+const STILL = '[data-show-control], [data-arrow-still31], [data-move], [aria-haspopup], :disabled';
 
 const arrowOf = (button: Element, kinds: string): SVGElement | null => {
   const arrow = button.closest(STILL) ? null : button.querySelector<SVGElement>(kinds);

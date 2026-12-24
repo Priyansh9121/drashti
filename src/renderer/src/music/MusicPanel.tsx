@@ -72,7 +72,6 @@ import {
   useBoxSelect,
 } from '../ui/select-many';
 import { SteadyRoom, useSteadyRoom } from '../ui/steady-room';
-import { useListMotion } from '../ui/structure-motion';
 import { createAudioPlaylist, dropSounds, importSounds, takesSounds } from './audio-actions';
 import { TrackDelete } from './TrackDelete';
 import { trackRowClass } from './track-row';
@@ -672,7 +671,6 @@ function Tracks({
   // Many chosen together (Session 44): Cmd/Ctrl and Shift clicks, a box dragged in the list, Cmd-A.
   const all = useMusic((s) => s.markedTracks);
   const ids = playlist.tracks.map((t) => t.id);
-  useListMotion(listRef, ids, playlist.id, 'data-track-id');
   const marked = all.filter((id) => ids.includes(id));
   const many = marked.length > 1;
   const boxBase = useRef<string[]>([]);

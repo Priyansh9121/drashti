@@ -90,7 +90,7 @@ test('↗ lifts off under the mouse and its button stands; Help’s underline ta
   }
 });
 
-test('Up in a list: the arrow and its row go together, for the mouse alone; live, only what is pressed moves', async () => {
+test('Up in a list: its arrow goes, for the mouse alone, and the rows stand; live, only what is pressed moves', async () => {
   const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
   try {
     const dir = mkdtempSync(join(tmpdir(), 'drashti-arrows-'));
@@ -120,8 +120,8 @@ test('Up in a list: the arrow and its row go together, for the mouse alone; live
     await up.click();
     const [first, second, third, ...rest] = before;
     await expect.poll(order).toEqual([first, third, second, ...rest]);
-    // The row that went up and the one it changed places with glide there, the same way as the arrow.
-    await expect.poll(() => gone(win)).toEqual(['lucide-arrow-up', 'a row', 'a row']);
+    // The rows are at their places at once.
+    expect(await gone(win)).toEqual(['lucide-arrow-up']);
     await atRest(win);
 
     // By key the same is done, and nothing moves.
@@ -151,7 +151,7 @@ test('Up in a list: the arrow and its row go together, for the mouse alone; live
     expect(await gone(win)).toEqual([]);
     await up.click();
     await expect.poll(order).not.toEqual(before);
-    expect((await gone(win))?.[0]).toBe('lucide-arrow-up');
+    expect(await gone(win)).toEqual(['lucide-arrow-up']);
     await atRest(win);
 
     await win.emulateMedia({ reducedMotion: 'reduce' });
