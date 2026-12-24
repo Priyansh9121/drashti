@@ -301,11 +301,7 @@ for (const family of CATALOGUE_FAMILIES) {
               under,
             };
           });
-          for (const behind of [
-            appearance.decoration.header,
-            appearance.decoration['header-2'],
-            ...(appearance.moving?.touch ? [appearance.moving.touch] : []),
-          ]) {
+          for (const behind of [appearance.decoration.header, appearance.decoration['header-2']]) {
             const ground = colours.under.reduceRight(
               (base, fill) => over(fill.hex, fill.alpha, base),
               behind,

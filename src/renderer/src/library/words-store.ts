@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import type { KirtanInfo, TrackEdit, TrackSlide } from '../../../shared/kirtans';
 import type { Lang } from '../../../shared/model';
-import type { ReadWordsProgress } from '../../../shared/read-words';
 import { pulsePressed31 } from '../motion/pulse31';
 import { clickPresentation, loadLibrary, selectPresentation, useLibrary } from './library-store';
 import { pushRemoval } from './undo';
@@ -44,13 +43,6 @@ interface WordsView {
   loading: boolean;
   saving: boolean;
   problem: string | null;
-  /** Read Words from a Page… (book OCR, alpha.21): a PDF chosen, with the pages to read as typed. */
-  pdfPages: { name: string; from: string; to: string } | null;
-  /** A reading going on, and how far it has got (null until the reading process says). */
-  reading: boolean;
-  readProgress: ReadWordsProgress | null;
-  /** What the last reading did, or why it read nothing. */
-  readNote: { text: string; tone: 'success' | 'warning' } | null;
 }
 
 const closed: WordsView = {
@@ -66,10 +58,6 @@ const closed: WordsView = {
   loading: false,
   saving: false,
   problem: null,
-  pdfPages: null,
-  reading: false,
-  readProgress: null,
-  readNote: null,
 };
 
 export const useWords = create<WordsView>(() => closed);

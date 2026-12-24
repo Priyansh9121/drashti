@@ -10,14 +10,12 @@ import { join, relative } from 'node:path';
 import type { MenuItemConstructorOptions } from 'electron';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import {
-  APPEARANCE_FAMILIES,
   COLOUR_TOKENS,
   DARK_STATES,
   DECORATION_TOKENS,
   DEFAULT_LAYOUT,
   EDITOR,
   FOLLOW,
-  HEADER_MOTIONS,
   INTERFACE_MOTIONS,
   LAYOUTS,
   LIGHT_STATES,
@@ -450,9 +448,7 @@ function registryLines(): string[] {
     ['layouts.layout-default', 'saral'],
     ['layouts.legacy-layout-default', DEFAULT_LAYOUT],
     ['layouts.interface-motions', INTERFACE_MOTIONS],
-    ['layouts.appearance-families', APPEARANCE_FAMILIES],
     ['layouts.motion-kinds', MOTION_KINDS],
-    ['layouts.header-motions', HEADER_MOTIONS],
     // Colours beyond the catalogues.
     ['colours.approved-30', APPROVED_COLOURS_30],
     ['colours.colour-tokens', COLOUR_TOKENS],

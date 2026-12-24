@@ -7,7 +7,7 @@ interface Deps {
   fromOperator: (event: IpcMainInvokeEvent) => boolean;
   service: Pick<CaptionCleanService, 'view' | 'set' | 'importFile' | 'exportFile'>;
 }
-const emptyView = () => ({ words: [], own: { gu: 0, hi: 0, sa: 0, en: 0 }, leftOut: 0 });
+const emptyView = () => ({ words: [], own: { gu: 0, hi: 0, sa: 0, en: 0 } });
 const refused = () => ({
   ok: false as const,
   view: emptyView(),

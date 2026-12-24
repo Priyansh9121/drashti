@@ -150,10 +150,10 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
     // The presses fall back to the Layouts' own, word for word.
     const depthPress = 'color-mix(in srgb, var(--color-fg) 14%, var(--color-panel-2))';
     const rekhaPress = 'color-mix(in oklab, var(--d-hover-base) 88%, var(--color-fg) 12%)';
-    expect(flat(source('styles/look-depth.css'))).toContain(`var(--depth-current-press, ${depthPress})`);
+    expect(flat(source('styles/look-depth.css'))).toContain(`--state-press: ${depthPress};`);
     expect(flat(source('styles/layouts.css'))).toContain(`--d-hover-strong: ${rekhaPress};`);
     expect(css).toContain(
-      `:root[data-window-look='depth'][data-base='light'] :is(body, [data-zone]):is(body, [data-zone]) { --state-press: var( --set-press-depth-now, var(--depth-current-press, ${depthPress}) ); }`,
+      `:root[data-window-look='depth'][data-base='light'] :is(body, [data-zone]):is(body, [data-zone]) { --state-press: var(--set-press-depth-now, ${depthPress}); }`,
     );
     expect(css).toContain(
       `:root[data-layout='rekha'] :is(body, [data-zone]):is(body, [data-zone]) { --d-hover-strong: var( --set-press-rekha-now, ${rekhaPress} ); }`,

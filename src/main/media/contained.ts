@@ -14,6 +14,10 @@ export function isInside(dir: string, file: string): boolean {
   return rel !== '' && !isAbsolute(rel) && rel.split(sep)[0] !== '..';
 }
 
+/** The same, or `file` is `dir` itself: what a folder chosen beside Drashti's own data is asked. */
+export const isInsideOrSame = (dir: string, file: string): boolean =>
+  relative(dir, file) === '' || isInside(dir, file);
+
 /** Where `file` really is, and whether that is inside `dir` (both real); null when either is not there. */
 export interface RealPlace {
   path: string;

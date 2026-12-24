@@ -8,7 +8,6 @@ import './header-arrangement.css';
 import './layout-topbar.css';
 import { shortcutText } from '../../../shared/keymap';
 import { LookMotion } from '../appearance/LookMotion';
-import { LiveSurfaces } from '../appearance/LiveSurfaces';
 import { HeaderStates } from '../ui/Decoration';
 import { Button } from '../ui/Button';
 import { toolIdentityStyle } from '../ui/identity-colours';
@@ -202,116 +201,113 @@ export function Header({
   const pip = <TopPip crowded={crowded} />;
   const pipInTools = arranged && toolPlacement === 'topbar';
   return (
-    <>
-      <header
-        ref={header}
-        className={cx(
-          'flex h-12 shrink-0 items-center gap-4 border-b border-line bg-header px-4 text-on-header',
-          crowded && COMPACT_HEADER_GAP,
-          crowded && CROWDED_STATES_GAP,
-        )}
-        data-header-arranged={arranged ? '' : undefined}
-        // Where the arrangement's tools sit, and Phones on. With the tools here the group's words show only where the
-        // bar measures room for them (top-bar-fold.ts sets data-header-words-fit; header-arrangement.css).
-        data-header-tools={arranged ? toolPlacement : undefined}
-        data-header-crowded={arranged && crowded ? '' : undefined}
-        data-header=""
-        data-testid="app-header"
-      >
-        <LookMotion />
-        {/* The name, then its Gujarati 10 px on (Signature 3), where the bar has room (top-bar.ts). No diya before it since
+    <header
+      ref={header}
+      className={cx(
+        'flex h-12 shrink-0 items-center gap-4 border-b border-line bg-header px-4 text-on-header',
+        crowded && COMPACT_HEADER_GAP,
+        crowded && CROWDED_STATES_GAP,
+      )}
+      data-header-arranged={arranged ? '' : undefined}
+      // Where the arrangement's tools sit, and Phones on. With the tools here the group's words show only where the
+      // bar measures room for them (top-bar-fold.ts sets data-header-words-fit; header-arrangement.css).
+      data-header-tools={arranged ? toolPlacement : undefined}
+      data-header-crowded={arranged && crowded ? '' : undefined}
+      data-header=""
+      data-testid="app-header"
+    >
+      <LookMotion />
+      {/* The name, then its Gujarati 10 px on (Signature 3), where the bar has room (top-bar.ts). No diya before it since
             11 Dec 2026 (the owner: "Both of those", the top bar's and the empty places'). The name in the Layout's
             title face (alpha.28 UI pass, P1; top-bar.ts holds room for the widest of the three). */}
-        <div className={arranged ? 'arrangement-header-brand' : 'flex shrink-0 items-center gap-2.5'}>
-          {/* The name is the way back to Today (alpha.28 UI pass, P8; build-plan C4): the welcome over the middle. */}
-          <ConsoleBrandTile />
-          <h1 className="shrink-0 font-display text-base font-bold tracking-wide">
-            <button
-              type="button"
-              data-testid="drashti-home"
-              title="Today: back to the welcome"
-              className="today-home"
-              onClick={showToday}
-            >
-              <span data-press31="" className="inline-block">
-                Drashti
-              </span>
-            </button>
-          </h1>
-          <GujaratiName className={wordmarkClass(crowded)} />
+      <div className={arranged ? 'arrangement-header-brand' : 'flex shrink-0 items-center gap-2.5'}>
+        {/* The name is the way back to Today (alpha.28 UI pass, P8; build-plan C4): the welcome over the middle. */}
+        <ConsoleBrandTile />
+        <h1 className="shrink-0 font-display text-base font-bold tracking-wide">
+          <button
+            type="button"
+            data-testid="drashti-home"
+            title="Today: back to the welcome"
+            className="today-home"
+            onClick={showToday}
+          >
+            <span data-press31="" className="inline-block">
+              Drashti
+            </span>
+          </button>
+        </h1>
+        <GujaratiName className={wordmarkClass(crowded)} />
+      </div>
+      {arranged && <HeaderCalendar day={day} />}
+      {headerStates}
+      {arranged && (
+        <div className="arrangement-header-tools">
+          {tools}
+          {pipInTools && pip}
         </div>
-        {arranged && <HeaderCalendar day={day} />}
-        {headerStates}
-        {arranged && (
-          <div className="arrangement-header-tools">
-            {tools}
-            {pipInTools && pip}
-          </div>
-        )}
+      )}
 
-        <div
-          className="flex shrink-0 items-center gap-0.5 rounded-lg border border-header-field/40 p-0.5"
-          data-top-group=""
-          data-crowded={crowded ? 'true' : undefined}
-        >
-          {/* Its tooltip names it, as it may show its icon alone (top-bar.ts). */}
-          {auxiliaryControls}
-          <Divider />
-          {/* Picture in Picture (alpha.27, the owner's review of 8 Dec, item 9: "add Picture in Picture to the TOP
+      <div
+        className="flex shrink-0 items-center gap-0.5 rounded-lg border border-header-field/40 p-0.5"
+        data-top-group=""
+        data-crowded={crowded ? 'true' : undefined}
+      >
+        {/* Its tooltip names it, as it may show its icon alone (top-bar.ts). */}
+        {auxiliaryControls}
+        <Divider />
+        {/* Picture in Picture (alpha.27, the owner's review of 8 Dec, item 9: "add Picture in Picture to the TOP
               header near Screens/Stream/Phones"), where Ready? was until then. Since alpha.28 (P6, P8; the owner: "only
               on top, i click and a new window opens") it opens Picture in Picture's own window, marked ↗ as a window
               of its own, as Tools › Picture in Picture… does: the source is chosen there, never here. While the box is
               up it is lit: a red tint and a red dot in its icon's place (the same room, so nothing moves), its name the
               same and its tooltip saying so. Its tooltip names it, as it may show its icon alone (top-bar.ts), and then
               its ↗ goes with its words. */}
-          {!pipInTools && pip}
-          <Divider />
-          {/* Screens and the switches always keep their words (top-bar.ts); since alpha.24 a ghost too, no box. Since
+        {!pipInTools && pip}
+        <Divider />
+        {/* Screens and the switches always keep their words (top-bar.ts); since alpha.24 a ghost too, no box. Since
               alpha.28.1 (the status bar went) how many screens show is in its icon's place, a pill of its own that opens
               the screens dashboard, in the warning colours while a screen is in trouble. */}
-          <ScreensSummary onOpen={openDashboard} />
-          <Tooltip content="Screens and sound" kbd={shortcutText('openScreens', platform)} side="bottom">
+        <ScreensSummary onOpen={openDashboard} />
+        <Tooltip content="Screens and sound" kbd={shortcutText('openScreens', platform)} side="bottom">
+          <Button
+            variant="ghost"
+            onClick={onOpenScreens}
+            className={`${GROUP_BUTTON} px-1.25! min-[1200px]:pr-2! min-[1200px]:pl-2.5!`}
+          >
+            Screens
+          </Button>
+        </Tooltip>
+        {/* Audience and Stage (Session 50): this computer's screens of each kind, off and on. */}
+        <ScreenSwitchButtons platform={platform} iconWords={arranged} />
+        <Divider />
+        {/* Its tooltip names it, as it may show its icon alone (top-bar.ts). */}
+        <ConsoleModeGroup mode="pro" toggle={toSimple}>
+          <Tooltip
+            content="Simple Mode: double-click (or press Enter twice) for this window with only what a sabha with one projector needs, for volunteers."
+            side="bottom"
+          >
             <Button
               variant="ghost"
-              onClick={onOpenScreens}
-              className={`${GROUP_BUTTON} px-1.25! min-[1200px]:pr-2! min-[1200px]:pl-2.5!`}
+              aria-label="Simple Mode"
+              data-console-mode-action=""
+              icon={LayoutGrid}
+              onClick={toSimple.onClick}
+              onDoubleClick={toSimple.onDoubleClick}
+              data-space-next=""
+              data-testid="simple-mode-switch"
+              className={iconClass('simple', crowded)}
             >
-              Screens
+              <Words button="simple" crowded={crowded}>
+                Simple Mode
+              </Words>
+              <span className="console-mode-label-short" aria-hidden="true">
+                Simple
+              </span>
             </Button>
           </Tooltip>
-          {/* Audience and Stage (Session 50): this computer's screens of each kind, off and on. */}
-          <ScreenSwitchButtons platform={platform} iconWords={arranged} />
-          <Divider />
-          {/* Its tooltip names it, as it may show its icon alone (top-bar.ts). */}
-          <ConsoleModeGroup mode="pro" toggle={toSimple}>
-            <Tooltip
-              content="Simple Mode: double-click (or press Enter twice) for this window with only what a sabha with one projector needs, for volunteers."
-              side="bottom"
-            >
-              <Button
-                variant="ghost"
-                aria-label="Simple Mode"
-                data-console-mode-action=""
-                icon={LayoutGrid}
-                onClick={toSimple.onClick}
-                onDoubleClick={toSimple.onDoubleClick}
-                data-space-next=""
-                data-testid="simple-mode-switch"
-                className={iconClass('simple', crowded)}
-              >
-                <Words button="simple" crowded={crowded}>
-                  Simple Mode
-                </Words>
-                <span className="console-mode-label-short" aria-hidden="true">
-                  Simple
-                </span>
-              </Button>
-            </Tooltip>
-          </ConsoleModeGroup>
-          {extra}
-        </div>
-      </header>
-      <LiveSurfaces />
-    </>
+        </ConsoleModeGroup>
+        {extra}
+      </div>
+    </header>
   );
 }

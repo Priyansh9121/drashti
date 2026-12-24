@@ -1,26 +1,30 @@
 import { chance, light, mix, picture, smooth, tone, unit } from './kit';
-import { ours } from './store';
+import { forPictures, inParts, ours } from './store';
 
 /*
  * What the volcano and the rocket are made of (alpha.31): rock, smoke and lava worked out pixel by pixel, once, and kept
  * as pictures. A frame only draws the pictures.
  */
 
-/** Fills a canvas pixel by pixel: `shade` writes red, green, blue and how solid it is, all 0 to 255. */
+/** Fills one of the pictures (kit.ts) pixel by pixel: `shade` writes red, green, blue and how solid it is, all 0 to 255. */
 export function shadeInto(
   ctx: CanvasRenderingContext2D,
   shade: (x: number, y: number, out: number[]) => void,
 ): void {
-  const { width, height } = ctx.canvas;
-  const image = ctx.createImageData(width, height);
-  const { data } = image;
+  const { id, width, height } = ctx.canvas;
   const out = [0, 0, 0, 0];
-  for (let y = 0, at = 0; y < height; y++)
-    for (let x = 0; x < width; x++, at += 4) {
-      out[3] = 0;
-      shade(x, y, out);
-      for (let i = 0; i < 4; i++) data[at + i] = out[i] ?? 0;
-    }
+  const image = inParts(
+    id,
+    () => ctx.createImageData(width, height),
+    height,
+    ({ data }, y) => {
+      for (let x = 0, at = y * width * 4; x < width; x++, at += 4) {
+        out[3] = 0;
+        shade(x, y, out);
+        for (let i = 0; i < 4; i++) data[at + i] = out[i] ?? 0;
+      }
+    },
+  );
   ctx.putImageData(image, 0, 0);
 }
 
@@ -158,8 +162,8 @@ export function scratch(name: string, w: number, h: number): CanvasRenderingCont
   }
   ours(drawnOn, c);
   // Given its size again, a canvas is as new.
-  c.width = Math.max(1, Math.ceil(w));
-  c.height = Math.max(1, Math.ceil(h));
+  c.width = forPictures() ? 1 : Math.max(1, Math.ceil(w));
+  c.height = forPictures() ? 1 : Math.max(1, Math.ceil(h));
   return c.getContext('2d');
 }
 

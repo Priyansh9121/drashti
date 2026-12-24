@@ -14,25 +14,29 @@ const USES = ['pointerdown', 'pointermove', 'pointerup', 'keydown', 'wheel', 'dr
 let pressedAt: number | null = null;
 let movedAt = -Infinity;
 
+// eslint-disable-next-line no-restricted-properties -- when this window was last pressed, never a moment of the show
+const pageNow = () => performance.now();
+
 function used(event: Event): void {
-  if (event.type === 'pointermove' && !(event as PointerEvent).buttons) movedAt = performance.now();
-  else pressedAt = performance.now();
+  if (event.type === 'pointermove' && !(event as PointerEvent).buttons) movedAt = pageNow();
+  else pressedAt = pageNow();
 }
 
 /** Once nobody has pressed for a moment (counted from the first call at the earliest), and the window is idle. */
 export function handsOff(): Promise<void> {
   if (pressedAt === null) {
-    pressedAt = performance.now();
+    pressedAt = pageNow();
     for (const use of USES) window.addEventListener(use, used, { capture: true, passive: true });
   }
-  const movesUntil = performance.now() + MOVES_MS;
+  const movesUntil = pageNow() + MOVES_MS;
   return new Promise((resolve) => {
     const look = () => {
-      const now = performance.now();
+      const now = pageNow();
       const left = Math.max(pressedAt ?? 0, now < movesUntil ? movedAt : 0) + QUIET_MS - now;
       // eslint-disable-next-line no-restricted-syntax -- paces the unseen warm-up's drawing: no frame waits on it
       if (left > 0) setTimeout(look, left);
       else
+        // eslint-disable-next-line no-restricted-syntax -- the same: it says when nobody presses, and draws nothing
         requestIdleCallback(
           () => {
             resolve();

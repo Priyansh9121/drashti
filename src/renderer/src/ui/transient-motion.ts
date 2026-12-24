@@ -1,4 +1,5 @@
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
+import { subscribeReducedMotion } from '../motion/policy';
 import { leave, motionOff, type Leaving } from './motion';
 
 const copied = new WeakSet<Element>();
@@ -107,5 +108,5 @@ if (
     attributes: true,
     attributeFilter: ['data-interface-motion'],
   });
-  window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', removeTransientCopies);
+  subscribeReducedMotion(removeTransientCopies);
 }

@@ -1,38 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { FocusEvent, KeyboardEvent } from 'react';
-import {
-  compactFilmstripDimensions,
-  filmstripProps,
-  filmstripScrollLeft,
-  observeCompactFilmstrip,
-} from './filmstrip';
+import { filmstripProps, filmstripScrollLeft, observeCompactFilmstrip } from './filmstrip';
 
-describe('N compact cards fit the measured strip below its classic scrollbar', () => {
-  it.each([69, 77, 88, 200])('uses the approved123x69 card when %spx fits', (room) => {
-    expect(compactFilmstripDimensions(room)).toEqual({
-      thumbnailWidth: 123,
-      thumbnailHeight: 69,
-      cardWidth: 123,
-      cardHeight: 69,
-    });
-  });
-
-  it('never changes approved whole-pixel dimensions during a resize', () => {
-    for (let room = 69; room <= 200; room += 0.25) {
-      const box = compactFilmstripDimensions(room);
-      expect(box, `${room}px must fit`).not.toBeNull();
-      if (!box) throw new Error('Missing compact geometry');
-      expect(Object.values(box).every(Number.isInteger)).toBe(true);
-      expect(box).toEqual({ thumbnailWidth: 123, thumbnailHeight: 69, cardWidth: 123, cardHeight: 69 });
-      expect(box.cardHeight).toBeLessThanOrEqual(room);
-    }
-  });
-
-  it('reports room below69px instead of shrinking the approved cards', () => {
-    for (const room of [68.99, 40, 39.99, 0, -1, NaN, Infinity])
-      expect(compactFilmstripDimensions(room)).toBeNull();
-  });
-
+describe('the compact strip keeps its scrollbar’s room', () => {
   it('measures only compact N, leaving G and saved non-grid views without a resize owner', () => {
     expect(filmstripProps('compact').ref).toBe(observeCompactFilmstrip);
     expect(filmstripProps('labelled').ref).toBeUndefined();
@@ -53,19 +23,16 @@ describe('N compact cards fit the measured strip below its classic scrollbar', (
     expect(filmstripProps('labelled').onFocus).toBeUndefined();
   });
 
-  it('uses the actual client box after the scrollbar, updates on resize, and releases only its own styles', () => {
-    const values = new Map<string, string>([['--compact-card-height', 'old-height']]);
-    let height = 77;
-    let gutter = 11;
+  it('leaves 11px in all, less what a classic scrollbar takes, follows a resize, and releases only its own style', () => {
+    const values = new Map<string, string>([['--compact-overlay-gutter', 'old-gutter']]);
+    let taken = 11;
     let resize = () => undefined;
     const observe = vi.fn();
     const disconnect = vi.fn();
     const strip = {
-      get clientHeight() {
-        return height;
-      },
+      clientHeight: 77,
       get offsetHeight() {
-        return height + gutter;
+        return 77 + taken;
       },
       style: {
         getPropertyValue: (name: string) => values.get(name) ?? '',
@@ -73,12 +40,7 @@ describe('N compact cards fit the measured strip below its classic scrollbar', (
       },
       ownerDocument: {
         defaultView: {
-          getComputedStyle: () => ({
-            paddingTop: '4px',
-            paddingBottom: gutter > 0 ? '4px' : '15px',
-            borderTopWidth: '0px',
-            borderBottomWidth: '0px',
-          }),
+          getComputedStyle: () => ({ borderTopWidth: '0px', borderBottomWidth: '0px' }),
           ResizeObserver: class {
             constructor(callback: () => undefined) {
               resize = callback;
@@ -91,23 +53,18 @@ describe('N compact cards fit the measured strip below its classic scrollbar', (
     };
     const release = observeCompactFilmstrip(strip as unknown as HTMLUListElement);
     expect(observe).toHaveBeenCalledExactlyOnceWith(strip);
-    expect(values.get('--compact-thumbnail-height')).toBe('69px');
-    expect(values.get('--compact-card-height')).toBe('69px');
     expect(values.get('--compact-overlay-gutter')).toBe('0px');
-    height = 88;
-    resize();
-    expect(values.get('--compact-thumbnail-height')).toBe('69px');
-    expect(values.get('--compact-card-height')).toBe('69px');
-    gutter = 0;
+    taken = 0;
     resize();
     expect(values.get('--compact-overlay-gutter')).toBe('11px');
-    expect(values.get('--compact-card-height')).toBe('69px');
-    values.set('--compact-card-width', 'newer-owner');
     release?.();
     expect(disconnect).toHaveBeenCalledOnce();
-    expect(values.get('--compact-card-height')).toBe('old-height');
-    expect(values.get('--compact-thumbnail-height')).toBe('');
-    expect(values.get('--compact-card-width')).toBe('newer-owner');
+    expect(values.get('--compact-overlay-gutter')).toBe('old-gutter');
+
+    const again = observeCompactFilmstrip(strip as unknown as HTMLUListElement);
+    values.set('--compact-overlay-gutter', 'newer-owner');
+    again?.();
+    expect(values.get('--compact-overlay-gutter')).toBe('newer-owner');
   });
 });
 

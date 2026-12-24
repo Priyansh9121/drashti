@@ -2,7 +2,6 @@ import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  BUILT_IN,
   familyOf,
   FOLLOW,
   OWN_FAMILY,
@@ -10,6 +9,7 @@ import {
   type AppearanceView,
   type OwnAppearance,
 } from '../../../shared/appearance/appearances';
+import { APPROVED_APPEARANCES_30 } from '../../../shared/appearance/approved-appearance30';
 import { ARRANGEMENT_IDS, type ArrangementId } from '../../../shared/appearance/arrangements';
 import { combinationAppearance } from '../../../shared/appearance/combination-appearance.fixture';
 import { deriveAppearance } from '../../../shared/appearance/derive';
@@ -42,7 +42,7 @@ import type * as DialogModule from '../ui/Dialog';
 /*
  * The Appearance window draws the colour sets in inWindowOrder's order (window-order.ts), the order View › Appearance
  * lists them in (src/main/appearance-menu-order.test.ts builds that menu from the same list): so the menu's order is
- * the window's, for every bundled catalogue and for the built-in list, with one of one's own. Nothing is starred
+ * the window's, for every bundled catalogue and for the owner's 55, with one of one's own. Nothing is starred
  * (the menu has no stars).
  */
 
@@ -128,8 +128,9 @@ describe('the Appearance window draws the colour sets in the order View › Appe
     expect(families.at(-1)).toBe(OWN_FAMILY);
   });
 
-  it('the built-in list (no catalogue)', () => {
-    const families = checkWindow([...BUILT_IN, deriveAppearance(OWN)], 'console');
+  it('the owner’s 55 (the list since alpha.31)', () => {
+    const families = checkWindow([...APPROVED_APPEARANCES_30, deriveAppearance(OWN)], 'console');
+    expect(families).toHaveLength(6);
     expect(families.at(-1)).toBe(OWN_FAMILY);
   });
 

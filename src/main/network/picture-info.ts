@@ -1,5 +1,6 @@
 import { open } from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
+import { readAt } from '../import/read-bytes';
 
 /*
  * A picture's size and what it is, from its first bytes (Session 54, D1), so a phone that asks for a picture at
@@ -34,12 +35,6 @@ export const PICTURE_TYPES: Record<PictureFormat, string> = {
 const MAX_SIDE = 65_535;
 /** How many JPEG segments or PNG chunks are walked before giving up (a damaged file loops no further). */
 const MAX_STEPS = 512;
-
-async function readAt(fh: FileHandle, position: number, length: number): Promise<Buffer> {
-  const buf = Buffer.alloc(length);
-  const { bytesRead } = await fh.read(buf, 0, length, position);
-  return buf.subarray(0, bytesRead);
-}
 
 const sized = (info: PictureInfo): PictureInfo | null =>
   info.width >= 1 && info.height >= 1 && info.width <= MAX_SIDE && info.height <= MAX_SIDE ? info : null;

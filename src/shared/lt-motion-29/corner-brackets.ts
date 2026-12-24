@@ -9,7 +9,8 @@ import {
   BRACKET_ERASE_END,
   CORNER_BRACKETS_LIFECYCLE,
 } from '../lower-third-lifecycle-corner-brackets-29';
-import { LCB_TRACE_PX, clamp01, keysOf, lerp, registerLcb, type LcbDef } from './lcb-kit';
+import { LCB_TRACE_PX, clamp01, keysOf, registerLcb, type LcbDef } from './lcb-kit';
+import { lerp } from '../lerp';
 
 export const CORNER_BRACKETS_SHA256 = '5446d1dc65de655b263b94a82c16ace8f8d17da21d8aa51471a4ab2d6189771f';
 /** Native bracket geometry (lower-third-29.css): a 58 px square, 5 px strokes, sitting 16 px outside the band corner. */
