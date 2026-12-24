@@ -173,6 +173,30 @@ describe('what an animated timer was drawn from', () => {
     expect(make).toHaveBeenCalledTimes(2);
   });
 
+  it('gives its memory back at once, but for a picture that something still here is made with', () => {
+    const own = new Map<string, unknown>();
+    const picture = (name: string) => kit.picture(name, 100, 100, () => undefined);
+    const down = letGo.holdShow(b, vi.fn());
+    letGo.drawnNow(a);
+    const [gone, shared] = ['gone', 'shared'].map((name) => {
+      let made = {} as HTMLCanvasElement;
+      store.drawnBy(a, () => (made = picture(name)));
+      return made;
+    });
+    store.drawnBy(b, () => {
+      kit.kept(own, 'made with it', 4, () => ({ parts: [{ pic: shared }] }));
+    });
+    vi.advanceTimersByTime(MINUTE + 10_000);
+    expect(has('gone', 'shared')).toEqual([]);
+    expect([gone, shared]).toMatchObject([
+      { width: 0, height: 0 },
+      { width: 100, height: 100 },
+    ]);
+    down();
+    vi.advanceTimersByTime(MINUTE + 10_000);
+    expect(shared).toMatchObject({ width: 0, height: 0 });
+  });
+
   it('leaves the page alone once nothing is left to let go', () => {
     frame(a, 'one');
     vi.advanceTimersByTime(2 * MINUTE);

@@ -89,31 +89,44 @@ export function ours<T>(store: Map<string, T>, made: T, gone: (made: unknown) =>
   return made;
 }
 
-/** The canvas pixels in what a store keeps: one picture, or several in lists and parts. */
-export const pixelsIn = (made: unknown, deep = 3): number => {
-  if (typeof made !== 'object' || made === null || ArrayBuffer.isView(made)) return 0;
+/** The canvases in what a store keeps: one picture, or several in lists and parts. */
+const canvasesIn = (made: unknown, deep = 3): HTMLCanvasElement[] => {
+  if (typeof made !== 'object' || made === null || ArrayBuffer.isView(made)) return [];
   // A canvas, or what draws on one.
   const canvas: unknown = 'canvas' in made ? made.canvas : made;
   if (typeof canvas === 'object' && canvas !== null && 'getContext' in canvas)
-    return Number(Reflect.get(canvas, 'width')) * Number(Reflect.get(canvas, 'height'));
-  if (deep === 0) return 0;
-  return Object.values(made).reduce<number>((sum, one) => sum + pixelsIn(one, deep - 1), 0);
+    return [canvas as HTMLCanvasElement];
+  return deep === 0 ? [] : Object.values(made).flatMap((one) => canvasesIn(one, deep - 1));
 };
+/** Their pixels. */
+export const pixelsIn = (made: unknown, deep = 3): number =>
+  canvasesIn(made, deep).reduce((sum, { width, height }) => sum + width * height, 0);
 
-/** Lets go of what no show that `stays` has had, up to `most` canvas pixels of it; whether there may be more. */
+/**
+ * Lets go of what no show that `stays` has had, up to `most` canvas pixels of it; whether there may be more. Its canvases
+ * give their memory back at once: a page at rest may not be cleared up for hours, and had 170 MB of them (alpha.31).
+ */
 export function letGoDrawings(stays: (show: TimerShow) => boolean, most: number): boolean {
+  const went: HTMLCanvasElement[] = [];
   let pixels = 0;
   waiting.clear();
   for (const [store, gone] of stores)
     for (const [key, made] of store) {
       const by = typeof made === 'object' && made !== null ? users.get(made) : undefined;
-      if (!by) continue;
+      if (!by || pixels >= most) continue;
       for (const show of by) if (!stays(show)) by.delete(show);
       if (by.size > 0) continue;
       store.delete(key);
       gone(made);
       pixels += pixelsIn(made);
-      if (pixels >= most) return true;
+      went.push(...canvasesIn(made));
     }
-  return false;
+  if (went.length > 0) {
+    // One that something still here is made with stays whole.
+    const kept = new Set(
+      Array.from(stores.keys()).flatMap((store) => canvasesIn(Array.from(store.values()), 4)),
+    );
+    for (const canvas of went) if (!kept.has(canvas)) canvas.width = canvas.height = 0;
+  }
+  return pixels >= most;
 }
