@@ -156,10 +156,12 @@ export function Menu({
     });
     // The first choice, or (when none can be chosen) the menu itself: the keyboard is always in the
     // menu while it is open, never left on the row where the arrows would move the show.
-    (ref.current?.querySelector<HTMLButtonElement>('button:not([disabled])') ?? ref.current)?.focus();
+    if (!ref.current?.contains(document.activeElement))
+      (ref.current?.querySelector<HTMLButtonElement>('button:not([disabled])') ?? ref.current)?.focus();
     // Again once `tall` is set, before it is painted: placed with its scroller, a classic scrollbar's width in it
-    // (sc-review-2). The first choice already has the focus, and `tall` is never set back.
-  }, [at, tall]);
+    // (sc-review-2); `tall` is never set back. And again as a choice comes in late (a film's Reset to original): low in
+    // the window the last one was pushed out of it. The keyboard stays on the choice it is on.
+  }, [at, tall, entries.length]);
 
   useLayoutEffect(() => {
     const node = ref.current;

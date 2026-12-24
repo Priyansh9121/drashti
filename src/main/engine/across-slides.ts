@@ -135,13 +135,16 @@ export function playsOn(across: AcrossSlides, live: LiveCursor): boolean {
   return live.presentationId === across.presentationId && (live.slideIndex ?? 0) <= across.lastIndex;
 }
 
-/** The layers Back puts back, the sound playing across slides now playing on as it is (Back never stops it). */
-export function keptPlaying(layers: Layers, playing: AudioLayer | null): Layers {
+/**
+ * The layers Back puts back at `live`, the sound playing across slides now playing on as it is there (Back never stops
+ * it). Out of its slides it ends: what sounded there before is heard again (alpha.31; it was silent).
+ */
+export function keptPlaying(layers: Layers, playing: AudioLayer | null, live: LiveCursor): Layers {
   if (layers.audio === playing) return layers;
-  if (playing?.across) return { ...layers, audio: playing };
+  if (playing?.across && playsOn(playing.across, live)) return { ...layers, audio: playing };
   // Over the operator's own sound too.
   const over = playing?.over;
-  return over?.across && layers.audio && !layers.audio.cue
+  return over?.across && playsOn(over.across, live) && layers.audio && !layers.audio.cue
     ? { ...layers, audio: { ...layers.audio, over } }
     : layers;
 }
