@@ -66,7 +66,7 @@ const KINDS = [
   // canvas cleared for it, or, where the chip parts it, over what is there: each kind for both.
   'flat plain rect:m',
   'flat picture laid:s,s~ put:+,s,s~',
-  'flat line4 half:s words:o',
+  'flat line4 half:s words:o digits:o',
   'flat line8 rect:o',
   'flat turn4 arc:+,o,o~ half:o,o~',
   'fresh plain rect:o~,m',
@@ -77,7 +77,7 @@ const KINDS = [
   'fresh turn4 arc:+,o,o~ half:o~,s~,y',
   // Ring of light, and the edge of the glass in Circle of light.
   'fresh turn16 corner:o rect:o',
-  'kept picture laid:s,s~ put:s~',
+  'kept picture laid:s,s~ put:s,s~',
   'kept line4 corner:o half:s rect:m',
   'kept off4 half:s',
   'kept turn4 arc:+,o,o~ half:o,o~',

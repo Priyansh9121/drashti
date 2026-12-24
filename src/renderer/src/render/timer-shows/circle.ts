@@ -89,9 +89,9 @@ function sceneOf(f: ShowFrame): Scene {
   return {
     f,
     x: f.numbers.x + f.numbers.w / 2,
-    // Clear of a label at the top, and its foot on the horizon.
-    y: f.h * (under ? 0.565 : 0.486),
-    r: Math.min(f.w * 0.4, f.h * (under ? 0.35 : 0.403)),
+    // The ring clear of a label's calm too (to 0.23 under one line of it): gold in it is grey. Its foot on the horizon.
+    y: f.h * (under ? 0.585 : 0.486),
+    r: Math.min(f.w * 0.4, f.h * (under ? 0.344 : 0.403)),
     gone,
     much: unit(0.24 + 0.36 * gone + 0.4 * minute ** 1.5),
     past: f.past === null ? null : resting(f.past),
