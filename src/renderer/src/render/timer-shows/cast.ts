@@ -127,13 +127,13 @@ const surface = (f: ShowFrame, cell: Cell, ch: string, c: Casting): HTMLCanvasEl
 const BODY = 0;
 const UNDER = 1;
 const HOT = 2;
-/** A character cast in metal, its three pictures side by side, made once for its size. */
-export function castOf(f: ShowFrame, ch: string, cell: Cell, c: Casting): HTMLCanvasElement {
+/** A character cast in metal, its three pictures side by side, or the first alone, made once for its size. */
+export function castOf(f: ShowFrame, ch: string, cell: Cell, c: Casting, most: 1 | 3 = 3): HTMLCanvasElement {
   const size = Math.round(cell.h);
   const room = Math.round(ROOM * size);
   const [w, h] = [Math.round(cell.w) + 2 * room, size + 2 * room];
-  const name = ['cast', f.font, ch, size, c.metal.join(), c.sides.join(), c.edge, c.round].join('|');
-  return picture(name, 3 * w, h, (ctx) => {
+  const name = ['cast', most, f.font, ch, size, c.metal.join(), c.sides.join(), c.edge, c.round].join('|');
+  return picture(name, most * w, h, (ctx) => {
     const middle = { x: room, y: room, w: w - 2 * room, h: size };
     const written = (ink: string, on: CanvasRenderingContext2D, down = 0): void => {
       on.font = fontOf(f, size);
@@ -163,6 +163,10 @@ export function castOf(f: ShowFrame, ch: string, cell: Cell, c: Casting): HTMLCa
     for (let d = thick; d > 0; d--)
       written(`color-mix(in srgb, ${c.sides[1]} ${String((d / thick) * 100)}%, ${c.sides[0]})`, ctx, d);
     ctx.drawImage(cut(BODY), 0, 0);
+    if (most === 1) {
+      ctx.restore();
+      return;
+    }
     ctx.translate(w * UNDER, 0);
     for (let d = thick; d > 0; d--)
       written(`color-mix(in srgb, ${c.edge} ${String(30 + (d / thick) * 70)}%, black)`, ctx, d);
