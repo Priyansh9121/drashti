@@ -201,14 +201,10 @@ const saveEverything = (win: Page, tag: string, files: string[], third: unknown)
         try {
           const got = (await act()) as { ok?: boolean; message?: string; has?: string } | null;
           if (got?.ok === false) did.push({ what, how: 'refused', words: got.message ?? '', ms: ms() });
-          else
-            did.push({
-              what,
-              how: 'done',
-              words: got?.message ?? '',
-              ms: ms(),
-              ...((has ??= got?.has) ? { has } : {}),
-            });
+          else {
+            has ??= got?.has;
+            did.push({ what, how: 'done', words: got?.message ?? '', ms: ms(), ...(has ? { has } : {}) });
+          }
         } catch (error) {
           const told = notices.findLast((text) => text.startsWith('Not saved: '));
           did.push({ what, how: told ? 'told' : 'threw', words: told ?? String(error), ms: ms() });

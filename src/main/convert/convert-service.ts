@@ -910,7 +910,7 @@ export class ConvertService {
     const free = this.deps.freeBytes(this.deps.mediaDir);
     if (free - size < KEEP_FREE_BYTES)
       return fail(
-        `Only ${gb(free)} is free on the disk, and Drashti keeps 2 GB free. Free up some space, then convert again.`,
+        `Only ${gb(free)} is free on the drive, and Drashti keeps 2 GB free. Free up some space, then convert again.`,
         true,
       );
     const running: Running = { job, child: null, tmp: null, stop: null, limitMs: 0 };
@@ -1065,7 +1065,7 @@ export class ConvertService {
     } else {
       job.state = 'failed';
       job.retryable = true;
-      job.message = `Stopped: the disk has less than 2 GB free (${gb(this.deps.freeBytes(this.deps.mediaDir))}). Free up some space, then convert again.`;
+      job.message = `Stopped: the drive has less than 2 GB free (${gb(this.deps.freeBytes(this.deps.mediaDir))}). Free up some space, then convert again.`;
       this.deps.log('warn', 'A conversion stopped: less than 2 GB free');
     }
     this.changed();
@@ -1318,8 +1318,8 @@ export class ConvertService {
     if (!needsSpace) return null;
     const advice = `Free up some space, then ${action} again.`;
     return action === 'save it'
-      ? `This cut needs about ${formatBytes(estimate)}, and only ${gb(free)} is free on this disk (Drashti keeps 2 GB free). ${advice}`
-      : `Only ${gb(free)} is free on this disk, and Drashti keeps 2 GB free. ${advice}`;
+      ? `This cut needs about ${formatBytes(estimate)}, and only ${gb(free)} is free on this drive (Drashti keeps 2 GB free). ${advice}`
+      : `Only ${gb(free)} is free on this drive, and Drashti keeps 2 GB free. ${advice}`;
   }
 
   /** Header/index reads stay in the same idle worker and wait for all stderr before parsing. */
@@ -1816,7 +1816,7 @@ export class ConvertService {
         ok: false,
         message:
           stop === 'space'
-            ? `Stopped: this disk has less than 2 GB free. Free up some space, then ${saving ? 'save it' : 'import it'} again.`
+            ? `Stopped: this drive has less than 2 GB free. Free up some space, then ${saving ? 'save it' : 'import it'} again.`
             : (end.message ??
               (unheld
                 ? 'One of its streams is of a kind an MP4 cannot hold, so it cannot be saved as an MP4 without converting it.'
@@ -1899,7 +1899,7 @@ export class ConvertService {
           ok: false,
           message: stopped
             ? 'Stopped.'
-            : 'Drashti could not keep the prepared copy. Check free disk space and the video, then try again.',
+            : 'Drashti could not keep the prepared copy. Check the drive’s free space and the video, then try again.',
           ...(stopped ? { stopped: true } : {}),
         });
         return;
@@ -1921,7 +1921,7 @@ export class ConvertService {
         ok: false,
         message:
           job.copy?.kind === 'analysis'
-            ? 'Drashti could not keep this video analysis. Check its source and free disk space, then try again.'
+            ? 'Drashti could not keep this video analysis. Check its source and the drive’s free space, then try again.'
             : saving
               ? 'Drashti could not save it there: choose another folder.'
               : 'Drashti could not keep the smaller copy: ask the admin.',

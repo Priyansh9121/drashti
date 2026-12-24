@@ -233,7 +233,7 @@ export class ClipExports {
       this.entries.splice(this.entries.indexOf(entry), 1);
       return {
         ok: false,
-        message: 'Drashti could not keep this export request. Check free disk space, then try again.',
+        message: 'Drashti could not keep this export request. Check the drive’s free space, then try again.',
       };
     }
     this.run(entry);

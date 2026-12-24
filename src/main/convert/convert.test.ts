@@ -74,7 +74,7 @@ it('names the estimated cut and the free space when Trim cannot save', () => {
     log: () => undefined,
   });
   expect(service.trimSpaceProblem(source, dir, 4000, 1000)).toBe(
-    'This cut needs about 1.5 KB, and only 2.0 GB is free on this disk (Drashti keeps 2 GB free). Free up some space, then save it again.',
+    'This cut needs about 1.5 KB, and only 2.0 GB is free on this drive (Drashti keeps 2 GB free). Free up some space, then save it again.',
   );
   free++;
   expect(service.trimSpaceProblem(source, dir, 4000, 1000)).toBeNull();

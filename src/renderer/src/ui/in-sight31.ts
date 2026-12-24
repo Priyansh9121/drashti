@@ -5,29 +5,35 @@ type Said = Pick<IntersectionObserverEntry, 'isIntersecting' | 'target'>;
 export type Watching31 = (part: Element, say: (inSight: boolean) => void) => () => void;
 /**
  * One watcher for all the parts of a grid, `ahead` of the part of it that is in sight (px). `grid` is the selector of
- * what scrolls round them; null, the window. A busy page says all that has been since it said last in one go, the
- * oldest first: only the last word of each part is so now.
+ * what scrolls round them, each such list in the window with a watcher of its own; null, the window. A busy page says
+ * all that has been since it said last in one go, the oldest first: only the last word of each part is so now.
  */
 export function watching31(grid: string | null, ahead = 0): Watching31 {
-  const watched = new Map<Element, (inSight: boolean) => void>();
-  let watcher: IntersectionObserver | null = null;
-  const say = (said: readonly Said[]) => {
-    for (const [part, inSight] of new Map(said.map((one) => [one.target, one.isIntersecting])))
-      watched.get(part)?.(inSight);
+  const lists = new Map<
+    Element | null,
+    { watched: Map<Element, (inSight: boolean) => void>; watcher: IntersectionObserver }
+  >();
+  const watch = (root: Element | null) => {
+    const watched = new Map<Element, (inSight: boolean) => void>();
+    const say = (said: readonly Said[]) => {
+      for (const [part, inSight] of new Map(said.map((one) => [one.target, one.isIntersecting])))
+        watched.get(part)?.(inSight);
+    };
+    const watcher = new IntersectionObserver(say, { root, rootMargin: `${String(ahead)}px 0px` });
+    lists.set(root, { watched, watcher });
+    return { watched, watcher };
   };
   return (part, tell) => {
-    watcher ??= new IntersectionObserver(say, {
-      root: grid === null ? null : part.closest(grid),
-      rootMargin: `${String(ahead)}px 0px`,
-    });
+    const root = grid === null ? null : part.closest(grid);
+    const { watched, watcher } = lists.get(root) ?? watch(root);
     watched.set(part, tell);
     watcher.observe(part);
     return () => {
-      watched.delete(part);
-      watcher?.unobserve(part);
+      if (!watched.delete(part)) return;
+      watcher.unobserve(part);
       if (watched.size > 0) return;
-      watcher?.disconnect();
-      watcher = null;
+      watcher.disconnect();
+      lists.delete(root);
     };
   };
 }

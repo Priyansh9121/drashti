@@ -78,12 +78,13 @@ it('a part begins with its sound: Trim, a sound’s Trim, Export clip (one part,
       },
     },
     input,
+    '/work',
   );
   const clip = { source: film, shape: 'source', info } as const;
   // Each made file, and where in the film what is heard in it at each of these moments must be.
-  const made: Record<string, { args(dest: string): string[]; heard: Record<number, number> }> = {
+  const made: Record<string, { args: (dest: string) => string[]; heard: Record<number, number> }> = {
     'trim.mp4': {
-      args: (dest) => (trim as CopyOptions | null)?.args(dest) ?? [],
+      args: (dest) => trim?.args(dest) ?? [],
       heard: { 0: 3, 1.5: 4.5 },
     },
     'sound.m4a': { args: (dest) => audioTrimArgs(input, dest, 'placeholder'), heard: { 0: 3, 1.5: 4.5 } },

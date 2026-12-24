@@ -225,7 +225,7 @@ function notMadeNotice(
 function cutFailed(name: string, reason: string): string {
   const failed = `Drashti couldn’t make the cut of “${name}”.`;
   if (reason.includes('2 GB free'))
-    return `${failed} Free up some disk space, then open Trim and save it again.`;
+    return `${failed} Free up some space on the drive, then open Trim and save it again.`;
   if (reason.endsWith('Install Drashti again.')) return `${failed} Install Drashti again.`;
   if (reason.startsWith('Stopped: saving it took longer than '))
     return `${failed} It took too long. Choose a shorter part and save it again.`;

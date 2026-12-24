@@ -136,6 +136,8 @@ export class RendererWatchdog {
     private readonly crashFiles = true,
     /** Whose exit codes these are (Session 39): Windows' are given in hex, a Mac's crash by its signal. */
     private readonly platform: NodeJS.Platform = process.platform,
+    /** Told just before a window's page is loaded again (windows/keyboard-stays.ts). */
+    private readonly loading: (page: WatchTarget) => void = () => undefined,
   ) {}
 
   private record(
@@ -195,6 +197,7 @@ export class RendererWatchdog {
   /** A window's page loaded again: as itself, if it once failed to load (Session 31); else reloaded. */
   private loadAgain(target: WatchTarget): void {
     const own = this.ownReloads.get(target);
+    this.loading(target);
     if (own) own();
     else target.reload();
   }
@@ -370,6 +373,7 @@ export class RendererWatchdog {
       reloadTimer = this.timers.setTimeout(() => {
         reloadTimer = null;
         if (target.isDestroyed()) return;
+        this.loading(target);
         target.reload();
         this.record(target, name, 'reloaded', why);
       }, backoff[0] ?? 100);
@@ -399,6 +403,7 @@ export class RendererWatchdog {
       reloadTimer = this.timers.setTimeout(() => {
         reloadTimer = null;
         if (target.isDestroyed()) return;
+        this.loading(target);
         target.reload();
         this.record(target, name, 'reloaded');
       }, wait);

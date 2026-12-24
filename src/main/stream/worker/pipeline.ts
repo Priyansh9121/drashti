@@ -1199,7 +1199,7 @@ export class StreamPipeline {
 
   private lowSpace(free: number): string {
     const gb = (Math.floor((Math.max(0, free) * 10) / 1024 ** 3) / 10).toFixed(1);
-    return `The recording stopped: only ${gb} GB is free on that disk, and Drashti keeps 2 GB free. The stream goes on.`;
+    return `The recording stopped: only ${gb} GB is free on that drive, and Drashti keeps 2 GB free. The stream goes on.`;
   }
 
   // ---- going live -----------------------------------------------------------------------

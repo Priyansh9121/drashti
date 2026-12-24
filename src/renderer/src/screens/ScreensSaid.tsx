@@ -4,7 +4,7 @@ import { SET_UP_STAGE } from '../../../shared/screen-switches';
 import { useScreenSwitches } from '../operator/screen-switches-store';
 import type { ScreensSaid } from '../../../shared/screens';
 import { saidShort } from '../../../shared/screens';
-import { saidTips } from '../../../shared/screens-said';
+import { saidTips, saidWith } from '../../../shared/screens-said';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { Info, Monitor, MonitorOff, Settings, Tv, X } from '../ui/icons';
@@ -18,7 +18,7 @@ import { Tooltip } from '../ui/Tooltip';
  * mirrors its screen onto the projector. In Pro Mode and Simple Mode alike (Simple Mode changes no screen: no
  * Change… there). Since alpha.22 it also says when Stage goes on with no screen set to Stage, with Set up Stage
  * screen… (Pro Mode), which opens Screens at the first display that could take the job. It stays until closed or
- * followed by another.
+ * followed by another; mirroring's stays beside that other, a line of its own under it (alpha.31).
  *
  * In the status bar (alpha.24, lead 2's screensaid; the release lead's rules), just before the access line's place:
  * until then it came in the window's flow under the top bar, and the whole window under it, the LIVE picture, Back,
@@ -42,13 +42,7 @@ import { Tooltip } from '../ui/Tooltip';
  * icon and an X alone saying nothing; measured, they fit at 1024 × 645 with Audience off.
  */
 
-interface SaidView {
-  said: ScreensSaid | null;
-  /** The last one closed (or followed by Change…), so a window that reads it again shows it no more. */
-  closedId: number;
-}
-
-export const useScreensSaid = create<SaidView>(() => ({ said: null, closedId: 0 }));
+export const useScreensSaid = create<{ said: readonly ScreensSaid[] }>(() => ({ said: [] }));
 
 let started = false;
 
@@ -56,44 +50,41 @@ let started = false;
 export function connectScreensSaid(): void {
   if (started) return;
   started = true;
-  let heard = false;
-  window.drashti.screens.onSaid((said) => {
-    heard = true;
-    useScreensSaid.setState({ said });
+  window.drashti.screens.onSaid((next) => {
+    useScreensSaid.setState(({ said }) => ({ said: saidWith(said, next) }));
   });
-  void window.drashti.screens.lastSaid().then((said) => {
-    if (!heard && said) useScreensSaid.setState({ said });
+  void window.drashti.screens.lastSaid().then((before) => {
+    // One heard meanwhile is the newer.
+    useScreensSaid.setState(({ said }) => ({ said: said.reduce<readonly ScreensSaid[]>(saidWith, before) }));
   });
 }
 
 function close(id: number): void {
-  useScreensSaid.setState({ said: null, closedId: id });
+  useScreensSaid.setState(({ said }) => ({ said: said.filter((line) => line.id !== id) }));
   // Not said again as the window opens again (a reload).
   void window.drashti.screens.saidClosed(id);
 }
 
 /**
- * The line's place in the status bar, with the line while there is one; Change… and Set up Stage screen… where the
+ * The lines' place in the status bar, with those there are; Change… and Set up Stage screen… where the
  * screens can be changed (Pro Mode: `onChange`).
  */
 export function ScreensSaidNotice({ onChange }: { onChange: ((displayId: number) => void) | null }) {
   const said = useScreensSaid((s) => s.said);
-  const closedId = useScreensSaid((s) => s.closedId);
   // Stage off, once the main process has said which are on.
   const stageOff = useScreenSwitches((s) => s.known && !s.switches.stage);
   useEffect(() => {
     connectScreensSaid();
   }, []);
   // Stage's line no longer true with Stage off: not shown, and closed (so a reload does not bring it back).
-  const untrue = said?.kind === 'no-stage' && stageOff;
-  const shown = said && said.id > closedId && !untrue ? said : null;
+  const untrue = stageOff ? said.find((line) => line.kind === 'no-stage')?.id : undefined;
   useEffect(() => {
-    if (said && untrue && said.id > closedId) close(said.id);
-  }, [said, untrue, closedId]);
+    if (untrue !== undefined) close(untrue);
+  }, [untrue]);
   return (
-    // With nothing said it takes no room (its gap is the line's own margin).
-    <div role="status" className="flex shrink-0 items-center" data-testid="screens-said-place">
-      {shown && <SaidLine said={shown} onChange={onChange} />}
+    // No box of its own: each line is one of the status cards, in their order (motion/notice-stack31.css).
+    <div role="status" className="contents" data-testid="screens-said-place">
+      {said.map((line) => line.id !== untrue && <SaidLine key={line.id} said={line} onChange={onChange} />)}
     </div>
   );
 }

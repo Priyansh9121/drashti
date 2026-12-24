@@ -37,6 +37,8 @@ export interface Pictures {
   busy: boolean;
   fromComputer: () => void;
   fromLibrary: () => void;
+  /** One from this computer, behind the slide. */
+  behind: () => void;
 }
 
 /** The slide shown, in the document as it is now. */
@@ -95,9 +97,9 @@ const ADD = {
   picture: {
     icon: ImagePlus,
     name: 'Picture',
-    big: 'Add picture',
+    big: 'Picture or video',
     testId: 'quick-picture',
-    menu: 'Add a picture',
+    menu: 'Add a picture or video',
   },
   shape: { icon: Shapes, name: 'Shape', big: 'Add shape', testId: 'add-shape', menu: 'Add a shape' },
   timer: { icon: Timer, name: 'Timer', big: 'Add timer', testId: 'add-timer', menu: 'Add a timer' },
@@ -145,7 +147,7 @@ export function AddTool({
   const entries: Record<keyof typeof ADD, () => MenuEntry[]> = {
     all: () => [
       { label: 'Words', icon: Type, onSelect: addTextBox },
-      ...from('Picture f'),
+      ...from('Picture or video f'),
       then('shape'),
       then('timer'),
     ],

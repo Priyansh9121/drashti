@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NO_STAGE_SCREEN, SET_UP_STAGE } from './screen-switches';
-import { saidShort } from './screens';
-import { saidTips } from './screens-said';
+import { saidShort, type ScreensSaid } from './screens';
+import { saidTips, saidWith } from './screens-said';
 
 /*
  * The screens' one line in the status bar (alpha.24, lead 2's screensaid; the release lead's rules): its words in sight
@@ -26,6 +26,27 @@ describe('the screens’ line in short words', () => {
   it('is about what the whole line says', () => {
     expect(NO_STAGE_SCREEN).toContain('Stage');
     expect(saidShort({ kind: 'no-stage', displayIds: [] })).toContain('Stage');
+  });
+});
+
+describe('the lines said now', () => {
+  const line = (id: number, kind: ScreensSaid['kind']): ScreensSaid => ({
+    id,
+    kind,
+    text: '',
+    displayIds: [],
+  });
+  const ids = (said: readonly ScreensSaid[]) => said.map((s) => s.id);
+
+  it('mirroring’s stays while it is so, last, beside the newest of the others: both can be read (alpha.31)', () => {
+    const mirrored = saidWith([], line(1, 'mirroring'));
+    expect(ids(mirrored)).toEqual([1]);
+    const both = saidWith(mirrored, line(2, 'no-stage'));
+    expect(ids(both)).toEqual([2, 1]);
+    expect(ids(saidWith(both, line(3, 'set'))), 'the newest of the others').toEqual([3, 1]);
+    expect(ids(saidWith(both, line(4, 'mirroring'))), 'said anew').toEqual([2, 4]);
+    expect(ids(saidWith(both, null)), 'mirrored no more').toEqual([2]);
+    expect(saidWith([], null)).toEqual([]);
   });
 });
 

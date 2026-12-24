@@ -97,8 +97,7 @@ describe('what a screen reader is told', () => {
   });
   it('and never says it where a screen reader does not look', () => {
     const hidden = elements('Loading').filter(({ tag }) => around(tag).some((at) => said(at, 'aria-hidden')));
-    // The stage preview is a picture, hidden whole, its words with it.
-    expect(hidden.map(({ where }) => where.split(':')[0])).toEqual(['operator/StageControls.tsx']);
+    expect(hidden.map(({ where }) => where)).toEqual([]);
   });
   it('words that say Drashti is looking, asking or reading are a status', () => {
     const silent = elements('Words31').filter(({ tag }) => {

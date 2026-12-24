@@ -312,7 +312,11 @@ test('a restore, and Drashti’s main process alone dies in the middle: what did
       return restoring > 0 && existsSync(copying);
     };
     await expect
-      .poll(begun, { message: 'the restore goes on, in a process of its own', timeout: 30_000, intervals: [5] })
+      .poll(begun, {
+        message: 'the restore goes on, in a process of its own',
+        timeout: 30_000,
+        intervals: [5],
+      })
       .toBe(true);
   });
   expect(works() || existsSync(copying), 'it was in the middle').toBe(true);
@@ -324,7 +328,7 @@ test('a restore, and Drashti’s main process alone dies in the middle: what did
   expect.soft(works(), 'the dead Drashti’s restore still works on the library this one has open').toBe(false);
   const said = win.getByText(/Library restored from “Placeholder backup”|The library was not restored/u);
   await expect(said.first(), 'what came of the restore is said').toBeVisible();
-  const restored = /Library restored/u.test((await said.first().textContent()) ?? '');
+  const restored = ((await said.first().textContent()) ?? '').includes('Library restored');
   // Had it gone on, to its end under this Drashti.
   await expect.poll(works, { timeout: 90_000 }).toBe(false);
   const made = await win.evaluate(() =>

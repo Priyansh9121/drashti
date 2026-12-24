@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady } from './helpers';
+import { decodePng } from './png-decode';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
 /*
@@ -168,6 +169,36 @@ test('the warm-up’s window tile follows the LIVE box when Simple Mode’s live
       Math.abs(after.tile.left - after.source.left - (before.tile.left - before.source.left)),
       `${said}: the tile follows its source across`,
     ).toBeLessThanOrEqual(0.5);
+  } finally {
+    await app.close();
+  }
+});
+
+test('the warm-up’s window tiles lie under the Welcome of a first start, never a black piece over it (alpha.31)', async () => {
+  const { app } = await launchApp({ ...HELD_WITH_A_CHIP, DRASHTI_TEST_NO_WIZARD: '0' });
+  try {
+    const win = await operatorPage(app);
+    const card = win.getByTestId('welcome');
+    await expect(card).toBeVisible();
+    await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
+    await expect(win.locator('[data-warm-native-window]')).toHaveCount(1, { timeout: 30_000 });
+    const [tile, over] = await Promise.all([
+      win.locator('[data-warm-native-window]').boundingBox(),
+      card.boundingBox(),
+    ]);
+    if (!tile || !over) throw new Error('no window tile or no Welcome');
+    expect(tile.x, 'the tile reaches in under the card').toBeLessThan(over.x + over.width - 40);
+    expect(tile.y + tile.height).toBeGreaterThan(over.y + 40);
+    // The card's right edge, clear of its rounded corners, its line and its words: its own paper from top to bottom.
+    const { width, height, rgba } = decodePng(
+      await win.screenshot({
+        animations: 'disabled',
+        clip: { x: over.x + over.width - 28, y: over.y + 20, width: 20, height: over.height - 40 },
+      }),
+    );
+    const colours = new Set<string>();
+    for (let i = 0; i < width * height; i++) colours.add([...rgba.subarray(i * 4, i * 4 + 3)].join());
+    expect([...colours]).toHaveLength(1);
   } finally {
     await app.close();
   }

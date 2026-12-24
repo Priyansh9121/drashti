@@ -432,7 +432,9 @@ it('the disk filling, or a video’s file moved away, while pieces are made: it 
   const full = await started(ask(['one', 'long']));
   await making(full.id);
   disk.free = 1024 ** 3;
-  expect((await ended(full.id, 'failed'))?.message).toMatch(/^Stopped: this disk has less than 2 GB free\./u);
+  expect((await ended(full.id, 'failed'))?.message).toMatch(
+    /^Stopped: this drive has less than 2 GB free\./u,
+  );
   expect([fixture.active(), readdirSync(work)]).toEqual([0, []]);
   disk.free = 100 * 1024 ** 3;
   const moved = await started(ask(['long', 'one']));

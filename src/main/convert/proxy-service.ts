@@ -309,7 +309,7 @@ export class ProxyService {
       if (!this.keep()) {
         entry.snapshot.state = 'failed';
         entry.snapshot.message =
-          'Drashti could not keep this copy request. Check free disk space, then Retry.';
+          'Drashti could not keep this copy request. Check the drive’s free space, then Retry.';
       }
     }
     if (entry.snapshot.state === 'ready') {

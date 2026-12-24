@@ -1,5 +1,12 @@
 import { create } from 'zustand';
-import { type ManualChapterId, manualStart } from '../../../shared/manual';
+import {
+  type IndexedChapter,
+  indexChapter,
+  type ManualChapterId,
+  type ManualRead,
+  manualStart,
+} from '../../../shared/manual';
+import { parseMarkdown, passagesOf } from '../../../shared/markdown';
 import type { OperatorMode } from '../../../shared/mode';
 import { useMode } from '../operator/mode-store';
 
@@ -18,6 +25,8 @@ interface ManualState {
   query: string;
   /** The mode it was last opened in (null: not yet). */
   mode: OperatorMode | null;
+  /** Its words, once read: it opens with them at once from then on. */
+  text: Extract<ManualRead, { ok: true }> | null;
 }
 
 export const useManual = create<ManualState>(() => ({
@@ -26,7 +35,33 @@ export const useManual = create<ManualState>(() => ({
   passage: null,
   query: '',
   mode: null,
+  text: null,
 }));
+
+let reading: Promise<ManualRead> | null = null;
+/**
+ * The manual's words, asked of the main process once for its window, every "?" and Report a Problem: what came with
+ * this Drashti never changes while it runs. One that could not be read is asked for again.
+ */
+export function readManual(): Promise<ManualRead> {
+  reading ??= window.drashti.manual
+    .read()
+    .then((read) => {
+      if (read.ok) useManual.setState({ text: read });
+      return read;
+    })
+    .finally(() => {
+      if (!useManual.getState().text) reading = null;
+    });
+  return reading;
+}
+
+let index: readonly IndexedChapter[] | null = null;
+/** Every chapter's words for the search, gone through once. */
+export function manualIndex({ chapters }: NonNullable<ManualState['text']>): readonly IndexedChapter[] {
+  index ??= chapters.map((c) => indexChapter(c.id, passagesOf(parseMarkdown(c.text))));
+  return index;
+}
 
 /** Open the manual: as it was (at the mode's start the first time in this mode), or at a chapter's passage. */
 export function showManual(at?: { chapter: ManualChapterId; passage?: number | null }): void {

@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { chunk31 } from '../ui/chunk31';
 import { usePlaylists } from './playlist-store';
 
 /*
@@ -7,60 +7,40 @@ import { usePlaylists } from './playlist-store';
  * tests/e2e/page-weight.spec.ts). Each opens as it did, from the playlists' store; what it shows is in the chunk, asked
  * for once the window has drawn and is idle (operator/LazyDialogs.tsx), so it is there before one is first opened.
  */
-export const loadTemplateDialogs = () => import('./TemplateDialogs');
+export const templateDialogs = chunk31(() => import('./TemplateDialogs'));
 
-const SaveTemplate = lazy(() => loadTemplateDialogs().then((m) => ({ default: m.SaveTemplate })));
-const AddSlot = lazy(() => loadTemplateDialogs().then((m) => ({ default: m.AddSlot })));
-const FillSlot = lazy(() => loadTemplateDialogs().then((m) => ({ default: m.FillSlot })));
-const EditSlot = lazy(() => loadTemplateDialogs().then((m) => ({ default: m.EditSlot })));
-const TimerCues = lazy(() => loadTemplateDialogs().then((m) => ({ default: m.TimerCues })));
+const SaveTemplate = templateDialogs.part((m) => m.SaveTemplate);
+const AddSlot = templateDialogs.part((m) => m.AddSlot);
+const FillSlot = templateDialogs.part((m) => m.FillSlot);
+const EditSlot = templateDialogs.part((m) => m.EditSlot);
+const TimerCues = templateDialogs.part((m) => m.TimerCues);
 
 export function SaveTemplateDialog() {
   const playlistId = usePlaylists((s) => s.savingTemplate);
   if (!playlistId) return null;
-  return (
-    <Suspense fallback={null}>
-      <SaveTemplate key={playlistId} playlistId={playlistId} />
-    </Suspense>
-  );
+  return <SaveTemplate key={playlistId} playlistId={playlistId} />;
 }
 
 export function AddSlotDialog() {
   const open = usePlaylists((s) => s.addingSlot);
   if (!open) return null;
-  return (
-    <Suspense fallback={null}>
-      <AddSlot />
-    </Suspense>
-  );
+  return <AddSlot />;
 }
 
 export function FillSlotDialog() {
   const slot = usePlaylists((s) => s.filling);
   if (!slot) return null;
-  return (
-    <Suspense fallback={null}>
-      <FillSlot key={slot.id} slot={slot} />
-    </Suspense>
-  );
+  return <FillSlot key={slot.id} slot={slot} />;
 }
 
 export function EditSlotDialog() {
   const slot = usePlaylists((s) => s.editingSlot);
   if (!slot) return null;
-  return (
-    <Suspense fallback={null}>
-      <EditSlot key={slot.id} slot={slot} />
-    </Suspense>
-  );
+  return <EditSlot key={slot.id} slot={slot} />;
 }
 
 export function TimerCuesDialog() {
   const item = usePlaylists((s) => s.cuesFor);
   if (!item) return null;
-  return (
-    <Suspense fallback={null}>
-      <TimerCues key={item.id} item={item} />
-    </Suspense>
-  );
+  return <TimerCues key={item.id} item={item} />;
 }

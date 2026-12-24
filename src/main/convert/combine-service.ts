@@ -467,7 +467,7 @@ export class CombineVideos {
     if (!listed) {
       job.state = 'failed';
       job.message =
-        'The combined video could not be added to Media. Check free disk space, then Combine again.';
+        'The combined video could not be added to Media. Check the drive’s free space, then Combine again.';
       return;
     }
     // Also save a copy to a file: Media's new copy copied there, never encoded again.
