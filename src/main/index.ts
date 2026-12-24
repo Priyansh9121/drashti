@@ -3,6 +3,7 @@ import './launch-guard';
 import { LiveHealth } from './system/live-health';
 import { parseLiveHealthReport } from '../shared/live-health-report';
 import { pageOf } from '../shared/bridge-page';
+import { keyboardStays } from './windows/keyboard-stays';
 import { OperatorToolWindows } from './windows/operator-tool-windows';
 import { OwnWindowWords } from './windows/own-window-words';
 import { handleToolWindowsClose } from './windows/tool-windows-close';
@@ -100,6 +101,7 @@ import { idSchema } from '../shared/model-schema';
 import { z } from 'zod';
 import type { OutputContext, ScreenRole, ScreensSaid } from '../shared/screens';
 import { missingFontsIn } from '../shared/screens';
+import { saidWith } from '../shared/screens-said';
 import { drawnGeometry } from '../shared/screen-geometry';
 import { NO_STAGE_SCREEN, type ScreenSwitch, stageDevicesPaired, switchFor } from '../shared/screen-switches';
 import type { MessageResult } from '../shared/messages';
@@ -1440,6 +1442,8 @@ const watchdog = new RendererWatchdog(
   },
   undefined,
   crashFilesKept,
+  undefined,
+  keyboardStays,
 );
 // Screens never sleep or dim while an output is showing, or the stream is on air or recording (Session 31).
 const sleepGuard = new SleepGuard(powerSaveBlocker, (held) => {
@@ -4260,13 +4264,16 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   // A display plugged in is used at once, asking nothing: the first not the controls' shows the audience picture,
   // the next the stage; what it did is said in one line, with Change… (and once, how to extend when the computer
   // mirrors). Kept for a window that opens after it was said.
-  let lastSaid: ScreensSaid | null = null;
+  let saidNow: readonly ScreensSaid[] = [];
   /** The lines said so far: each its own number, whoever said it (the displays plugged in, Stage: alpha.22). */
   let saidCount = 0;
+  const hearSaid = (next: ScreensSaid | null): void => {
+    saidNow = saidWith(saidNow, next);
+    sendToPage(operatorWindow, IPC.screens.said, next);
+  };
   const sayScreens = (said: Omit<ScreensSaid, 'id'>): void => {
     saidCount += 1;
-    lastSaid = { ...said, id: saidCount };
-    sendToPage(operatorWindow, IPC.screens.said, lastSaid);
+    hearSaid({ ...said, id: saidCount });
   };
   const autoScreens = new AutoScreens({
     on: autoScreensOn,
@@ -4288,9 +4295,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       sayScreens(said);
     },
     mirroringEnded: () => {
-      if (lastSaid?.kind !== 'mirroring') return;
-      lastSaid = null;
-      sendToPage(operatorWindow, IPC.screens.said, null);
+      hearSaid(null);
     },
     mirroredOnto: () => displayIds.mirroredOnto(),
     platform: process.platform,
@@ -7564,7 +7569,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     if (!fromOperator(e) || !operatorWindow) return notBackupsOperator;
     const picked = await dialog.showOpenDialog(operatorWindow, {
       title: 'Back Up Into',
-      message: 'Choose where scheduled backups go: a USB drive or another disk is best.',
+      message: 'Choose where scheduled backups go: a USB stick or another drive is best.',
       buttonLabel: 'Choose',
       properties: ['openDirectory', 'createDirectory', 'promptToCreate'],
     });
@@ -10284,14 +10289,14 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     fromOperator(e) ? screens.setAdjusting(screenId, on) : notAllowed,
   );
   // What the screens did by themselves (Session 55), for a window that opened after it was said, until it is closed.
-  handle(IPC.screens.lastSaid, (e) => (fromOperator(e) ? lastSaid : null));
+  handle(IPC.screens.lastSaid, (e) => (fromOperator(e) ? saidNow : []));
   // The Stage preview (alpha.22): opened, or brought forward, from the Stage screen panel.
   handle(IPC.screens.openStagePreview, (e) => {
     if (fromOperator(e)) openStagePreview();
     return null;
   });
   handle(IPC.screens.saidClosed, (e, id) => {
-    if (fromOperator(e) && lastSaid?.id === id) lastSaid = null;
+    if (fromOperator(e)) saidNow = saidNow.filter((s) => s.id !== id);
     return null;
   });
   handle(IPC.screens.uncoverOperator, (e) => {

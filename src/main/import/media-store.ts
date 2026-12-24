@@ -40,7 +40,7 @@ export interface MediaStoreOptions {
   dir: string;
   /** Free bytes on the disk holding `dir` (tests pass their own). */
   freeBytes?: (dir: string) => number;
-  /** Space always left free on that disk, so the show never runs out. Default 2 GiB. */
+  /** Space always left free on that drive, so the show never runs out. Default 2 GiB. */
   reserveBytes?: number;
   /**
    * The bundled FFmpeg reading what a file holds (Session 50: convert/read-info.ts), where it is there. Each
