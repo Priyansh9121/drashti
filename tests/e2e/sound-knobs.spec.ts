@@ -1,0 +1,118 @@
+import { expect, test, type Page } from '@playwright/test';
+import { expectNoSeriousA11yIssues } from './a11y';
+import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+
+/*
+ * The Sound desk's two levels are round knobs (alpha.31, sound/LevelKnob.tsx): turned by a drag up and down or round, by
+ * the wheel, by the keys and by a typed number; a double-click is full. The Mute keys and all else in the desk stand where
+ * they stood. Quiet: no sound is played.
+ */
+
+const levels = async (win: Page) =>
+  win.evaluate(
+    async () => (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.sound?.levels ?? null,
+  );
+const audio = async (win: Page) => Math.round(((await levels(win))?.audio.level ?? 0) * 100);
+
+test('a level is turned by the hand, the wheel, a key and a number, and its lamps say how loud it is', async () => {
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await win.setViewportSize({ width: 1024, height: 645 });
+  await operatorReady(win);
+  const desk = win.getByTestId('sound-desk');
+  const slider = desk.getByTestId('sound-level-audio-slider');
+  const lit = desk.getByTestId('sound-level-audio').locator('circle[data-lit]');
+  const mark = desk.getByTestId('sound-level-audio').locator('.level-knob b');
+  await expect(slider).toHaveValue('100');
+  await expect(lit).toHaveCount(21);
+  const box = await slider.boundingBox();
+  if (!box) throw new Error('no knob');
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+
+  // Pressed, it stays; dragged down 60 px, it is half as loud, at once under the hand and then in the show.
+  await win.mouse.move(x, y);
+  await win.mouse.down();
+  await expect(slider).toHaveValue('100');
+  for (let by = 6; by <= 60; by += 6) await win.mouse.move(x, y + by);
+  await expect(slider).toHaveValue('50');
+  await win.mouse.up();
+  await expect.poll(() => audio(win)).toBe(50);
+  await expect(lit).toHaveCount(11);
+  await expect(mark).toHaveCSS('rotate', '0deg');
+
+  // Round, from its top to its right side: a third of the way more.
+  await win.mouse.move(x, y - 15);
+  await win.mouse.down();
+  for (let turn = 10; turn <= 90; turn += 10) {
+    const at = (turn * Math.PI) / 180;
+    await win.mouse.move(x + 15 * Math.sin(at), y - 15 * Math.cos(at));
+  }
+  await win.mouse.up();
+  await expect.poll(async () => Math.abs((await audio(win)) - 83)).toBeLessThanOrEqual(1);
+
+  // A number typed: nothing changes until Enter, and Esc leaves it as it was.
+  const said = desk.getByTestId('sound-level-audio').locator('output');
+  await win.keyboard.type('30');
+  await expect(said).toHaveText('30%');
+  expect(await audio(win)).not.toBe(30);
+  await win.keyboard.press('Escape');
+  await expect(said).not.toHaveText('30%');
+  await win.keyboard.type('30');
+  await win.keyboard.press('Enter');
+  await expect.poll(() => audio(win)).toBe(30);
+  await win.keyboard.press('ArrowUp');
+  await expect.poll(() => audio(win)).toBe(31);
+
+  // Muted, the lamps go dark and the mark stays where it was.
+  const at = await mark.evaluate((el) => getComputedStyle(el).rotate);
+  await desk.getByTestId('sound-mute-audio').click();
+  await expect(lit).toHaveCount(0);
+  expect(await mark.evaluate((el) => getComputedStyle(el).rotate)).toBe(at);
+  await desk.getByTestId('sound-mute-audio').click();
+  await expect(lit).toHaveCount(7);
+
+  // The wheel, once the pointer rests there; the other level never moved.
+  await win.mouse.move(x, y);
+  await expect
+    .poll(async () => {
+      await win.mouse.wheel(0, -100);
+      return audio(win);
+    })
+    .toBeGreaterThan(35);
+  await slider.dblclick();
+  await expect.poll(() => audio(win)).toBe(100);
+  expect((await levels(win))?.video).toEqual({ level: 1, muted: false });
+  await expectNoSeriousA11yIssues(win, 'the sound’s knobs', '[data-testid="sound-levels"]');
+  await app.close();
+});
+
+test('the Mute keys stand where they stood beside the lines, and a contrast theme has the lines', async () => {
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await win.setViewportSize({ width: 1024, height: 645 });
+  await operatorReady(win);
+  const places = () =>
+    win.evaluate(() =>
+      ['sound-status', 'sound-mute-audio', 'sound-mute-video', 'sound-levels', 'sound-desk'].map((id) => {
+        const r = document
+          .querySelector(`[data-testid="sound-desk"] [data-testid="${id}"], [data-testid="${id}"]`)
+          ?.getBoundingClientRect();
+        return r ? [id, r.x, r.y, r.width, r.height].join(' ') : id;
+      }),
+    );
+  const knob = win.getByTestId('sound-level-audio').locator('.level-knob');
+  await expect(knob).toBeVisible();
+  const round = await places();
+  await win.emulateMedia({ forcedColors: 'active' });
+  await expect(knob).toBeHidden();
+  const slider = win.getByTestId('sound-level-audio-slider');
+  const line = await slider.boundingBox();
+  if (!line) throw new Error('no line');
+  // There a press on the line is the line's own.
+  await win.mouse.click(line.x + line.width / 2, line.y + line.height / 2);
+  await expect.poll(() => audio(win)).toBeLessThan(70);
+  await win.emulateMedia({ forcedColors: 'none' });
+  await expect(knob).toBeVisible();
+  expect(await places()).toEqual(round);
+  await app.close();
+});

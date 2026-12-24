@@ -74,22 +74,23 @@ This does not crop a new copy. For framing and blurred fill saved for the next s
 
 ## How loud: Audio and Video
 
-**What it is.** Two lines just above **Audio** that set how loud the hall hears Drashti: **Audio** for the audio playlists and every sound, **Video** for the sound of the videos. Each goes from 0 to 100%, heard at once and smoothly, without stopping what plays.
+**What it is.** Two levels just above **Audio** that set how loud the hall hears Drashti: **Audio** for the audio playlists and every sound, **Video** for the sound of the videos. In Pro Mode they are round knobs in a ring of small lamps, more of them lit the louder it is; in Simple Mode they are lines. Each goes from 0 to 100%, heard at once and smoothly, without stopping what plays.
 
 **When you would use it.** When the music is too loud under the speaker, or a video is too quiet.
 
 **How:**
 
-1. Drag the **Audio** or **Video** line.
-2. Or put the keyboard on it and use the arrow keys, Home and End.
-3. The stream hears the same levels as the hall.
-4. Drashti keeps the levels for its next start.
+1. Drag a knob up for louder and down for quieter, or take it at its top and go round with it. Drag a line along.
+2. With the mouse on a knob, turn the wheel; double-click it for 100%.
+3. Or put the keyboard on it and use the arrow keys, Home and End. On a knob you can also type a number and press **Enter**.
+4. The stream hears the same levels as the hall.
+5. Drashti keeps the levels for its next start.
 
 ![How loud: the Audio and Video lines, Video muted](../screenshots/manual-levels.png)
 
 ## Muting
 
-**What it is.** The switch beside each level. With **Sound on** it plays; red **Muted** silences it at once. A status card says **Audio muted** or **Video muted** while it is.
+**What it is.** The switch beside each level. With **Sound on** it plays; red **Muted** silences it at once. A status card says **Audio muted** or **Video muted** while it is. A muted knob’s lamps go dark, and its mark stays at the level it comes back to.
 
 **When you would use it.** When a video's own sound should not reach the hall, or the music must stop for a moment without losing its place.
 
