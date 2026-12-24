@@ -1211,10 +1211,11 @@ handleSync(IPC.appearance.now, (event) => {
   const url = event.senderFrame?.url ?? '';
   // The same page with words of what is done to the library (createOpeningWindow) is in the colour chosen, as ever.
   const access = pageOf(url) === 'lock' && !new URL(url).searchParams.has('doing');
-  return appearance.nowFor(
-    BrowserWindow.fromWebContents(event.sender),
-    access ? ACCESS_PAGE_COLOUR : undefined,
-  );
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!access) return appearance.nowFor(win);
+  // Told of what comes later too: Chromium can say how it draws after this, and its card moves only once that is known.
+  if (win) appearance.track(win, ACCESS_PAGE_COLOUR);
+  return appearance.nowFor(win, ACCESS_PAGE_COLOUR);
 });
 
 const health = new LiveHealth((line) => log.info(line));
