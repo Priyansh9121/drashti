@@ -216,7 +216,8 @@ export const textStyleSchema: z.ZodType<TextStyle> = z.object({
 });
 
 export const textRunSchema: z.ZodType<TextRun> = z.object({
-  text: z.string().max(10_000),
+  // As much as a text element's own words: one language or one look may go all through them.
+  text: z.string().max(20_000),
   font: z.string().max(200).nullable().optional(),
   size: num.positive().max(2000).optional(),
   color: hexColorSchema.optional(),

@@ -38,7 +38,7 @@ export function WifiJoinSummary({ details }: { details: WifiJoinDetails }) {
           {details.hidden ? ' · hidden network' : ''}
         </p>
         <p className="text-sm text-muted">
-          Scan this first to join the Wi-Fi. Then scan the separate pairing QR below to connect to Drashti.
+          Scan this first to join the Wi-Fi. Then scan the pairing code below to connect to Drashti.
         </p>
       </div>
     </div>
@@ -81,7 +81,7 @@ export function WifiJoinForm({
         onSave(parsed.details);
       }}
     >
-      <Field label="Network name" hint="Type it exactly as the Wi-Fi shows it; up to 32 bytes.">
+      <Field label="Network name" hint="Type it exactly as the phone’s Wi-Fi list shows it.">
         <TextInput
           ref={nameRef}
           value={ssid}
@@ -143,9 +143,8 @@ export function WifiJoinForm({
         {...PRIVATE}
       />
       {error && <Notice tone="warning">{error}</Notice>}
-      <p className="text-xs text-muted">
-        Remembered only for this OS user on this computer. Anyone who photographs the QR can join this Wi-Fi.
-        Pairing with Drashti is a separate step.
+      <p className="text-sm text-muted">
+        Kept on this computer only. Anyone who photographs the code can join this Wi-Fi.
       </p>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={busy || enterprise}>
@@ -237,8 +236,8 @@ function WifiJoinState({ editable }: { editable: boolean }) {
             <WifiJoinSummary details={details} />
           ) : (
             <p className="text-sm text-muted">
-              No Wi-Fi QR configured. Join the computer’s Wi-Fi in the phone’s settings, then pair with
-              Drashti.{!editable && ' Set up the QR in Pro Mode.'}
+              In the phone’s settings, join the same Wi-Fi as this computer. A code to scan can do it for you
+              {editable ? '.' : ': it is set up in Pro Mode.'}
             </p>
           )}
           {editable && (
@@ -253,10 +252,6 @@ function WifiJoinState({ editable }: { editable: boolean }) {
           Forget Wi-Fi details
         </Button>
       )}
-      <p className="text-xs text-muted">
-        Joining Wi-Fi grants no Drashti permissions and does not turn on phone access. If the pairing page
-        cannot open, use a Wi-Fi network that lets phones reach this computer.
-      </p>
     </section>
   );
 }

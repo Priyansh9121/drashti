@@ -35,9 +35,9 @@ export function chooseSlides(on: boolean): void {
 
 /**
  * A press on a slide in the list, which shows it: that one alone (`only`), it as well or no longer (`toggle`: Cmd, Ctrl
- * or a tick), or all from the slide shown to it (`through`: Shift).
+ * or a tick), or all from the slide shown to it (`through`: Shift). `show`: the arrows while ticking, the ticks as they are.
  */
-export function chooseSlide(id: string, how: 'only' | 'toggle' | 'through'): void {
+export function chooseSlide(id: string, how: 'only' | 'toggle' | 'through' | 'show'): void {
   const { doc, slideId: shown, chosenSlides: chosen, choosingSlides } = useEditor.getState();
   if (!doc) return;
   if (how === 'only') {
@@ -47,7 +47,8 @@ export function chooseSlide(id: string, how: 'only' | 'toggle' | 'through'): voi
   const all = slidesOf(doc).map((s) => s.id);
   const before = chosen.length > 0 || choosingSlides || shown === null ? chosen : [shown];
   let next: readonly string[];
-  if (how === 'toggle') next = before.includes(id) ? before.filter((x) => x !== id) : [...before, id];
+  if (how === 'show') next = chosen;
+  else if (how === 'toggle') next = before.includes(id) ? before.filter((x) => x !== id) : [...before, id];
   else {
     const [from, to] = [all.indexOf(shown ?? id), all.indexOf(id)];
     next = [...before, ...all.slice(Math.max(0, Math.min(from, to)), Math.max(from, to) + 1)];

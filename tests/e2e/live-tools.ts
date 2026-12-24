@@ -1,5 +1,5 @@
 import type { ElectronApplication, Locator, Page, TestInfo } from '@playwright/test';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { expect } from '@playwright/test';
 import { expectTopBarFold, topBar, topBarFaults } from './top-bar-fold';
@@ -210,8 +210,9 @@ export async function launchRailComponents(info: TestInfo): Promise<{
 }> {
   const { build } = await import('vite');
   const { launchApp, operatorPage, operatorReady } = await import('./helpers');
-  const folder = info.outputPath('rail-components');
-  mkdirSync(folder, { recursive: true });
+  // Built inside the app's own folder, where its React is found, wherever this run keeps its results.
+  mkdirSync('test-results', { recursive: true });
+  const folder = mkdtempSync(resolve('test-results', `rail-components-${String(info.workerIndex)}-`));
   const source = resolve('src/renderer/src');
   const appHtml = resolve('out/renderer/index.html');
   const css = /href=["']([^"']+\.css)["']/u.exec(readFileSync(appHtml, 'utf8'))?.[1];

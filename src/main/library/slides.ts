@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { translationForSource } from '../../shared/prepared-translations';
 import type { SlideElement } from '../../shared/model';
-import type { EditCue, EditDoc } from '../../shared/slide-edit';
+import type { EditCue, EditDoc, SentDoc } from '../../shared/slide-edit';
 import { editorGuidesFromJson, type EditorGuides } from '../../shared/editor-guides';
 import type { ContentRows, CueRow, ElementRow, GroupRow, SlideRow } from '../db/content';
 import { transitionFromJson, transitionToJson } from '../db/content';
 import { elementFromRow } from '../db/presentations';
 import { darkenFromJson, slideDesignFromJson } from '../../shared/model-schema';
-import { masterFromJson } from '../../shared/slide-edit';
+import { isWhole, masterFromJson } from '../../shared/slide-edit';
 import type { DeckSlide } from '../../shared/deck';
 import { deckFromJson } from '../../shared/deck-schema';
 import { documentPageFromJson, pageSizeFromJson } from '../../shared/document-page';
@@ -252,12 +252,14 @@ export function rowOf(
 /**
  * The presentation's rows with the edited document put in: its groups,
  * slides, elements and cues, its transition and loop. Arrangements keep the
- * groups that are still there; everything else is as it was.
+ * groups that are still there; everything else is as it was. `names` takes the
+ * ids given here to what was new.
  */
 export function applySlideEdit(
   before: ContentRows,
-  doc: EditDoc,
+  doc: SentDoc,
   newId: () => string = randomUUID,
+  names = new Map<string, string>(),
 ): ContentRows {
   // Ids the presentation already has stay; anything new gets an id from here.
   const own = (ids: readonly string[]) => new Set(ids);
@@ -268,14 +270,12 @@ export function applySlideEdit(
     element: own([...before.elements.map((e) => e.id), ...(oldMaster?.elements.map((e) => e.id) ?? [])]),
     cue: own([...before.cues.map((c) => c.id), ...(oldMaster?.cues.map((c) => c.id) ?? [])]),
   };
-  const fresh = new Map<string, string>();
   const idFor = (kind: keyof typeof known, id: string): string => {
     if (known[kind].has(id)) return id;
-    const key = `${kind}:${id}`;
-    let made = fresh.get(key);
+    let made = names.get(id);
     if (!made) {
       made = newId();
-      fresh.set(key, made);
+      names.set(id, made);
     }
     return made;
   };
@@ -284,6 +284,7 @@ export function applySlideEdit(
   const oldElements = new Map(before.elements.map((e) => [e.id, e]));
   const oldCues = new Map(before.cues.map((c) => [c.id, c]));
   const oldElementsBySlide = bySlide(before.elements);
+  const oldCuesBySlide = bySlide(before.cues);
 
   const groups: GroupRow[] = [];
   const slides: SlideRow[] = [];
@@ -295,6 +296,13 @@ export function applySlideEdit(
     g.slides.forEach((s, si) => {
       const slideId = idFor('slide', s.id);
       const old = oldSlides.get(s.id);
+      if (!isWhole(s)) {
+        // Untouched: as it is stored, at its place now.
+        if (old) slides.push({ ...old, group_id: groupId, position: si });
+        elements.push(...(oldElementsBySlide.get(s.id) ?? []));
+        cues.push(...(oldCuesBySlide.get(s.id) ?? []));
+        return;
+      }
       slides.push({
         id: slideId,
         group_id: groupId,
@@ -424,6 +432,16 @@ export function applySlideEdit(
         before.arrangementEntries.filter((e) => e.arrangement_id === a.id && groupIds.has(e.group_id)),
       ).map((e, position) => ({ ...e, position })),
     ),
+  };
+}
+
+/** The rows of these slides alone, with all that is said of the presentation itself. */
+export function rowsOf(rows: ContentRows, slides: ReadonlySet<string>): ContentRows {
+  return {
+    ...rows,
+    slides: rows.slides.filter((s) => slides.has(s.id)),
+    elements: rows.elements.filter((e) => slides.has(e.slide_id)),
+    cues: rows.cues.filter((c) => slides.has(c.slide_id)),
   };
 }
 

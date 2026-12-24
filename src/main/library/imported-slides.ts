@@ -4,7 +4,7 @@ import { sourceTimingPages, withSourceTiming, withSourceVideoShapes } from '../.
 import { freshGroups } from '../../shared/element-groups';
 import { masterContribution, renderEditedSlide } from '../../shared/slide-design';
 import { fitElements } from '../../shared/slide-size';
-import type { InsertPdfPagesResult, LinkPdfPageResult } from '../../shared/slide-edit';
+import type { InsertPdfPagesResult, LinkPdfPageResult, SlidesNow } from '../../shared/slide-edit';
 import { mkdir, mkdtemp, rm, stat } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
@@ -28,7 +28,8 @@ import { unavailableSourceReader, type SourceReader } from '../documents/source-
 import { unavailableSourceWrite, type SourceCommitGuard, type SourceWrite } from '../documents/source-write';
 import { MediaStore, type MediaStoreOptions } from '../import/media-store';
 import { OriginalsStore, type OriginalDescriptor } from '../import/originals-store';
-import { editDocOf, sameData } from './slides';
+import { editDocOf, rowsOf, sameData } from './slides';
+import { asSaved } from '../../shared/as-saved';
 
 const allSlides = (doc: EditDoc) => doc.groups.flatMap((group) => group.slides);
 const contentOf = (slide: EditSlide, copied = false) => {
@@ -145,6 +146,8 @@ interface PreparedEditor {
   doc: EditDoc;
   inserted: Set<string>;
   linked: Map<string, { page: EditSlide; nativeIds: Set<string> }>;
+  /** Pages deleted by a save while the editor is open, as they were stored: Undo there brings them back. */
+  gone: Map<string, EditSlide>;
 }
 
 export interface PdfEditorProgress {
@@ -592,6 +595,7 @@ export class ImportedSlides {
       doc,
       inserted: new Set(),
       linked: new Map(),
+      gone: new Map(),
     });
     while (this.prepared.size > 8) {
       const oldest = this.prepared.keys().next().value;
@@ -631,12 +635,14 @@ export class ImportedSlides {
             doc: structuredClone(cached.doc),
             inserted: new Set(cached.inserted),
             linked: new Map(cached.linked),
+            gone: new Map(cached.gone),
           }
         : {
             stamp,
             doc: editDocOf(targetRows, targetName).doc,
             inserted: new Set<string>(),
             linked: new Map(),
+            gone: new Map<string, EditSlide>(),
           };
     return baseline;
   }
@@ -921,6 +927,36 @@ export class ImportedSlides {
     };
   }
 
+  /**
+   * Slides sent whole are stored now, under a new stamp: what was prepared for the editor goes on with it, so nothing is
+   * read again. A page that is Drashti's own from now on, or new, is what was sent, under the library's ids. What is
+   * not in it any more is kept as it was stored in `before`, for Undo.
+   */
+  saved(sent: EditDoc, before: ContentRows, left: ReadonlySet<string>, from: string, now: SlidesNow): void {
+    const cached = this.prepared.get(sent.presentationId);
+    if (cached?.stamp !== from) return;
+    cached.stamp = now.stamp;
+    for (const page of allSlides(editDocOf(rowsOf(before, left), '').doc)) cached.gone.set(page.id, page);
+    for (const { id, documentPage } of allSlides(sent)) {
+      cached.inserted.delete(id);
+      if (documentPage) cached.linked.delete(id);
+    }
+    const pages = new Map(allSlides(cached.doc).map((page) => [page.id, page]));
+    const own = new Set(now.own.map((page) => page.id));
+    const settled = allSlides(asSaved(now)(sent));
+    allSlides(sent).forEach(({ id }, at) => {
+      const slide = settled[at];
+      const page = pages.get(id);
+      if (!slide || (page && slide.id === id && !own.has(id))) return;
+      if (!page) cached.doc.groups[0]?.slides.push(structuredClone(slide));
+      else {
+        // The very same object: a page still being read behind takes its own words in under what was put on it.
+        for (const key of Object.keys(page)) Reflect.deleteProperty(page, key);
+        Object.assign(page, structuredClone(slide));
+      }
+    });
+  }
+
   /** Restore untouched original rows; only actual object edits save the prepared native page. */
   forSave(
     before: ContentRows,
@@ -931,7 +967,10 @@ export class ImportedSlides {
     const doc = structuredClone(edited);
     const prepared = cached?.stamp === stamp ? allSlides(cached.doc) : [];
     const native = new Map(prepared.map((slide) => [slide.id, slide]));
-    const storedDoc = editDocOf(before, edited.name).doc;
+    const asked = new Set(
+      allSlides(doc).flatMap((slide) => [slide.id, slide.sourceOccurrenceId ?? slide.id]),
+    );
+    const storedDoc = editDocOf(rowsOf(before, asked), edited.name).doc;
     const stored = new Map(allSlides(storedDoc).map((slide) => [slide.id, slide]));
     for (const slide of allSlides(doc)) {
       const old = before.slides.find((row) => row.id === slide.id);
@@ -994,7 +1033,10 @@ export class ImportedSlides {
       )
         return { ok: false, message: 'Reopen the editor before saving these imported pages.' };
       const copied = !old;
-      const saved = stored.get(original.id) ?? (cached?.inserted.has(original.id) ? original : undefined);
+      const saved =
+        stored.get(original.id) ??
+        cached?.gone.get(original.id) ??
+        (cached?.inserted.has(original.id) ? original : undefined);
       const matches = (basis: EditSlide, basisDoc: EditDoc) =>
         sameData(slideCanvas(basis, basisDoc), slideCanvas(slide, doc)) &&
         sameData(masterContribution(basisDoc, basis), masterContribution(doc, slide)) &&
@@ -1004,15 +1046,20 @@ export class ImportedSlides {
         if (!saved)
           return { ok: false, message: 'The original page is no longer available. Reopen the editor.' };
         // Only the prepared objects are restored; notes, position, hide, guides and transitions still save.
+        const { ground } = slide;
         delete slide.ground;
         if (copied) {
           const groups = new Map<string, string>();
           slide.elements = saved.elements.map((element) => {
             if (element.groupId && !groups.has(element.groupId)) groups.set(element.groupId, randomUUID());
             const groupId = element.groupId ? groups.get(element.groupId) : undefined;
-            return { ...element, id: randomUUID(), ...(groupId ? { groupId } : {}) };
+            // The page's own picture is the one the editor has: marked later, it is still that one in the hall.
+            const i = original.ground?.findIndex((each) => each.id === element.id) ?? -1;
+            const id = ground?.[i]?.id ?? randomUUID();
+            return { ...element, id, ...(groupId ? { groupId } : {}) };
           });
-          if (saved.ground) slide.ground = saved.ground.map((each) => ({ ...each, id: randomUUID() }));
+          if (saved.ground)
+            slide.ground = saved.ground.map((each, i) => ({ ...each, id: ground?.[i]?.id ?? randomUUID() }));
           slide.cues = saved.cues.map((cue) => ({ ...cue, id: randomUUID() }));
           if (saved.deck) {
             const drashti = slide.deck?.drashti;

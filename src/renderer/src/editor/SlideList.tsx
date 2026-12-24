@@ -131,7 +131,7 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
       else if (step && e.altKey) here(() => moveChosenSlides(step));
       else if (step && !mod) {
         const next = all[(numbers.get(thumb.dataset['slideId'] ?? '') ?? 0) + step];
-        if (next) chooseSlide(next.id, e.shiftKey ? 'through' : 'only');
+        if (next) chooseSlide(next.id, e.shiftKey ? 'through' : choosing ? 'show' : 'only');
         if (next) keyboardTo(next.id);
       } else if (e.key === 'Delete' || e.key === 'Backspace') here(deleteChosenSlides);
       else if (mod && e.key.toLowerCase() === 'd') copyChosenSlides();

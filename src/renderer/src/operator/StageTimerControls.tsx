@@ -9,10 +9,8 @@ import { isRunning, type TimerState } from '../../../shared/timers';
 import { useEngine } from '../engine/engine-store';
 import { ClockStyleContext } from '../render/clock-style';
 import { TimerText } from '../render/TimerText';
-import { Button } from '../ui/Button';
-import { Pause, Play, RotateCcw, Square } from '../ui/icons';
 import { Truncate } from '../ui/Truncate';
-import { dispatch } from './actions';
+import { TimerKeys } from './TimerKeys';
 import { useOperateOnly } from '../simple/simple-features-store';
 
 /*
@@ -111,9 +109,6 @@ function TargetField({ timer }: { timer: TimerState }) {
 const NO_TIMERS: TimerState[] = [];
 
 function StageTimerRow({ timer }: { timer: TimerState }) {
-  const running = isRunning(timer);
-  // A countdown and a count-up pause and reset; a countdown to a time and a clock count by the clock, and stop.
-  const counts = timer.kind === 'countdown' || timer.kind === 'countup';
   const style = useContext(ClockStyleContext);
   const words = countsToWords(timer, style);
   // In Simple Mode (alpha.22, the Stage screen chosen for it): Start, Pause and Reset; what it counts to is said, and
@@ -123,7 +118,7 @@ function StageTimerRow({ timer }: { timer: TimerState }) {
     <li
       data-testid="stage-timer-row"
       data-timer-id={timer.id}
-      data-running={running ? 'true' : undefined}
+      data-running={isRunning(timer) ? 'true' : undefined}
       className="rounded-md border border-line bg-panel-2 px-2.5 py-1.5"
     >
       <div className="flex items-center gap-2">
@@ -142,37 +137,7 @@ function StageTimerRow({ timer }: { timer: TimerState }) {
             {words}
           </span>
         )}
-        {running ? (
-          <Button
-            size="sm"
-            icon={counts ? Pause : Square}
-            // A show control (alpha.24, the bug hunt's S3-1): it changes the screens at once and never moves.
-            instant
-            onClick={() => void dispatch({ type: counts ? 'pauseTimer' : 'resetTimer', timerId: timer.id })}
-          >
-            {counts ? 'Pause' : 'Stop'}
-          </Button>
-        ) : (
-          <Button
-            size="sm"
-            variant="secondary"
-            icon={Play}
-            instant
-            onClick={() => void dispatch({ type: 'startTimer', timerId: timer.id })}
-          >
-            Start
-          </Button>
-        )}
-        {counts && (
-          <Button
-            size="sm"
-            icon={RotateCcw}
-            instant
-            onClick={() => void dispatch({ type: 'resetTimer', timerId: timer.id })}
-          >
-            Reset
-          </Button>
-        )}
+        <TimerKeys timer={timer} />
       </div>
     </li>
   );

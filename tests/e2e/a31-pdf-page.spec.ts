@@ -71,6 +71,22 @@ function ringOn(picture: Decoded, page: Box) {
     bottom: (ring.y + ring.height - page.y) / page.height,
   };
 }
+/**
+ * In how many points two pictures are not the same, and by how much at most (of 255); null for the same. A page drawn
+ * again beside a new mark is rounded otherwise in a few points (19 of 392368 seen, 24 Dec 2026), by 1: nobody can see it.
+ * So 1 of 255, in at most one point of 10,000, is let pass, and nothing more.
+ */
+function apart(a: Decoded, b: Decoded): string | null {
+  if (a.width !== b.width || a.height !== b.height) return 'another size';
+  let [points, most] = [0, 0];
+  for (let n = 0; n < a.rgba.length; n += 4) {
+    const by = Math.max(...[0, 1, 2].map((c) => Math.abs((a.rgba[n + c] ?? 0) - (b.rgba[n + c] ?? 0))));
+    if (by > 0) points += 1;
+    most = Math.max(most, by);
+  }
+  if (most <= 1 && points * 10_000 <= a.rgba.length / 4) return null;
+  return `${String(points)} of ${String(a.rgba.length / 4)} points, by ${String(most)} at most`;
+}
 /** How many points differ between two pictures, outside a place. */
 function differ(a: Decoded, b: Decoded, but: Box): number {
   expect([b.width, b.height]).toEqual([a.width, a.height]);
@@ -144,8 +160,8 @@ async function ring(ed: Page, from: [number, number], to: [number, number]) {
   await ed.mouse.down();
   await ed.mouse.move(page.x + page.width * to[0], page.y + page.height * to[1], { steps: 8 });
   await ed.mouse.up();
+  // Nothing is chosen after it: Escape would be the way out of the editor here.
   await ed.getByTestId('pdf-tool-stop').click();
-  await ed.keyboard.press('Escape');
 }
 /** The editor's page alone, with nothing chosen on it. */
 async function editorPage(ed: Page) {
@@ -173,11 +189,12 @@ test('a page of a PDF stays its own picture in the hall and in a saved PDF, with
   const words = { x: paper.x, y: paper.y, width: paper.width, height: Math.floor(paper.height * 0.27) };
   const steady = await out.screenshot({ clip: words });
   let looks = 0;
-  let other = 0;
+  const others: Buffer[] = [];
   const saving = { on: true };
   const watch = (async () => {
     while (saving.on) {
-      if (!(await out.screenshot({ clip: words })).equals(steady)) other += 1;
+      const look = await out.screenshot({ clip: words });
+      if (!look.equals(steady)) others.push(look);
       looks += 1;
     }
   })();
@@ -188,7 +205,13 @@ test('a page of a PDF stays its own picture in the hall and in a saved PDF, with
   saving.on = false;
   await watch;
   expect(looks, 'looked while it was saved').toBeGreaterThan(5);
-  expect(other, 'the hall showed something else while it was saved').toBe(0);
+  others.forEach((look, n) => {
+    keep(`page-3-other-${String(n + 1)}`, look);
+  });
+  expect(
+    others.flatMap((look) => apart(decodePng(steady), decodePng(look)) ?? []),
+    `the hall showed something else while it was saved, in ${String(looks)} looks`,
+  ).toEqual([]);
 
   const after = await hall('page-3-after');
   expect(where(after, light), 'the page stands where it stood').toEqual(paper);
@@ -242,7 +265,9 @@ test('a ring sits where it was drawn on a turned page and on one with its edges 
   const same = async (name: string) => {
     const shownInEditor = await editorPage(ed);
     keep(`${name}-editor`, await ed.screenshot());
-    const drawn = ringOn(shownInEditor, whole(shownInEditor));
+    // What is cut off is darker there: the page is what is light.
+    const left = where(shownInEditor, light);
+    const drawn = ringOn(shownInEditor, left);
     const picture = await hall(`${name}-hall`);
     const paper = where(picture, light);
     const shown = ringOn(picture, paper);
@@ -250,9 +275,12 @@ test('a ring sits where it was drawn on a turned page and on one with its edges 
       expect(Math.abs(shown[side] - drawn[side]) * paper.width, `${name}, ${side}`).toBeLessThanOrEqual(2);
     // Its own words too: the first dark line of the page stands at the same height.
     const dark = (rgb: readonly [number, number, number]) => rgb.every((c) => c < 90);
-    const [mine, theirs] = [where(shownInEditor, dark), where(picture, dark, round(paper, -4))];
+    const [mine, theirs] = [
+      where(shownInEditor, dark, round(left, -4)),
+      where(picture, dark, round(paper, -4)),
+    ];
     expect(
-      Math.abs(mine.y / shownInEditor.height - (theirs.y - paper.y) / paper.height) * paper.height,
+      Math.abs((mine.y - left.y) / left.height - (theirs.y - paper.y) / paper.height) * paper.height,
       `${name}, its words`,
     ).toBeLessThanOrEqual(6);
   };
@@ -265,6 +293,7 @@ test('a ring sits where it was drawn on a turned page and on one with its edges 
   await press('Cut the empty edge off');
   await press('Cut this page');
   await expect(ed.getByTestId('pdf-crop-dialog')).toHaveCount(0);
+  await expect(editor.getByTestId('page-cut')).toHaveCount(1);
   await saved();
   await same('cut');
   await app.close();

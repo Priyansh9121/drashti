@@ -14,10 +14,12 @@ function hintFor(
   chosen: readonly SlideElement[],
   typing: boolean,
   empty: boolean,
+  cut: boolean,
   word: 'slide' | 'page',
 ): string {
   if (typing) return 'Type your words. Click beside them when you are done.';
   const [one] = chosen;
+  if (!one && cut) return 'The dark edges are cut off. Press Cut edges to bring them back.';
   if (!one) return empty ? `This ${word} is empty.` : `Click words or a picture on the ${word} to change it.`;
   const how =
     chosen.length > 1
@@ -36,10 +38,13 @@ function hintFor(
 export function EditorLine({
   chosen,
   empty,
+  cut,
   fit,
 }: {
   chosen: readonly SlideElement[];
   empty: boolean;
+  /** Edges are cut off this page: they are darker here, and seen nowhere else. */
+  cut: boolean;
   fit: number;
 }) {
   const said = useEditor((s) => (s.said && s.said.doc === s.doc && !s.editing ? s.said.words : null));
@@ -74,7 +79,7 @@ export function EditorLine({
       {pdfTool && <PdfToolLine tool={pdfTool} />}
       {!pdfTool && !said && (
         <p className={cx('line-clamp-2 min-w-0 text-muted', live && 'hidden @[52rem]/editor-line:block')}>
-          {hintFor(chosen, typing, empty, word)}
+          {hintFor(chosen, typing, empty, cut, word)}
         </p>
       )}
       {live && (

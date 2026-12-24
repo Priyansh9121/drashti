@@ -1,7 +1,8 @@
 import { PreparedTranslationStatus } from './PreparedTranslationStatus';
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { usePractice, useShowRev, useShowState } from '../practice/practice-store';
 import { preloadFonts, preloadWholeFonts } from '../render/fonts';
+import { handsOff } from '../render/hands-off';
 import { onceDrawnAndIdle } from '../render/once-drawn-idle';
 import { preloadStudioFontsOnceDrawn } from '../render/studio-fonts';
 import { preloadTemplateDesignsOnceDrawn29 } from '../render/template-designs-29';
@@ -9,9 +10,7 @@ import { PlacedInParent } from '../render/Placed';
 import { Scene } from '../render/Scene';
 import { type PipBand, PIP_NO_BAND } from '../render/pip';
 import { SceneBoundary } from '../render/SceneBoundary';
-import { LIVE_WAITS, liveWarmsUpAfter, openingGone } from '../opening/opening-order';
-import { capabilityNow } from '../render/capability';
-import type { CapabilityProfile } from '../../../shared/capability-profile';
+import { LIVE_WAITS, openingGone } from '../opening/opening-order';
 import { WarmUp } from '../render/LazyWarmUp';
 import type { WarmUpEnd } from '../render/WarmUp';
 import { loadOnceDrawnAndIdle } from '../render/once-drawn-idle';
@@ -168,33 +167,25 @@ export function LivePreview({
   // answered, once the hall's screens have warmed up. Asked once the window has drawn and is idle, as the warm-up itself
   // comes (LazyWarmUp.tsx): the hall's have begun theirs by then. A test that keeps the warm-up drawn still sees it.
   const [asked, setAsked] = useState(HOLD_WARM_UP);
-  // With a hall screen here, or on a weak computer, the opening does not hold for it, so it begins once the opening has
-  // gone too (opening/opening-order.ts): from when that is known until then, whichever way the screens change. How weak
-  // is read once the window has drawn, never for its first frame (render/capability.ts).
-  const [computer, setComputer] = useState<CapabilityProfile>('capable');
-  const after = useScreens((s) => liveWarmsUpAfter(s.snapshot, computer));
-  const [waits, setWaits] = useState(false);
-  if (after && !asked && !waits) setWaits(true);
-  const waitsNow = useRef(false);
-  useLayoutEffect(() => {
-    waitsNow.current = waits;
-  });
+  // Nor before the opening has gone (opening/opening-order.ts), nor while somebody is at work in the window: from then on
+  // it gives way to them (render/hands-off.ts).
+  const [gives, setGives] = useState(false);
   useEffect(() => {
     if (HOLD_WARM_UP) return;
     let live = true;
+    // Looked for now, while it is over the window: with a hall screen's warm-up before this one, the answer comes later.
+    const gone = openingGone();
     const answered = async (counts: boolean) => {
-      if (!counts && waitsNow.current) await openingGone();
+      if (!counts && (await gone)) {
+        await handsOff();
+        if (live) setGives(true);
+      }
       if (!live) return;
       if (counts) setWarmed(true);
       setAsked(true);
     };
     void loadOnceDrawnAndIdle(() => Promise.resolve())
-      .then(() => {
-        const { profile } = capabilityNow();
-        setComputer(profile);
-        if (profile !== 'capable') waitsNow.current = true;
-        return window.drashti.app.liveWarmUp('asks');
-      })
+      .then(() => window.drashti.app.liveWarmUp('asks'))
       .then(answered, () => answered(false));
     return () => {
       live = false;
@@ -235,9 +226,8 @@ export function LivePreview({
             the window carries on) and tries again with the next change (Session 23). */}
       <SceneBoundary resetKey={rev} fallbackClassName={cx(pictureBox, 'bg-black')}>
         <PlacedInParent content={canvas} mode="fit" className={pictureBox}>
-          {/* Marked as warming meanwhile, as while its chunk comes (LazyWarmUp.tsx): the opening holds for it, unless it
-              waits for the opening. */}
-          {warming && !asked && <div hidden data-warm-up={waits ? LIVE_WAITS : 'coming'} />}
+          {/* Marked as to come meanwhile: the opening never holds for it. */}
+          {warming && !asked && <div hidden data-warm-up={LIVE_WAITS} />}
           {warming && asked && (
             <WarmUp
               page="live"
@@ -246,6 +236,7 @@ export function LivePreview({
               hold={HOLD_WARM_UP}
               stop={noGpu}
               chipless={chipless}
+              gives={gives}
               onDone={warmedUp}
               onEnded={panelWarmUpEnded}
               onStopped={warmUpStopped}

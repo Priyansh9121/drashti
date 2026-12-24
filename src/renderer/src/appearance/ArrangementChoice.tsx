@@ -2,7 +2,7 @@ import { useId } from 'react';
 import type { ArrangementChoiceProps } from '../../../shared/appearance/arrangements';
 import { arrangementChoices } from '../operator/arrangement-grid';
 import { ChosenMark, choiceCard } from '../ui/choice';
-import { DialogSectionTitle } from '../ui/DialogSectionTitle';
+import { SectionTitle } from '../ui/SectionTitle';
 import { radioKeys, radioTabIndex } from '../ui/radio';
 
 /** Controlled independently of the existing Saral/Ek/Rekha Layout and the operator Motion choice. */
@@ -19,7 +19,7 @@ export function ArrangementChoice({ arrangement, onChoose }: ArrangementChoicePr
       className="space-y-2"
       data-testid="appearance-arrangement"
     >
-      <DialogSectionTitle id={titleId}>Arrangement</DialogSectionTitle>
+      <SectionTitle id={titleId}>Arrangement</SectionTitle>
       <div
         role="radiogroup"
         aria-labelledby={titleId}

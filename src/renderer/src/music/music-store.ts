@@ -92,7 +92,7 @@ export async function deleteMusic(id: string, name: string): Promise<void> {
   const result = await asked;
   if (!result.ok) return;
   pushRemoval({
-    text: `Deleted music “${name}”`,
+    text: `Deleted the audio playlist “${name}”`,
     restore: () => {
       gatherBack31([id]);
       return musicAction(() => window.drashti.music.restore(id));

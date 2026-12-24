@@ -1,10 +1,13 @@
+import Database from 'better-sqlite3';
 import { constants, setPriority } from 'node:os';
 import { RateGate } from '../rate-gate';
 import { diskFreeBytes } from '../disk-free';
-import { readPages } from '../library/pages';
+import { indexesAnew } from '../db/background-rebuild';
+import { applyPendingRestore } from '../library/backup';
+import { mendLibrary, readPages } from '../library/pages';
 import { driveFull, errorCode, isFull } from '../plain-errors';
 import { BackupStopped, pooledBackup } from './pooled';
-import type { FromBackupWorker, ToBackupWorker } from './protocol';
+import { type FromBackupWorker, HURRY, type ToBackupWorker } from './protocol';
 
 /*
  * The backup worker: an Electron utility process started for each scheduled
@@ -15,7 +18,8 @@ import type { FromBackupWorker, ToBackupWorker } from './protocol';
 
 const port = process.parentPort;
 try {
-  setPriority(constants.priority.PRIORITY_LOW);
+  // One that somebody waits for goes at its full speed.
+  if (!process.argv.includes(HURRY)) setPriority(constants.priority.PRIORITY_LOW);
 } catch {
   // Not allowed on this system: run at normal priority (the speed limit still holds).
 }
@@ -50,15 +54,36 @@ port.on('message', (event: { data: ToBackupWorker }) => {
     cancelled = true;
     resumeAll();
   } else if (message.type === 'read') {
-    try {
-      post({ type: 'read', pages: readPages(message.file, { readonly: message.readonly }) });
-    } catch (error) {
-      failed(error);
-    }
+    once(() => ({ type: 'read', pages: readPages(message.file, { readonly: message.readonly }) }));
+  } else if (message.type === 'mend') {
+    once(() => {
+      const db = new Database(message.file, { fileMustExist: true });
+      try {
+        indexesAnew(db, mendLibrary);
+      } finally {
+        db.close();
+      }
+      return { type: 'mended' };
+    });
+  } else if (message.type === 'restore') {
+    const { userData, schema, app } = message;
+    once(() => ({
+      type: 'restore-done',
+      outcome: applyPendingRestore(userData, { schema, app, now: new Date() }),
+    }));
   } else {
     void run(message);
   }
 });
+
+/** One thing asked, and its answer. */
+function once(answer: () => FromBackupWorker): void {
+  try {
+    post(answer());
+  } catch (error) {
+    failed(error);
+  }
+}
 
 /** Said by its code and a plain message only: an error's own text can hold a path. */
 function failed(error: unknown): void {

@@ -178,7 +178,7 @@ export function StreamPanel() {
   return (
     <Dialog
       title="Stream"
-      subtitle="What goes to YouTube: the camera or the slides, with the sound from the mixer."
+      subtitle="What goes to YouTube: the camera or the slides."
       placement="right"
       size="lg"
       onClose={closeStreamPanel}
@@ -218,7 +218,7 @@ export function StreamPanel() {
         </Notice>
       )}
       <section className="space-y-2">
-        <SectionTitle>Program</SectionTitle>
+        <SectionTitle>The stream’s picture</SectionTitle>
         <div
           // No taller than leaves On air's first lines in view as the panel opens: Go live… (or End the stream…), what
           // it says beside it, and the line under it (alpha.27, ui-top11's A pass: at 1024 × 645 the picture filled the
@@ -240,6 +240,15 @@ export function StreamPanel() {
               <Loading label="Starting the stream’s picture…" immediate />
             </div>
           )}
+          {/* The words lie at its foot; over them, why the rest of it is black, and what to do. */}
+          {preview.hasFrame && status?.layout === 'camera' && profile?.camera === null && (
+            <div
+              className="absolute inset-x-4 top-1/3 text-center text-sm text-white/80"
+              data-testid="stream-no-camera"
+            >
+              No camera is chosen. Choose one below, under Camera and sound.
+            </div>
+          )}
         </div>
         <LevelMeter level={preview.level} />
       </section>
@@ -256,7 +265,7 @@ export function StreamPanel() {
           </section>
           <StreamLanguages />
           <section className="space-y-2">
-            <SectionTitle>Inputs</SectionTitle>
+            <SectionTitle>Camera and sound</SectionTitle>
             <Inputs status={status} />
             {status.inputs.message && <Notice tone="warning">{status.inputs.message}</Notice>}
             {profile && preset && (

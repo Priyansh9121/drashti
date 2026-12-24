@@ -5,7 +5,8 @@ import type { Rect, ShapeElement, SlideElement, TextElement, TextRun } from '../
 import { groupedSelection } from '../../../shared/element-groups';
 import type { EditDoc, EditSlide } from '../../../shared/slide-edit';
 import { legacyFontOf } from '../../../shared/slide-edit';
-import { editingCanvas } from '../../../shared/document-page';
+import { editingCanvas, sourcePaperForCrop } from '../../../shared/document-page';
+import { cropRenderedPage } from '../../../shared/pdf-page-crop';
 import { useMedia } from '../library/library-store';
 import { shortcutKey } from '../operator/useKeymap';
 import { MediaStill } from '../render/MediaStill';
@@ -317,6 +318,11 @@ export function Canvas({
   const visible = over.filter((el) => !el.hidden);
   const drawn = ground ? visible.filter((el) => !el.ofPage) : visible;
   const rendered = renderEditedSlide(doc, slide, true);
+  const kept = cropRenderedPage(
+    rendered,
+    slide.documentPage?.crop,
+    sourcePaperForCrop(slide.documentPage, slide.pageSize),
+  );
   const fixedIds = new Set(rendered.masterElementIds);
   const fixed = rendered.elements.filter((el) => fixedIds.has(el.id) && !el.hidden);
   // The words the whole-picture darkening goes under: the first box with any, or a Timer (Session 50).
@@ -1068,6 +1074,22 @@ export function Canvas({
                   ])}
                 </MeasureContext.Provider>
               </TranslitSourceContext.Provider>
+              {/* Over what is cut off this page: the screens and a saved PDF leave it out. */}
+              {kept.pageCrop && (
+                <div
+                  data-testid="page-cut"
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    left: kept.pageCrop.x,
+                    top: kept.pageCrop.y,
+                    width: kept.width,
+                    height: kept.height,
+                    boxShadow: `0 0 0 ${String(pageSize.width + pageSize.height)}px rgb(0 0 0 / 60%)`,
+                    pointerEvents: 'none',
+                  }}
+                />
+              )}
             </div>
             {visiblePdfDraft && (
               <div
@@ -1194,7 +1216,7 @@ export function Canvas({
           {status}
         </p>
       </div>
-      <EditorLine chosen={selected} empty={empty} fit={fit} />
+      <EditorLine chosen={selected} empty={empty} cut={kept.pageCrop !== undefined} fit={fit} />
       {objectMenu?.slideId === slide.id && (
         <ObjectMenu
           at={objectMenu.at}

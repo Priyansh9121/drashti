@@ -18,6 +18,8 @@ export interface RecoveryNotice {
   slide: { presentationName: string; slideNumber: number } | null;
   /** A slide was live but is no longer in the library, so it could not be put back. */
   slideGone: boolean;
+  /** A timer was shown alone and has been deleted since, so it could not be put back. */
+  timerGone?: boolean;
   background: boolean;
   blackout: boolean;
   /** The Wallpaper, up instead of the picture (Session 55, Part 13, in the Logo's place). */
@@ -77,7 +79,11 @@ export function recoveryText(notice: RecoveryNotice): string {
   count(notice.timers, 'a timer', 'timers');
   if (notice.wallpaper) parts.push('the wallpaper');
   if (notice.blackout) parts.push('black-out');
-  const gone = notice.slideGone ? ' The slide that was live is no longer in the library.' : '';
+  const gone = notice.slideGone
+    ? ' The slide that was live is no longer in the library.'
+    : notice.timerGone
+      ? ' The timer that was live has been deleted.'
+      : '';
   if (notice.putBack === false) {
     const when = stoppedWhen(notice.savedAt);
     const hours = String(RECOVERY_MAX_AGE_MS / 3_600_000);
