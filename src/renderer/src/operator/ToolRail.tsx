@@ -485,14 +485,14 @@ function PlacedToolRail({
           }
         >
           {placement === 'rail' ? (
-            <span>{toolChipCaption(id)}</span>
+            <span className="placed-tool-word">{toolChipCaption(id)}</span>
           ) : folded ? (
             tool.name
           ) : (
             toolChipCaption(id)
           )}
           {placement === 'rail' && told === id && (
-            <span aria-hidden="true" className="placed-tool-now">
+            <span aria-hidden="true" className="placed-tool-word placed-tool-now">
               <ToolWords id={id} status={status} />
             </span>
           )}

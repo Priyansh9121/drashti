@@ -80,7 +80,7 @@
 .placed-tools[data-tool-placement='rail'] .placed-tool-name {
   display: grid;
   justify-items: center;
-  & > span {
+  & > .placed-tool-word {
     grid-area: 1 / 1;
     white-space: nowrap;
   }
@@ -104,7 +104,7 @@
       scale: var(--a30-press-scale);
       transition-duration: var(--a30-press);
     }
-    & .placed-tool-name > span {
+    & .placed-tool-word {
       transition:
         opacity var(--a30-hover) var(--a30-out),
         translate var(--a30-hover) var(--a30-out);
