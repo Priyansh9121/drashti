@@ -1,0 +1,117 @@
+/*
+ * About Drashti: its three lamps on a round stand, in the light that falls on them from above, then its name. The lamps
+ * and their shadows are a render; the stand is drawn as the line figures are (ui/line-figure.css): one line weight, the
+ * look's own words in two strengths, and the edge towards you lit in the look's gold. All of it still but for the once it
+ * is lit, as it opens (AboutDialog.tsx).
+ */
+[data-about-stage] {
+  position: relative;
+  width: 100%;
+  /* The light begins at the title's own rule, over the body's padding; the name stands in the picture's empty foot. */
+  margin-top: calc(var(--spacing) * -4);
+  margin-bottom: calc(var(--spacing) * -13);
+  display: flex;
+  justify-content: center;
+}
+[data-about-light] {
+  position: absolute;
+  inset: 0;
+  --about-light: var(--console-lit-line, var(--color-accent));
+  --about-strength: 26%;
+  /* Evenly weaker all the way: a bend in it would show as a ring. */
+  background-image: radial-gradient(
+    48% 92% at 50% 0%,
+    color-mix(in oklab, var(--about-light) var(--about-strength), transparent),
+    color-mix(in oklab, var(--about-light) calc(var(--about-strength) * 0.5), transparent) 45%,
+    transparent 100%
+  );
+}
+/* On a light ground a strong one is a stain. The window's scheme is its colour's (ui/Art.tsx). */
+@media (prefers-color-scheme: light) {
+  [data-about-light] {
+    --about-strength: 16%;
+  }
+}
+[data-about-stand] {
+  position: absolute;
+  top: 0;
+  width: 480px;
+  height: 270px;
+  overflow: visible;
+}
+[data-about-stand] path {
+  fill: none;
+  stroke: color-mix(in oklab, var(--color-panel), var(--color-fg) 44%);
+  stroke-width: 1.1px;
+  stroke-linecap: round;
+}
+[data-about-stand] [data-face] {
+  fill: color-mix(in oklab, var(--color-panel), #000 8%);
+}
+[data-about-stand] [data-face='up'] {
+  fill: color-mix(in oklab, var(--color-panel), #fff 8%);
+}
+[data-about-stand] [data-ring] {
+  stroke: color-mix(in oklab, var(--color-panel), var(--color-fg) 24%);
+}
+[data-about-stand] [data-edge] {
+  stroke: var(--console-lit-line, var(--color-accent));
+  stroke-width: 1.6px;
+  /* A round end would show as a dot before the line begins. */
+  stroke-linecap: butt;
+}
+/* The lit lamps lie side by side in one picture; each takes its own part and stands where its unlit one does (the parts,
+   in the picture's 1200 px: LIT in tools/ui-art/build_about_lamps.py). Behind it its light: round the flame, and on the
+   stand at its foot, both gone before the part ends. */
+[data-about-flames] > span {
+  --glow:
+    rgb(255 153 51 / 32%), rgb(255 153 51 / 25%) 25%, rgb(255 153 51 / 12%) 50%, rgb(255 153 51 / 3%) 75%,
+    transparent;
+  --lamps: url('../assets/art/about-lit-dark.webp');
+  position: absolute;
+  top: 0;
+  left: var(--left);
+  width: var(--wide);
+  height: 270px;
+  background:
+    var(--lamps) var(--part) 0 / 528px 270px no-repeat,
+    radial-gradient(circle var(--far) at var(--lamp) var(--flame), var(--glow)),
+    radial-gradient(var(--far) 46px at var(--lamp) 176px, var(--glow));
+}
+[data-about-flames] > :nth-child(1) {
+  --left: 8px;
+  --wide: 184px;
+  --part: 0;
+  --lamp: 108px;
+  --flame: 108px;
+  --far: 75px;
+}
+[data-about-flames] > :nth-child(2) {
+  --left: 160px;
+  --wide: 160px;
+  --part: -184px;
+  --lamp: 80px;
+  --flame: 84px;
+  --far: 80px;
+}
+[data-about-flames] > :nth-child(3) {
+  --left: 288px;
+  --wide: 184px;
+  --part: -344px;
+  --lamp: 76px;
+  --flame: 108px;
+  --far: 75px;
+}
+@media (prefers-color-scheme: light) {
+  [data-about-flames] > span {
+    --glow:
+      rgb(255 153 51 / 20%), rgb(255 153 51 / 15%) 25%, rgb(255 153 51 / 7%) 50%, rgb(255 153 51 / 2%) 75%,
+      transparent;
+    --lamps: url('../assets/art/about-lit-light.webp');
+  }
+}
+@media (forced-colors: active) {
+  [data-about-light] {
+    display: none;
+  }
+}

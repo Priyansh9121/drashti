@@ -258,7 +258,7 @@ function Pairing({ status }: { status: NetworkStatus }) {
             </p>
             <CodeShown
               code={offer.code}
-              className="h-12 max-w-72 text-3xl font-bold text-fg"
+              className="h-12 max-w-72! text-3xl font-bold text-fg"
               data-testid="pairing-code"
               {...{ [REPORT_PRIVATE_ATTR]: '' }}
             />

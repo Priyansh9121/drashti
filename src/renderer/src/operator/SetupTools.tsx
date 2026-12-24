@@ -2,6 +2,7 @@ import { ToolLine } from '../ui/ToolLauncherLine';
 import { useState } from 'react';
 import type { Icon } from '../ui/icons';
 import { KeyboardMusic, QrCode, SlidersHorizontal, Video } from '../ui/icons';
+import { LineFigure } from '../ui/LineFigure';
 import { EmptyState } from '../ui/States';
 import { LIVE_SECTION, Panel } from '../ui/Panel';
 import { openQrSlide } from '../library/QrSlideDialog';
@@ -78,7 +79,7 @@ function VideoInputsOperate() {
   if (inputs !== null && inputs.length === 0)
     return (
       <EmptyState
-        icon={Video}
+        figure={<LineFigure name="cable" />}
         title="No video input on this computer yet"
         first
         compact

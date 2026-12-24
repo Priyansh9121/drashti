@@ -8,7 +8,7 @@ On the Mac, **Cmd** is the ⌘ key; on Windows use **Ctrl** instead. On Windows 
 
 **This guide is inside Drashti too:** **Help**, then **Guides…**, with the presenter's guide (and in Pro Mode the admin's and the setup day's). Type a word in **Search the guides** to find every passage that holds it, by section, after up to three answers to questions such as "When a screen is black or frozen, what do I do?"; choose one to read it in its place. The guides need no internet. **Esc** closes it.
 
-**About Drashti**: **Help**, then **About Drashti** (the last item, after a line, in Pro Mode and Simple Mode) shows Drashti's lamp, its version, what it is for and what it runs on. **Close** or **Esc** closes it.
+**About Drashti**: **Help**, then **About Drashti** (the last item, after a line, in Pro Mode and Simple Mode) shows Drashti's three lamps, its version, what it is for and what it runs on. **Close** or **Esc** closes it.
 
 ![The operator window: the playlist on the left, its rows in the middle, LIVE and the tools on the right](screenshots/operator-1920x1080.png)
 

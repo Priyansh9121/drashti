@@ -13,6 +13,7 @@ import { Faces } from '../ui/Faces';
 import { useScrolls } from '../ui/scrolls';
 import { SendButton, useSending } from '../ui/SendButton';
 import { TurningChevron } from '../ui/TurningChevron';
+import { LineFigure } from '../ui/LineFigure';
 import { EmptyState, Loading } from '../ui/States';
 import { openNetwork, useNetwork } from '../network/network-store';
 import { useTimeOfDay } from '../render/useNow';
@@ -203,7 +204,13 @@ export function ChatPeople({
 /** Nothing said yet today: who is in the chat, and how more join. */
 export function ChatEmpty({ operateOnly }: { operateOnly: boolean }) {
   return (
-    <EmptyState icon={MessagesSquare} title="No messages yet today" compact first data-testid="chat-empty">
+    <EmptyState
+      figure={<LineFigure name="message" />}
+      title="No messages yet today"
+      compact
+      first
+      data-testid="chat-empty"
+    >
       {operateOnly
         ? 'Everyone whose phone is paired with Drashti by QR code is in the chat.'
         : 'Everyone whose phone is paired with Drashti by QR code is in the chat. For more people, show the Chat QR code in Phones.'}

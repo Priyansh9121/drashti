@@ -19,6 +19,7 @@ import './states.css';
  */
 export function EmptyState({
   icon: IconShape,
+  figure,
   title,
   children,
   action,
@@ -29,6 +30,8 @@ export function EmptyState({
   ...data
 }: {
   icon?: Icon;
+  /** A line figure in the icon's stead (ui/LineFigure.tsx): what belongs here, drawn. */
+  figure?: ReactNode;
   title: string;
   children?: ReactNode;
   action?: ReactNode;
@@ -56,6 +59,7 @@ export function EmptyState({
       data-motion={arriving}
       {...data}
     >
+      {figure}
       {IconShape && (
         <span aria-hidden="true" data-empty-tile="" className={EMPTY_TILE[compact ? 'compact' : 'full']}>
           <IconShape size={compact ? 20 : 28} aria-hidden="true" strokeWidth={1.5} />

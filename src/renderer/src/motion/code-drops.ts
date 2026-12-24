@@ -37,7 +37,7 @@ export interface Drop {
   r: number;
 }
 /** Between two drops: a neck this thick at its middle, or, parted, what is left of it at each (0 to 1). */
-export interface Neck {
+interface Neck {
   mid: number;
   tip: number;
 }

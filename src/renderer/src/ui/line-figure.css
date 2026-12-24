@@ -1,0 +1,84 @@
+/*
+ * The line figures of the empty places (ui/LineFigure.tsx): one line weight at every size, three strengths of the look's
+ * own words and one line lit (shared/appearance/approved-look30.ts, litLine). Flat paint alone: no gradient, no shadow, no
+ * layer. A face that looks up is lighter than the panel and one that looks right is darker, in light looks and dark ones.
+ */
+[data-line-figure] {
+  display: block;
+  flex-shrink: 0;
+  width: 176px;
+  height: 150px;
+}
+[data-empty='compact'] > [data-line-figure] {
+  width: 132px;
+  height: 112px;
+}
+/* The words and the keys keep their room first. Under the live picture (301 px at 1440 × 900) it is smaller; where the
+   place gives keys too it waits for 436 px, or Audio's own switch under them would be pushed out of sight; and in a
+   shorter room or window there is none. */
+@container (height < 340px) {
+  [data-empty] > [data-line-figure] {
+    width: 112px;
+    height: 95px;
+  }
+}
+@media (height < 800px) {
+  [data-empty='compact'] > [data-line-figure] {
+    width: 112px;
+    height: 95px;
+  }
+}
+@container (height < 436px) {
+  [data-empty] > [data-line-figure]:has(~ [data-empty-action]) {
+    display: none;
+  }
+}
+@container (height < 296px) {
+  [data-empty] > [data-line-figure] {
+    display: none;
+  }
+}
+@media (height < 700px) {
+  [data-empty] > [data-line-figure] {
+    display: none;
+  }
+}
+[data-line-figure] > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+[data-line-figure] path {
+  fill: none;
+  stroke: color-mix(in oklab, var(--color-panel), var(--color-fg) 76%);
+  stroke-width: 1.1px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+[data-line-figure] [data-ink='mid'] {
+  stroke: color-mix(in oklab, var(--color-panel), var(--color-fg) 44%);
+}
+[data-line-figure] [data-ink='low'] {
+  stroke: color-mix(in oklab, var(--color-panel), var(--color-fg) 24%);
+}
+[data-line-figure] [data-ink='gold'] {
+  stroke: var(--console-lit-line, var(--color-accent));
+}
+[data-line-figure] [data-tone='up'] {
+  fill: color-mix(in oklab, var(--color-panel), #fff 8%);
+}
+[data-line-figure] [data-tone='left'] {
+  fill: var(--color-panel);
+}
+[data-line-figure] [data-tone='right'] {
+  fill: color-mix(in oklab, var(--color-panel), #000 8%);
+}
+@media (forced-colors: active) {
+  [data-line-figure] path[data-ink] {
+    stroke: CanvasText;
+  }
+  [data-line-figure] path[data-tone]:not([data-tone='bare']) {
+    fill: Canvas;
+  }
+}

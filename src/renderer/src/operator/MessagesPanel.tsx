@@ -17,9 +17,10 @@ import { TOOL_ROW } from './tool-row';
 import { cx } from '../ui/cx';
 import { Button, IconButton } from '../ui/Button';
 import { TextInput } from '../ui/Field';
-import { MessageSquare, Pin, PinIn } from '../ui/icons';
+import { Pin, PinIn } from '../ui/icons';
 import { pinIt, unpin, useQuickBar } from '../quick-bar/quick-bar-store';
 import { pinKey, pinnedFirst, type QuickPin } from '../../../shared/quick-bar';
+import { LineFigure } from '../ui/LineFigure';
 import { EmptyState, Loading } from '../ui/States';
 import { TrashButton } from '../ui/TrashButton';
 import { Truncate } from '../ui/Truncate';
@@ -238,7 +239,7 @@ export function MessagesPanel() {
         ))}
       </ul>
       {templates?.length === 0 && (
-        <EmptyState icon={MessageSquare} title="No messages yet" compact first>
+        <EmptyState figure={<LineFigure name="message" />} title="No messages yet" compact first>
           {/* Its way on is New message, in the panel's own heading (welcome audit E9): never a second. */}
           {operateOnly
             ? 'Messages are made in Pro Mode.'
