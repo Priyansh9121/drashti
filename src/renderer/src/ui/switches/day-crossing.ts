@@ -144,10 +144,14 @@ function windowAsItWas(): HTMLElement {
   for (const part of body.querySelectorAll('video, audio')) part.removeAttribute('src');
   first.append(body);
   root.append(first);
-  const holes = [...document.querySelectorAll('video, [data-day-switch], [data-day-small]')].map((node) => ({
-    ...seenOf(node),
-    round: parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0,
-  }));
+  const dialog = [...document.querySelectorAll("[aria-modal='true']")].at(-1);
+  const holes = [...document.querySelectorAll('video, [data-day-switch], [data-day-small]')]
+    // One under a dialog is not in sight.
+    .filter((node) => !dialog || dialog.contains(node))
+    .map((node) => ({
+      ...seenOf(node),
+      round: parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0,
+    }));
   first.style.clipPath = holedCut31(innerWidth, innerHeight, holes);
   // Once it has its sizes: a copy starts at its top.
   requestAnimationFrame(() => {
