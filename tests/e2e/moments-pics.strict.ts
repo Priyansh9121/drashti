@@ -125,6 +125,10 @@ for (const id of colours)
           const stamps = catchAt(win, 880, '[data-slip-stamp]');
           await again.click();
           await stamps;
+          // The paper is out by then.
+          await win
+            .locator('[data-slip-paper]')
+            .evaluate((paper) => paper.getAnimations().forEach((one) => one.finish()));
           await shoot('stamp-2-half');
           await letGo(win);
           await shoot('stamp-3-done');
