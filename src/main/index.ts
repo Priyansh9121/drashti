@@ -3895,12 +3895,13 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       });
     };
   let eventsScreensWas: ScreenState[] | null = [];
-  const manager = new OutputManager({
+  const manager: OutputManager = new OutputManager({
     listDisplays,
     screens: () => screenRepo.screens(),
     saveDisplayKey: (id, key) => {
       screenRepo.setDisplayKey(id, key);
     },
+    others: (key) => screens.others(key),
     openWindow: (config, display) => {
       log.info(
         `Opening output "${config.name}" on ${display.label || display.id} (${display.pixelWidth}x${display.pixelHeight} @ ${display.refreshHz} Hz)`,
