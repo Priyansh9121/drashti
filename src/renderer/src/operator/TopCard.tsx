@@ -259,10 +259,7 @@ export function TopCard({ id, platform }: { id: TopCardId; platform: string }) {
       return <ScreensCard does="Press to see what each screen shows" />;
     case 'screens':
       return (
-        <ScreensCard
-          does="Press to set up screens and sound"
-          kbd={shortcutText('openScreens', platform)}
-        />
+        <ScreensCard does="Press to set up screens and sound" kbd={shortcutText('openScreens', platform)} />
       );
     case 'audience':
     case 'stage':

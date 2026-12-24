@@ -14,7 +14,7 @@ The tools a sabha needs now and then each have a tool button, with the others at
 2. Press its button or its heading again to close it.
 3. For all the tools with their whole names, press the small round key on the edge of their column, **All tools**, or **Ctrl+Shift+T** (**⇧⌘T** on a Mac). Type a word, such as “camera” or “countdown”, to find one. Press a tool to open it.
 4. A tool with something up has one more key in that list, for what is most often done to it: **Clear**, **Hide**, **Pause** or **Start**. It acts on the screens at once.
-3. Or choose the tool from **Tools** in the menu bar.
+5. Or choose the tool from **Tools** in the menu bar.
 
 ![The tool buttons, with the Video inputs tool open](../screenshots/manual-more-tools.png)
 

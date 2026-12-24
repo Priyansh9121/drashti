@@ -312,7 +312,9 @@ test('Audience and Stage say their names first, then what a press does, in their
       const tip = win.getByRole('tooltip');
       await expect(tip).toBeVisible();
       await expect(tip).toContainText(new RegExp(`^${name}${on ? 'On' : 'Off'}`, 'u'));
-      await expect(tip).toContainText(on ? /Press to turn the (?:hall’s|stage) screens off/u : 'Press to turn them on');
+      await expect(tip).toContainText(
+        on ? /Press to turn the (?:hall’s|stage) screens off/u : 'Press to turn them on',
+      );
       // Away to the bar's name, which has no tooltip.
       await win.locator('[data-header] h1').hover();
       await expect(tip).toHaveCount(0);

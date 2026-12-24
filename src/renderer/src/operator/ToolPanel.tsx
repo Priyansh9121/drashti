@@ -132,8 +132,14 @@ function openOut(panel: HTMLElement, column: Box31 | null): void {
       .querySelector(`[${UNDER}] [data-tool-icon='${sign?.getAttribute('data-tool-icon') ?? ''}']`)
       ?.getBoundingClientRect();
     if (sign && was)
-      play31(sign, [{ transform: fromPlace(was, sign.getBoundingClientRect()) }, { transform: 'none' }], GROW);
-    const comes = was ? row.querySelectorAll('.tool-panel-name, .tool-panel-now, .tool-panel-open ~ *') : [row];
+      play31(
+        sign,
+        [{ transform: fromPlace(was, sign.getBoundingClientRect()) }, { transform: 'none' }],
+        GROW,
+      );
+    const comes = was
+      ? row.querySelectorAll('.tool-panel-name, .tool-panel-now, .tool-panel-open ~ *')
+      : [row];
     comes.forEach((part) => {
       play31(
         part,

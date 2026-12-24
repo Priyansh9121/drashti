@@ -98,12 +98,7 @@
     }
     /* The quiet ones: low keys of the panel's own stuff, in the thinned metal of the keys beside them: a grey side among
        gold ones looked switched off. The full metal comes when they are pointed at or chosen. */
-    &
-      :where(
-        [data-variant='ghost'],
-        [data-variant='danger'],
-        [data-key31='quiet']
-      ) {
+    & :where([data-variant='ghost'], [data-variant='danger'], [data-key31='quiet']) {
       --k3-down: 2px;
       --k3-fall: 7px 9px -5px;
       --k3-fall-on: 7px 9px -5px;
@@ -544,11 +539,10 @@
     }
     &
       [data-header]
-      :is(
-        [data-variant='ghost']:not([data-top-keys] *),
-        [data-variant='warning'],
-        [data-top-keys]
-      ):not(:disabled, [data-console-choice-group] *) {
+      :is([data-variant='ghost']:not([data-top-keys] *), [data-variant='warning'], [data-top-keys]):not(
+        :disabled,
+        [data-console-choice-group] *
+      ) {
       /* On a dark bar of a colour, a face and a foot of the bar's own looked sunk: there the face is a little lighter than
          the bar, and it stands in metal (approved-look30.ts, barKey31). */
       --k3-bar: var(--console-bar-lit, oklch(from var(--console-hdt) calc((1 - l) * 1.25) 0 0));
@@ -893,9 +887,12 @@
          piece of its own there only meanwhile (motion/console-pointer-bindings30.ts), cut by the key's edge and moved
          by the graphics chip: as part of the key's own paint the page drew the key again at every frame. */
       &
-        :is([data-variant='secondary'], [data-variant='strong'])[data-hand31]:not([data-show-control], :disabled, [data-header] *, [aria-expanded='true']):hover:not(
-          [data-hand31='yes']:active
-        ) {
+        :is([data-variant='secondary'], [data-variant='strong'])[data-hand31]:not(
+          [data-show-control],
+          :disabled,
+          [data-header] *,
+          [aria-expanded='true']
+        ):hover:not([data-hand31='yes']:active) {
         isolation: isolate;
         & > [data-console-band31] {
           display: block;

@@ -371,12 +371,7 @@ export function ScreensSummary({ onOpen, card = false }: { onOpen: () => void; c
   const tone = own === 'muted' && noStage ? 'warning' : own;
   const showing = status.filter((s) => s.state === 'showing' && s.restarts === undefined).length;
   return (
-    <Tooltip
-      content={`${text} · Open the screens dashboard`}
-      describes={false}
-      side="bottom"
-      pointer={!card}
-    >
+    <Tooltip content={`${text} · Open the screens dashboard`} describes={false} side="bottom" pointer={!card}>
       <button
         type="button"
         onClick={onOpen}

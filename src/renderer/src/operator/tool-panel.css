@@ -124,7 +124,8 @@
     padding: 0;
     overflow: hidden;
     color: transparent;
-    background: linear-gradient(var(--color-line), var(--color-line)) 50% 50% / calc(100% - 20px) 1px no-repeat;
+    background: linear-gradient(var(--color-line), var(--color-line)) 50% 50% / calc(100% - 20px) 1px
+      no-repeat;
   }
   & :first-child > h3 {
     display: none;

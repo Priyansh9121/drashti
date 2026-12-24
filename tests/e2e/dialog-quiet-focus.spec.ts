@@ -162,7 +162,10 @@ test('Esc gives the keyboard back to the opener with its ring but no tooltip, af
     await expect(reached, 'ArrowDown moved along the rail').not.toHaveAttribute('data-testid', first);
     const tool = (await reached.getAttribute('aria-label')) ?? '';
     expect(tool, 'a named tool').not.toBe('');
-    await expect(reached.locator('.placed-tool-now'), 'the tool ArrowDown reached says how it stands').toBeVisible();
+    await expect(
+      reached.locator('.placed-tool-now'),
+      'the tool ArrowDown reached says how it stands',
+    ).toBeVisible();
     await expect(rail.locator('.placed-tool-now'), 'and no other').toHaveCount(1);
   } finally {
     await app.close();

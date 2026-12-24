@@ -276,35 +276,40 @@ export function Header({
               going with the mouse from one to the next (ui/follow-light.ts) and one card under them (TopCards.tsx),
               which names what stands as its icon alone (top-bar.ts). */}
         <div ref={keys} data-top-keys="" data-follow31="" data-follow31-live="">
-        {auxiliaryControls}
-        <Divider />
-        {/* Picture in Picture (alpha.27, the owner's review of 8 Dec, item 9: "add Picture in Picture to the TOP
+          {auxiliaryControls}
+          <Divider />
+          {/* Picture in Picture (alpha.27, the owner's review of 8 Dec, item 9: "add Picture in Picture to the TOP
               header near Screens/Stream/Phones"), where Ready? was until then. Since alpha.28 (P6, P8; the owner: "only
               on top, i click and a new window opens") it opens Picture in Picture's own window, marked ↗ as a window
               of its own, as Tools › Picture in Picture… does: the source is chosen there, never here. While the box is
               up it is lit: a red tint and a red dot in its icon's place (the same room, so nothing moves), its name the
               same and its tooltip saying so. Its tooltip names it, as it may show its icon alone (top-bar.ts), and then
               its ↗ goes with its words. */}
-        {!pipInTools && pip}
-        <Divider />
-        {/* Screens and the switches always keep their words (top-bar.ts); since alpha.24 a ghost too, no box. Since
+          {!pipInTools && pip}
+          <Divider />
+          {/* Screens and the switches always keep their words (top-bar.ts); since alpha.24 a ghost too, no box. Since
               alpha.28.1 (the status bar went) how many screens show is in its icon's place, a pill of its own that opens
               the screens dashboard, in the warning colours while a screen is in trouble. */}
-        <ScreensSummary onOpen={openDashboard} card={arranged} />
-        <Tooltip content="Screens and sound" kbd={shortcutText('openScreens', platform)} side="bottom" pointer={!arranged}>
-          <Button
-            variant="ghost"
-            onClick={onOpenScreens}
-            data-follow-row31=""
-            data-card="screens"
-            data-chosen={screensOpen ? '' : undefined}
-            className={`${GROUP_BUTTON} px-1.25! min-[1200px]:pr-2! min-[1200px]:pl-2.5!`}
+          <ScreensSummary onOpen={openDashboard} card={arranged} />
+          <Tooltip
+            content="Screens and sound"
+            kbd={shortcutText('openScreens', platform)}
+            side="bottom"
+            pointer={!arranged}
           >
-            Screens
-          </Button>
-        </Tooltip>
-        {/* Audience and Stage (Session 50): this computer's screens of each kind, off and on. */}
-        <ScreenSwitchButtons platform={platform} iconWords={arranged} />
+            <Button
+              variant="ghost"
+              onClick={onOpenScreens}
+              data-follow-row31=""
+              data-card="screens"
+              data-chosen={screensOpen ? '' : undefined}
+              className={`${GROUP_BUTTON} px-1.25! min-[1200px]:pr-2! min-[1200px]:pl-2.5!`}
+            >
+              Screens
+            </Button>
+          </Tooltip>
+          {/* Audience and Stage (Session 50): this computer's screens of each kind, off and on. */}
+          <ScreenSwitchButtons platform={platform} iconWords={arranged} />
         </div>
         {arranged && <TopCards keys={keys} platform={platform} />}
         <Divider />

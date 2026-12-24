@@ -35,7 +35,10 @@ import { GROUP_WORDS } from './top-bar';
  * modes (Simple Mode's only way to change them, and only on). When an output covers these controls, it asks the same, large (Session 51, S2-2).
  */
 
-export const SWITCH_KEY: Record<ScreenSwitch, OperatorAction> = { audience: 'toggleAudience', stage: 'toggleStage' };
+export const SWITCH_KEY: Record<ScreenSwitch, OperatorAction> = {
+  audience: 'toggleAudience',
+  stage: 'toggleStage',
+};
 
 /** The screens each covers, as the tooltips say them. */
 const WHOSE: Record<ScreenSwitch, string> = {
@@ -227,8 +230,8 @@ function Asking({ which, covered, platform }: { which: ScreenSwitch; covered: bo
       <div id={textId} className="space-y-2 text-sm text-muted">
         <p>{SWITCH_OFF_WORDS[which]}</p>
         <p>
-          The show carries on. {name} On ({shortcutText(SWITCH_KEY[which], platform)}) puts them back where they
-          were.
+          The show carries on. {name} On ({shortcutText(SWITCH_KEY[which], platform)}) puts them back where
+          they were.
         </p>
         {covered && (
           <p data-testid="screen-switch-covered">

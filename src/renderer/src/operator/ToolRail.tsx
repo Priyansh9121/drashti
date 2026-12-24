@@ -484,7 +484,13 @@ function PlacedToolRail({
             compact && placement === 'grid' && !folded ? 'placed-tool-name sr-only' : 'placed-tool-name'
           }
         >
-          {placement === 'rail' ? <span>{toolChipCaption(id)}</span> : folded ? tool.name : toolChipCaption(id)}
+          {placement === 'rail' ? (
+            <span>{toolChipCaption(id)}</span>
+          ) : folded ? (
+            tool.name
+          ) : (
+            toolChipCaption(id)
+          )}
           {placement === 'rail' && told === id && (
             <span aria-hidden="true" className="placed-tool-now">
               <ToolWords id={id} status={status} />
@@ -522,7 +528,8 @@ function PlacedToolRail({
           }}
           onFocus={(event) => {
             own.onFocus?.(event);
-            if (event.currentTarget.matches(':focus-visible') && !isQuietFocus(event.currentTarget)) setTold(id);
+            if (event.currentTarget.matches(':focus-visible') && !isQuietFocus(event.currentTarget))
+              setTold(id);
           }}
         >
           {face}

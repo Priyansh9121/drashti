@@ -1,7 +1,14 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { catchAt, letGo } from './a31-cards';
 import { dispatch } from './hall-looks';
-import { launchApp, letTimePass, operatorPage, operatorReady, setUpScreen, type PageGlobals } from './helpers';
+import {
+  launchApp,
+  letTimePass,
+  operatorPage,
+  operatorReady,
+  setUpScreen,
+  type PageGlobals,
+} from './helpers';
 import { PLAYLIST, setUpPlaceholderShow, type PlaceholderShow } from './placeholder-show';
 import { sizeOperatorWindow } from './window-size';
 
@@ -188,7 +195,9 @@ test('it opens with every sign it covers in sight all the way, and nothing besid
       const moves = root.getAnimations({ subtree: true });
       const seen = (part: HTMLElement) => {
         const row = part.closest<HTMLElement>('.tool-panel-row') ?? part;
-        return Number(getComputedStyle(part).opacity) * (row === part ? 1 : Number(getComputedStyle(row).opacity));
+        return (
+          Number(getComputedStyle(part).opacity) * (row === part ? 1 : Number(getComputedStyle(row).opacity))
+        );
       };
       return Array.from({ length: 19 }, (_, frame) => {
         for (const move of moves) move.currentTime = (frame * 1000) / 60;

@@ -343,9 +343,10 @@ function every(colour: ApprovedColour30): Record<string, number> {
     const onPane = (washes: string[]) =>
       least({ words: now(words), ground: t.s1, image: now(PANE['background-image'] ?? ''), washes }, [0, 1]);
     // The light where it is thickest, at its top.
-    const [, thickest = ''] = /linear-gradient\(\s*180deg,\s*color-mix\(in srgb, .+? (\d+)%, transparent\)/u.exec(
-      GLIDE['--follow31'] ?? '',
-    ) ?? [''];
+    const [, thickest = ''] =
+      /linear-gradient\(\s*180deg,\s*color-mix\(in srgb, .+? (\d+)%, transparent\)/u.exec(
+        GLIDE['--follow31'] ?? '',
+      ) ?? [''];
     const glide = `rgb(from ${now('var(--follow31-wash)')} r g b / ${thickest}%)`;
     out[`a tool${what}, at rest`] = onPane([]);
     out[`a tool${what}, pointed at`] = onPane([glide]);
