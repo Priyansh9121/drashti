@@ -1,10 +1,9 @@
-import type { Appearance } from '../../../../shared/appearance/appearances';
-import type { Box31 } from '../../motion/console-choice-motion30';
 import { CONSOLE_LINEAR30 } from '../../motion/console-motion30';
 import { showpiece31 } from '../../motion/showpiece31';
-import { holedCut31, LIT31 } from '../../motion/stage31';
+import { holedCut31 } from '../../motion/stage31';
 import { lay31 } from '../../motion/window-change31';
 import { seenOf } from '../fold';
+import { copyCanvases } from '../motion';
 import {
   between,
   dayLook,
@@ -19,12 +18,12 @@ import {
 /*
  * The sun switch's crossing (alpha.31, the owner's eclipse): the knob slides to its stop and its sign changes on the way,
  * while a light spreads from it over the window. Where the light has been the window is in its new look; before it, still
- * in the one it had. A second press turns all of it round from where it is.
+ * in the one it had, every word and key as plain as ever. A second press turns all of it round from where it is.
  *
- * The window is never covered and never dimmed: it takes its new colours in one go, at the press, and what the light has
- * not reached is drawn back by sheets that blend with it. Between a light look and a dark one that turns light and dark
- * over, in the first look's own grey, so every word is as plain as ever; between two alike it only tints. Pictures and
- * slides are left out: they keep their own colours all the time. Nothing is captured, and nothing here takes a press.
+ * The window itself is in its new look from the press on. What the light has not reached yet is covered by the window as
+ * it was: a copy of its parts in a closed root of their own, drawn by the window's own styles and the colours it had, as a
+ * copy that leaves is (ui/motion.ts). Nothing is captured; the copy takes no press, is read out by nothing and found by
+ * nothing, and is gone with the light.
  */
 
 /** From one stop to the next, two on, and from end to end. */
@@ -96,100 +95,68 @@ function slide(faces: readonly Element[], from: Stand, to: Stand): Promise<void>
 const SPREADS = 620;
 /** Its bright edge, as a part of its own picture (window-change31.css). */
 const EDGE = 0.9 * 256;
+/** A window with more in it than this changes at once: to copy it would hold up the press. */
+const MOST = 6000;
 
-type Rgb = readonly [number, number, number];
-const rgbOf = (hex: string | undefined): Rgb | null => {
-  const found = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/iu.exec(hex ?? '');
-  return found && [parseInt(found[1] ?? '', 16), parseInt(found[2] ?? '', 16), parseInt(found[3] ?? '', 16)];
-};
-const light = ([r, g, b]: Rgb): number => (r + g + b) / 765;
-const css = (colour: Rgb, much = 1): string =>
-  `rgb(${colour.map((part) => String(Math.round(part))).join(' ')} / ${String(Math.round(much * 1000) / 1000)})`;
-const each = (now: Rgb, was: Rgb, make: (now: number, was: number) => number): Rgb => [
-  make(now[0], was[0]),
-  make(now[1], was[1]),
-  make(now[2], was[2]),
-];
-
-type Blend = 'difference' | 'color' | 'multiply' | 'color-dodge';
-/** What has to lie over a ground in its new colour for it to be seen in the one it had; over words too. */
-export function drawnBack(now: Rgb, was: Rgb): [blend: Blend, paint: string][] {
-  if (Math.abs(light(now) - light(was)) <= 0.4)
-    return light(was) < light(now)
-      ? [['multiply', css(each(now, was, (a, b) => 255 * Math.min(1, b / Math.max(1, a))))]]
-      : [['color-dodge', css(each(now, was, (a, b) => 255 * Math.max(0, 1 - a / Math.max(1, b))))]];
-  const sum = each(now, was, (a, b) => a + b);
-  // Two that are more than white together: turned over by all but a little of itself, or the dark one would be black.
-  const [a, b] = [255 * light(now), 255 * light(was)];
-  const much = Math.max(...sum) > 255 && a > b ? Math.min(1, (a - b) / (2 * a - 255)) : 1;
-  return [
-    ['difference', css(much < 1 ? [255, 255, 255] : each(sum, sum, (part) => Math.min(255, part)), much)],
-    ['color', css(was)],
-  ];
-}
-
-/** What keeps its own colours in every look. */
-const OWN_COLOURS = [
-  'img',
-  'video',
-  'canvas',
-  "[data-testid='slide-thumb']",
-  "[data-testid='live-preview']",
-  "[data-testid='appearance-choice'] > :first-child",
-  '[data-day-switch]',
-  '[data-day-small]',
-].join(', ');
-/** How much of the window a dialog's dim lets through (ui/Dim31.tsx). */
-const DIMMED = 0.4;
-
-interface Place {
-  box: Box31;
-  of: 'bar' | 'page';
-  dim: number;
-  cut: string;
-}
-/** The top bar, the rest, and a dialog over them: each a ground of one colour, with what is no part of it cut out. */
-function places(): Place[] {
-  const dialog = document.querySelector('[data-dim31]')?.parentElement?.querySelector("[aria-modal='true']");
-  const over = dialog?.getBoundingClientRect();
-  const foot = document.querySelector('[data-top-group]')?.closest('header')?.getBoundingClientRect().bottom ?? 0;
-  const width = over ? over.left : innerWidth;
-  const inside = (node: Element) => Boolean(dialog?.contains(node));
-  const own = [...document.querySelectorAll<HTMLElement>(OWN_COLOURS)];
-  const place = (box: Box31, of: 'bar' | 'page', dim: number, holes: readonly Element[]): Place => ({
-    box,
-    of,
-    dim,
-    cut: holedCut31(
-      box.width,
-      box.height,
-      holes.map((node) => {
-        const seen = seenOf(node);
-        const [left, top] = [Math.max(0, seen.left - box.left), Math.max(0, seen.top - box.top)];
-        return {
-          left,
-          top,
-          width: Math.min(box.width, seen.left + seen.width - box.left) - left,
-          height: Math.min(box.height, seen.top + seen.height - box.top) - top,
-          round: parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0,
-        };
-      }),
-    ),
+/** The copy's first element, which is to its styles what the document's is to the page's. */
+const FIRST = 'data-day-first';
+/** The page's styles for a copy of the window, each made once. */
+const kept = new Map<CSSStyleSheet, CSSStyleSheet>();
+let still: CSSStyleSheet | null = null;
+/** All of them now. The first time takes a moment: it is done as a hand comes near the switch. */
+export function windowStyles(): CSSStyleSheet[] {
+  if (!still) {
+    still = new CSSStyleSheet();
+    // It is a picture of the window: everything in it has come to rest.
+    still.replaceSync(`*, ::before, ::after {
+      animation-duration: 0s !important; animation-delay: 0s !important; transition: none !important;
+    }`);
+  }
+  const own = [...document.styleSheets].map((sheet) => {
+    const had = kept.get(sheet);
+    if (had) return had;
+    const made = new CSSStyleSheet({ baseURL: sheet.href ?? document.baseURI });
+    const words = [...sheet.cssRules].map((rule) => rule.cssText).join('\n');
+    made.replaceSync(words.replaceAll(':root', `[${FIRST}]`));
+    kept.set(sheet, made);
+    return made;
   });
-  const behind = own.filter((node) => !inside(node));
-  const lit = over ? [...document.querySelectorAll(LIT31)] : [];
-  const dim = over ? DIMMED : 1;
-  return [
-    place({ left: 0, top: 0, width, height: foot }, 'bar', dim, behind),
-    place({ left: 0, top: foot, width, height: innerHeight - foot }, 'page', dim, [...lit, ...behind]),
-    ...(over ? [place(over, 'page', 1, own.filter(inside))] : []),
-  ];
+  return [...own, still];
 }
 
-/** What a crossing asks for: the look to go to, the one the window has now, and how one is chosen. */
+/** The window as it is now, over itself, but for what keeps its place on top of the light: the switches. */
+function windowAsItWas(): HTMLElement {
+  const was = document.createElement('div');
+  was.dataset['part'] = 'was';
+  const root = was.attachShadow({ mode: 'closed' });
+  root.adoptedStyleSheets = windowStyles();
+  const first = document.documentElement.cloneNode() as HTMLElement;
+  first.setAttribute(FIRST, '');
+  const body = document.body.cloneNode(true) as HTMLElement;
+  const [from, to] = [document.body.querySelectorAll('*'), body.querySelectorAll('*')].map((all) => [...all]);
+  copyCanvases(from ?? [], to ?? []);
+  const scrolled = (from ?? []).flatMap((part, i) =>
+    part.scrollTop !== 0 || part.scrollLeft !== 0 ? [[part, to?.[i]] as const] : [],
+  );
+  for (const part of body.querySelectorAll('[data-showpiece31], script, source, track, iframe')) part.remove();
+  for (const part of body.querySelectorAll('video, audio')) part.removeAttribute('src');
+  first.append(body);
+  root.append(first);
+  const holes = [...document.querySelectorAll('video, [data-day-switch], [data-day-small]')].map((node) => ({
+    ...seenOf(node),
+    round: parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0,
+  }));
+  first.style.clipPath = holedCut31(innerWidth, innerHeight, holes);
+  // Once it has its sizes: a copy starts at its top.
+  requestAnimationFrame(() => {
+    for (const [part, copy] of scrolled) copy?.scrollTo(part.scrollLeft, part.scrollTop);
+  });
+  return was;
+}
+
+/** What a crossing asks for: the look to go to, and how one is chosen. */
 interface Asked {
   id: string;
-  looks: readonly Appearance[];
   choose: (id: string) => Promise<void>;
 }
 interface Light {
@@ -221,52 +188,30 @@ function drawnIn(id: string, choose: Asked['choose']): Promise<boolean> {
 const frame = (): Promise<number> => new Promise((next) => requestAnimationFrame(next));
 
 /** The light goes out from there; the promise ends as it is gone, with the window in the look it was sent to. */
-function spread(from: DOMRect, at: readonly Place[], own: Light, { looks, choose }: Asked): Promise<void> {
+function spread(from: DOMRect, own: Light, choose: Asked['choose']): Promise<void> {
   const [x, y] = [from.left + from.width / 2, from.top + from.height / 2];
   const near = from.height / 2;
   const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 40;
-  const ground = (id: string, { of, dim }: Place): Rgb | null => {
-    const look = looks.find((one) => one.id === id);
-    const colour = rgbOf(of === 'bar' ? look?.decoration.header : look?.colours.panel);
-    return colour && each(colour, colour, (part) => part * dim);
-  };
   return new Promise((ends) => {
     lay31('day', [], () => {
       const over = document.querySelector("[data-showpiece31='day']");
-      const sheets = new Map<Blend, HTMLElement>();
-      for (const place of at) {
-        const [now, was] = [ground(own.is, place), ground(own.was, place)];
-        if (!now || !was) continue;
-        for (const [blend, paint] of drawnBack(now, was)) {
-          const sheet = sheets.get(blend) ?? document.createElement('i');
-          sheet.style.mixBlendMode = blend;
-          sheets.set(blend, sheet);
-          const part = document.createElement('b');
-          Object.assign(part.style, {
-            left: `${String(place.box.left)}px`,
-            top: `${String(place.box.top)}px`,
-            width: `${String(place.box.width)}px`,
-            height: `${String(place.box.height)}px`,
-            background: paint,
-            clipPath: place.cut,
-          });
-          sheet.append(part);
-        }
-      }
+      const was = windowAsItWas();
       const edge = document.createElement('i');
       edge.dataset['part'] = 'edge';
-      // In the order made: light and dark are turned over first, and only then given their grey.
-      over?.append(...sheets.values(), edge);
+      over?.append(was, edge);
       const draw = (part: number) => {
         const r = near + (far - near) * part ** 1.5;
         const [d, whole] = [r.toFixed(1), `M0 0H${String(innerWidth)}V${String(innerHeight)}H0z`];
         const hole = `M${(x - r).toFixed(1)} ${y.toFixed(1)}a${d} ${d} 0 1 0 ${(2 * r).toFixed(1)} 0a${d} ${d} 0 1 0 ${(-2 * r).toFixed(1)} 0z`;
-        for (const sheet of sheets.values()) sheet.style.clipPath = `path(evenodd, "${whole}${hole}")`;
+        was.style.clipPath = `path(evenodd, "${whole}${hole}")`;
         edge.style.transform = `translate(${String(x)}px, ${String(y)}px) scale(${String(r / EDGE)})`;
         edge.style.opacity = String(1 - 0.5 * part);
       };
       draw(0);
       const run = async () => {
+        // The copy is drawn in one frame and the new look in the next: together they would be one long one.
+        await frame();
+        if (!(await drawnIn(own.is, choose))) return;
         let part = 0;
         let last = performance.now();
         // Gone from the window: something went live, or another look is on its way.
@@ -291,22 +236,22 @@ function spread(from: DOMRect, at: readonly Place[], own: Light, { looks, choose
 }
 
 /** The window's own part of a crossing. */
-async function change(pressed: Element, asked: Asked): Promise<void> {
-  if (spreading && (asked.id === spreading.is || asked.id === spreading.was)) {
-    spreading.way = asked.id === spreading.is ? 1 : -1;
+async function change(pressed: Element, { id, choose }: Asked): Promise<void> {
+  if (spreading && (id === spreading.is || id === spreading.was)) {
+    spreading.way = id === spreading.is ? 1 : -1;
     return spreading.done;
   }
   spreading = null;
   const was = shownNow();
-  if (asked.id === was) return;
-  // Asked now: as the new colours are drawn, all of the window is measured anew.
-  const knob = (pressed.querySelector("[data-day-part='knob']") ?? pressed).getBoundingClientRect();
-  const at = places();
-  const drawn = await drawnIn(asked.id, asked.choose);
-  if (!drawn || was === undefined || !showpiece31()) return;
-  const own: Light = { was, is: asked.id, way: 1, done: Promise.resolve() };
+  if (id === was) return;
+  if (was === undefined || document.getElementsByTagName('*').length > MOST) {
+    await drawnIn(id, choose);
+    return;
+  }
+  const knob = pressed.querySelector("[data-day-part='knob']") ?? pressed;
+  const own: Light = { was, is: id, way: 1, done: Promise.resolve() };
   spreading = own;
-  own.done = spread(knob, at, own, asked).finally(() => {
+  own.done = spread(knob.getBoundingClientRect(), own, choose).finally(() => {
     if (spreading === own) spreading = null;
   });
   return own.done;

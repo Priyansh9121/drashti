@@ -14,8 +14,12 @@ import { paintDay, standAt } from './day-look';
 /** Which stop a colour is; -1 for every other one. */
 export const stopOf = (id: string | undefined): number => SWITCH_STOPS.findIndex((stop) => stop === id);
 
-/** Its movement is brought as a hand comes near, never as the window opens. */
-export const nearDay = () => import('./day-crossing');
+/** Its movement is brought, and made ready, as a hand comes near, never as the window opens. */
+export async function nearDay() {
+  const crossing = await import('./day-crossing');
+  if (showpiece31()) crossing.windowStyles();
+  return crossing;
+}
 
 const plainly = (_choice: string, change: () => Promise<boolean>): Promise<boolean> => change();
 
@@ -41,7 +45,7 @@ export async function turnTo(stop: number, on: Element): Promise<void> {
   try {
     if (showpiece31()) {
       const { crossDay } = await nearDay();
-      await crossDay(on, stop, { id, looks: view.list, choose });
+      await crossDay(on, stop, { id, choose });
     } else {
       for (const face of document.querySelectorAll('[data-day-switch]')) paintDay(face, standAt(stop));
       if (view.shown !== id) await choose(id);

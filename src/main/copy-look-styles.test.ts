@@ -145,3 +145,42 @@ describe('a copy’s frame (its ancestors, drawing nothing) starts no arrival in
     expect([...new Set(named)].filter((a) => !FRAME_DROPS.includes(a))).toEqual([]);
   });
 });
+
+describe('a copy draws by the styles as the browser gives them back (cssText), every declaration whole', () => {
+  /** Every block's own declarations, nested ones apart. */
+  function blocks(text: string): { name: string; own: [name: string, value: string][] }[] {
+    const all: ReturnType<typeof blocks> = [];
+    const open = [{ name: '', own: [] as [string, string][] }];
+    const parts = text.replace(/\/\*[\s\S]*?\*\//gu, '').matchAll(/((?:[^{};"']|"[^"]*"|'[^']*')*)([{};])/gu);
+    for (const [, words = '', end] of parts) {
+      if (end === '{') {
+        open.push({ name: words.trim().replace(/\s+/gu, ' '), own: [] });
+        continue;
+      }
+      const [, name, value] = /^\s*([\w-]+)\s*:([\s\S]+)$/u.exec(words) ?? [];
+      if (name !== undefined && value !== undefined) open.at(-1)?.own.push([name, value]);
+      const done = end === '}' ? open.pop() : undefined;
+      if (done) all.push(done);
+    }
+    return all;
+  }
+  /** Whether `whole` sets `part` too (`background`, `background-repeat`; `border-color`, `border-left-color`). */
+  const sets = (whole: string, part: string) =>
+    /^border-(?:color|style|width)$/u.test(whole)
+      ? new RegExp(`^border-[a-z-]+-${whole.slice('border-'.length)}$`, 'u').test(part)
+      : part.startsWith(`${whole}-`) && !/^(?:--|outline-offset$|border-(?:radius|collapse|spacing)$)/u.test(part);
+
+  it('none sets a whole with a var() in it and then a part of it: the whole comes back empty', () => {
+    const lost = Object.entries(SHEETS).flatMap(([file, text]) =>
+      blocks(text).flatMap(({ name, own }) =>
+        own.flatMap(([whole, value], i) =>
+          value.includes('var(')
+            ? own.slice(i + 1).flatMap(([part]) => (sets(whole, part) ? [`${file}: ${name}: ${whole}, ${part}`] : []))
+            : [],
+        ),
+      ),
+    );
+    expect(lost).toEqual([]);
+    expect(sets('background', 'background-repeat') && sets('border-color', 'border-left-color')).toBe(true);
+  });
+});

@@ -1,18 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { APPROVED_APPEARANCES_30 } from '../../../../shared/appearance/approved-appearance30';
 import { SWITCH_STOPS } from '../../../../shared/appearance/switch-stops';
-import { contrastRatio } from '../../../../shared/contrast';
-import { crossDay, drawnBack, knobWay } from './day-crossing';
+import { crossDay, knobWay, windowStyles } from './day-crossing';
 import { beadStand, standAt, standing } from './day-look';
 
 /*
- * The sun switch's crossing: the colours are chosen once, at the press; what the light has not reached is drawn back so
- * that every word is as plain as before; a second press turns it round; and what goes live finds everything done. How it
- * looks is seen in tests/e2e/a31-sun-switch.spec.ts.
+ * The sun switch's crossing: the window as it was lies over the new look from the first frame it is drawn in, and is cut
+ * away by the light; the colours are chosen once; a second press turns it round; and what goes live finds everything done.
+ * How it looks is seen in tests/e2e/sun-switch.spec.ts.
  */
 let may = true;
 vi.mock('../../motion/showpiece31', () => ({ showpiece31: () => may }));
 vi.mock('../fold', () => ({ seenOf: (part: Part) => part.getBoundingClientRect() }));
+vi.mock('../motion', () => ({ copyCanvases: () => 0 }));
 
 let frames: ((at: number) => void)[] = [];
 let moves: Move[] = [];
@@ -36,9 +35,28 @@ class Part {
   style: Record<string, string> = {};
   children: Part[] = [];
   isConnected = true;
+  root: { adoptedStyleSheets: unknown[]; children: Part[] } | null = null;
+  scrollTop = 0;
+  scrollLeft = 0;
+  scrolledTo: number[] = [];
   setAttribute = (): void => undefined;
+  removeAttribute = (): void => undefined;
   append(...parts: Part[]): void {
     this.children.push(...parts);
+  }
+  attachShadow() {
+    const children: Part[] = [];
+    this.root = { adoptedStyleSheets: [], children };
+    return Object.assign(this.root, { append: (part: Part) => children.push(part) });
+  }
+  cloneNode(deep = false): Part {
+    const copy = new Part();
+    copy.dataset = { ...this.dataset };
+    if (deep) copy.children = this.children.map((child) => child.cloneNode(true));
+    return copy;
+  }
+  scrollTo(left: number, top: number): void {
+    this.scrolledTo = [left, top];
   }
   animate(): Move {
     const move = new Move();
@@ -47,13 +65,16 @@ class Part {
   }
   getBoundingClientRect = () => ({ left: 900, top: 8, width: 32, height: 32 });
   querySelector = (): Part | null => null;
-  querySelectorAll = (): Part[] => this.children;
+  querySelectorAll = (what: string): Part[] =>
+    what === '*' || what === '[data-day-part]' ? this.children : [];
   remove(): void {
     this.isConnected = false;
   }
 }
 const html = new Part();
+let page: Part;
 let pill: Part;
+let elements = 100;
 
 const turn = async (): Promise<void> => {
   for (let i = 0; i < 12; i++) await Promise.resolve();
@@ -66,6 +87,10 @@ const pass = async (ms: number): Promise<void> => {
     await turn();
   }
 };
+const sheet = {
+  href: 'file:///styles/app.css',
+  cssRules: [{ cssText: ":root[data-base='dark'] .x { color: red; }" }, { cssText: '.y { top: 0; }' }],
+};
 const lit = () => over.filter((part) => part.isConnected);
 /** A choice as the app makes it: the window is drawn in it, and then the answer is back. */
 const choose = vi.fn((id: string) => {
@@ -73,9 +98,8 @@ const choose = vi.fn((id: string) => {
   for (const look of looksUp) look();
   return Promise.resolve();
 });
-const asked = (id: string) => ({ id, looks: APPROVED_APPEARANCES_30, choose });
 const press = (stop: number): Promise<void> =>
-  crossDay(pill as unknown as Element, stop, asked(SWITCH_STOPS[stop] ?? ''));
+  crossDay(pill as unknown as Element, stop, { id: SWITCH_STOPS[stop] ?? '', choose });
 
 beforeEach(() => {
   may = true;
@@ -84,6 +108,9 @@ beforeEach(() => {
   looksUp = [];
   over = [];
   clock = 0;
+  elements = 100;
+  page = new Part();
+  page.append(new Part());
   choose.mockClear();
   html.dataset['appearance'] = 's82';
   pill = new Part();
@@ -99,6 +126,16 @@ beforeEach(() => {
   vi.stubGlobal('cancelAnimationFrame', () => undefined);
   vi.stubGlobal('getComputedStyle', () => ({ borderTopLeftRadius: '0px' }));
   vi.stubGlobal(
+    'CSSStyleSheet',
+    class {
+      words = '';
+      constructor(readonly init?: { baseURL: string }) {}
+      replaceSync = (words: string): void => {
+        this.words = words;
+      };
+    },
+  );
+  vi.stubGlobal(
     'MutationObserver',
     class {
       constructor(private readonly look: () => void) {}
@@ -112,10 +149,13 @@ beforeEach(() => {
   );
   vi.stubGlobal('document', {
     documentElement: html,
+    baseURI: 'file:///page.html',
+    styleSheets: [sheet],
+    getElementsByTagName: () => ({ length: elements }),
     createElement: () => new Part(),
     querySelector: (what: string) => (what.includes('showpiece31') ? over.at(-1) : null),
     querySelectorAll: (what: string) => (what === '[data-day-switch]' ? [pill] : []),
-    body: { append: (part: Part) => over.push(part) },
+    body: Object.assign(page, { append: (part: Part) => over.push(part) }),
   });
 });
 afterEach(async () => {
@@ -140,82 +180,47 @@ describe('the way of the knob', () => {
   });
 });
 
-type Rgb = [number, number, number];
-const numbers = (colour: string): number[] => (colour.match(/[\d.]+/gu) ?? []).map(Number);
-const rgb = (hex: string): Rgb => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)) as Rgb;
-const hex = (colour: Rgb): string =>
-  `#${colour.map((part) => Math.round(part).toString(16).padStart(2, '0')).join('')}`;
-const light = ([r, g, b]: Rgb): number => 0.3 * r + 0.59 * g + 0.11 * b;
-/** What the sheets make of a colour under them, as the browser blends. */
-function blended(under: Rgb, sheets: ReturnType<typeof drawnBack>): Rgb {
-  let now = under;
-  for (const [blend, paint] of sheets) {
-    const [r = 0, g = 0, b = 0, much = 1] = numbers(paint);
-    const top: Rgb = [r, g, b];
-    const each = (make: (under: number, top: number) => number) =>
-      now.map((part, i) => part * (1 - much) + much * make(part, top[i] ?? 0)) as Rgb;
-    if (blend === 'difference') now = each((a, c) => Math.abs(a - c));
-    else if (blend === 'multiply') now = each((a, c) => (a * c) / 255);
-    else if (blend === 'color-dodge') now = each((a, c) => (a === 0 ? 0 : Math.min(255, a / (1 - c / 255 || 1e-6))));
-    else {
-      // The hue of the sheet, the lightness of what is under it.
-      const lift = light(now) - light(top);
-      now = top.map((part) => Math.min(255, Math.max(0, part + lift))) as Rgb;
-    }
-  }
-  return now;
-}
-
-describe('what the light has not reached yet', () => {
-  const stops = SWITCH_STOPS.map((id) => APPROVED_APPEARANCES_30.find((look) => look.id === id));
-  const pairs = stops.flatMap((now) => stops.flatMap((was) => (now && was && now !== was ? [{ now, was }] : [])));
-
-  it('is seen in the ground it had, the panels and the top bar', () => {
-    expect(pairs).toHaveLength(12);
-    for (const { now, was } of pairs)
-      for (const [a, b] of [
-        [now.colours.panel, was.colours.panel],
-        [now.decoration.header, was.decoration.header],
-      ] as const) {
-        const seen = blended(rgb(a), drawnBack(rgb(a), rgb(b)));
-        seen.forEach((part, i) => {
-          expect(Math.abs(part - (rgb(b)[i] ?? 0)), `${now.id} ${a} as ${was.id} ${b}: ${hex(seen)}`).toBeLessThan(26);
-        });
-      }
+describe('the window as it was', () => {
+  it('is drawn by the page’s own styles, made once, with its first element for the page’s', () => {
+    const made = windowStyles() as unknown as { words: string; init?: { baseURL: string } }[];
+    expect(made).toHaveLength(2);
+    expect(made[0]?.words).toBe("[data-day-first][data-base='dark'] .x { color: red; }\n.y { top: 0; }");
+    // A picture a style names is where the style says, not beside the page.
+    expect(made[0]?.init?.baseURL).toBe('file:///styles/app.css');
+    expect(made[1]?.words).toContain('transition: none');
+    expect(windowStyles()).toEqual(made);
+    expect(windowStyles()[0]).toBe(made[0]);
   });
 
-  it('keeps its words and keys at half their strength or more, and is no darker than the darker look', () => {
-    for (const { now, was } of pairs) {
-      const sheets = drawnBack(rgb(now.colours.panel), rgb(was.colours.panel));
-      const ground = hex(blended(rgb(now.colours.panel), sheets));
-      for (const [word, on] of [
-        [now.colours.fg, now.colours.panel],
-        [now.colours.muted, now.colours.panel],
-        [now.colours['on-primary'], now.colours.primary],
-      ] as const) {
-        const [ink, paper] = [word, on].map((colour) => hex(blended(rgb(colour), sheets))) as [string, string];
-        const least = Math.min(contrastRatio(word, on), 9) / 2;
-        expect(contrastRatio(ink, paper), `${now.id} drawn as ${was.id}: ${word} on ${on}`).toBeGreaterThan(least);
-      }
-      const darkest = Math.min(...[now, was].map((look) => light(rgb(look.colours.ink))));
-      expect(light(rgb(ground)), `${now.id} drawn as ${was.id}`).toBeGreaterThanOrEqual(darkest);
-    }
+  it('keeps the colours it had, scrolled as it was, in a closed root nobody finds anything in', async () => {
+    const list = page.children[0] ?? new Part();
+    list.scrollTop = 140;
+    void press(3);
+    await pass(48);
+    const was = over[0]?.children[0];
+    expect(html.dataset['appearance']).toBe('s83');
+    const [first] = was?.root?.children ?? [];
+    expect(first?.dataset['appearance']).toBe('s82');
+    expect(first?.children[0]?.children[0]?.scrolledTo).toEqual([0, 140]);
+    // The switch itself is seen through it all the time.
+    expect(first?.style['clipPath']).toMatch(/^path\(evenodd/u);
   });
 });
 
 describe('the crossing', () => {
-  it('chooses at the press, once; its light lies there from the first frame of the new look, and is gone at its end', async () => {
+  it('lays the window as it was there first, then chooses, once; the light cuts it away and is gone at its end', async () => {
     const crossed = vi.fn();
     void press(3).then(crossed);
-    expect(choose).toHaveBeenCalledExactlyOnceWith('s83');
-    // In the same turn as the window took its colours: nobody sees them bare.
     await turn();
+    // Nobody sees the new look bare.
     expect(lit()).toHaveLength(1);
-    const [turned, grey] = over[0]?.children ?? [];
-    expect([turned, grey].map((sheet) => sheet?.style['mixBlendMode'])).toEqual(['difference', 'color']);
-    const before = turned?.style['clipPath'];
+    expect(choose).not.toHaveBeenCalled();
+    await pass(16);
+    expect(choose).toHaveBeenCalledExactlyOnceWith('s83');
+    const [was] = over[0]?.children ?? [];
+    const before = was?.style['clipPath'];
     await pass(200);
-    expect(turned?.style['clipPath']).not.toBe(before);
+    expect(was?.style['clipPath']).not.toBe(before);
     await pass(500);
     expect(lit()).toHaveLength(0);
     expect(crossed).not.toHaveBeenCalled();
@@ -243,7 +248,7 @@ describe('the crossing', () => {
     void press(3);
     await pass(300);
     void press(0);
-    await turn();
+    await pass(32);
     expect(choose.mock.calls).toEqual([['s83'], ['s75']]);
     expect(over).toHaveLength(2);
     expect(lit()).toHaveLength(1);
@@ -268,5 +273,13 @@ describe('the crossing', () => {
     await turn();
     expect(over).toHaveLength(0);
     expect(choose).not.toHaveBeenCalled();
+  });
+
+  it('changes a very full window at once: to copy it would hold up the press', async () => {
+    elements = 20_000;
+    void press(3);
+    await turn();
+    expect(over).toHaveLength(0);
+    expect(choose).toHaveBeenCalledExactlyOnceWith('s83');
   });
 });
