@@ -129,6 +129,64 @@ describe('reduce', () => {
       expect(s.layers.slide?.shownAt).toBe(4000);
     });
 
+    it('puts Next pressed again in a running Through the universes on as a Fade, and gives it 1.2 seconds at the least', () => {
+      const press = (
+        s: EngineState,
+        index: number,
+        at: number,
+        durationMs = 2800,
+        kind = 'universes' as const,
+      ) => reduce(s, { ...show(index, undefined, at), transition: { kind, durationMs } } as EngineAction);
+      const comes = (s: EngineState) => s.layers.slide?.transition;
+      const itself = { kind: 'universes', durationMs: 2800 };
+      const fade = { kind: 'dissolve', durationMs: 500 };
+      let s = press(initialEngineState(), 0, 1000);
+      expect(comes(s)).toEqual(itself);
+      // Four times in a second: only the first is thrown through space.
+      for (const [index, at] of [
+        [1, 1250],
+        [2, 1500],
+        [0, 1750],
+      ] as const) {
+        s = press(s, index, at);
+        expect(comes(s), String(at)).toEqual(fade);
+      }
+      // The Fade is over: the next one plays; and so does one put up as the last ends.
+      s = press(s, 1, 2250);
+      expect(comes(s)).toEqual(itself);
+      expect(comes(press(s, 2, 2250 + 2799))).toEqual(fade);
+      expect(comes(press(s, 2, 2250 + 2800))).toEqual(itself);
+      // A show saved with less has its least time; a slide edited while it is up keeps what it came on with.
+      const short = press(initialEngineState(), 0, 1000, 300);
+      expect(comes(short)).toEqual({ kind: 'universes', durationMs: 1200 });
+      expect(comes(press(short, 1, 2100, 300))).toEqual(fade);
+      const edited = reduce(short, { ...show(0, 'Edited', 1100), transition: itself } as EngineAction);
+      expect(comes(edited)).toEqual({ kind: 'universes', durationMs: 1200 });
+      // A deck's click whose own change still runs counts as one that does; one long over does not.
+      const own = { transition: itself, mode: 'instead' };
+      const motion = { effects: [], stepsMs: [0, 0], approximate: false };
+      const deck = { steps: [], media: [], motion, stepTransitions: { 1: own } };
+      const clicked = {
+        ...s,
+        layers: {
+          ...s.layers,
+          slide: {
+            ...s.layers.slide,
+            slide: { ...textSlide('deck', 'Placeholder'), deck },
+            shownAt: 1000,
+            step: 1,
+            stepAt: 9000,
+          },
+        },
+      } as EngineState;
+      expect(comes(press(clicked, 2, 9250))).toEqual(fade);
+      expect(comes(press(clicked, 2, 11_800))).toEqual(itself);
+      // Every other change is as it was chosen, however quickly it is pressed.
+      const other = { kind: 'whirlwind', durationMs: 300 };
+      const quick = reduce(s, { ...show(2, undefined, 2300), transition: other } as EngineAction);
+      expect(comes(quick)).toEqual(other);
+    });
+
     it('leaves the other layers untouched', () => {
       const s = fullState();
       const next = reduce(s, show(2));

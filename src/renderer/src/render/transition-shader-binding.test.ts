@@ -558,6 +558,71 @@ it('recaptures changed document font density even when a monitor change keeps th
   binding?.dispose();
 });
 
+describe('the pictures taken of the slides are given back at once, not when the page is next tidied', () => {
+  /** Captures that take a canvas of the slide's size, as the real one does, and all that they took. */
+  const taking = () => {
+    const taken: HTMLCanvasElement[] = [];
+    const capture = vi.fn(() => {
+      const canvas = { ...size } as HTMLCanvasElement;
+      taken.push(canvas);
+      return Promise.resolve(canvas);
+    });
+    const sizes = () => taken.map((canvas) => canvas.width * canvas.height);
+    return { capture, sizes };
+  };
+  const whole = size.width * size.height;
+  it.each(['universes', 'whirlwind', 'gold-dust', 'letter-portal', 'photo-tunnel', 'line-drawing'] as const)(
+    '%s: whole while it runs, empty once it is over',
+    async (kind) => {
+      const x = fixture({ kind, shader: kind });
+      const { capture, sizes } = taking();
+      const binding = bindTransitionShader(x.options, capture, x.factory);
+      binding?.paint(0.3, 0.3, size);
+      await decoded();
+      expect(binding?.paint(0.6, 0.6, size)).toBe('painted');
+      expect(sizes()).toEqual([whole, whole]);
+      expect(binding?.paint(1, 1, size)).toBe('settled');
+      expect(sizes()).toEqual([0, 0]);
+      binding?.dispose();
+    },
+  );
+  it('a change cut short, a hall of another size and a screen that fails give theirs back too', async () => {
+    const cut = fixture({ kind: 'gold-dust', shader: 'gold-dust' }),
+      its = taking();
+    const binding = bindTransitionShader(cut.options, its.capture, cut.factory);
+    binding?.paint(0.3, 0.3, size);
+    await decoded();
+    cut.options.host.getBoundingClientRect = () => ({ width: 640, height: 360 }) as DOMRect;
+    binding?.paint(0.4, 0.4, size);
+    // The first two are gone; the next two are drawn from now on.
+    expect(its.sizes().slice(0, 2)).toEqual([0, 0]);
+    await decoded();
+    expect(its.sizes().slice(2)).toEqual([whole, whole]);
+    binding?.dispose();
+    expect(its.sizes()).toEqual([0, 0, 0, 0]);
+
+    const fails = fixture({ kind: 'gold-dust', shader: 'gold-dust' }),
+      theirs = taking();
+    fails.backend.draw = vi.fn(() => false);
+    const second = bindTransitionShader(fails.options, theirs.capture, fails.factory);
+    second?.paint(0.3, 0.3, size);
+    await decoded();
+    expect(second?.paint(0.4, 0.4, size)).toBe('fallback');
+    expect(theirs.sizes()).toEqual([0, 0]);
+    second?.dispose();
+  });
+  it('one that comes when nobody waits for it any more is given back as it comes', async () => {
+    const x = fixture({ kind: 'gold-dust', shader: 'gold-dust' });
+    const { capture, sizes } = taking();
+    const binding = bindTransitionShader(x.options, capture, x.factory);
+    binding?.paint(0.3, 0.3, size);
+    binding?.dispose();
+    await decoded();
+    expect(sizes()).toEqual([0, 0]);
+    expect(x.factory).not.toHaveBeenCalled();
+  });
+});
+
 describe('a slide whose Timer ticks while a change runs', () => {
   afterEach(() => vi.unstubAllGlobals());
   /** The digits change the page, once a second. */
@@ -635,9 +700,12 @@ describe('a slide whose Timer ticks while a change runs', () => {
   });
 });
 
-describe('Whirlwind, its pictures not ready at once', () => {
+describe.each([
+  ['whirlwind', [0, 0.1, 0.2], 0.6],
+  ['universes', [0, 0.06, 0.12], 0.56],
+] as const)('%s, its pictures not ready at once', (kind, whole, middle) => {
   it('leaves the old slide whole meanwhile, then fades: the next never ghosts in and goes back', () => {
-    const x = fixture({ kind: 'whirlwind', shader: 'whirlwind' });
+    const x = fixture({ kind, shader: kind });
     const [next, wordsIn] = x.incoming,
       [old, wordsOut] = x.outgoing;
     const binding = bindTransitionShader(x.options, () => new Promise<never>(() => undefined), x.factory);
@@ -650,14 +718,14 @@ describe('Whirlwind, its pictures not ready at once', () => {
           wordsOut: wordsOut ?? null,
           effects: x.options.host,
         },
-        'whirlwind',
+        kind,
         progress,
         size,
       );
       return [next, wordsIn, old, wordsOut].map((part) => Number(part?.style.opacity));
     };
-    for (const progress of [0, 0.1, 0.2]) expect(at(progress)).toEqual([0, 0, 1, 1]);
-    const [half = 0] = at(0.6);
+    for (const progress of whole) expect(at(progress)).toEqual([0, 0, 1, 1]);
+    const [half = 0] = at(middle);
     expect(half).toBeCloseTo(0.5, 1);
     expect(at(1)).toEqual([1, 1, 0, 0]);
     binding?.dispose();

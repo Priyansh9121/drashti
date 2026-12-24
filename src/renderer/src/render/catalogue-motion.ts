@@ -1,4 +1,4 @@
-import { phase2Maximum30 } from '../../../shared/big-moments30';
+import { leastTime, phase2Maximum30 } from '../../../shared/big-moments30';
 import { drawsWholeSlides } from '../../../shared/hall-moves';
 import type { Movement } from '../../../shared/looks';
 import type { TransitionKind } from '../../../shared/model';
@@ -171,6 +171,6 @@ export function resolveTransitionDuration(
 ): number {
   if (isAddedTransition(requested) && resolved === 'dissolve') return 500;
   return isPhase2Transition(requested)
-    ? Math.min(phase2Maximum30(requested), Math.max(300, durationMs))
+    ? Math.min(phase2Maximum30(requested), Math.max(leastTime(requested, 300), durationMs))
     : durationMs;
 }

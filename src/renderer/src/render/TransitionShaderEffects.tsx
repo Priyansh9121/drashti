@@ -61,14 +61,19 @@ export function TransitionShaderEffects({
       active: true,
       visible: true,
       gpu,
-      // Whirlwind and "Water, glass and light" need WebGL2: a chip that refuses it still draws every other change.
-      onFailure: () => onFailure(kind, shader === 'whirlwind' || isHallMove(shader) ? 'kind' : 'chip'),
+      // Whirlwind, Through the universes and "Water, glass and light" need WebGL2: a chip that refuses it still draws
+      // every other change.
+      onFailure: () =>
+        onFailure(
+          kind,
+          shader === 'whirlwind' || shader === 'universes' || isHallMove(shader) ? 'kind' : 'chip',
+        ),
       onCaptureFailure: () => onFailure(kind, 'slide'),
       // One that draws whole slides is given their pictures too.
       incoming: () => roots([...(whole ? [incomingPictures] : []), incomingOrnaments, incoming]),
       outgoing: () => roots([...(whole ? [outgoingPictures] : []), outgoingOrnaments, outgoing]),
       ...(shader === 'letter-portal' ? { outgoingShape: () => roots([outgoing]) } : {}),
-      ...(whole && !isHallMove(shader)
+      ...(whole && !isHallMove(shader) && shader !== 'universes'
         ? {
             ...(shader === 'letter-portal' ? {} : { incomingBackground: () => roots([incomingPictures]) }),
             outgoingBackground: () => roots([outgoingPictures]),

@@ -1,3 +1,4 @@
+import { leastTime } from '../../../shared/big-moments30';
 import { TransitionSelect31 } from '../ui/TransitionOptions30';
 import { useState } from 'react';
 import {
@@ -58,13 +59,24 @@ export function withStepTransition(
 }
 
 /** Seconds as typed, kept as milliseconds (0.1 s to 10 s), as the slide editor's other transitions are. */
-function Taking({ ms, onChange, testId }: { ms: number; onChange: (ms: number) => void; testId: string }) {
+function Taking({
+  ms,
+  least,
+  onChange,
+  testId,
+}: {
+  ms: number;
+  /** The least it may take (s). */
+  least: number;
+  onChange: (ms: number) => void;
+  testId: string;
+}) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
     <Field label="Taking" layout="inline">
       <NumberInput
         unit="s"
-        min={0.1}
+        min={least}
         max={10}
         step={0.1}
         data-testid={testId}
@@ -79,7 +91,7 @@ function Taking({ ms, onChange, testId }: { ms: number; onChange: (ms: number) =
           setDraft(e.target.value);
           const n = Number(e.target.value);
           if (e.target.value.trim() !== '' && Number.isFinite(n))
-            onChange(Math.round(Math.min(10, Math.max(0.1, n)) * 1000));
+            onChange(Math.round(Math.min(10, Math.max(least, n)) * 1000));
         }}
       />
     </Field>
@@ -150,7 +162,8 @@ function OwnTransition({
             </Select>
           </Field>
           <Taking
-            ms={t.durationMs}
+            ms={Math.max(leastTime(t.kind, 0), t.durationMs)}
+            least={leastTime(t.kind, 100) / 1000}
             testId={`${testId}-seconds`}
             onChange={(durationMs) => {
               onChange({ ...value, transition: { kind: t.kind, durationMs } });

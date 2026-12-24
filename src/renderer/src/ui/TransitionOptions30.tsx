@@ -39,10 +39,16 @@ export function TransitionOptions30({ repeat = false }: { repeat?: boolean }) {
   );
 }
 
+const BOLDEST: Partial<Record<string, string>> = {
+  whirlwind:
+    'The boldest change: the slide breaks into pieces. Not for a slide with a murti or a saint’s photo.',
+  universes:
+    'The longest change: the slide flies off into space, and the next comes from afar past other worlds. Not for a slide with a murti or a saint’s photo.',
+};
 /** What a volunteer should know before choosing a change; null when its picture says it all. */
 export function transitionNote31(kind: string): string | null {
   if (isBigMoment30(kind))
-    return `${kind === 'whirlwind' ? 'The boldest change: the slide breaks into pieces. Not for a slide with a murti or a saint’s photo.' : 'Big moments are calm changes.'} Reduced motion and screens that cannot draw them smoothly use Fade.`;
+    return `${BOLDEST[kind] ?? 'Big moments are calm changes.'} Reduced motion and screens that cannot draw them smoothly use Fade.`;
   if (isHallMove(kind))
     return 'The whole slide changes, its picture too. LIVE shows a Fade meanwhile. With reduced motion, or on a slow computer, it is a Fade.';
   if (kind === 'words') return 'For titles and announcements: a kirtan’s slides play it as Line cascade.';

@@ -47,5 +47,8 @@ export interface ShowFrame {
 /** Draws one moment on a cleared, see-through canvas. */
 export type DrawShow = (ctx: CanvasRenderingContext2D, frame: ShowFrame) => void;
 
+/** How tall the numbers of a panel in a corner are, as a share of it: on the whole screen they never are just this. */
+export const CORNER_NUMBERS = 0.52;
+
 /** How long a show's end at zero plays. */
 export const END_MS = SHOW_END_MS;

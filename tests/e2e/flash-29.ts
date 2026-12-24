@@ -1047,8 +1047,10 @@ export async function flashTransitions(
             );
             if (drawn) {
               const want = drawn(kind, movement);
-              // One the graphics chip draws, pressed again while it still runs, is the Fade by the engine's word (asPressed).
-              const again = pair === QUICK_PRESSES && CHIP_MOVES.includes(kind) ? 'dissolve 500' : null;
+              // Through the universes, or one the graphics chip draws, pressed again while it still runs, is a Fade by the
+              // engine's word (asPressed).
+              const fades = kind === 'universes' || CHIP_MOVES.includes(kind);
+              const again = pair === QUICK_PRESSES && fades ? 'dissolve 500' : null;
               expect(
                 (await drawnSeen(first.page)).filter((was, i) => i === 0 || was !== again),
                 `${label}: what the ${first.name} drew`,

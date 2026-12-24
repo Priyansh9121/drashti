@@ -1954,6 +1954,8 @@ export interface Transition29Row {
 
 /** Each transition is pressed this many times (two slides of its own, back and forth). */
 export const TRANSITION_29_RUNS = 3;
+/** The rest after each: with every change of the catalogue in it, the whole run stays under five minutes. */
+export const TRANSITION_29_REST_MS = 600;
 
 /**
  * Refrain hold draws as itself only between two of a kirtan's slides that share a refrain line; anywhere else it is its
@@ -2190,7 +2192,7 @@ export function transitions29Scenario(
         }
         for (let i = 0; i < TRANSITION_29_RUNS; i++) {
           deps.engine.dispatch(refrain ? goLive(1 + (i % 2), refrainId) : goLive(k * 2 + (i % 2)));
-          await sleep(Math.max(t.ms, 500) + SETTLE_MS);
+          await sleep(Math.max(t.ms, 500) + TRANSITION_29_REST_MS);
         }
       }
       const took = Date.now() - began;

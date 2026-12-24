@@ -3754,9 +3754,10 @@ export class ShowEngine {
     if (cue) {
       const item = cue.playlist ? this.checkItem(cue.playlist) : null;
       const arrangement = item?.item.kind === 'presentation' ? item.item.arrangementId : undefined;
-      const first = this.source.order(cue.presentationId, arrangement)?.slides[0];
-      if (first)
-        return this.slideUpNext(cue.presentationId, 0, first, item?.cursor.itemId ?? null, up, sound);
+      const order = this.source.order(cue.presentationId, arrangement);
+      const first = order?.slides[0];
+      if (order && first)
+        return this.slideUpNext(cue.presentationId, order, 0, first, item?.cursor.itemId ?? null, up, sound);
     }
     // A deck's slide up with clicks to come (Session 54, C2): Next shows its next step.
     if (
@@ -3782,7 +3783,8 @@ export class ShowEngine {
       const beside = placeBeside(live.slideIndex, live.goneAt, 1);
       const index = order && comesRound(order, live.goneAt) ? beside % order.slides.length : beside;
       const following = order?.slides[index];
-      if (following) return this.slideUpNext(live.presentationId, index, following, null, up, sound);
+      if (order && following)
+        return this.slideUpNext(live.presentationId, order, index, following, null, up, sound);
     }
     const at = this.rowFrom(live, 1);
     if (!at) return null;
@@ -3802,8 +3804,9 @@ export class ShowEngine {
           return { kind: 'input', itemId: item.id, inputId: input.id, name: input.name, label: item.label };
       }
       if (item.kind === 'presentation') {
-        const first = this.source.order(item.presentationId, item.arrangementId)?.slides[0];
-        if (first) return this.slideUpNext(item.presentationId, 0, first, item.id, up, sound);
+        const order = this.source.order(item.presentationId, item.arrangementId);
+        const first = order?.slides[0];
+        if (order && first) return this.slideUpNext(item.presentationId, order, 0, first, item.id, up, sound);
       }
     }
     return null;
@@ -3811,6 +3814,7 @@ export class ShowEngine {
 
   private slideUpNext(
     presentationId: string,
+    order: PlayOrder,
     slideIndex: number,
     played: PlayedSlide,
     itemId: string | null,
@@ -3838,6 +3842,8 @@ export class ShowEngine {
       ...(unheard !== null ? { soundMissing: unheard } : {}),
       // A deck's slide comes in at its first step (Session 54, C2).
       ...(played.slide.deck ? { step: 0 } : {}),
+      // Its worlds are made ready ahead (alpha.31).
+      ...(this.transitionFor(order, played)?.kind === 'universes' ? { universes: true as const } : {}),
       itemId,
       notes: played.notes,
     };

@@ -13,6 +13,12 @@ interface Art {
   coming: Promise<void> | null;
   /** Told as the pictures come: every place where the show is up. */
   readonly up: Set<() => void>;
+  readonly also: Also | undefined;
+}
+/** What else a show is drawn with and that takes time to make ready: done once its pictures are here, let go with them. */
+interface Also {
+  ready: () => Promise<void>;
+  letGo: () => void;
 }
 /** Every show that has pictures, the last one used last. */
 const arts = new Map<TimerShow, Art>();
@@ -27,9 +33,10 @@ const NOTHING = { width: 1, height: 1 } as ImageBitmap;
 export function art<K extends string>(
   show: TimerShow,
   files: Readonly<Record<K, string>>,
+  also?: Also,
 ): Readonly<Record<K, ImageBitmap>> {
   const names = Object.keys(files) as K[];
-  const own: Art = { files: names.map((name) => files[name]), made: null, coming: null, up: new Set() };
+  const own: Art = { files: names.map((name) => files[name]), made: null, coming: null, up: new Set(), also };
   arts.set(show, own);
   const pictures = {} as Record<K, ImageBitmap>;
   names.forEach((name, i) =>
@@ -84,6 +91,7 @@ export function layNext(on: CanvasRenderingContext2D, show: TimerShow): boolean 
 }
 
 function close(own: Art): void {
+  if (own.made !== null) own.also?.letGo();
   for (const picture of own.made ?? []) picture.close();
   own.made = own.coming = null;
 }
@@ -107,6 +115,7 @@ async function load(own: Art): Promise<void> {
   const files = await Promise.allSettled(own.files.map(decoded));
   const made = files.flatMap((file) => (file.status === 'fulfilled' ? [file.value] : []));
   if (made.length === files.length) {
+    await own.also?.ready();
     own.made = made;
     letGoOldest();
     for (const tell of own.up) tell();

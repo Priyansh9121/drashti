@@ -1,3 +1,4 @@
+import { leastTime } from './big-moments30';
 import { isHallMove } from './hall-moves';
 import type { Transition } from './model';
 import {
@@ -147,18 +148,24 @@ export const isAddedTransition = (kind: TransitionKind): kind is AddedTransition
   (ADDED_TRANSITION_KINDS as readonly TransitionKind[]).includes(kind) || isPhase2Transition(kind);
 
 /**
- * How a slide put up at `at` comes on, over the one `before` it. Next pressed again while a change still runs, a change
- * of "Water, glass and light" or another the graphics chip draws is a plain Fade: a volunteer who presses quickly wants
- * the slide, and glass, cloth or red letters passing four times a second would flicker. The engine says it, so every
- * screen, node and stream shows the same.
+ * How a slide put up at `at` comes on, over the one `before` it. Next pressed again while a change still runs, Through
+ * the universes, one of "Water, glass and light" or another the graphics chip draws is a plain Fade: a volunteer who
+ * presses quickly wants the slide, and dark space, glass, cloth or red letters passing four times a second would
+ * flicker. Each has its least time from here on. The engine says it, so every screen, node and stream shows the same.
  */
 export function asPressed(
   chosen: Transition | undefined,
   at: number,
   before: { shownAt: number; transition?: Transition } | null,
 ): Transition | undefined {
-  if (!chosen || !before?.transition || !(isHallMove(chosen.kind) || CHIP_MOVES.includes(chosen.kind)))
+  if (
+    !chosen ||
+    !(chosen.kind === 'universes' || isHallMove(chosen.kind) || CHIP_MOVES.includes(chosen.kind))
+  )
     return chosen;
-  const since = at - before.shownAt;
-  return since >= 0 && since < before.transition.durationMs ? { kind: 'dissolve', durationMs: 500 } : chosen;
+  const since = before?.transition ? at - before.shownAt : -1;
+  if (before?.transition && since >= 0 && since < before.transition.durationMs)
+    return { kind: 'dissolve', durationMs: 500 };
+  const least = leastTime(chosen.kind, 0);
+  return chosen.durationMs >= least ? chosen : { ...chosen, durationMs: least };
 }

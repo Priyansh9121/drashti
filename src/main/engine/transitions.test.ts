@@ -47,6 +47,25 @@ function setup(appDefault: Transition = { kind: 'cut', durationMs: 0 }) {
 }
 
 describe('transitions', () => {
+  it('say ahead when the next slide comes with Through the universes, so that the screens make its worlds ready', () => {
+    const { engine, source, setDefault } = setup();
+    const universes: Transition = { kind: 'universes', durationMs: 2800 };
+    source.set('u', [textSlide('u1', 'One'), textSlide('u2', 'Two'), textSlide('u3', 'Three')], [], {
+      transitions: [null, universes, null],
+      transition: dissolve(600),
+    });
+    engine.dispatch({ type: 'goLive', presentationId: 'u', slideIndex: 0 });
+    expect(engine.current.next).toMatchObject({ slideIndex: 1, universes: true });
+    engine.dispatch({ type: 'next' });
+    expect(engine.current.layers.slide?.transition).toEqual(universes);
+    expect(engine.current.next).toMatchObject({ slideIndex: 2 });
+    expect(engine.current.next).not.toHaveProperty('universes');
+    // As Drashti's default, too.
+    setDefault(universes);
+    engine.dispatch({ type: 'goLive', presentationId: 'plain', slideIndex: 0 });
+    expect(engine.current.next).toMatchObject({ slideIndex: 1, universes: true });
+  });
+
   it('come from the slide, else the presentation, else Drashti’s default; a cut is left out', () => {
     const { engine, setDefault } = setup();
     engine.dispatch({ type: 'goLive', presentationId: 'p', slideIndex: 0 });

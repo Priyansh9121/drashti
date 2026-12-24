@@ -124,8 +124,8 @@ describe('a change whose drawing failed', () => {
     const failures = effectFailed(none, 'whirlwind', 'kind', 'a@1');
     expect(drawnAt(failures, 'b@2')).toEqual(all.filter((kind) => kind !== 'whirlwind'));
     expect(effectFailed(failures, 'whirlwind', 'kind', 'c@3').kinds).toEqual(['whirlwind']);
-    expect(effects).toContain(
-      "onFailure(kind, shader === 'whirlwind' || isHallMove(shader) ? 'kind' : 'chip')",
+    expect(effects).toMatch(
+      /onFailure\(\s*kind,\s*shader === 'whirlwind' \|\| shader === 'universes' \|\| isHallMove\(shader\)\s*\? 'kind'\s*: 'chip',?\s*\)/u,
     );
     expect(effects).toContain("onFailure(kind, 'slide')");
   });

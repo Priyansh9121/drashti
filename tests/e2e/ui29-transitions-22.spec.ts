@@ -463,7 +463,7 @@ async function expectSettled(page: Page, logo: string, label: string) {
 // passage under Depth: each a proof of its own, so one can be run while its drawing is worked on.
 for (const proof of [
   { name: '23 non-rework transitions', rows: chosenOf(NEW22.filter((item) => !('nativeEffect' in item))) },
-  { name: 'five native big moments', rows: chosenOf(NEW22.filter((item) => isBigMoment30(item.kind))) },
+  { name: 'six native big moments', rows: chosenOf(NEW22.filter((item) => isBigMoment30(item.kind))) },
   {
     name: 'six of Water, glass and light and two under Depth',
     rows: chosenOf(NEW22.filter((item) => isHallMove(item.kind))),
@@ -473,7 +473,7 @@ for (const proof of [
     browserName: _browserName,
   }, info) => {
     test.setTimeout(420_000);
-    expect(NEW22).toHaveLength(36);
+    expect(NEW22).toHaveLength(37);
     expect(NEW22.filter((item) => 'nativeEffect' in item).map((item) => item.kind)).toEqual([
       'barn-doors-v',
       'zoom-through',
@@ -482,6 +482,7 @@ for (const proof of [
       'letter-portal',
       'line-drawing',
       'whirlwind',
+      'universes',
       'liquid',
       'fluted-glass',
       'ink-in-water',
@@ -938,7 +939,7 @@ test('Calm plays every chosen change, and each screen’s own Reduced takes the 
   }
 });
 
-test('without a graphics chip the 7 GL and 13 native transitions and Curved reveal take the Fade and the 15 others still play', async ({
+test('without a graphics chip the 7 GL and 14 native transitions and Curved reveal take the Fade and the 15 others still play', async ({
   browserName: _browserName,
 }, info) => {
   test.setTimeout(300_000);

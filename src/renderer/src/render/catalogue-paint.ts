@@ -1,4 +1,4 @@
-import { WHIRLWIND_WAITS31 } from '../../../shared/big-moments30';
+import { bigMomentWait } from '../../../shared/big-moments30';
 import { drawsWholeSlides, HALL_MOVES_WAIT, isHallMove } from '../../../shared/hall-moves';
 import type { TransitionKind } from '../../../shared/model';
 import type { Size } from '../../../shared/scaling';
@@ -243,7 +243,13 @@ export function paintCatalogueLayers(
   const effects = layers.effects;
   if (!effects) return;
   if (frame.gpu) {
-    const result = paintBoundTransitionShader(effects, progress, frame.gpuProgress ?? progress, size);
+    const result = paintBoundTransitionShader(
+      effects,
+      progress,
+      frame.gpuProgress ?? progress,
+      size,
+      durationMs,
+    );
     const whole = drawsWholeSlides(kind);
     if (whole && layers.wordsIn) layers.wordsIn.style.zIndex = kind === 'line-drawing' ? '4' : '';
     if (whole && kind !== 'line-drawing' && result === 'painted') {
@@ -253,14 +259,7 @@ export function paintCatalogueLayers(
     if (result !== 'painted' && result !== 'settled') {
       // Until these have their pictures the old slide stands whole, or the next would ghost in and go back.
       const move = isHallMove(kind);
-      const waits =
-        result !== 'pending'
-          ? 0
-          : kind === 'whirlwind'
-            ? 2 * WHIRLWIND_WAITS31
-            : move
-              ? 2 * HALL_MOVES_WAIT
-              : 0;
+      const waits = result === 'pending' ? 2 * (move ? HALL_MOVES_WAIT : bigMomentWait(kind)) : 0;
       const at = Math.max(0, ((move ? (frame.gpuProgress ?? progress) : progress) - waits) / (1 - waits));
       const fallback = catalogueFrame('dissolve', at, size);
       if (whole) {

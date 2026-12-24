@@ -10,14 +10,15 @@ import { transitionReworkFrame } from './transition-reworks';
 
 describe('all72 production transition routes', () => {
   it('registers all18 reviewed structures in their existing slots instead of the old variant names', () => {
-    expect(TRANSITION_KINDS).toHaveLength(79);
-    expect(new Set(TRANSITION_KINDS).size).toBe(79);
+    expect(TRANSITION_KINDS).toHaveLength(80);
+    expect(new Set(TRANSITION_KINDS).size).toBe(80);
     expect(TRANSITION_KINDS.slice(67)).toEqual([
       'gold-dust',
       'photo-tunnel',
       'letter-portal',
       'line-drawing',
       'whirlwind',
+      'universes',
       'curved-reveal',
       'liquid',
       'fluted-glass',

@@ -341,7 +341,11 @@ export async function fillNewThings(win: Page, repeatId: string): Promise<Record
     halves('200,60,20', '20,60,200'),
   );
   const [pictureId = ''] = await importAndGetIds(win, [picture]);
-  for (const kind of ['whirlwind', 'curved-reveal'] as const)
+  for (const [kind, durationMs] of [
+    ['whirlwind', 2000],
+    ['universes', 2800],
+    ['curved-reveal', 900],
+  ] as const)
     ids[kind] = await makeSlides(
       win,
       `Placeholder ${kind}`,
@@ -350,7 +354,7 @@ export async function fillNewThings(win: Page, repeatId: string): Promise<Record
         { words: `Placeholder words after ${kind}`, wordsColor: '#ffffff', background: '#402060' },
         { picture: pictureId },
       ],
-      { kind, durationMs: kind === 'whirlwind' ? 2000 : 900 },
+      { kind, durationMs },
     );
   [ids['deck'] = ''] = await importAndGetIds(win, [deckFile()]);
   await win.evaluate(

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { leastTime } from '../../src/shared/big-moments30';
 import type { TransitionKind } from '../../src/shared/model';
 import { WORD_MOVES31 } from '../../src/shared/transition-registry';
 import { chosen, failuresOf, flashTransitions, keep, QUICK_PRESSES, type Results } from './flash-29';
@@ -9,7 +10,8 @@ import { chosen, failuresOf, flashTransitions, keep, QUICK_PRESSES, type Results
  * a second over the frame, each quarter and saturated red (the house limit), and at most 6 over each ninth, WCAG
  * 2.3.1's own area and three flashes. Then Next pressed four times in a second between slides that look alike: at most 6
  * anywhere. Crash zoom, Impact cut and Soft flare were held to the Fade by that until 25 Dec, when their light was made
- * soft enough to play.
+ * soft enough to play. Through the universes is here too: dark space between two bright slides, which
+ * only its first press goes through.
  */
 
 test.use({ screenshot: 'off', trace: 'off', video: 'off' });
@@ -22,7 +24,7 @@ const SHORTEST = 300;
 /** What the hall must say it draws; a slide of these is no kirtan's, so no refrain is held. */
 const drawn = (kind: TransitionKind): { kind: TransitionKind; ms: number } => ({
   kind: kind === 'refrain-hold' ? 'focus-pull' : kind,
-  ms: SHORTEST,
+  ms: leastTime(kind, SHORTEST),
 });
 
 /** Every recording over three flashes in a second. */
@@ -37,7 +39,7 @@ const overThree = (results: Results): string[] =>
   );
 
 test('each change that plays because it was chosen is within the flash limits, once each', async () => {
-  const kinds = chosen(WORD_MOVES31, (k) => k);
+  const kinds = chosen([...WORD_MOVES31, 'universes'], (k) => k);
   test.setTimeout(120_000 + kinds.length * 8_000);
   const results: Results = {};
   try {
@@ -50,7 +52,7 @@ test('each change that plays because it was chosen is within the flash limits, o
 });
 
 test('Next pressed four times in a second: a chosen change flashes no more than three times', async () => {
-  const kinds = chosen(WORD_MOVES31, (k) => k);
+  const kinds = chosen([...WORD_MOVES31, 'universes'], (k) => k);
   test.setTimeout(120_000 + kinds.length * 8_000);
   const results: Results = {};
   try {

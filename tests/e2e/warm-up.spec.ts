@@ -461,6 +461,7 @@ async function expectNativeWarmPaint(page: Page, scope: string, what: string): P
     'letter-portal',
     'line-drawing',
     'whirlwind',
+    'universes',
     ...moves,
   ]);
   // "Water, glass and light", and the doors and the passage, are drawn on Calm as on Bold, and warmed once.

@@ -50,16 +50,17 @@ const arcAt = (cut: ReturnType<typeof cutOf>, t: number) => {
 
 describe('Curved reveal', () => {
   it('came after every kind there was: none changed its number, nor has it since, and it is nobody’s default', () => {
-    expect(TRANSITION_KINDS.indexOf('curved-reveal')).toBe(72);
+    expect(TRANSITION_KINDS.indexOf('curved-reveal')).toBe(73);
     expect(TRANSITION_KINDS.indexOf('whirlwind')).toBe(71);
+    expect(TRANSITION_KINDS.indexOf('universes')).toBe(72);
     expect(CATALOGUE_TRANSITIONS.find((item) => item.kind === 'curved-reveal')).toEqual({
-      number: 64,
+      number: 65,
       kind: 'curved-reveal',
       name: 'Curved reveal',
       durationMs: 900,
     });
     expect(CATALOGUE_TRANSITIONS.find((item) => item.kind === 'whirlwind')?.number).toBe(63);
-    expect(PHASE2_TRANSITIONS[45]).toMatchObject({
+    expect(PHASE2_TRANSITIONS[46]).toMatchObject({
       kind: 'curved-reveal',
       family: 'Reveal',
       tier: 'pro',

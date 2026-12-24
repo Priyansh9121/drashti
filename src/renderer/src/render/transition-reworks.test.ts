@@ -66,15 +66,16 @@ describe('the reviewed R3 structures and owner-directed word timing preserve the
     expect(fixture.items.map((item) => item.id).filter((kind) => !isTransitionRework(kind))).toEqual(
       HALL_DEPTHS.map((item) => item.kind),
     );
-    expect(PHASE2_TRANSITIONS).toHaveLength(52);
-    expect(TRANSITION_KINDS).toHaveLength(79);
-    expect(new Set(TRANSITION_KINDS).size).toBe(79);
+    expect(PHASE2_TRANSITIONS).toHaveLength(53);
+    expect(TRANSITION_KINDS).toHaveLength(80);
+    expect(new Set(TRANSITION_KINDS).size).toBe(80);
     expect(TRANSITION_KINDS.slice(67)).toEqual([
       'gold-dust',
       'photo-tunnel',
       'letter-portal',
       'line-drawing',
       'whirlwind',
+      'universes',
       'curved-reveal',
       'liquid',
       'fluted-glass',

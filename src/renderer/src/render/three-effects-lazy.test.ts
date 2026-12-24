@@ -271,3 +271,80 @@ describe("a Max volume host's own backend (sc-pstart)", () => {
     expect(onPro).toHaveBeenCalledOnce();
   });
 });
+
+describe('Through the universes, with its worlds not made yet', () => {
+  const held = () => {
+    let come: (here: boolean) => void = () => undefined;
+    const hold = vi.fn(() => new Promise<boolean>((resolve) => (come = resolve)));
+    const { shader } = backends();
+    const piece = {
+      BIG_MOMENT_BACKENDS: { universes: () => shader },
+      holdUniverses: hold,
+      letGoUniverses: vi.fn(),
+    };
+    return { piece, shader, come: (here: boolean) => come(here) };
+  };
+  const bound = () => {
+    const x = shaderFixture({ kind: 'universes', shader: 'universes' });
+    return { ...x, binding: bindTransitionShader(x.options, x.capture) };
+  };
+
+  it('is pending until they are there, then draws, and lets them go at its end', async () => {
+    const { binding } = bound();
+    const { piece, shader, come } = held();
+    moments.arrive(piece);
+    await settled();
+    expect(binding?.paint(0.05, 0.05, size, 2800)).toBe('pending');
+    await settled();
+    expect(shader.draw).not.toHaveBeenCalled();
+    come(true);
+    await settled();
+    expect(vi.mocked(shader.draw).mock.lastCall?.[1]).toMatchObject({ progress: 0.05, durationMs: 2800 });
+    expect(binding?.paint(0.2, 0.2, size, 2800)).toBe('painted');
+    expect(piece.letGoUniverses).not.toHaveBeenCalled();
+    binding?.dispose();
+    expect(piece.letGoUniverses).toHaveBeenCalledOnce();
+  });
+
+  it('there once the slide is fading in: it fades to its end; but a clock that stands (the warm-up’s) is not late', async () => {
+    for (const [after, result] of [
+      [0.31, 'pending'],
+      [0.3, 'painted'],
+    ] as const) {
+      const { binding } = bound();
+      const { piece, come } = held();
+      binding?.paint(0.3, 0.3, size);
+      moments.arrive(piece);
+      await settled();
+      binding?.paint(after, after, size);
+      come(true);
+      await settled();
+      expect(binding?.paint(after, after, size)).toBe(result);
+      binding?.dispose();
+    }
+  });
+
+  it('refused by the chip: a Fade, and its page is told', async () => {
+    const { binding, options } = bound();
+    const { piece, come } = held();
+    moments.arrive(piece);
+    binding?.paint(0.05, 0.05, size);
+    await settled();
+    come(false);
+    await settled();
+    expect(options.onFailure).toHaveBeenCalledOnce();
+    expect(binding?.paint(0.1, 0.1, size)).toBe('fallback');
+    binding?.dispose();
+    expect(piece.letGoUniverses).toHaveBeenCalledOnce();
+  });
+
+  it('over before its code came: none are asked for', async () => {
+    const { binding } = bound();
+    binding?.dispose();
+    const { piece } = held();
+    moments.arrive(piece);
+    await settled();
+    expect(piece.holdUniverses).not.toHaveBeenCalled();
+    expect(piece.letGoUniverses).not.toHaveBeenCalled();
+  });
+});

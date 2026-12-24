@@ -244,8 +244,9 @@ async function pressed(
     // Main gives a press its real time; the held time goes on from there, a quarter of a second of it to each press.
     const up = (await engineState(win)).layers.slide;
     const shownAt = up?.shownAt ?? 0;
-    // One the graphics chip draws, pressed again while it still runs, is the Fade by the engine's word (asPressed).
-    const faded = CHIP_MOVES.includes(kind) && up?.transition?.kind === 'dissolve';
+    // One the graphics chip draws, pressed again while it still runs, is the Fade by the engine's word (asPressed); the
+    // first press is always the change itself.
+    const faded = press > 0 && CHIP_MOVES.includes(kind) && up?.transition?.kind === 'dissolve';
     const lasts = faded ? 500 : ms;
     for (const page of pages) {
       const layer = page.locator('[data-layer="slide"][data-fading="true"]');
