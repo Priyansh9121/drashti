@@ -70,6 +70,13 @@ const ink: Drawing = {
       g.lineWidth = large ? 1 : 0.6;
       g.strokeStyle = `rgb(255 255 255 / ${slate ? 0.28 : 0.6})`;
       g.stroke();
+      if (slate) {
+        // Slate on a dark ground needs an edge of light, or the switch is not seen at all.
+        pill(g, 0.5, 0.5, w - 1, h - 1);
+        g.lineWidth = 1;
+        g.strokeStyle = 'rgb(214 220 236 / 0.42)';
+        g.stroke();
+      }
     }
 
     if (flow > 0) {
