@@ -132,7 +132,7 @@ function drawnSize(size: { w: number; h: number }, scale: number) {
 
 /**
  * `w` and `h`: of the picture it is made for. The canvas has them before its context: a change of either later has the
- * page wait for the chip, 10 to 27 ms as a program is being made (measured), and with bad luck for some frames.
+ * page wait for the chip, up to 27 ms while that makes a program (measured), and with bad luck longer.
  */
 function makeStage({ w, h }: { w: number; h: number }): Stage | null {
   const canvas = document.createElement('canvas');
