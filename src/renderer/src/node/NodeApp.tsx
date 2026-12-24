@@ -5,6 +5,7 @@ import { formatBytes } from '../../../shared/format';
 import { DEFAULT_NODE_PORT, type LinkState, type NodeView, shortFingerprint } from '../../../shared/nodes';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
+import { ComingIn } from '../ui/ComingIn';
 import { ConfirmDialog } from '../ui/Dialog';
 import { Field, TextInput } from '../ui/Field';
 import { Monitor, ScanEye, Tv } from '../ui/icons';
@@ -411,7 +412,8 @@ function Media({ view }: { view: NodeView }) {
       </p>
       {m.wanted > 0 && <Progress value={fraction} label="Media copied" />}
       {m.copying && (
-        <p className="text-xs text-muted">
+        <p className="flex items-center gap-1.5 text-xs text-muted">
+          <ComingIn share={m.copying.bytes > 0 ? m.copying.done / m.copying.bytes : null} />
           Copying a file: {formatBytes(m.copying.done)} of {formatBytes(m.copying.bytes)}.
         </p>
       )}
