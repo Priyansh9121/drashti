@@ -15,6 +15,8 @@ import { Dialog } from '../ui/Dialog';
 import { Field, Select, TextInput } from '../ui/Field';
 import { Checkbox } from '../ui/Toggle';
 import { Download, FolderOpen } from '../ui/icons';
+import type { WaitingKind } from '../ui/Waiting';
+import { Waiting } from '../ui/Waiting';
 import { closeLinkDialog, connectLinks, importLink, lookLink, stopDownload, useLinks } from './link-store';
 
 /** Metadata is checked on paste; only Download starts a download. */
@@ -251,6 +253,9 @@ function LinkWindow({ audio }: { audio: boolean }) {
         )}
         {current && !problem && (
           <p role="status" className="text-xs text-muted">
+            {!view.waitingFor && view.phase === 'looking' && (
+              <Waiting kind="joining" size={14} className="mr-1.5" />
+            )}
             {view.waitingFor
               ? 'The link is checked after the stream or the recording. Press Download now and it waits its turn.'
               : view.phase === 'looking'
@@ -303,10 +308,28 @@ function linkProgress(view: LinkView): string | null {
   }
 }
 
+/** The sign of what is done with the link; none while it only waits its turn. */
+function linkSign(view: LinkView): WaitingKind | null {
+  if (view.waitingFor) return null;
+  switch (view.phase) {
+    case 'looking':
+      return 'joining';
+    case 'converting':
+      return 'making';
+    case 'downloading':
+    case 'unpacking':
+    case 'importing':
+      return 'files';
+    default:
+      return null;
+  }
+}
+
 export function LinkStatus({ platform }: { platform: string }) {
   const view = useLinks((state) => state.view);
   if (!view) return null;
   const text = linkProgress(view);
+  const sign = linkSign(view);
   const showSaved = view.saved !== null && (view.phase === 'done' || view.phase === 'failed');
   if (!text && !showSaved) return null;
   const canStop = ['looking', 'waiting', 'downloading', 'unpacking'].includes(view.phase);
@@ -315,7 +338,19 @@ export function LinkStatus({ platform }: { platform: string }) {
     <div data-testid="link-status" data-phase={view.phase} className="flex min-w-0 items-center gap-1.5">
       {text && (
         <span role="status" title={text} className="flex min-w-0 items-center gap-1.5 text-accent">
-          <Download size={13} aria-hidden="true" className="shrink-0" />
+          {sign ? (
+            <Waiting
+              kind={sign}
+              size={14}
+              done={
+                view.phase === 'downloading' && view.progress?.total
+                  ? view.progress.done / view.progress.total
+                  : undefined
+              }
+            />
+          ) : (
+            <Download size={13} aria-hidden="true" className="shrink-0" />
+          )}
           <span className="truncate">
             <Words31>{text}</Words31>
           </span>

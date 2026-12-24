@@ -9,6 +9,7 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { TextInput } from '../ui/Field';
 import { useRowsDrawn } from '../ui/rows-drawn';
+import { WaitWords } from '../ui/Waiting';
 import {
   addLibraryVideos,
   importNewVideos,
@@ -81,9 +82,11 @@ export function AddVideoChoices({
         <div className={cx('relative flex min-h-0 flex-col', !loaded && !unread && 'min-h-40')}>
           {!loaded ? (
             <p role="status" className="text-xs text-muted" data-testid="add-video-reading">
-              {unread
-                ? 'Drashti could not read the Library’s videos: close this and try again, or import a new file below.'
-                : 'Reading the Library…'}
+              {unread ? (
+                'Drashti could not read the Library’s videos: close this and try again, or import a new file below.'
+              ) : (
+                <WaitWords>Reading the Library…</WaitWords>
+              )}
             </p>
           ) : videos.length === 0 ? (
             <p className="text-xs text-muted" data-testid="add-video-none">

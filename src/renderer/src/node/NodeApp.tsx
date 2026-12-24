@@ -12,6 +12,7 @@ import { Notice } from '../ui/Notice';
 import { SectionTitle } from '../ui/Panel';
 import { Progress } from '../ui/Progress';
 import { Loading } from '../ui/States';
+import { Waiting } from '../ui/Waiting';
 import { ControllerView } from './ControllerView';
 
 /*
@@ -188,7 +189,12 @@ function PairForm({
           {error}
         </Notice>
       )}
-      <Button variant="primary" type="submit" disabled={busy || address.trim() === '' || code.trim() === ''}>
+      <Button
+        variant="primary"
+        type="submit"
+        waits={busy}
+        disabled={busy || address.trim() === '' || code.trim() === ''}
+      >
         {busy ? 'Pairing…' : 'Pair with Main'}
       </Button>
     </form>
@@ -235,7 +241,11 @@ function MainSection({ view, setView }: { view: NodeView; setView: (v: NodeView)
         <SectionTitle className="flex-1">
           <span id="node-main-title">Main</span>
         </SectionTitle>
-        <Badge tone={LINK_TONE[link.state]} data-testid="node-link-state">
+        <Badge
+          tone={LINK_TONE[link.state]}
+          waits={link.state === 'connecting' ? 'joining' : undefined}
+          data-testid="node-link-state"
+        >
           {LINK_TEXT[link.state]}
         </Badge>
       </div>
@@ -412,6 +422,7 @@ function Media({ view }: { view: NodeView }) {
       {m.wanted > 0 && <Progress value={fraction} label="Media copied" />}
       {m.copying && (
         <p className="text-xs text-muted">
+          <Waiting kind="files" size={14} className="mr-1.5" done={fraction} />
           Copying a file: {formatBytes(m.copying.done)} of {formatBytes(m.copying.bytes)}.
         </p>
       )}

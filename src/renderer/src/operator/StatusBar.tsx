@@ -28,6 +28,8 @@ import { Truncate } from '../ui/Truncate';
 import { cx } from '../ui/cx';
 import { useArrival, useLeaving } from '../ui/motion';
 import { useNoticeArrival31 } from '../ui/notice-arrival31';
+import { TimeLeft } from '../ui/TimeLeft';
+import { Waiting } from '../ui/Waiting';
 import { stackNotices31 } from '../motion/notice-stack31';
 import { endedWell31 } from '../motion/work-light31';
 import { useNotice, useTaskProgress } from './actions';
@@ -119,6 +121,12 @@ function ImportStatus() {
     const text = importProgressText(active);
     return (
       <div data-testid="import-progress" className="flex min-w-0 items-center gap-2">
+        {active.phase !== 'queued' && active.waitingFor !== 'transitions' && (
+          <Waiting
+            kind={active.phase === 'scanning' ? 'searching' : 'files'}
+            done={active.phase !== 'scanning' && active.total > 0 ? active.done / active.total : undefined}
+          />
+        )}
         {active.waitingFor !== 'transitions' && active.phase !== 'queued' && active.phase !== 'scanning' ? (
           <Tooltip
             content={`${text}${waiting > 0 ? ` · ${plural(waiting, 'more import')} waiting` : ''}`}
@@ -259,8 +267,11 @@ function WorkGoing({
 }) {
   return (
     <div data-testid={`${name}-progress`} data-state={state} className="flex min-w-0 items-center gap-2">
+      {progress !== null && <Waiting kind="making" />}
       <Truncate text={text} />
       {progress !== null && <Progress value={progress} label={label} className="w-24 shrink-0" />}
+      {/* A combine's own words say it already. */}
+      {name === 'save' && <TimeLeft done={progress} />}
       {onStop && (
         <Button variant="ghost" size="sm" className="h-6!" data-testid={`${name}-stop`} onClick={onStop}>
           Stop
@@ -313,10 +324,12 @@ function TaskStatus() {
   if (!progress) return null;
   return (
     <div role="status" data-testid="task-progress" className="flex min-w-0 items-center gap-2">
+      <Waiting kind="long" done={progress.fraction} />
       <Truncate text={progress.label} />
       {progress.fraction !== undefined && (
         <Progress value={progress.fraction} label={progress.label} className="w-24 shrink-0" />
       )}
+      <TimeLeft done={progress.fraction ?? null} />
     </div>
   );
 }

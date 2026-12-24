@@ -76,6 +76,7 @@ import { createAudioPlaylist, dropSounds, importSounds, takesSounds } from './au
 import { TrackDelete } from './TrackDelete';
 import { trackRowClass } from './track-row';
 import { TrashButton } from '../ui/TrashButton';
+import { Waiting } from '../ui/Waiting';
 import { openLinkForAudio } from '../links/link-store';
 import './music-panel.css';
 
@@ -112,6 +113,7 @@ function CannotPlay({ mediaId }: { mediaId: string }) {
   }, []);
   return (
     <span data-testid={busy ? 'track-converting' : undefined}>
+      {job?.state === 'converting' && <Waiting kind="making" size={12} className="mr-1.5" />}
       <Words31 working={job?.state === 'converting'}>{busy ? 'Converting…' : 'Cannot play'}</Words31>
     </span>
   );

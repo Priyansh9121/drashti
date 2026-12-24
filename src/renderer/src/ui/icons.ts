@@ -137,7 +137,6 @@ export {
   ListFilter,
   ListMusic,
   ListPlus,
-  Loader,
   Lock,
   Maximize2,
   Minus,

@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import { Words31 } from '../ui/Answers31';
 import type { UpdateView } from '../../../shared/updates';
 import { formatBytes } from '../../../shared/format';
 import { insetCard } from '../ui/cards';
@@ -20,6 +19,7 @@ import {
 import { Toggle } from '../ui/Toggle';
 import { useMode } from '../operator/mode-store';
 import { MoreAbout } from '../ui/MoreAbout';
+import { Waiting, WaitWords } from '../ui/Waiting';
 
 /*
  * Help > Check for Updates… (Session 14, Pro Mode): which version this is,
@@ -31,14 +31,14 @@ import { MoreAbout } from '../ui/MoreAbout';
 
 const useUpdates = create<{ view: UpdateView | null; open: boolean }>(() => ({ view: null, open: false }));
 
+/** How far a download is (0 to 1), once its size is known. */
+const doneOf = (progress: UpdateView['progress']): number | undefined =>
+  progress && progress.total > 0 ? progress.done / progress.total : undefined;
+
 let downloadWork: string | null = null;
 function observeDownload(view: UpdateView): void {
   if (!downloadWork) return;
-  progressWork30(
-    'update-download',
-    downloadWork,
-    view.progress && view.progress.total > 0 ? view.progress.done / view.progress.total : undefined,
-  );
+  progressWork30('update-download', downloadWork, doneOf(view.progress));
   const outcome = updatePhaseWork30(view.phase);
   if (outcome === null) return;
   settleWork30('update-download', downloadWork, outcome);
@@ -117,7 +117,7 @@ export function UpdatesDialog() {
       <div className="space-y-4 text-sm" data-testid="updates-body" data-phase={view.phase}>
         <p role="status">
           This is Drashti <strong data-testid="updates-current">{view.current}</strong>.{' '}
-          {view.phase === 'checking' && <Words31>Looking for a newer one…</Words31>}
+          {view.phase === 'checking' && <WaitWords>Looking for a newer one…</WaitWords>}
           {view.phase === 'up-to-date' && 'It is the newest.'}
         </p>
         {offer && view.phase !== 'up-to-date' && (
@@ -161,6 +161,9 @@ export function UpdatesDialog() {
                   }
                 />
                 <p className="text-muted">
+                  {view.phase === 'downloading' && (
+                    <Waiting kind="files" className="mr-1.5" done={doneOf(view.progress)} />
+                  )}
                   {view.phase === 'waiting'
                     ? `Waiting: ${view.waitingFor ?? ''}. It goes on by itself afterwards.`
                     : `Downloading in the background: ${formatBytes(view.progress.done)} of ${formatBytes(view.progress.total)}.`}

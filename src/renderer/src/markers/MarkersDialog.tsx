@@ -1,4 +1,3 @@
-import { Words31 } from '../ui/Answers31';
 import { useWorkProps30 } from '../operator/operator-work30';
 import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
@@ -27,6 +26,7 @@ import { SkipButtons } from './SkipButtons';
 import { type SkipsShown, skipsOf } from './skips';
 import { Timeline } from './Timeline';
 import { MoreAbout } from '../ui/MoreAbout';
+import { WaitWords } from '../ui/Waiting';
 
 /*
  * Playback markers (Session 14, shared/markers.ts): a video's or sound's
@@ -567,7 +567,7 @@ function MarkersForm({
                 {partStart <= 0 ? (
                   'Saved from the beginning.'
                 ) : keyframeMs === null ? (
-                  <Words31>Finding the nearest clean frame…</Words31>
+                  <WaitWords>Finding the nearest clean frame…</WaitWords>
                 ) : keyframeMs >= partStart ? (
                   `Saved from ${markerTime(keyframeMs)}, a clean frame.`
                 ) : (

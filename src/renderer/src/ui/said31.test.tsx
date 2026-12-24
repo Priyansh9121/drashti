@@ -25,7 +25,7 @@ it('a wait whose shapes stand there already is said and not drawn', () => {
   expect(html).toContain('class="sr-only"');
   expect(html).toContain('Opening the playlist…');
   // No sign turns and no light crosses words nobody sees.
-  expect(html).not.toMatch(/<svg|data-words31|animate-spin/u);
+  expect(html).not.toMatch(/<svg|data-words31|data-waiting/u);
   // As every wait, it says nothing for its first half second.
   expect(renderToStaticMarkup(<Loading unseen label="Opening the playlist…" />)).toMatch(/invisible/u);
 });

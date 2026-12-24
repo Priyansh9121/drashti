@@ -100,6 +100,7 @@ export function LockApp() {
                 variant="primary"
                 size="lg"
                 disabled={busy}
+                waits={view.busy === 'checking'}
                 data-testid="access-retry"
                 onClick={() => void act(() => window.drashti.access.retry())}
               >
@@ -154,6 +155,7 @@ export function LockApp() {
                       variant="primary"
                       size="lg"
                       disabled={busy}
+                      waits={view.busy === 'requesting'}
                       data-testid="access-request"
                     >
                       {view.busy === 'requesting' ? 'Asking…' : 'Request Access'}
@@ -163,6 +165,7 @@ export function LockApp() {
                         variant="secondary"
                         size="lg"
                         disabled={busy}
+                        waits={view.busy === 'asking'}
                         data-testid="access-check-request"
                         onClick={() => void act(() => window.drashti.access.status())}
                       >
@@ -206,6 +209,7 @@ export function LockApp() {
                     variant="primary"
                     size="lg"
                     disabled={busy}
+                    waits={view.busy === 'redeeming'}
                     data-testid="access-redeem"
                   >
                     {view.busy === 'redeeming' ? 'Letting it in…' : 'Let This Computer In'}
