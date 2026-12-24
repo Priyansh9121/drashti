@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { cardsShow, catchAt, letGo } from './a31-cards';
-import { letTimePass, type PageGlobals } from './helpers';
+import { letTimePass, operatorReady, type PageGlobals } from './helpers';
 import { launchMotionApp } from './ui29-operator-motion-native';
 
 /*
@@ -106,6 +106,151 @@ test('the light stays where it is for a list that moves under a still mouse, and
         .nth(2)
         .evaluate((node) => getComputedStyle(node).backgroundImage),
     ).toContain('linear-gradient');
+  } finally {
+    await app.close();
+  }
+});
+
+// ---- the column folded to its rail ---------------------------------------------------------------------------
+
+/** What an operator's hand knows the place of: none of it may move by a pixel. */
+const KEPT = ['show-next', 'show-back', 'show-oops', 'blackout-button'] as const;
+const box = async (win: Page, id: string) => {
+  const at = await win.getByTestId(id).first().boundingBox();
+  if (!at) throw new Error(`no ${id}`);
+  return at;
+};
+const keptPlaces = async (win: Page) => ({
+  ...Object.fromEntries(await Promise.all(KEPT.map(async (id) => [id, await box(win, id)] as const))),
+  'Clear all': await win
+    .getByTestId('layer-bar')
+    .getByRole('button', { name: /^Clear all/u })
+    .boundingBox(),
+});
+const width = async (win: Page, id: string) => Math.round((await box(win, id)).width);
+const RAIL = 60;
+
+test('the playlists fold to a rail and open again as one pane, the slides have the room at once, and no key of the show moves', async () => {
+  test.setTimeout(150_000);
+  const { app, win } = await start();
+  try {
+    const kept = await keptPlaces(win);
+    const open = await width(win, 'column-left');
+    const middle = await box(win, 'column-middle');
+    let caught = catchAt(win, 60, '.arrangement-list-column');
+    await win.getByTestId('left-fold').click();
+    await caught;
+    // Half-way: the window is laid out as it will be, and the pane alone is on its way out from under the key.
+    expect(await width(win, 'column-left')).toBe(RAIL);
+    const now = await box(win, 'column-middle');
+    expect(Math.round(now.x)).toBe(RAIL);
+    expect(Math.round(now.width - middle.width)).toBe(open - RAIL);
+    const pane = await win.locator('.arrangement-list-column').boundingBox();
+    expect(pane?.width, 'the list is not laid out anew').toBe(open);
+    expect(pane?.x).toBeLessThan(0);
+    expect(pane?.x).toBeGreaterThan(RAIL - open);
+    await letGo(win);
+    await expect(win.locator('.arrangement-list-column')).toBeHidden();
+    await expect(win.getByTestId('left-rail')).toBeVisible();
+    expect(await keptPlaces(win)).toEqual(kept);
+
+    // A playlist opens from the rail, which stays as it is.
+    await win.getByTestId('left-rail-playlist').nth(1).click();
+    await expect(win.getByTestId('left-rail-playlist').nth(1)).toHaveAttribute('aria-current', 'true');
+    const name = await win.getByTestId('left-rail-playlist').nth(1).getAttribute('data-tip');
+    await expect(win.getByTestId('open-playlist').getByRole('heading').first()).toContainText(name ?? '?');
+    expect(await width(win, 'column-left')).toBe(RAIL);
+
+    caught = catchAt(win, 60, '.arrangement-list-column');
+    await win.getByTestId('left-fold').click();
+    await caught;
+    expect(await width(win, 'column-left')).toBe(open);
+    expect(await box(win, 'column-middle')).toEqual(middle);
+    await letGo(win);
+    await expect(rows(win).first()).toBeVisible();
+    expect(await keptPlaces(win)).toEqual(kept);
+  } finally {
+    await app.close();
+  }
+});
+
+test('folded, it opens for the Library and gives the room back with the keyboard; it is remembered, and is there at once by key', async () => {
+  test.setTimeout(150_000);
+  const { app, win } = await start();
+  try {
+    const open = await width(win, 'column-left');
+    const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+    await win.keyboard.press(`${mod}+Shift+L`);
+    expect(await width(win, 'column-left')).toBe(RAIL);
+    expect(
+      await win.evaluate(
+        () =>
+          document.getAnimations().filter((a) => {
+            const on = (a.effect as KeyframeEffect | null)?.target;
+            return (
+              on?.closest('.arrangement-list-column, [data-testid="left-rail"], [data-left-edge31]') != null
+            );
+          }).length,
+      ),
+      'nothing moves for a key',
+    ).toBe(0);
+    await win.reload();
+    await operatorReady(win);
+    expect(await width(win, 'column-left'), 'remembered').toBe(RAIL);
+
+    await win.getByTestId('left-rail-library').click();
+    await expect(win.getByTestId('library-sheet')).toBeVisible();
+    expect(await width(win, 'column-left')).toBe(open);
+    await win.keyboard.press('Escape');
+    await expect(win.getByTestId('left-rail')).toBeVisible();
+    expect(await width(win, 'column-left')).toBe(RAIL);
+    await expect(win.getByTestId('left-rail-library')).toBeFocused();
+
+    // A new playlist is named in the list, and what ends the name never moves the slides under the hand.
+    await win.getByTestId('left-rail').getByRole('button', { name: 'New playlist or folder' }).click();
+    await win.getByRole('menuitem', { name: 'New playlist', exact: true }).click();
+    const field = win.getByRole('textbox', { name: 'Playlist name' });
+    await expect(field).toBeVisible();
+    await field.fill('Placeholder new one');
+    await field.press('Enter');
+    await expect(rows(win).filter({ hasText: 'Placeholder new one' })).toBeVisible();
+    expect(await width(win, 'column-left')).toBe(open);
+  } finally {
+    await app.close();
+  }
+});
+
+test('while something is live the column folds at once, and nothing of the show moves', async () => {
+  test.setTimeout(120_000);
+  const { app, win } = await start();
+  try {
+    await win.evaluate(async () => {
+      const d = (globalThis as PageGlobals).drashti;
+      const show = (await d.library.listPresentations())[0];
+      if (show) await d.engine.dispatch({ type: 'goLive', presentationId: show.id, slideIndex: 0 });
+    });
+    await letTimePass(win, 1000, 'the show is quiet, and live');
+    const kept = await keptPlaces(win);
+    const live = await box(win, 'live-preview');
+    await win.evaluate(() => {
+      const at = globalThis as { a31Moved?: number };
+      at.a31Moved = 0;
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (...args) {
+        if (this.closest('[data-arrangement-slot="left"], [data-left-edge31]'))
+          at.a31Moved = (at.a31Moved ?? 0) + 1;
+        return animate.apply(this, args);
+      };
+    });
+    await win.getByTestId('left-fold').click();
+    await expect(win.getByTestId('left-rail')).toBeVisible();
+    expect(await width(win, 'column-left')).toBe(RAIL);
+    expect(
+      await win.evaluate(() => (globalThis as { a31Moved?: number }).a31Moved),
+      'nothing slides or fades',
+    ).toBe(0);
+    expect(await keptPlaces(win)).toEqual(kept);
+    expect(await box(win, 'live-preview')).toEqual(live);
   } finally {
     await app.close();
   }

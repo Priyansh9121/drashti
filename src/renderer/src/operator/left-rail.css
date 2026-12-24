@@ -1,0 +1,171 @@
+/*
+ * The playlists' column folded to its rail (LeftRail.tsx, left-fold31.ts). The list keeps its own width under it, unseen, so
+ * that folding and opening lay out the window once and the list not at all.
+ */
+.arrangement-left-edge {
+  position: absolute;
+  z-index: 21;
+  /* In the middle of the row of the Library and Sabha flow, half on each side of the column's line. */
+  top: calc(var(--room-gap, 8px) + 2px);
+  left: -12px;
+  width: 24px;
+  height: 24px;
+}
+
+.arrangement-slot[data-left-folded31] {
+  position: relative;
+  z-index: 4;
+  overflow: visible;
+  box-shadow: 1px 0 0 var(--console-ln);
+
+  & > .arrangement-list-column {
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: var(--left-open31);
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+
+.left-rail31 {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding-block: calc(var(--room-gap, 8px) - 4px) 4px;
+
+  & > ul {
+    display: flex;
+    min-height: 0;
+    width: 100%;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    /* A tile's ring, 2 px out, whole at both ends. */
+    padding-block: 4px;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  & li {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    width: 100%;
+  }
+  /* A folder's own hang from it on a thin line, each on a small dot. */
+  & li[data-in] {
+    &::before {
+      content: '';
+      position: absolute;
+      top: -4px;
+      bottom: 0;
+      left: 7px;
+      width: 1px;
+      background: var(--console-ln);
+    }
+    &::after {
+      content: '';
+      position: absolute;
+      top: calc(50% - 2px);
+      left: 5px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--console-quiet-s1);
+    }
+    &:has(> [aria-current='true'])::after {
+      background: var(--console-ac);
+    }
+    &:not(:has(+ [data-in]))::before {
+      bottom: 50%;
+    }
+  }
+}
+
+.left-rail31-line {
+  width: 24px;
+  height: 1px;
+  flex-shrink: 0;
+  margin-block: 4px;
+  background: var(--console-ln);
+}
+
+.left-rail31-tile {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  color: var(--console-tx);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+
+  & > * {
+    pointer-events: none;
+  }
+  &[data-testid='left-rail-playlist'] {
+    background-color: var(--console-s2);
+  }
+  &[aria-current='true'] {
+    background-color: var(--console-selected);
+    box-shadow: inset 0 0 0 2px var(--console-ac);
+  }
+}
+.left-rail31 .left-rail31-new {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+}
+
+/* What was just taken away, and Undo, at the rail's foot: its words lie beside it, over the slides, and let every press
+   through. */
+.left-rail31 [data-testid='undo-removal'] {
+  position: relative;
+  width: 100%;
+  justify-content: center;
+  padding: 6px 0 2px;
+
+  & > span:first-child {
+    position: absolute;
+    bottom: 4px;
+    left: calc(100% + 10px);
+    width: max-content;
+    max-width: 240px;
+    padding: 8px 12px;
+    border: 1px solid var(--console-ln);
+    border-radius: 10px;
+    background: var(--console-s2);
+    color: var(--console-tx);
+  }
+  & button {
+    margin: 0;
+    padding-inline: 5px;
+  }
+  & :is(kbd, button svg) {
+    display: none;
+  }
+}
+
+/* The Wallpaper under it keeps its on and off, as its picture alone; what it shows is chosen with the column open. */
+.arrangement-grid[data-left-rail31] .arrangement-wallpaper-row {
+  grid-template-columns: minmax(0, 1fr);
+
+  & > .arrangement-wallpaper-main {
+    justify-content: center;
+    padding: 0;
+    border-radius: 10px;
+    & > :is(.arrangement-wallpaper-words, kbd) {
+      display: none;
+    }
+  }
+  & > .arrangement-wallpaper-choose {
+    display: none;
+  }
+}

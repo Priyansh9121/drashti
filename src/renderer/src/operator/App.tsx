@@ -43,6 +43,7 @@ import { Middle } from './Middle';
 import { ArrangementListColumn } from './ArrangementLeftColumn';
 import { ArrangementLiveTools } from './ArrangementLiveTools';
 import { useArrangementColumnState } from './arrangement-column-state';
+import { toggleLeft31 } from './left-fold31';
 import { JumpBox } from './JumpBox';
 import { FileMenu } from '../files/FileMenu';
 import { answerUndo } from '../ui/edit-undo';
@@ -307,6 +308,10 @@ function ProApp({ info }: { info: AppInfo | null }) {
       // The quick bar's pins (Session 55, Part 8): a click on one, or Alt+1 to Alt+8.
       if (action === 'quickBar') {
         if (slot !== undefined) void pressQuick(slot);
+        return;
+      }
+      if (action === 'foldPlaylists') {
+        toggleLeft31();
         return;
       }
       void runAction(action, { openScreens, showKeys: showKeysSheet });

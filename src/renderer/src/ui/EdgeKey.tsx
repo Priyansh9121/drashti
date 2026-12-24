@@ -1,4 +1,3 @@
-import type { Ref } from 'react';
 import { Tooltip } from './Tooltip';
 import { TurningChevron } from './TurningChevron';
 import './edge-key31.css';
@@ -17,7 +16,6 @@ export function EdgeKey({
   controls,
   testId,
   className = '',
-  ref,
 }: {
   label: string;
   /** The panel stands open. */
@@ -30,13 +28,11 @@ export function EdgeKey({
   controls?: string;
   testId: string;
   className?: string;
-  ref?: Ref<HTMLButtonElement>;
 }) {
   return (
     <span className={`edge-key31 ${className}`} data-side={side}>
       <Tooltip content={label} kbd={kbd} side="bottom" describes={false}>
         <button
-          ref={ref}
           type="button"
           aria-label={label}
           aria-expanded={open}

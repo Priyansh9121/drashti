@@ -19,6 +19,7 @@ import type { FlowView } from './FlowViews';
 import { FlowReadList, FlowStatusNotice, flowViews } from './FlowViews';
 import { FlowPage } from './FlowPage';
 import { TodayCalendar } from '../operator/StatusBar';
+import { backToSpaceKey31 } from '../operator/left-fold31';
 import { useLibraryTab } from '../library/library-store';
 import { FlowItemDialog, type FlowItemTarget } from './FlowItemDialog';
 import {
@@ -174,7 +175,7 @@ function OpenFlowSpace() {
       // Shut, the space's own element that had the keyboard is gone: the window's body has it then.
       const active = document.activeElement;
       if (active === null || active === document.body || space?.contains(active) === true)
-        document.querySelector<HTMLElement>('[data-testid="sabha-flow-button"]')?.focus();
+        backToSpaceKey31('flow');
     };
   }, []);
   return (

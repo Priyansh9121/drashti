@@ -52,6 +52,16 @@ export function inSight31(row: Box31, ...ports: readonly Box31[]): Box31 | null 
     : null;
 }
 
+/** The same of a row as it stands: in its list, in what holds that, and in what it scrolls in between. */
+function seen31(row: HTMLElement, list: HTMLElement): Box31 | null {
+  const ports: Box31[] = [];
+  for (let at = row.parentElement; at; at = at.parentElement) {
+    if (at.contains(list) || at.scrollHeight > at.clientHeight + 1) ports.push(at.getBoundingClientRect());
+    if (at === list.parentElement) break;
+  }
+  return inSight31(row.getBoundingClientRect(), ...ports);
+}
+
 /** What draws a thing that stands at `to` where `from` is: transform alone, so nothing is laid out on the way. */
 export const from31 = (from: Box31, to: Box31): string =>
   `translate(${String(from.left - to.left)}px, ${String(from.top - to.top)}px) scale(${String(
@@ -93,11 +103,8 @@ export function installFollowLight31(doc: Document): () => void {
     under = null;
   };
   const glide = (from: HTMLElement, { row: to, list }: Pointed31) => {
-    const ports = [list, ...(list.parentElement ? [list.parentElement] : [])].map((one) =>
-      one.getBoundingClientRect(),
-    );
-    const stands = inSight31(to.getBoundingClientRect(), ...ports);
-    const starts = pane?.getBoundingClientRect() ?? inSight31(from.getBoundingClientRect(), ...ports);
+    const stands = seen31(to, list);
+    const starts = pane?.getBoundingClientRect() ?? seen31(from, list);
     end();
     if (!stands || !starts) return;
     const glass = layer31('follow', list);

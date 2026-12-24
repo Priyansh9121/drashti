@@ -1,9 +1,11 @@
 import { useMemo, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
 import type { ArrangementId } from '../../../shared/appearance/arrangements';
-import type { OperatorAction } from '../../../shared/keymap';
+import { shortcutText, type OperatorAction } from '../../../shared/keymap';
 import type { ArrangementGridProps, ArrangementSlots } from './ArrangementGrid';
 import { ArrangementGrid } from './ArrangementGrid';
 import { arrangementGrid } from './arrangement-grid';
+import { EdgeKey } from '../ui/EdgeKey';
+import { useLeftFolded31 } from './left-fold31';
 import { AudioGroup } from '../music/AudioGroup';
 import { MarkerJumps } from '../markers/MarkersDialog';
 import { PlayingBars } from '../markers/PlayingBars';
@@ -62,6 +64,7 @@ export function ArrangementLiveTools({
   const compact = useCompactTools(placement);
   const controller = dock?.controller ?? toolDockStore;
   const presentation = geometry.livePresentation;
+  const leftFolded = useLeftFolded31();
   return (
     <ToolDock
       {...dock}
@@ -79,6 +82,20 @@ export function ArrangementLiveTools({
             arrangement={arrangement}
             columnSizes={columnSizes}
             onColumnResize={onColumnResize}
+            leftFolded={leftFolded}
+            leftEdge={
+              <EdgeKey
+                side="left"
+                open={!leftFolded}
+                label={leftFolded ? 'Open the playlists' : 'Fold the playlists'}
+                kbd={shortcutText('foldPlaylists', platform)}
+                controls="playlists-column"
+                testId="left-fold"
+                onClick={() => {
+                  run('foldPlaylists');
+                }}
+              />
+            }
             slots={{
               ...slots,
               top: (

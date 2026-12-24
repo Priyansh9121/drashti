@@ -408,6 +408,7 @@ export function MenuButton({
   successKey,
   magnetic = false,
   goo = false,
+  besideTip = false,
 }: {
   /** The menu's name, for screen readers. */
   label: string;
@@ -423,6 +424,8 @@ export function MenuButton({
   magnetic?: boolean;
   /** A plus: it turns into a cross, and the choices bud out of it. */
   goo?: boolean;
+  /** Only an icon, in a column with one name tip of its own (ui/GlideTip.tsx). */
+  besideTip?: boolean;
 } & Pick<ButtonProps, 'workState' | 'workProgress' | 'workId' | 'successKey'>) {
   const work = { workState, workProgress, workId, successKey };
   const [at, setAt] = useState<MenuPlace | null>(null);
@@ -450,7 +453,15 @@ export function MenuButton({
   return (
     <>
       {icon && children === undefined ? (
-        <IconButton icon={icon} label={title ?? label} variant={variant} size={size} {...common} {...work} />
+        <IconButton
+          icon={icon}
+          label={title ?? label}
+          variant={variant}
+          size={size}
+          besideTip={besideTip}
+          {...common}
+          {...work}
+        />
       ) : title === undefined ? (
         <Button variant={variant} size={size} icon={icon} {...common} {...work}>
           {children}
