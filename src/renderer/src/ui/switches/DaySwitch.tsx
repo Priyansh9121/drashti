@@ -92,11 +92,13 @@ export function DaySwitch({ size, onDone }: { size: 'small' | 'large'; onDone?: 
       onFocus={() => {
         setNear(true);
       }}
-      onKeyDown={onePress(
-        radioKeys(STOP_NAMES, STOP_NAMES[stop] ?? 'Sunrise', (name) => {
-          go(STOP_NAMES.indexOf(name));
-        }),
-      )}
+      onKeyDown={(event) => {
+        onePress(
+          radioKeys(STOP_NAMES, STOP_NAMES[stop] ?? 'Sunrise', (name) => {
+            go(STOP_NAMES.indexOf(name));
+          }),
+        )(event);
+      }}
       // The mouse leaves the keyboard where it is: a clicker's arrows are the show's, never the colour's.
       onMouseDown={(event) => {
         event.preventDefault();
