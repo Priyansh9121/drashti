@@ -544,7 +544,7 @@ const fadingOut = (way: string, over: string): string => {
   return `linear-gradient(${way}, ${[...stops, ...back.reverse()].join(', ')})`;
 };
 const CALM_MASK = `${fadingOut('90deg', SIDE)}, ${fadingOut('180deg', EDGE)}`;
-function Calm({ color, children }: { color: string; children: string }) {
+export function Calm({ color, children }: { color: string; children: string }) {
   return (
     <span style={{ ...OWN_DIRECTION, position: 'relative', display: 'inline-block', maxWidth: '100%' }}>
       <span
