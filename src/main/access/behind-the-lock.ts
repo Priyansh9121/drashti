@@ -9,6 +9,7 @@ import { createLockWindow, registerAccessIpc } from './access-ipc';
 import { AccessClient, accessSwitches, accessTarget } from './client';
 import { electronTransport } from './electron-transport';
 import { isLetIn, onAccessChange } from './gate';
+import { closeOnceShown } from './lock-goes';
 import { mayRunWhileLocked } from './locked-requests';
 import { accessComputer, computerId, type ComputerIdResult, earlyOrNow } from './identity';
 import { networkAddresses, networkFromFile, type NetworkNow, watchNetwork } from './network-watch';
@@ -163,14 +164,16 @@ export async function prepareTheLock(o: {
     windows: () => [lockWindow, o.operatorWindow()],
   });
   // Every request from a window, from now on: while not let in, the lock screen's and Quit, and Drashti's own screens'
-  // reads and reports (locked-requests.ts), never the operator window's.
+  // reads and reports (locked-requests.ts), never the operator window's. Once Drashti opens, the lock window is only
+  // looked at until it goes (lock-goes.ts): whatever its page still asks is refused, as if it were gone.
   gateChannels(
     (channel, event) =>
-      isLetIn() ||
-      mayRunWhileLocked(channel, {
-        url: event.senderFrame?.url ?? '',
-        operatorWindow: o.fromOperator(event),
-      }),
+      !(opened && event.sender === lockWindow?.webContents) &&
+      (isLetIn() ||
+        mayRunWhileLocked(channel, {
+          url: event.senderFrame?.url ?? '',
+          operatorWindow: o.fromOperator(event),
+        })),
   );
   installLockedMenu();
 
@@ -252,7 +255,7 @@ export async function prepareTheLock(o: {
       });
     };
     app.on('second-instance', () => {
-      if (!lockWindow || lockWindow.isDestroyed()) return;
+      if (opened || !lockWindow || lockWindow.isDestroyed()) return;
       if (lockWindow.isMinimized()) lockWindow.restore();
       lockWindow.focus();
     });
@@ -265,10 +268,19 @@ export async function prepareTheLock(o: {
         log.info('Access: let in: Drashti opens');
         open();
         // Once the operator window is there: closing the last window would quit.
-        const was = lockWindow;
-        setTimeout(() => {
-          if (was && !was.isDestroyed()) was.close();
-        }, 0);
+        if (lockWindow)
+          closeOnceShown({
+            lock: lockWindow,
+            operator: o.operatorWindow(),
+            quits: (run) => {
+              app.once('before-quit', run);
+              return () => app.off('before-quit', run);
+            },
+            accessEnds: (run) =>
+              onAccessChange(() => {
+                if (!isLetIn()) run();
+              }),
+          });
       } else if (state.phase === 'locked') {
         clearTimeout(lockAfter);
         showLock();
