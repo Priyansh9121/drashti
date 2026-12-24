@@ -1,7 +1,8 @@
 /*
- * A key that is held for (ui/HoldButton.tsx). Its other face, the colour's own for deleting with the words in the panel's,
- * comes in from the left as it is held: the face goes one way and the words on it the other, so they stand still, and the
- * graphics chip does it all. Never LIVE's red, which is LIVE's alone. Paint alone: the key keeps its place and its size, whatever its words are.
+ * A key that is held for (ui/HoldButton.tsx). As it is held its other face comes in from the left: the key turned round, its
+ * words' colour under words in its face's, so it is read in every colour and is never LIVE's red. The face goes one way and
+ * the words on it the other, so they stand still, and the graphics chip does it all. Paint alone: the key keeps its place
+ * and its size, whatever its words are.
  */
 [data-hold] {
   touch-action: none;
@@ -37,8 +38,8 @@
 [data-hold-fill] > span {
   overflow: hidden;
   translate: -101%;
-  background: var(--color-danger);
-  color: var(--color-panel);
+  background: var(--k3-words, var(--color-danger));
+  color: var(--k3-face-b, var(--color-panel));
 }
 [data-hold-fill] > span > span {
   display: flex;
