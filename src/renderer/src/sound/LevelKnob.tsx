@@ -1,6 +1,8 @@
 import { type CSSProperties, type RefObject, useEffect, useRef, useState } from 'react';
 import { isKeyboardFocused } from '../operator/focus-origin';
+import { handMotion31 } from '../ui/use-console-motion30';
 import {
+  giveAt,
   type Hand,
   handAt,
   LAMPS,
@@ -29,12 +31,13 @@ const lamps = Array.from({ length: LAMPS }, (_, i) => {
 export function LevelKnob({
   level,
   muted,
-  held,
+  give,
   picture,
 }: {
   level: number;
   muted: boolean;
-  held: boolean;
+  /** Under the hand: how far past its end it is turned (degrees), else null. */
+  give: number | null;
   picture: RefObject<HTMLSpanElement | null>;
 }) {
   const lit = muted ? 0 : lampsAt(level);
@@ -43,9 +46,9 @@ export function LevelKnob({
       ref={picture}
       aria-hidden="true"
       className="level-knob"
-      data-held={held ? '' : undefined}
+      data-held={give === null ? undefined : ''}
       data-dark={muted ? '' : undefined}
-      style={{ '--level-mark': `${String(markAt(level))}deg` } as CSSProperties}
+      style={{ '--level-mark': `${String(markAt(level) + (give ?? 0))}deg` } as CSSProperties}
     >
       <svg viewBox="-21 -21 42 42">
         {lamps.map((lamp, i) => (
@@ -74,7 +77,7 @@ export function useKnob(level: number, turn: (level: number) => void) {
   const hand = useRef<Hand | null>(null);
   const wheel = useRef<Wheel | null>(null);
   const came = useRef(0);
-  const [held, setHeld] = useState(false);
+  const [give, setGive] = useState<number | null>(null);
   const [typed, setTyped] = useState<string | null>(null);
   // Finer than the whole numbers sent: a slow hand's and a trackpad's small steps add up.
   const exact = useRef(level);
@@ -122,7 +125,7 @@ export function useKnob(level: number, turn: (level: number) => void) {
   }, []);
   const letGo = () => {
     hand.current = null;
-    setHeld(false);
+    setGive(null);
   };
   const from = (e: React.PointerEvent<HTMLInputElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -130,7 +133,7 @@ export function useKnob(level: number, turn: (level: number) => void) {
   };
   return {
     picture,
-    held,
+    give,
     typed,
     slider: {
       ref: slider,
@@ -141,7 +144,7 @@ export function useKnob(level: number, turn: (level: number) => void) {
       onPointerDown: (e: React.PointerEvent<HTMLInputElement>) => {
         if (e.button !== 0 || !drawn()) return;
         e.currentTarget.setPointerCapture(e.pointerId);
-        hand.current = { at: from(e), level: exact.current, turns: null };
+        hand.current = { at: from(e), level: exact.current, turns: null, past: 0 };
       },
       // The slider under the hand would jump to where it was pressed.
       onMouseDown: (e: React.MouseEvent<HTMLInputElement>) => {
@@ -159,7 +162,7 @@ export function useKnob(level: number, turn: (level: number) => void) {
         const next = handAt(hand.current, from(e));
         if (next === hand.current) return;
         hand.current = next;
-        setHeld(true);
+        setGive(handMotion31() ? giveAt(next.past) : 0);
         turnTo(next.level);
       },
       onPointerUp: () => {

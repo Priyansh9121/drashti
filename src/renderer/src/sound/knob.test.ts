@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  giveAt,
   type Hand,
   handAt,
   LAMPS,
@@ -12,7 +13,7 @@ import {
   wheeled,
 } from './knob';
 
-const held = (x: number, y: number, level = 50): Hand => ({ at: { x, y }, level, turns: null });
+const held = (x: number, y: number, level = 50): Hand => ({ at: { x, y }, level, turns: null, past: 0 });
 /** The hand taken through these places in turn. */
 const through = (hand: Hand, ...places: [number, number][]) =>
   places.reduce((now, [x, y]) => handAt(now, { x, y }), hand);
@@ -53,6 +54,18 @@ describe('a hand on a round knob', () => {
     expect(full.level).toBe(100);
     expect(through(full, [0, -48]).level).toBeCloseTo(90, 6);
     expect(through(held(0, 0, 5), [0, 60]).level).toBe(0);
+  });
+
+  it('gives a little to a hand that turns on past its end, and none once that turns back', () => {
+    const full = through(held(0, 0, 90), [0, -60]);
+    expect(full.past).toBeCloseTo(40, 6);
+    // Aside, it is held where it is; on again, a little further.
+    expect(through(full, [9, -60]).past).toBeCloseTo(40, 6);
+    expect(through(full, [0, -90]).past).toBeCloseTo(65, 6);
+    expect(through(full, [0, -59]).past).toBe(0);
+    expect(through(held(0, 0, 10), [0, 60]).past).toBeCloseTo(-40, 6);
+    expect([giveAt(0), giveAt(20), giveAt(-20)]).toEqual([0, 3, -3]);
+    expect(giveAt(10_000)).toBeLessThan(6);
   });
 });
 

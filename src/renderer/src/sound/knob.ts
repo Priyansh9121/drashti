@@ -29,6 +29,8 @@ export interface Hand {
   at: Point;
   level: number;
   turns: 'up' | 'round' | 'aside' | null;
+  /** How far it has been turned on past silence (below nought) or full, as levels go. */
+  past: number;
 }
 
 const within = (level: number) => Math.min(100, Math.max(0, level));
@@ -53,6 +55,11 @@ function roundBy(from: Point, to: Point): number {
   return by > 180 ? by - 360 : by < -180 ? by + 360 : by;
 }
 
+/** What is turned past its end gives a little (motion/rubber31.ts): this at most. */
+const GIVE_DEG = 6;
+/** How far past its end the mark is drawn, for a hand that has gone `past` it. */
+export const giveAt = (past: number): number => (past / (Math.abs(past) + 20)) * GIVE_DEG;
+
 /** The hand after it moved to `to`: at either end it turns back at once. */
 export function handAt(hand: Hand, to: Point): Hand {
   const [x, y] = [to.x - hand.at.x, to.y - hand.at.y];
@@ -62,7 +69,9 @@ export function handAt(hand: Hand, to: Point): Hand {
     turns === 'round'
       ? (roundBy(hand.at, to) / SWEEP_DEG) * 100
       : ((turns === 'up' ? -y : x) / TRAVEL_PX) * 100;
-  return { at: to, turns, level: within(hand.level + by) };
+  const level = within(hand.level + by);
+  const over = hand.level + by - level;
+  return { at: to, turns, level, past: over === 0 && by !== 0 ? 0 : hand.past + over };
 }
 
 /** A wheel's turn over the knob: when it was last heard, and whether it is the knob's. */

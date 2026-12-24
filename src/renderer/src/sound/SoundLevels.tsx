@@ -161,7 +161,7 @@ function LevelLine({
           native bar went, which at 100 % was a heavy bar louder than Next. Muted, the fill takes the muted colour, so the
           row reads muted beside its red switch (O7). The input is the row's own child and keeps its 24 px target
           (targets-24.spec.ts). */}
-      {round && <LevelKnob level={shown} muted={level.muted} held={knob.held} picture={knob.picture} />}
+      {round && <LevelKnob level={shown} muted={level.muted} give={knob.give} picture={knob.picture} />}
       <input
         {...(round ? knob.slider : {})}
         id={`${id}-level`}
