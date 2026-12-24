@@ -35,7 +35,8 @@ function moment(f: FilmFrame) {
       hot: 1 - smooth(part(ms, 640, 1300)),
       front: easeInOut(part(ms, 660, 1440)) * 1.3,
       run: smooth(part(ms, 640, 740)) * (1 - smooth(part(ms, 1330, f.inMs - 20))),
-      plate: 1,
+      // Nothing of it before the ring has closed.
+      plate: smooth(part(ms, 650, 800)),
     };
   }
   return {
