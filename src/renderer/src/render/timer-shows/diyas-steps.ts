@@ -1,0 +1,134 @@
+import { art } from './art';
+import { chance } from './kit';
+import gold from './pictures/diyas/gold.webp';
+import light0 from './pictures/diyas/light0.webp';
+import light1 from './pictures/diyas/light1.webp';
+import light10 from './pictures/diyas/light10.webp';
+import light11 from './pictures/diyas/light11.webp';
+import light12 from './pictures/diyas/light12.webp';
+import light2 from './pictures/diyas/light2.webp';
+import light3 from './pictures/diyas/light3.webp';
+import light4 from './pictures/diyas/light4.webp';
+import light5 from './pictures/diyas/light5.webp';
+import light6 from './pictures/diyas/light6.webp';
+import light7 from './pictures/diyas/light7.webp';
+import light8 from './pictures/diyas/light8.webp';
+import light9 from './pictures/diyas/light9.webp';
+import steps from './pictures/diyas/steps.webp';
+
+/*
+ * The steps of the thousand diyas (alpha.31), rendered in Blender: at dusk with no lamp lit, and the light that the lamps
+ * of each step throw on the stone, the clay and the water, each alone on black, so that light is added to light as it is
+ * lit; and where every lamp stands in those pictures, by the same sums as the scene was built with (its lay.py).
+ */
+
+export const ART = art('diyas', {
+  steps,
+  gold,
+  light0,
+  light1,
+  light2,
+  light3,
+  light4,
+  light5,
+  light6,
+  light7,
+  light8,
+  light9,
+  light10,
+  light11,
+  light12,
+});
+/** The light of each step, from the water up. */
+export const LIGHTS = [
+  'light0',
+  'light1',
+  'light2',
+  'light3',
+  'light4',
+  'light5',
+  'light6',
+  'light7',
+  'light8',
+  'light9',
+  'light10',
+  'light11',
+  'light12',
+] as const;
+
+/** The scene's own pixels: how wide it is, where its pictures begin, where the last step and the water's edge are, its foot. */
+export const SCENE = { wide: 1920, from: 440, top: 497, water: 880, foot: 1080 } as const;
+
+/** Its eye, and its steps in metres (lay.py): the middle they lie about is RING from the first, before the eye. */
+const [EYE_PX, FAR, HIGH, LEVEL] = [1300, 4.3, 1.24, 505];
+const [RING, RISE, TREAD, SPACE] = [4.7, 0.1, 0.46, 0.15354];
+/** From the middle of a lamp to its wick, and how high that is. */
+const [LIP, WICK] = [0.069, 0.046];
+
+export interface Diya {
+  row: number;
+  step: number;
+  /** Its wick in the scene, and how many of the scene's pixels a metre is there. */
+  x: number;
+  y: number;
+  metre: number;
+  /** Whose flame it is lit from, by its place in the list; its own where it is the first. */
+  from: number;
+}
+/** How many rows there are: one on the edge of each step, and one behind it on the lowest, where that is seen. */
+export const ROWS = LIGHTS.length + 5;
+
+function stand(): Diya[] {
+  const all: (Diya & { when: number })[] = [];
+  let row = 0;
+  const put = (step: number, behind: number): void => {
+    const far = RING + step * TREAD + behind;
+    for (let j = -60; j <= 60; j++) {
+      const n = row * 1000 + j + 500;
+      const about = ((j + (row % 2) / 2) * SPACE + (chance(n, 1) - 0.5) * 0.03) / far;
+      const out = far + (chance(n, 2) - 0.5) * 0.02;
+      const [x, y] = [out * Math.sin(about), out * Math.cos(about) - RING];
+      if (Math.abs((EYE_PX * x) / (FAR + y)) > SCENE.wide / 2) continue;
+      const turn = (chance(n, 3) - 0.5) * 0.9 - about;
+      const metre = EYE_PX / (FAR + y - Math.cos(turn) * LIP);
+      all.push({
+        row,
+        step,
+        x: SCENE.wide / 2 + metre * (x + Math.sin(turn) * LIP),
+        y: LEVEL + metre * (HIGH - (step + 1) * RISE - WICK),
+        metre,
+        from: 0,
+        // From the front to the back, the middle of a row before its ends, and never in a line.
+        when: row + 2.6 * chance(n, 4) + 3.2 * Math.abs(about),
+      });
+    }
+    row++;
+  };
+  for (let step = 0; step < LIGHTS.length; step++) {
+    put(step, 0.062);
+    if (step < ROWS - LIGHTS.length) put(step, 0.25);
+  }
+  all.sort((a, b) => a.when - b.when);
+  // One flame lights the next: the nearest that burns already.
+  return all.map(({ when: _, ...diya }, i) => {
+    let [from, near] = [i, Infinity];
+    for (let j = Math.max(0, i - 160); j < i; j++) {
+      const other = all[j];
+      const away = other ? Math.hypot(other.x - diya.x, 2 * (other.y - diya.y)) : Infinity;
+      if (away < near) [from, near] = [j, away];
+    }
+    return { ...diya, from };
+  });
+}
+/** The thousand lamps, in the order they are lit, and by which of them the whole of each row burns. */
+export interface Diyas {
+  lamps: readonly Diya[];
+  whole: readonly number[];
+}
+let standing: Diyas | null = null;
+export function diyasLit(): Diyas {
+  if (standing) return standing;
+  const lamps = stand();
+  const whole = Array.from({ length: ROWS }, (_, row) => lamps.findLastIndex((d) => d.row === row));
+  return (standing = { lamps, whole });
+}

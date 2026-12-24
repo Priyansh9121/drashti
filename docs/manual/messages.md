@@ -65,7 +65,7 @@ With **Dots**, a full-screen countdown's last 10 seconds stand alone and large. 
 
 ## An animated timer
 
-**What it is.** Twenty moving pictures for a timer on the hall's screens, six of them for children, with the time as part of the picture. Each plays full screen or in a corner.
+**What it is.** Twenty-two moving pictures for a timer on the hall's screens, six of them for children, with the time as part of the picture. Each plays full screen or in a corner.
 
 **When you would use it.** For a countdown the whole hall watches, such as the end of a break. The children's ones are for a children's sabha.
 
@@ -94,6 +94,8 @@ For everyone:
 - **Old film**: the countdown of an old cinema film. At zero the film runs out and a gold star shines.
 - **Lotus**: a lotus opens on dark water. At zero it glows and lamps light round it.
 - **Mandir rises**: Swaminarayan Akshardham in Robbinsville, New Jersey, is built stone by stone before dawn. In the last ten seconds its kalashes turn to gold and its flags go up. At zero all ten flags fly, petals fall and the sun shines on the stone.
+- **Rangoli**: on dark polished stone a great rangoli grows ring by ring in coloured powder. At half the time, half of it is made. In the last ten seconds a lamp is lit beside it each second. At zero it glows, and petals fall on it.
+- **Thousand diyas**: a thousand clay lamps stand on wide steps by still water. They are lit row by row while night comes down. In the last ten seconds their light gathers in the number. At zero every flame rises at once, and their sparks go up and stay as stars.
 
 **For children**, under a heading of their own:
 

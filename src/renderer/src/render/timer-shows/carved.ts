@@ -4,6 +4,7 @@ import {
   cells,
   clear,
   fontOf,
+  lastSecond,
   type Metal,
   metalFill,
   put,
@@ -103,29 +104,36 @@ export type Change = (come: number) => { dy: number; alpha: number; scale: numbe
 const COME = 300;
 const GO = 110;
 
+/** Room for the time, and how its characters come and go. */
+interface Turn {
+  box: Box;
+  arrive: Change;
+  leave: Change;
+  gap?: number;
+  /** How large its pictures are laid, where they were made smaller. */
+  size?: number;
+}
 /**
- * The time in `box`; a character that changes goes as `leave` says while the new one comes as `arrive` says. A time
- * that has one digit fewer or more than before (10 to 9, 10:00 to 9:59) stands in new places: it changes as a whole.
+ * The time in `box`, each character a picture (`of` its height) about the middle of its place; one that changes goes as
+ * `leave` says while the new one comes as `arrive` says. A time that has one digit fewer or more than before (10 to 9,
+ * 10:00 to 9:59) stands in new places: it changes as a whole.
  */
-export function drawCarved(
+export function drawTurning(
   ctx: CanvasRenderingContext2D,
   f: ShowFrame,
-  box: Box,
-  metal: Metal,
-  arrive: Change,
-  leave: Change,
-  gap = 0.02,
+  { box, arrive, leave, gap = 0.02, size = 1 }: Turn,
+  of: (ch: string, h: number) => HTMLCanvasElement,
 ): void {
   const turning = f.since < 450;
   const whole = turning && f.was !== '' && Array.from(f.was).length !== Array.from(f.text).length;
   const one = (cell: Cell, ch: string, how: { dy: number; alpha: number; scale: number }): void => {
     const h = Math.max(8, Math.round(cell.h));
     if (ch.trim() === '' || how.alpha <= 0) return;
-    const pic = carved(f, ch, h, metal);
+    const pic = of(ch, h);
     ctx.save();
     ctx.globalAlpha *= unit(how.alpha);
     ctx.translate(cell.x + cell.w / 2, cell.y + cell.h / 2 + how.dy * h);
-    ctx.scale(how.scale, how.scale);
+    ctx.scale(how.scale * size, how.scale * size);
     ctx.drawImage(pic, -pic.width / 2, -pic.height / 2);
     ctx.restore();
   };
@@ -137,4 +145,44 @@ export function drawCarved(
       one(cell, cell.ch, arrive(unit(f.since / COME)));
     } else one(cell, cell.ch, { dy: 0, alpha: 1, scale: 1 });
   }
+}
+/** The same, in carved metal. */
+export function drawCarved(
+  ctx: CanvasRenderingContext2D,
+  f: ShowFrame,
+  box: Box,
+  metal: Metal,
+  arrive: Change,
+  leave: Change,
+  gap = 0.02,
+): void {
+  drawTurning(ctx, f, { box, arrive, leave, gap }, (ch, h) => carved(f, ch, h, metal));
+}
+
+/** A time to lay down: which, where, how strong, and how far it is on its way out after zero (0 to 1). */
+export type LayTime = (f: ShowFrame, box: Box, strength: number, out: number) => void;
+/**
+ * The time in its box; in a countdown's last ten seconds its number alone in the other, `alone`, which goes in the first
+ * `away` ms after zero; and the time again, where one stays, `back` ms after it.
+ */
+export function layAsItGoes(
+  f: ShowFrame,
+  time: Box,
+  alone: Box,
+  away: number,
+  back: number,
+  lay: LayTime,
+): void {
+  const n = lastSecond(f);
+  const past = f.past ?? 0;
+  if (n === 10) {
+    // From the whole time to the ten alone.
+    const gone = smooth(unit(f.since / GO));
+    if (gone < 1) lay({ ...f, text: f.was, since: Infinity }, time, 1 - gone, 0);
+    lay({ ...f, text: '10', since: Infinity }, alone, smooth(unit((f.since - 30) / 95)), 0);
+  } else if (n !== null) lay({ ...f, text: String(n), was: String(n + 1) }, alone, 1, 0);
+  else if (f.past === null) lay(f, time, 1, 0);
+  else if (past < away)
+    lay({ ...f, text: '1', since: Infinity }, alone, 1 - smooth(past / away), past / away);
+  else lay(f, time, smooth(unit((past - back) / 600)), 0);
 }

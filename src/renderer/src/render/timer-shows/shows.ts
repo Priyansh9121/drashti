@@ -1,6 +1,7 @@
 import type { TimerShow } from '../../../../shared/timer-look';
 import { chicks } from './chicks';
 import { cubes, cubesTime } from './cubes';
+import { diyas, diyasTime } from './diyas';
 import { drums, drumsTime } from './drums';
 import { elephant, elephantTime } from './elephant';
 import { film, filmTime } from './film';
@@ -19,6 +20,7 @@ import { placeOf } from './penguins-snow';
 import { popcorn, popcornTime } from './popcorn';
 import { race } from './race';
 import { groundOf, numbersOn } from './race-toys';
+import { rangoli, rangoliTime } from './rangoli';
 import { ring, ringTime } from './ring';
 import { rocket, rocketTime } from './rocket';
 import { sand, sandTime } from './sand';
@@ -41,6 +43,8 @@ export const SHOWS: Record<TimerShow, DrawShow> = {
   film,
   lotus,
   mandir,
+  rangoli,
+  diyas,
   chicks,
   lion,
   popcorn,
@@ -62,6 +66,8 @@ export const TIMES: Partial<Record<TimerShow, (f: ShowFrame, ctx: CanvasRenderin
   film: (f) => cells(f, filmTime(f)),
   lotus: (f) => cells(f, lotusTime(f), 0.02),
   mandir: (f) => cells(f, mandirTime(f), 0.02),
+  rangoli: (f) => cells(f, rangoliTime(f), 0.02),
+  diyas: (f) => cells(f, diyasTime(f), 0.02),
   chicks: (f) => cells(f, chicksTime(f)),
   lion: lionTime,
   popcorn: (f) => cells(f, popcornTime(f)),
