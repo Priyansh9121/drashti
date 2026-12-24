@@ -22,6 +22,7 @@ import '../styles/ticks31.css';
 import '../styles/icons31.css';
 import '../styles/shine31.css';
 import '../styles/calm31.css';
+import '../styles/glass-material.css';
 import { App } from './App';
 import { AccessGate } from '../access/AccessGate';
 import { OpeningAtStart } from '../opening/OpeningAtStart';

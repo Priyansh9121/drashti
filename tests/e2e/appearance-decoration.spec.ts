@@ -1,5 +1,6 @@
-import { barDrawn, filledAs, keyFace, panelsDrawn, panelsOf } from './panel-paints';
+import { barDrawn, barGround, filledAs, keyFace, panelsDrawn, panelsOf } from './panel-paints';
 import { approvedConsoleVars30, quietAnywhere } from '../../src/shared/appearance/approved-look30';
+import { contrastRatio } from '../../src/shared/contrast';
 import {
   ACTIVE_APPEARANCES,
   activePaint,
@@ -326,15 +327,24 @@ async function fingerprint(win: Page) {
  * top bar in its own paint and words, its edge the metal trim (an image, so the border's colour is clear), its buttons
  * smoked glass so the metal shows through them; what is live said in the bar's words while nothing is; the chosen tab a
  * key standing in its tray; the chosen row its own solid tint and no edge; a panel's heading in the quiet words; each in
- * its place (PLACES).
+ * its place (PLACES). A colour of glass (25 Dec 2026) has no colour under its bar, which is a pane over its silk, and its
+ * bar's buttons are panes of white light.
  */
 async function drawnFor(win: Page, a: Appearance) {
   const paint = activePaint(a.id);
   const words = rgb(paint.hdt);
   // The other end of the grey its words are, at 20 %, written as the sheet does (buttons31.css), to the last figure.
-  const smoked = await filledAs(win, `rgb(from oklch(from ${paint.hdt} calc(1 - l) 0 0) r g b / 20%)`);
+  // On a bar of glass a clear pane where its words are light, a white one where they are dark (glass-material.css).
+  const pane =
+    contrastRatio(paint.hdt, '#ffffff') < contrastRatio(paint.hdt, '#000000')
+      ? 'rgb(255 255 255 / 8%)'
+      : 'rgb(255 255 255 / 44%)';
+  const smoked = await filledAs(
+    win,
+    'mat' in paint ? pane : `rgb(from oklch(from ${paint.hdt} calc(1 - l) 0 0) r g b / 20%)`,
+  );
   return {
-    header: [rgb(paint.hd), words, CLEAR, PLACES.header],
+    header: [barGround(a.id), words, CLEAR, PLACES.header],
     name: [words, PLACES.name],
     stream: [words, smoked, PLACES.stream],
     screens: [words, CLEAR, smoked, PLACES.screens],

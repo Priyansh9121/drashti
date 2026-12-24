@@ -4,11 +4,24 @@ import { hexToOklch, oklchToHex } from './oklch';
 import { oklabMix } from './oklab';
 
 /**
- * The colours: the owner's two simple ones and the shiny ones (23 Dec 2026). A new computer opens in the first dark one,
- * or the first light one. alpha.30's 51 are gone from the list; each says which of these it opens as.
+ * The colours: the eleven of glass that keep still ("Day and night", the owner, 25 Dec 2026), then the shiny ones and the
+ * two simple ones (23 Dec). A new computer opens in the first dark one, or the first light one. alpha.30's 51 are gone
+ * from the list; each says which of these it opens as.
  */
 export const APPROVED_COLOURS_30 = approved.keep;
 export type ApprovedColour30 = (typeof APPROVED_COLOURS_30)[number];
+
+/** The four stops of the sun and moon switch, in the order of the day: sunrise, day, dusk, night. */
+export const SWITCH_STOPS = ['s75', 's82', 's92', 's83'] as const;
+
+/**
+ * The colour that belongs to this one, as light as it is dark: the one it names (`pair`), else Pearl Day for a dark one
+ * and Eclipse Night for a light one. One's own is not in the list: `dark` says what it is.
+ */
+export function partnerOf31(id: string, dark = true): string {
+  const colour = APPROVED_COLOURS_30.find((entry) => entry.id === id);
+  return colour?.pair ?? ((colour?.dark ?? dark) ? 's82' : 's83');
+}
 
 function rgb(value: string): number[] | null {
   if (!/^#[0-9a-f]{6}$/iu.test(value)) return null;
@@ -22,12 +35,14 @@ export function nearestApprovedColour30(id: string, background: string): Approve
   const exact = APPROVED_COLOURS_30.find((colour) => colour.id === now);
   if (exact) return exact;
   const old = rgb(background);
-  const first = APPROVED_COLOURS_30[0];
+  // The nearest is one of metal, as alpha.30's own were: what a computer saved never becomes glass by itself.
+  const metal = APPROVED_COLOURS_30.filter(({ t }) => !('mat' in t));
+  const first = metal[0];
   if (!first) throw new Error('The approved colour list is empty.');
   if (!old) return first;
   let closest = first;
   let distance = Infinity;
-  for (const colour of APPROVED_COLOURS_30) {
+  for (const colour of metal) {
     const candidate = rgb(colour.t.bg);
     if (!candidate) throw new Error('Invalid approved background.');
     const score = candidate.reduce((sum, channel, index) => sum + (channel - (old[index] ?? 0)) ** 2, 0);
@@ -304,7 +319,15 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
     '--console-empty-field': paints ? emptyFieldWords31(paints) : 'initial',
     '--console-quiet-selected': paints && chosen ? quietChosen(paints, chosen) : 'initial',
     // "Up next", in the main button's metal as far as that reads: on its own plate, and on Simple Mode's panel.
-    '--console-next-s2': paints ? inkOn(paints, paints.nxt, [paints.s2, plate(paints.s2)]) : 'initial',
+    // Of glass, that plate is painted as what is chosen.
+    '--console-next-s2':
+      paints && chosen
+        ? inkOn(
+            paints,
+            paints.nxt,
+            [paints.s2, 'mat' in paints ? chosen : paints.s2].flatMap((on) => [on, plate(on)]),
+          )
+        : 'initial',
     '--console-next-s1': paints ? inkOn(paints, paints.nxt, [paints.w1]) : 'initial',
     '--console-rail-ring': paints
       ? [paints.s1, paints.s2, paints.s3, keyTop30(paints)].every(
@@ -313,6 +336,9 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
         ? paints.fr
         : paints.tx
       : 'initial',
+    // The light on what is pointed at, which only some of glass have as a paint of its own: on a pane, and on the ground.
+    '--console-hv': 'initial',
+    '--console-hg': 'initial',
     ...Object.fromEntries(
       Object.keys(APPROVED_COLOURS_30[0]?.t ?? {}).map((key) => [`--console-${key}`, 'initial']),
     ),
