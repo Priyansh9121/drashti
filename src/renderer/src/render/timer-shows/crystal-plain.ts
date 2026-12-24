@@ -18,8 +18,7 @@ import {
   unit,
   wideOf,
 } from './kit';
-import { fadeSides, shadeInto } from './matter';
-import { shines, throwsBack } from './mercury-metal';
+import { fadeSides, shadeInto, shines, throwsBack } from './matter';
 
 /*
  * What Crystal shows at each moment (crystal.ts, alpha.31), and its plain way for a computer without a graphics chip: the
@@ -120,12 +119,13 @@ function endOf(f: ShowFrame, past: number): Scene {
   const row = crystalRow(f);
   const wide = blockOf(f, row.length > 0 ? row : crystalRow(f, '0:00'));
   const one = alone(f, 1, Infinity);
-  const flash = smooth(between(t, 0, 260)) * (1 - smooth(between(t, 300, 1700)));
-  const calm = smooth(between(t, 900, 2400));
-  const goes = 1 - smooth(between(t, 60, 400));
-  const comes = smooth(between(t, 1300, 2000));
+  // Short, for the hall is dark: under a third of a second, and never full white (crystal-cut.ts).
+  const flash = smooth(between(t, 0, 110)) * (1 - smooth(between(t, 130, 320)));
+  const calm = smooth(between(t, 500, 2000));
+  const goes = 1 - smooth(between(t, 20, 200));
+  const comes = smooth(between(t, 950, 1600));
   const small = blockOf(f, one);
-  const opens = smooth(between(t, 700, 1600));
+  const opens = smooth(between(t, 420, 1250));
   return {
     at: from(small, wide, opens),
     own: opens < 0.5 ? small : wide,
@@ -134,7 +134,7 @@ function endOf(f: ShowFrame, past: number): Scene {
     dark: f.message ? calm : 0,
     rest: mix(0.5, 1, calm),
     flash,
-    lit: () => mix(1, 0.22, calm),
+    lit: () => mix(0.62, 0.22, calm),
     digits: [
       ...one.map((cell) => ({ cell, was: '', since: Infinity, seen: goes })),
       ...row.map((cell) => ({
@@ -477,7 +477,7 @@ export function crystalPlain(ctx: CanvasRenderingContext2D, f: ShowFrame, own: S
     ctx.restore();
   }
   if (flash > 0) {
-    ctx.globalAlpha = unit(flash) * (1 - own.dark);
+    ctx.globalAlpha = 0.8 * unit(flash) * (1 - own.dark);
     lay(ctx, bright, at);
     ctx.globalAlpha = 1;
   }

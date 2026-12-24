@@ -4,7 +4,7 @@ import { type Block, crystalPlain, CUT_MS, facesOf, type Scene, sceneOf } from '
 import { formOf } from './forms';
 import type { DrawShow, ShowFrame } from './frame';
 import { between, mix, smooth, unit } from './kit';
-import { throwsBack } from './mercury-metal';
+import { throwsBack } from './matter';
 
 /*
  * Crystal (alpha.31): the numbers are cut deep into a block of clear crystal on dark velvet, a pane of fluted glass at

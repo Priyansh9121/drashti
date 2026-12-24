@@ -16,8 +16,8 @@ import {
   underLabel,
   wideOf,
 } from './kit';
-import { fadeSides, shadeInto } from './matter';
-import { FOOT, shines, studioPicture, throwsBack } from './mercury-metal';
+import { fadeSides, shadeInto, shines, throwsBack } from './matter';
+import { FOOT, studioPicture } from './mercury-metal';
 
 /*
  * Where everything of Mercury stands (mercury.ts, alpha.31), and its plain way for a computer without a graphics chip:

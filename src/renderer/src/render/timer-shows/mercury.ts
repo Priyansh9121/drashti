@@ -2,7 +2,8 @@ import { type Chip, onChip, type Paint } from './chip';
 import { BEADS, formOf, runsTo } from './forms';
 import { type Box, type DrawShow, END_MS, type ShowFrame } from './frame';
 import { between, type Cell, cells, chance, labelled, lastSecond, mix, smooth, unit } from './kit';
-import { DROPS, FOOT, GLASS, METAL, studioPicture, throwsBack } from './mercury-metal';
+import { throwsBack } from './matter';
+import { DROPS, FOOT, GLASS, METAL, studioPicture } from './mercury-metal';
 import {
   alone,
   type End,

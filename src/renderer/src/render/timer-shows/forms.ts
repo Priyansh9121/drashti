@@ -25,6 +25,16 @@ export interface Form {
   /** Drops as large as the stroke is wide, spread evenly along the character: x, y and how large, of BEADS. */
   beads: Float32Array;
 }
+/** For a program on the graphics chip: a form's four numbers at a point, without a kink between those it was made for. */
+export const FORM_AT = `
+vec4 formAt(sampler2D form, vec2 p) {
+  vec2 at = p * ${FINE.toFixed(1)} + ${(ROOM_AT - 0.5).toFixed(1)}, i = floor(at), f = at - i, a = 1. - f;
+  vec2 w0 = a * a * a / 6., w3 = f * f * f / 6., w1 = (4. - 6. * f * f + 3. * f * f * f) / 6., w2 = 1. - w0 - w1 - w3;
+  vec2 low = w0 + w1, high = w2 + w3, size = vec2(textureSize(form, 0));
+  vec2 from = (i - .5 + w1 / low) / size, to = (i + 1.5 + w3 / high) / size;
+  return low.y * (low.x * texture(form, from) + high.x * texture(form, vec2(to.x, from.y)))
+    + high.y * (low.x * texture(form, vec2(from.x, to.y)) + high.x * texture(form, to));
+}`;
 /** As many drops a character runs in as it goes from one digit to the next. */
 export const BEADS = 18;
 

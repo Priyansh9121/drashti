@@ -1,4 +1,4 @@
-import { FINE, ROOM_AT } from './forms';
+import { FORM_AT } from './forms';
 
 /*
  * What Crystal (crystal.ts) is seen by (alpha.31): the velvet and the two panes of fluted glass, the cut block, and the
@@ -125,7 +125,7 @@ void main() {
     seen *= uSlow.z;
     // Lit, as one of the last seconds comes: from its foot to its edge.
     float lit = own.w * smoothstep(0., .3, own.w * 1.3 - deep);
-    seen += lit * mix(vec3(1.7, 1.5, 1.15), vec3(.75, .58, .36), .5 * tier) * (.35 + .5 * one + .5 * two + .3 * down);
+    seen += lit * mix(vec3(1.3, 1.12, .82), vec3(.72, .55, .34), .5 * tier) * (.24 + .55 * one + .5 * two + .24 * down);
   } else {
     // Clear down to its back, which is cut in steps too: they show each other again and again, darker each time.
     float rest = 1. - uLights.w, inner = (deep - step3) * 5.2, row = floor(inner), in1 = fract(inner);
@@ -139,7 +139,6 @@ void main() {
     // The full light at the end: every face throws it back at once, some all of it.
     seen += uBlock.w * rest * (vec3(1.15, 1.02, .82) * one + vec3(.86, .97, 1.12) * two * .8 + .1) * (1. - .12 * row);
   }
-  if (tier < 3.) seen += uBlock.w * vec3(1.5, 1.34, 1.08) * (.25 + .75 * lamps(3. * round + tier * .4 + along * .2));
   // Its edges: a bright line, and beside it what of the light goes further aside, warm on one hand and cold on the other.
   float lines = 0., warmer = 0., colder = 0.;
   for (int i = 0; i < 4; i++) {
@@ -155,7 +154,10 @@ void main() {
   // Where two faces meet.
   if (tier < 3.) seen += WHITE * bell((far - next) / (1.3 * px)) * bright * .5;
   float clearness = tier < 3. ? .97 : .93;
-  color = vec4(seenAs(seen) * solid, clearness * solid);
+  // The full light at the end is held at four fifths, for eyes used to the dark, and keeps its colour there.
+  vec3 shown = seenAs(seen);
+  if (tier >= 3.) shown *= min(1., (1. - .2 * uBlock.w) / max(max(shown.r, shown.g), max(shown.b, .001)));
+  color = vec4(shown * solid, clearness * solid);
 }`;
 
 /**
@@ -170,14 +172,8 @@ uniform vec3 uCell, uLine, uInk;
 uniform vec4 uLights;
 uniform vec2 uTurn, uSlow;
 ${LIGHTS}
-float deepAt(sampler2D form, vec2 p) {
-  vec2 at = p * ${FINE.toFixed(1)} + ${(ROOM_AT - 0.5).toFixed(1)}, i = floor(at), f = at - i, a = 1. - f;
-  vec2 w0 = a * a * a / 6., w3 = f * f * f / 6., w1 = (4. - 6. * f * f + 3. * f * f * f) / 6., w2 = 1. - w0 - w1 - w3;
-  vec2 low = w0 + w1, high = w2 + w3, size = vec2(textureSize(form, 0));
-  vec2 from = (i - .5 + w1 / low) / size, to = (i + 1.5 + w3 / high) / size;
-  return low.y * (low.x * texture(form, from).w + high.x * texture(form, vec2(to.x, from.y)).w)
-    + high.y * (low.x * texture(form, vec2(from.x, to.y)).w + high.x * texture(form, to).w);
-}
+${FORM_AT}
+float deepAt(sampler2D form, vec2 p) { return formAt(form, p).w; }
 vec4 cutOf(sampler2D form, vec2 p) {
   float px = 1. / uCell.z, d = deepAt(form, p);
   if (d < -.03) return vec4(0.);

@@ -1,5 +1,4 @@
-import { BEADS, FINE, ROOM_AT } from './forms';
-import type { ShowFrame } from './frame';
+import { BEADS, FORM_AT } from './forms';
 import { smooth, unit } from './kit';
 
 /*
@@ -74,24 +73,6 @@ export function studioPicture(): { w: number; at: Float32Array } {
 }
 
 /**
- * How much of red, green and blue a material in the operator's colour, or its warning's, throws back: a picture's own
- * red, green and blue are taken by it. A dark one is made lighter, for it is to be read from the back of the hall.
- */
-export function throwsBack(f: ShowFrame): [number, number, number] {
-  const own = f.warn ?? f.color;
-  if (own === null) return [1, 1, 1];
-  const [r = 1, g = 1, b = 1] = [1, 3, 5].map((at) => parseInt(own.slice(at, at + 2), 16) / 255);
-  const most = Math.max(r, g, b, 0.02);
-  const up = Math.max(1, 0.85 / most);
-  return [r * up, g * up, b * up];
-}
-/**
- * How far a light as bright as `v` in the picture (0 to 1) stays the lamp's own: a colour lies in the metal's shade and
- * its middle, and goes out of what shines.
- */
-export const shines = (v: number): number => 0.1 + 0.66 * smooth(unit((v - 0.62) / 0.35));
-
-/**
  * uCell: where the place of a digit begins, in the picture's pixels, and its height. uGlass: how far down the glass
  * begins that mirrors it, 0 for the metal itself, and how much it mirrors. uHas: whether the character there and the one
  * before it count (1 or 0), and how many drops do. uLess: how much of the two has run off. uRise: how far the character
@@ -105,16 +86,7 @@ uniform vec3 uHas, uMetal, uGlow, uDrops[${String(DROPS)}];
 uniform vec4 uBall, uSway, uRing;
 uniform float uNeck, uLive, uRise;
 
-// The four numbers of a form at a point, without a kink between the points it was worked out for.
-vec4 formAt(sampler2D form, vec2 p) {
-  vec2 at = p * ${FINE.toFixed(1)} + ${(ROOM_AT - 0.5).toFixed(1)}, i = floor(at), f = at - i, a = 1. - f;
-  vec2 w0 = a * a * a / 6., w3 = f * f * f / 6., w1 = (4. - 6. * f * f + 3. * f * f * f) / 6., w2 = 1. - w0 - w1 - w3;
-  vec2 low = w0 + w1, high = w2 + w3, size = vec2(textureSize(form, 0));
-  vec2 from = (i - .5 + w1 / low) / size, to = (i + 1.5 + w3 / high) / size;
-  return low.y * (low.x * texture(form, from) + high.x * texture(form, vec2(to.x, from.y)))
-    + high.y * (low.x * texture(form, vec2(from.x, to.y)) + high.x * texture(form, to));
-}
-
+${FORM_AT}
 const float FOOT = ${String(FOOT)};
 // How the square of the metal's height grows to the right and down, and that square.
 vec3 metal(vec2 p) {
