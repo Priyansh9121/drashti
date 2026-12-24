@@ -96,7 +96,7 @@ function writeWords(canvas: HTMLCanvasElement, words: FilmWords, pixels: number)
   }
 }
 
-function makeStage(): (FilmStage & { users: number; free(): void }) | null {
+function makeStage(): (FilmStage & { users: number; lost(): boolean; free(): void }) | null {
   const canvas = document.createElement('canvas');
   const gl = canvas.getContext('webgl2', {
     alpha: true,
@@ -151,9 +151,11 @@ function makeStage(): (FilmStage & { users: number; free(): void }) | null {
       return ink;
     },
   };
-  const drawings = new Map<Film, FilmDrawing>();
+  /** null: one that cannot be drawn here. It shows its card; the others draw on. */
+  const drawings = new Map<Film, FilmDrawing | null>();
   return {
     users: 0,
+    lost: () => lost,
     draw(film, frame, size, scale, to) {
       if (lost) return false;
       const pixels = Math.min(scale, Math.sqrt(FILM_PIXELS / (size.w * size.h)));
@@ -161,6 +163,7 @@ function makeStage(): (FilmStage & { users: number; free(): void }) | null {
       const h = Math.max(1, Math.round(size.h * pixels));
       try {
         let drawing = drawings.get(film);
+        if (drawing === null) return false;
         if (!drawing) drawings.set(film, (drawing = film.make(gl, kit)));
         // Grown to the largest so far: a gallery's many would make it anew at each of their pictures.
         if (canvas.width < w || canvas.height < h) {
@@ -176,10 +179,14 @@ function makeStage(): (FilmStage & { users: number; free(): void }) | null {
         gl.viewport(0, 0, w, h);
         const place: FilmPlace = { ...size, pixels: w / size.w };
         drawing.paint(frame, place);
-        if (lost || gl.isContextLost()) return false;
+        if (gl.isContextLost()) lost = true;
+        if (lost) return false;
       } catch (error) {
-        console.error('Lower third drawing failed', error);
-        lost = true;
+        if (gl.isContextLost()) lost = true;
+        else {
+          drawings.set(film, null);
+          console.error('Lower third drawing failed', error);
+        }
         return false;
       }
       if (to.width !== w || to.height !== h) {
@@ -212,7 +219,7 @@ export function takeFilmStage(): (FilmStage & { leave(): void }) | null {
     draw: (...args) => {
       const drawn = here && mine.draw(...args);
       // A lost one is never asked again: the next film to come makes its own.
-      if (!drawn && stage === mine) stage = null;
+      if (mine.lost() && stage === mine) stage = null;
       return drawn;
     },
     leave() {
