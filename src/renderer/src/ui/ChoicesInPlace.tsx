@@ -208,7 +208,7 @@ function Row({ select, onClose }: Opened) {
     return () => {
       gone.current = true;
     };
-    // Once, as it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it opens
   }, []);
   return (
     <div
@@ -285,7 +285,7 @@ function List({ select, onClose }: Opened) {
         easing: MORPH31,
       },
     );
-    // Once, as it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it opens
   }, []);
   // The marked one is in sight, among those found too.
   const now = on?.at;

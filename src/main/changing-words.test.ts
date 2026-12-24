@@ -8,7 +8,7 @@ import { expect, it } from 'vitest';
  * left the secret's Copy in Events out to jump.
  */
 it('no key lays its own icon beside words that change', () => {
-  const root = join(__dirname, '..');
+  const root = join(import.meta.dirname, '../renderer/src');
   const beside = /\/>\s*\{[^{}?]+\? '[^']+' : '[^']+'\}\s*<\/Button>/u;
   const files = globSync('**/*.tsx', { cwd: root }).filter((file) => !file.endsWith('.test.tsx'));
   expect(files.length).toBeGreaterThan(200);
