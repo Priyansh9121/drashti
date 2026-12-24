@@ -20,6 +20,14 @@
   --silk-limestone: url('../assets/silk/limestone.webp');
   --silk-espresso: url('../assets/silk/espresso.webp');
   --silk-amber-bar: url('../assets/silk/amber-bar.webp');
+  --silk-noon: url('../assets/silk/noon.webp');
+  --silk-candle: url('../assets/silk/candle.webp');
+  --silk-copper: url('../assets/silk/copper.webp');
+  --silk-sky: url('../assets/silk/sky.webp');
+  --silk-denim: url('../assets/silk/denim.webp');
+  --silk-ice: url('../assets/silk/ice.webp');
+  --silk-sandstone: url('../assets/silk/sandstone.webp');
+  --silk-sapphire: url('../assets/silk/sapphire.webp');
 }
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   html[data-material='glass'][data-arrangement='console'][data-window-look='depth'][data-appearance]
