@@ -72,7 +72,7 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 
 1. Choose **Tools › Ready? Check Before the Sabha…** in the menu bar (on Windows, tap **Alt** first to show it).
 2. Put right each amber box, as it says.
-3. Press **Check again** until no amber box is left.
+3. Press **Check again** until no amber box is left. Then the slip is stamped **Ready**.
 4. Read **What Ready? can’t check** and look at those yourself.
 
 ![Ready? before the sabha: what needs a look first, in amber boxes, then the rest with ticks](../screenshots/ready.png)

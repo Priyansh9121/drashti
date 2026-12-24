@@ -490,6 +490,7 @@ function AudioPlaylists({
         className="relative max-h-40 space-y-0.5 overflow-y-auto focus:outline-none"
         aria-label="Audio playlists"
         data-testid="music-playlists"
+        data-follow31=""
       >
         <BoxOverlay box={box.box} as="li" />
         {lists.map((p) => {

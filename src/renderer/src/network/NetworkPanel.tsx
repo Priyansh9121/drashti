@@ -16,6 +16,7 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { ConfirmDialog, Dialog } from '../ui/Dialog';
+import { Faces } from '../ui/Faces';
 import { Field, NumberInput, TextInput } from '../ui/Field';
 import { MessageSquare, Pencil, Smartphone, TabletSmartphone, Trash2 } from '../ui/icons';
 import type { Icon } from '../ui/icons';
@@ -449,7 +450,10 @@ export function Devices({ status }: { status: NetworkStatus }) {
   if (asking && unused.length === 0) setAsking(false);
   return (
     <section className="space-y-2">
-      <SectionTitle>Paired devices</SectionTitle>
+      <div className="flex min-h-8 items-center justify-between gap-2">
+        <SectionTitle>Paired devices</SectionTitle>
+        <Faces what="Connected" names={status.devices.filter((d) => d.connected).map((d) => d.name)} />
+      </div>
       {status.devices.length === 0 ? (
         <p className="text-sm text-muted">No phone or tablet is paired yet.</p>
       ) : (

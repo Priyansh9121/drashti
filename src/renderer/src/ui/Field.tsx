@@ -1,12 +1,15 @@
-import { createContext, useContext, useId } from 'react';
+import { createContext, useContext, useId, useState } from 'react';
 import type {
   CSSProperties,
   InputHTMLAttributes,
+  MouseEvent,
   ReactNode,
   Ref,
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from 'react';
+import { chunk31 } from './chunk31';
+import { consoleChoicePaintOwned30 } from './ConsoleChoicePill';
 import { cx } from './cx';
 import { ChevronDown } from './icons';
 import './level.css';
@@ -132,22 +135,57 @@ export function NumberInput({
   );
 }
 
+/** Few or many choices opened with the mouse (ui/ChoicesInPlace.tsx): read as the mouse first comes to a dropdown. */
+const inPlace = chunk31(() => import('./ChoicesInPlace'));
+const ChoicesInPlace = inPlace.part((m) => m.ChoicesInPlace);
+let read = false;
+const readInPlace = () => {
+  if (!read)
+    inPlace.load().then(
+      () => (read = true),
+      () => undefined,
+    );
+};
+export const opensInPlace = (choices: number): boolean => (choices > 1 && choices < 5) || choices > 10;
+
 export function Select({
   className,
   children,
   ref,
+  onMouseDown,
   ...props
 }: SelectHTMLAttributes<HTMLSelectElement> & { ref?: Ref<HTMLSelectElement> }) {
   const tie = useField(props);
+  const [open, setOpen] = useState<HTMLSelectElement | null>(null);
+  const press = (event: MouseEvent<HTMLSelectElement>) => {
+    onMouseDown?.(event);
+    const select = event.currentTarget;
+    const ours =
+      read &&
+      event.button === 0 &&
+      opensInPlace(select.options.length) &&
+      consoleChoicePaintOwned30() &&
+      !select.closest('[data-show-control]') &&
+      !matchMedia('(forced-colors: active)').matches;
+    if (!open && !ours) return;
+    // Not the system's list.
+    event.preventDefault();
+    select.focus({ preventScroll: true, focusVisible: false });
+    setOpen(open ? null : select);
+  };
   // A height given (h-7 in the slide editor's groups) is the control's own: the select fills its box, 32 px otherwise
   // (alpha.21's fit pass: in a 28 px box it stayed 32 px, and lay over the name of its group of tools under it).
   const ownHeight = /(?:^|\s)h-/u.test(className ?? '');
   return (
-    <span className={cx('relative inline-flex min-w-0', !ownHeight && 'h-8', className)}>
+    <span
+      className={cx('relative inline-flex min-w-0', !ownHeight && 'h-8', className)}
+      onPointerEnter={readInPlace}
+    >
       <select
         ref={ref}
         {...props}
         {...tie}
+        onMouseDown={press}
         className={cx(controlLook, 'h-full w-full min-w-0 appearance-none truncate pr-7')}
       >
         {children}
@@ -157,6 +195,7 @@ export function Select({
         aria-hidden="true"
         className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-muted"
       />
+      {open && <ChoicesInPlace select={open} onClose={() => setOpen(null)} />}
     </span>
   );
 }

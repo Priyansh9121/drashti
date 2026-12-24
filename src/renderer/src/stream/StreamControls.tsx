@@ -7,6 +7,7 @@ import { ConsoleIcon30 } from '../ui/ConsoleButtonPaint30';
 import { cx } from '../ui/cx';
 import { useDeviceNow } from '../ui/device-now';
 import { ConfirmDialog } from '../ui/Dialog';
+import { Faces } from '../ui/Faces';
 import { HardDrive, Radio, Square, Wifi, WifiOff } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { SectionTitle } from '../ui/Panel';
@@ -190,6 +191,12 @@ export function OnAirControls({ status }: { status: StreamStatus }) {
                     : 'Not on air'}
           </Words31>
         </span>
+        {on && live.destinations.length > 1 && (
+          <Faces
+            what="On air"
+            names={live.destinations.filter((d) => d.state === 'live').map((d) => capitalize(d.name))}
+          />
+        )}
         {live.state === 'ending' && (
           <Button
             size="sm"
