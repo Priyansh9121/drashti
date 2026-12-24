@@ -29,29 +29,34 @@ const SHEETS = {
 } as const;
 export type Flower = keyof typeof SHEETS;
 
-/** A flower's sheet as small as it is drawn, `size` px a flower: a large one made small in every frame would glitter. */
-function sheetOf(name: Flower, size: number): HTMLCanvasElement {
+/** A flower's pictures at the size it is drawn at: `cell` px each. */
+export interface Sheet {
+  from: HTMLCanvasElement;
+  cell: number;
+  across: number;
+  many: number;
+}
+/** They are made as small as they are drawn, `size` px a flower: large ones made small in every frame would glitter. */
+export function sheetOf(name: Flower, size: number): Sheet {
   const [across, many] = SHEETS[name];
-  const from = ART[name];
+  const { width } = ART[name];
   // In steps, so that a panel dragged wider makes few of them.
-  const side = Math.min(Math.round(from.width / across), Math.ceil(size / 12) * 12);
-  const name_ = `garland ${name} ${String(side)} ${String(from.width)}`;
-  return picture(name_, side * across, side * Math.ceil(many / across), (on, w, h) => {
+  const cell = Math.max(1, Math.min(Math.round(width / across), Math.ceil(size / 12) * 12));
+  const key = `garland ${name} ${String(cell)} ${String(width)}`;
+  const from = picture(key, cell * across, cell * Math.ceil(many / across), (on, w, h) => {
     on.imageSmoothingQuality = 'high';
-    on.drawImage(from, 0, 0, w, h);
+    on.drawImage(ART[name], 0, 0, w, h);
   });
+  return { from, cell, across, many };
 }
 
 /** One flower, `size` px wide, turned by `turn`; `side`: from facing us (0) to seen from its side (1). */
 export function lay(
   ctx: Ctx,
-  name: Flower,
-  at: { x: number; y: number; size: number; turn: number; side: number; flip?: boolean; sharp: number },
+  { from, cell, across, many }: Sheet,
+  at: { x: number; y: number; size: number; turn: number; side: number; flip?: boolean },
 ): void {
-  const { x, y, size, turn, side, flip = false, sharp } = at;
-  const [across, many] = SHEETS[name];
-  const from = sheetOf(name, sharp);
-  const cell = from.width / across;
+  const { x, y, size, turn, side, flip = false } = at;
   const pose = side * (many - 1);
   const first = Math.min(many - 1, Math.floor(pose));
   const seen = ctx.globalAlpha;
@@ -59,8 +64,7 @@ export function lay(
   ctx.translate(x, y);
   ctx.rotate(turn);
   if (flip) ctx.scale(-1, 1);
-  const one = (n: number, a: number): void => {
-    ctx.globalAlpha = seen * a;
+  const one = (n: number): void => {
     ctx.drawImage(
       from,
       (n % across) * cell,
@@ -73,11 +77,13 @@ export function lay(
       size,
     );
   };
-  one(first, 1);
+  one(first);
   // Between two of its pictures the next lies over it, as strong as it is near.
-  if (pose - first > 0.03 && first + 1 < many) one(first + 1, pose - first);
+  if (pose - first > 0.03 && first + 1 < many) {
+    ctx.globalAlpha = seen * (pose - first);
+    one(first + 1);
+  }
   ctx.restore();
-  ctx.globalAlpha = seen;
 }
 /** A soft round of one colour, the same all through: a shade, or a light with no lamp in it. */
 export const pool = (ink: string): HTMLCanvasElement =>
@@ -88,11 +94,11 @@ export const pool = (ink: string): HTMLCanvasElement =>
     ctx.fillStyle = round;
     ctx.fillRect(0, 0, 128, 128);
   });
-/** The shade a flower throws on what is behind it. */
-export function shade(ctx: Ctx, x: number, y: number, r: number, a: number): void {
+/** The shade (`pool`) a flower throws on what is behind it. */
+export function shade(ctx: Ctx, dark: HTMLCanvasElement, x: number, y: number, r: number, a: number): void {
   const seen = ctx.globalAlpha;
   ctx.globalAlpha = seen * a;
-  ctx.drawImage(pool('#02040c'), x - r, y - r, 2 * r, 2 * r);
+  ctx.drawImage(dark, x - r, y - r, 2 * r, 2 * r);
   ctx.globalAlpha = seen;
 }
 

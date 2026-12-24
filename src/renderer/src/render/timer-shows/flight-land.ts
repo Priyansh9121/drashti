@@ -169,14 +169,14 @@ export function layLamps(ctx: Ctx, way: Way, t: number, a: number, sun: number):
           );
         }
       }
-  // Glints on the water: many where the light comes from, few at one's feet.
+  // The water's ripples, and glints on them now here, now there.
   const glint = spark(sun > 0.3 ? '#fff0c4' : dawn > 0.55 ? '#ffd0a0' : '#dfe8ff');
-  for (const { far, n } of coming(110, 30, along, 211)) {
-    if (far < 2 || far > 22) continue;
+  for (const { far, n } of coming(170, 26, along, 211)) {
+    if (far < 1.8 || far > 20) continue;
     const twinkle = unit(Math.sin(t / (380 + 500 * chance(n, 212)) + n * 2.1)) ** 2;
-    const x = river(along + far) + 0.5 * (chance(n, 213) - 0.5);
-    const r = (0.1 + 0.12 * chance(n, 214)) * (near / far);
-    put(x, far, r, a * twinkle * (1 - hazeAt(far)) * (0.5 + 0.5 * sun), glint, 0.16);
+    const x = river(along + far) + 0.52 * (chance(n, 213) - 0.5);
+    const r = (0.09 + 0.16 * chance(n, 214)) * (near / far);
+    put(x, far, r, a * (0.16 + 0.84 * twinkle) * (1 - hazeAt(far)) * (0.6 + 0.4 * sun), glint, 0.13);
   }
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
@@ -207,14 +207,6 @@ function hill(name: 'one' | 'two' | 'three' | 'range', hour: number): HTMLCanvas
   if (!on) return null;
   on.drawImage(from, 0, 0);
   tinted(on, from, [hueAt(LIGHTS, hour), hueAt(SHADES, hour)]);
-  if (name === 'range') return on.canvas;
-  // Its foot stands in the valley's mist.
-  on.globalCompositeOperation = 'destination-out';
-  const foot = on.createLinearGradient(0, from.height * 0.66, 0, from.height * 0.95);
-  foot.addColorStop(0, 'rgba(0, 0, 0, 0)');
-  foot.addColorStop(1, 'rgba(0, 0, 0, 1)');
-  on.fillStyle = foot;
-  on.fillRect(0, from.height * 0.6, from.width, from.height);
   return on.canvas;
 }
 /** So far down its picture lies the range's gap. */
@@ -243,8 +235,9 @@ export function layMountains(ctx: Ctx, way: Way, hour: number, t: number, a: num
     );
   }
   const air = on.createLinearGradient(0, horizon - tall, 0, horizon);
-  air.addColorStop(0, hueAt(AIR, hour, 0.12));
-  air.addColorStop(0.6, hueAt(AIR, hour, 0.5));
+  air.addColorStop(0, hueAt(AIR, hour, 0.02));
+  air.addColorStop(0.55, hueAt(AIR, hour, 0.2));
+  air.addColorStop(0.85, hueAt(AIR, hour, 0.7));
   air.addColorStop(1, hueAt(AIR, hour, 0.98));
   veil(on, air, -ROOM * h, 1.1 * h);
   // The land's far edge goes over into it with nothing to see between them.
