@@ -9,7 +9,7 @@ import { languageView } from '../../../shared/language-view';
 import type { Movement, SlideStyle } from '../../../shared/looks';
 import type { Lang, RenderSlide, SlideElement, TransitionKind } from '../../../shared/model';
 import { SLOW_ZOOM_SCALE } from '../../../shared/model';
-import { isAddedTransition } from '../../../shared/transition-registry';
+import { asPressed, isAddedTransition } from '../../../shared/transition-registry';
 import { isPhase2Transition, type Phase2TransitionKind } from '../../../shared/phase2-transition-registry';
 import { hasPicture, lowerThird } from '../../../shared/program';
 import { placeContent, type Size } from '../../../shared/scaling';
@@ -24,7 +24,7 @@ import { clockHeld, engineNow, onClockJump } from './clock';
 import { WarmDrawing } from './warm-drawing';
 import { SlideMovementContext, SlideTimersContext } from './slide-timers';
 import { linesReveal, type UnitFrame, wordsReveal } from './reveal';
-import { deckSlideAt, nativeStepTiming, stepTiming } from '../../../shared/deck-show';
+import { deckSlideAt, lastChange, nativeStepTiming, stepTiming } from '../../../shared/deck-show';
 import { DECK_FIRST_FRAME } from './DeckStep';
 import { NativeDeckMotion } from './NativeDeckElement';
 import { drawsWithoutChip } from './chipless';
@@ -47,7 +47,7 @@ import { bigMoments } from './big-moments-load';
 import { TransitionShaderEffects } from './TransitionShaderEffects';
 import { reworkRevealMode } from './transition-rework-word-entry';
 import { transitionEffectPageScope } from './transition-rework-binding';
-import { TRANSITION_REWORKS, type TransitionReworkKind } from '../../../shared/transition-reworks-29';
+import type { TransitionReworkKind } from '../../../shared/transition-reworks-29';
 import { usePageReducedMotion } from './page-reduced-motion';
 import { type SlideBacking, slideBacking } from './slide-backing';
 import {
@@ -147,7 +147,10 @@ export function nextShowing(
       const native = nativeStepTiming(layer);
       if (native && prev.fade?.native && (prev.fade.start === null || now < prev.fade.start + prev.fade.ms))
         return { ...prev, afterTransition: layer };
-      const t = native?.drashti?.transition;
+      // Its click's own change: as the engine has a slide's, a Fade where it comes while the one before still runs.
+      const t = native
+        ? asPressed(native.drashti?.transition, native.shownAt, lastChange(prev.on))
+        : undefined;
       if (native && takesTime(t) && now < native.shownAt + t.durationMs)
         return {
           on: layer,
@@ -882,11 +885,7 @@ export function SlideLayerView({
   }));
   const effectFailure = useCallback(
     (kind: TransitionReworkKind) =>
-      setEffectFailures((old) => {
-        if (old.kinds.includes(kind)) return old;
-        const metadata = TRANSITION_REWORKS.find((item) => item.kind === kind);
-        return effectFailed(old, kind, metadata !== undefined && 'scene' in metadata ? 'chip' : 'kind', null);
-      }),
+      setEffectFailures((old) => (old.kinds.includes(kind) ? old : effectFailed(old, kind, 'kind', null))),
     [],
   );
   // A static render (renderToStaticMarkup: the Scene's unit tests) has no document: the operator's scope, which draws
@@ -1532,7 +1531,6 @@ export function SlideLayerView({
               outgoing={wordsOutRef}
               size={canvas}
               scope={surfaceScope}
-              gpu={chip && !effectFailures.gpu}
               onFailure={effectFailure}
             />
           )}

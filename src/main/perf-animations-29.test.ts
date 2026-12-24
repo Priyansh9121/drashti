@@ -10,6 +10,7 @@ import { type Db, openDatabase } from './db/database';
 import { PresentationRepo } from './db/presentations';
 import {
   drawnMs29,
+  TRANSITION_29_REST_MS,
   TRANSITION_29_RUNS,
   TRANSITIONS_29_COUNTER,
   transitionKept29,
@@ -35,7 +36,7 @@ afterEach(() => {
 
 describe('transitions-29: alpha.29’s Pro and Max slide transitions', () => {
   it('plays every catalogue transition that moves only in Pro or Max, once each, in the catalogue’s order', () => {
-    const rows = transitionRows29();
+    const rows = [...transitionRows29(), ...transitionRows29(true)];
     const tierOf = (kind: string) => PHASE2_TRANSITIONS.find((p) => p.kind === kind)?.tier;
     const expected = CATALOGUE_TRANSITIONS.filter(
       (t) => t.kind !== 'dissolve' && tierOf(t.kind) !== 'standard',
@@ -57,9 +58,13 @@ describe('transitions-29: alpha.29’s Pro and Max slide transitions', () => {
     }
   });
 
-  it('takes under five minutes as it presses them', () => {
+  it.each([false, true])('takes under five minutes as it presses them (the second run: %s)', (more) => {
     const ms =
-      1500 + transitionRows29().reduce((n, r) => n + TRANSITION_29_RUNS * (Math.max(r.ms, 500) + 700), 0);
+      1500 +
+      transitionRows29(more).reduce(
+        (n, r) => n + TRANSITION_29_RUNS * (Math.max(r.ms, 500) + TRANSITION_29_REST_MS),
+        0,
+      );
     expect(ms).toBeLessThanOrEqual(5 * 60_000);
     expect(TRANSITION_29_RUNS).toBeGreaterThanOrEqual(3);
   });

@@ -670,6 +670,11 @@ describe('Simple Mode locks', () => {
     expect(within(IPC.slideEditor.open, 'p-out', null)).toBe(false);
     expect(within(IPC.slideEditor.addPicture, 'p-in')).toBe(true);
     expect(within(IPC.slideEditor.addPicture, 'p-out')).toBe(false);
+    // A made background (alpha.31): a wallpaper, or for the slides that editor may edit.
+    expect(within(IPC.library.keepBackground, {}, null)).toBe(true);
+    expect(within(IPC.library.keepBackground, {}, 'p-in')).toBe(true);
+    expect(within(IPC.library.keepBackground, {}, 'p-out')).toBe(false);
+    expect(within(IPC.library.keepBackground)).toBe(false);
     expect(within(IPC.library.saveSlides, 'p-in', { presentationId: 'p-in' }, 'stamp', false)).toBe(true);
     expect(within(IPC.library.saveSlides, 'p-out', { presentationId: 'p-out' }, 'stamp', false)).toBe(false);
     expect(within(IPC.library.saveSlides, 42, {}, 'stamp', false)).toBe(false);

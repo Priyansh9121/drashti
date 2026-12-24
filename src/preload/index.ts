@@ -337,6 +337,8 @@ const bridge: DrashtiBridge = {
     keepQrLogo: (name, png) => invoke(IPC.library.keepQrLogo, name, png),
     setQrChoices: (change) => invoke(IPC.library.setQrChoices, change),
     downloadQr: (text, options) => invoke(IPC.library.downloadQr, text, options),
+    keepBackground: (background, presentationId) =>
+      invoke(IPC.library.keepBackground, background, presentationId),
     restoreRevision: (revisionId) => invoke(IPC.library.restoreRevision, revisionId),
     legacyPresentations: () => invoke(IPC.library.legacyPresentations),
     getPresentation: (id) => invoke(IPC.library.getPresentation, id),

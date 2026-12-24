@@ -1,4 +1,5 @@
-import { BIG_MOMENTS_30, phase2Maximum30, type BigMoment30 } from './big-moments30';
+import { BIG_MOMENTS_30, leastTime, phase2Maximum30, type BigMoment30 } from './big-moments30';
+import { HALL_DEPTHS, HALL_MOVES, type HallMove } from './hall-moves';
 import { TRANSITION_REWORKS as REWORKS } from './transition-reworks-29';
 /** Forty stable slots; the eighteen reviewed structures replace their variants in place. New ones go at the end. */
 export const PHASE2_TRANSITIONS = [
@@ -16,22 +17,22 @@ export const PHASE2_TRANSITIONS = [
   { kind: 'swing-in', name: 'Swing in', family: 'Move', tier: 'pro', durationMs: 750 },
   { kind: 'clock-wipe', name: 'Clock wipe', family: 'Reveal', tier: 'pro', durationMs: 900 },
   REWORKS[8],
+  HALL_DEPTHS[0],
   REWORKS[9],
-  REWORKS[10],
   { kind: 'blinds', name: 'Blinds', family: 'Reveal', tier: 'pro', durationMs: 800 },
   { kind: 'dots-open', name: 'Dots open', family: 'Reveal', tier: 'pro', durationMs: 900 },
   { kind: 'diamond', name: 'Diamond', family: 'Reveal', tier: 'pro', durationMs: 800 },
-  REWORKS[11],
+  REWORKS[10],
   { kind: 'corner-wipe', name: 'Corner wipe', family: 'Reveal', tier: 'standard', durationMs: 700 },
-  REWORKS[12],
+  REWORKS[11],
   { kind: 'soft-flare', name: 'Soft flare', family: 'Light', tier: 'pro', durationMs: 900 },
+  REWORKS[12],
+  HALL_DEPTHS[1],
   REWORKS[13],
-  REWORKS[14],
-  REWORKS[15],
   { kind: 'fold', name: 'Fold', family: 'Depth', tier: 'pro', durationMs: 750 },
   { kind: 'card-flip', name: 'Card flip', family: 'Depth', tier: 'pro', durationMs: 800 },
-  REWORKS[16],
-  REWORKS[17],
+  REWORKS[14],
+  REWORKS[15],
   {
     kind: 'letters-rise',
     name: 'Letters rise',
@@ -88,11 +89,12 @@ export const PHASE2_TRANSITIONS = [
     calmSafe: true,
     durationMs: 900,
   },
+  ...HALL_MOVES,
 ] as const;
 
 export type Phase2TransitionKind = (typeof PHASE2_TRANSITIONS)[number]['kind'];
 export type TransitionShader = Extract<(typeof PHASE2_TRANSITIONS)[number], { shader: string }>['shader'];
-export type TransitionTextureEffect = TransitionShader | BigMoment30;
+export type TransitionTextureEffect = TransitionShader | BigMoment30 | HallMove;
 export const PHASE2_TRANSITION_KINDS = PHASE2_TRANSITIONS.map((item) => item.kind);
 export const PHASE2_TRANSITION_NAMES = Object.fromEntries(
   PHASE2_TRANSITIONS.map((item) => [item.kind, item.name]),
@@ -107,7 +109,7 @@ export function phase2TransitionPace(kind: Phase2TransitionKind, speed: keyof ty
   const item = PHASE2_TRANSITIONS.find((candidate) => candidate.kind === kind);
   return Math.min(
     phase2Maximum30(kind),
-    Math.max(300, Math.round((item?.durationMs ?? 600) * PHASE2_SPEEDS[speed])),
+    Math.max(leastTime(kind, 300), Math.round((item?.durationMs ?? 600) * PHASE2_SPEEDS[speed])),
   );
 }
 

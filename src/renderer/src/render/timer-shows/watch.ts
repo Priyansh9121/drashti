@@ -186,7 +186,7 @@ const shade = (w: number, h: number, x: number, y: number, r: number): HTMLCanva
 /** The turning cage at six: the balance swings in it on its spring, six times a second. */
 function cage(ctx: CanvasRenderingContext2D, s: Scene): void {
   const { f, r, past } = s;
-  const ticks = (f.left === null ? (f.counted ?? f.t) : f.left) / 1000;
+  const ticks = (f.left ?? f.counted ?? f.t) / 1000;
   const swing = 2 * Math.sin(ticks * BEAT * Math.PI) * (past === null ? 1 : 1 - smooth(unit(past / 2200)));
   ctx.save();
   ctx.translate(s.x, s.y + CAGE.y * r);

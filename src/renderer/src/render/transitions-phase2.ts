@@ -1,4 +1,5 @@
 import type { Size } from '../../../shared/scaling';
+import { isHallMove } from '../../../shared/hall-moves';
 import {
   isPhase2Transition,
   PHASE2_TRANSITIONS,
@@ -24,7 +25,10 @@ export interface Phase2TransitionFrame extends TransitionPartsFrame {
   unit?: 'line' | 'word' | 'grapheme';
   outgoingAbove?: boolean;
   gpu?: TransitionTextureEffect;
-  /** Word/ornament shader clock, settled by p0.6; picture layers continue on their own dissolve clock. */
+  /**
+   * Word/ornament shader clock, settled by p0.6; picture layers continue on their own dissolve clock. A change of
+   * "Water, glass and light" has the slides whole on its own (hallClock).
+   */
   gpuProgress?: number;
 }
 
@@ -102,6 +106,16 @@ export function phase2PlainWordClock(kind: string, progress: number, durationMs?
   if (0.6 * length <= PHASE2_WORDS_READABLE_MS) return clamp(p / 0.6);
   // Rounded as the WebGL clock is: the stretched clock must reach 1 at 600 ms, not one ULP short.
   return clamp(Number(((p * length) / PHASE2_WORDS_READABLE_MS).toFixed(12)));
+}
+
+/**
+ * The clock of a change of "Water, glass and light" (hall-moves.ts): 0 at the press, 1 when its words can be read (by
+ * 600 ms, whatever its length, as every newer change's), 2 at its end.
+ */
+export function hallClock(progress: number, durationMs: number): number {
+  const p = clamp(progress);
+  const read = Math.min(0.75, PHASE2_WORDS_READABLE_MS / Math.max(1, durationMs));
+  return p < read ? p / read : 1 + (p - read) / (1 - read);
 }
 
 /** Seekable output only: picture/background boxes retain their complementary dissolve. */
@@ -182,7 +196,9 @@ export function transitionPhase2Frame(
       light = {
         op: Math.sin(Math.PI * q) * 0.8,
         s: lerp(0.6, 1.4, q),
-        background: 'radial-gradient(circle at 50% 50%, rgba(255,236,200,.95), rgba(255,236,200,0) 60%)',
+        // A small bright heart, its glow so faint that no large part of the screen is ever a flash (shared/flash.ts).
+        background:
+          'radial-gradient(circle at 50% 50%, rgba(255,236,200,.95), rgba(255,236,200,.5) 3.5%, rgba(255,236,200,.22) 8%, rgba(255,236,200,.19) 14%, rgba(255,236,200,.12) 34%, rgba(255,236,200,0) 60%)',
       };
       break;
     case 'fold':
@@ -217,7 +233,12 @@ export function transitionPhase2Frame(
     flash: 0,
     ...(unit ? { unit } : {}),
     ...(metadata && 'shader' in metadata ? { gpu: metadata.shader, gpuProgress: q } : {}),
-    ...(metadata && 'nativeEffect' in metadata ? { gpu: metadata.nativeEffect, gpuProgress: q } : {}),
+    ...(metadata && 'nativeEffect' in metadata
+      ? {
+          gpu: metadata.nativeEffect,
+          gpuProgress: isHallMove(kind) ? hallClock(p, durationMs ?? metadata.durationMs) : q,
+        }
+      : {}),
     ...(light ? { light: { ...pose(light, size), background: light.background } } : {}),
   };
   if (kind === 'gold-dust') {

@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { BIG_MOMENTS_30 } from '../../../shared/big-moments30';
-import { TRANSITION_KINDS, TRANSITION_NAMES } from '../../../shared/transition-registry';
+import { HALL_DEPTHS, HALL_MOVES } from '../../../shared/hall-moves';
+import { CHIP_MOVES, TRANSITION_KINDS, TRANSITION_NAMES } from '../../../shared/transition-registry';
 import { drawnSlideTransition, resolveTransitionKind } from '../render/catalogue-motion';
 import type * as DialogModule from '../ui/Dialog';
 import { transitionNote31, TransitionSelect31 } from '../ui/TransitionOptions30';
@@ -32,9 +33,11 @@ const draw = (value: string) =>
 const tiles = (html: string) => html.match(/<button[^>]*role="option"[^>]*>/gu) ?? [];
 
 describe('the gallery of slide changes (alpha.31)', () => {
-  it('has every change once, the Big moments first', () => {
-    expect(TRANSITION_GROUPS31[0]?.name).toBe('Big moments');
-    expect(TRANSITION_GROUPS31[0]?.kinds).toEqual(BIG_MOMENTS_30.map((item) => item.kind));
+  it('has every change once, Water, glass and light first, then the Big moments', () => {
+    expect(TRANSITION_GROUPS31.slice(0, 2)).toEqual([
+      { name: 'Water, glass and light', kinds: HALL_MOVES.map((item) => item.kind) },
+      { name: 'Big moments', kinds: BIG_MOMENTS_30.map((item) => item.kind) },
+    ]);
     const kinds = TRANSITION_GROUPS31.flatMap((group) => group.kinds);
     expect([...kinds].sort()).toEqual(TRANSITION_KINDS.filter((kind) => kind !== 'cut').sort());
     expect(TRANSITION_GROUPS31.every((group) => group.kinds.length > 0)).toBe(true);
@@ -46,7 +49,7 @@ describe('the gallery of slide changes (alpha.31)', () => {
     expect(all.slice(0, 3).map((tile) => /data-kind="([^"]+)"/u.exec(tile)?.[1])).toEqual([
       'none',
       'cut',
-      'gold-dust',
+      'liquid',
     ]);
     for (const mark of ['aria-selected="true"', 'tabindex="0"', 'data-autofocus']) {
       const marked = all.filter((tile) => tile.includes(mark));
@@ -67,27 +70,26 @@ describe('the gallery of slide changes (alpha.31)', () => {
     const whirlwind =
       'The boldest change: the slide breaks into pieces. Not for a slide with a murti or a saint’s photo. Reduced motion and screens that cannot draw them smoothly use Fade.';
     expect(transitionNote31('whirlwind')).toBe(whirlwind);
+    expect(transitionNote31('universes')).toBe(
+      'The longest change: the slide flies off into space, and the next comes from afar past other worlds. Not for a slide with a murti or a saint’s photo. Reduced motion and screens that cannot draw them smoothly use Fade.',
+    );
     expect(transitionNote31('gold-dust')).toMatch(/^Big moments are calm changes\./u);
     expect(transitionNote31('wipe')).toBe(
       'It moves the words; pictures always fade. With reduced motion, or on a slow computer, it is a Fade.',
     );
-    for (const kind of ['gl-page', 'barn-doors-v', 'zoom-through'])
-      expect(transitionNote31(kind), kind).toBe(
-        'The hall’s screens play this as a Fade, so that LIVE shows what they show.',
-      );
     for (const kind of ['crash-zoom', 'impact-cut', 'soft-flare'])
-      expect(transitionNote31(kind), kind).toMatch(/^The hall’s screens play this as a Fade/u);
-    // Every screen moves calmly, and nothing in the app changes that (main/looks/look-service.ts): it names no choice.
-    const fades = TRANSITION_KINDS.filter((kind) => transitionNote31(kind)?.startsWith('The hall’s screens'));
-    expect(fades).toHaveLength(12);
-    for (const kirtan of [false, true])
-      for (const kind of fades)
-        expect(resolveTransitionKind(kind, { movement: 'calm', kirtan }), kind).toBe('dissolve');
-    const moves = TRANSITION_KINDS.filter(
-      (kind) => !fades.includes(kind) && !['cut', 'dissolve'].includes(kind),
+      expect(transitionNote31(kind), kind).toBe(transitionNote31('wipe'));
+    // Where LIVE cannot draw what the hall plays, the note says so: those alone, and none says the hall plays a Fade.
+    const unseen = TRANSITION_KINDS.filter((kind) => transitionNote31(kind)?.includes('LIVE shows a Fade'));
+    expect([...unseen].sort()).toEqual(
+      [...CHIP_MOVES, ...[...HALL_MOVES, ...HALL_DEPTHS].map((item) => item.kind)].sort(),
     );
-    // The nine that always moved there, and the 44 that play since alpha.31.
-    expect(moves).toHaveLength(BIG_MOMENTS_30.length + 1 + 9 + 44);
+    for (const kind of unseen)
+      expect(resolveTransitionKind(kind, { movement: 'calm', gpuAvailable: false }), kind).toBe('dissolve');
+    // Every screen moves calmly, and nothing in the app changes that (main/looks/look-service.ts): it names no choice.
+    const moves = TRANSITION_KINDS.filter((kind) => !['cut', 'dissolve'].includes(kind));
+    // The nine that always moved there, and the 54 that play since alpha.31.
+    expect(moves).toHaveLength(HALL_MOVES.length + HALL_DEPTHS.length + BIG_MOMENTS_30.length + 1 + 9 + 54);
     const policy = { movement: 'calm', prefersReducedMotion: false, sharedRefrain: true } as const;
     for (const kind of moves)
       expect(
@@ -139,6 +141,7 @@ describe('the list that opens it', () => {
     expect(html).toContain(
       `<optgroup label="Big moments"><option value="gold-dust">${TRANSITION_NAMES['gold-dust']}`,
     );
+    expect(html).toContain('<optgroup label="Water, glass and light"><option value="liquid">Liquid<');
   });
 
   it('a Repeat Slides playlist’s has its own Cut, once', () => {

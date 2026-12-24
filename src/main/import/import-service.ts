@@ -116,6 +116,8 @@ interface Job {
   resolve(result: ImportResult): void;
 }
 
+const CANCELLED = 'Cancelled before it started.';
+
 export class ImportService {
   private readonly queue: Job[] = [];
   /** Drashti is quitting: nothing more starts, and what the stopped worker says after is not heard. */
@@ -167,9 +169,9 @@ export class ImportService {
     return this.active?.job.runId ?? null;
   }
 
-  /** Import files and folders. Resolves when the run has ended. */
-  start(paths: string[], options: ImportOptions = {}): Promise<ImportResult> {
-    return this.enqueue({ job: 'import', paths, options });
+  /** Import files and folders. Resolves when the run has ended; `signal` cancels it. */
+  start(paths: string[], options: ImportOptions = {}, signal?: AbortSignal): Promise<ImportResult> {
+    return this.enqueue({ job: 'import', paths, options }, signal);
   }
 
   /** Look for missing media in a folder (all missing items, or just these). */
@@ -177,13 +179,23 @@ export class ImportService {
     return this.enqueue({ job: 'relink', paths: [folder], options: {}, mediaIds });
   }
 
-  private enqueue(work: Omit<Job, 'runId' | 'resolve'>): Promise<ImportResult> {
+  private enqueue(work: Omit<Job, 'runId' | 'resolve'>, signal?: AbortSignal): Promise<ImportResult> {
     return new Promise((resolve) => {
+      if (signal?.aborted) {
+        resolve({ ok: false, message: CANCELLED });
+        return;
+      }
       const job: Job = { ...work, runId: randomUUID(), resolve };
+      signal?.addEventListener('abort', () => void this.cancel(job.runId), { once: true });
       this.queue.push(job);
       this.deps.onProgress({ runId: job.runId, phase: 'queued', done: 0, total: 0, current: null });
       this.next();
     });
+  }
+
+  /** The page takes a run off its line that ends with no last word of its own: never started, or its worker gone. */
+  private sayOver(runId: string): void {
+    this.deps.onProgress({ runId, phase: 'finished', done: 0, total: 0, current: null });
   }
 
   /** Stop a run: a waiting one never starts; a running one stops after the file it is on. */
@@ -191,7 +203,8 @@ export class ImportService {
     const waiting = this.queue.findIndex((j) => j.runId === runId);
     if (waiting >= 0) {
       const [job] = this.queue.splice(waiting, 1);
-      job?.resolve({ ok: false, message: 'Cancelled before it started.' });
+      job?.resolve({ ok: false, message: CANCELLED });
+      this.sayOver(runId);
       this.checkHold();
       return true;
     }
@@ -357,6 +370,7 @@ export class ImportService {
       );
       this.recordFailure(job, message);
       job.resolve({ ok: false, message });
+      this.sayOver(job.runId);
       this.deps.onFinished(null);
       this.next();
       return;
@@ -408,6 +422,7 @@ export class ImportService {
       // The result is the worker's last message (it has closed the library by then): stop it.
       worker.kill();
       job.resolve(result);
+      if (!run) this.sayOver(job.runId);
       if (run && recoveredMediaIds?.length) this.deps.onRecovered?.(recoveredMediaIds);
       this.deps.onFinished(run, finishNames({ job: job.job, finished: run !== null, shownChanged }));
       this.next();
