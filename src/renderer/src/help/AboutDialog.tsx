@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { AppInfo } from '../../../shared/app-info';
 import { appInfoParts } from '../../../shared/app-info';
+import darkLamps from '../assets/art/about-dark.webp';
+import lightLamps from '../assets/art/about-light.webp';
 import { play31 } from '../motion/answers31';
 import { CONSOLE_GLIDE30, CONSOLE_OUT30 } from '../motion/console-motion30';
 import { flourish31 } from '../motion/showpiece31';
@@ -12,29 +14,62 @@ import { closeAbout, useAbout } from './about-store';
 import './about.css';
 
 /*
- * About Drashti (alpha.28, ui29 P13): Help › About Drashti, in either mode. Drashti's three lamps drawn in Blender
+ * About Drashti (alpha.28, ui29 P13): Help › About Drashti, in either mode. Drashti's three lamps made in Blender
  * (the `about` slot, 480 × 270; the lit lamp drawn first, and kept should the picture not load), then its name and
  * version as the status bar says them, what it is for, and what it runs on. The picture is decoration: the words
- * say everything. Since alpha.31 the lamps stand on a round stand in a light from above, which is lit once as the
- * window opens (about.css).
+ * say everything. Since alpha.31 they are brass lamps (tools/ui-art/build_about_lamps.py) on a round stand in a light
+ * from above; as the window opens the light comes on and the lamps are lit one after the other, once (about.css).
  */
+const LAMPS = { light: lightLamps, dark: darkLamps } as const;
 
 /** The light comes on, then the stand's near edge is lit from its middle outwards. */
 const LIT = { light: 420, edge: 460, after: 180 } as const;
 
-/** The stand: an ellipse seen a little from above, its side, a ring turned into its top, and its near edge in two halves. */
+/** A flame catches, dips and stands: each this long after the one before. */
+const FLAMES = { first: 200, apart: 130, each: 320 } as const;
+const CATCHES: Keyframe[] = [
+  { opacity: 0 },
+  { opacity: 0.9, offset: 0.4 },
+  { opacity: 0.7, offset: 0.6 },
+  { opacity: 1 },
+];
+
+/**
+ * The stand: an ellipse seen from 13° above, as the lamps are, its side, a ring turned into its top, and its near edge
+ * in two halves.
+ */
 const STAND = {
-  side: 'M24 168A216 34 0 0 0 456 168V177A216 34 0 0 1 24 177Z',
-  top: 'M24 168A216 34 0 0 1 456 168A216 34 0 0 1 24 168Z',
-  ring: 'M44 168A196 28 0 0 1 436 168A196 28 0 0 1 44 168Z',
-  edge: ['M240 202A216 34 0 0 0 456 168', 'M240 202A216 34 0 0 1 24 168'],
-  /** Under each lamp's foot: from the left, how far down, how wide. */
-  feet: [
-    [113, 172, 27],
-    [240, 173.5, 38],
-    [367, 172, 27],
-  ],
+  side: 'M24 152A216 48.6 0 0 0 456 152V161A216 48.6 0 0 1 24 161Z',
+  top: 'M24 152A216 48.6 0 0 1 456 152A216 48.6 0 0 1 24 152Z',
+  ring: 'M42 152A198 44.5 0 0 1 438 152A198 44.5 0 0 1 42 152Z',
+  edge: ['M240 200.6A216 48.6 0 0 0 456 152', 'M240 200.6A216 48.6 0 0 1 24 152'],
 } as const;
+
+/** The three lamps lit, over the unlit ones: there with the picture, so nothing is lit before there is a lamp. */
+function Flames() {
+  const row = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    if (!row.current || !flourish31()) return;
+    const playing = [...row.current.children].map((lamp, i) =>
+      play31(lamp, CATCHES, {
+        delay: FLAMES.first + i * FLAMES.apart,
+        duration: FLAMES.each,
+        easing: CONSOLE_OUT30,
+        fill: 'backwards',
+      }),
+    );
+    return () => {
+      for (const animation of playing) animation.cancel();
+    };
+  }, []);
+  return (
+    <span ref={row} data-about-flames="">
+      <span />
+      <span />
+      <span />
+    </span>
+  );
+}
 
 /** The lamps' ground: the light from above and the stand, lit once as they are first drawn. */
 function Stage({ children }: { children: ReactNode }) {
@@ -66,9 +101,6 @@ function Stage({ children }: { children: ReactNode }) {
         <path d={STAND.side} data-face="side" />
         <path d={STAND.top} data-face="up" />
         <path d={STAND.ring} data-ring="" />
-        {STAND.feet.map(([x, y, wide]) => (
-          <ellipse key={x} cx={x} cy={y} rx={wide} ry={wide / 7} />
-        ))}
         {STAND.edge.map((half) => (
           <path key={half} d={half} pathLength={1} data-edge="" />
         ))}
@@ -103,7 +135,15 @@ export function AboutDialog() {
     >
       <div className="flex flex-col items-center gap-2 text-center">
         <Stage>
-          <Art slot="about" width={480} height={270} box={{ width: 480, height: 270 }} className="relative">
+          <Art
+            slot="about"
+            pictures={LAMPS}
+            width={480}
+            height={270}
+            box={{ width: 480, height: 270 }}
+            over={<Flames />}
+            className="relative"
+          >
             <LitLamp size={150} />
           </Art>
         </Stage>

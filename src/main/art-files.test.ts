@@ -6,18 +6,12 @@ import { decodePng } from '../../tests/e2e/png-decode';
 
 /*
  * Drashti's own art (alpha.28, ui29 P13; src/renderer/src/ui/Art.tsx): every slot it names has its files, at 1x and 2x, light and dark (the
- * opening's dark only), small enough to load at once, and nothing else is in the folder.
+ * opening's dark only), small enough to load at once, and nothing else is in the folder. About's lamps are four WebP
+ * pictures since alpha.31, each for every sharpness; how they look: main/ui-art/about-lamps.test.ts.
  */
 const FOLDER = join(__dirname, '..', 'renderer', 'src', 'assets', 'art');
-const SLOTS = [
-  'emblem-topbar',
-  'emblem-welcome',
-  'emblem-opening',
-  'empty',
-  'empty-compact',
-  'empty-start',
-  'about',
-];
+const SLOTS = ['emblem-topbar', 'emblem-welcome', 'emblem-opening', 'empty', 'empty-compact', 'empty-start'];
+const LAMPS = ['dark', 'light', 'lit-dark', 'lit-light'].map((name) => `about-${name}.webp`);
 const DARK_ONLY = ['emblem-opening'];
 
 describe('Drashti’s art files', () => {
@@ -31,9 +25,10 @@ describe('Drashti’s art files', () => {
     for (const name of wanted) expect(existsSync(join(FOLDER, name)), name).toBe(true);
   });
 
-  it('holds those files and no others, each under 40 KB', () => {
-    expect(readdirSync(FOLDER).sort()).toEqual([...wanted].sort());
+  it('holds those files, About’s four and no others, each under 40 KB (About’s under 60)', () => {
+    expect(readdirSync(FOLDER).sort()).toEqual([...wanted, ...LAMPS].sort());
     for (const name of wanted) expect(statSync(join(FOLDER, name)).size, name).toBeLessThan(40 * 1024);
+    for (const name of LAMPS) expect(statSync(join(FOLDER, name)).size, name).toBeLessThan(60 * 1024);
   });
 
   /*

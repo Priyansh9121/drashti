@@ -66,10 +66,10 @@ test('an empty place’s figure answers the mouse, rests, and gives its room to 
 });
 
 /*
- * About's three lamps stand on a stand of the same lines, in a light from above that is lit once as the window opens
- * (help/about.css). With reduced motion nothing in it moves: a28-a11y.spec.ts.
+ * About's three lamps stand on a stand of the same lines, in a light from above that is lit once as the window opens; then
+ * the lamps are lit one after the other (help/about.css). With reduced motion nothing in it moves: a28-a11y.spec.ts.
  */
-test('About is lit once as it opens, its light first and then the stand’s edge, and rests', async () => {
+test('About is lit once as it opens, its light, the stand’s edge and its three lamps, and rests', async () => {
   const { app } = await launchApp({
     DRASHTI_TEST_MOTION_AT_START: 'lively',
     DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
@@ -83,16 +83,37 @@ test('About is lit once as it opens, its light first and then the stand’s edge
     // The mouse was the last to be used: for a key nothing would move.
     await win.mouse.move(512, 300);
     await win.mouse.move(520, 300);
-    const ran = await watchMovement(win, { inside: '[data-about-stage]', but: ['[data-art]'] });
+    const ran = await watchMovement(win, {
+      inside: '[data-about-light], [data-edge], [data-about-flames]',
+    });
     await chooseMenuItem(app, 'about');
     const about = win.getByTestId('about');
     await expect(about.getByTestId('about-version')).toHaveText(/^Drashti \d+\.\d+\.\d+/);
+    const flames = about.locator('[data-about-flames] > span');
+    await expect(flames).toHaveCount(3);
     await expect
       .poll(() =>
         about.evaluate((el) => el.getAnimations({ subtree: true }).every((a) => a.playState === 'finished')),
       )
       .toBe(true);
-    expect([...(await ran())].sort()).toEqual(['about: opacity 420', 'about: strokeDasharray 460']);
+    expect([...(await ran())].sort()).toEqual([
+      'about: opacity 320',
+      'about: opacity 420',
+      'about: strokeDasharray 460',
+    ]);
+    // All three are lit, each from its own part of the one picture.
+    expect(await flames.evaluateAll((all) => all.map((one) => getComputedStyle(one).opacity))).toEqual([
+      '1',
+      '1',
+      '1',
+    ]);
+    expect(
+      await flames.evaluateAll((all) =>
+        all.every((one) =>
+          /about-lit-(?:dark|light)[^"]*\.webp/u.test(getComputedStyle(one).backgroundImage),
+        ),
+      ),
+    ).toBe(true);
     // Nothing is cut in the smallest window: the whole of it, its name and its key.
     await expect(about).toBeInViewport({ ratio: 1 });
     expect(
