@@ -54,8 +54,18 @@ export async function beginWorld(
   const profile = performanceMode() === null ? readThisComputer().profile : capabilityNow().profile;
   if (profile === 'minimal') return null;
   const slow = profile === 'light';
+  /** The canvas's own size at a step. */
+  const sizeAt = (at: number): [number, number] => {
+    const { clientWidth: width, clientHeight: height } = box;
+    const points = Math.min(
+      (SIZES[at] ?? 0.5) * Math.min(window.devicePixelRatio, slow ? 1 : 2),
+      Math.sqrt(MOST_POINTS / (width * height)),
+    );
+    return [Math.round(width * points), Math.round(height * points)];
+  };
+  let step = slow ? SIZES.length - 1 : 0;
   const canvas = document.createElement('canvas');
-  const scene = new WorldScene(canvas, !slow);
+  const scene = new WorldScene(canvas, !slow, sizeAt(step));
   try {
     const [through, ...pictures] = await Promise.all([
       lightThrough(frame),
@@ -94,7 +104,6 @@ export async function beginWorld(
   const aim: [number, number] = [0, 0];
   let wrongFor = -1;
   let speed = 1;
-  let step = slow ? SIZES.length - 1 : 0;
   let asked = 0;
   let last = 0;
   let late = 0;
@@ -111,15 +120,6 @@ export async function beginWorld(
       read();
     });
 
-  /** The canvas's own size at a step. */
-  const sizeAt = (at: number): [number, number] => {
-    const { clientWidth: width, clientHeight: height } = box;
-    const points = Math.min(
-      (SIZES[at] ?? 0.5) * Math.min(window.devicePixelRatio, slow ? 1 : 2),
-      Math.sqrt(MOST_POINTS / (width * height)),
-    );
-    return [Math.round(width * points), Math.round(height * points)];
-  };
   const shot = () => shotOf(play, box.clientWidth, box.clientHeight);
   const draw = () => {
     if (box.clientWidth > 0 && box.clientHeight > 0) scene.draw(shot(), ...sizeAt(step));
