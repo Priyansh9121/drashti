@@ -712,6 +712,7 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
     };
 
     began = Date.now();
+    waits.length = 0;
     const length = run.minutes * MINUTE;
     let over = false;
     const conductor = async (): Promise<void> => {
@@ -798,6 +799,7 @@ export async function longEvening(run: LongRun): Promise<Verdict> {
       counts,
       slides,
       late,
+      began,
       errors,
       file,
       userData,
@@ -837,8 +839,39 @@ function logSize(userData: string): number {
 }
 const sizeMb = (path: string): number => statSync(path).size / 1024 ** 2;
 
-const dispatch = (win: Page, command: Command) =>
-  win.evaluate((c) => (globalThis as PageGlobals).drashti.engine.dispatch(c), command);
+/** How long each press waited for its answer: from the window's side, through the main process and back. */
+const waits: { what: string; at: number; ms: number }[] = [];
+const dispatch = async (win: Page, command: Command) => {
+  const at = Date.now();
+  try {
+    return await win.evaluate((c) => (globalThis as PageGlobals).drashti.engine.dispatch(c), command);
+  } finally {
+    waits.push({ what: command.type, at, ms: Date.now() - at });
+  }
+};
+/** What a press waited, kind by kind; and the longest ten, with the minute of the clock each came at. */
+function waited(began: number): string[] {
+  const minute = (at: number): string => ((at - began) / MINUTE).toFixed(1);
+  const kinds = [...new Set(waits.map((w) => w.what))].sort();
+  return [
+    '| | presses | a usual one (ms) | one in a hundred takes longer than | the longest |',
+    '|---|---:|---:|---:|---:|',
+    ...kinds.map((what) => {
+      const ms = waits
+        .filter((w) => w.what === what)
+        .map((w) => w.ms)
+        .sort((a, b) => a - b);
+      const of = (part: number): string => String(ms[Math.min(ms.length - 1, Math.floor(ms.length * part))]);
+      return `| ${what} | ${String(ms.length)} | ${of(0.5)} | ${of(0.99)} | ${of(1)} |`;
+    }),
+    '',
+    `The longest: ${[...waits]
+      .sort((a, b) => b.ms - a.ms)
+      .slice(0, 10)
+      .map((w) => `${w.what} ${String(w.ms)} ms at ${minute(w.at)} min`)
+      .join(', ')}.`,
+  ];
+}
 async function must(win: Page, command: Command): Promise<void> {
   const done = await dispatch(win, command);
   if (!done.ok) throw new Error(`${command.type} was refused: ${done.message}`);
@@ -1113,6 +1146,7 @@ interface Seen {
   counts: Partial<Record<Happening['what'], number>>;
   slides: number;
   late: number;
+  began: number;
   errors: ReadonlyMap<string, number>;
   file: (name: string) => string;
   userData: string;
@@ -1303,6 +1337,10 @@ function judge(seen: Seen): Verdict {
       (r) =>
         `- ${(r.hour * 60).toFixed(0)} min: ${String(r.behindMs)} ms behind (${String(r.flashes)} flashes, the furthest ${String(r.furthestMs)} ms from that)`,
     ),
+    '',
+    '## How long a press waited for its answer',
+    '',
+    ...waited(seen.began),
     '',
     '## Frames',
     '',
