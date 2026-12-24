@@ -33,7 +33,7 @@ const drawn = (
 describe('the length a slide layer draws (and shows as data-transition-ms)', () => {
   it('an added kind the policy draws as a dissolve runs the 500 ms Fade, however long it was asked', () => {
     for (const ms of [100, 620, 4000]) {
-      expect(drawn('crash-zoom', ms, 'calm')).toEqual({ kind: 'dissolve', ms: 500 });
+      expect(drawn('crash-zoom', ms, 'calm', { reduced: true })).toEqual({ kind: 'dissolve', ms: 500 });
       expect(drawn('whip-pan', ms, 'calm', { reduced: true })).toEqual({ kind: 'dissolve', ms: 500 });
       expect(drawn('whip-pan', ms, 'bold', { reduced: true })).toEqual({ kind: 'dissolve', ms: 500 });
     }

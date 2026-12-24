@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { BIG_MOMENTS_30 } from '../../../shared/big-moments30';
-import { HALL_MOVES } from '../../../shared/hall-moves';
+import { HALL_DEPTHS, HALL_MOVES } from '../../../shared/hall-moves';
 import { bigMoments } from './big-moments-load';
 import { setDrawsWithoutChip } from './chipless';
 import { warmBigMoments } from './WarmUp';
 
 /*
- * A hall screen's and the stream's warm-up paints every Big moment and "Water, glass and light" part-way before the
- * first show: what draws them (a
- * piece of its own, alpha.31) is there before it draws. One that came with the drawing up would leave them a fade.
+ * A hall screen's and the stream's warm-up paints every Big moment, "Water, glass and light", the doors and the passage
+ * part-way before the first show: what draws them (a piece of its own, alpha.31) is there before it draws. One that came
+ * with the drawing up would leave them a fade.
  */
 afterEach(() => {
   setDrawsWithoutChip(false);
@@ -25,7 +25,7 @@ describe("the warm-up's Big moments", () => {
   it('have what draws each of them before a hall screen’s warm-up draws', async () => {
     await warmBigMoments('output');
     expect(Object.keys(bigMoments.now()?.BIG_MOMENT_BACKENDS ?? {}).sort()).toEqual(
-      [...BIG_MOMENTS_30, ...HALL_MOVES].map((item) => item.kind).sort(),
+      [...BIG_MOMENTS_30, ...HALL_MOVES, ...HALL_DEPTHS].map((item) => item.kind).sort(),
     );
   });
 });

@@ -137,15 +137,22 @@ describe('a change the volunteer chose', () => {
     expect(hall('words')).toEqual({ kind: 'words', ms: 800, movement: 'calm', words: 'words' });
   });
 
-  it('is over in about a second, whatever was saved or paced; its usual pace is never cut', () => {
+  it('is over in about a second, whatever was saved or paced; its usual pace is never cut but in one', () => {
     expect(LONGEST_CHOSEN_MS31).toBe(1100);
     for (const kind of WORD_MOVES31)
       for (const requestedMs of [1500, 10_000])
         expect(hall(kind, {}, { requestedMs }).ms, kind).toBe(LONGEST_CHOSEN_MS31);
     for (const kind of WORD_MOVES31.filter((kind) => isAddedTransition(kind)))
       expect(hall(kind, {}, { requestedMs: 100 }).ms, kind).toBe(300);
-    for (const { kind, durationMs } of CATALOGUE_TRANSITIONS.filter((t) => WORD_MOVES31.includes(t.kind)))
-      expect(hall(kind, {}, { requestedMs: durationMs }).ms, kind).toBe(durationMs);
+    const usual = CATALOGUE_TRANSITIONS.filter((t) => WORD_MOVES31.includes(t.kind));
+    for (const { kind, durationMs } of usual)
+      expect(hall(kind, {}, { requestedMs: durationMs }).ms, kind).toBe(
+        Math.min(durationMs, LONGEST_CHOSEN_MS31),
+      );
+    // Particles to words is made 1.3 s long: its words stand at 600 ms, so only its stillness is cut.
+    expect(usual.filter((t) => t.durationMs > LONGEST_CHOSEN_MS31).map((t) => t.kind)).toEqual([
+      'gl-particles',
+    ]);
     // A kirtan's Word by word, drawn as Line cascade, too.
     expect(hall('words', {}, { kirtan: true, requestedMs: 5000 }).ms).toBe(LONGEST_CHOSEN_MS31);
   });

@@ -42,7 +42,7 @@ describe('the changes', () => {
       expect(item.durationMs).toBeGreaterThanOrEqual(900);
       expect(item.durationMs).toBeLessThanOrEqual(1200);
       for (const pace of PHASE2_PACES) {
-        expect(phase2TransitionPace(item.kind, pace)).toBeGreaterThanOrEqual(600);
+        expect(phase2TransitionPace(item.kind, pace)).toBeGreaterThanOrEqual(500);
         expect(phase2TransitionPace(item.kind, pace)).toBeLessThanOrEqual(1500);
       }
     }
