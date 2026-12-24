@@ -230,7 +230,8 @@ export function useFocusTrap(
 export type DialogSize = 'sm' | 'md' | 'lg' | 'xl' | 'full';
 
 const widths: Record<DialogSize, string> = {
-  sm: 'w-[min(28rem,100%)]',
+  // Room for the three keys of Keep your changes? on one line.
+  sm: 'w-[min(31rem,100%)]',
   md: 'w-[min(40rem,100%)]',
   lg: 'w-[min(56rem,100%)]',
   xl: 'w-[min(64rem,100%)]',
