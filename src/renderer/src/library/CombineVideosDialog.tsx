@@ -15,6 +15,7 @@ import { Progress } from '../ui/Progress';
 import { focusQuietly } from '../ui/quiet-focus';
 import { Checkbox } from '../ui/Toggle';
 import { Truncate } from '../ui/Truncate';
+import { Waiting } from '../ui/Waiting';
 import {
   acceptsCombinedVideo,
   closeCombineVideos,
@@ -148,6 +149,7 @@ export function Combine({
                   data-state={job.state}
                 >
                   <p role="status" className={job.state === 'failed' ? 'text-danger-fg' : undefined}>
+                    {job.state === 'preparing' && <Waiting kind="making" className="mr-1.5" />}
                     {line}
                   </p>
                   {more.map((words) => (

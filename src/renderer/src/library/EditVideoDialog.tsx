@@ -1,4 +1,3 @@
-import { Words31 } from '../ui/Answers31';
 import { ClipExportPanel } from '../video-analysis/ClipExportPanel';
 import { ProxyInfo } from '../video-analysis/ProxyInfo';
 import type { MediaMarkers } from '../../../shared/markers';
@@ -60,6 +59,7 @@ import { openSoundPicture } from './sound-picture';
 import { whileHeld } from '../ui/while-held';
 import { MoreAbout } from '../ui/MoreAbout';
 import { Checkbox } from '../ui/Toggle';
+import { WaitWords } from '../ui/Waiting';
 import { TypedNumber, TypedNumberField } from '../stage/TypedNumberField';
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
@@ -106,9 +106,7 @@ export function LoadEditor({ mediaId, name }: { mediaId: string; name: string })
         </>
       }
     >
-      <p role={problem ? 'alert' : 'status'}>
-        <Words31>{problem ?? 'Opening the video…'}</Words31>
-      </p>
+      <p role={problem ? 'alert' : 'status'}>{problem ?? <WaitWords>Opening the video…</WaitWords>}</p>
     </Dialog>
   );
 }
@@ -478,6 +476,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
             </Button>
             <Button
               variant="primary"
+              waits={saving}
               disabled={saving || (!dirty && kept.state !== 'failed')}
               onClick={() => {
                 void save();

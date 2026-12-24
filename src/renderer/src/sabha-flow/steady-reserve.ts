@@ -55,7 +55,7 @@ export type ReserveBy = 'faces' | 'bound' | 'width';
  * The longest Back, Next, Now and Next up wait for the rest once the flow's own faces are in (review S18): the document's
  * fonts (every load in the window) and the layout's frames. A bound on a wait, the kind of alpha.22's 1 s valve on the
  * stream's hold, not another path: the same measuring, sooner. Three times the app's half second before a wait is said
- * (LOADING_AFTER_MS, ui/States.tsx): "Getting Now and Next up ready…" is said from half a second, the controls come by
+ * (LONG_WAIT_MS, ui/Waiting.tsx): "Getting Now and Next up ready…" is said from half a second, the controls come by
  * a second and a half once the faces are in. The flow's own faces it never cuts short (CI's Mac, S18: a slow runner's
  * faces came after it, and a room measured without them was another): local files, they settle, loaded or failed.
  */

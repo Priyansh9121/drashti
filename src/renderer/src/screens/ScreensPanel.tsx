@@ -22,11 +22,12 @@ import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { ConfirmDialog, Dialog } from '../ui/Dialog';
 import { Field, Select, TextInput } from '../ui/Field';
-import { Blend, Crop, Monitor, Plus, ScanEye, Wand2 } from '../ui/icons';
+import { Blend, Crop, Plus, ScanEye, Wand2 } from '../ui/icons';
 import { openSetup } from '../setup/setup-store';
 import { Kbd } from '../ui/Kbd';
 import { Notice } from '../ui/Notice';
 import { SectionTitle } from '../ui/Panel';
+import { LineFigure } from '../ui/LineFigure';
 import { EmptyState, Loading } from '../ui/States';
 import { Checkbox } from '../ui/Toggle';
 import { nodesAction } from '../nodes/nodes-store';
@@ -575,7 +576,7 @@ export function ScreensPanel({ onClose, platform }: { onClose: () => void; platf
           </Button>
         </form>
         {snapshot?.groups.every((g) => g.role === 'stream') && (
-          <EmptyState icon={Monitor} title="No screen groups yet" compact first>
+          <EmptyState figure={<LineFigure name="projector" />} title="No screen groups yet" compact first>
             A group shows one picture on several displays, for example Main Hall. Add one above.
           </EmptyState>
         )}
