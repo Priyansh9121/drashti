@@ -99,6 +99,8 @@ vec4 seen(vec3 p) {
 /** For a fragment: noise that is the same on every graphics chip, and the light. */
 export const MATTER = `
 const vec3 LIGHT = normalize(vec3(-.46, -.62, .64));
+/** \`n\`, but not known beforehand: a loop so long stays a loop, and the chip makes the program a sixth sooner. */
+int turns(int n) { return n + int(min(0., gl_FragCoord.w)); }
 float hash(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * .1031);
   q += dot(q, q.yzx + 33.33);
@@ -111,7 +113,7 @@ float noise(vec2 p) {
 }
 float fbm(vec2 p) {
   float a = .5, s = 0.;
-  for (int i = 0; i < 5; i++) { s += a * noise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= .5; }
+  for (int i = turns(5); i > 0; i--) { s += a * noise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= .5; }
   return s;
 }
 /** What polished gold mirrors: a warm room, a bright window above left, a dark floor. */
@@ -151,7 +153,7 @@ float letters(vec2 at, float soft) {
 /** Towards the letter, as long as it is steep there: taken from a ring of places \`wide\` round it (a share of the plate). */
 vec2 slope(vec2 at, vec2 wide) {
   vec2 s = vec2(0);
-  for (int i = 0; i < 8; i++) {
+  for (int i = turns(8); i > 0; i--) {
     float a = float(i) * .7853982;
     vec2 d = vec2(cos(a), sin(a));
     s += d * letters(at + d * wide, .6);
