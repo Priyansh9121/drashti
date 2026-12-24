@@ -7,12 +7,15 @@ import { LIT31 } from './stage31';
 
 /*
  * Sheets in layers (alpha.31, the owner's king-like look, 25 Dec): as a dialog, a sheet or the Library opens, what lies
- * behind it steps back a touch, and comes forward again as it closes. The playlists and the slides alone: LIVE, the show
- * controls, the bars and the warnings stand where they stand, and with anything on the screens nothing moves at all, since
+ * behind it steps back a touch, and comes forward again as it closes. The playlists' column and the slides alone: LIVE, the
+ * show controls, the bars, the tools and the warnings stand where they stand, and with anything on the screens nothing moves at all, since
  * a slide's row may be pressed beside an open dialog then (ui/beside-show31.ts).
  */
 export const STEP_BACK = 0.985;
-const BEHIND = '[data-arrangement-slot="left"], [data-arrangement-slot="middle"]';
+const BEHIND = [
+  ...['left', 'middle', 'wallpaper'].map((slot) => `[data-arrangement-slot="${slot}"]`),
+  '[data-left-edge]',
+].join();
 
 /** The middle of `whole` as a transform-origin of a part of it, so that the parts go back as one sheet. */
 export const originIn = (whole: Box31, part: Box31): string =>

@@ -7,22 +7,29 @@ import { declarationsOf } from './testing/window-style-rules';
 
 /* What is pointed at in a list of choices, a pane of glass (ui/follow-light.css; alpha.31). How it goes: ui/follow-light.test.ts. */
 const SHEET = 'ui/follow-light.css';
-const room = said31(SHEET, '--follow31-wash:');
+const room = said31(SHEET, '--follow31:');
+const own = saying31('--follow31-wash:').find((rule) =>
+  rule.selectors.some((s) => s.includes('data-key-tone')),
+);
 /** How much of a mix is its second colour, or its first where that one says so. */
 const share = (mix: string | undefined) =>
   Number(/ ([\d.]+)%(?:, transparent)?\)$/u.exec(mix ?? '')?.[1]) / 100;
 
-it('has its words at 7:1 and its quiet ones at 4.5:1 in all 55 colours, on a panel, a menu and the ground', () => {
+it('has its words at 7:1 and its quiet ones at 4.5:1 in every colour, on a panel, a menu and the ground', () => {
   const mix = room['--follow31-wash'] ?? '';
   expect(mix).toMatch(/^color-mix\(in oklab, var\(--console-h2\), var\(--console-tx\) \d+%\)$/u);
   const lights = parts31(/^linear-gradient\((.+)\)$/su.exec(room['--follow31'] ?? '')?.[1] ?? '').slice(1);
   expect(lights).toHaveLength(2);
   for (const light of lights)
     expect(light).toMatch(/^color-mix\(in srgb, var\(--follow31-wash\) \d+%, transparent\)$/u);
+  // Dark keys in a light window: the colour's own glow, not the keys' wash.
+  expect(own?.selectors.join()).toContain("[data-base='light'][data-key-tone='own']");
+  expect(own?.body).toContain('color-mix(in oklab, var(--console-acb), var(--console-ac) 30%)');
   for (const entry of APPROVED_COLOURS_30) {
-    const { id, t } = entry;
+    const { id, t, dark } = entry;
     const { paint } = glass31(entry);
-    const wash = oklabMix(t.h2, 1 - share(mix), t.tx);
+    const ownKeys = !dark && t.kt !== undefined && t.kt !== t.tx;
+    const wash = ownKeys ? oklabMix(t.acb, 0.7, t.ac) : oklabMix(t.h2, 1 - share(mix), t.tx);
     for (const light of lights)
       for (const ground of ['bg', 's1', 's2'] as const) {
         const pane = over(wash, share(light), t[ground]);
@@ -31,8 +38,8 @@ it('has its words at 7:1 and its quiet ones at 4.5:1 in all 55 colours, on a pan
         expect(contrastRatio(paint(`var(--console-quiet-${ground})`).hex, pane), at).toBeGreaterThanOrEqual(
           4.5,
         );
-        // It is seen: another step than the ground it lies on.
-        expect(contrastRatio(t[ground], pane), at).toBeGreaterThan(1.03);
+        // It is seen, on the blackest ground as well (Eclipse Night's own wash is all but black).
+        if (light === lights[0]) expect(contrastRatio(t[ground], pane), at).toBeGreaterThan(1.25);
       }
   }
 });
@@ -42,7 +49,7 @@ it('is one gradient and three lines without a blur, the same on the way as on th
   expect(lines).toHaveLength(3);
   for (const line of lines) expect(line).toMatch(/^inset 0 (?:0|-?1px) 0 (?:1px )?light-dark\(/u);
   const worn = saying31('var(--follow31)').map((rule) =>
-    rule.body.replace('background-color: transparent; ', ''),
+    rule.body.replace('background-color: var(--follow-ground, transparent); ', ''),
   );
   expect(worn).toHaveLength(2);
   expect(new Set(worn).size).toBe(1);

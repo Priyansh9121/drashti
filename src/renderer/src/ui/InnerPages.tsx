@@ -95,6 +95,8 @@ function comesIn(node: HTMLElement, deeper: boolean, from: Gone): void {
       copy,
       [
         { transform: 'translateX(0%)', opacity: 1 },
+        // Its words are gone before the new ones are read in their place.
+        { opacity: 0, offset: 0.6 },
         { transform: `translateX(${String(-way * INNER_PAGE.goes)}%)`, opacity: 0 },
       ],
       { duration: INNER_PAGE.ms, easing: MORPH31, fill: 'forwards' },
