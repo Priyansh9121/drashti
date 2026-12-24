@@ -60,6 +60,8 @@ export interface NodeServiceDeps {
   write?: (key: string, run: () => void) => void;
   screens: ScreenRepo;
   settings: { get(name: string): unknown; set(name: string, value: unknown): void };
+  /** The ports that are this computer's phones' (network-service.ts). Left out: none. */
+  phonePorts?(): number[];
   /** What a node joining after the last pointed message should load. */
   pointed(): PointedClip | null;
   spawn(): LinkWorker;
@@ -121,6 +123,7 @@ export interface NodeServiceDeps {
   copyRateOverride?: number | null;
 }
 
+/** Where this computer's nodes were paired, when that is not DEFAULT_NODE_PORT. */
 const PORT_SETTING = 'nodes.port';
 /** Copies go at most this fast, and slower while Main is on air or recording. */
 export const COPY_RATE = 30 * 1024 * 1024;
@@ -203,6 +206,19 @@ export class NodeService implements EngineTransport {
     return parsed.success ? parsed.data : DEFAULT_NODE_PORT;
   }
 
+  /** The port nodes use here now: where they are paired, or where a first one is being paired; null: none. */
+  get portInUse(): number | null {
+    return this.deps.nodes.list().length > 0 ? this.port : this.boundPort;
+  }
+
+  /** The ports to try, in turn: paired nodes know theirs only; before the first is paired, any but the phones'. */
+  private ports(): number[] {
+    const { port } = this;
+    if (this.deps.portOverride || this.deps.nodes.list().length > 0) return [port];
+    const phones = this.deps.phonePorts?.() ?? [];
+    return Array.from({ length: 10 }, (_, n) => port + n).filter((p) => p <= 65535 && !phones.includes(p));
+  }
+
   /** At start: listen again if nodes are paired. */
   resume(): void {
     this.updateWorker();
@@ -262,8 +278,10 @@ export class NodeService implements EngineTransport {
     worker.send({ type: 'offer', offer: this.offer });
     for (const n of this.deps.nodes.list()) this.pushScreens(n.id);
     this.pushWanted(true);
+    const [port = this.port, ...orElse] = this.ports();
     const options: LinkOptions = {
-      port: this.port,
+      port,
+      orElse,
       bind: this.deps.bind,
       cert: identity.cert,
       key: identity.key,
@@ -666,6 +684,8 @@ export class NodeService implements EngineTransport {
       const names = new Set(this.deps.nodes.list().map((n) => n.name));
       let name = node.name;
       for (let n = 2; names.has(name); n++) name = `${node.name} ${n}`;
+      if (this.boundPort !== null && this.boundPort !== this.port)
+        this.deps.settings.set(PORT_SETTING, this.boundPort);
       const row = this.deps.nodes.add({ ...node, name });
       this.deps.log('info', `Nodes: paired “${row.name}” from ${node.address}`);
       this.offer = null;
@@ -988,7 +1008,7 @@ export class NodeService implements EngineTransport {
               code: this.offer.code,
               expiresAt: this.offer.expiresAt,
               addresses: this.deps.addresses(),
-              port: this.boundPort ?? this.port,
+              port: this.boundPort ?? this.ports()[0] ?? this.port,
             }
           : null,
     };

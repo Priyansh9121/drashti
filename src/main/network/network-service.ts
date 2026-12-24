@@ -155,6 +155,8 @@ export interface NetworkDeps {
   /** How bookkeeping reaches the library: when it is free, never waiting (Session 15). Left out: at once. */
   write?: (key: string, run: () => void) => void;
   settings: { get(name: string): unknown; set(name: string, value: unknown): void };
+  /** The port this computer's nodes use (node-service.ts): never the phones'. Null, or left out: none do. */
+  nodePort?(): number | null;
   spawn(): NetworkWorker;
   /** How the server is set up for this port (where the pages are, FFmpeg, the address to listen on). */
   serverOptions(port: number): ServerOptions;
@@ -453,6 +455,8 @@ export const WINDOW_ARGS: Partial<Record<DeviceOp, (args: Record<string, unknown
 
 const ON_SETTING = 'network.on';
 const PORT_SETTING = 'network.port';
+/** Where the secure address opened, for this port of Drashti's: the phones paired there find it there again (alpha.31). */
+const SECURE_PORT_SETTING = 'network.securePort';
 /** A pairing code is dropped after this many wrong tries, whoever made them. */
 const WRONG_TRIES = 10;
 /** How often last-seen times are written to the library (never on each request). */
@@ -477,6 +481,8 @@ interface PairingMade {
 }
 
 const portSchema = z.number().int().min(MIN_NETWORK_PORT).max(MAX_NETWORK_PORT);
+const nodesPort = (port: number) =>
+  `Port ${port} is the one this computer’s nodes use. Choose another port for Drashti.`;
 /** A device's name as the operator gives it: cleaned as Rename… cleans a name (C15, FT-1). */
 const nameSchema = cleanNameSchema(DEVICE_NAME_MAX);
 /** After the secure address answers, how long a waiting code holds back so Phones' new lines show first (alpha.28). */
@@ -628,6 +634,19 @@ export class NetworkService implements EngineTransport {
     return parsed.success ? parsed.data : DEFAULT_NETWORK_PORT;
   }
 
+  /** The secure address's port: the one phones were paired at, unless this computer's nodes use it (they come first). */
+  private get securePort(): number {
+    const kept = portSchema.safeParse(this.deps.settings.get(SECURE_PORT_SETTING));
+    const nodes = this.deps.nodePort?.() ?? null;
+    return kept.success && kept.data !== nodes ? kept.data : securePortFor(this.port, nodes);
+  }
+
+  /** The ports that are the phones', listening now or not: a first node's link keeps off them. */
+  get ports(): number[] {
+    const paired = this.deps.settings.get(SECURE_PORT_SETTING) ?? this.deps.phoneTls?.kept() ?? null;
+    return paired === null ? [this.port] : [this.port, this.securePort];
+  }
+
   /** At start: listen again if the operator left it on. */
   resume(): void {
     if (this.on) this.startServer();
@@ -760,7 +779,7 @@ export class NetworkService implements EngineTransport {
   /** The secure address as the Phones panel shows it (alpha.28), or null where Drashti offers none. */
   private secureView(port: number): SecureAddressView | null {
     if (!this.deps.phoneTls) return null;
-    const securePort = this.secureBound ?? securePortFor(port);
+    const securePort = this.secureBound ?? this.securePort;
     const first = this.ipv4Now()[0];
     const on = this.serverState === 'listening' && this.secureState === 'on' && this.secureFiles !== null;
     const files = on ? this.secureFiles : null;
@@ -799,7 +818,7 @@ export class NetworkService implements EngineTransport {
   /** What the network worker listens with at the secure address. */
   private secureListen(files: PhoneTlsFiles): SecureListen {
     return {
-      port: securePortFor(this.port),
+      port: this.securePort,
       cert: files.cert,
       key: files.key,
       authority: files.authority,
@@ -823,6 +842,10 @@ export class NetworkService implements EngineTransport {
       this.secureBound = result.port;
       this.secureMessage = null;
       this.deps.log('info', `Network: secure address on port ${result.port}`);
+      if (this.deps.settings.get(SECURE_PORT_SETTING) !== result.port) {
+        const write = this.deps.write ?? ((_key: string, run: () => void) => run());
+        write(SECURE_PORT_SETTING, () => this.deps.settings.set(SECURE_PORT_SETTING, result.port));
+      }
     } else {
       this.secureState = 'failed';
       this.secureBound = null;
@@ -943,13 +966,14 @@ export class NetworkService implements EngineTransport {
     if (!parsed.success)
       return { ok: false, message: `Choose a port from ${MIN_NETWORK_PORT} to ${MAX_NETWORK_PORT}.` };
     if (parsed.data === this.port) return { ok: true, status: this.status() };
+    if (parsed.data === this.deps.nodePort?.()) return { ok: false, message: nodesPort(parsed.data) };
     this.deps.settings.set(PORT_SETTING, parsed.data);
+    this.deps.settings.set(SECURE_PORT_SETTING, null);
     this.deps.log('info', `Network: port set to ${parsed.data}`);
-    if (this.worker) {
-      void this.stopServer().then(() => {
-        if (this.on) this.startServer();
-      });
-    }
+    // Refused at the port before, it has no worker: it starts at this one all the same.
+    void this.stopServer().then(() => {
+      if (this.on) this.startServer();
+    });
     this.serverChanged();
     return { ok: true, status: this.status() };
   }
@@ -958,6 +982,13 @@ export class NetworkService implements EngineTransport {
 
   private startServer(): void {
     if (this.worker) return;
+    if (this.port === this.deps.nodePort?.()) {
+      this.serverState = 'failed';
+      this.message = nodesPort(this.port);
+      this.deps.log('warn', `Network: could not start (${this.message})`);
+      this.serverChanged();
+      return;
+    }
     this.serverState = 'starting';
     this.message = null;
     const worker = this.deps.spawn();
