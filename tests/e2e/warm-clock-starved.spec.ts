@@ -2,7 +2,8 @@ import type { BrowserWindow, Event as ElectronEvent } from 'electron';
 import { expect, test, type Page } from '@playwright/test';
 import { MOVEMENTS } from '../../src/shared/looks';
 import { TRANSITION_KINDS } from '../../src/shared/model';
-import { HELD_FADES31, WORD_MOVES31 } from '../../src/shared/transition-registry';
+import { isHallMove } from '../../src/shared/hall-moves';
+import { WORD_MOVES31 } from '../../src/shared/transition-registry';
 import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { streamPage } from './stream-helpers';
 
@@ -193,23 +194,15 @@ test('a stream throttled before navigation keeps every transition after a measur
     for (const movement of MOVEMENTS)
       for (const kind of TRANSITION_KINDS.filter((entry) => entry !== 'cut')) {
         // Drawn on Calm as on Bold where it is chosen (alpha.31), and warmed once, on Bold.
-        if (movement === 'calm' && WORD_MOVES31.includes(kind)) continue;
+        if (movement === 'calm' && (WORD_MOVES31.includes(kind) || isHallMove(kind))) continue;
         const scene = evidence.scenes.find((entry) => entry.key === `${kind}/${movement}`);
         expect(scene, `${kind}/${movement} is present`).toBeDefined();
         expect(scene?.fade, `${kind}/${movement} keeps its actual data-fade after starvation`).not.toBeNull();
         // The late GPU result has not been delivered yet: Program's context is still GPU-eligible.
         // Match drawnAs(..., true), including active shader/scene kinds, until say() below.
-        const fallback = movement === 'calm' && HELD_FADES31.includes(kind);
-        if (fallback) {
-          expect(scene?.kind, `${kind}/${movement} draws the established 500ms fallback to completion`).toBe(
-            '',
-          );
-          expect(Number(scene?.fade)).toBe(1);
-        } else {
-          expect(scene?.kind).toBe(kind === 'refrain-hold' ? 'focus-pull' : kind);
-          expect(Number(scene?.fade), `${kind}/${movement} is still part-way`).toBeGreaterThan(0.3);
-          expect(Number(scene?.fade), `${kind}/${movement} has not finished`).toBeLessThan(0.7);
-        }
+        expect(scene?.kind).toBe(kind === 'refrain-hold' ? 'focus-pull' : kind);
+        expect(Number(scene?.fade), `${kind}/${movement} is still part-way`).toBeGreaterThan(0.3);
+        expect(Number(scene?.fade), `${kind}/${movement} has not finished`).toBeLessThan(0.7);
       }
     await program.evaluate(() => {
       const times: string[] = [];

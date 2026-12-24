@@ -108,6 +108,15 @@ export function nativeStepTiming(layer: TimingLayer): NativeStepTiming | null {
   return { ...clock, still: clock.still && (layer.stepFromMs ?? 0) > 0, motion, durationMs };
 }
 
+/** The change a slide up last came through, and when that began: its latest click's own, else the slide's. */
+export function lastChange(layer: TimingLayer & { transition?: Transition }): {
+  shownAt: number;
+  transition?: Transition;
+} {
+  const click = nativeStepTiming(layer);
+  return click?.drashti ? { shownAt: click.shownAt, transition: click.drashti.transition } : layer;
+}
+
 /**
  * The element that draws a deck's picture: the slide's picture of one of its steps' last frames (the import makes the
  * slide's picture its last step's), else its first picture. The screens draw the step showing in its place; a

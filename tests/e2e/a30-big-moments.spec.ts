@@ -1,8 +1,10 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
 import { BIG_MOMENTS_30 } from '../../src/shared/big-moments30';
 import {
   launchApp,
+  letTimePass,
   operatorPage,
   operatorReady,
   openLibrary,
@@ -13,12 +15,22 @@ import {
   importAndGetIds,
   type PageGlobals,
 } from './helpers';
-import { makeSlides, goLive, engineState, holdClock, setTransition } from './placeholder-slides';
+import {
+  changeOver,
+  drawPicture,
+  engineState,
+  goLive,
+  halves,
+  holdClock,
+  makeSlides,
+  setTransition,
+} from './placeholder-slides';
 import { recordMomentHall, timeMomentHall } from './big-moment-recording';
 import { makeTestVideo } from './test-media';
-import { writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { pressDuringMoment } from './big-moment-controls';
 import { streamWatched } from './hall-looks';
+import { gridOf } from './pixels';
 import { momentOccupancy } from './big-moment-occupancy';
 import { decodePng } from './png-decode';
 
@@ -114,7 +126,16 @@ for (const moment of moments)
             console.log('NATIVE_LOG', message.text());
         });
       await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('off'));
-      const [picture] = await importAndGetIds(win, [resolve('resources/opening/default.jpg')]);
+      // Drawn here for the one that throws the slide away into space: the bundled one is a portrait of a saint.
+      const file =
+        moment.kind === 'universes'
+          ? await drawPicture(
+              win,
+              join(mkdtempSync(join(tmpdir(), 'drashti-moment-')), 'Placeholder place.png'),
+              halves('200,120,40', '40,90,160'),
+            )
+          : resolve('resources/opening/default.jpg');
+      const [picture] = await importAndGetIds(win, [file]);
       if (!picture) throw new Error('Bundled picture not imported');
       const id = await makeSlides(
         win,
@@ -152,6 +173,8 @@ for (const moment of moments)
       await expect(win.getByTestId('slide-thumb')).toHaveCount(4);
       await win.getByTestId('slide-thumb').first().click();
       const start = async (index: number, held = true) => {
+        // The one that is a Fade when it is pressed in the middle of another.
+        if (moment.kind === 'universes') await changeOver(win);
         // Freeze before Go: a slow test-driver RPC must not retire the real transition before setup seeks it.
         await holdClock(app, held ? await app.evaluate(() => Date.now()) : null);
         expect(await goLive(win, id, index)).toMatchObject({ ok: true });
@@ -181,6 +204,11 @@ for (const moment of moments)
             ),
           )),
         );
+        // Its worlds are made while Next shows the slide, and the clock moves here in one leap: what the hall has some
+        // 170 ms for, and leaves to a fade when it comes too late, is waited for at the change's own first frame.
+        if (moment.kind === 'universes')
+          for (const page of [hall, stream])
+            await expect(page.locator('[data-transition-shader="universes"]')).toBeVisible();
         return revealAt;
       };
       const occupancy = [];
@@ -395,6 +423,102 @@ for (const moment of moments)
         test.info().outputPath(`${moment.kind}-background-timing.json`),
         JSON.stringify(timing, null, 2),
       );
+    } finally {
+      await holdClock(app, null);
+      await app.close();
+    }
+  });
+
+if (!asked || asked === 'universes')
+  test('universes, with its worlds not ready: a Fade to its end, never black, and nothing of them late', async () => {
+    test.setTimeout(180_000);
+    const { app } = await launchApp({
+      DRASHTI_TEST_CLOCK_HOLD: '1',
+      DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
+      DRASHTI_WINDOWED_OUTPUTS: '1',
+    });
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      await setUpScreen(win, 'Moment hall', 0);
+      const hall = await outputPage(app);
+      await outputReady(hall);
+      await hall.emulateMedia({ reducedMotion: 'no-preference' });
+      // The worlds' pictures are held back, as on a slow disk or the mandir's Wi-Fi.
+      await hall.evaluate(() => {
+        const files = { asked: 0, come: false };
+        (globalThis as { momentFiles?: typeof files }).momentFiles = files;
+        const get = globalThis.fetch.bind(globalThis);
+        globalThis.fetch = async (...what) => {
+          if (typeof what[0] === 'string' && what[0].includes('webp')) {
+            files.asked++;
+            // eslint-disable-next-line no-restricted-syntax -- in the page: a picture is held back until it may come
+            while (!files.come) await new Promise((later) => setTimeout(later, 20));
+          }
+          return get(...what);
+        };
+      });
+      const id = await makeSlides(
+        win,
+        'Big moment late',
+        [
+          { words: 'Placeholder one', wordsColor: '#ffffff', background: '#5a6f9a' },
+          { words: 'Placeholder two', wordsColor: '#101b2e', background: '#f3e3c3' },
+        ],
+        { kind: 'universes', durationMs: 2800 },
+      );
+      const canvas = hall.locator('[data-transition-shader="universes"]');
+      const layer = hall.locator('[data-layer="slide"]');
+      const light = async () => {
+        const { light } = await gridOf(hall);
+        return light.reduce((sum, v) => sum + v, 0) / light.length;
+      };
+      const start = async (index: number) => {
+        await changeOver(win);
+        await holdClock(app, await app.evaluate(() => Date.now()));
+        expect(await goLive(win, id, index)).toMatchObject({ ok: true });
+        const shownAt = (await engineState(win)).layers.slide?.shownAt;
+        if (!shownAt) throw new Error('No real shownAt');
+        return shownAt;
+      };
+      await holdClock(app, (await start(0)) + 2900);
+      await expect(layer).not.toHaveAttribute('data-fading', 'true');
+      const before = await light();
+      const at = await start(1);
+      const seen: number[] = [];
+      for (let elapsed = 0; elapsed <= 2800; elapsed += 100) {
+        await holdClock(app, at + elapsed);
+        if (elapsed === 1400) {
+          // Half-way they come after all: made and ready, they are left alone until the next change.
+          expect(
+            await hall.evaluate(() => {
+              const { momentFiles } = globalThis as { momentFiles?: { asked: number; come: boolean } };
+              if (momentFiles) momentFiles.come = true;
+              return momentFiles?.asked ?? 0;
+            }),
+          ).toBeGreaterThan(0);
+          await letTimePass(hall, 2000, 'the worlds are made, and would be drawn if they were let');
+        }
+        seen.push(await light());
+        await expect(canvas.locator('visible=true'), `${String(elapsed)} ms`).toHaveCount(0);
+      }
+      await holdClock(app, at + 2900);
+      await expect(layer).not.toHaveAttribute('data-fading', 'true');
+      const after = await light();
+      expect(after).toBeGreaterThan(before + 0.1);
+      // From the darker slide to the lighter one it only grows lighter: no black between them, and no way back.
+      for (const [i, now] of [...seen, after].entries())
+        expect(now, `${String(i * 100)} ms of ${JSON.stringify(seen)}`).toBeGreaterThanOrEqual(
+          (seen[i - 1] ?? before) - 0.005,
+        );
+      expect(seen[14]).toBeGreaterThan(before + 0.02);
+      expect(seen[14]).toBeLessThan(after - 0.02);
+      // They are there for the next one, which comes as itself.
+      const next = await start(0);
+      await holdClock(app, next);
+      await expect(canvas).toBeVisible();
+      await holdClock(app, next + 1400);
+      await expect(canvas).toBeVisible();
     } finally {
       await holdClock(app, null);
       await app.close();

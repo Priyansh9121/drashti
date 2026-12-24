@@ -6,7 +6,6 @@ import {
   phase2TransitionPace,
   type Phase2TransitionKind,
 } from '../../../shared/phase2-transition-registry';
-import { HELD_FADES31 } from '../../../shared/transition-registry';
 import { isTransitionRework } from '../../../shared/transition-reworks-29';
 import { resolveTransitionDuration, resolveTransitionKind } from './catalogue-motion';
 import { curvedEdge31 } from './curved-reveal31';
@@ -173,14 +172,13 @@ describe('Steady is the reviewed frame; Quick, Reduced motion and Calm draw as b
   );
 
   it.each(PHASE2_TRANSITIONS.map((item) => item.kind))(
-    '%s: Calm keeps a chosen kind at its pace, but fades one that is held in 500 ms (alpha.31)',
+    '%s: Calm keeps a chosen kind at its pace (alpha.31)',
     (kind) => {
-      const plays = !HELD_FADES31.includes(kind);
       for (const pace of PHASE2_PACES) {
         const durationMs = phase2TransitionPace(kind, pace);
         const resolved = resolveTransitionKind(kind, { movement: 'calm', gpuAvailable: true });
-        expect(resolved).toBe(plays ? kind : 'dissolve');
-        expect(resolveTransitionDuration(kind, resolved, durationMs)).toBe(plays ? durationMs : 500);
+        expect(resolved).toBe(kind);
+        expect(resolveTransitionDuration(kind, resolved, durationMs)).toBe(durationMs);
       }
     },
   );

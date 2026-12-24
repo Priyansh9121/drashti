@@ -17,3 +17,12 @@ export function leaveThenRelease(element: { remove(): void } | null, release: ()
   // eslint-disable-next-line no-restricted-syntax -- decides no frame: the layer has already left; only when its GPU context is let go
   setTimeout(release, GPU_RELEASE_AFTER_MS);
 }
+
+/**
+ * A canvas's size, set only where it differs. Every canvas has its size before its graphics context: a size set after
+ * it, even the one it has, makes the page wait for the graphics chip (10 to 27 ms, and more on a busy one).
+ */
+export function sizeCanvas(canvas: { width: number; height: number }, width: number, height: number): void {
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+}

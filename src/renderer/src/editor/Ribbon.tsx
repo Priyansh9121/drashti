@@ -1,3 +1,4 @@
+import { leastTime } from '../../../shared/big-moments30';
 import { useState } from 'react';
 import { DARKEN_STRENGTHS, MAX_TRANSITION_MS } from '../../../shared/model';
 import { slidesOf } from '../../../shared/slide-edit';
@@ -267,6 +268,9 @@ export function MotionGroup() {
   const transition = slide?.transition ?? null;
   const [seconds, setSeconds] = useState<string | null>(null);
   const [taking, setTaking] = useState<string | null>(null);
+  /** The least its change may take, and what it takes: never less, whatever was saved. */
+  const least = leastTime(transition?.kind ?? '', 100);
+  const takes = String(Math.max(least, transition?.durationMs ?? 800) / 1000);
   return (
     <div className={`${GROUP_ROW} max-[1100px]:[&>span[aria-hidden]]:mx-[3px]`} data-testid="motion-group">
       <Cluster name="Comes on with">
@@ -281,12 +285,12 @@ export function MotionGroup() {
               data-testid="motion-transition-seconds"
               className="h-7 w-20"
               unit="s"
-              min={0.1}
+              min={least / 1000}
               max={MAX_TRANSITION_MS / 1000}
               step={0.1}
               disabled={!slide || deck || master || !transition || transition.kind === 'cut'}
-              value={taking ?? String((transition?.durationMs ?? 800) / 1000)}
-              onFocus={() => setTaking(String((transition?.durationMs ?? 800) / 1000))}
+              value={taking ?? takes}
+              onFocus={() => setTaking(takes)}
               onBlur={() => setTaking(null)}
               onChange={(e) => {
                 setTaking(e.target.value);
@@ -301,7 +305,7 @@ export function MotionGroup() {
                   now.kind !== 'cut'
                 )
                   set(
-                    { transition: { ...now, durationMs: Math.round(n * 1000) } },
+                    { transition: { ...now, durationMs: Math.max(least, Math.round(n * 1000)) } },
                     `transition:${slide?.id ?? ''}`,
                   );
               }}

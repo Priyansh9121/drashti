@@ -33,7 +33,7 @@ With no tool open, **On screen** under the buttons lists **Slide**, **Background
 3. **Shift+→** jumps to the start of the next item; **Shift+←** to the item before.
 4. A presentation's name clicked with nothing up: **Next** starts it from its first slide.
 
-**A clicker**, the small remote a presenter holds, works also while you type in a box of one line, have a menu open or drag a row. In a box of several lines, or in a list, its keys move through that instead: click an empty part of the window first.
+**A clicker**, the small remote a presenter holds, works also while you type in a box of one line, have chosen something in a list, have a menu open or drag a row. In a box of several lines, or while a list of the computer’s own is open, its keys move through that instead: click an empty part of the window first.
 
 The show goes on while a window such as **Report a Problem** is open over it: press **Next**, **Back**, **Black-out** and the clears with the mouse, wherever they stay bright. The keyboard's keys wait until you close that window.
 

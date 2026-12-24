@@ -26,6 +26,32 @@ const layer = (id: string, shownAt: number, transition?: SlideLayer['transition'
 const none = { on: null, off: null, fade: null };
 
 describe('the slide layer on a screen', () => {
+  it('comes through a deck’s clicks by Through the universes, and by a Fade where one still runs', () => {
+    const through = { transition: { kind: 'universes' as const, durationMs: 300 }, mode: 'instead' as const };
+    const up = layer('deck', 1000);
+    const deck = {
+      steps: [],
+      media: [],
+      motion: { effects: [], stepsMs: [0, 0, 0, 0, 0], approximate: false },
+      stepTransitions: { 1: through, 2: through, 4: through },
+    };
+    const at = (step: number, stepAt?: number): SlideLayer => ({
+      ...up,
+      slide: { ...up.slide, deck },
+      step,
+      ...(stepAt === undefined ? {} : { stepAt }),
+    });
+    const whole = { on: at(0), off: null, fade: null };
+    const first = nextShowing(whole, at(1, 5000), 5010);
+    expect(first.fade).toEqual({ kind: 'universes', ms: 1200, start: 5000 });
+    expect(nextShowing(first, at(2, 5250), 5260).fade).toEqual({ kind: 'dissolve', ms: 500, start: 5250 });
+    expect(nextShowing(first, at(2, 6300), 6310).fade).toEqual({ kind: 'universes', ms: 1200, start: 6300 });
+    // A click with no change of its own runs none: the next one's plays, straight after it.
+    const third = nextShowing(first, at(3, 9000), 9010);
+    expect(third.fade).toBeNull();
+    expect(nextShowing(third, at(4, 9200), 9210).fade).toEqual({ kind: 'universes', ms: 1200, start: 9200 });
+  });
+
   it('cuts, or dissolves from the slide that was up while there is time left', () => {
     const a = layer('a', 1000);
     const shown = nextShowing(none, a, 1000);

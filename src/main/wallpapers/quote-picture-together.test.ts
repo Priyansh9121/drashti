@@ -34,7 +34,7 @@ function setup() {
       drawn += 1;
       const id = `drawn-${String(drawn)}`;
       add.run(id, 'image', `${name}.png`, `ab/${id}`);
-      return Promise.resolve(id);
+      return Promise.resolve({ ok: true, mediaId: id });
     },
     changed: () => undefined,
   });

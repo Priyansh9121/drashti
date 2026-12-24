@@ -61,7 +61,7 @@ export function createOutputEffectBackend(canvas: HTMLCanvasElement): OutputEffe
     });
   };
   try {
-    renderer.setPixelRatio(1);
+    // Its pixel ratio is 1 already: setting it would set the canvas's size again.
     renderer.setClearColor(0x000000, 0);
     renderer.debug.checkShaderErrors = true;
     renderer.debug.onShaderError = () => {

@@ -28,7 +28,7 @@
 }
 [data-slip-printer] > :first-child {
   color: #f7c871;
-  font-weight: 600;
+  font-weight: 700;
 }
 [data-slip-printer][data-ready] > :first-child {
   color: #8fd9a8;

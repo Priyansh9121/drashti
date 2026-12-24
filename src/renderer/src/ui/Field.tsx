@@ -308,7 +308,7 @@ export function Slider({
               <i key={stop} style={{ left: `${String(((Number(stop) - min) / (max - min)) * 100)}%` }} />
             ))}
             <span>
-              <b data-value={format(value)} data-stop={named[value]} />
+              <b data-slider-now="" data-value={format(value)} data-stop={named[value]} />
             </span>
           </span>
         )}

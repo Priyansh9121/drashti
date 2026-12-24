@@ -1,6 +1,5 @@
 import type { TransitionReworkKind } from '../../../shared/transition-reworks-29';
-export type WordEntryCurve =
-  'smooth' | 'out-cubic' | 'in-out-cubic' | 'sine' | 'out-quint' | 'two-stage' | 'in-cubic';
+export type WordEntryCurve = 'smooth' | 'out-cubic' | 'in-out-cubic' | 'sine' | 'out-quint' | 'two-stage';
 export interface ReworkWordMetric {
   index: number;
   x: number;
@@ -24,12 +23,10 @@ const roots: Record<TransitionReworkKind, readonly [number, number, WordEntryCur
   'uncover-left': [0.07, 0.47, 'in-out-cubic'],
   'slide-settle': [0.13, 0.43, 'two-stage'],
   'diagonal-wipe': [0.12, 0.49, 'out-cubic'],
-  'barn-doors-v': [0.1, 0.5, 'out-cubic'],
   'circle-corner': [0.1, 0.49, 'smooth'],
   'wipe-up': [0.04, 0.42, 'two-stage'],
   'glint-pass': [0.025, 0.44, 'sine'],
   'lamp-bloom': [0.055, 0.49, 'sine'],
-  'zoom-through': [0.08, 0.5, 'in-cubic'],
   'step-back': [0.04, 0.49, 'out-cubic'],
   'lines-settle': [0.18, 0.5, 'smooth'],
   'words-drift': [0.045, 0.31, 'out-quint'],
@@ -132,13 +129,6 @@ export function reworkWordCue(kind: TransitionReworkKind, unit: ReworkWordMetric
       });
       return cue(Math.max(0, event - 0.035), Math.min(0.49, event + 0.085));
     }
-    case 'barn-doors-v': {
-      const hinge = (2 / Math.PI) * Math.asin(Math.abs(2 * x - 1));
-      return cue(
-        0.1 + 0.2 * hinge + (x > 0.5 ? 0.035 : 0) + 0.012 * row,
-        0.18 + 0.29 * hinge + (x > 0.5 ? 0.01 : 0) + 0.012 * row,
-      );
-    }
     case 'circle-corner': {
       const px = 200 + 880 * x,
         py = 280 + 140 * y;
@@ -172,11 +162,6 @@ export function reworkWordCue(kind: TransitionReworkKind, unit: ReworkWordMetric
         start = 0.055 + 0.29 * angle;
       return cue(start, start + 0.1 + 0.02 * (1 - Math.min(1, Math.hypot(dx, dy))));
     }
-    case 'zoom-through': {
-      const ring = Math.min(2, Math.floor((1 - Math.max(Math.abs(2 * x - 1), Math.abs(2 * y - 1))) * 3)),
-        lead = 0.01 * x;
-      return cue(([0.08, 0.19, 0.32][ring] ?? 0.08) + lead, ([0.23, 0.36, 0.49][ring] ?? 0.23) + lead);
-    }
     case 'step-back': {
       const terrace = Math.min(2, Math.floor((1 - y) * 3)),
         start = ([0.04, 0.17, 0.3][terrace] ?? 0.04) + 0.04 * (1 - Math.abs(2 * lineX - 1));
@@ -201,9 +186,6 @@ export function reworkWordAlpha(cue: ReworkWordCue, progress: number): number {
       break;
     case 'out-cubic':
       alpha = 1 - (1 - p) ** 3;
-      break;
-    case 'in-cubic':
-      alpha = p ** 3;
       break;
     case 'in-out-cubic':
       alpha = p < 0.5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2;

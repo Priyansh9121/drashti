@@ -305,7 +305,7 @@ for (const scene of [
           .toBe(0);
       await operation('tool-pointed-at', async () => {
         await rail.hover();
-        await expect(rail.locator('.placed-tool-now')).toBeVisible();
+        await expect(rail).toHaveCSS('background-image', /linear-gradient/u);
       });
       const card = win.getByTestId('top-card');
       await operation('top-card', async () => {

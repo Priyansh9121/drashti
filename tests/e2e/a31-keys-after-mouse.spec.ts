@@ -25,8 +25,8 @@ import { editorClosed, openEditor, openToolPanel } from './tool-window';
  * What the mouse was on last never takes the show's keys (alpha.31): until then a clicker's Next after a sound level was
  * clicked turned the hall's sound down by ten and left the slide standing, after LIVE's time bar it sent what plays 30 s
  * back, and after a tick or a list it did nothing. Reached with Tab, each keeps its keys. And the F-keys act from New
- * message's own window. Nor is a clicker's Page Down lost where the operator types or has a menu open: neither has a use
- * for it.
+ * message's own window. Nor is a clicker's Page Down lost where the operator types, is on a closed list or has a menu
+ * open: none has a use for it.
  */
 const seekTo = async (win: Page) => (await engineState(win)).layers.audio?.seek?.toMs ?? null;
 
@@ -223,6 +223,14 @@ test('typing in a field of one line, or a menu open: a clicker’s presses are N
   );
   const name = made.getByRole('textbox', { name: 'Message name' });
   await clickerWhileTyping(made, name, 'in New message’s window');
+  const words = made.getByRole('textbox', { name: 'Message words' });
+  await words.fill('{place}');
+  const list = made.getByRole('combobox', { name: 'How {place} is filled' });
+  const how = await list.inputValue();
+  await list.focus();
+  await clicker(made, 'on a closed list there');
+  await expect(list).toHaveValue(how);
+  await words.fill('');
   await name.fill('');
   // The window goes on the press, before its answer is back.
   await name.press('Escape').catch(() => undefined);

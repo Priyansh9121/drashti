@@ -12,12 +12,6 @@ export interface ReworkBindingOptions extends ReworkSurfaceOptions {
   host: HTMLDivElement;
   size: Size;
   words: () => readonly HTMLElement[];
-  /**
-   * Called once when the binding must draw again after it gave its own surface back (its page hidden). A GPU
-   * scene's release loses that canvas's context for good (transition-rework-backend forces it lost), so
-   * the caller mounts a fresh canvas and binds again, rather than the binding failing on the spent one.
-   */
-  onCanvasSpent?: () => void;
 }
 export interface ReworkBinding {
   paint(frame: TransitionReworkPaint, progress: number, size: Size): 'painted' | 'inactive' | 'fallback';
@@ -40,9 +34,7 @@ export function bindTransitionRework(
   const doc = options.host.ownerDocument;
   let disposed = false,
     failed = false,
-    dirty = true,
-    spent = false,
-    asked = false;
+    dirty = true;
   let surface: ReworkSurface | null = null;
   let reading: ReworkReadingRect[] = [],
     measuredWidth = 0,
@@ -52,12 +44,8 @@ export function bindTransitionRework(
     for (const root of options.words()) invalidateReworkWordLayout(root);
   };
   const release = () => {
-    const old = surface;
+    surface?.dispose();
     surface = null;
-    if (!old) return;
-    // Its canvas never draws again: a GPU scene's backend forces that context lost.
-    spent = true;
-    old.dispose();
   };
   const failure = () => {
     if (failed || disposed) return;
@@ -70,13 +58,7 @@ export function bindTransitionRework(
       release();
       return;
     }
-    if (!surface && spent && options.onCanvasSpent) {
-      // Shown again after our own release: ask once for a fresh canvas. Only a real loss or a failed creation fails.
-      if (!asked) {
-        asked = true;
-        options.onCanvasSpent();
-      }
-    } else if (!surface)
+    if (!surface)
       try {
         surface = factory({ ...options, visible: true, onFailure: failure });
       } catch {
@@ -123,10 +105,7 @@ export function bindTransitionRework(
       if (failed) return 'fallback';
       if (!surface || doc.hidden || !options.visible) return 'inactive';
       try {
-        const painted = surface.paint(frame, progress, size, measure(size));
-        // A surface still loading its GPU backend (sc-pstart) draws nothing yet, as before there was one.
-        if (painted === 'pending') return 'inactive';
-        if (painted) return 'painted';
+        if (surface.paint(frame, progress, size, measure(size))) return 'painted';
       } catch {
         /* Native Fade survives a paint or browser-resource failure. */
       }

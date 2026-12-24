@@ -21,17 +21,17 @@ describe('the GPU the Max effects draw on (B011)', () => {
       for (const m of text.matchAll(/powerPreference:\s*([^,;\n}]+)/gu))
         asked.push(`${file}: ${(m[1] ?? '').trim()}`);
     }
-    // The three Max effect backends, and the probe itself (by name).
-    for (const backend of [
-      'max-ornament-backend.ts',
-      'transition-rework-backend.ts',
-      'output-effect-three.ts',
-    ])
+    // The Max effect backends, and the probe itself (by name).
+    for (const backend of ['max-ornament-backend.ts', 'output-effect-three.ts'])
       expect(
         asked.some((a) => a.endsWith(`${backend}: '${MAX_EFFECT_POWER_PREFERENCE}'`)),
         backend,
       ).toBe(true);
-    expect(asked.some((a) => a.endsWith('capability.ts: MAX_EFFECT_POWER_PREFERENCE'))).toBe(true);
+    for (const named of ['capability.ts', 'hall-moves.ts'])
+      expect(
+        asked.some((a) => a.endsWith(`${named}: MAX_EFFECT_POWER_PREFERENCE`)),
+        named,
+      ).toBe(true);
     // None asks another GPU.
     expect(
       asked.filter(
