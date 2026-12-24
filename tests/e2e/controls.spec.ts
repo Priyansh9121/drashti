@@ -120,6 +120,25 @@ test('held by the mouse until it is full, it is done', async () => {
     await expect(key).toBeVisible();
     await settled(win);
     const at = await middle(win, '[data-testid="screen-remove-confirm"] [data-hold]');
+    // What is drawn of it in every frame, from before the mouse is on it until it is gone.
+    await key.evaluate((key) => {
+      const seen: { filled: number; open: boolean }[] = [];
+      (globalThis as typeof globalThis & { keySeen?: typeof seen }).keySeen = seen;
+      const face = key.querySelector('[data-hold-fill] > span');
+      const look = () => {
+        if (!key.isConnected || !face) return;
+        const left = parseFloat(getComputedStyle(face).translate) || 0;
+        const lids = [...key.querySelectorAll('svg > path:nth-child(n + 4)')];
+        seen.push({
+          filled: 100 + left,
+          open:
+            key.querySelector('svg[data-moves]') !== null ||
+            lids.some((lid) => (parseFloat(getComputedStyle(lid).rotate) || 0) !== 0),
+        });
+        requestAnimationFrame(look);
+      };
+      look();
+    });
     await win.mouse.move(at.midX, at.midY);
     await win.mouse.down();
     // It fills, also just after the show has changed (the screen above), inside the key alone, and is gone when it is full,
@@ -129,6 +148,14 @@ test('held by the mouse until it is full, it is done', async () => {
     expect(fill && fill.x >= at.x && fill.x + fill.width <= at.x + at.width).toBe(true);
     await expect(rows).toHaveCount(0);
     await win.mouse.up();
+    // Its bin stays shut, pointed at and pressed as well, until the key is more than half full; then it opens.
+    const seen = await win.evaluate(
+      () =>
+        (globalThis as typeof globalThis & { keySeen?: { filled: number; open: boolean }[] }).keySeen ?? [],
+    );
+    expect(seen.filter(({ filled }) => filled > 5 && filled < 50).length).toBeGreaterThan(3);
+    expect(seen.filter(({ filled, open }) => filled < 50 && open)).toEqual([]);
+    expect(seen.some(({ open }) => open)).toBe(true);
   } finally {
     await app.close();
   }
