@@ -134,8 +134,7 @@ describe('the owner’s colours: nineteen of glass, 53 shiny ones and two simple
     // The owner, 23 Dec: "use multiple colours maybe 5-6 different colours, (different for buttons, toggle, hover, etc.)".
     // Then "bring the button and shiny and other required animations in all appearances". What is chosen has a colour of its
     // own in those five, and the colour's own metal, which may be Next's, in the rest. The two simple ones have no colour.
-    for (const { id, group, t: paints } of APPROVED_COLOURS_30) {
-      const t = paints as Record<keyof typeof paints, string>;
+    for (const { id, group, t } of APPROVED_COLOURS_30) {
       const jobs = [t.acb, t.k2, t.h2, t.tg, t.live];
       if (group !== 'Simple') jobs.push(t.sl);
       if (FIVE.includes(id)) jobs.push(t.ch);
@@ -143,7 +142,7 @@ describe('the owner’s colours: nineteen of glass, 53 shiny ones and two simple
         jobs.length,
       );
       // Keys of another tone than the window's have words of their own, the quiet ones too (styles/glass-material.css).
-      const own = approvedConsoleVars30(paints)['--console-kt'] ?? 'initial';
+      const own = approvedConsoleVars30(t)['--console-kt'] ?? 'initial';
       const words = own === 'initial' ? t.tx : own;
       const quiet = words === t.tx ? t.mu : words;
       for (const face of [t.k1, t.k2, t.k3]) {

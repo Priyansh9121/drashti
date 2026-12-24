@@ -132,9 +132,9 @@ describe('the eight made for a purpose', () => {
       expect(luminance(ground), ground).toBeLessThanOrEqual(0.03);
     // No white, and no paint of its own with more blue in it than red: that is what keeps eyes awake at night.
     expect(luminance(t.tx)).toBeLessThanOrEqual(0.76);
-    for (const [key, paint] of Object.entries(t)) {
+    for (const [key, paint] of Object.entries<string | undefined>(t)) {
       if (['lvp', 'lvpt', 'live', 'lvs', 'kg', 'ln'].includes(key)) continue;
-      for (const hex of paint.match(/#[0-9a-f]{6}/gu) ?? []) {
+      for (const hex of paint?.match(/#[0-9a-f]{6}/gu) ?? []) {
         const [red, , blue] = linear(hex);
         expect(blue, `${key} ${hex}`).toBeLessThan(red);
         // Nothing but LIVE, Next and the words themselves is brighter than a third of white.
