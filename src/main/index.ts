@@ -459,6 +459,7 @@ import { createPdfCopyWindow } from './library/pdf-copy-window';
 import { openGalleryWindow } from './windows/gallery-window';
 import { createConsoleAppearanceService } from './appearance/appearance-service';
 import { isNewInstall, ownSchema } from './appearance/appearance-file';
+import { ACCESS_PAGE_COLOUR, coloursFor } from './appearance/page-colours';
 import { createOperatorWindow } from './windows/operator-window';
 import { gpuInfoUpdated } from './windows/rendering-gpu';
 import { performanceMode } from './windows/web-preferences';
@@ -1199,7 +1200,9 @@ const appearance = createConsoleAppearanceService({
     log.info(line);
   },
 });
-handleSync(IPC.appearance.now, (event) => appearance.nowFor(BrowserWindow.fromWebContents(event.sender)));
+handleSync(IPC.appearance.now, (event) =>
+  coloursFor(appearance, BrowserWindow.fromWebContents(event.sender), event.senderFrame?.url ?? ''),
+);
 
 const health = new LiveHealth((line) => log.info(line));
 const healthPages = new Map<number, { at: number; live: boolean }>();
@@ -1925,7 +1928,7 @@ async function startMain(selfTest: boolean): Promise<void> {
       version: appVersion(),
       selfTest,
       ...(testComputerName === undefined ? {} : { computerName: testComputerName }),
-      background: () => appearance.background(),
+      background: () => appearance.background(ACCESS_PAGE_COLOUR),
       fromOperator,
       operatorWindow: () => operatorWindow,
       open: () => {
@@ -4393,7 +4396,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   // What is live is saved as it changes; after an unexpected stop it goes back on the screens.
   const liveWriter = new LiveStateWriter(recoveryFiles, {
     clockSet: () => engine.clockSetNow(),
-    slideId: () => engine.slideAt(),
+    slideAt: () => engine.slideAt(),
     log: (message) => {
       log.warn(message);
     },

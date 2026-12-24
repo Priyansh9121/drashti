@@ -53,9 +53,9 @@ If a link says **Not Found**, no version has been published yet. Whoever looks a
 
 1. Give the computer the surest connection there is: a network cable to the mandir's internet if you can, with a phone's hotspot ready as a spare.
 2. Start Drashti. On its very first start it asks how the computer will be used: choose **Main: run the show here** (for a node, see section 8: a node needs no Gmail of its own).
-3. Drashti opens on its lock screen, **Let this computer in**. Under **Request Access**, type your Gmail (and your name), then press **Request Access**. It says the person who approves access has been emailed.
+3. Drashti opens on its lock screen, **Let this computer in**. Type your Gmail (and your name), then press **Request Access**. It says the person who approves access has been emailed.
 4. When they approve, the screen says **Approved** (it asks every 30 seconds, or press **Check Again**), and an email, "Your Drashti token", comes to your Gmail with a token in groups of four letters and figures.
-5. Under **I Have a Token**, type the same Gmail and the token, then press **Let This Computer In**. Drashti opens, and from then on opens on this computer until its access is taken away.
+5. The screen opens the token's boxes. Type the token, or paste it whole, then press **Let This Computer In**. Drashti opens, and from then on opens on this computer until its access is taken away.
 
 A token works once, on one computer, and runs out after 3 days unused; keep it as private as a password. For a second computer with the same Gmail, **Request Access** there says the Gmail is already approved: ask the person who approves access to give access again, and a new token comes by email. What happens without the internet, or when access is taken away, is in section 5 (**Access by Gmail**).
 

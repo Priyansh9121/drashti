@@ -138,6 +138,8 @@ function Handle({
       data-testid={testId}
       className={cx(
         'absolute top-0 bottom-0 z-10 w-3 -translate-x-1/2 cursor-ew-resize rounded-sm bg-primary-hi outline-offset-2',
+        // The keyboard's ring lies on the film's own pictures: black within it and white round it, one of them is seen.
+        'focus-visible:shadow-[0_0_0_2px_black,0_0_0_6px_white]',
         side === 'start' ? 'rounded-r-none' : 'rounded-l-none',
       )}
       style={{ left: `${at(valueMs, durationMs)}%` }}
