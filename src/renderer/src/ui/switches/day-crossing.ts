@@ -121,7 +121,7 @@ export function drawnBack(now: Rgb, was: Rgb): [blend: Blend, paint: string][] {
   const sum = each(now, was, (a, b) => a + b);
   // Two that are more than white together: turned over by all but a little of itself, or the dark one would be black.
   const [a, b] = [255 * light(now), 255 * light(was)];
-  const much = Math.max(...sum) > 255 && a > b ? (a - b) / (2 * a - 255) : 1;
+  const much = Math.max(...sum) > 255 && a > b ? Math.min(1, (a - b) / (2 * a - 255)) : 1;
   return [
     ['difference', css(much < 1 ? [255, 255, 255] : each(sum, sum, (part) => Math.min(255, part)), much)],
     ['color', css(was)],
