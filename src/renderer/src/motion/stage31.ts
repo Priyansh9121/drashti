@@ -48,14 +48,14 @@ function outline31(
 }
 
 /**
- * The window but for these places, as one cut. A place inside another is left to that one: two holes would fill up.
+ * The window but for these places, as one cut (`round`: their corners, unless one says its own). A place inside another is left to that one: two holes would fill up.
  * `lids`: dialogs that lie over the places already. What they cover is not in sight, so it is dimmed as they are: the
  * second dialog left a white slab of the first one lit where LIVE stood behind it.
  */
 export function holedCut31(
   width: number,
   height: number,
-  holes: readonly Box31[],
+  holes: readonly (Box31 & { round?: number })[],
   round = 10,
   lids: readonly Box31[] = [],
 ): string {
@@ -87,7 +87,7 @@ export function holedCut31(
       .filter((lid) => lid.width > 0 && lid.height > 0)
       .sort((a, b) => b.width * b.height - a.width * a.height);
     if (covered[0] && inside(hole, covered[0])) return [];
-    const r = Math.min(round, hole.width / 2, hole.height / 2);
+    const r = Math.min(hole.round ?? round, hole.width / 2, hole.height / 2);
     const right = (box: Box31) => box.left + box.width;
     const foot = (box: Box31) => box.top + box.height;
     const near = (apart: number) => Math.abs(apart) < 0.5;

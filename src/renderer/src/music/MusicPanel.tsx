@@ -48,6 +48,7 @@ import {
   SkipForward,
 } from '../ui/icons';
 import { Checkbox } from '../ui/Toggle';
+import { LineFigure } from '../ui/LineFigure';
 import { EmptyState } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import {
@@ -158,7 +159,7 @@ export function MusicPanel({ platform = 'darwin' }: MusicPanelProps = {}) {
           {/* The tools' one empty state (ui29 audit TL6): what this is for, and the ways in, Create playlist the one
               strong way, the other two quieter. */}
           <EmptyState
-            icon={ListMusic}
+            figure={<LineFigure name="stand" />}
             title="No audio playlists yet"
             first
             compact
