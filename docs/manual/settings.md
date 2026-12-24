@@ -6,7 +6,7 @@ How Drashti looks on this computer, how it opens, and what it does by itself: ba
 
 **What it is.** Where the parts of the Pro Mode window sit. There is one arrangement, **A Console**: the library on the left, the slides in the middle, LIVE on the right, the ten tools down the far right, and the bar with **Clear all**, **Help** and **Black-out** along the bottom.
 
-The top bar has the date, what is live, **Stream**, **Phones**, **Picture in Picture**, the number of screens, **Screens**, **Audience**, **Stage** and the **Pro** and **Simple** switch. In a narrow window their words give way to icons: rest the mouse on one to read its name. A long line of what is live ends in “…”: rest the mouse on it to read it whole. Simple Mode keeps its own plain window, in the chosen colours.
+The top bar has the date, what is live, **Stream**, **Phones**, **Picture in Picture**, the number of screens, **Screens**, **Audience**, **Stage** and the **Pro** and **Simple** switch. In a narrow window their words give way to icons: rest the mouse on one to read its name. Rest it on any of them for a moment and a small card says how it stands, before you press: whether you are on air and for how long, which phones are connected, what each screen shows now. The card closes by itself as the mouse leaves. A long line of what is live ends in “…”: rest the mouse on it to read it whole. Simple Mode keeps its own plain window, in the chosen colours.
 
 **When you would use it.** There is nothing to choose. You can make the columns wider or narrower to suit the desk.
 
@@ -14,6 +14,10 @@ The top bar has the date, what is live, **Stream**, **Phones**, **Picture in Pic
 
 1. Point at the gap between two columns.
 2. Drag it to the side, and let go. Drashti keeps the width.
+3. For more room, press the small round key on the edge of the playlists, **Fold the playlists**. They become a slim rail: the **Library**, **Sabha flow**, **New**, and each playlist as its first letters. Rest the mouse on one to read its name.
+4. Press the round key again, **Open the playlists**, for the whole list. Drashti remembers it.
+
+The rail opens by itself for the **Library**, for **Sabha flow**, while you name a new playlist, and when you hold a dragged file over it. **Clear all**, **Black-out**, **Back**, **Next** and **Oops** stay in their place.
 
 ![The window’s three columns: point at the gap between two to make one wider](../screenshots/operator-1280x720.png)
 
@@ -80,6 +84,24 @@ If the colour you had is no longer in the list, Drashti has opened in the new on
 5. Drashti holds it still by itself on a computer without a graphics chip, while streaming or recording on a computer with four cores or fewer, and when the computer is set to reduce motion. It moves again by itself afterwards.
 
 ![The Appearance window: Moving and Motion](../screenshots/appearance-motion.png)
+
+## Switches
+
+**What it is.** How the on and off switches in Drashti's own windows are drawn. There are 13: **Plain**, **Glass**, **Ink**, **Snow globe**, **Mercury**, **Dot lamps**, **Rolling stone**, **Tide**, **Neon**, **Power core** and **Daybreak**, and two for a children's sabha, **Paper crane** and **Sleepy ball**.
+
+In every one, off has the knob at the left, in the shade, and on has it at the right, lit. With **Motion** set to **Bold**, a drawn one moves once when you press it with the mouse, then stands still. By key, and while anything is live, it changes at once. **Black-out**, **LIVE**, **Pro** and **Simple** and the show's other controls never change with them.
+
+**When you would use it.** For the pleasure of it. Until you choose, it is **As the colour**: Drashti uses the ones that suit the colour shown, **Glass** or **Plain**, and changes them with it.
+
+**How:**
+
+1. Choose **View**, **Appearance**, then **Appearance…**
+2. Under **Switches**, press one to try it. It is now every switch in Drashti's own windows.
+3. Press it again, as often as you like, to see it go off and on.
+4. Press **All 13 switches** to see the others.
+5. Choose **Plain** to have the simple ones, or **As the colour**, the first, to have the colour's own again.
+
+![The Appearance window: the switches, each as large as it is to try](../screenshots/appearance-switches.png)
 
 ## Motion
 

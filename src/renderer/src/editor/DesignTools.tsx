@@ -7,7 +7,9 @@ import { Button, IconButton } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field, NumberInput, Select } from '../ui/Field';
 import { Checkbox } from '../ui/Toggle';
-import { Ban, ImagePlus, Layers, LayoutTemplate, Monitor, Search, Trash2 } from '../ui/icons';
+import { Ban, ImagePlus, Layers, LayoutTemplate, Monitor, Palette, Search, Trash2 } from '../ui/icons';
+import { MakeBackground } from '../backgrounds/LazyMakeBackground';
+import { loadMedia } from '../library/library-store';
 import { commit, currentLook, noteMade, showSlide, useEditor } from './editor-store';
 import { applyLayout, ensureMaster } from './design-ops';
 import type { Pictures } from './AddTools';
@@ -50,10 +52,28 @@ function BackgroundPicker({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** Make a background, for the slide that was shown when it was asked for. */
+function BackgroundMaker({ onClose }: { onClose: () => void }) {
+  const [{ doc, slideId }] = useState(() => useEditor.getState());
+  if (!doc) return null;
+  return (
+    <MakeBackground
+      presentationId={doc.presentationId}
+      shape={doc}
+      onClose={onClose}
+      onUse={async (mediaId) => {
+        await loadMedia();
+        if (useEditor.getState().slideId === slideId) background({ kind: 'picture', mediaId, fit: 'fill' });
+      }}
+    />
+  );
+}
+
 /** What is behind the slide, in one press: a colour by its name, a picture, or what the presentation has. */
 export function BackgroundTool({ pictures }: { pictures: Pictures }) {
   const slide = useEditor((s) => (s.doc ? findSlide(s.doc, s.slideId) : undefined));
   const [picking, setPicking] = useState(false);
+  const [making, setMaking] = useState(false);
   return (
     <>
       <ColourTool
@@ -75,6 +95,7 @@ export function BackgroundTool({ pictures }: { pictures: Pictures }) {
             disabled: pictures.busy,
             onSelect: () => setPicking(true),
           },
+          { label: 'Make a background…', icon: Palette, onSelect: () => setMaking(true) },
           { label: 'As the presentation', icon: Ban, onSelect: () => background(null) },
         ]}
         onChoose={(colour, dragging) => {
@@ -84,6 +105,7 @@ export function BackgroundTool({ pictures }: { pictures: Pictures }) {
         Background
       </ColourTool>
       {picking && <BackgroundPicker onClose={() => setPicking(false)} />}
+      {making && <BackgroundMaker onClose={() => setMaking(false)} />}
     </>
   );
 }

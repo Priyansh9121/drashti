@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { EditDoc, EditSlide, PdfPageSource } from '../../../shared/slide-edit';
 import { slidesOf } from '../../../shared/slide-edit';
-import { Words31 } from '../ui/Answers31';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field, Select } from '../ui/Field';
@@ -9,6 +8,7 @@ import { FileText, FolderOpen } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { Loading } from '../ui/States';
 import { plural } from '../ui/text';
+import { WaitWords } from '../ui/Waiting';
 import { PdfPageGrid } from './PdfPageGrid';
 
 /** Where another PDF's pages go: beside the page shown, or in its place. */
@@ -195,7 +195,7 @@ export function PdfInsertDialog({
           )}
           {busy && (
             <p role="status" className="mt-3 text-sm text-muted">
-              <Words31>Reading the pages…</Words31> Cancel stops it.
+              <WaitWords>Reading the pages…</WaitWords> Cancel stops it.
             </p>
           )}
           {problem && (

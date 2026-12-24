@@ -337,6 +337,8 @@ const bridge: DrashtiBridge = {
     keepQrLogo: (name, png) => invoke(IPC.library.keepQrLogo, name, png),
     setQrChoices: (change) => invoke(IPC.library.setQrChoices, change),
     downloadQr: (text, options) => invoke(IPC.library.downloadQr, text, options),
+    keepBackground: (background, presentationId) =>
+      invoke(IPC.library.keepBackground, background, presentationId),
     restoreRevision: (revisionId) => invoke(IPC.library.restoreRevision, revisionId),
     legacyPresentations: () => invoke(IPC.library.legacyPresentations),
     getPresentation: (id) => invoke(IPC.library.getPresentation, id),
@@ -459,6 +461,7 @@ const bridge: DrashtiBridge = {
     setLayout: (layout) => invoke(IPC.appearance.setLayout, layout),
     setMoving: (on) => invoke(IPC.appearance.setMoving, on),
     setFavourite: (id, on) => invoke(IPC.appearance.setFavourite, id, on),
+    setSwitches: (style) => invoke(IPC.appearance.setSwitches, style),
     onOpen: (listener) =>
       on(IPC.appearance.open, () => {
         listener();

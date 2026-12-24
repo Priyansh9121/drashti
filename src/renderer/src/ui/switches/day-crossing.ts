@@ -16,9 +16,9 @@ import {
 } from './day-look';
 
 /*
- * The sun switch's crossing (alpha.31, the owner's eclipse): the knob slides to its stop and its sign changes on the way,
- * while a light spreads from it over the window. Where the light has been the window is in its new look; before it, still
- * in the one it had, every word and key as plain as ever. A second press turns all of it round from where it is.
+ * The sun switch's crossing (alpha.31): the knob slides to its stop and its sign changes on the way, while a light spreads
+ * from it over the window. Where the light has been the window is in its new look; before it, still in the one it had, every
+ * word and key as plain as ever. A second press turns all of it round from where it is.
  *
  * The window itself is in its new look from the press on. What the light has not reached yet is covered by the window as
  * it was: a copy of its parts in a closed root of their own, drawn by the window's own styles and the colours it had, as a
@@ -31,7 +31,7 @@ const LONG = [520, 700, 820, 900] as const;
 /** One step of the drawing every so many ms; between two the graphics chip fills in. */
 const STEP = 36;
 
-/** Where the sun is dark time runs slower, or the eye would miss it. */
+/** Where the shadow comes over the light time runs slower, or the eye would miss it. */
 const slow = (sign: number): number => 1 + 3 * Math.max(0, 1 - Math.abs(sign - 1.6) / 0.3);
 /** Out of the hand at once, and softly to rest. */
 const eased = (t: number): number => 1 - (1 - t) ** 1.6;
@@ -93,6 +93,10 @@ function slide(faces: readonly Element[], from: Stand, to: Stand): Promise<void>
 
 /** How long the light is on its way to the farthest corner. */
 const SPREADS = 620;
+/** The answer to the press: with the next frame the light's edge goes out from the knob, so far in so long, by itself. */
+const FIRST_FAR = 90;
+const FIRST_MS = 480;
+const firstAt = (ms: number): number => FIRST_FAR * (1 - (1 - Math.min(1, ms / FIRST_MS)) ** 3);
 /** Its bright edge, as a part of its own picture (window-change31.css). */
 const EDGE = 0.9 * 256;
 /** A window with more in it than this changes at once: to copy it would hold up the press. */
@@ -100,6 +104,8 @@ const MOST = 6000;
 
 /** The copy's first element, which is to its styles what the document's is to the page's (window-change31.css, 3). */
 const FIRST = 'data-day-first';
+/** url(…) but for one that is whole already, or names a part of the page. */
+const NAMED_FROM_HERE = /\burl\((["']?)(?![a-z][\w+.-]*:|#)([^"')]+)\1\)/giu;
 /** The page's styles for a copy of the window, each made once and gone with its own. */
 const kept = new WeakMap<CSSStyleSheet, CSSStyleSheet>();
 /** All of them now. The first time takes a moment: it is done as a hand comes near the switch. */
@@ -107,9 +113,14 @@ export function windowStyles(): CSSStyleSheet[] {
   return [...document.styleSheets].map((sheet) => {
     const had = kept.get(sheet);
     if (had) return had;
-    const made = new CSSStyleSheet({ baseURL: sheet.href ?? document.baseURI });
+    const made = new CSSStyleSheet();
     const words = [...sheet.cssRules].map((rule) => rule.cssText).join('\n');
-    made.replaceSync(words.replaceAll(':root', `[${FIRST}]`));
+    // A picture named from the sheet's own place would be looked for beside the page: the silk behind the glass was gone.
+    const whole = words.replace(NAMED_FROM_HERE, (_, quote: string, path: string) => {
+      const at = new URL(path, sheet.href ?? document.baseURI).href;
+      return `url(${quote}${at}${quote})`;
+    });
+    made.replaceSync(whole.replaceAll(':root', `[${FIRST}]`));
     kept.set(sheet, made);
     return made;
   });
@@ -183,6 +194,8 @@ function drawnIn(id: string, choose: Asked['choose']): Promise<boolean> {
 }
 
 const frame = (): Promise<number> => new Promise((next) => requestAnimationFrame(next));
+/** Once the next frame is on the screen. */
+const onScreen = (): Promise<void> => frame().then(() => new Promise((next) => setTimeout(next)));
 
 /** The light goes out from there; the promise ends as it is gone, with the window in the look it was sent to. */
 function spread(from: DOMRect, own: Light, choose: Asked['choose']): Promise<void> {
@@ -194,21 +207,32 @@ function spread(from: DOMRect, own: Light, choose: Asked['choose']): Promise<voi
       const over = document.querySelector("[data-showpiece31='day']");
       const edge = document.createElement('i');
       edge.dataset['part'] = 'edge';
-      let was: HTMLElement;
+      over?.append(edge);
+      const ring = (r: number) => `translate(${String(x)}px, ${String(y)}px) scale(${String(r / EDGE)})`;
+      const born = performance.now();
+      const first = edge.animate(
+        Array.from({ length: 13 }, (_, i) => ({ transform: ring(near + firstAt((i / 12) * FIRST_MS)) })),
+        { duration: FIRST_MS, easing: CONSOLE_LINEAR30, fill: 'both' },
+      );
+      await onScreen();
+      if (spreading !== own) return;
+      let was: HTMLElement | null = null;
       try {
-        was = windowAsItWas();
+        if (over?.isConnected) was = windowAsItWas();
       } catch {
         // What cannot be copied changes at once: the colour asked for always comes.
+      }
+      if (!was) {
         await drawnIn(own.is, choose);
         return;
       }
-      over?.append(was, edge);
+      over?.prepend(was);
       const draw = (part: number) => {
         const r = near + (far - near) * part ** 1.5;
         const [d, whole] = [r.toFixed(1), `M0 0H${String(innerWidth)}V${String(innerHeight)}H0z`];
         const hole = `M${(x - r).toFixed(1)} ${y.toFixed(1)}a${d} ${d} 0 1 0 ${(2 * r).toFixed(1)} 0a${d} ${d} 0 1 0 ${(-2 * r).toFixed(1)} 0z`;
         was.style.clipPath = `path(evenodd, "${whole}${hole}")`;
-        edge.style.transform = `translate(${String(x)}px, ${String(y)}px) scale(${String(r / EDGE)})`;
+        edge.style.transform = ring(Math.max(r, near + firstAt(performance.now() - born)));
         edge.style.opacity = String(1 - 0.5 * part);
       };
       draw(0);
@@ -225,6 +249,7 @@ function spread(from: DOMRect, own: Light, choose: Asked['choose']): Promise<voi
         last = at;
         if (part >= 1) return;
         if (part <= 0 && own.way < 0) break;
+        first.cancel();
         draw(Math.max(0, part));
       }
       // What went live finds the knob where it belongs.

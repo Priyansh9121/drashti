@@ -111,7 +111,7 @@ Simple Mode has **Translation status…** to read the saved checks. It cannot wr
 
 **How:**
 
-1. Open **Design** and choose the background.
+1. Open **Design** and choose the background. With no picture of your own, press **Background**, then **Make a background…**: it paints felt, water, hills and 19 more.
 2. Press **Give every slide this slide’s look** to carry it to the whole presentation.
 3. Choose **Slide size** for a screen that is not 16:9.
 4. **What is on all slides…** opens the shared master: words or a picture put there show on every slide.
@@ -131,19 +131,36 @@ Simple Mode has **Translation status…** to read the saved checks. It cannot wr
 3. Press **Comes on with**: **Slide changes** opens, with a small picture of each change. Point at one to see it move, then click the one you want.
 4. Press **Preview** to see it.
 
-**Slide changes** shows **The presentation’s** and **Cut (at once)** at its top, then the **Big moments**, then the others in groups (**Fade**, **Move**, **Reveal**, **Light**, **Depth**, **Words** and **Special**). The line at its foot says what to know about the one you point at. The arrow keys go from one to the next, and **Enter** chooses it. The same window opens from a presentation's **Slides come on with**, a deck slide's transition and a Repeat Slides playlist's **Transition**. With **Motion** set to **Reduced**, its pictures keep still.
+**Slide changes** shows **The presentation’s** and **Cut (at once)** at its top, then **Water, glass and light**, then the **Big moments**, then the others in groups (**Fade**, **Move**, **Reveal**, **Light**, **Depth**, **Words** and **Special**). The line at its foot says what to know about the one you point at. The arrow keys go from one to the next, and **Enter** chooses it. The same window opens from a presentation's **Slides come on with**, a deck slide's transition and a Repeat Slides playlist's **Transition**. With **Motion** set to **Reduced**, its pictures keep still.
 
 ![Slide changes: point at a picture to see it move](../screenshots/slide-changes.png)
 
-There are 73 changes to choose from, and the hall's screens play the one you choose. **Taking** sets how many seconds it takes; many, such as **Wipe**, **Push** and **Zoom**, are over in about a second in the hall, even if **Taking** says more. Pictures always fade, except in **Slide**, the Big moments and **Curved reveal**.
+There are 80 changes to choose from, and the hall's screens play the one you choose. **Taking** sets how many seconds it takes; many, such as **Wipe**, **Push** and **Zoom**, are over in about a second in the hall, even if **Taking** says more. Pictures always fade, except in **Slide**, **Water, glass and light**, the Big moments, **Curved reveal**, **Depth shutters** and **Nested frame passage**.
 
-Some are a plain **Fade** in the hall:
+On a slow computer, or one set to reduce motion, most are a plain **Fade** in the hall.
 
-- Most of them, on a slow computer or one set to reduce motion.
-- Always **Crash zoom**, **Impact cut** and **Soft flare**, whose light would flash too often when **Next** is pressed quickly.
-- Always **Ripple**, **Noise dissolve**, **Curtain**, **Page turn**, **Particles to words**, **Swirl**, **Pixels settle**, **Depth shutters** and **Nested frame passage**, which LIVE could not show as the hall would play them.
+LIVE shows a plain **Fade** while the hall plays the change itself for these:
 
-The five **Big moments** are **Gold dust**, **Photo tunnel**, **Through a letter**, **Line drawing** and **Whirlwind**: the slide breaks along gold seams into a turning whirlwind that closes as the next slide, in 2 seconds. They play only on a slide you choose them for. Keep **Whirlwind** for words: not for a slide with a murti or a saint's photo.
+- **Water, glass and light** and the **Big moments**.
+- **Ripple**, **Noise dissolve**, **Curtain**, **Page turn**, **Particles to words**, **Swirl**, **Pixels settle**, **Depth shutters** and **Nested frame passage**.
+
+Press **Next** again while one of these still plays (a Big moment apart), and the slide after it comes with a plain **Fade**, so quick presses never flicker.
+
+**Water, glass and light** are six calm changes of the whole slide, its picture too. Each takes about a second, and its words can be read well before that:
+
+- **Liquid**: the next slide rises like clear water.
+- **Fluted glass**: upright glass draws the old slide aside.
+- **Ink in water**: the next slide blooms through the old one.
+- **Lens**: a clear lens passes, and the next slide is behind it.
+- **Silk curtain**: a fold of light silk is drawn across.
+- **Dawn**: light comes up from below, and the next slide stands in it.
+
+The six **Big moments** are **Gold dust**, **Photo tunnel**, **Through a letter**, **Line drawing**, **Whirlwind** and **Through the universes**. They play only on a slide you choose them for.
+
+- **Whirlwind**: the slide breaks along gold seams into a turning whirlwind that closes as the next slide, in 2 seconds.
+- **Through the universes**: the slide flies off into space like a sheet of paper, the hall is thrown from one world into the next, and the next slide comes from afar as a point of light and lands, in just under 3 seconds. A shorter time in **Taking** has fewer worlds in it; 1.2 seconds is the shortest it plays in. Press **Next** again while it plays and the slide after comes on at once, with a **Fade**. The hall's screens make it ready while **Next** shows that slide; if you jump straight to one, it may be a **Fade** the first time.
+
+Keep both for words: not for a slide with a murti or a saint's photo.
 
 **Curved reveal** brings the next slide up from below like a sheet pulled up by its middle, in just under a second. The whole slide moves, its picture too. It too plays only where you choose it.
 

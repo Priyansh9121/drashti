@@ -1,0 +1,91 @@
+/*
+ * A key that is held for (ui/HoldButton.tsx). As it is held its other face comes in from the left: the key turned round, its
+ * words' colour under words in its face's, so it is read in every colour and is never LIVE's red. The face goes one way and
+ * the words on it the other, so they stand still, and the graphics chip does it all. Paint alone: the key keeps its place
+ * and its size, whatever its words are.
+ */
+[data-hold] {
+  touch-action: none;
+}
+[data-hold-words] {
+  display: inline-grid;
+  justify-items: center;
+}
+[data-hold-words]::before {
+  content: attr(data-longest) / '';
+  visibility: hidden;
+}
+[data-hold-words]::before,
+[data-hold-words] > * {
+  grid-area: 1 / 1;
+}
+[data-hold-fill],
+[data-hold-fill] span {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  gap: inherit;
+}
+/* The key's own window: nothing of the filling is ever seen outside it, and at rest nothing of it at all. */
+[data-hold-fill] {
+  overflow: hidden;
+  isolation: isolate;
+}
+[data-hold='rest'] > [data-hold-fill],
+[data-hold='again'] > [data-hold-fill] {
+  visibility: hidden;
+}
+[data-hold-fill] > span {
+  overflow: hidden;
+  translate: -101%;
+  background: var(--k3-words, var(--color-danger));
+  color: var(--k3-face-b, var(--color-panel));
+}
+[data-hold-fill] > span > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  translate: 101%;
+}
+[data-hold-fill] > span > span::after {
+  content: attr(data-words) / '';
+}
+[data-hold]:is([data-hold='held'], [data-hold='done']) > [data-hold-fill] span {
+  translate: 0;
+}
+/* Done with no filling (by key, with reduced motion): its words alone said it. */
+html:not([data-console-motion30='on']) [data-hold-fill],
+body[data-by-key] [data-hold-fill] {
+  display: none;
+}
+/* The bin's lid is its last two lines (icons.test.tsx). It opens as the key is nearly full. */
+[data-hold] svg > path:nth-child(n + 4) {
+  transform-origin: 4px 6px;
+}
+[data-hold]:is([data-hold='held'], [data-hold='done']) svg > path:nth-child(n + 4) {
+  rotate: -24deg;
+  translate: 0 -2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-console-motion30='on'] body:not([data-by-key]) [data-hold] {
+    & [data-hold-moves] {
+      transition: translate var(--a30-move) var(--a30-out);
+    }
+    & svg > path:nth-child(n + 4) {
+      transition:
+        rotate var(--a30-hover) var(--a30-out),
+        translate var(--a30-hover) var(--a30-out);
+    }
+    &[data-hold='held'] [data-hold-moves] {
+      transition: translate var(--a30-hold) linear;
+    }
+    &[data-hold='held'] svg > path:nth-child(n + 4) {
+      transition-delay: calc(var(--a30-hold) - 2 * var(--a30-hover));
+    }
+  }
+}
+@media (forced-colors: active) {
+  [data-hold-fill] {
+    display: none;
+  }
+}

@@ -7,7 +7,7 @@
  * too, the others by engine/show-up31.ts. In a window that never did, the show counts as on, and nothing plays.
  */
 const looks = new Set<() => void>();
-let ask = () => true;
+let ask: (() => boolean) | null = null;
 
 /** Says how to ask (`on`), and has `follow` call back at every change of the show. Once, as a window starts. */
 export function tellShow31(on: () => boolean, follow: (changed: () => void) => void): void {
@@ -18,7 +18,9 @@ export function tellShow31(on: () => boolean, follow: (changed: () => void) => v
 }
 
 /** Whether the show is on, now. */
-export const showAsked31 = (): boolean => ask();
+export const showAsked31 = (): boolean => ask?.() ?? true;
+/** The same for what may move in a window that never told: the phones' pages, the lock screen (ui/Waiting.tsx). */
+export const showSaid = (): boolean => ask?.() ?? false;
 
 /** Calls `look` at every change of the show, also where the window says how to ask only later. Returns the end of it. */
 export function followShow31(look: () => void): () => void {

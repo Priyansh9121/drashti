@@ -566,6 +566,8 @@ const pressOf = (on: string) => [
   { on, properties: ['transform'], ms: 220 },
 ];
 const SWELL = { on: 'face', properties: ['scale'], ms: 260 };
+/** A settings switch's knob, in either of the two a colour has by itself: Plain, or Glass in the colours of glass. */
+const KNOB = ":is([data-toggle-track], [data-switch-face='glass']) > span";
 const KNOB_PLAYS = [
   { on: 'knob', properties: ['transform'], ms: 240 },
   { on: 'knob', properties: ['transform'], ms: 240 },
@@ -588,12 +590,12 @@ let chosenBefore: string[] = [];
 const CASES: KeepCase[] = [
   {
     name: 'M1-01, the Wallpaper row’s arrow gives under the pointer',
-    // The arrow turns with the picker it opens, in the sections' own 200 ms (ui/smooth31.css); the face around it gives.
+    // The arrow turns with the picker it opens, in 200 ms (ui/arrows.css); the face around it gives.
     parts: {
       face: `[data-testid="wallpaper-choose"] > ${FACE}`,
       turn: '[data-testid="wallpaper-choose"] [data-fold-chevron]',
     },
-    plays: [...pressOf('face'), { on: 'turn', properties: ['rotate'], ms: 200 }],
+    plays: [...pressOf('face'), { on: 'turn', properties: ['--arrow-turn'], ms: 200 }],
     arm: async (win) => {
       const choose = win.getByTestId('wallpaper-choose');
       await expect(win.getByTestId('wallpaper-picker')).toHaveCount(0);
@@ -757,7 +759,7 @@ const CASES: KeepCase[] = [
   },
   {
     name: 'D-01, the knob of a settings switch travels and stretches',
-    parts: { knob: '[data-testid="appearance-moving"] [data-toggle-track] > span' },
+    parts: { knob: `[data-testid="appearance-moving"] ${KNOB}` },
     plays: KNOB_PLAYS,
     setup: async (app, win) => {
       await chooseMenuItem(app, 'appearance-window');
@@ -775,7 +777,7 @@ const CASES: KeepCase[] = [
   },
   {
     name: 'D-01, the knob of the slide editor’s Inspector does the same in its own window',
-    parts: { knob: '[data-testid="field-shrink"] [data-toggle-track] > span' },
+    parts: { knob: `[data-testid="field-shrink"] ${KNOB}` },
     plays: KNOB_PLAYS,
     page: async (app, win) => {
       const file = join(mkdtempSync(join(tmpdir(), 'drashti-keeps-')), 'Placeholder Keeps Kirtan.txt');

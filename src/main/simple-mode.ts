@@ -81,6 +81,7 @@ export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
   // Session 60: Moving: On / Off and the favourites, the Appearance window's too.
   IPC.appearance.setMoving,
   IPC.appearance.setFavourite,
+  IPC.appearance.setSwitches,
   IPC.library.relinkMedia,
   IPC.library.setArrangement,
   IPC.library.removePresentations,
@@ -458,6 +459,8 @@ const SESSION_56_BOUNDED: readonly [InvokeChannel, SimpleBound][] = [
   [IPC.slideEditor.open, ([id], scope) => aPlaylistsPresentation(scope, id)],
   [IPC.slideEditor.copy, ([copied]) => typeof copied === 'object' && copied !== null],
   [IPC.slideEditor.addPicture, ([id], scope) => aPlaylistsPresentation(scope, id)],
+  // Make a background: a wallpaper of Simple Mode's, or for the slides its editor may edit.
+  [IPC.library.keepBackground, ([, id], scope) => id === null || aPlaylistsPresentation(scope, id)],
   [IPC.library.saveSlides, ([id], scope) => aPlaylistsPresentation(scope, id)],
   [
     IPC.library.restoreRevision,

@@ -8,6 +8,7 @@ import { cx } from '../ui/cx';
 import { Captions, Palette, Pencil, Plus } from '../ui/icons';
 import { rowClass } from '../ui/ListRow';
 import { LIVE_SECTION, Panel } from '../ui/Panel';
+import { LineFigure } from '../ui/LineFigure';
 import { EmptyState } from '../ui/States';
 import {
   BoxOverlay,
@@ -108,7 +109,7 @@ export function LowerThirdsPanel({ platform }: { platform: string }) {
           is in its ?). The strip's New… above is the way in, with no second one here (one Tab stop, as Messages' and
           Timers' empty states: focus-keeper :410). */}
       {items.length === 0 ? (
-        <EmptyState icon={Captions} title="No lower thirds yet" compact first>
+        <EmptyState figure={<LineFigure name="microphone" />} title="No lower thirds yet" compact first>
           <p>A lower third shows a name, a title or a place across the bottom of the picture.</p>
           {operateOnly && <p>They are made in Pro Mode.</p>}
         </EmptyState>
@@ -139,6 +140,7 @@ export function LowerThirdsPanel({ platform }: { platform: string }) {
             aria-label="Lower thirds"
             data-testid="lower-thirds"
             data-targets-box31=""
+            data-follow31=""
             className="relative max-h-64 space-y-1 overflow-y-auto focus:outline-none"
             onPointerDown={operateOnly ? undefined : box.onPointerDown}
             onKeyDown={(e) => {

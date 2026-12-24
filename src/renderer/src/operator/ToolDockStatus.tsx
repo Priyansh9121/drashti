@@ -5,6 +5,7 @@ import type { EngineState } from '../../../shared/engine/state';
 import { playingOf } from '../../../shared/engine/playing';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 import { useChat, useChatUnread } from '../chat/chat-store';
+import { Envelope, useUnreadMark } from '../chat/UnreadEnvelope';
 import { useEngine } from '../engine/engine-store';
 import { useMidi } from '../midi/midi-store';
 import { useOsc } from '../osc/osc-store';
@@ -132,6 +133,10 @@ export function useToolStatuses(
   return statuses ?? canonical;
 }
 
+/** How many of Chat's are new, and the words after the number; null for any other status. */
+const unreadOf = (status: ToolStatus) =>
+  status.toolId === 'chat' ? /^(\d+)(.*)$/u.exec(statusWords(status)) : null;
+
 /**
  * A running tool's status in its own button (alpha.28, ui29 P4c, in place of alpha.27's separate line of rooms above the
  * tools): its tone's icon, Chat's count, and from 1360 px wide (one tool a row) its words, which give way first in a
@@ -143,11 +148,11 @@ export function useToolStatuses(
  * line, never a second: a status coming or going changes no button's size and moves nothing. Unseen by
  * screen readers: the button's name is the tool's, its description the status, and the status region says changes.
  */
-export function ToolStatusMark({ status }: { status: ToolStatus }) {
+function Mark({ status, read = false }: { status: ToolStatus; read?: boolean }) {
   const arrival = useRef<HTMLSpanElement>(null);
   const words = statusWords(status);
-  const match = status.toolId === 'chat' ? /^(\d+)(.*)$/u.exec(words) : null;
-  const count = match ? Number(match[1]) : 0;
+  const match = unreadOf(status);
+  const count = match && !read ? Number(match[1]) : 0;
   useUnreadArrival30(arrival, count, false, status.toolId === 'chat');
   const ToneIcon = TONE_ICON[status.tone];
   const privatePart = status.private ? { [REPORT_PRIVATE_ATTR]: '' } : {};
@@ -159,10 +164,15 @@ export function ToolStatusMark({ status }: { status: ToolStatus }) {
       ref={arrival}
       data-unread-arrival30={status.toolId === 'chat' ? '' : undefined}
       data-unread-count30={status.toolId === 'chat' ? count : undefined}
+      data-read={read ? '' : undefined}
       className="ml-auto flex shrink-[100] items-center gap-1 pl-1 text-2xs font-medium text-muted tabular-nums"
       {...privatePart}
     >
-      <ToneIcon size={12} aria-hidden="true" className={cx('shrink-0', TONE_MARK[status.tone])} />
+      {match ? (
+        <Envelope size={12} />
+      ) : (
+        <ToneIcon size={12} aria-hidden="true" className={cx('shrink-0', TONE_MARK[status.tone])} />
+      )}
       {status.badge !== undefined && (
         <span data-tool-status-badge="" className="shrink-0 leading-none min-[1360px]:hidden">
           {status.toolId === 'chat' ? (
@@ -188,6 +198,17 @@ export function ToolStatusMark({ status }: { status: ToolStatus }) {
     </span>
   );
 }
+
+/** Chat's stands a moment longer: read, its envelope opens as the number goes down, and then it is gone. */
+function ChatMark({ status }: { status: ToolStatus | undefined }) {
+  const [last, setLast] = useState(status);
+  if (status && status !== last) setLast(status);
+  const mark = useUnreadMark(Number((status && unreadOf(status))?.[1] ?? 0));
+  const shown = status ?? (mark?.read ? last : undefined);
+  return shown && <Mark status={shown} read={!status} />;
+}
+export const ToolStatusMark = ({ id, status }: { id: ToolId; status: ToolStatus | undefined }) =>
+  id === 'chat' ? <ChatMark status={status} /> : status && <Mark status={status} />;
 
 /**
  * The status region: each change of the tools' statuses said once, politely (WCAG 4.1.3), as the marks change only

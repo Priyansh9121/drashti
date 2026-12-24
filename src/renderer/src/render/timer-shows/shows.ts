@@ -1,5 +1,8 @@
 import type { TimerShow } from '../../../../shared/timer-look';
 import { chicks } from './chicks';
+import { circle, circleTime } from './circle';
+import { crystal } from './crystal';
+import { crystalRow } from './crystal-plain';
 import { cubes, cubesTime } from './cubes';
 import { diyas, diyasTime } from './diyas';
 import { drums, drumsTime } from './drums';
@@ -17,6 +20,7 @@ import { lion, lionTime } from './lion';
 import { liquid } from './liquid';
 import { lotus, lotusTime } from './lotus';
 import { mandir, mandirTime } from './mandir';
+import { mercury } from './mercury';
 import { neon, neonTime } from './neon';
 import { penguins } from './penguins';
 import { placeOf } from './penguins-snow';
@@ -28,7 +32,9 @@ import { ring, ringTime } from './ring';
 import { rocket, rocketTime } from './rocket';
 import { sand, sandTime } from './sand';
 import { sparks } from './sparks';
+import { universes, universesTime } from './universes';
 import { volcano, volcanoTime } from './volcano';
+import { GAP, watch, watchTime } from './watch';
 
 /** Every animated timer (alpha.31), by its name in shared/timer-look.ts. */
 export const SHOWS: Record<TimerShow, DrawShow> = {
@@ -50,6 +56,11 @@ export const SHOWS: Record<TimerShow, DrawShow> = {
   garland,
   rangoli,
   diyas,
+  universes,
+  mercury,
+  crystal,
+  circle,
+  watch,
   chicks,
   lion,
   popcorn,
@@ -75,6 +86,10 @@ export const TIMES: Partial<Record<TimerShow, (f: ShowFrame, ctx: CanvasRenderin
   garland: (f, ctx) => cells(f, garlandTime(f, ctx)),
   rangoli: (f) => cells(f, rangoliTime(f), 0.02),
   diyas: (f, ctx) => cells(f, diyasTime(f, ctx), 0.02),
+  universes: universesTime,
+  crystal: (f) => crystalRow(f),
+  circle: (f) => cells(f, circleTime(f)),
+  watch: (f) => cells(f, watchTime(f), GAP),
   chicks: (f) => cells(f, chicksTime(f)),
   lion: lionTime,
   popcorn: (f) => cells(f, popcornTime(f)),

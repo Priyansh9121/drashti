@@ -26,6 +26,7 @@ import {
   useStageLayouts,
 } from '../stage/stage-layouts-store';
 import { chooseInput, useChosenInput, useVideoInputs } from '../video-inputs/video-inputs-store';
+import { useFliesUp } from '../motion/send-off';
 import { Notice } from '../ui/Notice';
 import { LIVE_SECTION, Panel, SectionTitle } from '../ui/Panel';
 import { Truncate } from '../ui/Truncate';
@@ -325,9 +326,11 @@ export function StageMessageControl() {
   // In Simple Mode (alpha.22, the Stage screen chosen for it): the message and the timers; the layout, its editor, the
   // video input and the message's colours stay Pro Mode's (its messages there take the colours chosen in Pro Mode).
   const operateOnly = useOperateOnly();
+  const fliesUp = useFliesUp(shown !== null);
   const show = (words: string) => {
-    if (words.trim() !== '')
-      void dispatch({ type: 'setStageMessage', text: words, size, flash, ...coloursSent(colours) });
+    if (words.trim() === '') return;
+    fliesUp();
+    void dispatch({ type: 'setStageMessage', text: words, size, flash, ...coloursSent(colours) });
   };
   return (
     <Panel
@@ -428,7 +431,9 @@ export function StageMessageControl() {
         {shown !== null && (
           // Its edge the solid warning colour (ui29 audit TL8, X10): a see-through one fell under 3:1 in light looks.
           <div className="flex items-center gap-2 rounded-md border border-warning bg-warning-bg px-2 py-1 text-sm text-warning-fg">
-            <Badge tone="warning">On stage</Badge>
+            <Badge tone="warning" data-lands="">
+              On stage
+            </Badge>
             <Truncate text={shown} className="flex-1" data-testid="stage-message-shown" />
             <Button
               variant="ghost"

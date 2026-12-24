@@ -49,9 +49,6 @@ vi.mock('three', () => {
     constructor(options: unknown) {
       observed.rendererOptions.push(options);
     }
-    setPixelRatio() {
-      /* fixed device-independent output resolution */
-    }
     setSize(w: number, h: number) {
       observed.size = [w, h];
     }

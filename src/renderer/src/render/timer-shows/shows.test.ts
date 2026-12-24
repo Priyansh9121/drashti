@@ -881,6 +881,8 @@ const EDGES = {
   garland: edgeIn(1.48),
   rangoli: edgeIn(1.24),
   diyas: edgeIn(1.32),
+  circle: edgeIn(1.3),
+  watch: edgeIn(1.3),
 } as const;
 /** Whose digits throw a light on the air, made small and laid larger than this: it has no edge of its own. */
 const SOFT: Partial<Record<keyof typeof EDGES, number>> = { diyas: 4 };

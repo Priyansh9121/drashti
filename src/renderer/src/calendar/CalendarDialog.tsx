@@ -6,8 +6,9 @@ import { importWithDialog } from '../library/import-store';
 import { useEngine } from '../engine/engine-store';
 import { Button } from '../ui/Button';
 import { ConfirmDialog, Dialog } from '../ui/Dialog';
-import { CalendarDays, Import, Trash2 } from '../ui/icons';
+import { Import, Trash2 } from '../ui/icons';
 import { SectionTitle } from '../ui/Panel';
+import { LineFigure } from '../ui/LineFigure';
 import { EmptyState } from '../ui/States';
 import { connectCalendar, openCalendar, useCalendar } from './calendar-store';
 import { MoreAbout } from '../ui/MoreAbout';
@@ -126,7 +127,7 @@ export function CalendarDialog() {
             </section>
           </>
         ) : (
-          <EmptyState icon={CalendarDays} title="No calendars yet" first action={load}>
+          <EmptyState figure={<LineFigure name="calendar" />} title="No calendars yet" first action={load}>
             Load the calendar file that BAPS or the mandir has authorised, or drag it onto the library.
           </EmptyState>
         )}
@@ -146,6 +147,7 @@ export function CalendarDialog() {
         <ConfirmDialog
           title={`Remove “${removing.name}”?`}
           confirmLabel="Remove"
+          forGood
           testId="calendar-remove-confirm"
           onConfirm={() => {
             void window.drashti.calendar.remove(removing.id).then((r) => {

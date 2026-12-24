@@ -18,6 +18,7 @@ import { readInfo } from '../convert/read-info';
 import { openDatabase } from '../db/database';
 import { MediaRepo } from '../db/media';
 import { MediaRemoval } from '../library/media-removal';
+import type { DisplayResult } from '../media/display-copies';
 import { ffmpegHere, testFfmpeg } from '../testing/ffmpeg-here';
 import { MediaStore, type MediaStoreOptions } from './media-store';
 
@@ -72,6 +73,51 @@ describe('MediaStore', () => {
     finish({ ok: false, message: 'Could not prepare the display copy.' });
     expect(await staged).toMatchObject({ ok: false, issue: { code: 'picture-display' } });
     expect(t.db.prepare('SELECT COUNT(*) AS n FROM media').get()).toEqual({ n: 0 });
+    // Nor does its copy stay on the drive, where no row would ever name it.
+    expect(storedFiles(t.mediaDir)).toEqual([]);
+
+    // One that is in the library keeps its file, whatever its screen copy says.
+    await new MediaStore(t.db, { dir: t.mediaDir }).importFile(path, { kind: 'media', path });
+    const kept = storedFiles(t.mediaDir);
+    expect(kept).toHaveLength(1);
+    const again = store.stage(path);
+    await vi.waitFor(() => expect(prepareDisplay).toHaveBeenCalledTimes(2));
+    finish({ ok: false, message: 'Could not prepare the display copy.' });
+    expect(await again).toMatchObject({ ok: false });
+    expect(storedFiles(t.mediaDir)).toEqual(kept);
+  });
+
+  it('takes no picture whose file another let go of meanwhile, with their one screen copy done (security reading 98-1)', async () => {
+    const t = setup();
+    const ends: ((result: DisplayResult) => void)[] = [];
+    const prepareDisplay = vi.fn(
+      () =>
+        new Promise<DisplayResult>((done) => {
+          ends.push(done);
+        }),
+    );
+    const path = t.file('Placeholder shared.png', '');
+    writeFileSync(
+      path,
+      Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)]),
+    );
+    // An import and the slide editor, each with the same photo.
+    const [one, other] = [1, 2].map(() => new MediaStore(t.db, { dir: t.mediaDir, prepareDisplay }));
+    const first = one?.stage(path);
+    await vi.waitFor(() => expect(prepareDisplay).toHaveBeenCalledTimes(1));
+    const second = other?.stage(path);
+    await vi.waitFor(() => expect(prepareDisplay).toHaveBeenCalledTimes(2));
+    ends[0]?.({ ok: false, message: 'Placeholder: let go.' });
+    expect(await first).toMatchObject({ ok: false });
+    ends[1]?.({ ok: true, copy: null });
+    expect(await second).toMatchObject({
+      ok: false,
+      issue: {
+        code: 'picture-display',
+        message: expect.stringMatching(/Try importing it again\.$/u) as string,
+      },
+    });
+    expect(storedFiles(t.mediaDir)).toEqual([]);
   });
 
   it('asks for a screen copy only of a picture that plays as it is: a HEIC FFmpeg did not read is imported as before, to be converted (wave-1 full run, convert.spec.ts:36)', async () => {

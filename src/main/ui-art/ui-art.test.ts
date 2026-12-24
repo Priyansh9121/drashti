@@ -7,7 +7,8 @@ import { decodePng } from '../../../tests/e2e/png-decode';
  * The operator window's art (alpha.28, P13; the owner, 10 Dec 2026: "we use blender to create the best UI AS WELL"):
  * a diya drawn in Blender (tools/ui-art/), one picture per place and theme, at 1x and 2x, for ui29 to wire in
  * (reports/ui29/P13-art-slots.md). Each is a PNG with transparency, small, the lamp whole inside its box, with no red
- * (red means "on the screens now" in Drashti) and, where the lamp is lit, a saffron flame.
+ * (red means "on the screens now" in Drashti) and, where the lamp is lit, a saffron flame. About's three lamps are
+ * WebP pictures since alpha.31: about-lamps.test.ts.
  */
 
 const ART = join(__dirname, '../../renderer/src/assets/art');
@@ -28,7 +29,6 @@ const SLOTS: readonly Slot[] = [
   { name: 'empty', width: 64, height: 64, themes: BOTH, lit: false },
   { name: 'empty-compact', width: 44, height: 44, themes: BOTH, lit: false },
   { name: 'empty-start', width: 72, height: 72, themes: BOTH, lit: false },
-  { name: 'about', width: 480, height: 270, themes: BOTH, lit: true },
 ];
 const files = SLOTS.flatMap((slot) =>
   slot.themes.flatMap((theme) =>
@@ -79,10 +79,10 @@ describe('the operator window’s art (P13)', () => {
       for (let x = 0; x < width; x++) edge = Math.max(edge, alpha(x, 0), alpha(x, height - 1));
       for (let y = 0; y < height; y++) edge = Math.max(edge, alpha(0, y), alpha(width - 1, y));
       expect(edge, `${file} edge`).toBeLessThanOrEqual(8);
-      // Something is drawn: at least a tenth of the box (the about picture a twentieth).
+      // Something is drawn: at least a tenth of the box.
       let drawn = 0;
       for (let i = 3; i < rgba.length; i += 4) if ((rgba[i] ?? 0) > 128) drawn++;
-      expect(drawn / (width * height), `${file} drawn`).toBeGreaterThan(slot.name === 'about' ? 0.05 : 0.1);
+      expect(drawn / (width * height), `${file} drawn`).toBeGreaterThan(0.1);
     }
   });
 

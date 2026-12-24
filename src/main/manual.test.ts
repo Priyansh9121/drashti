@@ -8,7 +8,6 @@ import {
   indexChapter,
   MANUAL_PRINT_REFUSED,
   MANUAL_PRINT_WAITS,
-  manualPrintWaits,
   type ManualPrinted,
   MANUAL_CHAPTER_IDS,
   MANUAL_CHAPTERS,
@@ -20,6 +19,7 @@ import {
 import { emptyLayers, type MessageItem } from '../shared/engine/state';
 import { type Block, imagesOf, inlineText, parseMarkdown, passagesOf } from '../shared/markdown';
 import { PANEL_HELP, type PanelHelp } from '../shared/panel-help';
+import { manualPrintWaits } from '../shared/print-waits';
 import { GuideFiles, guidesDir } from './guides';
 import { escapeHtml, manualHtml, pdfFooter, printRequestAllowed } from './manual-print';
 import { MANUAL_PDF_NAME, ManualPrinter, manualPage, readManual } from './manual-service';

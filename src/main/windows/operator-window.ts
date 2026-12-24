@@ -15,12 +15,16 @@ const within = (wanted: number, room: number): number => Math.max(400, Math.min(
  * The operator window, opening on its appearance's window colour (Sessions 39–40), so it never flashes another; or,
  * when the opening plays at this start (`openingField`), on the lamp-light reveal's warm field, which its page draws
  * first too (alpha.28: shared/opening-light.ts, preload/opening-start.ts), so its first frame is never black; with
- * the photo it plays (`openingPhoto`), which its page paints from the first frame it can.
+ * the photo it plays (`openingPhoto`), which its page paints from the first frame it can. Ready, it shows; `firstShow`
+ * may hold that a moment (access/lock-goes.ts).
  */
 export function createOperatorWindow(
   background: string,
   openingField?: string,
   openingPhoto?: string | null,
+  firstShow: (show: () => void) => void = (show) => {
+    show();
+  },
 ): BrowserWindow {
   // Never larger than the desktop, nor its least size (alpha.31): a 1366 × 768 laptop at 125 % has about 1093 × 570 of
   // it, and the covers and clears at the window's foot lay under Windows' taskbar, with no way to make it shorter.
@@ -61,7 +65,10 @@ export function createOperatorWindow(
   // start, alpha.28 a-openshown). Off unless a test asks; never a packaged Drashti.
   const shownByTest = operatorShownByTest(sw('DRASHTI_TEST_SHOW_OPERATOR'));
   win.once('ready-to-show', () => {
-    if (!shownByTest) win.show();
+    if (shownByTest) return;
+    firstShow(() => {
+      if (!win.isDestroyed()) win.show();
+    });
   });
   void loadPage(win, 'index');
   return win;

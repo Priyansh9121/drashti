@@ -82,7 +82,8 @@ const readRing = (win: Page): Promise<RingRead | null> =>
     };
     // alpha.31's key has a face of its own (buttons31.css): one gradient, straight down, under two lights (70095cddd) that
     // are clear while it has the keyboard; an open tool's is one colour all over. Its colour at a height is what the ring
-    // lies on there. A light that can be seen, and any other picture, is still one this test cannot read.
+    // lies on there; so is that of the tools' one pane (operator/tool-pill.css), and of the round key half on its edge.
+    // A light that can be seen, and any other picture, is still one this test cannot read.
     const isClear = (image: string): boolean => {
       const colours = image.match(/[a-z]+\([^()]*\)/gu) ?? [];
       return (
@@ -91,7 +92,8 @@ const readRing = (win: Page): Promise<RingRead | null> =>
         /^radial-gradient\([-\d.%px at,]*\)$/u.test(image.replace(/[a-z]+\([^()]*\)/gu, ''))
       );
     };
-    const faceAt = (images: string, origin: string, y: number): { hex: string; alpha: number } | null => {
+    const faceAt = (of: Element, y: number): { hex: string; alpha: number } | null => {
+      const { backgroundImage: images, backgroundOrigin: origin } = getComputedStyle(of);
       const all = images.split(/, (?=[a-z-]+-gradient\()/u);
       const stops = /^linear-gradient\((?:180deg, )?((?:[a-z]+\([^()]*\)(?: [\d.]+%)?(?:, )?)+)\)$/u.exec(
         all.at(-1) ?? '',
@@ -104,10 +106,10 @@ const readRing = (win: Page): Promise<RingRead | null> =>
           share: share === undefined ? i / (length - 1) : Number(share) / 100,
         }),
       );
-      const box = el.getBoundingClientRect();
+      const box = of.getBoundingClientRect();
       const [top, height] = origin.startsWith('border-box')
         ? [box.top, box.height]
-        : [box.top + el.clientTop, el.clientHeight];
+        : [box.top + of.clientTop, of.clientHeight];
       const at = Math.min(1, Math.max(0, (y - top) / height));
       const next = Math.max(
         1,
@@ -143,7 +145,7 @@ const readRing = (win: Page): Promise<RingRead | null> =>
       let opaque = false;
       for (const b of stack) {
         const s = getComputedStyle(b);
-        const face = b === el ? faceAt(s.backgroundImage, s.backgroundOrigin, y) : null;
+        const face = faceAt(b, y);
         // The still silk of a colour of glass, and the panes over it: read twice, on its ground and on its brightest light.
         const silk =
           document.documentElement.dataset['material'] === 'glass' && b.matches('[data-light-ground31]');

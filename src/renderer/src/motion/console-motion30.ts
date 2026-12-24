@@ -9,6 +9,7 @@ export const CONSOLE_MOTION30 = {
   hover: 160,
   move: 240,
   swap: 240,
+  arrow: 320,
   ring: 420,
   progress: 180,
   handoff: 220,
@@ -16,6 +17,8 @@ export const CONSOLE_MOTION30 = {
   doneHold: 1100,
   sheen: 1300,
   shine: 520,
+  /** What goes for good is held for so long (ui/HoldButton.tsx). */
+  hold: 900,
   pressScale: 0.97,
   iconScale: 0.25,
   ringX: 1.12,

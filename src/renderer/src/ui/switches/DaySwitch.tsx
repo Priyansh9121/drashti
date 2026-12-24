@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { FOLLOW } from '../../../../shared/appearance/appearances';
 import { STOP_NAMES, SWITCH_STOPS } from '../../../../shared/appearance/switch-stops';
 import { nearing31 } from '../in-sight31';
 import { Near31 } from '../Near31';
 import { onPagePress } from '../page-press';
-import { radioKeys, radioTabIndex } from '../radio';
+import { onePress, radioKeys, radioTabIndex } from '../radio';
 import { Tooltip } from '../Tooltip';
 import { useMediaQuery } from '../use-media-query';
 import { useAppearance } from '../../appearance/appearance-store';
@@ -47,17 +47,18 @@ export function DaySwitch({ size, onDone }: { size: 'small' | 'large'; onDone?: 
   const knobs = useRef(false);
   // A hand or the keyboard has been near: all four stops are drawn, to go to any at once.
   const [near, setNear] = useState(false);
-  const settle = () => {
+  const settle = useCallback(() => {
     if (pill.current) paintDay(pill.current, rest < 0 ? beadStand(dark) : standAt(rest));
-  };
+  }, [rest, dark]);
   useLayoutEffect(() => {
     if (!going) settle();
-  }, [going]);
+  }, [going, settle]);
   const glass = (
     <DayGlass
       stop={rest}
       dark={dark}
       whole={near || going}
+      size={size}
       // On the way it stays where it is going.
       paint={() => {
         const now = pill.current && standing(pill.current);
@@ -91,9 +92,13 @@ export function DaySwitch({ size, onDone }: { size: 'small' | 'large'; onDone?: 
       onFocus={() => {
         setNear(true);
       }}
-      onKeyDown={radioKeys(STOP_NAMES, STOP_NAMES[stop] ?? 'Sunrise', (name) => {
-        go(STOP_NAMES.indexOf(name));
-      })}
+      onKeyDown={(event) => {
+        onePress(
+          radioKeys(STOP_NAMES, STOP_NAMES[stop] ?? 'Sunrise', (name) => {
+            go(STOP_NAMES.indexOf(name));
+          }),
+        )(event);
+      }}
       // The mouse leaves the keyboard where it is: a clicker's arrows are the show's, never the colour's.
       onMouseDown={(event) => {
         event.preventDefault();
@@ -154,6 +159,8 @@ export function HeaderDaySwitch({ wideFrom }: { wideFrom: number }) {
 function RoundDaySwitch() {
   const { rest, dark } = useDay();
   const [open, setOpen] = useState(false);
+  // Opened by the keyboard, it takes the keyboard; by the mouse, the arrows stay the show's.
+  const byKey = useRef(false);
   const whole = useRef<HTMLSpanElement>(null);
   const key = useRef<HTMLButtonElement>(null);
   const close = () => {
@@ -166,7 +173,7 @@ function RoundDaySwitch() {
   }, [rest]);
   useEffect(() => {
     if (!open) return;
-    whole.current?.querySelector<HTMLElement>('[role="radio"][tabindex="0"]')?.focus();
+    if (byKey.current) whole.current?.querySelector<HTMLElement>('[role="radio"][tabindex="0"]')?.focus();
     return onPagePress((target) => {
       if (target instanceof Node && !whole.current?.contains(target)) setOpen(false);
     });
@@ -193,8 +200,9 @@ function RoundDaySwitch() {
           aria-expanded={open}
           data-day-key=""
           data-testid="day-key"
-          onClick={() => {
+          onClick={(event) => {
             void nearDay();
+            byKey.current = event.detail === 0;
             setOpen(!open);
           }}
         >
@@ -223,7 +231,8 @@ export function DayChoice() {
           ))}
         </div>
       </div>
-      <p className="mx-auto w-fit text-center text-xs text-muted">
+      {/* Two lines' room always: the colours below stay where they are whichever is chosen. */}
+      <p className="mx-auto min-h-[2lh] w-fit text-center text-xs text-muted">
         {stop < 0 && shown
           ? `${shown.name} is chosen now. One press takes you to any time of the day.`
           : (shown?.name ?? '')}

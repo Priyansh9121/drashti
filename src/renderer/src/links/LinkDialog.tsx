@@ -11,10 +11,12 @@ import {
   qualityWords,
 } from '../../../shared/links';
 import { Button } from '../ui/Button';
+import { ComingIn } from '../ui/ComingIn';
 import { Dialog } from '../ui/Dialog';
 import { Field, Select, TextInput } from '../ui/Field';
+import { Waiting } from '../ui/Waiting';
 import { Checkbox } from '../ui/Toggle';
-import { Download, FolderOpen } from '../ui/icons';
+import { FolderOpen } from '../ui/icons';
 import { closeLinkDialog, connectLinks, importLink, lookLink, stopDownload, useLinks } from './link-store';
 
 /** Metadata is checked on paste; only Download starts a download. */
@@ -251,6 +253,9 @@ function LinkWindow({ audio }: { audio: boolean }) {
         )}
         {current && !problem && (
           <p role="status" className="text-xs text-muted">
+            {!view.waitingFor && view.phase === 'looking' && (
+              <Waiting kind="joining" size={14} className="mr-1.5" />
+            )}
             {view.waitingFor
               ? 'The link is checked after the stream or the recording. Press Download now and it waits its turn.'
               : view.phase === 'looking'
@@ -274,6 +279,10 @@ export function LinkDialog() {
   return open ? <LinkWindow audio={audio} /> : null;
 }
 
+/** How much of the download is here, once its size is known. */
+const shareOf = ({ progress }: LinkView): number | null =>
+  progress?.total ? progress.done / progress.total : null;
+
 function linkProgress(view: LinkView): string | null {
   switch (view.phase) {
     case 'looking':
@@ -282,10 +291,8 @@ function linkProgress(view: LinkView): string | null {
     case 'waiting':
       return 'Download waits while the stream is in use';
     case 'downloading': {
-      const progress = view.progress;
-      const percent = progress?.total
-        ? ` ${String(Math.round((100 * progress.done) / progress.total))}%`
-        : '';
+      const share = shareOf(view);
+      const percent = share === null ? '' : ` ${String(Math.round(100 * share))}%`;
       // A YouTube download says its quality too (alpha.24): "Downloading from YouTube 42%, 720p".
       // An upright video's as its Quality names it (hunt S3-2: 1080 × 1920 is 1080p).
       const quality =
@@ -315,10 +322,16 @@ export function LinkStatus({ platform }: { platform: string }) {
     <div data-testid="link-status" data-phase={view.phase} className="flex min-w-0 items-center gap-1.5">
       {text && (
         <span role="status" title={text} className="flex min-w-0 items-center gap-1.5 text-accent">
-          <Download size={13} aria-hidden="true" className="shrink-0" />
+          <ComingIn share={view.phase === 'downloading' ? shareOf(view) : null} size={16} />
           <span className="truncate">
             <Words31>{text}</Words31>
           </span>
+        </span>
+      )}
+      {/* In the arrow's place: the ring is the tick's, once the file is here. */}
+      {!text && view.phase === 'done' && (
+        <span className="text-accent">
+          <ComingIn done size={16} />
         </span>
       )}
       {canStop && (

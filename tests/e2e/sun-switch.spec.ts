@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { chooseMenuItem, type PageGlobals } from './helpers';
+import { expectLiveWords } from './live-words';
 import { launchMotionApp, owner } from './ui29-operator-motion-native';
 import { cutOff, sizeOperatorWindow } from './window-size';
 
@@ -95,7 +96,7 @@ test('the pill in the top bar: a press, a second one half-way, the knob, the han
   test.setTimeout(90_000);
   const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
   try {
-    await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
+    await sizeOperatorWindow(app, win, { width: 1470, height: 860 });
     await choose(win, 's82');
     await dispatch(win, { type: 'clearAll' });
     const pill = win.getByTestId('day-switch');
@@ -213,11 +214,59 @@ test('at 1024 a round key opens it over the bar: nothing else there moves or is 
   }
 });
 
+/** At 1024 in the night's look, the first of three slides live, and the crossings counted from here on. */
+async function liveAt1024(app: Parameters<typeof sizeOperatorWindow>[0], win: Page) {
+  await sizeOperatorWindow(app, win, { width: 1024, height: 645 });
+  await choose(win, 's83');
+  await dispatch(win, { type: 'clearAll' });
+  await win.getByTestId('slide-thumb').first().click();
+  await expectLiveWords(win, 'Language test slides · slide 1 of 3');
+  await watch(win);
+  return { key: win.getByTestId('day-key'), pill: win.getByTestId('day-switch') };
+}
+
+test('no press for the show is lost: opened by the mouse, the round key’s pill leaves the arrows to the slides', async () => {
+  const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
+  try {
+    const { key, pill } = await liveAt1024(app, win);
+    await key.click();
+    await expect(pill).toBeVisible();
+    await win.keyboard.press('ArrowRight');
+    await expectLiveWords(win, 'Language test slides · slide 2 of 3');
+    await expect(pill).toBeVisible();
+    expect((await counted(win)).chosen).toEqual([]);
+    await win.keyboard.press('Escape');
+    await expect(pill).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});
+
+test('opened by the keyboard it has the arrows, and one held down is one choice and no slide', async () => {
+  const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
+  try {
+    const { key, pill } = await liveAt1024(app, win);
+    await key.press('Enter');
+    await expect(stop(pill, 'Night')).toBeFocused();
+    for (let i = 0; i < 6; i++) await win.keyboard.down('ArrowLeft');
+    await win.keyboard.up('ArrowLeft');
+    await rests(win, pill, 'Dusk');
+    await expect(stop(pill, 'Dusk')).toBeFocused();
+    // The next one, pressed anew, goes on from there.
+    await win.keyboard.press('ArrowLeft');
+    await rests(win, pill, 'Day');
+    expect((await counted(win)).chosen).toEqual(['s92', 's82']);
+    await expectLiveWords(win, 'Language test slides · slide 1 of 3');
+  } finally {
+    await app.close();
+  }
+});
+
 test('out of another colour and back with Undo, the large one in Appearance, and the menu', async () => {
   test.setTimeout(90_000);
   const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
   try {
-    await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
+    await sizeOperatorWindow(app, win, { width: 1470, height: 860 });
     await choose(win, 's76');
     await dispatch(win, { type: 'clearAll' });
     await chooseMenuItem(app, 'appearance-window');
@@ -250,7 +299,7 @@ test('while anything is live, and with movement off, it is a plain change of col
   test.setTimeout(90_000);
   const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
   try {
-    await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
+    await sizeOperatorWindow(app, win, { width: 1470, height: 860 });
     await choose(win, 's82');
     const pill = win.getByTestId('day-switch');
     await dispatch(win, { type: 'showMessage', message: { id: 'placeholder', text: 'Placeholder message' } });

@@ -22,6 +22,7 @@ import {
   FileQuestion,
   ImagePlus,
   Import,
+  Palette,
   Repeat2,
   Wallpaper as WallpaperIcon,
   X,
@@ -29,8 +30,10 @@ import {
 import { nearing31 } from '../ui/in-sight31';
 import { Near31 } from '../ui/Near31';
 import { useScrolls } from '../ui/scrolls';
+import { LineFigure } from '../ui/LineFigure';
 import { EmptyState, Loading } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
+import { MakeBackground } from '../backgrounds/LazyMakeBackground';
 import { WallpaperEditor } from './WallpaperEditor';
 import {
   addWallpaperFiles,
@@ -38,6 +41,7 @@ import {
   chooseWallpaper,
   deleteWallpaper,
   importWallpapers,
+  putUpAsWallpaper,
   renameWallpaper,
   requestDeleteWallpaper,
   useWallpapers,
@@ -334,6 +338,7 @@ export function WallpapersPanel({
   // The editor drawn afresh for each wallpaper edited: what was typed for one never shows for the next.
   const editing = useWallpapers((s) => s.editing);
   const [over, setOver] = useState(false);
+  const [making, setMaking] = useState(false);
   const headingId = useId();
   // What is this? (Pro Mode's: Simple Mode has no ? of its own), its room held while Help is off (alpha.24,
   // middlehelp): Help coming or going never moves Import…. In the picker too (alpha.29, middle-help:152): there its ?
@@ -397,6 +402,17 @@ export function WallpapersPanel({
         {/* Its ? before Import… (alpha.27, ui-top11, the lead's call C): its held room lies beside the heading, so
             Import… ends on the column's edge with Help off as on. */}
         {!picker && help.button}
+        {!picker && (
+          <IconButton
+            icon={Palette}
+            size="sm"
+            label="Make a background…"
+            data-testid="wallpapers-make"
+            onClick={() => {
+              setMaking(true);
+            }}
+          />
+        )}
         <Button
           size="sm"
           className={picker ? undefined : 'ml-auto @max-[224px]/wallpapers:px-1'}
@@ -443,14 +459,14 @@ export function WallpapersPanel({
             tabIndex={emptyScrolls ? 0 : undefined}
           >
             <EmptyState
-              icon={WallpaperIcon}
+              figure={<LineFigure name="projector" />}
               title="No wallpapers yet"
               compact
               first
               data-testid="wallpapers-empty"
             >
-              Drop pictures here or use Import. The one you choose shows whenever nothing else is on the
-              screens.
+              Drop pictures here, use Import or make one. The one you choose shows whenever nothing else is on
+              the screens.
             </EmptyState>
           </div>
         ) : (
@@ -477,6 +493,20 @@ export function WallpapersPanel({
         <OperatorSkeleton30 identity="wallpaper-list" pending={!initialReadSettled} shape="tiles" />
       </div>
       {picker && (
+        <div className="shrink-0 p-2">
+          <Button
+            className="w-full"
+            icon={Palette}
+            data-testid="wallpapers-make"
+            onClick={() => {
+              setMaking(true);
+            }}
+          >
+            Make a background…
+          </Button>
+        </div>
+      )}
+      {picker && (
         <div className="wallpaper-picker-hint">
           <Download size={14} aria-hidden="true" />
           <span className="wallpaper-picker-hint-words">Drag pictures here to add them</span>
@@ -485,6 +515,14 @@ export function WallpapersPanel({
       )}
       <WallpaperEditor key={editing ?? ''} />
       <DeleteQuestion />
+      {making && (
+        <MakeBackground
+          onUse={putUpAsWallpaper}
+          onClose={() => {
+            setMaking(false);
+          }}
+        />
+      )}
     </div>
   );
 }

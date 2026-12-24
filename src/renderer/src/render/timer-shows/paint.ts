@@ -1,6 +1,6 @@
 import type { TimerShow } from '../../../../shared/timer-look';
 import { reportAnimation } from '../../ui/render-errors';
-import { artHere, loadArt } from './art';
+import { artHere, layNext, loadArt } from './art';
 import type { ShowFrame } from './frame';
 import { type Cell, cells, fontOf, metalFill, metalFor, newBenches, put } from './kit';
 import { drawnNow } from './let-go';
@@ -110,6 +110,8 @@ export function madeAhead(on: CanvasRenderingContext2D, show: TimerShow, frame: 
     canvas.width = w;
     canvas.height = h;
   }
+  // One large picture in a turn: every window waits while the chip gets them.
+  if (!drawsWithoutChip() && layNext(on, show)) return false;
   return drawnWithin(TURN_MS, () => drawShow(on, show, frame));
 }
 
@@ -167,7 +169,3 @@ export function canvasSize(
   const scale = Math.min(seen / width, Math.sqrt((small ? MOST_SMALL : MOST) / (width * height)));
   return { w: Math.max(2, Math.round(width * scale)), h: Math.max(2, Math.round(height * scale)) };
 }
-
-/** Nobody can see this page: its window is behind others, minimized or not up. */
-export const hidden = (): boolean =>
-  document.visibilityState === 'hidden' || document.documentElement.dataset['windowVisible'] === 'no';

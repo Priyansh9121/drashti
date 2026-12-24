@@ -20,6 +20,7 @@ import { InputPicture, useSmallPicture } from './InputPicture';
 import { closeInputDialog, NO_INPUTS, saveInput, useVideoInputs } from './video-inputs-store';
 import { FIT_WORDS, nameProblem, nextInputName, NO_SOUND, RENAMING } from './words';
 import { MoreAbout } from '../ui/MoreAbout';
+import { Waiting } from '../ui/Waiting';
 
 type Pairing = Extract<WirelessCameraPairingResult, { ok: true }>['pairing'];
 const stateWords = {
@@ -213,6 +214,7 @@ export function WirelessCameraDialog({ editing, back }: { editing: VideoInput | 
           <div className="space-y-2">
             <InputPicture capture={picture} className="mx-auto w-64" />
             <p className="text-sm text-muted" role="status">
+              {camera?.state === 'waiting' && <Waiting kind="joining" className="mr-1.5" />}
               {camera ? stateWords[camera.state] : 'Not connected'}
             </p>
             <div className="flex flex-wrap gap-2">
@@ -248,6 +250,7 @@ export function WirelessCameraDialog({ editing, back }: { editing: VideoInput | 
         <div {...insetCard('space-y-2')}>
           <p className="text-sm font-bold">
             Secure camera connections:{' '}
+            {status?.state === 'starting' && <Waiting kind="joining" className="mr-1.5" />}
             <Words31>
               {status?.state === 'connected'
                 ? 'On'

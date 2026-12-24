@@ -6,6 +6,8 @@ import { DEFAULT_LOWER_THIRD_LOOK, type LowerThirdLook } from '../../../shared/l
 import { wallAhead } from '../../../shared/wall-clock';
 import { fontFamilyFor } from './fonts';
 import { createElement, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
 import { buildAuthored30, nameUnits30, type Piece30 } from './authored-geometry-30';
 import {
   fallbackNameChangeClock30,
@@ -14,7 +16,9 @@ import {
   type LowerThirdPhase30,
 } from '../../../shared/lower-third-clock-30';
 import { engineNow, onClockJump } from './clock';
+import { ReadingPlane } from './ReadingPlane';
 import { wakeAt } from './wake-at';
+import { whenStill } from './when-still';
 import './lt30-keyframes.css';
 
 const escapeText = (s: string) =>
@@ -121,6 +125,55 @@ function CssBox({
     </div>
   );
 }
+function piecesOf(lib: ReturnType<typeof buildAuthored30>, id: string, phase: LowerThirdPhase30): Piece30[] {
+  for (const [list, draw] of [
+    [lib.more, lib.draw],
+    [lib.fresh, lib.draw3],
+    [lib.odd, lib.draw3],
+  ] as const) {
+    const found = list.find((entry) => entry[0] === id);
+    if (found) return draw(true, found[3], { ph: phase, cur: 0, t: 0 });
+  }
+  for (const tier of ['std', 'pro', 'max']) {
+    const found = (phase === 'rest' ? lib.off : lib.on)[tier]?.find((entry) => entry[0] === id);
+    if (found) return found[3];
+  }
+  return [];
+}
+/** One of them made ready outside the page, for nobody to see, in two steps: a press between them is not late. */
+const aheadSteps30 = () => [
+  () => {
+    const names = nameRecord(['Placeholder name', 'Placeholder role']);
+    buildAuthored30({ acc: 'own', met: 'own', now: timeOfDay() }, [names, names]);
+  },
+  () => {
+    const root = createRoot(document.createElement('div'));
+    flushSync(() => {
+      root.render(
+        <AuthoredLowerThird30
+          id="MX-01"
+          lines={['Placeholder name', 'Placeholder role']}
+          phase="in"
+          elapsedMs={0}
+        />,
+      );
+    });
+    root.unmount();
+  },
+];
+/**
+ * The first drawing of any of them held a page 17 ms, a slow computer's four times as long, most of it to read the code
+ * of this and what it needs: so one is drawn before one is wanted, while the show stands still.
+ */
+export function authoredAhead30(): () => void {
+  const steps = aheadSteps30();
+  return whenStill({
+    turn() {
+      steps.shift()?.();
+      return steps.length > 0 ? 'more' : 'none';
+    },
+  });
+}
 export function AuthoredLowerThird30({
   id,
   lines,
@@ -199,19 +252,7 @@ export function AuthoredLowerThird30({
           nameRecord(lines, includeThird),
         ],
       );
-      for (const [list, draw] of [
-        [lib.more, lib.draw],
-        [lib.fresh, lib.draw3],
-        [lib.odd, lib.draw3],
-      ] as const) {
-        const found = list.find((entry) => entry[0] === id);
-        if (found) return draw(true, found[3], { ph: geometryPhase, cur: 0, t: 0 });
-      }
-      for (const tier of ['std', 'pro', 'max']) {
-        const found = (geometryPhase === 'rest' ? lib.off : lib.on)[tier]?.find((entry) => entry[0] === id);
-        if (found) return found[3];
-      }
-      return [];
+      return piecesOf(lib, id, geometryPhase);
     };
     const result = generate(false);
     const third = escapeText(lines[2] ?? '');
@@ -403,27 +444,7 @@ export function AuthoredLowerThird30({
       data-lt-phase={viewPhase ?? (phase === 'rest' || phase === 'next' ? 'still' : phase)}
       style={{ position: 'absolute', inset: 0, containerType: 'inline-size' }}
     >
-      <div
-        data-lt-reading-plane
-        role="group"
-        aria-label="Lower third"
-        style={{
-          position: 'absolute',
-          width: 1,
-          height: 1,
-          overflow: 'hidden',
-          clipPath: 'inset(50%)',
-          whiteSpace: 'nowrap',
-        }}
-      >
-        {lines
-          .filter((line) => line.trim())
-          .map((line, index) => (
-            <div data-lt-line="" key={index}>
-              {line}
-            </div>
-          ))}
-      </div>
+      <ReadingPlane lines={lines} />
       <div
         aria-hidden="true"
         data-lt30-placement

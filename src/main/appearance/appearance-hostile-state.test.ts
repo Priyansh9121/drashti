@@ -343,6 +343,7 @@ describe('downgrade: the real alpha.28 reader (d516cc4d0 appearance-file.ts) on 
       if (!own) throw new Error('The custom appearance must exist for the independent downgrade check.');
       service.setFavourite('s31', true);
       service.setMotion('off');
+      service.setSwitches('tide');
       const chosen = choice === 'own' ? own.id : choice;
       expect(service.choose(chosen)).toBe(true);
       const old = readAppearance28(dir, noSay);
@@ -350,6 +351,7 @@ describe('downgrade: the real alpha.28 reader (d516cc4d0 appearance-file.ts) on 
       expect(old.own.map((o) => o.id)).toEqual([own.id]);
       expect('arrangement' in old).toBe(false);
       expect('colourState' in old).toBe(false);
+      expect('switches' in old).toBe(false);
     }
   });
 });

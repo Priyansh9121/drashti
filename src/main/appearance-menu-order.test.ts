@@ -143,7 +143,7 @@ describe('View › Appearance › Time of Day, the sun switch for the keyboard (
   /** Its four items, with this colour chosen, and what choosing one asks for. */
   function timeOfDay(chosen: string, choose: (id: string) => void = nothing) {
     const service = createConsoleAppearanceService({
-      userData: userData(APPROVED_ARRANGEMENT_IDS[0] ?? ''),
+      userData: userData(APPROVED_ARRANGEMENT_IDS[0]),
       say: nothing,
     });
     const all = actions(appearanceChoices(service.list()));
@@ -168,8 +168,7 @@ describe('View › Appearance › Time of Day, the sun switch for the keyboard (
 
   it('chooses the colour of its stop', () => {
     const chosen: string[] = [];
-    for (const item of timeOfDay('s76', (id) => chosen.push(id)))
-      item.click?.({} as never, undefined, {} as never);
+    for (const item of timeOfDay('s76', (id) => chosen.push(id))) item.click?.({} as never, undefined, {});
     expect(chosen).toEqual([...SWITCH_STOPS]);
   });
 });

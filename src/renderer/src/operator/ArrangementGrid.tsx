@@ -37,7 +37,14 @@ export interface ArrangementGridProps {
   readonly slots: ArrangementSlots;
   readonly columnSizes?: ArrangementColumnSizes;
   readonly onColumnResize?: (column: ArrangementResizableColumn, width: number | null) => void;
+  /** The playlists' column is its slim rail (left-fold.ts): the middle has the room. */
+  readonly leftFolded?: boolean;
+  /** The round key on that column's edge, which folds it. */
+  readonly leftEdge?: ReactNode;
 }
+
+/** The playlists' column folded. */
+export const RAIL_WIDTH = 60;
 
 function currentWidth(): number {
   return typeof window === 'undefined' ? 1024 : window.innerWidth;
@@ -50,7 +57,14 @@ function hearWidth(changed: () => void): () => void {
 }
 
 /** Stable region hosts; region bodies, tool state and palette application remain with their owners. */
-export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResize }: ArrangementGridProps) {
+export function ArrangementGrid({
+  arrangement,
+  slots,
+  columnSizes,
+  onColumnResize,
+  leftFolded = false,
+  leftEdge,
+}: ArrangementGridProps) {
   const width = useSyncExternalStore(hearWidth, currentWidth, currentWidth);
   const grid = arrangementGrid(arrangement, width);
   const columns = arrangementColumns(grid, width, columnSizes);
@@ -138,6 +152,7 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
       : undefined;
   const style: CSSProperties & Record<`--arrangement-${string}`, string> = {
     gridTemplateColumns: columns.columns
+      .map((column, index) => (leftFolded && index === grid.listIndex ? RAIL_WIDTH : column))
       .map((column) => (column === '1fr' ? 'minmax(0, 1fr)' : `${column}px`))
       .join(' '),
     gridTemplateRows: rows,
@@ -149,6 +164,11 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
   const barStyle: CSSProperties & Record<`--arrangement-${string}`, string> = {
     gridArea: 'bar',
     '--arrangement-first-column': `${columns.firstColumn}px`,
+  };
+  // Folded, the list keeps the width it has open, so nothing in it is laid out anew.
+  const leftStyle: CSSProperties & Record<`--left-${string}`, string> = {
+    gridArea: 'left',
+    '--left-open': `${columns.listColumn}px`,
   };
   const toolZone = grid.side ? 'side' : 'right';
   const desk = (
@@ -172,6 +192,7 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
       data-arrangement-resizable={onColumnResize ? 'true' : undefined}
       data-tool-placement={grid.tools}
       data-slide-presentation={grid.slides}
+      data-left-rail={leftFolded ? '' : undefined}
       style={style}
     >
       <div
@@ -194,14 +215,27 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
           {slots.alerts}
         </div>
       )}
+      {leftEdge && (
+        // On the column's line, in the room its divider's target keeps clear, and before the list, as the keyboard goes.
+        <section
+          aria-label="Left column"
+          className="arrangement-left-edge"
+          data-left-edge=""
+          style={{ gridColumnStart: grid.listIndex + 2, gridRowStart: 2 }}
+        >
+          {leftEdge}
+        </section>
+      )}
       <div
         className="arrangement-slot"
         data-arrangement-slot="left"
         data-zone="left"
         data-testid="column-left"
+        id="playlists-column"
         data-arrangement-gutter={gutter('left')}
         data-arrangement-before-line={beforeLine}
-        style={{ gridArea: 'left' }}
+        data-left-folded={leftFolded ? '' : undefined}
+        style={leftStyle}
       >
         {slots.left}
       </div>
@@ -293,53 +327,56 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
         </div>
       </div>
       {onColumnResize &&
-        columns.dividers.map((divider) => (
-          <div
-            key={divider.column}
-            className="arrangement-divider"
-            data-arrangement-divider={divider.column}
-            data-zone={divider.zone}
-            data-arrangement-past-line={pastLine(divider) ? '' : undefined}
-            data-arrangement-line-back={lineBack(divider) ? '' : undefined}
-            style={{
-              // Ek's legacy zone-card rule is relative; this overlay must stay outside the grid's tracks.
-              position: 'absolute',
-              // On its column's line in every frame, as the grid draws it (sc-a11y-2, a11y-display:72 on reh1's Mac):
-              // its own grid line starts it, never a width in pixels from the window's last resize event, which a
-              // busy page gets a frame or more late, while the grid's lines move at once. The LIVE divider's target
-              // stayed where the line had been, over Oops (F9) and the levels' Sound on, as the window was zoomed.
-              gridColumnStart: divider.boundaryIndex + 1,
-              left: lineBack(divider) ? -1 : 0,
-              ...(divider.rowStart === 2 && !hasAlerts && !hasQuickBar
-                ? {
-                    top: grid.topHeight,
-                    bottom: grid.barHeight + (divider.rowEnd < grid.rows.length ? grid.wallHeight : 0),
-                  }
-                : {
-                    top: 0,
-                    bottom: 0,
-                    gridRowStart: line(divider.rowStart),
-                    gridRowEnd: line(divider.rowEnd),
-                  }),
-            }}
-          >
-            <Splitter
-              value={divider.value}
-              min={divider.min}
-              max={divider.max}
-              defaultValue={divider.defaultValue}
-              label={divider.label}
-              grow={divider.grow}
-              variant="column"
-              className="h-full"
-              data-resize-column={divider.column}
-              onChange={(value) => onColumnResize(divider.column, value)}
-              onReset={() =>
-                onColumnResize(divider.column, divider.column === 'live' ? null : divider.defaultValue)
-              }
-            />
-          </div>
-        ))}
+        columns.dividers.map((divider) =>
+          leftFolded && divider.column === 'list' ? null : (
+            <div
+              key={divider.column}
+              className="arrangement-divider"
+              data-arrangement-divider={divider.column}
+              data-zone={divider.zone}
+              data-arrangement-past-line={pastLine(divider) ? '' : undefined}
+              data-arrangement-line-back={lineBack(divider) ? '' : undefined}
+              data-below-left-edge={leftEdge && divider.column === 'list' ? '' : undefined}
+              style={{
+                // Ek's legacy zone-card rule is relative; this overlay must stay outside the grid's tracks.
+                position: 'absolute',
+                // On its column's line in every frame, as the grid draws it (sc-a11y-2, a11y-display:72 on reh1's Mac):
+                // its own grid line starts it, never a width in pixels from the window's last resize event, which a
+                // busy page gets a frame or more late, while the grid's lines move at once. The LIVE divider's target
+                // stayed where the line had been, over Oops (F9) and the levels' Sound on, as the window was zoomed.
+                gridColumnStart: divider.boundaryIndex + 1,
+                left: lineBack(divider) ? -1 : 0,
+                ...(divider.rowStart === 2 && !hasAlerts && !hasQuickBar
+                  ? {
+                      top: grid.topHeight,
+                      bottom: grid.barHeight + (divider.rowEnd < grid.rows.length ? grid.wallHeight : 0),
+                    }
+                  : {
+                      top: 0,
+                      bottom: 0,
+                      gridRowStart: line(divider.rowStart),
+                      gridRowEnd: line(divider.rowEnd),
+                    }),
+              }}
+            >
+              <Splitter
+                value={divider.value}
+                min={divider.min}
+                max={divider.max}
+                defaultValue={divider.defaultValue}
+                label={divider.label}
+                grow={divider.grow}
+                variant="column"
+                className="h-full"
+                data-resize-column={divider.column}
+                onChange={(value) => onColumnResize(divider.column, value)}
+                onReset={() =>
+                  onColumnResize(divider.column, divider.column === 'live' ? null : divider.defaultValue)
+                }
+              />
+            </div>
+          ),
+        )}
     </div>
   );
 }

@@ -63,6 +63,7 @@ on:
             lower-thirds-29-pro,
             lower-thirds-29-max,
             transitions-29,
+            transitions-more,
             animations,
           ]
         default: none

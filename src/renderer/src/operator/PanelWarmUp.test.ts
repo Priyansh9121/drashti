@@ -64,7 +64,7 @@ describe('the Stream panel’s pieces, warmed unseen', () => {
       );
     }
     expect(withIcons).toContain('<svg');
-    expect(withIcons).toContain('animate-spin');
+    expect(withIcons).toContain('data-waiting="joining"');
     expect(plain).not.toContain('<svg');
     // The new look's own two, drawn plainly as the panel opened (stream-panel-warm.spec.ts :107, 24 Dec): a box's inset
     // shadow hardly blurred, and the bead of a switch (buttons31.css: the track's mark, the bead straight in it).

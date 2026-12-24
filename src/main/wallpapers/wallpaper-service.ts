@@ -10,6 +10,7 @@ import {
 } from '../../shared/wallpapers';
 import { cutText } from '../../shared/text';
 import type { WallpaperRepo } from '../db/wallpapers';
+import type { KeptPicture } from '../library/library-pictures';
 
 /*
  * The wallpapers (Session 55, Part 6, shared/wallpapers.ts): a wallpaper made of each picture added (pictures only),
@@ -34,8 +35,8 @@ export interface WallpaperServiceDeps {
   /** A media item's kind and name while it is in the library to show (not deleted, its file there), or null. */
   media(mediaId: string): { kind: 'image' | 'video' | 'audio'; name: string } | null;
   engine: { setChosenWallpaper(wallpaper: Omit<ChosenWallpaper, 'since'> | null): unknown };
-  /** A picture Drashti made (a quote drawn), kept in the library under this name: its media id, or null. */
-  keepPicture(png: Uint8Array, name: string): Promise<string | null>;
+  /** A picture Drashti made (a quote drawn), kept in the library under this name. */
+  keepPicture(png: Uint8Array, name: string): Promise<KeptPicture>;
   /** The wallpapers changed: the operator window hears (and nodes get the files). */
   changed(view: WallpapersView): void;
 }
@@ -207,12 +208,9 @@ export class WallpaperService {
     const waiting = this.view().quotesToDraw;
     const quote = waiting?.into === into ? waiting.quotes.find((q) => q.id === quoteId) : undefined;
     if (!waiting || !quote) return { ok: false, message: 'That quote is not waiting to be drawn.' };
-    const mediaId = await this.deps.keepPicture(png, quotePictureName(quote));
-    if (mediaId === null)
-      return {
-        ok: false,
-        message: 'The quote’s picture could not be kept: it is drawn again the next time Drashti starts.',
-      };
+    const kept = await this.deps.keepPicture(png, quotePictureName(quote));
+    if (!kept.ok)
+      return { ok: false, message: `${kept.message} The quote is drawn again the next time Drashti starts.` };
     // Still waiting (another call may have taken it meanwhile): into the wallpaper, after what is there, and off the
     // list in the same transaction (pairsafe27 SHOULD-4): a write refused part way leaves it waiting, drawn again.
     const now = this.view().quotesToDraw;
@@ -221,7 +219,8 @@ export class WallpaperService {
     const rest = now.quotes.filter((q) => q.id !== quoteId);
     this.deps.repo.together(() => {
       const wallpaper = this.deps.repo.get(into);
-      if (wallpaper) this.deps.repo.setPictures(into, [...wallpaper.pictures.map((p) => p.mediaId), mediaId]);
+      if (wallpaper)
+        this.deps.repo.setPictures(into, [...wallpaper.pictures.map((p) => p.mediaId), kept.mediaId]);
       this.deps.settings.set(QUOTES_TO_DRAW, rest.length > 0 ? { into, quotes: rest } : null);
     });
     this.push();

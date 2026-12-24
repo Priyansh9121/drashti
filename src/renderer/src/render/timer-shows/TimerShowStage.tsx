@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { drawsWithoutChip } from '../chipless';
 import { clockHeld, engineNow, onClockJump } from '../clock';
 import { usePageReducedMotion } from '../page-reduced-motion';
+import { hidden } from '../when-still';
 import { AUDIENCE_TIMER_FADE_MS } from '../../../../shared/audience-timer';
 import type { TimerShow } from '../../../../shared/timer-look';
 import type { ShowFrame } from './frame';
@@ -9,7 +10,7 @@ import { holdShow } from './let-go';
 import { makeMore, NONE_MADE } from './making';
 import { drawnFor, standing } from './moment';
 import { FULL_PACE, paceAfter } from './pace';
-import { canvasSize, comeIn, drawShow, drawTime, hidden } from './paint';
+import { canvasSize, comeIn, drawShow, drawTime } from './paint';
 import { fontHere, fontLate, holdFont } from './show-font';
 import { makeComing } from './store';
 
