@@ -1,6 +1,6 @@
 import { daylight } from './cloth';
 import type { Painter } from './paint';
-import { chance, clamp, ease, far, Field, grainOf, layered, softNoise } from './noise';
+import { chance, clamp, ease, far, Field, grainOf, layered, softNoise, turned } from './noise';
 
 /* The backgrounds that are drawn: a blueprint, map lines, square dots, ink dots. */
 
@@ -45,7 +45,7 @@ const blueprint: Painter = (s) => {
       dot(x0 + ((x1 - x0) * i) / steps, y0 + ((y1 - y0) * i) / steps, strong);
     }
   };
-  const flip = s.next() < 0.5;
+  const flip = turned(s.seed);
   const rose = (cx: number, cy: number, r: number, petals: number, strong: number) => {
     const turn = 6.28319 / petals;
     for (const [at, how] of [
@@ -247,7 +247,7 @@ const squares: Painter = (s) => {
   const columns = Math.ceil(width / k / pitch) + 1;
   const noise = softNoise(s.seed);
   const turn = s.next() * 6.283;
-  const side = s.next() < 0.5 ? 1 : -1;
+  const side = turned(s.seed) ? 1 : -1;
   const size = new Float32Array(columns);
   const glow = new Float32Array(columns);
   const warm = new Float32Array(columns);
@@ -301,7 +301,7 @@ const stippled: Painter = (s) => {
   const { width, height, k } = s;
   const wide = width / k;
   const tall = height / k;
-  const flip = s.next() < 0.5;
+  const flip = turned(s.seed);
   const rounds = [
     { x: 0.96, y: 1.02, r: 560 },
     { x: 0.58, y: 1.42, r: 560 },

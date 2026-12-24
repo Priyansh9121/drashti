@@ -1,6 +1,18 @@
 import { daylight } from './cloth';
 import type { Painter, Source, Stage } from './paint';
-import { chance, clamp, ease, far, Field, grainOf, layered, mix, randomFrom, softNoise } from './noise';
+import {
+  chance,
+  clamp,
+  ease,
+  far,
+  Field,
+  grainOf,
+  layered,
+  mix,
+  randomFrom,
+  softNoise,
+  turned,
+} from './noise';
 
 /*
  * The backgrounds that show something (hills, clouds, lamps in the evening), and those made from a picture: one of the
@@ -51,7 +63,7 @@ function drawnBy(
 function evening(seed: number): Source {
   const next = randomFrom(seed ^ 0x77e1);
   const noise = layered(softNoise(seed), 4);
-  const sun = next() < 0.5 ? 0.08 + next() * 0.04 : 0.88 + next() * 0.04;
+  const sun = turned(seed) ? 0.08 + next() * 0.04 : 0.88 + next() * 0.04;
   const low = 0.4 + next() * 0.05;
   const shore = 0.6;
   const sky = (u: number, v: number): [number, number] => {
@@ -87,7 +99,7 @@ function evening(seed: number): Source {
 function lotus(seed: number): Source {
   const next = randomFrom(seed ^ 0x10705);
   const noise = layered(softNoise(seed), 3);
-  const flip = next() < 0.5;
+  const flip = turned(seed);
   const flowers = [
     { x: flip ? 0.03 : 1.75, y: 0.97, r: 0.66 },
     { x: flip ? 1.76 : 0.02, y: 0.02, r: 0.38 },
@@ -125,7 +137,7 @@ function lotus(seed: number): Source {
 function fields(seed: number): Source {
   const next = randomFrom(seed ^ 0x90ad);
   const noise = layered(softNoise(seed), 4);
-  const flip = next() < 0.5;
+  const flip = turned(seed);
   const trees = [
     { x: 0.05, w: 0.052, top: 0.05, foot: 0.86 },
     { x: 0.13, w: 0.036, top: 0.27, foot: 0.79 },
@@ -168,7 +180,7 @@ function fields(seed: number): Source {
 function rays(seed: number): Source {
   const next = randomFrom(seed ^ 0x5a17);
   const noise = layered(softNoise(seed), 3);
-  const flip = next() < 0.5;
+  const flip = turned(seed);
   const count = 26 + Math.floor(next() * 3) * 2;
   return drawnBy(960, 540, (u, v) => {
     const dx = (flip ? 1 - u : u) * 1.778 - 0.02;
@@ -218,7 +230,7 @@ const hills: Painter = (s) => {
   const { width, height, k } = s;
   const noise = softNoise(s.seed);
   const rough = layered(noise, 5, 0.52);
-  const sun = s.next() < 0.5 ? 0.1 + s.next() * 0.08 : 0.82 + s.next() * 0.08;
+  const sun = turned(s.seed) ? 0.1 + s.next() * 0.08 : 0.82 + s.next() * 0.08;
   const count = 7;
   const ridges = Array.from({ length: count }, (_, i) => {
     const near = i / (count - 1);
@@ -304,7 +316,7 @@ const clouds: Painter = (s) => {
     return sum;
   };
   const cell = Math.max(1, Math.round(2 * k));
-  const flip = s.next() < 0.5 ? 1 : -1;
+  const flip = turned(s.seed) ? 1 : -1;
   const size = 560 * k;
   const thick = new Field(width, height, cell);
   for (let j = 0, i = 0; j < thick.rows; j++) {
@@ -363,7 +375,7 @@ const halftone: Painter = (s) => {
   const { width, height, k } = s;
   const sweep = (seed: number): Source => {
     const next = randomFrom(seed ^ 0x3b1);
-    const flip = next() < 0.5;
+    const flip = turned(seed);
     const noise = softNoise(seed);
     const w = 320;
     const h = 180;
@@ -552,7 +564,7 @@ const blurred: Painter = (s) => {
     };
   }
   const slow = layered(softNoise(s.seed), 2);
-  const flip = s.next() < 0.5;
+  const flip = turned(s.seed);
   const dusk = new Field(width, height, Math.max(4, Math.round(30 * k)), (x, y) => {
     const u = flip ? 1 - x / width : x / width;
     const v = y / height;

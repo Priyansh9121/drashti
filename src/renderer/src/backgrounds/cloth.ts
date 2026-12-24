@@ -1,5 +1,17 @@
 import type { Painter, Stage } from './paint';
-import { chance, clamp, ease, far, Field, grainOf, layered, mix, randomFrom, softNoise } from './noise';
+import {
+  chance,
+  clamp,
+  ease,
+  far,
+  Field,
+  grainOf,
+  layered,
+  mix,
+  randomFrom,
+  softNoise,
+  turned,
+} from './noise';
 
 /* The backgrounds with a surface you could touch: felt, handmade paper, speckled graphite, grass. */
 
@@ -81,7 +93,7 @@ function lit(f: Field, reach: number, body = 0): void {
 
 /** Wool pressed together: tens of thousands of short threads every way, a few long ones standing free. */
 const felt: Painter = (s) => {
-  const flip = s.next() < 0.5;
+  const flip = turned(s.seed);
   const [turn1, turn2] = [s.next() * 6, s.next() * 6];
   const { field, q } = surface(s);
   const { columns, rows } = field;
@@ -183,7 +195,7 @@ const felt: Painter = (s) => {
 
 /** Cotton paper dried on a felt: its tooth, the fibres in it, and here and there a fleck. */
 const paper: Painter = (s) => {
-  const flip = s.next() < 0.5;
+  const flip = turned(s.seed);
   const { field, q } = surface(s);
   const { columns, rows, values } = field;
   const noise = softNoise(s.seed);
@@ -310,7 +322,7 @@ const graphite: Painter = (s) => {
   const tooth = softNoise(s.seed);
   const press = layered(softNoise(s.seed + 5), 3);
   const grain = grainOf(s.seed, k * 1.5);
-  const flip = s.next() < 0.5 ? 1 : -1;
+  const flip = turned(s.seed) ? 1 : -1;
   // Four goes over it, each at nearly the same slant, each later one closer to its corner and pressed harder.
   const goes = [
     { turn: 0.86, lane: 13, long: 760, from: 0.18, gain: 0.62 },
@@ -387,7 +399,7 @@ const grass: Painter = (s) => {
   const second = new Float32Array(width * height);
   const wind = softNoise(s.seed);
   const slow = layered(softNoise(s.seed + 3), 3, 0.45);
-  const side = s.next() < 0.5 ? 0 : 1;
+  const side = turned(s.seed) ? 0 : 1;
   /** The sun stands low outside the picture, to one side. */
   const sun = (u: number, v: number) => Math.exp(-far((u - side) * 1.5, (v - 0.3) * 0.8) * 1.9);
   const back = new Field(width, height, Math.max(3, Math.round(height / 120)), (px, py) => {

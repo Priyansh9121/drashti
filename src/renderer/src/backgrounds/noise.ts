@@ -15,6 +15,9 @@ export function randomFrom(seed: number): () => number {
   };
 }
 
+/** Which way round a picture stands: by turns, so that the next seed's is plainly another one. */
+export const turned = (seed: number): boolean => (seed & 1) === 1;
+
 /** One number from 0 to 1 for a place on a grid. */
 export function chance(x: number, y: number, seed: number): number {
   let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(seed, 1274126177);

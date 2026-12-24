@@ -1,6 +1,6 @@
 import { daylight } from './cloth';
 import type { Painter, Stage } from './paint';
-import { between, clamp, ease, far, Field, grainOf, layered, mix, softNoise } from './noise';
+import { between, clamp, ease, far, Field, grainOf, layered, mix, softNoise, turned } from './noise';
 
 /* The backgrounds made of light: through fluted glass, on water, in silk, under a lens, or only itself. */
 
@@ -29,7 +29,7 @@ const pools = (s: Stage, list: readonly Pool[], ground: (u: number, v: number) =
 /** Upright ribs of clear glass, each a lens that turns the light behind it round. */
 const fluted: Painter = (s) => {
   const { width, k } = s;
-  const side = s.next() < 0.5 ? 0 : 1;
+  const side = turned(s.seed) ? 0 : 1;
   const away = 1 - side;
   const behind = pools(
     s,
@@ -75,7 +75,7 @@ const fluted: Painter = (s) => {
 /** Heat as a camera sees it: a warm current coming in from one corner, a weaker one from the other, cool between. */
 const thermal: Painter = (s) => {
   const { width, height, k } = s;
-  const side = s.next() < 0.5 ? 0 : 1;
+  const side = turned(s.seed) ? 0 : 1;
   const slow = layered(softNoise(s.seed), 2, 0.4);
   const turn = softNoise(s.seed + 11);
   const heat = new Field(width, height, Math.max(3, Math.round(height / 200)), (px, py) => {
@@ -104,7 +104,7 @@ const thermal: Painter = (s) => {
 /** A great round of light coming up from a corner, in coarse grain, as on fast film. */
 const grainy: Painter = (s) => {
   const { width, height, k } = s;
-  const right = s.next() < 0.5;
+  const right = turned(s.seed);
   const cx = (right ? 0.86 + s.next() * 0.1 : 0.04 + s.next() * 0.1) * width;
   const r = (980 + s.next() * 160) * k;
   const cy = (0.6 + s.next() * 0.06) * height + r;
@@ -149,7 +149,7 @@ const water: Painter = (s) => {
       tall: long * 0.0088 * (long / 700) ** 0.32,
     };
   });
-  const flip = s.next() < 0.5;
+  const flip = turned(s.seed);
   const drops = [
     { x: flip ? 0.2 : 0.8, y: 0.74 + s.next() * 0.1, reach: 620, tall: 5.2, long: 52 },
     { x: flip ? 0.88 : 0.12, y: 0.16 + s.next() * 0.1, reach: 420, tall: 3.6, long: 42 },
@@ -207,7 +207,7 @@ const water: Painter = (s) => {
 /** Folds of silk, one over another: each edge catches the light, and its colour turns with the fold. */
 const silk: Painter = (s) => {
   const { width, height, k } = s;
-  const lean = (s.next() < 0.5 ? -1 : 1) * (0.26 + s.next() * 0.16);
+  const lean = (turned(s.seed) ? -1 : 1) * (0.26 + s.next() * 0.16);
   const folds = Array.from({ length: 8 }, (_, i) => {
     const at = -0.42 + i * 0.235 + (s.next() - 0.5) * 0.06;
     const [f1, f2, p1, p2, turn] = [
@@ -283,7 +283,7 @@ const lens: Painter = (s) => {
   const { width, height, k } = s;
   const wide = width / k;
   const tall = height / k;
-  const flip = s.next() < 0.5;
+  const flip = turned(s.seed);
   const glass = [
     { x: 0.83, y: 0.72, r: 400, swell: 0.62 },
     { x: 0.1, y: 0.2, r: 235, swell: 0.55 },

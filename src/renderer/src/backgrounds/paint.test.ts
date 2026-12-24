@@ -99,6 +99,10 @@ describe('a painted background', () => {
         expect(apart(a.patches, b.patches), `${a.kind} and ${b.kind}`).toBeGreaterThan(6);
   });
 
+  it.each(BACKGROUND_KINDS)('%s: another one is plainly another', (kind) => {
+    expect(apart(fromAfar(ask(kind), 24, 9), fromAfar(ask(kind, { seed: 8 }), 24, 9))).toBeGreaterThan(4);
+  });
+
   it('says how far it is, from nothing to all of it, never back', () => {
     const parts: number[] = [];
     paint(ask('felt'), (part) => parts.push(part));
