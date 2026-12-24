@@ -18,6 +18,7 @@ import {
   listMarkerStyle,
   paragraphLineStyle,
   runStyle,
+  stretched,
   textBoxStyle,
   useShrinkToFit,
 } from '../render/SlideView';
@@ -443,7 +444,7 @@ export function TextBoxEditor({
       <div
         ref={mount}
         // A deck's own box: its words where PowerPoint puts its first line, as the screens draw them (X20).
-        style={shift ? { transform: `translateY(calc(var(--fit, 1) * ${String(shift)}px))` } : undefined}
+        style={shift ? { transform: `translateY(calc(var(--fit, 1) * ${String(shift)}px))` } : stretched(el)}
       />
     </div>
   );

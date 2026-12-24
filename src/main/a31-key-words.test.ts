@@ -10,7 +10,7 @@ import { madeAppearance } from '../shared/appearance/derive';
 import { oklchToHex } from '../shared/appearance/oklch';
 import { ownPaints31 } from '../shared/appearance/own-paints31';
 import { appearanceProblems } from '../shared/appearance/rules';
-import { oklabMix } from '../shared/appearance/set-words';
+import { oklabMix } from '../shared/appearance/oklab';
 import { contrastRatio, over } from '../shared/contrast';
 import { declarationsOf, styleRulesOf } from './testing/window-style-rules';
 

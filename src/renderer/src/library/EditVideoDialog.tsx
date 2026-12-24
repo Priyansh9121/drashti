@@ -9,12 +9,20 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { mediaUrl, STILL_WIDTH } from '../../../shared/media';
 import type { SoundTrack } from '../../../shared/media-details';
 import {
+  flipAcross,
+  flipUpDown,
+  turnClockwise,
+  typedCrop,
+  type PixelSize,
+} from '../../../shared/picture-look';
+import {
   PLAIN_VIDEO_EDIT,
   parseVideoEditTime,
   videoEditRecipeSchema,
   videoEditTime,
-  type VideoEditSnapshot,
   type VideoEditFrame,
+  type VideoEditRecipe,
+  type VideoEditSnapshot,
 } from '../../../shared/video-edit';
 import {
   CLIP_PARTS_MOST,
@@ -26,7 +34,18 @@ import {
 } from '../../../shared/clip-parts';
 import { insetCard } from '../ui/cards';
 import { Button } from '../ui/Button';
-import { Camera, FlipAcross, FlipDown, Pause, Play, Plus, RotateCw, X } from '../ui/icons';
+import {
+  Camera,
+  Crop,
+  FlipAcross,
+  FlipDown,
+  Pause,
+  Play,
+  Plus,
+  RotateCw,
+  SlidersHorizontal,
+  X,
+} from '../ui/icons';
 import { saveWaitEndsAt, saveWaitsFor } from '../../../shared/save-waits';
 import { useEngine } from '../engine/engine-store';
 import { useStream } from '../stream/stream-store';
@@ -36,6 +55,9 @@ import { engineNow } from '../render/clock';
 import { pulsePressed31 } from '../motion/pulse31';
 import { refreshStill } from '../render/stills';
 import { addEditVideoToMenu, closeEditVideo, useEditVideo } from './edit-video';
+import { EditedPicture } from './EditedPicture';
+import { openSoundPicture } from './sound-picture';
+import { whileHeld } from '../ui/while-held';
 import { MoreAbout } from '../ui/MoreAbout';
 import { Checkbox } from '../ui/Toggle';
 import { TypedNumber, TypedNumberField } from '../stage/TypedNumberField';
@@ -173,6 +195,9 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
   const [draft, setDraft] = useState(() => structuredClone(initial.recipe));
   const [section, setSection] = useState<Section>('Trim');
   const [duration, setDuration] = useState<number | null>(null);
+  const [size, setSize] = useState<PixelSize | null>(null);
+  const [original, setOriginal] = useState(false);
+  const [cropping, setCropping] = useState(false);
   const [position, setPosition] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [jump, setJump] = useState('0:00');
@@ -399,6 +424,8 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
       </Field>
     );
   };
+  const reshape = (how: (picture: VideoEditRecipe['picture']) => VideoEditRecipe['picture']) =>
+    setDraft((r) => ({ ...r, picture: how(r.picture) }));
   const goTo = () => {
     const ms = parseVideoEditTime(jump);
     if (ms === null || (duration !== null && ms > duration))
@@ -469,7 +496,10 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                 {kept.message}
               </p>
             )}
-            <div className="aspect-video max-h-[40vh] w-full overflow-hidden rounded-md bg-black">
+            <div
+              data-testid="edit-video-picture"
+              className="relative aspect-video max-h-[40vh] w-full overflow-hidden rounded-md bg-black"
+            >
               {showSaved ? (
                 <video
                   ref={prepared}
@@ -486,37 +516,50 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                   className="h-full w-full object-contain"
                 />
               ) : (
-                <video
-                  ref={video}
-                  data-testid="edit-video-preview"
-                  aria-label="Private source preview"
-                  crossOrigin="anonymous"
-                  muted
-                  playsInline
-                  preload="auto"
-                  src={mediaUrl(initial.mediaId)}
-                  className="h-full w-full object-contain"
-                  onLoadedMetadata={(e) => {
-                    const player = e.currentTarget;
-                    if (Number.isFinite(player.duration)) setDuration(Math.round(player.duration * 1000));
-                    player.currentTime = (kept.recipe.trim.startMs ?? 0) / 1000;
-                  }}
-                  onTimeUpdate={(e) => setPosition(Math.round(e.currentTarget.currentTime * 1000))}
-                  onPlay={() => setPlaying(true)}
-                  onPause={() => setPlaying(false)}
-                  onError={() =>
-                    setProblem(
-                      'The source preview could not play. Check Media information, then try opening the video again.',
-                    )
+                <EditedPicture
+                  picture={original ? PLAIN_VIDEO_EDIT.picture : draft.picture}
+                  size={size}
+                  video={video}
+                  cropping={
+                    cropping && section === 'Picture' && !original
+                      ? (update) => reshape((p) => ({ ...p, crop: update(p.crop) }))
+                      : null
                   }
-                />
+                >
+                  <video
+                    ref={video}
+                    data-testid="edit-video-preview"
+                    aria-label="The video with your changes, seen here only"
+                    crossOrigin="anonymous"
+                    muted
+                    playsInline
+                    preload="auto"
+                    src={mediaUrl(initial.mediaId)}
+                    className="h-full w-full object-fill"
+                    onLoadedMetadata={(e) => {
+                      const player = e.currentTarget;
+                      if (Number.isFinite(player.duration)) setDuration(Math.round(player.duration * 1000));
+                      if (player.videoWidth > 0)
+                        setSize({ width: player.videoWidth, height: player.videoHeight });
+                      player.currentTime = (kept.recipe.trim.startMs ?? 0) / 1000;
+                    }}
+                    onTimeUpdate={(e) => setPosition(Math.round(e.currentTarget.currentTime * 1000))}
+                    onPlay={() => setPlaying(true)}
+                    onPause={() => setPlaying(false)}
+                    onError={() =>
+                      setProblem(
+                        'The video could not play here. Check Media information, then try opening the video again.',
+                      )
+                    }
+                  />
+                </EditedPicture>
               )}
             </div>
             <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-muted">
               <p>
                 {showSaved
                   ? 'Preview of the last saved edits. Save draft changes to prepare another preview.'
-                  : `The original, without sound · ${videoEditTime(position)}${duration === null ? '' : ` of ${videoEditTime(duration)}`}`}
+                  : `${original ? 'As it was filmed' : 'As the screens will show it, but for fades, speed and sound'} · ${videoEditTime(position)}${duration === null ? '' : ` of ${videoEditTime(duration)}`}`}
               </p>
               <p role="status" data-testid="edit-video-status">
                 {kept.state === 'preparing'
@@ -529,7 +572,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
             {canPreviewSaved && (
               <div className="flex gap-2" role="group" aria-label="Private preview file">
                 <Button aria-pressed={!showSaved} onClick={() => setSavedPreview(false)}>
-                  Source preview
+                  Preview these changes
                 </Button>
                 <Button aria-pressed={showSaved} onClick={() => setSavedPreview(true)}>
                   Preview saved edits
@@ -565,19 +608,24 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                   >
                     {playing ? 'Pause' : 'Play'}
                   </Button>
-                  <Field label="Go to time" hint="such as 1:23.500" layout="inline" className="ml-auto">
-                    <TextInput
-                      value={jump}
-                      className="w-24"
-                      onChange={(e) => setJump(e.currentTarget.value)}
-                      onKeyDown={(e) => {
-                        if (e.key !== 'Enter') return;
-                        e.preventDefault();
-                        goTo();
-                      }}
-                    />
-                  </Field>
-                  <Button onClick={goTo}>Jump</Button>
+                  <Button aria-pressed={original} {...whileHeld(setOriginal)}>
+                    Hold to see the original
+                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Field label="Go to time" hint="such as 1:23.500" layout="inline">
+                      <TextInput
+                        value={jump}
+                        className="w-24"
+                        onChange={(e) => setJump(e.currentTarget.value)}
+                        onKeyDown={(e) => {
+                          if (e.key !== 'Enter') return;
+                          e.preventDefault();
+                          goTo();
+                        }}
+                      />
+                    </Field>
+                    <Button onClick={goTo}>Jump</Button>
+                  </div>
                 </div>
                 <Waveform
                   analysis={analysis}
@@ -593,7 +641,7 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                 {(analysis?.state === 'failed' || (analysisReading.result && !analysisReading.result.ok)) && (
                   <Button onClick={analysisReading.retry}>Retry analysis</Button>
                 )}
-                <Field label="Trim timeline">
+                <Field label="Move along the video">
                   <Slider
                     min={0}
                     max={duration ?? 1}
@@ -742,90 +790,62 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
               )}
               {section === 'Picture' && (
                 <>
-                  <Field
-                    label="Frame shape"
-                    hint="Original shape follows your crop and rotation. Choose a fixed frame for blurred fill."
-                  >
-                    <Select
-                      value={draft.picture.frame ?? 'source'}
+                  <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                    <Field label="Frame shape" layout="inline">
+                      <Select
+                        value={draft.picture.frame ?? 'source'}
+                        onChange={(e) => {
+                          const frame = e.currentTarget.value as VideoEditFrame;
+                          setDraft((r) => ({ ...r, picture: { ...r.picture, frame } }));
+                        }}
+                      >
+                        <option value="source">Original shape</option>
+                        <option value="16:9">16:9</option>
+                        <option value="4:3">4:3</option>
+                        <option value="1:1">Square (1:1)</option>
+                        <option value="9:16">Vertical (9:16)</option>
+                      </Select>
+                    </Field>
+                    <Checkbox
+                      label="Blurred fill behind the video"
+                      checked={draft.picture.fill}
                       onChange={(e) => {
-                        const frame = e.currentTarget.value as VideoEditFrame;
-                        setDraft((r) => ({ ...r, picture: { ...r.picture, frame } }));
+                        const fill = e.currentTarget.checked;
+                        setDraft((r) => ({ ...r, picture: { ...r.picture, fill } }));
                       }}
-                    >
-                      <option value="source">Original shape</option>
-                      <option value="16:9">16:9</option>
-                      <option value="4:3">4:3</option>
-                      <option value="1:1">Square (1:1)</option>
-                      <option value="9:16">Vertical (9:16)</option>
-                    </Select>
-                  </Field>
+                    />
+                  </div>
+                  <p className="text-xs text-muted">
+                    Original shape follows your crop and rotation. The blurred fill shows round the video in a
+                    frame of another shape.
+                  </p>
                   <div className="flex flex-wrap gap-2">
-                    <Button
-                      icon={RotateCw}
-                      onClick={() =>
-                        setDraft((r) => ({
-                          ...r,
-                          picture: {
-                            ...r.picture,
-                            turn: ((r.picture.turn + 90) % 360) as 0 | 90 | 180 | 270,
-                            flipX: r.picture.flipY,
-                            flipY: r.picture.flipX,
-                            crop: {
-                              x: 1 - r.picture.crop.y - r.picture.crop.h,
-                              y: r.picture.crop.x,
-                              w: r.picture.crop.h,
-                              h: r.picture.crop.w,
-                            },
-                          },
-                        }))
-                      }
-                    >
+                    <Button icon={RotateCw} onClick={() => reshape(turnClockwise)}>
                       Rotate 90°
                     </Button>
-                    <Button
-                      icon={FlipAcross}
-                      onClick={() =>
-                        setDraft((r) => ({
-                          ...r,
-                          picture: {
-                            ...r.picture,
-                            flipX: !r.picture.flipX,
-                            crop: { ...r.picture.crop, x: 1 - r.picture.crop.x - r.picture.crop.w },
-                          },
-                        }))
-                      }
-                    >
+                    <Button icon={FlipAcross} onClick={() => reshape(flipAcross)}>
                       Flip across
                     </Button>
-                    <Button
-                      icon={FlipDown}
-                      onClick={() =>
-                        setDraft((r) => ({
-                          ...r,
-                          picture: {
-                            ...r.picture,
-                            flipY: !r.picture.flipY,
-                            crop: { ...r.picture.crop, y: 1 - r.picture.crop.y - r.picture.crop.h },
-                          },
-                        }))
-                      }
-                    >
+                    <Button icon={FlipDown} onClick={() => reshape(flipUpDown)}>
                       Flip up and down
+                    </Button>
+                    <Button
+                      icon={Crop}
+                      aria-pressed={cropping}
+                      disabled={!size || showSaved}
+                      onClick={() => setCropping((on) => !on)}
+                    >
+                      {cropping ? 'Done cropping' : 'Crop'}
                     </Button>
                   </div>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {(['x', 'y', 'w', 'h'] as const).map((key) =>
                       number(
                         `Crop ${key === 'x' ? 'left' : key === 'y' ? 'top' : key === 'w' ? 'width' : 'height'} (%)`,
-                        draft.picture.crop[key] * 100,
-                        (n) =>
-                          setDraft((r) => ({
-                            ...r,
-                            picture: { ...r.picture, crop: { ...r.picture.crop, [key]: n / 100 } },
-                          })),
+                        Math.round(draft.picture.crop[key] * 1000) / 10,
+                        (n) => reshape((p) => ({ ...p, crop: typedCrop(p.crop, key, n / 100) })),
                         key === 'w' || key === 'h' ? 5 : 0,
-                        100,
+                        key === 'w' || key === 'h' ? 100 : 95,
                         0.1,
                       ),
                     )}
@@ -838,17 +858,6 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                     {level('y', 'Move up or down', -1.5, 1.5)}
                     {level('colour', 'Colour', -1, 1)}
                   </div>
-                  <Checkbox
-                    label="Blurred fill behind the video"
-                    checked={draft.picture.fill}
-                    onChange={(e) => {
-                      const fill = e.currentTarget.checked;
-                      setDraft((r) => ({ ...r, picture: { ...r.picture, fill } }));
-                    }}
-                  />
-                  <p className="text-xs text-muted">
-                    The picture here stays as it was filmed; your changes show on the screens.
-                  </p>
                 </>
               )}
               {section === 'Sound' && (
@@ -880,8 +889,15 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                     }}
                   />
                   <p className="text-xs text-muted">
-                    Sound and picture… keeps its own Bass, Treble, Voice boost and delays.
+                    Bass, Treble, Voice boost and delays have a window of their own; they change the sound at
+                    once, without Save.
                   </p>
+                  <Button
+                    icon={SlidersHorizontal}
+                    onClick={() => openSoundPicture({ id: initial.mediaId, name, kind: 'video' })}
+                  >
+                    Sound and picture…
+                  </Button>
                 </>
               )}
               {section === 'Speed and fades' && (

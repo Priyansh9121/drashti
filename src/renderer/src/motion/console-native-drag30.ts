@@ -12,11 +12,63 @@ import { consolePointerEnabled30 } from './console-pointer-bindings30';
 import { liftDrag31, type Lift31 } from './drag-lift31';
 import { flourish31 } from './showpiece31';
 export interface NativeDragGesture30 {
-  dataTransfer: DataTransfer;
   clientX: number;
   clientY: number;
 }
-/** Keep Chromium's native payload, drop and Undo. Only an inert visual copy follows its drag events. */
+/** An inert copy of a row where the row is, to follow the hand. */
+export function dragCopy30(source: HTMLElement, box: DOMRect): HTMLElement {
+  const style = getComputedStyle(source);
+  const ghost = source.cloneNode(true) as HTMLElement;
+  for (const node of [ghost, ...ghost.querySelectorAll<HTMLElement>('*')]) {
+    for (const attribute of [...node.attributes]) {
+      if (
+        attribute.name === 'id' ||
+        attribute.name === 'draggable' ||
+        attribute.name === 'autofocus' ||
+        attribute.name === 'data-testid' ||
+        attribute.name === 'data-item-row' ||
+        attribute.name === 'data-node-id' ||
+        attribute.name === 'data-slide-id' ||
+        attribute.name === 'data-structure-row' ||
+        attribute.name === 'data-console-button30' ||
+        attribute.name === 'data-motion' ||
+        attribute.name === 'data-structure'
+      )
+        node.removeAttribute(attribute.name);
+    }
+    node.setAttribute('tabindex', '-1');
+  }
+  ghost.querySelectorAll('iframe,webview,script,video,audio').forEach((node) => node.remove());
+  const originals = source.querySelectorAll('canvas'),
+    copies = ghost.querySelectorAll('canvas');
+  originals.forEach((canvas, index) => copies[index]?.getContext('2d')?.drawImage(canvas, 0, 0));
+  for (let i = 0; i < style.length; i++) {
+    const key = style.item(i);
+    if (/^--(?:color|state|zone|radius)-/u.test(key))
+      ghost.style.setProperty(key, style.getPropertyValue(key));
+  }
+  Object.assign(ghost.style, {
+    position: 'fixed',
+    inset: 'auto',
+    left: `${box.left}px`,
+    top: `${box.top}px`,
+    width: `${box.width}px`,
+    height: `${box.height}px`,
+    margin: '0',
+    zIndex: '2147483000',
+    pointerEvents: 'none',
+    color: style.color,
+    backgroundColor: style.backgroundColor,
+    font: style.font,
+    boxSizing: 'border-box',
+    opacity: '1',
+  });
+  ghost.dataset['consoleDragGhost30'] = '';
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.inert = true;
+  return ghost;
+}
+/** The drag, its drop and Undo are the list's own (playlists/carry31.ts). Only an inert visual copy follows its events. */
 export function beginConsoleNativeDrag30(
   source: HTMLElement,
   gesture?: NativeDragGesture30,
@@ -26,77 +78,15 @@ export function beginConsoleNativeDrag30(
     win = doc.defaultView;
   if (!win) return null;
   const activeWindow = win;
-  let ghost: HTMLElement | null = null,
-    clear: HTMLCanvasElement | null = null;
+  let ghost: HTMLElement | null = null;
   const sourceOpacity = source.style.opacity;
   /** While nothing is live it is a card in the hand (alpha.31); else the quiet copy it always was. */
   let lift: Lift31 | null = null;
   let held: { scale: number; tilt: number } = { scale: POINTER_CARD30.heldScale, tilt: POINTER_CARD30.tilt };
   if (gesture) {
-    const box = source.getBoundingClientRect(),
-      style = win.getComputedStyle(source);
-    ghost = source.cloneNode(true) as HTMLElement;
-    for (const node of [ghost, ...ghost.querySelectorAll<HTMLElement>('*')]) {
-      for (const attribute of [...node.attributes]) {
-        if (
-          attribute.name === 'id' ||
-          attribute.name === 'draggable' ||
-          attribute.name === 'autofocus' ||
-          attribute.name === 'data-testid' ||
-          attribute.name === 'data-item-row' ||
-          attribute.name === 'data-node-id' ||
-          attribute.name === 'data-slide-id' ||
-          attribute.name === 'data-structure-row' ||
-          attribute.name === 'data-console-button30' ||
-          attribute.name === 'data-motion' ||
-          attribute.name === 'data-structure'
-        )
-          node.removeAttribute(attribute.name);
-      }
-      node.setAttribute('tabindex', '-1');
-    }
-    ghost.querySelectorAll('iframe,webview,script,video,audio').forEach((node) => node.remove());
-    const originals = source.querySelectorAll('canvas'),
-      copies = ghost.querySelectorAll('canvas');
-    originals.forEach((canvas, index) => copies[index]?.getContext('2d')?.drawImage(canvas, 0, 0));
-    for (let i = 0; i < style.length; i++) {
-      const key = style.item(i);
-      if (/^--(?:color|state|zone|radius)-/u.test(key))
-        ghost.style.setProperty(key, style.getPropertyValue(key));
-    }
-    Object.assign(ghost.style, {
-      position: 'fixed',
-      inset: 'auto',
-      left: `${box.left}px`,
-      top: `${box.top}px`,
-      width: `${box.width}px`,
-      height: `${box.height}px`,
-      margin: '0',
-      zIndex: '2147483000',
-      pointerEvents: 'none',
-      color: style.color,
-      backgroundColor: style.backgroundColor,
-      font: style.font,
-      boxSizing: 'border-box',
-      opacity: '1',
-    });
-    ghost.dataset['consoleDragGhost30'] = '';
-    ghost.setAttribute('aria-hidden', 'true');
-    ghost.inert = true;
-    clear = doc.createElement('canvas');
-    clear.width = clear.height = 1;
-    clear.inert = true;
-    clear.setAttribute('aria-hidden', 'true');
-    Object.assign(clear.style, {
-      position: 'fixed',
-      left: '0',
-      top: '0',
-      width: '1px',
-      height: '1px',
-      pointerEvents: 'none',
-    });
-    doc.body.append(clear, ghost);
-    gesture.dataTransfer.setDragImage(clear, 0, 0);
+    const box = source.getBoundingClientRect();
+    ghost = dragCopy30(source, box);
+    doc.body.append(ghost);
     if (flourish31()) {
       lift = liftDrag31(source, ghost, box, gesture);
       held = { scale: POINTER_CARD31.heldScale, tilt: dragLean31(box.width) };
@@ -217,7 +207,6 @@ export function beginConsoleNativeDrag30(
           source.style.opacity = sourceOpacity;
           lift?.end();
           returning.remove();
-          clear?.remove();
         };
         returned.addEventListener('finish', clean, { once: true });
         returned.addEventListener('cancel', clean, { once: true });
@@ -226,7 +215,6 @@ export function beginConsoleNativeDrag30(
       const landed = ghost;
       const gone = () => {
         landed.remove();
-        clear?.remove();
       };
       if (!cancelledDrop && consolePointerEnabled30(doc) && lift?.land(from, gone)) return;
       lift?.end();

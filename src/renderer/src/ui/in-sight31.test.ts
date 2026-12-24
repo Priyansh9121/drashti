@@ -92,7 +92,8 @@ describe('the tiles of a grid', () => {
     const nearing = nearing31('ul', 400);
     const other = {};
     const told = vi.fn();
-    nearing(tiles(1)[0] as Element, vi.fn());
+    const [here] = tiles(1);
+    if (here) nearing(here, vi.fn());
     const there = { closest: () => other } as unknown as Element;
     nearing(there, told);
     expect(watchers.map((one) => one.how)).toEqual(

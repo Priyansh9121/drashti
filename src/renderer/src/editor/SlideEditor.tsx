@@ -40,6 +40,7 @@ import type { Point } from './geometry';
 import { addElement, changeSlide, findSlide, newMedia, setBackdrop, setSoundCue } from './ops';
 import { ArrangeGroup, DesignGroup, InsertGroup, MotionGroup, SlidesGroup } from './Ribbon';
 import { type Saving, saveSlides } from './save-slides';
+import { slideWord } from './slide-actions';
 import { finishTextEditing, pauseTyping, redoAny, undoAny } from './TextBoxEditor';
 import { EditorTop } from './EditorTop';
 import { QuickTools } from './QuickTools';
@@ -225,7 +226,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
   const preparingSource = useEditor((s) => s.slideId !== null && s.preparingSource.has(s.slideId));
   const note = useEditor((s) => s.note);
   const [picking, setPicking] = useState<'picture' | 'sound' | null>(null);
-  const [pickingBusy, setPickingBusy] = useState(false);
+  const pickingBusy = useEditor((s) => s.bringing);
   const pendingPick = useRef<{ id: number; busy: boolean; save: Saving | null }>({
     id: 0,
     busy: false,
@@ -245,7 +246,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
   }, []);
   const cancelPicking = useCallback(() => {
     pendingPick.current = { id: pendingPick.current.id + 1, busy: false, save: null };
-    setPickingBusy(false);
+    useEditor.setState({ bringing: false });
     setPicking(null);
   }, []);
   const saveWhenReady = useCallback(
@@ -283,14 +284,19 @@ function Editor({ platform, name }: { platform: string; name: string }) {
     const target = { presentationId: before.doc.presentationId, slideId: before.slideId };
     const request = pendingPick.current.id + 1;
     pendingPick.current = { id: request, busy: true, save: null };
-    setPickingBusy(true);
+    useEditor.setState({ bringing: true });
+    let failed = false as boolean;
+    const fail = (words: string) => {
+      failed = true;
+      tell(words);
+    };
     const current = () => alive.current && pendingPick.current.id === request;
     void (async () => {
       try {
         const media = await load(target.presentationId);
         if (!media || !current()) return;
         if ('message' in media) {
-          tell(media.message);
+          fail(media.message);
           return;
         }
         const size = await naturalSize(media);
@@ -300,7 +306,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
         if (now.doc?.presentationId !== target.presentationId || !slide) return;
         if (place === 'behind') {
           if (media.kind === 'video') {
-            tell('Only a picture goes behind the words here. For a video, press Picture or video.');
+            fail('Only a picture goes behind the words here. For a video, press Picture or video.');
             return;
           }
           commit(setBackdrop(now.doc, slide, { kind: 'picture', mediaId: media.id, fit: 'fill' }));
@@ -311,12 +317,15 @@ function Editor({ platform, name }: { platform: string; name: string }) {
             now.slideId === slide.id ? { select: [element.id] } : {},
           );
         }
-        const queuedSave = pendingPick.current.save;
-        if (queuedSave !== null) void saveSlides(queuedSave);
       } catch {
-        if (current()) tell('Drashti couldn’t add the picture or video. Choose it again.');
+        if (current()) fail('Drashti couldn’t add the picture or video. Choose it again.');
       } finally {
-        if (current()) cancelPicking();
+        if (current()) {
+          const { save } = pendingPick.current;
+          cancelPicking();
+          // Pressed while it came in. Where it did not, the window stays open to say why.
+          if (save) void saveSlides(failed ? { ...save, stay: true } : save);
+        }
       }
     })();
   };
@@ -788,7 +797,11 @@ function Editor({ platform, name }: { platform: string; name: string }) {
       )}
       {picking && (
         <MediaPicker
-          title={picking === 'sound' ? 'Give this slide a sound' : 'Put a picture or video on the slide'}
+          title={
+            picking === 'sound'
+              ? 'Give this slide a sound'
+              : `Put a picture or video on the ${slideWord(doc)}`
+          }
           sounds={picking === 'sound'}
           busy={pickingBusy}
           onClose={cancelPicking}
@@ -824,8 +837,15 @@ function Editor({ platform, name }: { platform: string; name: string }) {
       )}
       {askDiscard && (
         <KeepChangesDialog
-          name={<>the slides of “{name}”</>}
-          lost={`You made ${plural(Math.max(1, steps), 'change')}.`}
+          name={
+            <>
+              the {slideWord(doc)}s of “{name}”
+            </>
+          }
+          lost={
+            (steps > 0 || !pickingBusy ? `You made ${plural(Math.max(1, steps), 'change')}. ` : '') +
+            (pickingBusy ? 'A picture or video is still coming in.' : '')
+          }
           live={live ? savesLive(name) : undefined}
           note={live ? undefined : SAVES_LIBRARY}
           saving={saving}

@@ -18,7 +18,7 @@ import { alphaTold } from '../media/ffmpeg-words';
 import { ffmpegEnv } from '../stream/worker/ffmpeg-env';
 import { ProgressReader } from '../stream/worker/progress';
 import { letGo } from '../system/let-go';
-import { fileProblem, noRoomTo } from '../plain-errors';
+import { errorLine, fileProblem, noRoomTo } from '../plain-errors';
 import {
   chooseTarget,
   convertArgs,
@@ -1276,9 +1276,11 @@ export class ConvertService {
 
   /** Whatever breaks as a file is prepared ends that one, in plain words and in the log: the next goes on. */
   private broke(job: FileJob, error: unknown): void {
-    this.deps.log('warn', `A file could not be prepared: ${String(error)}`);
+    this.deps.log('warn', `A file could not be prepared: ${errorLine(error)}`);
     const running = this.runningFile;
     if (running?.job === job) {
+      // The other files it was reading go no further.
+      running.stop ??= 'cancel';
       endAll(running);
       removeQuietly(running.tmp);
       this.runningFile = null;

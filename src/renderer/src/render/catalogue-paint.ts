@@ -1,4 +1,4 @@
-import { isBigMoment30 } from '../../../shared/big-moments30';
+import { isBigMoment30, WHIRLWIND_WAITS31 } from '../../../shared/big-moments30';
 import type { TransitionKind } from '../../../shared/model';
 import type { Size } from '../../../shared/scaling';
 import { CATALOGUE_TRANSITIONS } from '../../../shared/transition-registry';
@@ -11,7 +11,6 @@ import type { PartFrame, TransitionPartsFrame } from './transition-parts';
 import { paintBoundTransitionRework } from './transition-rework-binding';
 import { paintReworkWordEntries, restoreReworkWordEntries } from './transition-rework-word-paint';
 import { paintBoundTransitionShader } from './transition-shader-binding';
-import { WHIRLWIND_WAITS31 } from './whirlwind31';
 import { curvedSheet31, sheetPlace31 } from './curved-reveal31';
 import type { SlidePlace } from './transition-frame';
 

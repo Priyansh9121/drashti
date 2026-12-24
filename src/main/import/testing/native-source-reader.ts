@@ -79,6 +79,7 @@ export const nativeSourceReader: SourceReader = async (request) => {
     useWorkerFetch: false,
     useSystemFonts: false,
     disableFontFace: false,
+    fontExtraProperties: true,
     ...pdfAssets,
   });
   try {

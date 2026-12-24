@@ -3,7 +3,8 @@ import { animationById, animationLength, cutIntoUnits } from '../../shared/lower
 import { lowerThirdLengthAnimation29 } from '../../shared/lower-third-template-length-29';
 import { isTemplateStyle29 } from '../../shared/lower-third-template-registration-29';
 import type { LowerThirdLook } from '../../shared/lower-thirds';
-import { DEFAULT_LOWER_THIRD_LOOK, type LowerThird, shownLines } from '../../shared/lower-thirds';
+import { DEFAULT_LOWER_THIRD_LOOK, type LowerThird } from '../../shared/lower-thirds';
+import { shownLines } from '../../shared/lower-third-words';
 import type { ScenarioDeps, ScenarioRun } from '../perf-scenarios';
 import { PROGRAM_FPS } from '../stream/program-window';
 import { plural } from '../../shared/text';

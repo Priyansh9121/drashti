@@ -46,6 +46,8 @@ import {
   structuralWarmSlot,
   structuralWarmTurns,
 } from '../ui/structure-warm-up';
+import { bigMoments } from './big-moments-load';
+import { effectsChip } from './capability';
 import { resolveTransitionDuration } from './catalogue-motion';
 import { engineNow, pauseClock } from './clock';
 import { deckTransitionFrame } from './transition-frame';
@@ -415,6 +417,14 @@ export async function warmTemplateDesignsOnceDrawn29(): Promise<void> {
 export async function warmLowerThirdDrawing(page: WarmPage): Promise<void> {
   if (page === 'live') await loadLowerThirdDrawingOnceDrawn();
   else await loadLowerThirdDrawing().catch(() => undefined);
+}
+
+/**
+ * What draws the Big moments (its own chunk, big-moments-load.ts) before a hall screen's or the stream's warm-up, which
+ * paints each of them part-way, draws. The LIVE picture, and a page without a graphics chip, paint none.
+ */
+export async function warmBigMoments(page: WarmPage): Promise<void> {
+  if (page !== 'live' && effectsChip()) await bigMoments.load().catch(() => undefined);
 }
 
 /**
@@ -1778,6 +1788,7 @@ export function WarmUp({
       ...images.map((img) => img.decode().catch(() => undefined)),
       page === 'live' ? warmTemplateDesignsOnceDrawn29() : warmTemplateDesigns29(),
       warmLowerThirdDrawing(page),
+      warmBigMoments(page),
     ]).then(async () => {
       if (gives) await handsOff();
       if (!live || finished.current) return;

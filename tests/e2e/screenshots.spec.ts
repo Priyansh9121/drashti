@@ -18,6 +18,7 @@ import { join } from 'node:path';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../src/shared/lower-thirds';
 import type { PageGlobals } from './helpers';
 import { helpOn } from './help';
+import { expectLiveWords } from './live-words';
 import { logLines } from './log-lines';
 import { pointAtNotices } from './notices31';
 import { apiCall, device, networkOn, NETWORK_ENV, pairByQr, pairingCode, pairToken, TABLET } from './devices';
@@ -87,6 +88,7 @@ import { importItem } from './import-details';
 import { closePipWindow, openPipWindow } from './pip-window';
 import { cutOff, liveColumnToTop, sizeOperatorWindow } from './window-size';
 import { choosePreviewSize, chooseView } from './playlist-view';
+import { openChatSection } from './chat-people';
 import { chooseInPanel, ENGLISH, openPanel, rowAction, writeFlows } from './sabha-flow';
 
 /*
@@ -1360,7 +1362,7 @@ test('Books, timers in the running order, Samvat and tithi (Session 12; the idle
   const passage = win.getByTestId('slide-grid');
   await expect(passage).toHaveAttribute('data-presentation-id', 'shastra:pg#14-15');
   await passage.getByTestId('slide-thumb').first().click();
-  await expect(win.getByTestId('live-text')).toHaveText(/^Live: Placeholder Granth 14–15 · slide 1 of \d+$/u);
+  await expectLiveWords(win, /^Placeholder Granth 14–15 · slide 1 of \d+$/u);
   await panel.getByTestId('shastra-search').fill('placeholder meaning 14');
   await expect(panel.getByTestId('shastra-hit').first()).toContainText('Placeholder Granth 14');
   await shot(win, 'shastra-tab');
@@ -2151,7 +2153,7 @@ test('a stopped screen’s notice at the top of the window (Session 26h)', async
       (await d.library.listPresentations()).find((p) => p.name.startsWith('Sample kirtan'))?.id ?? '';
     await d.engine.dispatch({ type: 'goLive', presentationId: id, slideIndex: 0 });
   });
-  await expect(win.getByTestId('live-text')).toContainText('Live: Sample kirtan (placeholder) · slide 1 of');
+  await expectLiveWords(win, 'Sample kirtan (placeholder) · slide 1 of', true);
   // As a screen that kept failing does: given up on, until Try again.
   await app.evaluate((_electron, id) => {
     (globalThis as unknown as { drashtiTestGiveUp?: (screenId: string) => void }).drashtiTestGiveUp?.(id);
@@ -2488,20 +2490,14 @@ test('the time bar: under LIVE in Pro Mode and in Simple Mode, Music’s own, an
   await music.getByTestId('music-play').click();
   await expect(music.getByTestId('music-now')).toContainText('Placeholder tone one');
 
-  // Under Back and Next: a row for the background video and one for the music's track, each with Pause once
-  // Drashti knows how long it is.
-  const bars = win.getByTestId('time-bars');
-  for (const playing of ['background', 'audio'])
-    await expect(
-      bars
-        .locator(`[data-testid="time-bar-row"][data-playing="${playing}"]`)
-        .getByRole('button', { name: 'Pause' }),
-    ).toBeEnabled({ timeout: 15_000 });
+  // Each with Pause once Drashti knows how long it is: the background video's row under Back and Next, the music's
+  // track's with the sound's controls at the column's foot (since alpha.29).
+  for (const row of [
+    win.getByTestId('time-bars').locator('[data-testid="time-bar-row"][data-playing="background"]'),
+    win.locator('[data-arrangement-slot="desk"] [data-testid="time-bar-row"][data-playing="audio"]'),
+  ])
+    await expect(row.getByRole('button', { name: 'Pause' })).toBeEnabled({ timeout: 15_000 });
   await letTimePass(win, 4000, 'the docs’ picture: a few seconds of each played');
-  await liveColumnToTop(win.getByRole('complementary', { name: 'Live' }));
-  // Since alpha.26 the bars share one 68 px row (time-bar-room), a second bar scrolling inside it: clip to
-  // the row, as the operator sees it, never to the list of bars, which runs on below the row.
-  await part(win, 'time-bar', [win.getByTestId('live-preview'), win.getByTestId('time-bar-room')]);
   // Music's own bar, in its panel: the whole panel, its last row too (alpha.26's picture run on the CI Mac cut it at
   // 287 x 164 and passed). In a window tall enough for all of it, the native window too, seen whole before the picture.
   // The panel scrolls in the tool drawer, under the LIVE block, which stands in windows from 741 px high (live-stand.ts),
@@ -2509,6 +2505,15 @@ test('the time bar: under LIVE in Pro Mode and in Simple Mode, Music’s own, an
   // 1280 x 1000 Windows still cut 3.6% of the panel (run 47007650205), so what is cut off there is measured, on each
   // system, and the window is made that much higher, and a pixel more, as the drawer's room is counted in whole pixels.
   await sizeOperatorWindow(app, win, { width: 1280, height: 1000 });
+  // The time bar first, in this window too: at 1280 x 720 with a tool open its room shows a row's keys, and its line
+  // and times only as it is scrolled. Since alpha.26 the bars share one 68 px row (time-bar-room), a second bar
+  // scrolling inside it: clip to the row, as the operator sees it, never to the list of bars, which runs on below it.
+  await liveColumnToTop(win.getByRole('complementary', { name: 'Live' }));
+  const room = win.getByTestId('time-bar-room');
+  await expect(room.getByTestId('time-bar-left'), 'the time left in its picture').toBeInViewport({
+    ratio: 1,
+  });
+  await part(win, 'time-bar', [win.getByTestId('live-preview'), room]);
   await music.scrollIntoViewIfNeeded();
   const cut = await cutOff(music);
   const height = cut.height > 0 ? 1000 + Math.ceil(cut.height) + 1 : 1000;
@@ -3008,10 +3013,9 @@ test('the wallpapers: three in the Playlists panel, one chosen to show whenever 
     const chosen = await d.wallpapers.choose(added.ids[1] ?? null);
     if (!chosen.ok) throw new Error(chosen.message);
   }, mediaIds);
-  const tiles = win
-    .getByRole('region', { name: 'Playlists' })
-    .getByTestId('wallpapers')
-    .getByTestId('wallpaper-tile');
+  // In the picker that the Wallpaper row's ▾ opens (since alpha.29).
+  await win.locator('[data-arrangement-slot="wallpaper"]').getByTestId('wallpaper-choose').click();
+  const tiles = win.getByTestId('wallpaper-picker').getByTestId('wallpapers').getByTestId('wallpaper-tile');
   await expect(tiles).toHaveCount(3);
   await expect(tiles).toHaveText([/Placeholder sunrise/u, /Placeholder evening/u, /Placeholder festival/u]);
   await expect(tiles.filter({ hasText: 'Placeholder evening' })).toHaveAttribute('aria-pressed', 'true');
@@ -3129,7 +3133,7 @@ for (const guideSize of [
         await ed.mouse.move(x, y - (108 * slideFrame.width) / 1920, { steps: 6 });
         await ed.mouse.up();
         await editor.getByTestId('editor-canvas').focus();
-        for (let step = 0; step < 12; step++) await ed.keyboard.press('Shift+ArrowDown');
+        for (let step = 0; step < 13; step++) await ed.keyboard.press('Shift+ArrowDown');
         await expect(editor.getByTestId('add-table')).toBeVisible();
         await expect(editor.getByTestId('add-sound')).toBeVisible();
         const wordsFrame = await editor
@@ -3440,7 +3444,6 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
   await part(editor, 'manual-messages', [form]);
   await form.getByRole('button', { name: 'Cancel' }).click();
   await editorClosed(app, 'messages');
-  await expect(form).toHaveCount(0);
 
   // The full named rail and one real selected body replace the old multi-open stack in the manual picture.
   for (const section of LIVE_SECTIONS) {
@@ -4048,8 +4051,7 @@ test('Chat: the section with Chat logs beside Clear chat, and a message’s Dele
         200,
       );
     await liveColumnToTop(win.getByRole('complementary', { name: 'Live' }));
-    await openSection(win, 'chat');
-    const chat = win.getByRole('complementary', { name: 'Live', exact: true }).getByTestId('section-chat');
+    const chat = await openChatSection(win);
     const box = chat.getByTestId('chat-text-box');
     await box.fill('Placeholder thank you, on it');
     await box.press('Enter');

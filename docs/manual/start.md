@@ -34,7 +34,7 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 
 ## Today
 
-**What it is.** The middle's welcome. When Drashti opens with nothing on the screens, it greets you (જય સ્વામિનારાયણ, the date, and the Samvat date when a calendar is loaded) and shows the screens and phones, **Continue where you left off** (the playlist, and the row and slide last put up from it) and your **Recent** playlists. **Continue** shows a picture of that slide. A new library has the three first steps there instead. It never covers a show that is on the screens. Since alpha.31, with **Motion** set to **Bold** and nothing live, its words and cards come in one after another, and a card leans toward the mouse.
+**What it is.** The middle's welcome. When Drashti opens with nothing on the screens, it greets you (જય સ્વામિનારાયણ, the date, and the Samvat date when a calendar is loaded) and shows the screens and phones, **Continue where you left off** (the playlist, and the row and slide last put up from it) and your **Recent** playlists. **Continue** shows a picture of that slide. A new library has the three first steps there instead: the first one's **Import…** brings in files, or lets you type the words yourself (**Type the Words…**). It never covers a show that is on the screens. Since alpha.31, with **Motion** set to **Bold** and nothing live, its words and cards come in one after another, and a card leans toward the mouse.
 
 **When you would use it.** At the start of a sabha, to pick up where you left off.
 
@@ -64,18 +64,18 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 
 ## Ready? before the sabha
 
-**What it is.** **Ready?**, in the **Tools** menu at the top of the screen (Pro Mode), checks eight things at once: the screens, the sound output, the video input, access, the playlist's files, the charger, sleep and notifications. Each line is green, or amber with what to do.
+**What it is.** **Ready?**, in the **Tools** menu at the top of the screen (Pro Mode), checks eight things at once: the screens, the sound output, the video input, access, the playlist's files, the charger, sleep and notifications. What needs a look comes first, in an amber box with what to do. The rest is a plain list with ticks.
 
 **When you would use it.** About 30 minutes before the sabha, as the last check.
 
 **How:**
 
 1. Choose **Tools › Ready? Check Before the Sabha…** in the menu bar (on Windows, tap **Alt** first to show it).
-2. Put right each amber line, as it says.
-3. Press **Check again** until every line is green.
+2. Put right each amber box, as it says.
+3. Press **Check again** until no amber box is left.
 4. Read **What Ready? can’t check** and look at those yourself.
 
-![Ready? before the sabha: each line green, or amber with what to do](../screenshots/ready.png)
+![Ready? before the sabha: what needs a look first, in amber boxes, then the rest with ticks](../screenshots/ready.png)
 
 ## Notices and the screens' count
 

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { KeyBinding, KeyInput, OperatorAction } from '../../../shared/keymap';
 import { actionFor, latinKey, PAGE_KEYMAP, quickSlotFor } from '../../../shared/keymap';
 import { connectFocusOrigin, isKeyboardFocused } from './focus-origin';
-import { hearShowKeys31, isShowKey31 } from './handed-keys31';
+import { hearShowKeys31, isClickers31, isShowKey31 } from './handed-keys31';
 import { useKeymapNow } from './single-keys-store';
 
 export function isTyping(target: unknown): boolean {
@@ -114,9 +114,10 @@ const plainSpace = (event: KeyPress) =>
 /**
  * The window's keydown listener: a press runs its action once, and is taken (its default prevented) when it
  * does. Ignores key repeats (a held key never skips slides), typing in fields (a level the mouse was on is none:
- * leftByMouse), keys a control has used itself (the arrows between tabs or through a menu: Session 15, they also moved
- * the slide on the screens), Space on a button the keyboard put the focus on (pressesItself: the button's own press, a25
- * item 1), and anything while a dialog is open but Screens and Uncover the controls. A key the application menu shows
+ * leftByMouse; nor is a field of one line to a clicker's Page Down: isClickers31), keys a control has used itself (the
+ * arrows between tabs or through a menu: Session 15, they also moved the slide on the screens), Space on a button the
+ * keyboard put the focus on (pressesItself: the button's own press, a25 item 1), and anything while a dialog is open but
+ * Screens and Uncover the controls. A key the application menu shows
  * (the keymap's shownInMenu: ⌘1 and ⌘2, Session 51) is taken even when it is let go by, so the Mac's menu, which acts on
  * any key it shows that the page leaves alone, never acts on it as well. `keyboardFocused` says which focus the keyboard gave (a test's own).
  */
@@ -131,14 +132,15 @@ export function keyListener(
     const action = actionFor(event, platform, keymap);
     if (!action) return;
     if (action === 'next' && plainSpace(event) && pressesItself(event.target, keyboardFocused)) return;
+    const clicker = isClickers31(event, event.target);
     const dialogOpen = () => document.querySelector('[aria-modal="true"]') !== null;
-    const letGo =
-      event.repeat ||
+    const theirs =
       event.isComposing ||
       event.keyCode === 229 ||
-      (isTyping(event.target) && !leftByMouse(event, keyboardFocused)) ||
-      (action !== 'openScreens' && action !== 'uncoverControls' && dialogOpen());
-    if (!letGo) {
+      (!clicker &&
+        ((isTyping(event.target) && !leftByMouse(event, keyboardFocused)) ||
+          (action !== 'openScreens' && action !== 'uncoverControls' && dialogOpen())));
+    if (!theirs && !event.repeat) {
       event.preventDefault();
       // The quick bar's keys (Session 55, Part 8) say which pin: Alt+1 the first.
       if (action === 'quickBar') {
@@ -146,6 +148,8 @@ export function keyListener(
         if (slot !== null) run(action, slot);
       } else run(action);
     } else if (
+      // Held down: nor does the field, the menu or the level have it then.
+      (!theirs && (clicker || isTyping(event.target))) ||
       keymap.some((b) => b.action === action && b.shownInMenu === true) ||
       (plainSpace(event) && besideDialog(event.target))
     )

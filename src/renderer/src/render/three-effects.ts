@@ -1,3 +1,4 @@
+import { laterPiece } from './later-piece';
 import type * as Backends from './three-backends';
 
 /**
@@ -10,16 +11,10 @@ import type * as Backends from './three-backends';
  */
 export type ThreeBackends = typeof Backends;
 
-let loaded: ThreeBackends | null = null;
-let loading: Promise<ThreeBackends> | null = null;
-
-/** The backends, once loaded; null before. */
-export function threeBackendsNow(): ThreeBackends | null {
-  return loaded;
-}
-
-/** Loads them once (every later call shares the first): a failed load fails each effect that waited for it. */
-export function loadThreeBackends(): Promise<ThreeBackends> {
-  loading ??= import('./three-backends').then((backends) => (loaded = backends));
-  return loading;
-}
+/**
+ * The backends, once loaded (null before), and what loads them, once. A failed load fails each effect that waited for
+ * it; they are asked for again by themselves, and by the next effect.
+ */
+export const { now: threeBackendsNow, load: loadThreeBackends } = laterPiece<ThreeBackends>(
+  () => import('./three-backends'),
+);

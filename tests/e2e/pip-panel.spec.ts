@@ -1029,13 +1029,13 @@ test('a picture and no camera: opened by the mouse, Picture or video is chosen a
   await app.close();
 });
 
-test('opened by the keyboard while Media cannot be read: no key pressed there is Next, until the mouse is pressed in it (alpha.31)', async () => {
+test('opened by the keyboard while Media cannot be read: Space and the arrows pressed there are not Next until the mouse is pressed in it; a clicker’s Page Down is (alpha.31)', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
   await wordsUp(win);
-  const at = (await slideNow(win)) ?? 0;
+  let at = (await slideNow(win)) ?? 0;
   await app.evaluate(({ ipcMain }) => {
     ipcMain.removeHandler('library:list-media');
     ipcMain.handle('library:list-media', () => new Promise(() => undefined));
@@ -1049,8 +1049,10 @@ test('opened by the keyboard while Media cannot be read: no key pressed there is
   const pip = await pipShowing(app);
   await expect(windowParts(pip).main).toBeVisible();
   await expect(pip.locator(':focus'), 'the chosen kind is not known').toHaveCount(0);
-  for (const key of ['ArrowRight', 'ArrowDown', 'Space', 'PageDown']) await pip.keyboard.press(key);
+  for (const key of ['ArrowRight', 'ArrowDown', 'Space']) await pip.keyboard.press(key);
   await holdStill(async () => (await slideNow(win)) === at, 700, 'the slide stays');
+  await pip.keyboard.press('PageDown');
+  await expect.poll(() => slideNow(win), { message: 'a clicker’s is never lost' }).toBe(++at);
   await windowParts(pip).state.click();
   await pip.keyboard.press('Space');
   await expect

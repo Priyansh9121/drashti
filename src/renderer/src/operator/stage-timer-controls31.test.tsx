@@ -16,7 +16,7 @@ const timer = (id: string, more: Partial<TimerState>) =>
     elapsedMs: 0,
     ...more,
   }) as TimerState;
-const engine = vi.hoisted(() => ({ state: {} as Record<string, unknown> }));
+const engine = vi.hoisted((): { state: Record<string, unknown> } => ({ state: {} }));
 vi.mock('../engine/engine-store', () => ({
   useEngine: (pick: (of: typeof engine) => unknown) => pick(engine),
   useNow: () => 0,

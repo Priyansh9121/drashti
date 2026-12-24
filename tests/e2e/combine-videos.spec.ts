@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expectNoSeriousA11yIssues } from './a11y';
+import { combinedVideo } from './combine-helper';
 import { expectFits } from './fit';
 import {
   importAndGetIds,
@@ -357,7 +358,7 @@ test('Combine videos…: two videos chosen in Media, put in order, joined with a
     await destination.selectOption(playlistId);
     await dialog.getByRole('button', { name: 'Combine', exact: true }).click();
     await expect(jobs.nth(2)).toHaveAttribute('data-state', 'waiting');
-    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Close', exact: true }).filter({ hasText: 'Close' }).click();
     await expect(dialog).toBeHidden();
     await expect(win.getByTestId('combine-progress')).toContainText('Waiting: the stream is on air');
     await onAir(false);
@@ -390,25 +391,23 @@ test('two videos that fit are joined as they are, and play over the join in Dras
     generated(files[0], 'red', '1280x720', 30, 3, true);
     generated(files[1], 'blue', '1280x720', 30, 3, true);
     const ids = await importAndGetIds(win, [...files]);
-    const made = await win.evaluate(async (mediaIds) => {
-      const d = (globalThis as PageGlobals).drashti;
-      const list = await d.playlists.create('Placeholder joined', null, false);
+    const playlistId = await win.evaluate(async () => {
+      const list = await (globalThis as PageGlobals).drashti.playlists.create(
+        'Placeholder joined',
+        null,
+        false,
+      );
       if (!list.ok) throw new Error(list.message);
-      const into = { playlistId: list.ids[0] ?? '', itemIds: [] };
-      const asked = await d.media.combineVideos({
-        ...{ mediaIds, transition: 'cut', transitionMs: 1000, saveCopy: false, into },
-      });
-      if (!asked.ok) throw new Error(asked.message);
-      for (;;) {
-        const job = (await d.media.combineList()).find((one) => one.id === asked.job?.id);
-        if (!job || job.state === 'failed') throw new Error(job?.message ?? 'No combine.');
-        if (job.state === 'done') return job.mediaId ?? '';
-        await new Promise((ok) => setTimeout(ok, 100));
-      }
-    }, ids);
+      return list.ids[0] ?? '';
+    });
+    const made = await combinedVideo(win, {
+      ...{ mediaIds: ids, transition: 'cut', transitionMs: 1000, saveCopy: false },
+      into: { playlistId, itemIds: [] },
+    });
     const seen = await win.evaluate(async (id) => {
       const video = document.createElement('video');
       video.muted = true;
+      video.crossOrigin = 'anonymous'; // Its pictures are read below.
       video.src = `drashti-media://media/${id}`;
       document.body.append(video);
       const canvas = document.createElement('canvas');
@@ -434,6 +433,7 @@ test('two videos that fit are joined as they are, and play over the join in Dras
       video.requestVideoFrameCallback(each);
       await video.play();
       await new Promise((ok) => video.addEventListener('ended', ok, { once: true }));
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- the one count of broken pictures there is
       const { corruptedVideoFrames: broken } = video.getVideoPlaybackQuality();
       const { duration, error } = video;
       video.remove();

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import {
   importAndGetIds,
   launchApp,
+  letTimePass,
   openLibrary,
   operatorPage,
   operatorReady,
@@ -141,7 +142,7 @@ async function open() {
   const hall = async (name: string) => {
     let last = await out.screenshot();
     for (let n = 0; n < 40; n++) {
-      await out.waitForTimeout(150);
+      await letTimePass(out, 150, 'between two looks at the hall');
       const next = await out.screenshot();
       if (next.equals(last)) break;
       last = next;
@@ -202,7 +203,7 @@ test('a page of a PDF stays its own picture in the hall and in a saved PDF, with
   await editor.getByTestId('save-stay').click();
   await expect(editor.getByTestId('editor-saved')).toHaveText('Saved');
   await expect(out.locator('[data-slide]').last().locator('[data-shape="path"]')).toHaveCount(1);
-  await out.waitForTimeout(700);
+  await letTimePass(out, 700, 'the hall draws nothing more after the save');
   saving.on = false;
   await watch;
   expect(looks, 'looked while it was saved').toBeGreaterThan(5);
@@ -300,24 +301,89 @@ test('a ring sits where it was drawn on a turned page and on one with its edges 
   await app.close();
 });
 
-test('a page whose own words are changed says that its letters are Drashti’s now, and Undo brings the PDF’s back', async () => {
-  test.setTimeout(150_000);
-  const { app, edit } = await open();
+test('one changed line is written in its place, in English and in Gujarati; every other point of the page is the PDF’s', async () => {
+  test.setTimeout(240_000);
+  const { app, out, folder, edit, hall, keep } = await open();
+  const before = await hall('line-1-before');
+  const paper = where(before, light);
   const { ed, editor } = await edit();
   const page = editor.getByTestId('editor-slide');
-  // The first letters the reader found in one piece; a whole line changed is asked with the changed words.
-  const line = page.locator('[data-page-words] [data-element]').first();
-  const box = await line.boundingBox();
-  if (!box) throw new Error('no line');
-  await ed.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
-  await ed.keyboard.press('End');
-  await ed.keyboard.type(' changed');
-  await ed.keyboard.press('Escape');
-  await expect(editor.getByTestId('editor-said')).toHaveText(
-    'This page is now written in Drashti’s own letters. Undo brings back the PDF’s.',
+  const dark = (rgb: readonly [number, number, number]) => rgb.every((c) => c < 110);
+  /** Retypes a line, saves it, and gives where it was and is in the hall. */
+  const change = async (having: string, to: (words: string) => string, name: string): Promise<Box> => {
+    const line = page.locator('[data-page-words] [data-element]').filter({ hasText: having }).first();
+    const words = (await line.textContent()) ?? '';
+    const id = await line.getAttribute('data-element');
+    const [box, sheet] = [await line.boundingBox(), await page.boundingBox()];
+    if (!box || !sheet || !id) throw new Error('no line');
+    const end = paper.x + ((box.x + box.width - sheet.x) * paper.width) / sheet.width;
+    await ed.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page.locator('[data-editing]')).toHaveCount(1);
+    keep(`${name}-typing`, await ed.screenshot());
+    await ed.keyboard.press('ControlOrMeta+a');
+    await ed.keyboard.insertText(to(words));
+    await ed.keyboard.press('Escape');
+    await ed.keyboard.press('Escape');
+    await expect(page.locator(`[data-page-words] [data-element="${id}"]`)).toHaveCount(0);
+    await expect(editor.getByTestId('editor-said')).toHaveText(
+      'This line is now in Drashti’s own letters. Undo brings back the PDF’s.',
+    );
+    keep(`${name}-editor`, await ed.screenshot());
+    await editor.getByTestId('save-stay').click();
+    await expect(editor.getByTestId('editor-saved')).toHaveText('Saved');
+    // The hall has no words of this page but the ones that were changed.
+    const shown = out
+      .locator('[data-slide] [data-element]')
+      .filter({ hasText: to(words) })
+      .last();
+    await expect(shown).toHaveText(to(words));
+    const css = await shown.boundingBox();
+    if (!css) throw new Error('not in the hall');
+    // In the points of the hall's pictures: two to a CSS pixel on some displays.
+    const dots = await out.evaluate(() => devicePixelRatio);
+    const [x, y, height] = [css.x * dots, css.y * dots, css.height * dots];
+    const place = { x, y, width: Math.max(css.width * dots, end - x), height };
+    // Its letters may stand out of its line by a little over a third of their size, as the lines round it do not.
+    return round(place, place.height * 0.32);
+  };
+
+  // The same letters in another order: the line is as wide as it was.
+  const english = await change(
+    'placeholder words',
+    (words) => words.replace('placeholder words', 'placeholder sword'),
+    'line-2-english',
   );
-  await expect(page.locator('[data-page-words]')).toHaveCount(0);
-  await ed.getByRole('button', { name: 'Undo', exact: true }).click();
-  await expect(page.locator('[data-page-words]')).toHaveCount(1);
+  const first = await hall('line-3-english-hall');
+  expect(where(first, light)).toEqual(paper);
+  expect(differ(before, first, english), 'points changed beside the English line').toBe(0);
+  const [was, now] = [where(before, dark, english), where(first, dark, english)];
+  expect(Math.abs(was.x - now.x), 'its start').toBeLessThanOrEqual(2);
+  expect(Math.abs(was.x + was.width - now.x - now.width), 'its end').toBeLessThanOrEqual(2);
+  expect(Math.abs(was.y + was.height - now.y - now.height), 'its foot').toBeLessThanOrEqual(3);
+
+  const gujarati = await change('શબ્દો', (words) => words.replace('નમૂના', 'નવા'), 'line-4-gujarati');
+  const second = await hall('line-5-gujarati-hall');
+  expect(differ(first, second, gujarati), 'points changed beside the Gujarati line').toBe(0);
+  const ink = where(second, dark, gujarati);
+  expect(ink.height, 'one line high').toBeLessThan(gujarati.height);
+  // A line as wide as the print has it is not said to run past its box.
+  await expect(editor.getByTestId('thumb-overset')).toHaveCount(0);
+
+  await test.step('in a saved PDF the page looks the same, and the old words are not to be found', async () => {
+    const copy = join(folder, 'Placeholder changed.pdf');
+    await app.evaluate(({ dialog }, filePath) => {
+      dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath });
+    }, copy);
+    await ed.getByRole('button', { name: 'Save as PDF…', exact: true }).click();
+    await expect.poll(() => existsSync(copy), { timeout: 60_000 }).toBe(true);
+    await expect(editor.getByTestId('editor-note')).toContainText('Saved as “Placeholder changed.pdf”');
+    const [saved, next] = await inspectPdf(copy);
+    if (!saved || !next) throw new Error('no pages');
+    keep('line-6-pdf', Buffer.from(saved.png));
+    expect(saved.words).toContain('sword');
+    expect(saved.words).not.toContain('નમૂના');
+    // The title breaks into two lines on its page.
+    expect(next.words.replaceAll('\n', ' ')).toContain('second page');
+  });
   await app.close();
 });

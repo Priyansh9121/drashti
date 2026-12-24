@@ -1,8 +1,9 @@
-import { pdfTextSpan } from './pdf-text-span';
-import { pdfWordFont, WORDS_AS_PRINTED } from './pdf-word-font';
-import { pdfParagraphs } from './pdf-paragraphs';
+import { pdfWordBaseline, pdfWordFont, WORDS_AS_PRINTED } from './pdf-word-font';
+import { saidReader } from './pdf-said';
+import { type PdfFont, type PdfLine, pdfLinesOf } from './pdf-words';
+import { mergeRuns } from './text-runs';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
-import type { NativePathCommand, ShapeElement, SlideElement } from './model';
+import type { NativePathCommand, ShapeElement, SlideElement, TextElement } from './model';
 
 export interface EditablePdfControl {
   checkpoint?(): Promise<void>;
@@ -51,14 +52,18 @@ interface CanvasFactory {
   create(width: number, height: number): { canvas: DrawingCanvas; context: DrawingContext };
   destroy(target: { canvas: DrawingCanvas; context: DrawingContext }): void;
 }
+/** How a piece of a line looks. */
+interface Look {
+  color: string;
+  alpha: number;
+  weight: number;
+  italic: boolean;
+}
 interface PaintCall {
   method: string;
-  at: [number, number];
   matrix: Matrix;
-  font: string;
   fill: string;
   alpha: number;
-  width: number;
   composite: string;
   clip?: ClipBounds | null;
 }
@@ -219,21 +224,6 @@ function paintedBounds(pixels: Uint8ClampedArray, width: number, height: number)
     }
   }
   return right < left ? undefined : areaOf([left, top, right + 1, bottom + 1]);
-}
-
-function matrixOf(values: readonly number[]): Matrix {
-  const [a, b, c, d, e, f] = values;
-  if (
-    a === undefined ||
-    b === undefined ||
-    c === undefined ||
-    d === undefined ||
-    e === undefined ||
-    f === undefined ||
-    ![a, b, c, d, e, f].every(Number.isFinite)
-  )
-    throw new Error('The PDF has an invalid transform.');
-  return [a, b, c, d, e, f];
 }
 
 function colorOf(value: string): string | null {
@@ -463,6 +453,14 @@ async function pngOf(canvas: DrawingCanvas): Promise<Uint8Array> {
   );
 }
 
+const saidOf = new WeakMap<PDFDocumentProxy, ReturnType<typeof saidReader>>();
+/** What a page's marked parts say, from the file as it is; it is taken apart once, for the first page that needs it. */
+function saidOn(doc: PDFDocumentProxy, page: PDFPageProxy) {
+  const reader = saidOf.get(doc) ?? saidReader(() => doc.getData());
+  saidOf.set(doc, reader);
+  return reader(page.pageNumber - 1);
+}
+
 /**
  * Run every PDF operator so text advances and graphics state remain correct.
  * Separate paint on the page canvas, leaving clips and masks active in PDF.js.
@@ -489,7 +487,6 @@ export async function editablePdfPage(
     return Array.isArray(value) ? (value as unknown[]) : [];
   };
   if (list.fnArray.length > 20_000) throw new Error('This page has too many objects to edit safely.');
-  const content = await page.getTextContent({ disableNormalization: true });
   const factory = doc.canvasFactory as CanvasFactory;
   const show = new Set([
     ops['showText'],
@@ -612,8 +609,53 @@ export async function editablePdfPage(
     if (filling)
       pathSnapshots.set(index, { commands, fillRule: paint === ops['eoFill'] ? 'evenodd' : 'nonzero' });
   }
+  const fontOf = (name: string) =>
+    page.commonObjs.has(name) ? (page.commonObjs.get(name) as PdfFont) : undefined;
+  const lines = pdfLinesOf({
+    fnArray: list.fnArray,
+    argsArray: list.argsArray,
+    ops,
+    page: base.transform,
+    font: fontOf,
+    said: list.argsArray.some((args) => Array.isArray(args) && args[0] === 'Span')
+      ? await saidOn(doc, page)
+      : [],
+  });
+  /** The first paint order of each object, for its others: a line is one, and lines painted by one order are too. */
+  const owners = new Map<number, number>();
+  const linesOf = new Map<number, PdfLine[]>();
+  /** As far as the ink of these lines can reach. */
+  const lineBounds = new Map<number, ClipBounds>();
+  for (const line of lines) {
+    const { shows, start, end, baseline, size } = line;
+    const owner = owners.get(shows[0] ?? -1) ?? shows[0] ?? -1;
+    for (const index of shows) owners.set(index, owner);
+    linesOf.set(owner, [...(linesOf.get(owner) ?? []), line]);
+    const ink = [start - size, baseline - size * 1.5, end + size, baseline + size * 0.8].map(
+      (at) => at * scale,
+    ) as ClipBounds;
+    const before = lineBounds.get(owner);
+    lineBounds.set(owner, before ? unionBounds(before, ink) : ink);
+  }
+  // Hundreds of small drawings, a chart's or a border's, are one thing where nothing else is painted between them.
+  if (pathBounds.size + linesOf.size > 400) {
+    let owner: number | undefined;
+    for (const [index, fn] of list.fnArray.entries()) {
+      if (pathBounds.has(index) && !groupOwners.has(index)) owners.set(index, (owner ??= index));
+      else if (
+        show.has(fn) ||
+        imagePaint.has(fn) ||
+        groupOwners.has(index) ||
+        fn === ops['shadingFill'] ||
+        fn === ops['paintSolidColorImageMask'] ||
+        (fn === ops['constructPath'] && argsAt(index)[0] !== ops['endPath'])
+      )
+        owner = undefined;
+    }
+  }
   const pathCalls = new Map<number, PaintCall[]>();
-  const outlinedText = new Set<number>();
+  /** Letters with an outline: of their own colour it only makes them bold. */
+  const outlinedText = new Map<number, 'bold' | 'other'>();
 
   const calls = new Map<number, PaintCall[]>();
   const painted = new Set<number>();
@@ -663,6 +705,8 @@ export async function editablePdfPage(
           return true;
         });
         observe('clip', () => {
+          // A letter drawn as a picture of its own font cuts itself to its place.
+          if (current !== null && show.has(list.fnArray[current])) return true;
           // PDF.js may also mirror a temporary clip inside mask compositing. Its save/restore
           // confines that clip to the composite, while a PDF clipping path remains active.
           clip = intersectClip(clip, current === null ? undefined : clipBounds.get(current), ctx, scale);
@@ -685,10 +729,10 @@ export async function editablePdfPage(
               // Groups and unsupported drawing calls keep the whole surface. Other bounds come
               // from this object's geometry and the clip active when it actually draws.
               const fn = list.fnArray[current];
-              let bounds =
-                !inGroup && !softMask && (method !== 'drawImage' || imagePaint.has(fn))
-                  ? observedBounds(method, args, ctx, pathBounds.get(current), pathTransform)
-                  : undefined;
+              let bounds: ClipBounds | undefined;
+              if (!inGroup && show.has(fn)) bounds = lineBounds.get(paintOwner);
+              else if (!inGroup && !softMask && (method !== 'drawImage' || imagePaint.has(fn)))
+                bounds = observedBounds(method, args, ctx, pathBounds.get(current), pathTransform);
               if (bounds && clip) {
                 bounds = [
                   Math.max(bounds[0], clip[0] * scale),
@@ -706,18 +750,20 @@ export async function editablePdfPage(
           }
           const isText = show.has(list.fnArray[current]);
           if (isText) wordOwners.add(paintOwner);
-          if (isText && (method === 'strokeText' || method === 'stroke')) outlinedText.add(current);
+          if (
+            isText &&
+            (method === 'strokeText' || method === 'stroke') &&
+            outlinedText.get(current) !== 'other'
+          )
+            outlinedText.set(current, ctx.strokeStyle === ctx.fillStyle ? 'bold' : 'other');
           if (!hasEffects && pathSnapshots.has(current) && method === 'fill') {
             const m = ctx.getTransform();
             const values = pathCalls.get(current) ?? [];
             values.push({
               method,
-              at: [m.e, m.f],
               matrix: [m.a, m.b, m.c, m.d, m.e, m.f],
-              font: ctx.font,
               fill: typeof ctx.fillStyle === 'string' ? ctx.fillStyle : '',
               alpha: ctx.globalAlpha,
-              width: 0,
               composite: ctx.globalCompositeOperation,
             });
             pathCalls.set(current, values);
@@ -729,18 +775,12 @@ export async function editablePdfPage(
             (method === 'fillText' || method === 'fill')
           ) {
             const m = ctx.getTransform();
-            const x = method === 'fillText' ? Number(args[1]) : 0,
-              y = method === 'fillText' ? Number(args[2]) : 0;
             const values = calls.get(current) ?? [];
             values.push({
               method,
-              at: [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f],
               matrix: [m.a, m.b, m.c, m.d, m.e, m.f],
-              font: ctx.font,
               fill: typeof ctx.fillStyle === 'string' ? ctx.fillStyle : '',
               alpha: ctx.globalAlpha,
-              width:
-                method === 'fillText' ? ctx.measureText(String(args[0])).width * Math.hypot(m.a, m.b) : 0,
               composite: ctx.globalCompositeOperation,
               clip: softMask ? null : clip,
             });
@@ -764,7 +804,7 @@ export async function editablePdfPage(
           if (!allowed) softMask = softMaskChanges.get(index) ?? softMask;
           const group = groupOwners.get(index);
           inGroup = group !== undefined;
-          paintOwner = group === undefined ? index : (groupEnds.get(group) ?? group);
+          paintOwner = group === undefined ? (owners.get(index) ?? index) : (groupEnds.get(group) ?? group);
           if (!allowed && hasEffects && !inGroup && strokedPaths.has(index))
             pathTransform = ctx.getTransform();
           return true;
@@ -816,113 +856,111 @@ export async function editablePdfPage(
   const native = new Map<number, SlideElement>();
   for (const [index, path] of pathSnapshots) {
     const values = pathCalls.get(index);
-    if (values?.length !== 1) continue;
+    if (values?.length !== 1 || owners.has(index)) continue;
     await control.checkpoint?.();
     const call = values[0];
     if (!call) continue;
     const shape = nativePdfPath(index, path.commands, call, scale, path.fillRule);
     if (shape) native.set(index, shape);
   }
-  const usedTextItems = new Set<number>();
-  for (const [index, values] of calls) {
-    if (outlinedText.has(index)) continue;
-    const first = values[0],
-      last = values.at(-1);
-    const glyphs: unknown = argsAt(index)[0];
-    if (!first || !last || !Array.isArray(glyphs)) continue;
-    const words = glyphs
-      .filter(
-        (g: unknown): g is { unicode: string } =>
-          typeof g === 'object' && g !== null && 'unicode' in g && typeof g.unicode === 'string',
-      )
-      .map((g) => g.unicode)
-      .join('');
-    const px = /([\d.]+)px/u.exec(first.font);
-    const fill = colorOf(first.fill);
-    const m = first.matrix;
-    if (
-      !words ||
-      !fill ||
-      values.some((v) => v.composite !== 'source-over' || v.font !== first.font || v.fill !== first.fill)
-    )
-      continue;
-    const matched = pdfTextSpan(content.items, words, usedTextItems);
-    const item = matched?.item;
-    // Every paint owns its occurrence, even when its rotation or clip keeps it as a picture.
-    for (const itemIndex of matched?.indices ?? []) usedTextItems.add(itemIndex);
-    let size: number, textWidth: number, x: number, y: number;
-    if (item && 'str' in item) {
-      const a = matrixOf(base.transform),
-        b = matrixOf(item.transform);
-      const tx: Matrix = [
-        a[0] * b[0] + a[2] * b[1],
-        a[1] * b[0] + a[3] * b[1],
-        a[0] * b[2] + a[2] * b[3],
-        a[1] * b[2] + a[3] * b[3],
-        a[0] * b[4] + a[2] * b[5] + a[4],
-        a[1] * b[4] + a[3] * b[5] + a[5],
-      ];
-      if (Math.abs(tx[1]) > 0.001 || Math.abs(tx[2]) > 0.001 || tx[0] <= 0) continue;
-      size = Math.hypot(tx[2], tx[3]);
-      textWidth = item.width;
-      x = tx[4];
-      y = tx[5] - size * (content.styles[item.fontName]?.ascent ?? 0.8);
-    } else {
+  /** Alone in the middle of the page, as a title is: it stays there when its words change. */
+  const inTheMiddle = (line: PdfLine) =>
+    Math.abs(line.start + line.end - base.width) < 2 &&
+    lines.every((other) => other === line || Math.abs(other.start - line.start) > line.size * 0.1);
+  /** A line as words to change, or null where it has to stay as it is printed. */
+  const wordsOf = (line: PdfLine, id: string): TextElement | null => {
+    const { start: x, end, baseline, size } = line;
+    if (!line.sure || size < 1 || size > 1000 || end <= x) return null;
+    // Allow text fully inside a rectangular clip, as a page's margin or a table's cell is; keep cropped ink as printed.
+    const cut = (clip: ClipBounds | null) =>
+      clip === null ||
+      x < clip[0] - 0.5 ||
+      baseline - size * 0.75 < clip[1] ||
+      end > clip[2] + 0.5 ||
+      baseline + size * 0.25 > clip[3];
+    const lookOf = (index: number, name: string): Look | null => {
+      const values = calls.get(index) ?? [];
+      const [call] = values;
+      const color = call && colorOf(call.fill);
       if (
-        !px ||
-        first.method !== 'fillText' ||
-        Math.abs(m[1]) > 0.001 ||
-        Math.abs(m[2]) > 0.001 ||
-        m[0] <= 0 ||
-        m[3] <= 0
+        !color ||
+        outlinedText.get(index) === 'other' ||
+        values.some(
+          ({ composite, fill, clip }) =>
+            composite !== 'source-over' || fill !== call.fill || (clip !== undefined && cut(clip)),
+        )
       )
-        continue;
-      size = (Number(px[1]) * Math.hypot(m[2], m[3])) / scale;
-      textWidth = (last.at[0] + last.width - first.at[0]) / scale;
-      x = first.at[0] / scale;
-      y = first.at[1] / scale - size * 0.8;
-    }
-    if (size < 1 || size > 1000 || textWidth <= 0) continue;
-    const frame = { x, y, width: textWidth + 1, height: size * 1.2 };
-    // Allow text fully inside a rectangular clip; keep possible cropped ink in the source picture.
-    const margin = size / 4;
-    if (
-      values.some(
-        ({ clip }) =>
-          clip === null ||
-          (clip !== undefined &&
-            (x - margin < clip[0] ||
-              y - margin < clip[1] ||
-              x + frame.width + margin > clip[2] ||
-              y + frame.height + margin > clip[3])),
-      )
-    )
-      continue;
-    const font = pdfWordFont(words);
-    native.set(index, {
-      id: `pdf-text-${index}`,
+        return null;
+      const font = fontOf(name);
+      return {
+        color,
+        alpha: call.alpha,
+        weight:
+          outlinedText.has(index) || font?.bold || font?.black || /bold|black|heavy/iu.test(font?.name ?? '')
+            ? 700
+            : 400,
+        italic: font?.italic === true || /italic|oblique/iu.test(font?.name ?? ''),
+      };
+    };
+    let look: Look | null = null;
+    const letters = line.letters.map(({ text, show: index, font }) => {
+      // A space may be a move only: it is as the word before it.
+      if (text.trim()) look = lookOf(index, font);
+      return { text, look };
+    });
+    const main = letters.find((letter) => letter.look)?.look;
+    // Letters that are not printed, or only partly, are none to change.
+    if (!main || letters.some((letter) => letter.look?.alpha !== main.alpha)) return null;
+    const runs = mergeRuns(
+      letters.map(({ text, look }) => ({
+        text,
+        ...(look && look.color !== main.color ? { color: look.color } : {}),
+        ...(look && look.weight !== main.weight ? { weight: look.weight } : {}),
+        ...(look?.italic ? { italic: true } : {}),
+      })),
+    );
+    const { fallbackName, name = '' } =
+      fontOf(line.letters.find(({ text }) => text.trim())?.font ?? '') ?? {};
+    const font = pdfWordFont(line.text, fallbackName === 'serif' || /krishna/iu.test(name));
+    return {
+      id,
       kind: 'text',
-      text: words,
+      text: line.text,
       lang: font.lang,
-      frame,
+      // Its letters stand on the PDF's own line.
+      frame: {
+        x,
+        y: baseline - size * pdfWordBaseline(font.family),
+        width: end - x,
+        height: size * 1.2,
+      },
       style: {
         fontFamily: font.family,
         fontSize: size,
-        fontWeight: /bold|[6-9]00/u.test(first.font) ? 700 : 400,
-        color: fill,
-        align: 'left',
+        fontWeight: main.weight,
+        color: main.color,
+        align: inTheMiddle(line) ? 'center' : 'left',
         verticalAlign: 'top',
         lineHeight: 1,
         shadow: false,
+        noWrap: true,
       },
-      ...(/italic|oblique/u.test(first.font) ? { runs: [{ text: words, italic: true }] } : {}),
-      ...(first.alpha < 1 ? { opacity: first.alpha } : {}),
-    });
+      ...(runs.length > 1 || Object.keys(runs[0] ?? {}).length > 1 ? { runs } : {}),
+      ...(main.alpha < 1 ? { opacity: main.alpha } : {}),
+    };
+  };
+  for (const [owner, own] of linesOf) {
+    const words = own.map((line, n) => wordsOf(line, `pdf-text-${owner}${n ? `-${n}` : ''}`));
+    // Their places in the page's order are one after another, between this paint and the next.
+    if (words.every((each) => each !== null))
+      for (const [n, each] of words.entries()) native.set(owner + n / words.length, each);
   }
   const areas = new Map<number, RasterArea>();
   for (const index of [...painted].sort((a, b) => a - b)) {
     if (!native.has(index)) areas.set(index, rasterArea(paintBounds.get(index), wholePage));
   }
+  if (native.size + areas.size > 500)
+    throw new Error('This page has too many separately painted objects to edit safely.');
   const batches = hasEffects
     ? paintBatches(areas, wholePage)
     : Array.from(areas, ([index, area]) => ({ area, objects: new Map([[index, area]]) }));
@@ -989,5 +1027,5 @@ export async function editablePdfPage(
   const elements = [...native].sort(([a], [b]) => a - b).map(([, element]) => element);
   const assetOrder = new Map(elements.map(({ id }, index) => [id, index]));
   assets.sort((a, b) => (assetOrder.get(a.id) ?? 0) - (assetOrder.get(b.id) ?? 0));
-  return { width: base.width, height: base.height, elements: pdfParagraphs(elements), assets };
+  return { width: base.width, height: base.height, elements, assets };
 }

@@ -156,7 +156,7 @@ it('the picture moved in its frame stays as it was left', () => {
     expect(look(), what).toBe(left);
   }
 });
-it('Hold for before, held by its key, is over as the keyboard goes elsewhere', () => {
+it('Hold to see the original, held by its key, is over as the keyboard goes elsewhere', () => {
   const pressed = () => part(editor().tree, 'data-testid', 'pe-before').props['aria-pressed'];
   hears(part(editor().tree, 'data-testid', 'pe-before'), 'onKeyDown', { key: ' ' });
   expect(pressed()).toBe(true);

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LOWER_THIRD_FONTS, type LowerThirdFont } from './lower-thirds';
+import { LOWER_THIRD_FONTS, type LowerThirdFont } from './lower-third-fonts';
 import { STAGE_TIMER_FORMATS, type StageTimerFormat } from './stage-layouts';
 
 /*

@@ -4,7 +4,7 @@ import type { MessageItem } from '../../../shared/engine/state';
 import { animationById } from '../../../shared/lower-third-animations';
 import { ANIMATION_QUICK_WORDS } from '../../../shared/lower-third-search';
 import { messageAnimationChoices } from '../../../shared/message-animations';
-import { LOWER_THIRD_FONTS, type LowerThirdFont } from '../../../shared/lower-thirds';
+import { LOWER_THIRD_FONTS, type LowerThirdFont } from '../../../shared/lower-third-fonts';
 import {
   BEHIND_NAMES,
   clampSize,
