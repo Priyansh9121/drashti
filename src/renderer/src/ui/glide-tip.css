@@ -1,0 +1,19 @@
+/* The one tip of a column of icons (GlideTip.tsx): it stands level with its row, and lets the pointer through. */
+.glide-tip {
+  position: fixed;
+  top: 0;
+  z-index: 60;
+  width: max-content;
+  max-width: 18rem;
+  pointer-events: none;
+
+  & > [role='tooltip'] {
+    translate: 0 -50%;
+  }
+}
+/* From row to row it goes with the light, at the light's own pace (follow-light31.ts); for a key it is there. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  html[data-console-motion30='on'] body:not([data-by-key]) .glide-tip {
+    transition: transform var(--a30-hover) var(--a30-out);
+  }
+}
