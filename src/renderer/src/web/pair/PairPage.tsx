@@ -182,7 +182,7 @@ export function PairPage() {
               />
             </label>
             {problem && <PairProblem problem={problem} />}
-            <Button type="submit" variant="primary" size="xl" waits={busy} disabled={busy} className="w-full">
+            <Button type="submit" variant="primary" size="xl" disabled={busy} className="w-full">
               {busy ? 'Pairing…' : 'Pair'}
             </Button>
           </form>

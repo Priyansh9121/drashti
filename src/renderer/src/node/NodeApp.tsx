@@ -189,12 +189,7 @@ function PairForm({
           {error}
         </Notice>
       )}
-      <Button
-        variant="primary"
-        type="submit"
-        waits={busy}
-        disabled={busy || address.trim() === '' || code.trim() === ''}
-      >
+      <Button variant="primary" type="submit" disabled={busy || address.trim() === '' || code.trim() === ''}>
         {busy ? 'Pairing…' : 'Pair with Main'}
       </Button>
     </form>
