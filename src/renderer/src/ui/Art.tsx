@@ -50,6 +50,7 @@ function srcSet(slot: ArtSlot, theme: 'light' | 'dark'): string | null {
 
 export function Art({
   slot,
+  pictures,
   width,
   height,
   box,
@@ -60,6 +61,8 @@ export function Art({
   children,
 }: {
   slot: ArtSlot;
+  /** A place's own two pictures, one for every screen's sharpness, loaded with it (About's rendered lamps). */
+  pictures?: Readonly<Record<'light' | 'dark', string>>;
   width: number;
   height: number;
   /** The drawing's box, where it is not the picture's (the lit lamp's is 1.7 × 1.25 its size): the picture is centred in it. */
@@ -86,7 +89,8 @@ export function Art({
     const first = requestAnimationFrame(() => {
       second = requestAnimationFrame(() => {
         const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        const set = srcSet(slot, dark ? 'dark' : 'light');
+        const theme = dark ? 'dark' : 'light';
+        const set = pictures?.[theme] ?? srcSet(slot, theme);
         if (!set) return;
         const probe = new Image();
         probe.srcset = set;
@@ -106,7 +110,7 @@ export function Art({
       cancelAnimationFrame(first);
       cancelAnimationFrame(second);
     };
-  }, [slot, hold]);
+  }, [slot, pictures, hold]);
   // The picture comes in as the drawing goes, then the drawing is dropped (and the fades cancelled with it: nothing is
   // left running, nor held at its end). Started before the picture is first painted, so it never shows whole first.
   useLayoutEffect(() => {
@@ -132,8 +136,8 @@ export function Art({
       for (const f of fades) f.cancel();
     };
   }, [ready, done]);
-  const light = srcSet(slot, 'light');
-  const dark = srcSet(slot, 'dark');
+  const light = pictures?.light ?? srcSet(slot, 'light');
+  const dark = pictures?.dark ?? srcSet(slot, 'dark');
   const shown = ready && light !== null && dark !== null;
   const moved = shift ? { transform: `translateY(${String(shift)}px)` } : undefined;
   return (

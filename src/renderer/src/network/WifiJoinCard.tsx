@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Ref } from 'react';
-import { Words31 } from '../ui/Answers31';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 import {
   encodeWifiQr,
@@ -14,6 +13,7 @@ import { Field, Select, TextInput } from '../ui/Field';
 import { Notice } from '../ui/Notice';
 import { SectionTitle } from '../ui/Panel';
 import { Checkbox } from '../ui/Toggle';
+import { WaitWords } from '../ui/Waiting';
 import { QrCode } from './QrCode';
 
 const PRIVATE = { [REPORT_PRIVATE_ATTR]: '' };
@@ -220,7 +220,7 @@ function WifiJoinState({ editable }: { editable: boolean }) {
       {error && <Notice tone="warning">{error}</Notice>}
       {!loaded ? (
         <p role="status" className="text-sm text-muted">
-          <Words31>Reading Wi-Fi details…</Words31>
+          <WaitWords>Reading Wi-Fi details…</WaitWords>
         </p>
       ) : editable && editing ? (
         <WifiJoinForm

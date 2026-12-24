@@ -30,6 +30,7 @@ import {
   useConvert,
 } from './convert-store';
 import { conversionLabel, convertingWords, jobBusy } from './converting';
+import { LineFigure } from '../ui/LineFigure';
 import { EmptyState, Loading } from '../ui/States';
 import { importWithDialog } from './import-store';
 import { deleteKey, useRowPlace } from './row-place';
@@ -47,6 +48,7 @@ import {
 import { clickMedia, loadMedia, setDropOnly, shownMedia, useMedia } from './library-store';
 import { mediaView } from './list-views';
 import { SteadyRoom, useSteadyRoom } from '../ui/steady-room';
+import { Waiting } from '../ui/Waiting';
 import { VideoInputsSection } from '../video-inputs/VideoInputsSection';
 import { dayWords } from '../../../shared/play-history';
 
@@ -75,6 +77,7 @@ export function CannotPlayBadge({ mediaId }: { mediaId: string }) {
     <Badge
       tone="info"
       icon={Wand2}
+      waits={job.state === 'converting' ? 'making' : undefined}
       working={job.state === 'converting'}
       data-testid="badge-converting"
       title={
@@ -155,6 +158,7 @@ function MediaNote({ m, job }: { m: MediaSummary; job: ConversionJob | undefined
         title={job.note ?? convertingWords(job)}
         data-testid="media-note"
       >
+        {job.state === 'converting' && <Waiting kind="making" size={12} className="mr-1.5" />}
         <Words31 working={job.state === 'converting'}>{convertingWords(job)}</Words31>
       </span>
     );
@@ -550,7 +554,13 @@ function MediaFiles({ platform }: { platform: string }) {
             >
               <div className="my-auto">
                 {/* Its way on is Import…'s Files… (welcome audit E6). */}
-                <EmptyState icon={Image} title="No media yet" compact lamp action={<ImportFilesButton />}>
+                <EmptyState
+                  figure={<LineFigure name="reels" />}
+                  title="No media yet"
+                  compact
+                  lamp
+                  action={<ImportFilesButton />}
+                >
                   Pictures, videos and sounds live here, with what presentations use.
                 </EmptyState>
               </div>

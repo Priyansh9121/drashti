@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import { Words31 } from '../ui/Answers31';
 import type { UpdateView } from '../../../shared/updates';
 import { formatBytes } from '../../../shared/format';
 import { insetCard } from '../ui/cards';
@@ -20,6 +19,7 @@ import {
 import { Toggle } from '../ui/Toggle';
 import { useMode } from '../operator/mode-store';
 import { MoreAbout } from '../ui/MoreAbout';
+import { WaitWords } from '../ui/Waiting';
 
 /*
  * Help > Check for Updates… (Session 14, Pro Mode): which version this is,
@@ -117,7 +117,7 @@ export function UpdatesDialog() {
       <div className="space-y-4 text-sm" data-testid="updates-body" data-phase={view.phase}>
         <p role="status">
           This is Drashti <strong data-testid="updates-current">{view.current}</strong>.{' '}
-          {view.phase === 'checking' && <Words31>Looking for a newer one…</Words31>}
+          {view.phase === 'checking' && <WaitWords>Looking for a newer one…</WaitWords>}
           {view.phase === 'up-to-date' && 'It is the newest.'}
         </p>
         {offer && view.phase !== 'up-to-date' && (

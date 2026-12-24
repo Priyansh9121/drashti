@@ -129,7 +129,12 @@ export function MakeSlideDialog({
           <Button disabled={busy} onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" disabled={busy || !slide || place === null} onClick={() => void make()}>
+          <Button
+            variant="primary"
+            waits={busy}
+            disabled={busy || !slide || place === null}
+            onClick={() => void make()}
+          >
             {busy
               ? 'Making the slides…'
               : parts.length

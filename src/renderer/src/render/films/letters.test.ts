@@ -73,7 +73,7 @@ describe('a long name, cut while its letters come', () => {
           data: new Uint8ClampedArray(w * h * 4).fill(255),
         }),
       },
-      { get: (to, key) => Reflect.get(to, key) ?? (() => undefined), set: () => true },
+      { get: (to, key): unknown => Reflect.get(to, key) ?? (() => undefined), set: () => true },
     );
     vi.stubGlobal('document', { createElement: () => ({ getContext: () => pen }) });
     const cut: string[] = [];
