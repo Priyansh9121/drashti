@@ -329,24 +329,25 @@ function ownPlaying<T extends { loop: boolean; ab?: { loop: boolean } }>(layer: 
   return { ...rest, loop: ab.loop } as T;
 }
 
-/** `slideId`: the slide the show is at, which its place alone does not name (LiveStateWriterOptions.slideId). */
+/** `at`: what the show's place alone does not say of its slide (LiveStateWriterOptions.slideAt). */
 export function savedFrom(
   state: EngineState,
   session: string,
   now = new Date(),
   clockSet = 0,
-  slideId?: string,
+  at: { slideId?: string; goneAt?: number } = {},
 ): SavedLive {
   const slide = state.layers.slide;
   // A timer shown alone (Session 50): the slide the show was at under it, and the timer, put back over it.
   const alone = slide?.timer ?? null;
   const cursor = state.live;
+  const goneAt = slide && cursor.presentationId !== slide.presentationId ? at.goneAt : cursor.goneAt;
   const place =
     cursor.presentationId !== null && cursor.slideIndex !== null
       ? {
           presentationId: cursor.presentationId,
           slideIndex: cursor.slideIndex,
-          ...(slideId === undefined ? {} : { slideId }),
+          ...(at.slideId === undefined ? {} : { slideId: at.slideId }),
           arrangementId: cursor.arrangementId,
           ...(cursor.goneAt === undefined ? {} : { goneAt: cursor.goneAt }),
         }
@@ -366,9 +367,7 @@ export function savedFrom(
             presentationId: slide.presentationId,
             slideIndex: slide.slideIndex,
             slideId: slide.slide.id,
-            ...(cursor.goneAt === undefined || cursor.presentationId !== slide.presentationId
-              ? {}
-              : { goneAt: cursor.goneAt }),
+            ...(goneAt === undefined ? {} : { goneAt }),
             arrangementId: state.live.arrangementId,
             shownAt: slide.shownAt,
             ...(slide.seeks ? { seeks: slide.seeks } : {}),
@@ -607,8 +606,8 @@ export interface LiveStateWriterOptions {
   now?: () => Date;
   /** How far the computer's clock has been set in all (the engine's own count, SavedLive.clockSet). */
   clockSet?: () => number;
-  /** The slide the show is at, also with nothing up or under a timer shown alone (the engine's own, SavedPlace). */
-  slideId?: () => string | undefined;
+  /** The slide the show is at, also with nothing up or under a timer shown alone (the engine's own: slideAt there). */
+  slideAt?: () => { slideId?: string; goneAt?: number };
   log?: (message: string) => void;
   /**
    * How a save writes its partial file and moves it over the saved one (tests: a disk that fails now and then, as
@@ -730,8 +729,8 @@ export class LiveStateWriter {
 
   /** Saves this state after the saves before it: in order, so never an older show over a newer one. */
   private save(state: EngineState): void {
-    const { clockSet, slideId } = this.options;
-    const saved = savedFrom(state, this.session, this.now(), clockSet?.(), slideId?.());
+    const { clockSet, slideAt } = this.options;
+    const saved = savedFrom(state, this.session, this.now(), clockSet?.(), slideAt?.());
     this.writing = this.writing.then(() => this.write(saved, state));
   }
 
