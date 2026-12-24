@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { ButtonProps } from './Button';
 import { Button, iconSizes } from './Button';
 import { Words31 } from './Answers31';
@@ -25,12 +25,13 @@ export function HoldButton({
   onHeld: () => void;
 }) {
   const [state, setState] = useState<HoldState>('rest');
-  const did = useRef(onHeld);
+  const did = useEffectEvent(onHeld);
+  const press = useRef<HoldPress>(null);
   useEffect(() => {
-    did.current = onHeld;
-  });
-  const [press] = useState(() => new HoldPress(setState, () => did.current()));
-  useEffect(() => () => press.end(), [press]);
+    const made = new HoldPress(setState, () => did());
+    press.current = made;
+    return () => made.end();
+  }, []);
   const rest = `Hold to ${to}`;
   return (
     <>
@@ -42,27 +43,27 @@ export function HoldButton({
         icon={Trash2}
         data-hold={state}
         onPointerDown={(e) => {
-          if (e.button === 0) press.hold(consoleAnswerMotion30(), e.timeStamp);
+          if (e.button === 0) press.current?.hold(consoleAnswerMotion30(), e.timeStamp);
         }}
-        onPointerUp={(e) => press.letGo(false, e.timeStamp)}
-        onPointerLeave={(e) => press.letGo(false, e.timeStamp)}
-        onPointerCancel={(e) => press.letGo(false, e.timeStamp)}
+        onPointerUp={(e) => press.current?.letGo(false, e.timeStamp)}
+        onPointerLeave={(e) => press.current?.letGo(false, e.timeStamp)}
+        onPointerCancel={(e) => press.current?.letGo(false, e.timeStamp)}
         // A finger held down asks for a menu.
         onContextMenu={(e) => e.preventDefault()}
         onKeyDown={(e) => {
           if (!PRESSED.has(e.key)) return;
           e.preventDefault();
           // A key still down from before is not taken hold of again.
-          if (!e.repeat) press.hold(false, e.timeStamp);
+          if (!e.repeat) press.current?.hold(false, e.timeStamp);
         }}
         onKeyUp={(e) => {
           if (!PRESSED.has(e.key)) return;
           e.preventDefault();
-          press.letGo(true, e.timeStamp);
+          press.current?.letGo(true, e.timeStamp);
         }}
-        onBlur={() => press.drop()}
+        onBlur={() => press.current?.drop()}
         onClick={(e) => {
-          if (e.detail === 0) press.press();
+          if (e.detail === 0) press.current?.press();
         }}
       >
         <span data-hold-words="" data-longest={rest}>
