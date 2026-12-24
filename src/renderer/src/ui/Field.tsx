@@ -135,7 +135,10 @@ export function NumberInput({
   );
 }
 
-/** Few or many choices opened with the mouse (ui/ChoicesInPlace.tsx): read as the mouse first comes to a dropdown. */
+/**
+ * Few or many choices opened with the mouse (ui/ChoicesInPlace.tsx): read as the mouse first comes to a dropdown. A press
+ * before it is read opens the system's own list: none is lost.
+ */
 const inPlace = chunk31(() => import('./ChoicesInPlace'));
 const ChoicesInPlace = inPlace.part((m) => m.ChoicesInPlace);
 let read = false;
