@@ -26,7 +26,6 @@ import {
   watchesLive,
 } from './backdrop';
 import { StudioPreview } from './StudioPreview';
-import { AnimationTab, BackgroundTab, StyleTab, TimingTab, WordsTab } from './StudioTabs';
 import { TemplatePicker } from './LazyTemplatePicker';
 import {
   askedToClose,
@@ -40,9 +39,11 @@ import {
   save,
   showOrHide,
   type StudioTab,
+  tabNotOpened,
   undoDelete,
   useStudio,
 } from './studio-store';
+import { WordsTab } from './WordsTab';
 
 /*
  * The Lower Thirds studio (Session 55, Part 16): a window of its own. On the left, the library's lower thirds (one
@@ -61,6 +62,8 @@ const TABS: readonly { id: StudioTab; name: string }[] = [
 ];
 
 const changesQuestion = chunk31(() => import('./StudioQuestion'));
+/** The tabs after Words, which the window opens on, with the lists and the search they have. */
+const laterTabs = chunk31(() => import('./StudioTabs'));
 
 /**
  * Closing the window with changes not saved: the main process keeps it open and says so (it knows from here whether
@@ -202,17 +205,18 @@ function useBackdrop(): [Backdrop, (b: Backdrop) => void] {
 }
 
 function TabPanel({ tab }: { tab: StudioTab }): ReactNode {
+  const later = laterTabs.useCode(tab !== 'words', tabNotOpened);
+  if (tab === 'words') return <WordsTab />;
+  if (!later) return null;
   switch (tab) {
-    case 'words':
-      return <WordsTab />;
     case 'style':
-      return <StyleTab />;
+      return <later.StyleTab />;
     case 'animation':
-      return <AnimationTab />;
+      return <later.AnimationTab />;
     case 'background':
-      return <BackgroundTab />;
+      return <later.BackgroundTab />;
     case 'timing':
-      return <TimingTab />;
+      return <later.TimingTab />;
   }
 }
 

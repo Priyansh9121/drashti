@@ -57,4 +57,18 @@ describe('small page startup imports', () => {
     ])
       expect(files).not.toContain(later);
   });
+
+  // Until 25 Dec 2026 the other four tabs and their search were 26 KB of the 750 the studio may start with.
+  it('the Lower Thirds studio starts with the tab it opens on, not the others and their search', () => {
+    const files = [...eagerFiles(resolve('src/renderer/src/lower-thirds/studio/main.tsx'))].map((file) =>
+      relative(resolve('src'), file).split(sep).join('/'),
+    );
+    expect(files).toContain('renderer/src/lower-thirds/studio/WordsTab.tsx');
+    for (const later of [
+      'renderer/src/lower-thirds/studio/StudioTabs.tsx',
+      'renderer/src/lower-thirds/studio/FindBox.tsx',
+      'shared/lower-third-search.ts',
+    ])
+      expect(files).not.toContain(later);
+  });
 });
