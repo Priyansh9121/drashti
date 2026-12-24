@@ -1,5 +1,5 @@
-import { drawTurning, layAsItGoes } from './carved';
-import { flame, flameAt, flameOf } from './flames';
+import { digitsSoon, drawTurning, layAsItGoes } from './carved';
+import { flame, flameAt, flameOf, flames } from './flames';
 import type { Box, DrawShow, ShowFrame } from './frame';
 import {
   acrossOf,
@@ -25,6 +25,7 @@ import {
 import { ALIGHT, FREE, type Ink, INKS, type Polar, RINGS, type Shape, SHAPES } from './rangoli-design';
 import { type Floor, grainFor, stone, strew } from './rangoli-powder';
 import { ART } from './rangoli-things';
+import { soon } from './store';
 
 /*
  * The rangoli (alpha.31): on dark polished stone a great rangoli grows ring by ring about the time, in powder that falls
@@ -670,5 +671,10 @@ export const rangoli: DrawShow = (ctx, f) => {
     drawTurning(ctx, g, { box, arrive, leave }, (ch, tall) => strewn(f, ch, tall));
     ctx.globalAlpha = 1;
     blown(ctx, g, box, out);
+  });
+  soon(() => {
+    digitsSoon(f, rangoliTime, alone, (ch, tall) => strewn(f, ch, tall));
+    ground(p, Math.min(ring + 1, RINGS.length));
+    flames();
   });
 };

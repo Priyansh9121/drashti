@@ -20,7 +20,7 @@ const HEAT = [
 ] as const;
 
 /** All of them side by side; after the last comes the first again. */
-const flames = (): HTMLCanvasElement =>
+export const flames = (): HTMLCanvasElement =>
   picture('flames', WIDE * MANY, TALL, (ctx) => {
     shadeInto(ctx, (x, y, out) => {
       const k = Math.floor(x / WIDE);

@@ -6,7 +6,7 @@ import { reportRenderError } from '../../ui/render-errors';
 import type { ShowFrame } from './frame';
 import { canvasSize, drawShow } from './paint';
 import { SHOWS } from './shows';
-import { drawnBy, drawnWithin, inParts, mayStop } from './store';
+import { drawnBy, drawnWithin, inParts, mayStop, soon } from './store';
 
 const both = (seen: number, width: number, height: number) =>
   [false, true].map((small) => {
@@ -244,5 +244,40 @@ describe('a long picture made in parts for a moment that is still to come', () =
       });
     }
     expect({ begun, parts }).toEqual({ begun: 1, parts: 5 });
+  });
+
+  it('is made a little in each frame of the timer that is up, and holds none of them', () => {
+    let now = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    let [begun, parts, made] = [0, 0, 0];
+    const longest: number[] = [];
+    // Each part takes 2 ms: a picture of 20 would hold a frame for 40.
+    for (let frame = 0; frame < 15 && made === 0; frame++) {
+      const from = now;
+      drawnBy('diyas', () => {
+        soon(() => {
+          inParts(
+            'the next number',
+            () => begun++,
+            20,
+            () => {
+              parts++;
+              now += 2;
+            },
+          );
+          made++;
+        });
+      });
+      longest.push(now - from);
+    }
+    clock.mockRestore();
+    expect({ begun, parts, made }).toEqual({ begun: 1, parts: 20, made: 1 });
+    expect(Math.max(...longest)).toBeLessThanOrEqual(5);
+    // What goes wrong in it is not kept quiet.
+    expect(() => {
+      soon(() => {
+        throw new Error('broken');
+      });
+    }).toThrow('broken');
   });
 });

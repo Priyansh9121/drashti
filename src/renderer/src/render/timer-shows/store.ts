@@ -55,6 +55,24 @@ export function drawnWithin(ms: number, draw: () => boolean): boolean {
     until = Infinity;
   }
 }
+/** So long each frame works at what a later one needs, ms. */
+const SOON_MS = 3;
+/**
+ * Makes what a later moment of the timer that is up is drawn from, a little in each frame until then: the frame that is
+ * to have it finds it made. Nothing of it is seen. Without a graphics chip it is made already (making.ts).
+ */
+export function soon(make: () => void): void {
+  if (until < Infinity || drawsWithoutChip()) return;
+  try {
+    drawnWithin(SOON_MS, () => {
+      make();
+      return true;
+    });
+    for (const [name, { by }] of waiting) if (by === drawing) waiting.delete(name);
+  } catch (error) {
+    if (!isLater(error)) throw error;
+  }
+}
 /**
  * What `start` begins and `part` does, one of so many after another; it may tell the canvas it has drawn on. `name` says
  * all it is made from.

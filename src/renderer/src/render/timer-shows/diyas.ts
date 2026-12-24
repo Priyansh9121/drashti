@@ -1,4 +1,4 @@
-import { drawTurning, layAsItGoes } from './carved';
+import { digitsSoon, drawTurning, layAsItGoes } from './carved';
 import { ART, type Diya, diyasLit, LIGHTS, ROWS, SCENE } from './diyas-steps';
 import { flame, flameLight, flameOf } from './flames';
 import type { Box, DrawShow, ShowFrame } from './frame';
@@ -25,6 +25,7 @@ import {
   unit,
 } from './kit';
 import { rough, shadeInto, spark, tint } from './matter';
+import { soon } from './store';
 
 /*
  * The thousand diyas (alpha.31): a wide flight of old steps goes round still water at dusk, a clay lamp on every hand's
@@ -620,5 +621,22 @@ export const diyas: DrawShow = (ctx, f) => {
     ctx.globalAlpha = strength;
     drawTurning(ctx, g, { box: own, arrive, leave }, (ch, tall) => cutOut(f, ch, tall, metal));
     ctx.globalAlpha = 1;
+  });
+  soon(() => {
+    digitsSoon(
+      f,
+      (g) => diyasTime(g, ctx),
+      alone,
+      (ch, tall) => {
+        streaming(f, ch, tall, metal);
+        cutOut(f, ch, tall, metal);
+      },
+    );
+    ground(f, Math.min(LIGHTS.length, lit + 2));
+    // Every row as it burns and as it stands tall in the last seconds, and the light of all.
+    if (f.left !== null && f.left < LAST + 3000) {
+      for (let row = NEAR; row < ROWS; row++) for (let way = 0; way <= WAYS; way++) rowOf(p, w, row, way);
+      together();
+    }
   });
 };
