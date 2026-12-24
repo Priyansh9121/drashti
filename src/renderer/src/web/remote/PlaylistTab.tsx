@@ -9,7 +9,8 @@ import { SlideView } from '../../render/SlideView';
 import { groupDocId, groupName, type MiddleRow } from '../../playlists/rows';
 import { LiveBadge } from '../../ui/Badge';
 import { cx } from '../../ui/cx';
-import { ChevronDown, ChevronRight, FileText, ListMusic } from '../../ui/icons';
+import { FileText, ListMusic } from '../../ui/icons';
+import { TurningChevron } from '../../ui/TurningChevron';
 import { Loading } from '../../ui/States';
 import { Waiting } from '../../ui/Waiting';
 import { PhoneEmpty } from '../PhoneStates';
@@ -150,7 +151,6 @@ function Rows({
         if (row.kind !== 'group') return null;
         const name = groupName(row.item, docs.get(groupDocId(row.item)) ?? null);
         const open = !row.folded;
-        const FoldIcon = open ? ChevronDown : ChevronRight;
         const up = live.item === row.item.id;
         return (
           <li key={row.key}>
@@ -169,7 +169,9 @@ function Rows({
                 up ? 'border-live' : cx('border-line', PRESS_EDGE),
               )}
             >
-              <FoldIcon size={18} aria-hidden="true" className="shrink-0 text-muted" />
+              <span className="text-muted">
+                <TurningChevron open={open} size={18} />
+              </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-bold text-fg" translate="no">
                   {name}

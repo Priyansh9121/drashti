@@ -43,15 +43,6 @@
 }
 
 /*
- * The fold's chevron turns down as the section opens, and back as it folds: only for a fold its heading's press set
- * moving (data-turning, ui/Panel.tsx), so never within 0.8 s of a show change or on an unfold asked by something else
- * (a chat popup's click), when it turns at once (the release lead's review, S3).
- */
-:root[data-opened][data-chip='yes'] [data-fold-chevron][data-turning] {
-  transition: rotate var(--dur-open) var(--ease-out);
-}
-
-/*
  * A press (the Sutra's B4, alpha.28 UI pass; a28-design-motion's motion.md): the button sinks a pixel with a pressed-in
  * shade and a deeper fill, in Calm and Lively alike, for as long as it is held, never dimmed (a dimmed control reads
  * as one that can't be used). It replaces alpha.24's dim and Lively's 97 % press. Only translate moves (the release

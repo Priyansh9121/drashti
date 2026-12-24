@@ -197,7 +197,7 @@ const readGrown = (win: Page, id: string) =>
           room = `the words under it start ${(under.getBoundingClientRect().top - top).toFixed(1)} px below the block's padding`;
         }
       } else {
-        const row = el.parentElement;
+        const row = el.closest('[data-testid="sound-level-audio"], [data-testid="sound-level-video"]');
         const mute = row?.querySelector('[role="switch"]');
         if (row && mute)
           room = `its row ${row.getBoundingClientRect().height.toFixed(1)} px tall, its Mute switch ${mute.getBoundingClientRect().height.toFixed(1)} px`;
