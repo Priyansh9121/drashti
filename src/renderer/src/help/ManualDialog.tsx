@@ -13,7 +13,6 @@ import {
   searchManual,
 } from '../../../shared/manual';
 import { parseMarkdown } from '../../../shared/markdown';
-import { cutText } from '../../../shared/text';
 import { useEngine } from '../engine/engine-store';
 import { useStream } from '../stream/stream-store';
 import { Button } from '../ui/Button';
@@ -22,6 +21,7 @@ import { Dialog } from '../ui/Dialog';
 import { TextInput } from '../ui/Field';
 import { Loading } from '../ui/States';
 import { whenFree } from '../ui/when-free';
+import { Found } from './Found';
 import { GuideText, type PictureOf } from './GuideText';
 import { chapterIndex, closeManual, readManual, useManual } from './manual-store';
 
@@ -36,13 +36,14 @@ import { chapterIndex, closeManual, readManual, useManual } from './manual-store
  * controls, Next or LIVE, which can all be pressed.
  */
 
+const go = (id: ManualChapterId, at: number | null) => {
+  useManual.setState({ chapter: id, passage: at, query: '' });
+};
+
 export function ManualDialog({ allowExport = true }: { allowExport?: boolean } = {}) {
   const open = useManual((s) => s.open);
   return open ? <ManualWindow allowExport={allowExport} /> : null;
 }
-
-/** A passage's words, short enough for a result. */
-const snippet = (text: string) => (text.length > 220 ? `${cutText(text, 217).trimEnd()}…` : text);
 
 /** The manual's pictures, as its chapters write them ("../screenshots/<name>.png"). */
 const manualPicture: PictureOf = (src) => {
@@ -95,16 +96,20 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
       for (const forget of waiting) forget();
     };
   }, [doc]);
-  const results = useMemo(
-    () =>
-      doc && query !== ''
-        ? searchManual(
-            doc.chapters.map(({ id, text }) => chapterIndex(id, text)),
-            query,
-          )
-        : [],
-    [doc, query],
-  );
+  const results = useMemo(() => {
+    if (doc === null || query === '') return [];
+    const indexed = doc.chapters.map(({ id, text }) => chapterIndex(id, text));
+    return searchManual(indexed, query).map(({ chapter: id, section, hits }) => {
+      const named = manualChapter(id).title;
+      return {
+        where: section === named ? named : `${named} · ${section}`,
+        hits,
+        onChoose: (at: number) => {
+          go(id, at);
+        },
+      };
+    });
+  }, [doc, query]);
   const title = manualChapter(chapter).title;
   // The passage asked for (a result, a "?"), or the chapter's start, brought into view.
   useEffect(() => {
@@ -114,9 +119,6 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
     if (passage === null) box.scrollTop = 0;
     else box.querySelector(`[data-passage="${String(passage)}"]`)?.scrollIntoView({ block: 'center' });
   }, [passage, chapter, doc, query]);
-  const go = (id: ManualChapterId, at: number | null) => {
-    useManual.setState({ chapter: id, passage: at, query: '' });
-  };
   const run = (kind: 'print' | 'pdf') => {
     setBusy(kind);
     setSaid({ text: kind === 'pdf' ? 'Making the PDF…' : 'Opening the print dialog…', problem: false });
@@ -244,32 +246,7 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
                   it.
                 </p>
               )}
-              {results.map((r) => {
-                const named = manualChapter(r.chapter).title;
-                const where = r.section === named ? named : `${named} · ${r.section}`;
-                return (
-                  <section key={`${r.chapter} ${r.section}`} aria-label={where}>
-                    <h3 className="mb-1 text-sm font-semibold text-muted">{where}</h3>
-                    <ul className="space-y-1">
-                      {r.hits.slice(0, 8).map((p) => (
-                        <li key={p.id}>
-                          <button
-                            type="button"
-                            data-testid="manual-hit"
-                            onClick={() => {
-                              go(r.chapter, p.id);
-                            }}
-                            className="w-full rounded-md border border-line px-3 py-2 text-left text-sm hover:bg-panel-2"
-                          >
-                            <span className="block text-xs text-muted">{where}</span>
-                            {snippet(p.text)}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                );
-              })}
+              <Found key={query} parts={results} testId="manual-hit" />
             </div>
           )}
           <div className={cx('max-w-[75ch] pt-3', query !== '' && 'hidden')}>
