@@ -1361,11 +1361,13 @@ test('60, 100 and 300 rows: a press reaches the hall and the film there goes on 
           row,
         );
       await isFirst(rows[end] ?? '');
-      const ACTIONS: [name: string, hold: number, go: () => Promise<void>][] = [
+      /** `begun`: from now on a key reaches the page, which none does while a row is in the hand. */
+      const ACTIONS: [name: string, hold: number, go: (begun?: () => void) => Promise<void>][] = [
         [
           `${String(third.length)} rows taken out`,
           count > 100 ? ONE_HOLD : ANSWERED,
-          async () => {
+          async (begun) => {
+            begun?.();
             await ask('removeItems', id, third);
             await shows(count - third.length, true, name);
           },
@@ -1373,7 +1375,8 @@ test('60, 100 and 300 rows: a press reaches the hall and the film there goes on 
         [
           'they come back',
           ANSWERED,
-          async () => {
+          async (begun) => {
+            begun?.();
             await ask('restoreItems', id, third);
             await shows(count, true, name);
           },
@@ -1381,8 +1384,9 @@ test('60, 100 and 300 rows: a press reaches the hall and the film there goes on 
         [
           'a row dropped at the start',
           count > 100 ? ONE_HOLD : ANSWERED,
-          async () => {
+          async (begun) => {
             await win.mouse.up();
+            begun?.();
             await isFirst(rows[end] ?? '');
             await painted();
           },
@@ -1441,8 +1445,11 @@ test('60, 100 and 300 rows: a press reaches the hall and the film there goes on 
         for (const [what, hold, go] of ACTIONS) {
           if (what.includes('dropped')) await lift();
           let going = true;
-          const done = go().finally(() => {
-            going = false;
+          let done = Promise.resolve();
+          await new Promise<void>((begun) => {
+            done = go(begun).finally(() => {
+              going = false;
+            });
           });
           const isGoing = () => going;
           const waits: [name: string, ms: number][] = [];
