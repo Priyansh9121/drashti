@@ -1,6 +1,7 @@
 import type { Zones } from './zones';
 import { plainZones } from './zones';
 import type { ArrangementId } from './arrangements';
+import type { SwitchStyle } from './switches';
 
 /*
  * Drashti's appearances (Sessions 39–40): the look of its own windows, chosen in the app (View › Appearance)
@@ -240,6 +241,8 @@ export interface AppearanceNow {
   layout: Layout;
   /** Additive own-window grid metadata; the density Layout is unchanged. */
   arrangement?: ArrangementId;
+  /** How the on/off switches are drawn (switches.ts), said on <html> as data-switches; none said is Plain. */
+  switches?: SwitchStyle;
 }
 
 /** One a person made (Session 40): kept as its name, base and accent; the rest is worked out (derive.ts). */
@@ -272,6 +275,8 @@ export interface AppearanceView {
   arrangement?: ArrangementId;
   /** Moving: On or Off (Session 60). */
   moving: boolean;
+  /** How the on/off switches are drawn now: the one chosen, or the colour's own until one is (alpha.31). */
+  switches?: SwitchStyle;
   /** The appearances starred on this computer, in the order they were starred (Session 60). */
   favourites: readonly string[];
 }

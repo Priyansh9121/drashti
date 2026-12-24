@@ -395,6 +395,62 @@ describe('AppearanceService', () => {
     expect(createConsoleAppearanceService({ userData: dir, say: () => undefined }).now().moving).toBe(false);
   });
 
+  it('Switches (alpha.31): each colour’s own until one is chosen, then that one in every window and at every start', () => {
+    const dir = fresh();
+    const service = createConsoleAppearanceService({ userData: dir, say: () => undefined });
+    service.start(new Computer(true));
+    const { win, sent } = aWindow();
+    service.track(win as never);
+    // This computer's colour is one of glass, and so are the first of the list: the later ones are of metal.
+    expect(service.now()).toMatchObject({ switches: 'glass', vars: { '--console-mat': 'glass' } });
+    // Another thing kept says nothing of them: nobody has chosen.
+    service.setMoving(false);
+    expect(kept(dir)).not.toHaveProperty('switches');
+    for (const [id, own] of [
+      ['s82', 'glass'],
+      ['s100', 'glass'],
+      ['s76', 'plain'],
+      ['s75', 'plain'],
+      ['s02', 'plain'],
+    ] as const) {
+      expect(service.choose(id)).toBe(true);
+      expect(service.now().switches, id).toBe(own);
+    }
+    expect(service.setSwitches('tide')).toBe(true);
+    expect(service.now().switches).toBe('tide');
+    expect(service.view().switches).toBe('tide');
+    expect((sent.at(-1) as { switches: string }).switches).toBe('tide');
+    expect(kept(dir)).toMatchObject({ switches: 'tide' });
+    // Chosen, it stays whatever the colour, Plain as well.
+    service.choose(LIGHT);
+    expect(service.now().switches).toBe('tide');
+    const next = createConsoleAppearanceService({ userData: dir, say: () => undefined });
+    expect(next.now().switches).toBe('tide');
+    expect(next.setSwitches('plain')).toBe(true);
+    expect(createConsoleAppearanceService({ userData: dir, say: () => undefined }).now().switches).toBe(
+      'plain',
+    );
+  });
+
+  it('Switches there are none of are refused, and ones only a later Drashti knows are Plain, with all else kept', () => {
+    const dir = fresh();
+    const said: string[] = [];
+    const service = createConsoleAppearanceService({ userData: dir, say: (line) => said.push(line) });
+    service.start(new Computer(true));
+    expect(service.setSwitches('neon')).toBe(true);
+    for (const other of ['', 'lava', '__proto__', 'Neon', 'neon '])
+      expect(service.setSwitches(other), other).toBe(false);
+    expect(service.now().switches).toBe('neon');
+    service.setFavourite(LIGHT, true);
+    for (const later of ['lava-lamp', 7, null, { style: 'neon' }]) {
+      writeFileSync(join(dir, APPEARANCE_FILE), JSON.stringify({ ...kept(dir), switches: later }));
+      const next = createConsoleAppearanceService({ userData: dir, say: (line) => said.push(line) });
+      expect(next.now().switches).toBe('plain');
+      expect(next.view().favourites).toEqual([LIGHT]);
+    }
+    expect(said.join('\n')).not.toContain('could not be read');
+  });
+
   it('a pre-Session60 file retains Moving On and no favourites while its retired colour follows the system', () => {
     const dir = fresh();
     writeFileSync(
