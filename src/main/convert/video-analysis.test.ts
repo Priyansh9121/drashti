@@ -140,3 +140,72 @@ it('labels a silent source without an audio decode and never modifies its marker
   expect(queued).toHaveBeenCalledTimes(1);
   expect(repo.markersOf('m')).toEqual(points);
 }, 15_000);
+
+it.each([
+  ['m4a', 'aac'],
+  ['wav', 'pcm_s16le'],
+])(
+  'makes a %s song’s waveform alone, for the music’s time line, beside the music but never beside a show',
+  async (extension, codec) => {
+    dir = mkdtempSync(join(tmpdir(), 'drashti-song-waveform-'));
+    const source = join(dir, `placeholder.${extension}`);
+    // A second as good as silent, then a loud one.
+    const made = spawnSync(ffmpeg, [
+      ...['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'sine=f=220:r=44100:d=2'],
+      ...['-af', "volume='if(lt(t,1),0.01,1)':eval=frame", '-c:a', codec, source],
+    ]);
+    expect(made.status).toBe(0);
+    const { sha256: digest } = await sha256File(source);
+    db = openDatabase(join(dir, 'library.sqlite'));
+    cleanup.push(() => db.close());
+    // Its length is not known to the library yet: it is read with it.
+    db.prepare(
+      "INSERT INTO media (id, kind, name, path, sha256, playable) VALUES ('m', 'audio', 'Placeholder song', ?, ?, 1)",
+    ).run(`placeholder.${extension}`, digest);
+    const asked: (boolean | undefined)[] = [];
+    let slideUp = true;
+    conversions = new ConvertService({
+      db,
+      mediaDir: dir,
+      ffmpegPath: () => ffmpeg,
+      busy: () => null,
+      // The music plays all along: only what may not go beside it is held by it.
+      showBusy: (butMusic) => {
+        asked.push(butMusic);
+        return slideUp || butMusic !== true;
+      },
+      freeBytes: () => 100 * 1024 ** 3,
+      changed: () => undefined,
+      libraryChanged: () => undefined,
+      log: () => undefined,
+    });
+    cleanup.push(() => conversions.close());
+    const row = (id: string) => new MediaRepo(db).about(id);
+    analysis = new VideoAnalysisService({ mediaDir: dir, conversions, row });
+    cleanup.push(() => analysis.close());
+    const queued = vi.spyOn(conversions, 'saveCopy');
+    expect(analysis.get('m')).toMatchObject({
+      ok: true,
+      analysis: { state: 'waiting', note: 'Waits while the show is on, then carries on by itself.' },
+    });
+    slideUp = false;
+    const song = await ready();
+    expect(asked).toContain(true);
+    expect(song.scenes).toEqual([]);
+    expect(song.storyboard).toBeNull();
+    expect(song.durationMs).toBeGreaterThan(1900);
+    const peaks = song.waveform?.peaks ?? [];
+    expect(peaks).toHaveLength(512);
+    const loudest = (from: number, to: number) => Math.max(...peaks.slice(from, to).map(([, high]) => high));
+    expect(loudest(20, 220)).toBeLessThan(0.02);
+    expect(loudest(300, 480)).toBeGreaterThan(0.05);
+    expect(queued).toHaveBeenCalledTimes(1);
+    // Kept with the media: the next start reads it, and FFmpeg is not asked again.
+    analysis.close();
+    analysis = new VideoAnalysisService({ mediaDir: dir, conversions, row });
+    expect(analysis.get('m')).toMatchObject({ ok: true, analysis: { state: 'ready' } });
+    expect(queued).toHaveBeenCalledTimes(1);
+    expect(readdirSync(join(dir, 'video-analysis'))).toContain(`${digest}-song-v1.json`);
+  },
+  15_000,
+);

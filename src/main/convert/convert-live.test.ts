@@ -496,3 +496,54 @@ it.each(['video background', 'selected input'] as const)(
   },
   10_000,
 );
+
+it('lets a copy go beside the music alone, and holds every other while it plays', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-copy-music-'));
+  const db = openDatabase(join(dir, 'library.sqlite'));
+  const source = join(dir, 'Placeholder source.m4a');
+  writeFileSync(source, 'Placeholder source bytes');
+  let up: 'music' | 'slide' = 'music';
+  const children = fakeEncoders();
+  const service = new ConvertService({
+    db,
+    mediaDir: dir,
+    ffmpegPath: () => 'placeholder-ffmpeg',
+    busy: () => null,
+    showBusy: (butMusic) => up === 'slide' || butMusic !== true,
+    freeBytes: () => 100 * 1024 ** 3,
+    changed: () => undefined,
+    libraryChanged: () => undefined,
+    log: () => undefined,
+  });
+  const info = { durationMs: 1000, video: null, audio: null };
+  const copy = (waiting: () => void, besideMusic: boolean) => ({
+    args: (tmp: string) => [tmp],
+    lengthMs: 1000,
+    waiting,
+    waitForShow: true,
+    besideMusic,
+  });
+  const [ordinary, songs] = [vi.fn(), vi.fn()];
+  try {
+    service.saveCopy(source, join(dir, 'Placeholder ordinary.m4a'), info, copy(ordinary, false));
+    expect(ordinary).toHaveBeenCalledWith('Waits while the show is on, then carries on by itself.');
+    const song = service.saveCopy(source, join(dir, 'Placeholder song.m4a'), info, copy(songs, true));
+    await vi.waitFor(() => expect(children).toHaveLength(1), { timeout: 2500 });
+    expect(songs).not.toHaveBeenCalled();
+    // A slide comes up beside the music: it is stopped, and carries on once the slide is off.
+    up = 'slide';
+    service.activityChanged();
+    expect(children[0]?.kill).toHaveBeenCalledOnce();
+    children[0]?.child.emit('close', 0);
+    await vi.waitFor(() => expect(songs).toHaveBeenCalled(), { timeout: 2500 });
+    up = 'music';
+    service.activityChanged();
+    await vi.waitFor(() => expect(children).toHaveLength(2), { timeout: 2500 });
+    children[1]?.child.emit('close', 0);
+    await expect(song.done).resolves.toMatchObject({ ok: true });
+  } finally {
+    service.close();
+    db.close();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+}, 15_000);

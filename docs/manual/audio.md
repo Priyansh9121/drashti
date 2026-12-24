@@ -22,6 +22,8 @@ Under the live picture are two levels, **Audio** and **Video**, and under them t
 
 **The player.** What plays now stands on a cassette: the song’s name, its list and its place in it on the label, and the keys below. The tape goes from the left reel to the right as the song goes on. Its reels turn while the song plays by itself; as soon as anything else is on the screens they stand still, and only the time counts. The small round key shows a record instead, and Drashti remembers which you chose. If you open another list while one plays, the player says which list **Play** would start.
 
+**The song’s time.** The line under the name is the song’s own shape, quiet and loud, as soon as Drashti has made it; until then it is a plain line. Rest the mouse on it to read the time there, and click or drag to move the song.
+
 Press **Find in audio playlist** above its tracks to find a name or original file name. **Enter** moves to the next match, **Shift+Enter** the one before, and **Esc** closes Find. The tracks stay in place. Find never chooses a track or plays a sound.
 
 Audio’s **+ › Import** accepts an M3U file as well as sounds. An M3U makes a new audio playlist, named after the file, with its sounds in file order. Web addresses are listed as not taken and never fetched. Right-click an audio playlist for **Import a Playlist File (M3U)…** or **Export as M3U…**; the export is a UTF-8 `.m3u8` naming the files in Drashti’s library. The same 2,000-entry and 1 MB limits apply.

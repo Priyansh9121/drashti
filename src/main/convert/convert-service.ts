@@ -117,8 +117,8 @@ export interface ConvertDeps {
   preparationPlatform?: NodeJS.Platform;
   /** Why jobs must wait for the stream or a recording, or null. */
   busy(): string | null;
-  /** Background conversions also wait while there is something live. */
-  showBusy?(): boolean;
+  /** Background conversions also wait while there is something live; `butMusic`, an audio playlist's music left out. */
+  showBusy?(butMusic?: boolean): boolean;
   /**
    * Why a save the operator asked for waits (alpha.22, shared/save-waits.ts: the stream on air, a recording, a video or
    * a sound playing), in the operator's words, or null: a still, a picture or the Wallpaper up never holds it; busy()
@@ -268,6 +268,8 @@ export interface CopyOptions {
   lengthMs: number;
   /** Wait while show layers are up, including when a show starts during the copy. */
   waitForShow?: boolean;
+  /** With waitForShow: an audio playlist's music alone does not hold it (alpha.31: the waveform of the song that plays). */
+  besideMusic?: boolean;
   /**
    * A save the operator asked for (alpha.22: Trim on a row, Edit Video's Save, Export clip…): it waits only while
    * deps.saveBusy says why (what plays, the stream, a recording), stopping as that starts; waitForShow is then left out.
@@ -333,10 +335,15 @@ export interface ReadWords {
   more: { info: MediaInfo; words: string; packets: Listed }[];
 }
 
+/**
+ * What a job waits for beside the stream and a recording. True: anything up; 'but music': anything but an audio playlist's
+ * music (CopyOptions.besideMusic); 'playing': only what saveBusy says (CopyOptions.waitForPlaying).
+ */
+type WaitsFor = boolean | 'playing' | 'but music';
+
 interface FileJob {
   id: string;
-  /** True: it waits while anything is up; 'playing': only while saveBusy says why (CopyOptions.waitForPlaying). */
-  waitForShow: boolean | 'playing';
+  waitForShow: WaitsFor;
   source: string;
   dest: string;
   info: MediaInfo;
@@ -793,7 +800,7 @@ export class ConvertService {
     return { ok: true };
   }
 
-  private waitFor(waitForShow: boolean | 'playing'): string | null {
+  private waitFor(waitForShow: WaitsFor): string | null {
     // A save the operator asked for (alpha.22): only what plays, the stream or a recording holds it. Whatever the stream
     // check (busy) says holds it too, so a reason busy gains is never skipped (the save-trim review's SHOULD-5); the
     // save's own words when both say why.
@@ -803,7 +810,7 @@ export class ConvertService {
     }
     return (
       this.deps.busy() ??
-      (waitForShow && this.deps.showBusy?.()
+      (waitForShow && this.deps.showBusy?.(waitForShow === 'but music')
         ? 'Waits while the show is on, then carries on by itself.'
         : null)
     );
@@ -817,7 +824,7 @@ export class ConvertService {
       file.showUp?.();
   }
 
-  private pauseForActivity(running: Running | RunningFile, waitForShow: boolean | 'playing'): Stop | null {
+  private pauseForActivity(running: Running | RunningFile, waitForShow: WaitsFor): Stop | null {
     if (!running.stop && this.waitFor(waitForShow) !== null) {
       running.stop = 'wait';
       if ('preparing' in running) running.preparing?.abort();
@@ -1217,7 +1224,10 @@ export class ConvertService {
     const done = new Promise<FitResult>((resolve) => {
       this.files.push({
         id,
-        waitForShow: copy.waitForPlaying === true ? 'playing' : copy.waitForShow === true,
+        waitForShow:
+          copy.waitForPlaying === true
+            ? 'playing'
+            : copy.waitForShow === true && (copy.besideMusic === true ? 'but music' : true),
         source,
         dest,
         info,

@@ -66,6 +66,33 @@
   padding: 4px;
   border-radius: 7px;
 }
+/* The song's own shape in place of the plain line; in a contrast theme the plain line stays. */
+[data-time-wave] {
+  display: none;
+}
+@media (forced-colors: none) {
+  [data-wave] > [data-time-bar='rail'] {
+    opacity: 0;
+  }
+  [data-time-wave] {
+    position: absolute;
+    inset: 2px 0;
+    display: block;
+    width: 100%;
+    height: calc(100% - 4px);
+    pointer-events: none;
+    & > path {
+      fill: none;
+      stroke: var(--color-field);
+      stroke-width: 2px;
+      stroke-linecap: round;
+      vector-effect: non-scaling-stroke;
+    }
+    &[data-time-wave='played'] > path {
+      stroke: var(--color-accent);
+    }
+  }
+}
 
 .music-last {
   display: flex;
