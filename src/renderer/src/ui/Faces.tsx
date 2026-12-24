@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 import { ANSWERS31, MORPH31, play31 } from '../motion/answers31';
 import { consoleAnswerMotion30 } from './use-console-motion30';
 import './faces.css';
@@ -59,7 +60,15 @@ function Fan({ names, over }: { names: readonly string[]; over: HTMLElement }) {
     });
   }, [over]);
   return (
-    <span ref={fan} popover="manual" data-faces="fan" data-testid="faces-fan" aria-hidden="true">
+    <span
+      ref={fan}
+      popover="manual"
+      data-faces="fan"
+      data-testid="faces-fan"
+      aria-hidden="true"
+      // It reaches out of the chat's own private box: a report's picture blanks its names too.
+      {...{ [REPORT_PRIVATE_ATTR]: '' }}
+    >
       {seen.map((name, i) => (
         <span key={`${name}${String(i)}`}>
           <span data-face="">{initialsOf(name)}</span>

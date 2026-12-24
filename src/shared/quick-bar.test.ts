@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   movedPin,
   pinKey,
+  pinnedFirst,
   QUICK_BAR_MAX,
   type QuickPin,
   quickPinsSchema,

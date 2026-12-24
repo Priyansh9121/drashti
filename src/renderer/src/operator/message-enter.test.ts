@@ -15,10 +15,15 @@ vi.mock('react', async (original) => ({
   // The templates have been read, and the field is filled in.
   useState: (first: unknown) => [first === null ? [template] : { who: 'Placeholder name' }, () => undefined],
   useEffect: () => undefined,
+  useRef: (first: unknown) => ({ current: first }),
 }));
+vi.mock('../ui/structure-motion', () => ({ useListMotion: () => undefined }));
+vi.mock('../motion/send-off', () => ({ useFliesUp: () => () => undefined }));
 vi.mock('./actions', () => ({ dispatch }));
 vi.mock('../engine/engine-store', () => ({ useEngine: () => undefined }));
-vi.mock('../quick-bar/quick-bar-store', () => ({ useQuickBar: () => false }));
+vi.mock('../quick-bar/quick-bar-store', () => ({
+  useQuickBar: (reads: (bar: { pins: readonly [] }) => unknown) => reads({ pins: [] }),
+}));
 vi.mock('../ui/rows-drawn', () => ({ useRowsDrawn: (_: string, count: number) => count }));
 vi.mock('../simple/simple-features-store', () => ({ useOperateOnly: () => true }));
 
