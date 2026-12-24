@@ -113,9 +113,9 @@ export async function launchMotionApp(
   const win = await operatorPage(app);
   await operatorReady(win);
   await sizeOperatorWindow(app, win, CI_WINDOW);
-  expect(
-    await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMoving(false)),
-  ).toEqual({ ok: true });
+  expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMoving(false))).toEqual({
+    ok: true,
+  });
   await expect(win.locator('html')).toHaveAttribute('data-moving', 'off');
   return { app, win };
 }
