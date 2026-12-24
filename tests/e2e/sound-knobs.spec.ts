@@ -4,8 +4,8 @@ import { holdStill, launchApp, operatorPage, operatorReady, type PageGlobals } f
 
 /*
  * The Sound desk's two levels are round knobs (alpha.31, sound/LevelKnob.tsx): turned by a drag up and down or round, by
- * the wheel, by the keys and by a typed number; a double-click changes nothing. The Mute keys and all else in the desk stand where
- * they stood. Quiet: no sound is played.
+ * the wheel, by the keys and by a typed number; a double-click changes nothing. The Mute keys and all else in the desk
+ * stand where they stood. Quiet: no sound is played.
  */
 
 const levels = async (win: Page) =>
@@ -106,7 +106,7 @@ test('a level is turned by the hand, the wheel, a key and a number, and its lamp
 
   // Turned down from louder, then double-clicked by accident, in its middle and on its loud side, the hand not quite
   // still: it is never louder than before the first press, for that cannot be taken back in a hall.
-  await win.keyboard.press('End');
+  await slider.press('End');
   await expect.poll(() => audio(win)).toBe(100);
   await win.mouse.down();
   for (let by = 6; by <= 72; by += 6) await win.mouse.move(x, y + by);
