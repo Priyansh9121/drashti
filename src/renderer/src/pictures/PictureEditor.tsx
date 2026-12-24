@@ -23,6 +23,7 @@ import {
 import { addFileMenuItems } from '../files/file-menu';
 import { useNotice } from '../operator/actions';
 import { frameTransform, lookFilter, placed } from '../render/picture-looks';
+import { whileHeld } from '../ui/while-held';
 import { useElementSize } from '../render/useElementSize';
 import { Tooltip } from '../ui/Tooltip';
 import { Button } from '../ui/Button';
@@ -325,31 +326,8 @@ export function EditorForm({
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              size="sm"
-              data-testid="pe-before"
-              aria-pressed={before}
-              onPointerDown={() => {
-                setBefore(true);
-              }}
-              onPointerUp={() => {
-                setBefore(false);
-              }}
-              onPointerLeave={() => {
-                setBefore(false);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === ' ' || e.key === 'Enter') setBefore(true);
-              }}
-              onKeyUp={() => {
-                setBefore(false);
-              }}
-              // Another window took the keyboard, or Tab did: the key's letting go is heard there and not here.
-              onBlur={() => {
-                setBefore(false);
-              }}
-            >
-              Hold for before
+            <Button size="sm" data-testid="pe-before" aria-pressed={before} {...whileHeld(setBefore)}>
+              Hold to see the original
             </Button>
             <span className="text-xs text-muted">{before ? 'As it was taken' : 'As it will show'}</span>
           </div>

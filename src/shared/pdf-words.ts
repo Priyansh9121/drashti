@@ -349,7 +349,7 @@ function asRead(letters: readonly Letter[]): Letter[] {
       waits = { sign: letter, letters: 0 };
       continue;
     }
-    const [, r, sign] = (!letter.said && R_ABOVE.exec(letter.text)) || [];
+    const [, r, sign] = (letter.said ? null : R_ABOVE.exec(letter.text)) ?? [];
     if (r) {
       // No syllable has more parts than twelve.
       const first = Math.max(0, read.length - 12);

@@ -321,7 +321,7 @@ export const DISTANCE_RULES: readonly (readonly [
   ['primary vs success', 'primary', 'success', 7],
   ['primary vs danger', 'primary', 'danger', 7],
   // Session 42: what marks, and the headings' words, are never taken for a state either. ON AIR is read only
-  // from its own badge (violet, filled, with its words), never from an underline or a row's edge, so the second
+  // from its own badge (filled, with its words), never from an underline or a row's edge, so the second
   // colour is not measured against it: White's, its focus ring's blue as before Session 42, is 0.6 from it for
   // a person without working green cones.
   ['second vs live', 'second', 'live', 10],

@@ -53,7 +53,9 @@ it('a dialog over another dims all of the one under it: no slab of it stays lit 
   expect(cuts([])).toHaveLength(3);
   // A sheet over LIVE and the end of the bar: LIVE is out of sight, and the bar is lit as far as the sheet.
   const sheet = { left: 385, top: 0, width: 895, height: 720 };
-  expect(cuts([sheet]).slice(2)).toEqual(['M385 667h895v53h-895z")']);
+  // Its corner is the bar's own there, as round: a square one left a speck of light past the bar's.
+  const round = 'a10 10 0 0 1';
+  expect(cuts([sheet]).slice(2)).toEqual([`M385 667h885${round} 10 10v33${round} -10 10h-885v-53z")`]);
   // A dialog on that sheet lies inside it: nothing more to cut.
   expect(cuts([sheet, { left: 320, top: 16, width: 640, height: 688 }])).toHaveLength(3);
 });

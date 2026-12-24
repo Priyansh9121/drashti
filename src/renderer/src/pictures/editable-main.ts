@@ -61,7 +61,7 @@ export async function drawEditablePdf(
   let answeredAt: number | null = null;
   // Its last sign; none is waited for while Main is asked.
   let heardAt = performance.now();
-  let hung = false;
+  let hung = false as boolean;
   let giveUp: ReturnType<typeof setInterval> | undefined;
   const noAnswer = new Promise<never>((_, reject) => {
     giveUp = setInterval(() => {

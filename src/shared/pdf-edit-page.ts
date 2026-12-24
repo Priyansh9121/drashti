@@ -613,9 +613,9 @@ export async function editablePdfPage(
     page.commonObjs.has(name) ? (page.commonObjs.get(name) as PdfFont) : undefined;
   const lines = pdfLinesOf({
     fnArray: list.fnArray,
-    argsArray: list.argsArray as unknown[],
+    argsArray: list.argsArray,
     ops,
-    page: base.transform as number[],
+    page: base.transform,
     font: fontOf,
     said: list.argsArray.some((args) => Array.isArray(args) && args[0] === 'Span')
       ? await saidOn(doc, page)

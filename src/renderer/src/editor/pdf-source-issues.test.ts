@@ -293,7 +293,7 @@ describe('a page still being read from its PDF (Session 57, C2 part 1)', () => {
       ofPage: 'object',
     };
     const deliver = await openPreparing(importedDoc);
-    deliver({ pages: [{ ...page, elements: [picture, own] } as EditSlide], settled: [imported.id] });
+    deliver({ pages: [{ ...page, elements: [picture, own] }], settled: [imported.id] });
     writeAnew(picture);
     const [kept, line] = shown()[0]?.elements ?? [];
     expect(kept?.id).toBe(own.id);

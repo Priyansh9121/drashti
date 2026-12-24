@@ -1,4 +1,5 @@
 import { videoEditRecipeSchema, type VideoEditRecipe, type VideoEditFrame } from '../../shared/video-edit';
+import { VIDEO_FILL, videoColour, videoFrameSize, videoTone } from '../../shared/video-edit-picture';
 import { libraryInput, openedAt } from '../media/ffmpeg-input';
 import { hasAlpha, keyframeGapArgs, type MediaInfo } from './plan';
 
@@ -48,17 +49,7 @@ export function editPlan(input: EditPlanInput): EditPlan {
   const alpha = hasAlpha(input.info);
   const target = alpha ? 'webm' : 'mp4';
   const p = r.picture;
-  const shape = input.frame ?? p.frame ?? 'source';
-  const ratios: Record<Exclude<VideoEditFrame, 'source'>, number> = {
-    '16:9': 16 / 9,
-    '4:3': 4 / 3,
-    '1:1': 1,
-    '9:16': 9 / 16,
-  };
-  const long = Math.min(4096, Math.max(video.width, video.height));
-  const ratio = shape === 'source' ? null : ratios[shape];
-  const width = ratio === null ? null : even(ratio >= 1 ? long : long * ratio);
-  const height = ratio === null ? null : even(ratio >= 1 ? long / ratio : long);
+  const frame = videoFrameSize(input.frame ?? p.frame, video);
   const prep = [
     `trim=duration=${seconds(sourceEndMs - sourceStartMs)}`,
     `setpts=(PTS-STARTPTS)/${String(r.speed)}`,
@@ -79,29 +70,29 @@ export function editPlan(input: EditPlanInput): EditPlan {
     "scale=w='max(2,trunc(iw/2)*2)':h='max(2,trunc(ih/2)*2)'",
     'format=rgba',
   ];
-  const canvas =
-    width === null || height === null
-      ? 'null'
-      : `scale=${String(width)}:${String(height)}:force_original_aspect_ratio=increase,crop=${String(width)}:${String(height)}`;
-  const foreground =
-    width === null || height === null
-      ? `scale=w='max(2,round(iw*${String(p.zoom)}/2)*2)':h='max(2,round(ih*${String(p.zoom)}/2)*2)'`
-      : `scale=${String(even(width * p.zoom))}:${String(even(height * p.zoom))}:force_original_aspect_ratio=${input.fit === 'cover' ? 'increase' : 'decrease'}`;
+  const canvas = frame
+    ? `scale=${String(frame.width)}:${String(frame.height)}:force_original_aspect_ratio=increase,crop=${String(frame.width)}:${String(frame.height)}`
+    : 'null';
+  const foreground = frame
+    ? `scale=${String(even(frame.width * p.zoom))}:${String(even(frame.height * p.zoom))}:force_original_aspect_ratio=${input.fit === 'cover' ? 'increase' : 'decrease'}`
+    : `scale=w='max(2,round(iw*${String(p.zoom)}/2)*2)':h='max(2,round(ih*${String(p.zoom)}/2)*2)'`;
+  const { blur, light: fillLight } = VIDEO_FILL;
   const base = p.fill
-    ? 'gblur=sigma=20,colorchannelmixer=rr=0.55:gg=0.55:bb=0.55'
+    ? `gblur=sigma=${String(blur)},colorchannelmixer=rr=${String(fillLight)}:gg=${String(fillLight)}:bb=${String(fillLight)}`
     : `colorchannelmixer=rr=0:gg=0:bb=0:aa=${alpha ? '0' : '1'}`;
   const effects: string[] = [];
   // Match the editor's multiplicative brightness and contrast about the middle grey.
   if (p.brightness !== 0 || p.contrast !== 0) {
-    const expression = `clip(((val*(1+${String(p.brightness)})-maxval/2)*(1+${String(p.contrast)})+maxval/2),0,maxval)`;
+    const { light, contrast } = videoTone(p);
+    const expression = `clip(((val*${String(light)}-maxval/2)*${String(contrast)}+maxval/2),0,maxval)`;
     effects.push(`lutrgb=r='${expression}':g='${expression}':b='${expression}'`);
   }
   if (p.colour !== 0) {
-    const s = 1 + p.colour;
-    const mix = (lum: number, diagonal: boolean) => String(lum * (1 - s) + (diagonal ? s : 0));
-    effects.push(
-      `colorchannelmixer=rr=${mix(0.2126, true)}:rg=${mix(0.7152, false)}:rb=${mix(0.0722, false)}:gr=${mix(0.2126, false)}:gg=${mix(0.7152, true)}:gb=${mix(0.0722, false)}:br=${mix(0.2126, false)}:bg=${mix(0.7152, false)}:bb=${mix(0.0722, true)}`,
+    const names = ['r', 'g', 'b'];
+    const rows = videoColour(p.colour).map((row, to) =>
+      row.map((share, from) => `${names[to] ?? ''}${names[from] ?? ''}=${String(share)}`),
     );
+    effects.push(`colorchannelmixer=${rows.flat().join(':')}`);
   }
   // An export inside the recipe samples its fades at the corresponding prepared time.
   const offset = (sourceStartMs - start) / r.speed;
