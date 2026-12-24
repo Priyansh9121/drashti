@@ -1,7 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { thickenedWordsPdf } from '../../src/main/documents/testing/pdf-native-effects';
 import { generatedWordSubsetPdf } from '../fixtures/pdf-word-subset';
 import { inspectPdf, occurrences } from './pdf-export-oracle';
+import { sizeSlideEditor } from './helpers';
 import { openGeneratedPdf, savePdfCopy, usePdfTools } from './pdf-tools-fixtures';
 
 // Generated placeholder words only. First run after alpha.21 is published.
@@ -111,6 +114,50 @@ test('a newly typed Gujarati letter uses bundled Noto on the page and stays sear
     // Allow one raster pixel for PDF.js/Chromium antialiasing; tofu and missing conjuncts fail both directions.
     expect(inkCoverage(expectedInk, printedInk)).toBeGreaterThan(0.95);
     expect(inkCoverage(printedInk, expectedInk)).toBeGreaterThan(0.95);
+    s.unchanged();
+  } finally {
+    await s.app.close();
+  }
+});
+
+test('printed letters that Drashti cannot type over say so, and one press writes them anew in their place', async () => {
+  test.setTimeout(180_000);
+  const s = await openGeneratedPdf([], () => thickenedWordsPdf('1 0 0'));
+  try {
+    const page = s.editor.getByTestId('editor-slide');
+    const line = page.locator('[data-page-words] [data-element]');
+    await expect(line).toHaveCount(1);
+    const place = await line.boundingBox();
+    if (!place) throw new Error('no line');
+    const anew = s.editor.getByTestId('write-anew');
+    await expect(anew).toHaveCount(0);
+    const shots = process.env['A31_PDF_OUT'];
+    for (const width of [1024, 1280, 1440, 1920]) {
+      await sizeSlideEditor(s.app, s.ed, { width, height: Math.round(width * 0.63) });
+      await s.ed.keyboard.press('Escape');
+      await line.click();
+      await expect(s.editor.getByTestId('editor-line')).toContainText('cannot read these printed letters');
+      await expect(anew).toBeInViewport({ ratio: 1 });
+      const [key, bar] = [await anew.boundingBox(), await s.editor.getByTestId('editor-line').boundingBox()];
+      expect(key?.height).toBeGreaterThanOrEqual(32);
+      expect((key?.y ?? 0) + (key?.height ?? 0)).toBeLessThanOrEqual((bar?.y ?? 0) + (bar?.height ?? 0));
+      if (shots) writeFileSync(join(shots, `anew-${width}.png`), await s.ed.screenshot());
+    }
+    await sizeSlideEditor(s.app, s.ed, { width: 1280, height: 720 });
+    await anew.click();
+    const typing = s.editor.getByTestId('text-editing');
+    await expect(typing).toBeFocused();
+    await s.ed.keyboard.insertText('Placeholder anew');
+    if (shots) writeFileSync(join(shots, 'anew-typing.png'), await s.ed.screenshot());
+    await typing.press('Escape');
+    const written = page.locator('[data-element]').filter({ hasText: 'Placeholder anew' });
+    await expect(written).toHaveCount(1);
+    const now = await written.boundingBox();
+    expect(Math.abs((now?.x ?? 0) - place.x)).toBeLessThan(place.height / 2);
+    expect(Math.abs((now?.y ?? 0) + (now?.height ?? 0) / 2 - place.y - place.height / 2)).toBeLessThan(
+      place.height / 2,
+    );
+    if (shots) writeFileSync(join(shots, 'anew-done.png'), await s.ed.screenshot());
     s.unchanged();
   } finally {
     await s.app.close();
