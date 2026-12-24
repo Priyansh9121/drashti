@@ -11,6 +11,7 @@ import { originalWorld } from '../import/testing/original-fixture';
 import { ImportedSlides } from '../library/imported-slides';
 import { editDocOf } from '../library/slides';
 import type { PreparedSourcePage } from '../../shared/editable-source';
+import { WORDS_AS_PRINTED } from '../../shared/pdf-word-font';
 import type { SourceReader } from './source-reader';
 import { sourceWrite } from './source-write';
 import {
@@ -500,7 +501,7 @@ describe('long and complex generated PDFs', () => {
                 writeFileSync(file, asset.png);
                 return { token: asset.id, file, kind: 'image' as const };
               });
-              pages.push({ ...result, sourceIndex, assets, background: '#ffffff' });
+              pages.push({ ...result, sourceIndex, assets, background: '#ffffff', issues: [] });
             } catch {
               failed.push(sourceIndex);
             } finally {
@@ -544,10 +545,12 @@ describe('long and complex generated PDFs', () => {
         if (grouped) {
           expect(words).not.toContain(PDF_GROUP_WORDS);
           expect(result.assets).toHaveLength(1);
-          expect(result.issues.some((issue) => issue.includes('words are part of a picture'))).toBe(true);
+          expect(result.elements).toContainEqual(
+            expect.objectContaining({ kind: 'image', name: WORDS_AS_PRINTED }),
+          );
         } else {
           expect(words).toContain(PDF_GROUP_WORDS);
-          expect(result.issues.some((issue) => issue.includes('part of a picture'))).toBe(false);
+          expect(result.elements.filter((element) => element.name)).toEqual([]);
         }
       });
     },

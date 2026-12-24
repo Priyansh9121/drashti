@@ -65,7 +65,6 @@ it('real PDF.js extraction returns one editable paragraph, its leading and a bun
       style: { lineHeight: 16 / 12, fontFamily: 'Noto Sans' },
     });
     expect(result.assets).toHaveLength(0);
-    expect(result.issues.join(' ')).toContain('written in Drashti’s own letters (Noto Sans)');
     expect(bytes).toEqual(original);
   } finally {
     await loading.destroy();

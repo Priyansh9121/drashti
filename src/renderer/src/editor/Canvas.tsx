@@ -7,6 +7,7 @@ import type { EditDoc, EditSlide } from '../../../shared/slide-edit';
 import { legacyFontOf } from '../../../shared/slide-edit';
 import { editingCanvas, sourcePaperForCrop } from '../../../shared/document-page';
 import { cropRenderedPage } from '../../../shared/pdf-page-crop';
+import { WORDS_AS_PRINTED } from '../../../shared/pdf-word-font';
 import { useMedia } from '../library/library-store';
 import { shortcutKey } from '../operator/useKeymap';
 import { MediaStill } from '../render/MediaStill';
@@ -765,7 +766,8 @@ export function Canvas({
     const target = textBoxes.some((box) => box.id === pressed)
       ? pressed
       : hitTest(textBoxes, pointOf(e), CLICK_DISTANCE_PX / scale);
-    if (target) startEditing(target, { x: e.clientX, y: e.clientY });
+    // Words that are only a picture say why nothing is typed.
+    startEditing(target ?? pressed ?? '', { x: e.clientX, y: e.clientY });
   };
 
   const openObjectMenu = (at: MenuPlace, point?: Point) => {
@@ -829,18 +831,19 @@ export function Canvas({
       }
       return;
     }
-    if (e.key === 'Enter' && single?.kind === 'text') {
+    const words = single?.kind === 'text' || single?.name === WORDS_AS_PRINTED ? single : undefined;
+    if (e.key === 'Enter' && words) {
       e.preventDefault();
-      startEditing(single.id);
+      startEditing(words.id);
       return;
     }
     // Typing with words chosen changes them, where they were clicked (at their end when chosen another way): the key
     // itself goes to the box, which has the keyboard by then. Backspace after a click takes out a letter, never the box.
     const clicked = typeAt.current?.id === single?.id ? typeAt.current : null;
-    if (single?.kind === 'text' && (writes(e, platform === 'darwin') || (e.key === 'Backspace' && clicked))) {
+    if (words && (writes(e, platform === 'darwin') || (e.key === 'Backspace' && clicked))) {
       typeAt.current = null;
       flushSync(() => {
-        startEditing(single.id, clicked?.at ?? null);
+        startEditing(words.id, clicked?.at ?? null);
       });
       return;
     }

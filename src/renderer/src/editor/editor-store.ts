@@ -18,6 +18,7 @@ import { groupedSelection } from '../../../shared/element-groups';
 import { sizeLook } from '../../../shared/slide-size';
 import { slideCanvas } from '../../../shared/document-page';
 import { PAGE_WRITTEN_ANEW, writeChangedPages } from '../../../shared/page-picture';
+import { WORDS_AS_PRINTED, WORDS_STAY } from '../../../shared/pdf-word-font';
 import { convertSourceContent, SourceConversionGate, sourceContentChanges } from './source-conversion';
 
 /*
@@ -709,6 +710,7 @@ export function startEditing(elementId: string, at: Point | null = null): void {
   const s = useEditor.getState();
   const element = s.doc ? findSlide(s.doc, s.slideId)?.elements.find((el) => el.id === elementId) : undefined;
   if (element?.kind !== 'text') {
+    if (element?.name === WORDS_AS_PRINTED) tell(WORDS_STAY);
     // Insert Text calls commit then starts typing. Its proposed element is not
     // published until the pending content change is accepted.
     const proposed = sourceGate.pending?.next;

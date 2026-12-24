@@ -11,5 +11,6 @@ export function pdfWordFont(words: string): { family: string; lang: Lang } {
   };
 }
 
-export const PDF_WORD_FONT_NOTE =
-  'Words you change are written in Drashti’s own letters (Noto Sans), in the hall and in the saved PDF, so a line may end in another place.';
+/** The name of words that are only a picture of the page: they are in none of the letters Drashti has. */
+export const WORDS_AS_PRINTED = 'Words as printed';
+export const WORDS_STAY = 'These letters cannot be typed over safely. You can cover, move or delete them.';
