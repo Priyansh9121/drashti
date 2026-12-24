@@ -589,7 +589,7 @@ describe('an animated timer put up before its pictures are made', () => {
     expect(await frames(90)).toEqual([]);
     expect(kinds(await frames(200))).toEqual(['volcano in Noto Sans']);
     // A key held down tells of itself again and again.
-    const seen: string[] = [];
+    const seen: Drawing[] = [];
     for (let i = 0; i < 30; i++) {
       press?.({ timeStamp: performance.now() });
       seen.push(...(await frames(33)));
