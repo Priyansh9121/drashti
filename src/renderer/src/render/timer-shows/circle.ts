@@ -1,3 +1,4 @@
+import { contrastRatio, over } from '../../../../shared/contrast';
 import { art } from './art';
 import { type Box, type DrawShow, END_MS, type ShowFrame } from './frame';
 import {
@@ -10,7 +11,6 @@ import {
   labelled,
   lastSecond,
   type Metal,
-  metalFor,
   mix,
   picture,
   resting,
@@ -598,6 +598,15 @@ function points(ctx: CanvasRenderingContext2D, s: Scene): void {
   ctx.globalCompositeOperation = 'source-over';
 }
 
+/** The time's metal on the night's glass: in a colour of its own, as much lighter as it takes to be read there. */
+export function lightFor(f: Pick<ShowFrame, 'color' | 'warn'>): Metal {
+  const c = f.warn ?? f.color;
+  if (c === null) return CHAMPAGNE;
+  let own = c;
+  for (let by = 0.05; contrastRatio(own, NIGHT_GLASS[1][1]) < 8 && by < 1; by += 0.05)
+    own = over('#ffedc4', by, c);
+  return [tone(own, 0.75), own, tone(own, 0.5), tone(own, -0.12), tone(own, -0.6)];
+}
 function numerals(
   ctx: CanvasRenderingContext2D,
   s: Scene,
@@ -606,7 +615,7 @@ function numerals(
   look: { a: number; size?: number; dark?: boolean; only?: (i: number) => boolean },
 ): void {
   if (look.a <= 0) return;
-  const metal = look.dark ? darkFor(s.f) : metalFor(s.f, CHAMPAGNE);
+  const metal = look.dark ? darkFor(s.f) : lightFor(s.f);
   const size = look.size ?? 1;
   ctx.globalAlpha = unit(look.a);
   cells({ ...s.f, text }, rowOf(s, h)).forEach((cell, i) => {
@@ -622,10 +631,18 @@ function numerals(
   });
   ctx.globalAlpha = 1;
 }
-/** The metal of the time on the gold: dark, and in the operator's own colour if there is one. */
+/** And on the morning and the sun: its colour is dark brown there, half its own, for a dark amber alone is olive. */
 export function darkFor(f: Pick<ShowFrame, 'color' | 'warn'>): Metal {
   const c = f.warn ?? f.color;
-  return c === null ? DARK : [tone(c, -0.87), tone(c, -0.9), tone(c, -0.88), tone(c, -0.92), tone(c, -0.96)];
+  if (c === null) return DARK;
+  const dark = (by: number, brown: string): string => over(tone(c, by), 0.5, brown);
+  return [
+    dark(-0.87, DARK[0]),
+    dark(-0.9, DARK[1]),
+    dark(-0.88, DARK[2]),
+    dark(-0.92, DARK[3]),
+    dark(-0.96, DARK[4]),
+  ];
 }
 
 /** The night's glass, and the dawn over the hills seen in its foot. */
@@ -767,8 +784,8 @@ export const circle: DrawShow = (ctx, f) => {
   const last = f.left !== null && f.left <= 10_000 && past === null;
   const breath = last && Number.isFinite(f.since) ? 0.1 * unit(f.since / 70) * Math.exp(-f.since / 380) : 0;
   // How far the day has come outside: half of it with the sun, the rest after zero, where the rays rest a little too.
-  const over = f.left === null ? 1 : past === null ? 0 : smooth(between(past, 250, END_MS - 500));
-  const dawn = mix(0.55 * smooth(up), 0.8, over);
+  const after = f.left === null ? 1 : past === null ? 0 : smooth(between(past, 250, END_MS - 500));
+  const dawn = mix(0.55 * smooth(up), 0.8, after);
   const foot = h * 0.945;
   // A light sky for words: no ring, no rays, nothing dark.
   const light = f.message && past !== null ? smooth(unit(past / 1300)) : 0;
@@ -778,7 +795,7 @@ export const circle: DrawShow = (ctx, f) => {
   rays(
     ctx,
     theirs,
-    1 - 0.3 * over,
+    1 - 0.3 * after,
     breath + (past === null ? 0 : 0.14 * unit(past / 160) * Math.exp(-past / 700)),
   );
   // The night, the morning and the glow of the dawn, laid over them as light.
@@ -819,7 +836,7 @@ export const circle: DrawShow = (ctx, f) => {
   ctx.globalCompositeOperation = 'source-over';
   for (const [bright, a] of [
     [false, 1],
-    [true, 0.85 * Math.max(over, light)],
+    [true, 0.85 * Math.max(after, light)],
   ] as const) {
     if (a <= 0) continue;
     ctx.globalAlpha = a;

@@ -1,10 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { contrastRatio, luminance } from '../../../../shared/contrast';
-import { darkFor, GOLD, lit, MORNING_GLASS, NIGHT_GLASS, RAYS, raysAt, riseAt } from './circle';
+import { darkFor, GOLD, lightFor, lit, MORNING_GLASS, NIGHT_GLASS, RAYS, raysAt, riseAt } from './circle';
 import { END_MS } from './frame';
 
 /* Circle of light: its ring closes evenly, its sun comes up in the last minute, and the time is read on both. */
 
+/** Its own metal, and colours that a timer may have. */
+const COLOURS = [
+  null,
+  '#ffffff',
+  '#ffe600',
+  '#00ff00',
+  '#7fa6ff',
+  '#f5a524',
+  '#ff5a3c',
+  '#ff8800',
+  '#000000',
+];
 const ROUND = Array.from({ length: 200 }, (_, i) => i / 200);
 
 describe('Circle of light', () => {
@@ -67,8 +79,17 @@ describe('Circle of light', () => {
     for (const at of ROUND) expect(raysAt(at, 1)).toBeCloseTo(1, 6);
   });
 
+  it('writes the time on the night at 7 to 1 or more too, in every colour', () => {
+    for (const color of COLOURS) {
+      const [top, low, middle, foot] = lightFor({ color, warn: null });
+      for (const ink of [top, low, middle])
+        expect(contrastRatio(ink, NIGHT_GLASS[1][1]), `${String(color)}: ${ink}`).toBeGreaterThanOrEqual(7);
+      expect(contrastRatio(foot, NIGHT_GLASS[2][1]), `${String(color)}: ${foot}`).toBeGreaterThanOrEqual(7);
+    }
+  });
+
   it('writes the time on the morning and the sun at 7 to 1 or more, in its own metal and in every colour', () => {
-    for (const color of [null, '#ffffff', '#ffe600', '#00ff00', '#7fa6ff', '#ff5a3c', '#ff8800', '#000000'])
+    for (const color of COLOURS)
       for (const ink of darkFor({ color, warn: null }))
         for (const [, ground] of [...MORNING_GLASS, ...GOLD])
           expect(contrastRatio(ink, ground), `${String(color)}: ${ink} on ${ground}`).toBeGreaterThanOrEqual(
