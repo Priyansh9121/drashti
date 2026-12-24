@@ -2,21 +2,27 @@
  * A row pointed at in a list of choices (follow-light.ts): a pane of glass, painted once. The light from above on its top
  * edge, a fine line round it and its foot in shade; the colour's own wash of what is pointed at (--console-h2) goes
  * through it, and so do the row's words. The pane on its way there has the same paints, so nobody sees one become the
- * other. A chosen row keeps the mark it has.
+ * other. A chosen row keeps the mark it has, and a row that is a key of its own keeps its ground (--follow-ground).
  */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     body:is(.operator, .editor, [data-console-private30]):not(#k3) {
-    --follow31-wash: color-mix(in oklab, var(--console-h2), var(--console-tx) 22%);
+    /* Half the colour's wash and half its words': seen on the blackest ground, whose own wash is all but black. */
+    --follow31-wash: color-mix(in oklab, var(--console-h2), var(--console-tx) 50%);
     --follow31: linear-gradient(
       180deg,
-      color-mix(in srgb, var(--follow31-wash) 32%, transparent),
-      color-mix(in srgb, var(--follow31-wash) 18%, transparent)
+      color-mix(in srgb, var(--follow31-wash) 28%, transparent),
+      color-mix(in srgb, var(--follow31-wash) 16%, transparent)
     );
     --follow31-edge:
       inset 0 1px 0 light-dark(rgb(255 255 255 / 90%), rgb(255 255 255 / 18%)),
       inset 0 -1px 0 light-dark(rgb(24 28 38 / 14%), rgb(0 0 0 / 40%)),
       inset 0 0 0 1px light-dark(rgb(24 28 38 / 8%), rgb(255 255 255 / 7%));
+
+    /* Dark keys in a light window: that wash is the keys' and a muddy grey here, so the light has the colour's own glow. */
+    &:is([data-base='light'][data-key-tone='own'] *) {
+      --follow31-wash: color-mix(in oklab, var(--console-acb), var(--console-ac) 30%);
+    }
 
     & > [data-answer-layer31='follow'] {
       background-image: var(--follow31);
@@ -44,7 +50,7 @@
           .list-row-marked,
           .list-row-drop
         ):hover {
-        background-color: transparent;
+        background-color: var(--follow-ground, transparent);
         background-image: var(--follow31);
         box-shadow: var(--follow31-edge);
       }
@@ -61,7 +67,7 @@
           .list-row-marked,
           .list-row-drop
         ) {
-        background-color: transparent;
+        background-color: var(--follow-ground, transparent);
         transition: none;
       }
     }

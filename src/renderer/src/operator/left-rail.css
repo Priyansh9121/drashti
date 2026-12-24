@@ -26,6 +26,22 @@
     visibility: hidden;
     pointer-events: none;
   }
+  /* The list on its way out under the rail (left-fold-motion.ts): solid over the slides, and unseen behind the letters. */
+  &[data-left-going] {
+    & > .arrangement-list-column {
+      background: var(--console-s1) !important;
+    }
+    &::before {
+      position: absolute;
+      z-index: 1;
+      inset: 0;
+      background: var(--console-s1);
+      content: '';
+    }
+    & > .left-rail {
+      z-index: 2;
+    }
+  }
 }
 
 .left-rail {
@@ -83,6 +99,7 @@
     pointer-events: none;
   }
   &[data-testid='left-rail-playlist'] {
+    --follow-ground: var(--console-s2);
     background-color: var(--console-s2);
   }
   &[aria-current='true'] {
@@ -133,8 +150,8 @@
   padding-inline: 12px;
 
   & > .arrangement-wallpaper-main {
-    justify-content: center;
-    padding: 0;
+    justify-content: center !important;
+    padding: 0 !important;
     border-radius: 10px !important;
     clip-path: none !important;
     & > :is(.arrangement-wallpaper-words, kbd) {

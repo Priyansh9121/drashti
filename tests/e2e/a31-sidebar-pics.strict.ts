@@ -14,12 +14,14 @@ import { PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { sizeOperatorWindow } from './window-size';
 
 const out = process.env['A31_PICS'] ?? 'test-results/a31-sidebar';
-const colours = (process.env['A31_COLOURS'] ?? '15,36').split(',');
-const sizes = [
-  [1440, 900],
-  [1280, 720],
-  [1024, 645],
-] as const;
+const colours = (process.env['A31_COLOURS'] ?? 's83,s82').split(',');
+const sizes = (
+  [
+    [1440, 900],
+    [1280, 720],
+    [1024, 645],
+  ] as const
+).filter(([width]) => (process.env['A31_WIDTHS'] ?? '1440,1280,1024').split(',').includes(String(width)));
 
 /** Its key pressed by the mouse, and the movement held `at` ms from its start. */
 async function foldHeld(win: Page, at: number): Promise<void> {
@@ -48,8 +50,11 @@ test('pictures of the left column, open, half-way and folded', async () => {
     for (const id of colours) {
       await win.evaluate((c) => (globalThis as PageGlobals).drashti.appearance.choose(c), id);
       for (const [width, height] of sizes) {
-        const shot = (name: string) =>
-          win.screenshot({ path: join(out, `${id}-${String(width)}-${name}.png`) });
+        const shot = async (name: string) => {
+          // A hidden window's first picture is an old frame.
+          await win.screenshot();
+          await win.screenshot({ path: join(out, `${id}-${String(width)}-${name}.png`) });
+        };
         const key = win.getByTestId('left-fold');
         await sizeOperatorWindow(app, win, { width, height });
         await letTimePass(win, 1200, 'the colours have glided, and the show is quiet');

@@ -6,9 +6,10 @@
   place-items: center;
   width: 24px;
   height: 24px;
-  border: 1px solid color-mix(in srgb, currentColor 34%, transparent);
+  --inner-back: light-dark(rgb(255 255 255 / 72%), color-mix(in srgb, currentColor 12%, transparent));
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
   border-radius: 50%;
-  background: color-mix(in srgb, currentColor 10%, transparent);
+  background: var(--inner-back);
   color: var(--color-heading);
 
   &::before {
@@ -18,10 +19,10 @@
     border-radius: 50%;
   }
   &:hover {
-    background: color-mix(in srgb, currentColor 18%, transparent);
+    --inner-back: light-dark(#ffffff, color-mix(in srgb, currentColor 22%, transparent));
   }
   &:active {
-    background: color-mix(in srgb, currentColor 26%, transparent);
+    --inner-back: color-mix(in srgb, currentColor 30%, transparent);
   }
   &:focus-visible {
     outline: 2px solid var(--color-accent);

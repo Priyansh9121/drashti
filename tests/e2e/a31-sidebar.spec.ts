@@ -140,7 +140,8 @@ const keptPlaces = async (win: Page) => ({
   ...Object.fromEntries(await Promise.all(KEPT.map(async (id) => [id, await box(win, id)] as const))),
   'Clear all': await win
     .getByTestId('layer-bar')
-    .getByRole('button', { name: /^Clear all/u })
+    // For ten seconds after a Clear all the same key says Put it back.
+    .getByRole('button', { name: /^(?:Clear all|Put it back)/u })
     .boundingBox(),
 });
 const width = async (win: Page, id: string) => Math.round((await box(win, id)).width);
@@ -325,6 +326,7 @@ test('a menu begins as the key that opens it, in its colour, and its three dots 
     await win.keyboard.press('Escape');
     await closeLibrary(win);
 
+    await rows(win).nth(1).click();
     const more = win.getByTestId('open-playlist').getByRole('button', { name: 'Playlist actions' });
     const turned = () => more.locator('svg').evaluate((node) => getComputedStyle(node).rotate);
     expect(await turned()).toBe('none');

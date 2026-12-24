@@ -7,12 +7,15 @@ import { LIT31 } from './stage31';
 
 /*
  * Sheets in layers (alpha.31, the owner's king-like look, 25 Dec): as a dialog, a sheet or the Library opens, what lies
- * behind it steps back a touch, and comes forward again as it closes. The playlists and the slides alone: LIVE, the show
- * controls, the bars and the warnings stand where they stand, and with anything on the screens nothing moves at all, since
+ * behind it steps back a touch, and comes forward again as it closes. The playlists' column and the slides alone: LIVE, the
+ * show controls, the bars, the tools and the warnings stand where they stand, and with anything on the screens nothing moves at all, since
  * a slide's row may be pressed beside an open dialog then (ui/beside-show31.ts).
  */
 export const STEP_BACK = 0.985;
-const BEHIND = '[data-arrangement-slot="left"], [data-arrangement-slot="middle"]';
+const BEHIND = [
+  ...['left', 'middle', 'wallpaper'].map((slot) => `[data-arrangement-slot="${slot}"]`),
+  '[data-left-edge]',
+].join();
 
 /** The middle of `whole` as a transform-origin of a part of it, so that the parts go back as one sheet. */
 export const originIn = (whole: Box31, part: Box31): string =>
@@ -62,11 +65,19 @@ function standForward(node: HTMLElement): void {
   if (move) end31(move);
 }
 
+/**
+ * All of it stands where it belongs, at once: something went up on the screens, or a line with a key in it came into a part
+ * that is on its way (library/UndoBar.tsx), which may be pressed from its first frame.
+ */
+export function standAllForward(): void {
+  for (const node of [...back.keys()]) standForward(node);
+}
+
 /** What the Library or Sabha flow lies over steps back under it; what it returns brings it forward. */
 export function stepBack(node: HTMLElement): () => void {
   if (!showpiece31()) return () => undefined;
   sendBack(node, '50% 50%');
-  const unhear = onShowChanged(() => standForward(node));
+  const unhear = onShowChanged(standAllForward);
   return () => {
     unhear();
     bringForward(node);
@@ -86,7 +97,7 @@ export function layerOver(): () => void {
     );
     const origins = parts.map((part) => originIn(window, part.getBoundingClientRect()));
     parts.forEach((part, i) => sendBack(part, origins[i] ?? ''));
-    unhearShow = onShowChanged(() => parts.forEach(standForward));
+    unhearShow = onShowChanged(standAllForward);
   }
   let over = false;
   return () => {

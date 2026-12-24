@@ -49,9 +49,9 @@ function slidePane(
   const rail = folded ? pane.nextElementSibling : null;
   const words = pane.querySelector('[data-left-column]');
   const key = slot.parentElement?.querySelector('[data-left-edge]');
-  // The pane alone is the column's ground on its way: its slot shows what the slides stand on, and the rail lies over it.
-  const ground = folded ? (rail as HTMLElement | null) : slot;
-  if (ground) ground.style.background = folded ? 'var(--console-s1)' : 'transparent';
+  // On its way out it lies over the slides, so it has a ground of its own, and none of it shows through the rail
+  // (left-rail.css). On its way in the column's ground is there at once, and its words slide onto it.
+  slot.toggleAttribute('data-left-going', folded);
   const moves = [
     play31(
       pane,
@@ -60,7 +60,7 @@ function slidePane(
         { transform: folded ? across(-by) : 'none', visibility: 'visible' },
       ],
       timing,
-      () => ground?.style.removeProperty('background'),
+      () => slot.removeAttribute('data-left-going'),
     ),
   ];
   if (key)

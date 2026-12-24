@@ -136,7 +136,7 @@ export interface Key31 {
   readonly round: number;
 }
 /** The part of a menu's growing in which it is of the button's own stuff still. */
-const WORN = 0.5;
+const WORN = 0.35;
 /**
  * A menu's face grows out of its button, and is the button at first: its place, its corners and its colour, which goes as
  * the menu's own ground comes through. It is paint of its own under the menu's rows: a line and what is in it, cut to

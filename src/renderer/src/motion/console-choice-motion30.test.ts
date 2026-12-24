@@ -144,7 +144,7 @@ it('the light along a menu’s edge comes with its shadow, when the face is ther
   expect(seen(LIGHT)).toEqual([[{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }]]);
   expect(seen(SHADOW)).toEqual(seen(LIGHT));
 });
-it('a menu begins as its button: its place, its corners and its colour, which is gone half-way; from a pointer it has none', () => {
+it('a menu begins as its button: its place, its corners and its colour, which is gone in a third of the way; from a pointer it has none', () => {
   const whole = around31(BUTTON, MENU);
   const { made, face } = grown({ ground: 'rgb(10, 20, 30)', round: 15 });
   expect(face.played[0]).toEqual([
@@ -153,7 +153,7 @@ it('a menu begins as its button: its place, its corners and its colour, which is
   ]);
   const worn = made.filter((part) => part.style['background'] === 'rgb(10, 20, 30)');
   expect(worn.map((part) => part.played)).toEqual([
-    [[{ opacity: 1 }, { opacity: 0, offset: 0.5 }, { opacity: 0 }]],
+    [[{ opacity: 1 }, { opacity: 0, offset: 0.35 }, { opacity: 0 }]],
   ]);
   expect(grown().face.played[0]?.[0]).toEqual({ clipPath: cutTo31(whole, BUTTON, 10) });
   // A quiet button has no colour to bring along: the menu's own ground is there from the start.
