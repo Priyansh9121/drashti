@@ -102,7 +102,7 @@ function StreamCard() {
   const on = live !== undefined && live.state !== 'off';
   return (
     <Card name="Stream" state={on ? 'On air' : 'Off air'} on={on}>
-      {(on || recording?.since || last) && (
+      {(on || recording?.since != null || last) && (
         <ul className="space-y-1">
           {on && live.since !== null && (
             <Line what="On air for">
@@ -167,7 +167,11 @@ function PipCard() {
     <Card name="Picture in Picture" state={box ? 'On the screens' : 'Off'} on={box !== null}>
       {box && (
         <div className="w-70 space-y-1.5">
-          <PipPreview place={box.place} source={{ ...box.source, name }} words={false} />
+          <PipPreview
+            place={box.place}
+            source={box.source.kind === 'slides' ? box.source : { ...box.source, name }}
+            words={false}
+          />
           <p className="truncate text-xs text-muted">{name}</p>
         </div>
       )}

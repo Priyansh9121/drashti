@@ -38,7 +38,7 @@ it('has its words at 7:1 and its quiet ones at 4.5:1 in every colour, on a panel
     const ownKeys = t.kt !== undefined && t.kt !== t.tx;
     const mixed =
       ownKeys && !dark ? oklabMix(t.acb, 0.7, t.ac) : oklabMix(ownKeys ? t.s3 : t.h2, 1 - share(mix), t.tx);
-    const wash = 'hv' in t ? t.hv : mixed;
+    const wash = ('hv' in t ? t.hv : undefined) ?? mixed;
     for (const light of lights)
       for (const ground of ['bg', 's1', 's2'] as const) {
         const pane = over(wash, share(light), t[ground]);
