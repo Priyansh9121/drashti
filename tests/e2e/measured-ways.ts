@@ -50,8 +50,9 @@ const WAYS: readonly (readonly [why: string, ways: readonly string[]])[] = [
       'linear-gradient(C, C 46%, C)',
       'a blur round a 10 px corner (C 0px 9px 9px -5px)',
       'a blur round a 8 px corner (C 0px 8px 10px -5px)',
-      // A switch's ball of steel.
+      // A switch's ball of steel, and the glass one's (ui/switches/glass.css), whose last 100% the build leaves out.
       'radial-gradient(62% 62% at 38% 26%, C, C 45%, C 100%)',
+      'radial-gradient(62% 62% at 38% 26%, C, C 45%, C)',
       'a blur round a round px corner (C 0px 2px 4px 0px)',
     ],
   ],

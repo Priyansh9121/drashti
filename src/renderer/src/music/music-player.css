@@ -83,9 +83,9 @@
     pointer-events: none;
     & > path {
       fill: none;
-      stroke: var(--color-field);
       stroke-width: 2px;
       stroke-linecap: round;
+      stroke: var(--color-field);
       vector-effect: non-scaling-stroke;
     }
     &[data-time-wave='played'] > path {
