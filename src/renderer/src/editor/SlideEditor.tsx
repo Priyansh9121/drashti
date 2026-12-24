@@ -284,7 +284,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
     const request = pendingPick.current.id + 1;
     pendingPick.current = { id: request, busy: true, save: null };
     useEditor.setState({ bringing: true });
-    let failed = false;
+    let failed = false as boolean;
     const fail = (words: string) => {
       failed = true;
       tell(words);

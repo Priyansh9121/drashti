@@ -23,13 +23,15 @@ const menu = new Map<string, () => void>();
 function chromium(): void {
   const last = typed.at(-1);
   if (!last) return;
-  let refused = false;
+  let refused = false as boolean;
   heard.get('beforeinput')?.({
     inputType: 'historyUndo',
     target: last,
     preventDefault: () => (refused = true),
   });
-  if (!refused) (typed.pop() as El).value = '';
+  if (refused) return;
+  typed.pop();
+  last.value = '';
 }
 
 beforeEach(() => {

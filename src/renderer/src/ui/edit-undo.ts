@@ -66,8 +66,8 @@ export function answerUndo(own: Own): () => void {
     else ownLast(how);
   };
   document.addEventListener('keydown', press, true);
-  const { onUndo, onRedo } = window.drashti.app;
-  const off = [refuseElsewhere(ownLast), onUndo(asked('undo')), onRedo(asked('redo'))];
+  const { app } = window.drashti;
+  const off = [refuseElsewhere(ownLast), app.onUndo(asked('undo')), app.onRedo(asked('redo'))];
   return () => {
     document.removeEventListener('keydown', press, true);
     for (const stop of off) stop();
