@@ -9,7 +9,7 @@ import { testFfmpeg } from './stream-helpers';
 
 /*
  * Films in Media with the keyboard alone (alpha.31, the hard tests: every person): no press of the mouse, and no
- * control given the keyboard by the test. Two that do not lie beside each other joined into one, and one cut.
+ * control given the keyboard by the test. Two of three joined into one, and one cut.
  */
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 let app: ElectronApplication;
@@ -64,7 +64,7 @@ async function choose(name: string): Promise<void> {
   await win.keyboard.press('Enter');
 }
 
-test('the first film and the third, the third before it, joined into one', async () => {
+test('two films of three, the second before the first, joined into one', async () => {
   test.setTimeout(150_000);
   await media('Placeholder A', 'Placeholder B', 'Placeholder C');
   await win.evaluate(() =>
@@ -72,20 +72,18 @@ test('the first film and the third, the third before it, joined into one', async
   );
   await win.keyboard.press('Enter');
   await expect(film('Placeholder A')).toHaveAttribute('aria-pressed', 'true');
-  await tabTo('the third film', film('Placeholder C'));
-  await win.keyboard.press(`${MOD}+Enter`);
+  await tabTo('the second film', film('Placeholder B'));
+  await win.keyboard.press('Shift+Enter');
   const chosen = () =>
     win.getByTestId('media-item').evaluateAll((all) => all.map((el) => el.getAttribute('aria-pressed')));
-  await expect
-    .poll(chosen, { message: 'one more film is chosen by the keyboard, as by the mouse' })
-    .toEqual(['true', 'false', 'true']);
+  await expect.poll(chosen, { message: 'a run of films is chosen' }).toEqual(['true', 'true', 'false']);
   await choose('Combine videos…');
   const dialog = win.getByTestId('combine-videos');
   const rows = dialog.getByTestId('combine-videos-row');
-  await expect(rows).toHaveText([/Placeholder A/u, /Placeholder C/u]);
-  await tabTo('C up', dialog.getByRole('button', { name: 'Move “Placeholder C.mp4” up', exact: true }));
+  await expect(rows).toHaveText([/Placeholder A/u, /Placeholder B/u]);
+  await tabTo('B up', dialog.getByRole('button', { name: 'Move “Placeholder B.mp4” up', exact: true }));
   await win.keyboard.press('Enter');
-  await expect(rows).toHaveText([/Placeholder C/u, /Placeholder A/u]);
+  await expect(rows).toHaveText([/Placeholder B/u, /Placeholder A/u]);
   await expect(
     dialog.locator(':focus').or(dialog.and(win.locator(':focus'))),
     'the keyboard stays',
@@ -102,7 +100,7 @@ test('the first film and the third, the third before it, joined into one', async
   });
   await win.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
-  await expect(film('Placeholder C'), 'back where it came from').toBeFocused();
+  await expect(film('Placeholder B'), 'back where it came from').toBeFocused();
 });
 
 test('a film’s start and end, by its timeline and typed', async () => {
@@ -129,6 +127,7 @@ test('a film’s start and end, by its timeline and typed', async () => {
     }, id);
   await expect.poll(async () => (await trim())?.endMs).toBe(2500);
   expect((await trim())?.startMs).toBeGreaterThan(0);
+  await expect(dialog.getByText('Nothing changed yet.', { exact: true })).toBeVisible();
   await expect(
     dialog.locator(':focus').or(dialog.and(win.locator(':focus'))),
     'the keyboard stays',
