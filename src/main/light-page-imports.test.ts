@@ -42,4 +42,19 @@ describe('small page startup imports', () => {
     );
     expect(files).not.toContain('shared/appearance/rules.ts');
   });
+
+  // Until 25 Dec 2026 they were 50 KB of the 450 the Access List may start with, and the page had no room left.
+  it('Access List starts without its dialogs and what only a dialog needs', () => {
+    const files = [...eagerFiles(resolve('src/renderer/src/access-list/main.tsx'))].map((file) =>
+      relative(resolve('src/renderer/src'), file).split(sep).join('/'),
+    );
+    expect(files).toContain('access-list/AccessListApp.tsx');
+    for (const later of [
+      'access-list/AccessDialogs.tsx',
+      'ui/Dialog.tsx',
+      'motion/pour31.ts',
+      'ui/Toggle.tsx',
+    ])
+      expect(files).not.toContain(later);
+  });
 });
