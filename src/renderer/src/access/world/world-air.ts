@@ -33,7 +33,7 @@ const outOf = (from: Vec3, way: Vec3): number => {
 };
 
 /** How much more a low sun loses of its red, green and blue: blue most, so its haze is saffron and never pink. */
-const GOLDEN = [0, 0.95, 2.5] as const;
+const GOLDEN = [0, 1.05, 2.4] as const;
 
 export const THROUGH = { wide: 128, tall: 32 } as const;
 /** The table the drawing reads: across, how high the sun stands over the edge there; up, the height in the air. */
@@ -48,7 +48,7 @@ export function lightThrough(): Float32Array {
       const way: Vec3 = [Math.sqrt(Math.max(0, 1 - up * up)), up, 0];
       const rgb = left(from, way, outOf(from, way), 48);
       // More golden at a low sun, not darker: the true air, thinner, is a longer way there than this one.
-      const more = between(0.4, 0, up - edge);
+      const more = between(0.27, 0, up - edge);
       const most = Math.max(...rgb);
       rgb.forEach((got, i) => {
         const part = (got / (most || 1)) ** (1 + more * (GOLDEN[i] ?? 0));

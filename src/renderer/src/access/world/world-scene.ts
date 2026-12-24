@@ -17,6 +17,8 @@ export interface Shot extends Moment {
   flashes: readonly (readonly [x: number, y: number, strength: number, wide: number])[];
   /** A shooting star: from and to on the picture (its middle 0, half its height 1), how far, how bright. */
   meteor: readonly [number, number, number, number, number, number] | null;
+  /** Whether the day's own sun is drawn: not while the arrival brings one from elsewhere. */
+  ownSun: boolean;
   /** The sun's place on the edge, and how far its light has filled the window (0 to 1). */
   arrival: readonly [number, number, number];
   /** The nearest stars' look aside with the pointer, in radians. */
@@ -174,7 +176,7 @@ export class WorldScene {
       canvas.height = height;
     }
     const camera = cameraOf(shot.orbit);
-    const before = onPicture(shot.sun, camera) !== null;
+    const before = shot.ownSun && onPicture(shot.sun, camera) !== null;
     gl.viewport(0, 0, width, height);
     gl.uniform2f(this.to('size'), width, height);
     gl.uniform3f(this.to('camera'), shot.orbit.height, camera.lens, (2 * camera.lens) / height);
