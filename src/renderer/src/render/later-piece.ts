@@ -2,17 +2,23 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { AGAIN_MS, wait } from './font-again';
 import { loadOnceDrawnAndIdle, onceDrawnAndIdle } from './once-drawn-idle';
 
+/** The style sheets on their way again, for every piece that waits for them. */
+let sheets: Promise<unknown> | null = null;
+const rulesOf = (link: HTMLLinkElement) => link.sheet?.cssRules;
 /** The style sheets that did not come, asked for anew: Vite asks for a piece's own only once a page. */
 function sheetsAgain(): Promise<unknown> {
+  if (sheets) return sheets;
   const lost = [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].filter((link) => {
     try {
-      return !link.sheet?.cssRules;
+      // One still on its way has none yet and stays: taken out of the page, Safari's engine never says that it came.
+      rulesOf(link);
+      return false;
     } catch {
       // The rules of one that could not load cannot be read; Drashti's own pages have no others of the kind.
       return true;
     }
   });
-  return Promise.all(
+  sheets = Promise.all(
     lost.map(
       (link) =>
         new Promise((come, not) => {
@@ -24,7 +30,10 @@ function sheetsAgain(): Promise<unknown> {
           link.replaceWith(anew);
         }),
     ),
-  );
+  ).finally(() => {
+    sheets = null;
+  });
+  return sheets;
 }
 
 /**

@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { laterPiece } from './later-piece';
 
 /* A piece the page's start does without (later-piece.ts); its page-by-page use is lower-third-drawing-load.test.ts's. */
@@ -57,26 +57,37 @@ describe('a piece a page asks for later', () => {
   });
 
   it('has its style sheet asked for anew first: it draws nothing without it', async () => {
-    let fresh: { onload?: () => void } = {};
-    const lost = {
-      href: 'piece.css',
-      get sheet(): never {
-        throw new Error('it could not load');
-      },
-      cloneNode: () => (fresh = {}),
+    const fresh: { sheet: null; replaceWith: Mock; onload?: () => void } = {
+      sheet: null,
       replaceWith: vi.fn(),
     };
-    sheets([{ sheet: { cssRules: [] } }, lost]);
-    const ask = vi.fn<() => Promise<object>>().mockRejectedValueOnce(new Error('gone')).mockResolvedValue({});
-    const piece = laterPiece(ask);
-    await expect(piece.load()).rejects.toThrow('gone');
-    const again = piece.load();
+    const page: unknown[] = [{ sheet: { cssRules: [] } }];
+    const lost = {
+      href: 'piece.css',
+      sheet: {
+        get cssRules(): never {
+          throw new Error('it could not load');
+        },
+      },
+      cloneNode: () => fresh,
+      replaceWith: vi.fn(() => (page[1] = fresh)),
+    };
+    page.push(lost);
+    sheets(page);
+    const asks = [0, 1].map(() =>
+      vi.fn<() => Promise<object>>().mockRejectedValueOnce(new Error('gone')).mockResolvedValue({}),
+    );
+    const pieces = asks.map((ask) => laterPiece(ask));
+    for (const piece of pieces) await expect(piece.load()).rejects.toThrow('gone');
+    // Both asked for again at the same moment, as after the same loss of the Wi-Fi: one asking, and both wait for it.
+    const again = pieces.map((piece) => piece.load());
     await Promise.resolve();
     expect(lost.replaceWith).toHaveBeenCalledExactlyOnceWith(fresh);
-    expect(ask).toHaveBeenCalledTimes(1);
+    expect(fresh.replaceWith, 'on its way: it stays').not.toHaveBeenCalled();
+    for (const ask of asks) expect(ask).toHaveBeenCalledTimes(1);
     fresh.onload?.();
-    await again;
-    expect(ask).toHaveBeenCalledTimes(2);
+    await Promise.all(again);
+    for (const ask of asks) expect(ask).toHaveBeenCalledTimes(2);
   });
 
   it('is built with none of its own scripts asked for beside it: they have no second address', () => {
