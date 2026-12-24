@@ -60,6 +60,7 @@ export function DaySwitch({ size, onDone }: { size: 'small' | 'large'; onDone?: 
       stop={rest}
       dark={dark}
       whole={near || going}
+      size={size}
       // On the way it stays where it is going.
       paint={() => {
         const now = pill.current && standing(pill.current);
