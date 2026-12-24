@@ -55,30 +55,80 @@ const covered = (over: string) =>
 const timers = () =>
   win.evaluate(async () => (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.timers);
 
-test('what goes on in a tool stands under its icon as it is pointed at, inside the column', async () => {
+test('nothing going on in a tool, its name stands, pointed at or not; what does is said by it, inside the column', async () => {
+  const rail = win.getByRole('toolbar', { name: 'Tools' });
   const tool = win.getByTestId('tool-rail-timers');
+  const said = rail.locator('.placed-tool-now');
   const now = tool.locator('.placed-tool-now');
-  await expect(now).toHaveCount(0);
-  await tool.hover();
-  await expect(now).toHaveText('none on');
-  const [inside, outside] = [await now.boundingBox(), await tool.boundingBox()];
-  if (!inside || !outside) throw new Error('not drawn');
-  expect(inside.x).toBeGreaterThanOrEqual(outside.x);
-  expect(inside.x + inside.width).toBeLessThanOrEqual(outside.x + outside.width);
-  await expect(win.getByRole('tooltip')).toHaveCount(0);
+  const name = tool.locator('.placed-tool-word').first();
+  /** The names in sight, as they stand there. */
+  const names = () =>
+    rail.evaluate((bar) =>
+      [...bar.querySelectorAll('.placed-tool-word:first-child')].map((word) =>
+        getComputedStyle(word).opacity === '1' ? word.textContent : 'unseen',
+      ),
+    );
+  const sizes = [
+    { width: 1024, height: 645, both: false },
+    { width: 1440, height: 900, both: true },
+  ] as const;
+  for (const { width, height } of sizes) {
+    await sizeOperatorWindow(app, win, { width, height });
+    await win.mouse.move(400, 500);
+    const all = await names();
+    expect(all).toHaveLength(10);
+    expect(all).not.toContain('unseen');
+    for (const id of ['audio', 'chat', 'timers', 'osc']) {
+      await win.getByTestId(`tool-rail-${id}`).hover();
+      await letTimePass(win, 300, 'longer than any of its movements');
+      await expect(said, id).toHaveCount(0);
+      expect(await names(), id).toEqual(all);
+    }
+    // By key too.
+    await win.mouse.move(400, 500);
+    await tool.focus();
+    await win.keyboard.press('ArrowDown');
+    await win.keyboard.press('ArrowUp');
+    await expect(tool).toBeFocused();
+    await letTimePass(win, 300, 'longer than any of its movements');
+    await expect(said).toHaveCount(0);
+    expect(await names()).toEqual(all);
+  }
 
   const [timer] = await timers();
   if (!timer) throw new Error('no timer');
   await dispatch(win, { type: 'startTimer', timerId: timer.id });
-  await expect(now).toHaveText(/^\d+:\d\d left$/u);
-  await win.mouse.move(400, 500);
-  await expect(now).toHaveCount(0);
+  for (const { width, height, both } of sizes) {
+    await sizeOperatorWindow(app, win, { width, height });
+    await win.mouse.move(400, 500);
+    await win.getByTestId('tool-rail-audio').focus();
+    await expect(now).toHaveCount(0);
+    await tool.hover();
+    await expect(now).toHaveText(/^\d+:\d\d left$/u);
+    await expect(name).toHaveCSS('opacity', both ? '1' : '0');
+    await expect(now).toHaveCSS('opacity', '1');
+    await letTimePass(win, 300, 'longer than any of its movements');
+    const [box, words, called] = [
+      await tool.boundingBox(),
+      await now.boundingBox(),
+      await name.boundingBox(),
+    ];
+    if (!box || !words || !called) throw new Error('not drawn');
+    expect(words.x).toBeGreaterThanOrEqual(box.x);
+    expect(words.x + words.width).toBeLessThanOrEqual(box.x + box.width);
+    expect(words.y + words.height).toBeLessThanOrEqual(box.y + box.height);
+    if (both) expect(called.y + called.height, 'one under the other').toBeLessThanOrEqual(words.y + 0.5);
+    await expect(win.getByRole('tooltip')).toHaveCount(0);
+    await win.mouse.move(400, 500);
+    await expect(now).toHaveCount(0);
+    await expect(name).toHaveCSS('opacity', '1');
 
-  // By key too, and its name for a screen reader never changes.
-  await win.keyboard.press('Tab');
-  await tool.focus();
-  await expect(now).toHaveText(/left$/u);
-  await expect(tool).toHaveAccessibleName('Timers');
+    // By key too, and its name for a screen reader never changes.
+    await win.keyboard.press('Tab');
+    await tool.focus();
+    await expect(now).toHaveText(/left$/u);
+    await expect(tool).toHaveAccessibleName('Timers');
+  }
 });
 
 test('one card goes along the bar’s keys, over the middle alone, and a press does what it always did', async () => {

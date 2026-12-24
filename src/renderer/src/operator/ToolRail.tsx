@@ -276,7 +276,7 @@ function PlacedToolRail({
   };
   const menu = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  // In the rail, the tool pointed at, or that the keyboard is on: what goes on there stands in its name's place.
+  // In the rail, the tool pointed at, or that the keyboard is on: what goes on there, if anything, is said by its name.
   const [told, setTold] = useState<ToolId | null>(null);
   // Where the open menu is drawn: in More's own landmark (the top bar's header), so its folded tools are where the
   // keyboard and a screen reader reach them from, never loose at the page's end (SC-RUN3 A11Y-LANDMARK). Fixed, it still
@@ -430,6 +430,8 @@ function PlacedToolRail({
     const tool = TOOL_BY_ID[id];
     const status = byTool.get(id);
     const active = selected === id;
+    // Its name never gives way to say that nothing goes on.
+    const says = told === id && status !== undefined;
     const privatePart = status?.private ? { [REPORT_PRIVATE_ATTR]: '' } : {};
     const statusId = `${bodyId(id)}-status`;
     const own: ComponentPropsWithRef<'button'> = {
@@ -489,7 +491,7 @@ function PlacedToolRail({
           ) : (
             toolChipCaption(id)
           )}
-          {placement === 'rail' && told === id && (
+          {placement === 'rail' && says && (
             <span aria-hidden="true" className="placed-tool-word placed-tool-now">
               <ToolWords id={id} status={status} />
             </span>
@@ -507,7 +509,7 @@ function PlacedToolRail({
     if (placement === 'rail')
       return (
         // A place in the one pill (tool-pill.css), no key of its own: the light goes from one to the next
-        // (ui/follow-light.ts), and the name under the icon turns into what goes on there. No tip beside it: it would
+        // (ui/follow-light.ts), and by the name under the icon stands what goes on there. No tip beside it: it would
         // lie over LIVE, Up next or Next.
         <button
           key={id}
@@ -518,7 +520,7 @@ function PlacedToolRail({
           data-tool-group={TOOL_GROUPS.some((group) => group.tools[0] === id) ? '' : undefined}
           data-follow-row31=""
           data-chosen={active ? '' : undefined}
-          data-told={told === id ? '' : undefined}
+          data-told={says ? '' : undefined}
           onPointerEnter={() => {
             setTold(id);
           }}

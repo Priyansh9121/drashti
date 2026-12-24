@@ -89,7 +89,8 @@
 [data-arrangement-slot='rail']:has(.placed-tool-trigger:first-child:focus-visible) .all-tools-key {
   translate: calc(var(--room-rail-free) + var(--room-rail-padding) - 100%) 0;
 }
-/* What goes on in the tool pointed at stands in its name's place, in the same room (ToolWords.tsx). */
+/* What goes on in the tool pointed at (ToolWords.tsx) stands in its name's place, in the same room; where there is room for
+   both, under its name. Where nothing does the name stands as it is. */
 .placed-tools[data-tool-placement='rail'] .placed-tool-name {
   display: grid;
   justify-items: center;
@@ -100,6 +101,21 @@
 }
 .placed-tool-trigger[data-told] .placed-tool-name > :first-child {
   opacity: 0;
+  translate: 0 -8px;
+}
+@media (width >= 1200px) and (height >= 820px) {
+  .placed-tool-trigger[data-told] {
+    & > [data-tool-icon] {
+      translate: 0 -5px;
+    }
+    & .placed-tool-name > :first-child {
+      opacity: 1;
+      translate: 0 -6px;
+    }
+    & .placed-tool-now {
+      translate: 0 6px;
+    }
+  }
 }
 /* In its place, as every icon under the light (ui/follow-light.css); pressed, icon and name give; the words roll. */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
@@ -108,7 +124,9 @@
     .placed-tools[data-tool-placement='rail']
     .placed-tool-trigger {
     & > :is([data-tool-icon], .placed-tool-name) {
-      transition: scale var(--a30-hover) var(--a30-out);
+      transition:
+        scale var(--a30-hover) var(--a30-out),
+        translate var(--a30-hover) var(--a30-out);
     }
     &[data-followed31] > [data-tool-icon] {
       scale: 1.14;
@@ -122,13 +140,10 @@
         opacity var(--a30-hover) var(--a30-out),
         translate var(--a30-hover) var(--a30-out);
     }
-    &[data-told] .placed-tool-name > :first-child {
-      translate: 0 -8px;
-    }
     & .placed-tool-now {
       @starting-style {
         opacity: 0;
-        translate: 0 8px;
+        translate: 0 12px;
       }
     }
   }
