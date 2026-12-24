@@ -9,7 +9,8 @@ import { launchApp, lockPage } from './helpers';
 /*
  * The Earth behind the access page's card (alpha.31, access/AccessWorld.tsx), in the real lock window: it lives out of
  * the app's own files under the page's own policy, rests while nobody can see it, never takes the keys from a field,
- * stands still with less movement and with Motion off, and at the yes its light fills the window and stays.
+ * stands still with less movement and with Motion off, and at the yes its light fills the window and stays (a slow
+ * computer's only stands still).
  * A computer without a graphics chip, or with one too slow, keeps the still: GitHub's may; ours must show it living.
  */
 const CHIP = { DRASHTI_TEST_GPU_COMPOSITING: 'enabled', DRASHTI_TEST_MOTION_AT_START: 'lively' };
@@ -142,6 +143,28 @@ test('at the yes its light fills the window, and stays, alive, until the window 
       .poll(() => lock.evaluate(() => (globalThis as Counted).earth?.full ?? 0), { timeout: 2_800 })
       .toBeGreaterThan(12);
     expect(await light(lock)).toBeGreaterThan(0.6);
+    await expect(lock.locator('[data-lock-card]')).toBeVisible();
+  } finally {
+    await app.close();
+  }
+});
+
+test('on a slow computer the Earth only stands still at the yes: no light, and the chip is left to Drashti’s window', async () => {
+  const { app, access: list } = await launchApp(
+    { ...CHIP, ...HELD, DRASHTI_TEST_PERFORMANCE: 'light' },
+    undefined,
+    { as: 'locked' },
+  );
+  try {
+    const lock = await lockPage(app);
+    await countFromStart(lock);
+    if (!(await livesHere(lock))) return;
+    await expect.poll(() => drawnInTwenty(lock)).toBeGreaterThan(0);
+    await letIn(lock, approvedToken(list, PLACEHOLDER_PERSON));
+    await expect(world(lock)).toHaveAttribute('data-mood', 'right');
+    expect(await drawnInTwenty(lock)).toBe(0);
+    expect(await light(lock)).toBeLessThan(0.25);
+    await expect(world(lock).locator('canvas')).toHaveCount(1);
     await expect(lock.locator('[data-lock-card]')).toBeVisible();
   } finally {
     await app.close();

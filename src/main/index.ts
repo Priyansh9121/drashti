@@ -461,7 +461,7 @@ import { createConsoleAppearanceService } from './appearance/appearance-service'
 import { isNewInstall, ownSchema } from './appearance/appearance-file';
 import { createOperatorWindow } from './windows/operator-window';
 import { gpuInfoUpdated } from './windows/rendering-gpu';
-import { performanceMode } from './windows/web-preferences';
+import { performanceMode, profileHere } from './windows/web-preferences';
 import { diagnosticsMarked, markedTitle } from './windows/diagnostics-mark';
 import { StopList, stopAtSessionEnd, stopTimes } from './lifecycle';
 import { killAllLetGo } from './system/let-go';
@@ -1183,12 +1183,14 @@ const ownFieldsSchema = ownSchema.omit({ id: true }).extend({
     .regex(/^#[0-9a-f]{6}$/u)
     .optional(),
 });
+/** Whether Chromium draws with a graphics chip, once its GPU process has said. */
+const chipSaid = () => (warmUps.hasSaid ? (warmUps.drawsWithoutChip() ? 'no' : 'yes') : 'unknown');
 // alpha.31: Console with its approved colours; one saved from alpha.29's twenty arrangements opens on the nearest of
 // them (appearance/earlier-colours.ts), and their catalogues are no longer read at any start.
 const appearance = createConsoleAppearanceService({
   userData: app.getPath('userData'),
-  // Whether Chromium draws with a graphics chip, once its GPU process has said (Session 60: a live look waits for it).
-  chip: () => (warmUps.hasSaid ? (warmUps.drawsWithoutChip() ? 'no' : 'yes') : 'unknown'),
+  // Session 60: a live look waits for it.
+  chip: chipSaid,
   startIn: sw('DRASHTI_TEST_APPEARANCE'),
   // A new install starts in Lively and keeps it (alpha.24, appearance-file.ts); never a self-test (the Performance
   // check measures what it always has), and the e2e tests start as every start did before unless a spec asks
@@ -1946,7 +1948,10 @@ async function startMain(selfTest: boolean): Promise<void> {
       fromOperator,
       operatorWindow: () => operatorWindow,
       still: () =>
-        appearance.view().motion === 'off' || systemPreferences.getAnimationSettings().prefersReducedMotion,
+        appearance.view().motion === 'off' ||
+        systemPreferences.getAnimationSettings().prefersReducedMotion ||
+        // Its page has no light on a slow computer (access/world/world-play.ts).
+        profileHere(chipSaid()) !== 'capable',
       open: () => {
         openInOrder({
           file: libraryFile(),

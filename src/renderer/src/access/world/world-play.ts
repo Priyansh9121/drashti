@@ -11,7 +11,7 @@ import { ARRIVAL_SUN, shotOf, type Playing } from './world-shot';
 /*
  * When the access page's Earth is drawn, how large and how often (alpha.31). It is quick where the computer is, and
  * quiet where it is not: 60 pictures a second, 30 on battery, 24 while another window is the one in use, half the size
- * and 24 on a slow computer, none while nobody can see it. How large, the graphics chip's own time over a small drawing
+ * and 24 on a slow computer, whose Earth stands still from the yes on, none while nobody can see it. How large, the graphics chip's own time over a small drawing
  * tells before the first picture is shown; where even the smallest is too much, the still picture under it stays.
  */
 
@@ -147,8 +147,13 @@ export async function beginWorld(
         : charging
           ? RATE.full
           : RATE.battery;
-  /** Whether anything moves: not once access has ended. */
-  const moves = () => !over && !play.ended && !document.hidden && (play.arriving?.s ?? 0) < LIGHT_S;
+  /** Whether anything moves: not once access has ended, nor on a slow computer let in: Drashti's window loads then. */
+  const moves = () =>
+    !over &&
+    !play.ended &&
+    !document.hidden &&
+    !(slow && mood === 'right') &&
+    (play.arriving?.s ?? 0) < LIGHT_S;
   /** Too slow for a second and a half: one size smaller, and after the smallest the still alone. */
   const keepsUp = (past: number, every: number): boolean => {
     late = past > every * 1.55 ? late + Math.min(past, 200) : Math.max(0, late - past / 2);
@@ -198,12 +203,17 @@ export async function beginWorld(
   };
   const setMood = (to: WorldMood) => {
     if (to === 'wrong' && mood !== 'wrong') wrongFor = 0;
-    if (to === 'right') play.arriving ??= { s: 0, from: sunAngle(play.seconds) };
+    if (to === 'right' && !slow) play.arriving ??= { s: 0, from: sunAngle(play.seconds) };
     else play.arriving = null;
     mood = to;
     if (over) return;
     if (play.ended !== (to === 'still')) {
       play.ended = to === 'still';
+      draw();
+    }
+    // The light of the asking does not stop halfway along the edge: the last picture is without it.
+    if (slow && to === 'right') {
+      play.asking = 0;
       draw();
     }
     wake();

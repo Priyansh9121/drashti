@@ -190,8 +190,8 @@ async function shown(app: ElectronApplication, lock: Page, userData: string) {
 }
 
 /** Let in with a token typed now. */
-async function byToken(o: Parameters<typeof watchShow>[1]) {
-  const { app, access: list, userData } = await launchApp({}, undefined, { as: 'locked' });
+async function byToken(o: Parameters<typeof watchShow>[1] & { env?: Record<string, string> }) {
+  const { app, access: list, userData } = await launchApp(o.env ?? {}, undefined, { as: 'locked' });
   try {
     const lock = await lockPage(app);
     await lock.getByTestId('access-have-token').click();
@@ -224,6 +224,12 @@ for (const press of ['key', 'mouse'] as const)
 test('a token taken where nothing is to move: the operator window comes the moment it is ready', async () => {
   expect((await byToken({ reduced: true })).atOnce).toBe(true);
 });
+
+for (const slow of ['light', 'minimal'])
+  test(`a token taken on a slow computer (${slow}): no light is waited for, the operator window comes the moment it is ready`, async () => {
+    const { atOnce } = await byToken({ reduced: false, env: { DRASHTI_TEST_PERFORMANCE: slow } });
+    expect(atOnce).toBe(true);
+  });
 
 test('an ordinary start is not kept waiting, though the lock window stood while its list did not answer', async () => {
   // A computer let in before, its list there but answering with an error page: the lock window, and Try Again.
