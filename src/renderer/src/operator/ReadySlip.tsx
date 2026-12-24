@@ -103,14 +103,15 @@ export function ReadySlip({
             </p>
           )}
           {/* Where it is torn off. */}
-          <svg data-slip-torn="" aria-hidden="true" width="100%" height="6">
+          <svg data-slip-torn="" aria-hidden="true" width="100%" height="8">
             <defs>
-              <pattern id="slip-torn" width="9" height="6" patternUnits="userSpaceOnUse">
-                <path stroke="none" d="M0 0H9L4.5 5.2Z" />
-                <path fill="none" d="M0 0L4.5 5.2L9 0" />
+              {/* A pixel into the paper, and more air than it needs: no seam where a screen's pixels fall between. */}
+              <pattern id="slip-torn" y="-4" width="9" height="20" patternUnits="userSpaceOnUse">
+                <path stroke="none" d="M0 0V5L4.5 10.2L9 5V0Z" />
+                <path fill="none" d="M0 5L4.5 10.2L9 5" />
               </pattern>
             </defs>
-            <rect width="100%" height="6" fill="url(#slip-torn)" stroke="none" />
+            <rect width="100%" height="8" fill="url(#slip-torn)" stroke="none" />
           </svg>
         </div>
       </div>

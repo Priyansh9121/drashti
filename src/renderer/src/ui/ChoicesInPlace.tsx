@@ -51,7 +51,7 @@ export function shutRow(key: Box31, row: Box31, word: number): Keyframe {
 }
 const openRow = (row: Box31): Keyframe => ({
   transform: 'translateX(0px)',
-  clipPath: inset31(row, [0, 0, 0, 0], '9px'),
+  clipPath: inset31(row, [-2, -2, -2, -2], '9px'),
 });
 
 const TAKEN = '[data-a11y-picture], [data-live-preview], [data-show-control]';
@@ -149,11 +149,15 @@ function Row({ select, onClose }: Opened) {
     if (!node) return;
     gone.current = false;
     const key = select.getBoundingClientRect();
-    node.style.minWidth = `${String(key.width)}px`;
-    node.style.height = `${String(key.height)}px`;
+    // On whole pixels, or a line of the key would show under it.
+    const top = Math.floor(key.top);
+    node.style.minWidth = `${String(Math.ceil(key.width))}px`;
+    node.style.height = `${String(Math.ceil(key.bottom) - top)}px`;
     node.showPopover();
     const wide = node.getBoundingClientRect().width;
-    const left = [key.left, key.right - wide].find((at) => free(select, key, at, wide));
+    const left = [Math.floor(key.left), Math.ceil(key.right) - wide].find((at) =>
+      free(select, key, at, wide),
+    );
     if (left === undefined) {
       node.hidePopover();
       select.showPicker();
@@ -161,7 +165,7 @@ function Row({ select, onClose }: Opened) {
       return;
     }
     node.style.left = `${String(left)}px`;
-    node.style.top = `${String(key.top)}px`;
+    node.style.top = `${String(top)}px`;
     move(true, node.querySelector('[aria-checked="true"]'));
     return () => {
       gone.current = true;

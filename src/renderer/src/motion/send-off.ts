@@ -76,8 +76,8 @@ export function nearestOn(box: DOMRectReadOnly, { x, y }: Place): Place {
   };
 }
 
-/** From a key to what was sent, or a little way up and to the side where that is out of sight. */
-export function flyPlane(key: Element, lands: Element | null, sent = true): void {
+/** From a key to what was sent, or a little way up and to the side where that is out of sight; `dots` behind it. */
+export function flyPlane(key: Element, lands: Element | null, sent = true, dots = true): void {
   const doc = key.ownerDocument;
   const box = (key.querySelector('svg') ?? key).getBoundingClientRect();
   const from = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
@@ -118,7 +118,8 @@ export function flyPlane(key: Element, lands: Element | null, sent = true): void
     draw(doc, 'path', { d, mask: `url(#${id})` }),
   );
   line.style.translate = `${String(x)}px ${String(y)}px`;
-  layer.append(line, plane);
+  if (dots) layer.append(line);
+  layer.append(plane);
   doc.body.append(layer);
   key.setAttribute('data-plane-out', '');
   const options = {
@@ -127,14 +128,16 @@ export function flyPlane(key: Element, lands: Element | null, sent = true): void
     fill: 'both' as const,
   };
   // They come behind the plane, and go again from the key on.
-  const long = Math.ceil(through.getTotalLength());
-  const strokeDasharray = `${String(long)} ${String(long)}`;
-  const seen = [long, sent ? -0.1 * long : long * (1 - TURNS), sent ? -long : long];
-  play31(
-    through,
-    seen.map((by) => ({ strokeDasharray, strokeDashoffset: String(by) })),
-    options,
-  );
+  if (dots) {
+    const long = Math.ceil(through.getTotalLength());
+    const strokeDasharray = `${String(long)} ${String(long)}`;
+    const seen = [long, sent ? -0.1 * long : long * (1 - TURNS), sent ? -long : long];
+    play31(
+      through,
+      seen.map((by) => ({ strokeDasharray, strokeDashoffset: String(by) })),
+      options,
+    );
+  }
   play31(plane, planeFrames(from, to, sent), options, () => {
     layer.remove();
     key.removeAttribute('data-plane-out');
@@ -154,7 +157,9 @@ export function useFliesUp(up: boolean): () => void {
     const from = pressed.current;
     pressed.current = null;
     const lands = from?.key.closest('li, section')?.querySelector('[data-lands]');
-    if (up && from && lands && performance.now() - from.at < ITS_PRESS_MS) flyPlane(from.key, lands);
+    // Its way is over the message's own words: the plane alone, no dots on them.
+    if (up && from && lands && performance.now() - from.at < ITS_PRESS_MS)
+      flyPlane(from.key, lands, true, false);
   }, [up]);
   return () => {
     const key = flourish31() ? consolePress31()?.on.closest('button') : null;

@@ -172,7 +172,8 @@ test('a message for the hall is up first, then a plane goes to where Messages sa
     const place = await show.boundingBox();
     const caught = catchAt(win, 250, PLANE);
     await show.click();
-    expect(await caught).toBe(2);
+    // The plane alone: its way is over the message's words.
+    expect(await caught).toBe(1);
     const up = () =>
       win.evaluate(
         async () =>
@@ -270,8 +271,11 @@ test('a dropdown of a few choices opens in its own key and is a key again; a lon
     const row = win.getByTestId('choices-row');
     await letGo(win);
     const open = await row.boundingBox();
-    expect(open?.height).toBe(key?.height);
-    expect(open?.y).toBe(key?.y);
+    if (!key || !open) throw new Error('no row');
+    // On whole pixels over the key.
+    expect(Math.abs(open.y - key.y)).toBeLessThan(1);
+    expect(open.y + open.height).toBeGreaterThanOrEqual(key.y + key.height);
+    expect(open.height - key.height).toBeLessThan(2);
     await expect(row.getByRole('radio')).toHaveText(['A ring', 'A bar', 'Neither']);
     await expectNoSeriousA11yIssues(win, 'choices in their key', '[data-testid="timer-look"]');
     await row.getByRole('radio', { name: 'A bar' }).click();

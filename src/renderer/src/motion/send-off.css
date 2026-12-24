@@ -7,7 +7,7 @@
   position: absolute;
   overflow: visible;
 }
-[data-answer-layer31='plane'] > svg:first-child {
+[data-answer-layer31='plane'] > svg:not(:last-child) {
   top: 0;
   left: 0;
   fill: none;

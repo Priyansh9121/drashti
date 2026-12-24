@@ -10,7 +10,7 @@ import { sizeOperatorWindow } from './window-size';
  * a dark and a light colour, at 1440 and at 1024. Placeholder content only.
  */
 const out = process.env['MOMENTS_PICS'] ?? 'test-results/moments';
-const colours = (process.env['MOMENTS_COLOURS'] ?? '15,36').split(',');
+const colours = (process.env['MOMENTS_COLOURS'] ?? 's83,s82').split(',');
 const wanted = (process.env['MOMENTS'] ?? '').split(',').filter(Boolean);
 const wants = (name: string) => wanted.length === 0 || wanted.includes(name);
 const sizes = [
@@ -69,9 +69,9 @@ for (const id of colours)
           await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearAll' }));
           await quiet(win);
           const rows = win.getByTestId('message-row');
-          await rows.filter({ hasText: 'Car to move' }).scrollIntoViewIfNeeded();
-          const rises = catchAt(win, 80, '[data-pin-moves]');
-          await rows.filter({ hasText: 'Lost item' }).getByTestId('message-pin').click();
+          await rows.first().evaluate((node) => node.scrollIntoView({ block: 'start' }));
+          const rises = catchAt(win, 100, '[data-pin-moves]');
+          await rows.nth(1).getByTestId('message-pin').click();
           await rises;
           await shoot('pin-2-half');
           await letGo(win);
