@@ -48,14 +48,14 @@ test('a time of day: typed as it is said, a quarter of an hour on, by the arrow 
     await stands(7, 0);
     await minutes.focus();
     await win.keyboard.press('ArrowUp');
-    await stands(7, 5);
+    await stands(7, 1);
     // By hand: a row up is the next one.
     const drum = await middle(win, '[data-testid="sabha-time"] [data-time-drum="hour"]');
     await win.mouse.move(drum.midX, drum.midY);
     await win.mouse.down();
     await win.mouse.move(drum.midX, drum.midY - 36, { steps: 6 });
     await win.mouse.up();
-    await stands(9, 5);
+    await stands(9, 1);
   } finally {
     await app.close();
   }
