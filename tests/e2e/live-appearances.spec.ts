@@ -1,7 +1,7 @@
 import { activePaint, DEFAULT_LIGHT } from './approved-appearance-axis';
 import { expect, test, type Page } from '@playwright/test';
 import { launchApp, operatorPage, operatorReady } from './helpers';
-import { panelsDrawn, panelsOf, paintsBehind } from './panel-paints';
+import { barGround, panelsDrawn, panelsOf, paintsBehind } from './panel-paints';
 
 const state = (win: Page) => win.locator('html').getAttribute('data-live-surfaces');
 const moving = (win: Page) =>
@@ -32,7 +32,7 @@ test('White has its exact ground, header and panels: every part of the window on
     await expect(win.locator('html')).toHaveAttribute('data-appearance', white.id);
     const paint = activePaint(white.id);
     await expect(win.locator('body')).toHaveCSS('background-color', rgb(paint.bg));
-    await expect(win.locator('[data-header]')).toHaveCSS('background-color', rgb(paint.hd));
+    await expect(win.locator('[data-header]')).toHaveCSS('background-color', barGround(white.id));
     const { panel, zones } = await panelsOf(win, white.id);
     expect(await panelsDrawn(win)).toEqual(zones);
     for (const part of [

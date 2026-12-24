@@ -1,0 +1,348 @@
+/*
+ * Glass over still silk (the owner's recordings of 25 Dec 2026): what the colours of Day and night are made of
+ * (approved-colours30.json, `mat`). One sheet of silk lies behind the whole window, folds of one soft light in it (`rib`);
+ * the panels are panes over it, their edges lit from above; the keys are quiet and one, Next, is not.
+ *
+ * A key has a flat top and a firm, darker foot; pressed, it goes down over its foot. In a light colour whose keys are light
+ * too it is soft raised paper, lit from above on the left; pressed, it sinks into the ground and its shadow turns inside.
+ * Still paint alone: nothing here moves, has a size or a place. Every other colour is drawn as before.
+ */
+:root {
+  --silk-pearl: url('../assets/silk/pearl.webp');
+  --silk-onyx: url('../assets/silk/onyx.webp');
+  --silk-eclipse: url('../assets/silk/eclipse.webp');
+  --silk-desert: url('../assets/silk/desert.webp');
+  --silk-storm: url('../assets/silk/storm.webp');
+  --silk-polar: url('../assets/silk/polar.webp');
+  --silk-glacier: url('../assets/silk/glacier.webp');
+  --silk-ivory: url('../assets/silk/ivory.webp');
+  --silk-ink: url('../assets/silk/ink.webp');
+  --silk-limestone: url('../assets/silk/limestone.webp');
+  --silk-espresso: url('../assets/silk/espresso.webp');
+  --silk-amber-bar: url('../assets/silk/amber-bar.webp');
+}
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  html[data-material='glass'][data-arrangement='console'][data-window-look='depth'][data-appearance]
+    body:is(.operator, .editor, [data-console-private30]):not(#k3) {
+    --glass-pane: color-mix(in srgb, var(--console-s1) var(--console-pa), transparent);
+    --glass-words: color-mix(in srgb, var(--console-bg) var(--console-hp, 0%), transparent);
+    --glass-tile: light-dark(color-mix(in srgb, var(--console-bg), #ffffff 26%), var(--console-bg));
+    /* A hairline round a key and a pane, and the light along its top. Solid, so two laid over each other are one. */
+    --glass-line: light-dark(
+      color-mix(in srgb, var(--console-set-side) 52%, var(--console-s1)),
+      color-mix(in srgb, var(--console-set-ring) 52%, var(--console-s1))
+    );
+    --glass-lit: light-dark(
+      var(--glass-line),
+      color-mix(in srgb, var(--console-set-top) 78%, var(--console-s1))
+    );
+
+    /* What is pointed at: the same light as what is chosen, half as strong. */
+    &,
+    & [data-zone] {
+      --d-hover: color-mix(in oklab, var(--console-selected) 50%, light-dark(#ffffff, var(--console-s1)));
+      --d-hover-strong: color-mix(
+        in oklab,
+        var(--console-selected) 72%,
+        light-dark(#ffffff, var(--console-s1))
+      );
+      --state-hover: var(--d-hover);
+      --state-press: var(--d-hover-strong);
+    }
+
+    /* 1. The keys. */
+    --k3-gloss: transparent;
+    --k3-glow: var(--console-kl, transparent);
+    --k3-roll: transparent;
+    --k3-tint: transparent;
+    --k3-band: transparent;
+    --k3-tray: transparent;
+    --k3-rim: transparent;
+    --k3-top: light-dark(#ffffff, color-mix(in srgb, var(--console-set-top) 30%, transparent));
+    --k3-ring: var(--glass-line);
+    --k3-ring-top: var(--glass-lit);
+    --k3-gap: light-dark(color-mix(in srgb, var(--console-set-side) 40%, transparent), rgb(0 0 0 / 70%));
+    --k3-on: light-dark(
+      var(--console-selected),
+      color-mix(in oklab, var(--console-ch) 24%, var(--console-selected))
+    );
+    --glass-cast: light-dark(color-mix(in srgb, var(--console-set-side) 58%, transparent), rgb(0 0 0 / 70%));
+    & :where([data-variant], [data-console-button30], .today-tile, [data-key31], [data-console-choice-pill]) {
+      --k3-words: var(--console-kt);
+      --glass-foot: var(--k3-foot);
+      --k3-face:
+        radial-gradient(90% 116% at 50% -72%, var(--k3-gloss) 0 97%, transparent 100%),
+        radial-gradient(60% 52% at 50% 108%, var(--k3-glow), transparent 100%),
+        linear-gradient(180deg, var(--k3-face-a) 0%, var(--k3-face-b) 46%, var(--k3-face-b) 100%);
+      /* The seam under the top, the foot, and one line round both. */
+      --k3-stand:
+        0 -1px 0 0 var(--k3-ring-top), 0 1px 0 0 rgb(0 0 0 / 55%), 0 var(--k3-down) 0 0 var(--glass-foot),
+        0 0 0 1px var(--k3-ring), 0 var(--k3-down) 0 1px var(--k3-ring);
+      --k3-cast: var(--glass-cast);
+    }
+    & .placed-tools,
+    &
+      :where(
+        [data-variant='ghost']:not(.placed-tool-trigger, .placed-tool-more),
+        [data-variant='danger'],
+        [data-key31='quiet']
+      ):where(:not(:hover, [aria-pressed='true'], [aria-checked='true'])) {
+      --k3-face-a: var(--console-k1);
+      --k3-face-b: var(--console-k2);
+      --k3-foot: var(--console-k3);
+    }
+    & [data-variant='danger'] {
+      --k3-ring: var(--console-ch);
+      --k3-ring-top: var(--console-ch);
+    }
+    /* One that rests is no key now, but where it is can still be seen: 3:1, through the thinning of one that is thinned. */
+    & :is([data-variant], [data-key31], [data-console-button30]):not([data-header] *) {
+      &:is(:disabled, [aria-disabled='true']) {
+        --console-ln: light-dark(
+          color-mix(in srgb, var(--console-mu) 60%, transparent),
+          color-mix(in srgb, var(--console-mu) 54%, transparent)
+        );
+      }
+      &:is([data-variant], [data-key31]):disabled {
+        --console-ln: light-dark(
+          color-mix(in srgb, var(--console-mu) 83%, transparent),
+          color-mix(in srgb, var(--console-mu) 74%, transparent)
+        );
+      }
+    }
+    /* Down: the top lies over its foot, and its own well shows above it. */
+    &
+      :is([data-variant], [data-console-button30], .today-tile, [data-key31]):not(
+        :disabled,
+        [aria-disabled='true'],
+        [data-header] *
+      ):active {
+      --k3-in: var(--k3-down);
+      --k3-edge: color-mix(in srgb, var(--k3-ring), #000000 70%);
+      --k3-stand:
+        0 var(--k3-down) 0 0 var(--k3-face-b), 0 0 0 1px var(--k3-ring), 0 var(--k3-down) 0 1px var(--k3-ring);
+      --k3-cast: transparent;
+    }
+    &:is([data-base='light'][data-key-tone='window'] *) {
+      &
+        :where(
+          [data-variant],
+          [data-console-button30],
+          .today-tile,
+          [data-key31],
+          [data-console-choice-pill]
+        ) {
+        --k3-stand: -1px -1px 0 0 var(--k3-ring-top), 0 0 0 1px var(--k3-ring), 1px 2px 0 0 var(--glass-foot);
+        --glass-foot: color-mix(in srgb, var(--console-k3), var(--console-set-side) 24%);
+      }
+      /* The rail ends close under its last key: a hard short shadow, which no edge cuts. */
+      & .placed-tools :is(.placed-tool-trigger, .placed-tool-more) {
+        --k3-cast: transparent;
+      }
+      &
+        :is([data-variant], [data-console-button30], .today-tile, [data-key31]):not(
+          :disabled,
+          [aria-disabled='true'],
+          [data-variant='primary'],
+          [data-variant='live'],
+          [data-header] *
+        ):active {
+        --k3-face-a: var(--console-s3);
+        --k3-face-b: var(--console-s3);
+        --k3-in: 1px;
+        --k3-edge: color-mix(in srgb, var(--console-set-side) 60%, transparent);
+        --k3-stand:
+          inset 2px 3px 5px 0 color-mix(in srgb, var(--console-set-side) 70%, transparent),
+          1px 1px 0 0 #ffffff, 0 0 0 1px var(--k3-ring);
+        --k3-cast: transparent;
+      }
+    }
+    /* The main one: its own ring, its own foot. */
+    & [data-variant='primary']:not(:disabled, [aria-disabled='true']) {
+      --k3-ring: color-mix(in srgb, var(--console-kf) 60%, var(--console-acb));
+      --k3-ring-top: color-mix(in srgb, var(--console-acb), #ffffff 40%);
+      --glass-foot: var(--console-kf);
+      --k3-top: rgb(255 255 255 / 45%);
+      &:active {
+        --k3-face: linear-gradient(180deg, transparent, transparent 70%), var(--console-primary-image, none);
+        --k3-face-b: var(--console-acb);
+      }
+    }
+    /* Solid beside the paper ones: it stands on a foot, as in a dark window. */
+    &:is([data-base='light'][data-key-tone='window'] *)
+      [data-variant='primary']:not(:disabled, [aria-disabled='true']):not(:active) {
+      --k3-stand:
+        0 -1px 0 0 var(--k3-ring-top), 0 1px 0 0 rgb(0 0 0 / 55%), 0 var(--k3-down) 0 0 var(--glass-foot),
+        0 0 0 1px var(--k3-ring), 0 var(--k3-down) 0 1px var(--k3-ring);
+    }
+    /* Keys of another tone than the window's: their words and icons are their own, on them alone. */
+    &:is([data-key-tone='own'] *) {
+      /* What is chosen, and the tool the keyboard is on: the ring lies inside the key, in the colour of the key's words. */
+      --k3-on: color-mix(in oklab, var(--console-ch) 46%, var(--console-k2));
+      & :is([data-variant], [data-key31], [data-console-choice-pill]) {
+        --console-rail-ring: var(--console-kt);
+      }
+      &
+        :is(
+          [data-variant='secondary'],
+          [data-variant='strong'],
+          [data-variant='ghost'],
+          [data-variant='danger'],
+          [data-key31],
+          .today-tile,
+          [data-console-button30]:not([data-variant])
+        ):not(
+          :is(:disabled, [aria-disabled='true']):not([aria-checked='true'], [aria-pressed='true']),
+          [data-lit='true'],
+          [data-muted='true'],
+          [data-header] *,
+          [data-console-choice-group] :not([data-key31])
+        ) {
+        --console-tx: var(--console-kt);
+        --color-fg: var(--console-kt);
+        --color-muted: var(--console-kt);
+        --color-faint: var(--console-kt);
+        --k3-words: var(--console-kt);
+        --k3-top: color-mix(in srgb, var(--console-kt) 26%, transparent);
+        --k3-ring: color-mix(in srgb, var(--console-k3), #000000 30%);
+        --k3-ring-top: color-mix(in srgb, var(--console-set-ring) 70%, var(--console-k1));
+        color: var(--console-kt);
+        &:not(:hover) {
+          --k3-face-a: var(--console-k1);
+          --k3-face-b: var(--console-k2);
+          --k3-foot: var(--console-k3);
+        }
+      }
+    }
+
+    /* The word on the piece that glides behind the chosen of two is a key's. */
+    & [data-list-column-head] > [data-console-choice-pill] + [data-variant],
+    & [role='tablist'][data-console-choice-group] > [aria-selected='true']:not([data-key31]) {
+      --console-tx: var(--console-kt);
+      --color-fg: var(--console-kt);
+      color: var(--console-kt);
+    }
+    & [data-testid='panel-kind-keeper'] {
+      opacity: 0.01;
+    }
+
+    /* 2. The bar's keys: a clear pane where the bar is dark, a white one where it is light. */
+    &
+      [data-header]
+      :is([data-variant='ghost'], [data-variant='warning']):not(:disabled, [data-console-choice-group] *) {
+      --bar-dark: clamp(0, (l - 0.5) * 99, 1);
+      --bar-top: oklch(from var(--console-hdt) 1 0 0 / calc(0.95 - 0.5 * var(--bar-dark)));
+      --bar-line: oklch(from var(--console-hdt) var(--bar-dark) 0 0 / calc(0.2 + 0.08 * var(--bar-dark)));
+      --bar-foot: oklch(from var(--console-hdt) 0 0 0 / calc(0.22 + 0.4 * var(--bar-dark)));
+      --k3-bar-key:
+        inset 0 1px 0 0 var(--bar-top), inset 0 0 0 1px var(--bar-line), 0 2px 0 0 var(--bar-foot),
+        0 7px 9px -5px var(--bar-foot);
+      background-color: oklch(from var(--console-hdt) 1 0 0 / calc(0.44 - 0.36 * var(--bar-dark)));
+      background-image: linear-gradient(
+        180deg,
+        oklch(from var(--console-hdt) 1 0 0 / calc(0.4 - 0.32 * var(--bar-dark))) 0%,
+        transparent 48%,
+        transparent 100%
+      );
+      &,
+      &:hover {
+        color: var(--console-hdt);
+      }
+      @media (hover: hover) and (pointer: fine) {
+        &:hover {
+          background-color: oklch(from var(--console-hdt) 1 0 0 / calc(0.7 - 0.54 * var(--bar-dark)));
+          background-image: none;
+        }
+      }
+      &:active {
+        box-shadow:
+          inset 0 2px 0 0 var(--bar-foot),
+          inset 0 0 0 1px var(--bar-line),
+          0 2px 0 0 oklch(from var(--console-hdt) 1 0 0 / calc(0.44 - 0.36 * var(--bar-dark)));
+      }
+    }
+
+    & [data-testid='screens-summary'] > [aria-hidden] {
+      background-color: color-mix(in srgb, var(--console-hdt) 16%, transparent);
+    }
+
+    /* 3. The ground: one sheet of silk; the bar and the panels are panes over it. */
+    & [data-light-ground31] {
+      background: var(--console-bg) var(--console-rib) 50% 0 / 100% 100% no-repeat;
+    }
+    &
+      :is(
+        [data-zone='left'],
+        [data-zone='right'],
+        [data-zone='desk'],
+        [data-zone='side'],
+        [data-zone='bar'],
+        [data-arrangement-slot='rail']
+      ) {
+      background-color: var(--glass-pane);
+      & :is([data-zone], .arrangement-list-column, [data-testid='tool-drawer-scroll']) {
+        background-color: transparent;
+      }
+    }
+    & :is([data-zone='middle'], [data-today-place]) {
+      background-color: transparent;
+    }
+    /* Six parts of the window are the ground's: the middle and the list; three are the panels' and the bars'. */
+    & [data-light-ground31] [data-zone='left']:not([data-zone] *) {
+      background-color: color-mix(in srgb, var(--console-bg) var(--console-pa), transparent);
+    }
+    /* Words stand on panes: each thing in an open playlist with its slides, and the slides of one from the Library. The silk
+       between them is a third quieter than in an empty place, so that no light in the window is stronger than Next. */
+    & [data-light-ground31] [data-zone='middle']:has(> main > [data-today-under]:not(.hidden)) {
+      background-color: color-mix(
+        in srgb,
+        var(--console-bg) max(0%, 34% - var(--console-hp, 0%)),
+        transparent
+      );
+    }
+    /* A ground too light for words as it is (`hp`) has a pane under those that stand on it: the name of what is open, and all
+       of Today. */
+    & [data-light-ground31] [data-zone='middle'] [data-strip],
+    & [data-testid='open-playlist'] > [data-strip] + div {
+      border-radius: 10px 10px 0 0;
+      background-color: var(--glass-words);
+      box-shadow: 0 0 0 2px var(--glass-words);
+    }
+    & [data-testid='open-playlist'] > [data-strip] + div {
+      border-radius: 0 0 10px 10px;
+    }
+    & [data-light-ground31] [data-today] {
+      border-radius: 14px;
+      background-color: var(--glass-words);
+    }
+    & [data-testid='playlist-items'] > [data-item-index],
+    & [data-light-ground31] [data-testid='slide-grid'] {
+      background-color: color-mix(in srgb, var(--glass-tile) 94%, transparent);
+    }
+    /* The one on the screens speaks as what is chosen does; its red bar and its dot say which it is. */
+    & [data-zone='middle'] [data-testid='slide-thumb'][aria-current='true'] {
+      background-color: var(--console-selected);
+    }
+    & [data-zone='middle'] [data-testid='slide-thumb']:not([aria-current]):hover {
+      background-color: var(--d-hover);
+    }
+    & [data-testid='playlist-items'] > [data-item-index]:not([data-item-kind='header']) {
+      border-radius: 11px;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--glass-line) 46%, transparent);
+    }
+    /* So does a choice in a window of its own, and what is pointed at there is lighter, as in a list. */
+    & :is(label, [role='option']):hover {
+      --color-panel-3: var(--d-hover);
+    }
+    & :is(label, button, [role='option']).bg-panel-3:not([data-variant]) {
+      background-color: var(--console-selected);
+    }
+    /* What comes next is as good as chosen, and wears the same. */
+    & [data-testid='up-next']:not([data-nothing-next]) {
+      background-color: var(--console-selected);
+    }
+    & [data-light-ground31] [data-header] {
+      background-color: transparent;
+    }
+  }
+}
