@@ -2134,6 +2134,11 @@ test(`${String(HOLDS)} times a row in the hand while the show goes on and others
         item: { id, kind: 'presentation', presentationId } as unknown as Row['item'],
       });
     }
+    const rowOf = (id: string): Row => {
+      const row = rowBy.get(id);
+      if (!row) throw new Error(`no row ${id}`);
+      return row;
+    };
     const name = (id: string) => String(made.items.indexOf(id) + 1);
     const names = (ids: string[]) => ids.map(name).join(' ');
     const shownOrder = () =>
@@ -2255,7 +2260,7 @@ test(`${String(HOLDS)} times a row in the hand while the show goes on and others
       };
       if (away.length > 0 && chance() < 0.4) {
         await others('restoreItems', away);
-        for (const id of away) (rowBy.get(id) as Row).gone = false;
+        for (const id of away) rowOf(id).gone = false;
         await expect.poll(async () => (await kept()).length).toBe(made.items.length);
         away = [];
       }
@@ -2265,7 +2270,7 @@ test(`${String(HOLDS)} times a row in the hand while the show goes on and others
         model.at.row?.id !== id && !model.nexts.some((n) => n.at.row?.id === id) && order.length > 9;
       const out = async (id: string) => {
         await others('removeItems', [id]);
-        (rowBy.get(id) as Row).gone = true;
+        rowOf(id).gone = true;
         away.push(id);
         order = await settle(
           order.filter((o) => o !== id),
