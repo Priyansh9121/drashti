@@ -413,8 +413,11 @@ export interface Told {
   name: string;
   states: string;
   dom: string;
+  /** The words read out in it, for a thing with no name of its own; its buttons' names are theirs. */
+  words: string;
 }
 const ASKED = new Set([
+  'Video',
   ...['button', 'link', 'checkbox', 'radio', 'textbox', 'searchbox', 'combobox', 'slider', 'switch', 'tab'],
   ...[
     'menuitem',
@@ -436,6 +439,8 @@ export async function told(page: Page): Promise<Told[]> {
       value?: unknown;
     }
     interface Node {
+      nodeId: string;
+      childIds?: string[];
       ignored: boolean;
       role?: { value?: string };
       name?: { value?: string };
@@ -443,6 +448,12 @@ export async function told(page: Page): Promise<Told[]> {
       properties?: { name: string; value: Value }[];
     }
     const { nodes } = (await cdp.send('Accessibility.getFullAXTree')) as unknown as { nodes: Node[] };
+    const byId = new Map(nodes.map((node) => [node.nodeId, node]));
+    const wordsIn = (node: Node | undefined): string => {
+      if (!node || node.role?.value === 'button') return '';
+      if (node.role?.value === 'StaticText') return node.name?.value ?? '';
+      return (node.childIds ?? []).map((id) => wordsIn(byId.get(id))).join(' ');
+    };
     const out: Told[] = [];
     for (const node of nodes) {
       const role = node.role?.value ?? '';
@@ -465,6 +476,7 @@ export async function told(page: Page): Promise<Told[]> {
         role,
         name,
         dom,
+        words: name.trim() === '' ? wordsIn(node).replace(/\s+/gu, ' ').trim() : '',
         states: [...props]
           .filter(([k]) =>
             [
@@ -492,11 +504,13 @@ export async function told(page: Page): Promise<Told[]> {
 /** Names a person hears that say nothing, or say the program's own words. */
 export function wrongNames(all: readonly Told[]): string[] {
   const out: string[] = [];
-  const NAMELESS_IS_FINE = new Set(['region', 'tabpanel', 'image', 'table', 'grid']);
+  const NAMELESS_IS_FINE = new Set(['region', 'tabpanel', 'image', 'Video', 'table', 'grid']);
   for (const t of all) {
     const said = `${t.role} “${t.name.slice(0, 60)}” ${t.dom}`;
-    // A message of the chat takes the reader's cursor and is read by the words in it, sender and time first (ChatList).
-    if (t.name.trim() === '' && !NAMELESS_IS_FINE.has(t.role) && !t.dom.includes('chat-message'))
+    // A message of the chat takes the reader's cursor and is read by the words in it (chat/ChatList.tsx): right only
+    // while they say who, when and what ("Placeholder, 10:15: Hello").
+    const byItsWords = t.dom.includes('data-testid="chat-message"') && /^\S.*, \S*\d.*?: \S/u.test(t.words);
+    if (t.name.trim() === '' && !NAMELESS_IS_FINE.has(t.role) && !byItsWords)
       out.push(`no name: ${said} ${t.states}`);
     if (/\bundefined\b|\bnull\b|\bNaN\b|\[object |\$\{|�/u.test(t.name))
       out.push(`the program's own words: ${said}`);

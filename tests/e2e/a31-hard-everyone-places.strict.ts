@@ -290,8 +290,14 @@ for (const way of ways.filter((way) => !eyes.includes(way)))
 test('every place, what a screen reader is told of it', async () => {
   const walk: Walk = new Walk(app, win, async ({ page, key }) => {
     const lines = await told(page);
-    // Zoom's window is the stream's picture and nothing else (zoom/main.tsx).
-    if (lines.length < 5 && !key.startsWith('window zoom'))
+    // Zoom's window is one picture and nothing else (zoom/main.tsx): right only while it is that, and has a name.
+    const [, picture] = lines;
+    const onlyPicture =
+      key.startsWith('window zoom') &&
+      lines.length === 2 &&
+      picture?.role === 'Video' &&
+      picture.name.trim() !== '';
+    if (lines.length < 5 && !onlyPicture)
       walk.bad(key, `a screen reader is told of ${String(lines.length)} things only`);
     writeFileSync(kept(`told ${key}.txt`), lines.map((t) => `${t.role} “${t.name}” ${t.states}`).join('\n'));
     for (const line of wrongNames(lines)) walk.bad(key, line);

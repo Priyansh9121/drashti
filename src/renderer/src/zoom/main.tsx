@@ -6,7 +6,7 @@ import { reportRenderError } from '../ui/render-errors';
 
 /*
  * The window for Zoom's page (Session 48): the stream's picture, exactly, and nothing else: no buttons and no
- * words of Drashti's own, black until the picture comes, and no sound. The picture is the Program's own page
+ * words of Drashti's own to be seen, black until the picture comes, and no sound. The picture is the Program's own page
  * (src/main/stream/zoom-window.ts gives this page's request for a screen's picture that page, and nothing
  * else), captured afresh whenever the Program is (re)opened or resized.
  */
@@ -57,6 +57,8 @@ function ZoomPicture() {
   return (
     <video
       ref={video}
+      // All there is in this window: a screen reader says what it is.
+      aria-label="The live picture for Zoom"
       data-testid="zoom-picture"
       data-program={at < 0 ? 'none' : `${String(width)}x${String(height)}`}
       muted
