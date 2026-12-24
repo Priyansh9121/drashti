@@ -125,6 +125,8 @@ const PAGES: Record<string, { entry: string; without: readonly string[] }> = {
       ...LOWER_THIRD_DRAWING,
       ...TEMPLATES_LIST,
       'renderer/src/lower-thirds/studio/TemplatePicker.tsx',
+      // The 94 newest designs' own movements: its Style tab only asks whether a style is one of them.
+      'shared/lower-third-clock-30.ts',
     ],
   },
 };
