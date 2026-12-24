@@ -520,7 +520,6 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
                   picture={original ? PLAIN_VIDEO_EDIT.picture : draft.picture}
                   size={size}
                   video={video}
-                  playing={playing}
                   cropping={
                     cropping && section === 'Picture' && !original
                       ? (update) => reshape((p) => ({ ...p, crop: update(p.crop) }))

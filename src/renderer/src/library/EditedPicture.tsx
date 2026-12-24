@@ -68,15 +68,14 @@ function colourSteps(picture: Picture): string[] {
  * Edit Video…'s picture as the hall will show it, at once: `children` (the video playing) turned, flipped, cropped,
  * zoomed, moved, coloured and set in its frame by the numbers its file will be made with (shared/video-edit-picture.ts).
  * While it is cropped by hand it is whole, turned and flipped, with the crop's box over it.
- * It fills its box, which must be placed. Its colours are made on a canvas, which is sRGB on any display: a filter on the
- * page reckons with a wide display's own values (30 % brighter was 18 in 255 off there at the strongest colours). On a
- * plain display that filter is right, and spares an old computer the drawing of each frame while it plays.
+ * It fills its box, which must be placed. On a plain display a filter on the page makes its colours, and spares an old
+ * computer the drawing of each frame. On a wide one that filter would reckon with the display's own values (30 % brighter
+ * was 18 in 255 off at the strongest colours), so they are made on a canvas, which holds the file's.
  */
 export function EditedPicture({
   picture: edited,
   size,
   video,
-  playing,
   cropping,
   children,
 }: {
@@ -84,7 +83,6 @@ export function EditedPicture({
   /** The video's own size; null until it is read. */
   size: PixelSize | null;
   video: RefObject<HTMLVideoElement | null>;
-  playing: boolean;
   /** Cropped by hand now: what a drag of the box changes. */
   cropping: CropChange | null;
   children: ReactNode;
@@ -98,8 +96,8 @@ export function EditedPicture({
   const part = shownSize(picture, own);
   const ratio = shapeRatio(picture.frame) ?? part.width / part.height;
   const steps = colourSteps(picture);
-  const coloured = steps.length > 0 ? `url(#${id})` : '';
-  const drawn = !playing || wideDisplay();
+  const matrices = steps.map((values, at) => <feColorMatrix key={at} type="matrix" values={values} />);
+  const drawn = wideDisplay();
   const layer = (fit: 'contain' | 'cover', drawn: ReactNode) => {
     const at = editLayout(picture, own, { width: ratio, height: 1 }, fit);
     return (
@@ -117,17 +115,17 @@ export function EditedPicture({
         cropping !== null && 'p-2.5',
       )}
     >
-      {steps.length > 0 && (
-        <svg aria-hidden="true" className="absolute h-0 w-0">
-          <filter id={id} x="0" y="0" width="1" height="1" colorInterpolationFilters="sRGB">
-            <Curve values={TO_FILE} />
-            {steps.map((values, at) => (
-              <feColorMatrix key={at} type="matrix" values={values} />
-            ))}
-            <Curve values={TO_DISPLAY} />
-          </filter>
-        </svg>
-      )}
+      <svg aria-hidden="true" className="absolute h-0 w-0">
+        <filter id={id} x="0" y="0" width="1" height="1" colorInterpolationFilters="sRGB">
+          <Curve values={TO_FILE} />
+          {matrices}
+          <Curve values={TO_DISPLAY} />
+        </filter>
+        <filter id={`${id}-drawn`} x="0" y="0" width="1" height="1" colorInterpolationFilters="sRGB">
+          {drawn && matrices}
+          <Curve values={TO_DISPLAY} />
+        </filter>
+      </svg>
       <div
         ref={box}
         className="relative"
@@ -135,7 +133,7 @@ export function EditedPicture({
       >
         <div
           className="absolute inset-0 overflow-hidden bg-black"
-          style={{ filter: (!drawn && coloured) || undefined }}
+          style={{ filter: !drawn && steps.length > 0 ? `url(#${id})` : undefined }}
         >
           {picture.fill &&
             layer(
@@ -144,7 +142,7 @@ export function EditedPicture({
                 video={video}
                 width={BEHIND_WIDTH}
                 blur={VIDEO_FILL.blur / Math.max(frame.width / part.width, frame.height / part.height)}
-                filter={`brightness(${String(shown(VIDEO_FILL.light))}) ${drawn ? coloured : ''}`}
+                filter={`brightness(${String(VIDEO_FILL.light)}) url(#${id}-drawn)`}
                 steps={steps.join()}
               />,
             )}
@@ -153,7 +151,9 @@ export function EditedPicture({
               'contain',
               <>
                 {children}
-                {drawn && coloured && <Drawn video={video} filter={coloured} steps={steps.join()} />}
+                {drawn && steps.length > 0 && (
+                  <Drawn video={video} filter={`url(#${id}-drawn)`} steps={steps.join()} />
+                )}
               </>,
             )}
           </div>
