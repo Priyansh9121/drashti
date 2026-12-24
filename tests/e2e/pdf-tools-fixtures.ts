@@ -41,6 +41,8 @@ export interface GeneratedPage {
   oldWords?: string;
   rotation?: 0 | 90 | 180 | 270;
   paragraphLines?: string[];
+  /** More separate shapes than the editor takes apart: the page stays its picture, and the editor says so. */
+  crowded?: boolean;
 }
 export interface GeneratedSourcePage extends GeneratedPage {
   oldWords: string;
@@ -102,6 +104,7 @@ export function generatedPdf(pages: readonly GeneratedPage[]): Buffer {
     paint.push(`BT /F1 12 Tf 1 1 1 rg 24 24 Td ${pdfString(page.marker)} Tj ET`);
     for (const [line, words] of (page.paragraphLines ?? []).entries())
       paint.push(`BT /F1 12 Tf 1 1 1 rg 24 ${page.height - 90 - line * 16} Td ${pdfString(words)} Tj ET`);
+    if (page.crowded) paint.push('1 1 1 1 re f\n'.repeat(500));
     const contents = stream('', paint.join('\n'));
     kids.push(
       add(
