@@ -1,4 +1,4 @@
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, type PDFPage } from 'pdf-lib';
 import type { CropRect } from './picture-look';
 
 /** PDF rectangles may name either corner first; PDF.js displays normalized bounds. */
@@ -11,6 +11,19 @@ function normalizedBox(box: { x: number; y: number; width: number; height: numbe
   };
 }
 
+/** What PDF.js displays of a page: the intersection of CropBox and MediaBox (or MediaBox if disjoint). */
+export function shownBox(page: PDFPage) {
+  const media = normalizedBox(page.getMediaBox());
+  const box = normalizedBox(page.getCropBox());
+  const left = Math.max(media.x, box.x),
+    bottom = Math.max(media.y, box.y);
+  const right = Math.min(media.x + media.width, box.x + box.width);
+  const top = Math.min(media.y + media.height, box.y + box.height);
+  return right > left && top > bottom
+    ? { x: left, y: bottom, width: right - left, height: top - bottom }
+    : media;
+}
+
 /** CropBox edits on the assembled copy only; neither page contents nor source bytes are changed. */
 export async function cropPdfCopy(data: Uint8Array, crops: (CropRect | undefined)[]): Promise<Uint8Array> {
   if (!crops.some(Boolean)) return data;
@@ -19,17 +32,7 @@ export async function cropPdfCopy(data: Uint8Array, crops: (CropRect | undefined
   for (const [index, page] of doc.getPages().entries()) {
     const crop = crops[index];
     if (!crop) continue;
-    const media = normalizedBox(page.getMediaBox());
-    const box = normalizedBox(page.getCropBox());
-    // PDF.js displays the intersection of CropBox and MediaBox (or MediaBox if disjoint).
-    const left = Math.max(media.x, box.x),
-      bottom = Math.max(media.y, box.y);
-    const right = Math.min(media.x + media.width, box.x + box.width);
-    const top = Math.min(media.y + media.height, box.y + box.height);
-    const view =
-      right > left && top > bottom
-        ? { x: left, y: bottom, width: right - left, height: top - bottom }
-        : media;
+    const view = shownBox(page);
     const rotation = ((page.getRotation().angle % 360) + 360) % 360;
     // Map displayed top-left shares back to the page's unrotated bottom-left coordinates.
     let x: number, y: number, w: number, h: number;

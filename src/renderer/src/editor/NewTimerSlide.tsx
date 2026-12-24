@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { RenderSlide } from '../../../shared/model';
-import type { EditSlide, EditSlidesResult, SlideLook } from '../../../shared/slide-edit';
+import {
+  type EditSlide,
+  type EditSlidesResult,
+  onlyChanged,
+  type SlideLook,
+} from '../../../shared/slide-edit';
 import {
   TIMER_LAYOUT_NAMES,
   TIMER_LAYOUTS,
@@ -267,7 +272,7 @@ export function NewTimerSlideInLibrary({
     if (!now.ok) return now.message;
     const saved = await window.drashti.library.saveSlides(
       presentationId,
-      addSlideAfter(now.doc, afterSlideId, slide),
+      onlyChanged(addSlideAfter(now.doc, afterSlideId, slide), now.doc),
       now.stamp,
       false,
     );

@@ -17,6 +17,7 @@ import { isSelectAll } from '../ui/select-many';
 import { plural } from '../ui/text';
 import { Truncate } from '../ui/Truncate';
 import { chooseSlide, chooseSlides, setChosenSlides } from './chosen-slides';
+import { HIDE_WHEN_SHORT, ONE_ROW_WHEN_SHORT } from './editor-fold';
 import { useEditor } from './editor-store';
 import { pictureOf, SmallSlide } from './SmallSlide';
 import { findSlide, moveSlidesTo } from './ops';
@@ -200,7 +201,7 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
     >
       <div
         className={cx(
-          'flex shrink-0 gap-2 p-2',
+          'flex shrink-0 gap-2 p-2 [@media(max-height:400px)]:py-1',
           horizontal ? 'w-56 flex-col border-r border-line' : 'border-b border-line',
         )}
       >
@@ -317,10 +318,11 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
         aria-label={`What to do with ${these}`}
         className={cx(
           'grid shrink-0 grid-cols-2 content-start gap-2 p-2',
+          ONE_ROW_WHEN_SHORT,
           horizontal ? 'w-56 border-l border-line' : 'border-t border-line',
         )}
       >
-        <p aria-hidden="true" className="col-span-2 text-xs leading-none text-muted">
+        <p aria-hidden="true" className={cx('col-span-2 text-xs leading-none text-muted', HIDE_WHEN_SHORT)}>
           {several ? plural(chosen.length, word) : `This ${word}`}
         </p>
         {actions.map(({ label, short, testId, icon, danger, disabled, onSelect }) => (
@@ -335,7 +337,7 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
             disabled={disabled}
             onClick={onSelect}
           >
-            {short}
+            <span className={HIDE_WHEN_SHORT}>{short}</span>
           </Button>
         ))}
       </div>
