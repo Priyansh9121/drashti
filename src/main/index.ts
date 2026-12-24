@@ -7048,8 +7048,11 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     const done = await imports.start([file], mode === 'simple' ? SIMPLE_IMPORT : {});
     if (!done.ok) return done;
     const item = importRepo.report(done.run.id)?.items[0];
-    if (item?.target?.kind === 'media') return { ok: true, mediaId: item.target.id };
-    const issue = item?.issues.find((problem) => problem.severity === 'error');
+    // A video whose copy stopped part-way would be a dark box on the slide: its own words are said instead.
+    const cut = item?.issues.find((problem) => problem.code === 'not-whole');
+    if (item?.target?.kind === 'media' && !(cut && media.kindAndName(item.target.id)?.kind === 'video'))
+      return { ok: true, mediaId: item.target.id };
+    const issue = cut ?? item?.issues.find((problem) => problem.severity === 'error');
     return {
       ok: false,
       message: issue?.message ?? 'Drashti couldn’t add that file. Choose another.',
@@ -9886,10 +9889,11 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     return importNotices.take();
   });
   handle(IPC.media.saveStill, async (e, mediaId, jpeg) => {
-    // The slide editor too: a video put on a slide from there has no still yet, and was a dark box without one.
-    const from = fromOperator(e) || editorWindow.isPage(e.sender);
+    // The slide editor too: a video put on a slide from there has no still yet, and was a dark box without one. And
+    // the hidden page that prints slides, for a video no window has shown yet.
+    const from = fromOperator(e) || editorWindow.isPage(e.sender) || pdfCopies.prints(e.sender);
     if (!from || typeof mediaId !== 'string' || !MEDIA_ID_PATTERN.test(mediaId)) {
-      return { ok: false as const, message: 'Only the operator window can keep still frames.' };
+      return { ok: false as const, message: 'This window cannot keep still frames.' };
     }
     const file = media.file(mediaId);
     if (!file?.sha256 || file.missing) return { ok: false as const, message: 'That media item has no file.' };

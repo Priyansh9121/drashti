@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { TYPO, volunteerDeck } from './editor-decks31';
 import { expectNoSeriousA11yIssues } from './a11y';
@@ -16,6 +16,7 @@ import {
   slideEditorWindow,
   type PageGlobals,
 } from './helpers';
+import { inspectPdf } from './pdf-export-oracle';
 import { engineState, goLive } from './placeholder-slides';
 import { testFfmpeg } from './stream-helpers';
 
@@ -66,6 +67,12 @@ async function open(count = 10, song?: string) {
 const chooses = (app: ElectronApplication, file: string) =>
   app.evaluate(({ dialog }, path) => {
     dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
+  }, file);
+
+/** The computer's own box for saving a file, answered with this one. */
+const savesAs = (app: ElectronApplication, file: string) =>
+  app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath });
   }, file);
 
 /** Where the words end in the window: just after the first `until` letters of the first line that holds them. */
@@ -241,7 +248,7 @@ test('a volunteer mends, colours, fills, orders and saves a PowerPoint’s slide
 });
 
 test('a bhajan’s slides, by somebody who opens no help: one word gold, two slides one, a picture behind, a video, a PDF', async () => {
-  test.setTimeout(150_000);
+  test.setTimeout(240_000);
   const { app, ed, editor, picture, press, counted } = await open(
     2,
     'Placeholder first golden line\n\nPlaceholder second verse\n\nPlaceholder third verse\n',
@@ -303,9 +310,7 @@ test('a bhajan’s slides, by somebody who opens no help: one word gold, two sli
 
   await test.step('all the slides in a PDF, to print or to send', async () => {
     const pdf = join(dir, 'Placeholder bhajan.pdf');
-    await app.evaluate(({ dialog }, filePath) => {
-      dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath });
-    }, pdf);
+    await savesAs(app, pdf);
     await press(editor.getByTestId('quick-pdf'));
     await expect(editor.getByTestId('editor-note')).toContainText('Open that file to print it', {
       timeout: 30_000,
@@ -329,10 +334,84 @@ test('a bhajan’s slides, by somebody who opens no help: one word gold, two sli
     // Turned and stretched like a picture, but nothing is cut off a video here.
     await expect(editor.getByTestId('quick-crop')).toHaveCount(0);
     expect(counted()).toBe(3);
-    // Paper shows no video: it says which slide has one, and what to do.
+  });
+
+  await test.step('on paper the video is its still picture, made for it where no window has shown the video', async () => {
+    const stills = join(await app.evaluate(({ app: it }) => it.getPath('userData')), 'Media', 'stills');
+    for (const still of readdirSync(stills)) rmSync(join(stills, still));
+    const pdf = join(dir, 'Placeholder with a film.pdf');
+    await savesAs(app, pdf);
     await ed.keyboard.press('Escape');
-    await editor.getByTestId('quick-pdf').click();
-    await expect(editor.getByTestId('editor-note')).toContainText('Slide 3 has a video');
+    await press(editor.getByTestId('quick-pdf'));
+    await expect(editor.getByTestId('editor-note')).toContainText('Placeholder with a film', {
+      timeout: 60_000,
+    });
+    const page = (await inspectPdf(pdf))[2];
+    if (!page) throw new Error('No third page');
+    // Pure red, blue and green are the film's own: the picture behind the words has none of them.
+    const at = (red: number, green: number, blue: number) => {
+      let found = 0;
+      for (let i = 0; i < page.pixels.length; i += 4)
+        if (
+          Math.abs((page.pixels[i] ?? 0) - red) < 40 &&
+          Math.abs((page.pixels[i + 1] ?? 0) - green) < 40 &&
+          Math.abs((page.pixels[i + 2] ?? 0) - blue) < 40
+        )
+          found += 1;
+      return found;
+    };
+    expect([at(255, 0, 0), at(0, 255, 0), at(0, 0, 255)].every((many) => many > 1_000)).toBe(true);
+    expect(readdirSync(stills)).toHaveLength(1);
+  });
+
+  await test.step('a video whose copy stopped part-way is refused in words, not a dark box on the slide', async () => {
+    const whole = readFileSync(join(dir, 'Placeholder film.mp4'));
+    const cut = join(dir, 'Placeholder cut film.mp4');
+    writeFileSync(cut, whole.subarray(0, Math.floor(whole.length / 2)));
+    await chooses(app, cut);
+    await editor.getByTestId('slide-new').click();
+    await editor.getByTestId('quick-picture').click();
+    await ed.getByRole('menuitem', { name: 'From this computer…' }).click();
+    await expect(editor.getByTestId('editor-note')).toContainText('Copy it again', { timeout: 30_000 });
+    await expect(slideOf(editor).locator('[data-element]')).toHaveCount(0);
+  });
+
+  await test.step('while a video comes in, closing asks; a save pressed meanwhile is done, though the video fails', async () => {
+    const state = editor.getByTestId('editor-saved');
+    await editor.getByTestId('save-stay').click();
+    await expect(state).toHaveText('Saved');
+    // A slow stick, stood in for: the answer comes when the test says so.
+    await app.evaluate(({ ipcMain }) => {
+      const wait = globalThis as unknown as { filmFails?: () => void };
+      ipcMain.removeHandler('slideeditor:add-picture');
+      ipcMain.handle(
+        'slideeditor:add-picture',
+        () =>
+          new Promise((resolve) => {
+            wait.filmFails = () => resolve({ ok: false, message: 'Placeholder: the stick was taken out.' });
+          }),
+      );
+    });
+    const film = async () => {
+      await editor.getByTestId('quick-picture').click();
+      await ed.getByRole('menuitem', { name: 'From this computer…' }).click();
+      await expect(state).toHaveText('Not saved yet');
+    };
+    const fails = () =>
+      app.evaluate(() => (globalThis as unknown as { filmFails?: () => void }).filmFails?.());
+    await film();
+    await editor.getByTestId('editor-close').click();
+    const asks = ed.getByTestId('keep-changes');
+    await expect(asks).toContainText('A picture or video is still coming in.');
+    await asks.getByRole('button', { name: 'Keep editing' }).click();
+    await fails();
+    await expect(state).toHaveText('Saved');
+    await editor.getByTestId('slide-new').click();
+    await film();
+    await ed.keyboard.press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter');
+    await fails();
+    await expect(state).toHaveText('Saved');
+    await expect(editor.getByTestId('editor-note')).toContainText('the stick was taken out');
   });
   await app.close();
 });

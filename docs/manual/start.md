@@ -34,7 +34,7 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 
 ## Today
 
-**What it is.** The middle's welcome. When Drashti opens with nothing on the screens, it greets you (જય સ્વામિનારાયણ, the date, and the Samvat date when a calendar is loaded) and shows the screens and phones, **Continue where you left off** (the playlist, and the row and slide last put up from it) and your **Recent** playlists. **Continue** shows a picture of that slide. A new library has the three first steps there instead. It never covers a show that is on the screens. Since alpha.31, with **Motion** set to **Bold** and nothing live, its words and cards come in one after another, and a card leans toward the mouse.
+**What it is.** The middle's welcome. When Drashti opens with nothing on the screens, it greets you (જય સ્વામિનારાયણ, the date, and the Samvat date when a calendar is loaded) and shows the screens and phones, **Continue where you left off** (the playlist, and the row and slide last put up from it) and your **Recent** playlists. **Continue** shows a picture of that slide. A new library has the three first steps there instead: the first one's **Import…** brings in files, or lets you type the words yourself (**Type the Words…**). It never covers a show that is on the screens. Since alpha.31, with **Motion** set to **Bold** and nothing live, its words and cards come in one after another, and a card leans toward the mouse.
 
 **When you would use it.** At the start of a sabha, to pick up where you left off.
 
