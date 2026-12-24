@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { lstat, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PdfCopyHistory } from './pdf-copy-history';
@@ -33,6 +34,23 @@ describe('extracted PDF file Undo', () => {
       await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
+});
+
+it('takes away and brings back the PDF of a scanned book, which is over 64 MB (alpha.31)', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'drashti-pdf-history-'));
+  try {
+    const path = join(root, 'Placeholder book.pdf');
+    const bytes = Buffer.alloc(64 * 1024 * 1024 + 1, 'Placeholder');
+    await writeFile(path, bytes);
+    const history = new PdfCopyHistory();
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    const id = await history.keep(path, { identity: await lstat(path, { bigint: true }), hash });
+    expect(await history.show(id, false)).toBe(true);
+    expect(await history.show(id, true)).toBe(true);
+    expect((await lstat(path)).size).toBe(bytes.length);
+  } finally {
+    await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
 });
 
 describe('PDF boolean refusal shapes', () => {

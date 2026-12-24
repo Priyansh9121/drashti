@@ -1,6 +1,8 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { lstat, readFile, realpath, rename, unlink } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { lstat, realpath, rename, unlink } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { MAX_PDF_COPY_BYTES } from '../../shared/pdf-copy';
+import { sha256File } from '../import/copy-and-hash';
 import { publishExclusive, type PdfCopyReceipt } from './pdf-copy-file';
 import type { BigIntStats } from 'node:fs';
 interface Copy {
@@ -12,7 +14,6 @@ interface Copy {
   /** On a volume without hard links (PdfCopyReceipt.copied): a renamed file gets a new number there. */
   copied: boolean;
 }
-const digest = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 /** The same file: on a volume without hard links its number is not compared (it changes with its name there). */
 const same = (a: BigIntStats, b: BigIntStats, numbered = true) =>
   a.isFile() &&
@@ -29,9 +30,9 @@ export class PdfCopyHistory {
   async keep(path: string, expected: PdfCopyReceipt): Promise<string> {
     const canonical = await realpath(path);
     const identity = await lstat(canonical, { bigint: true });
-    if (!identity.isFile() || identity.isSymbolicLink() || identity.size > 64n * 1024n * 1024n)
+    if (!identity.isFile() || identity.isSymbolicLink() || identity.size > MAX_PDF_COPY_BYTES)
       throw new Error('The generated PDF changed.');
-    const hash = digest(await readFile(canonical));
+    const { sha256: hash } = await sha256File(canonical);
     if (
       !same(expected.identity, identity) ||
       hash !== expected.hash ||
@@ -72,7 +73,7 @@ export class PdfCopyHistory {
     try {
       return (
         same(copy.identity, await lstat(path, { bigint: true }), !copy.copied) &&
-        digest(await readFile(path)) === copy.hash &&
+        (await sha256File(path)).sha256 === copy.hash &&
         same(copy.identity, await lstat(path, { bigint: true }), !copy.copied)
       );
     } catch {

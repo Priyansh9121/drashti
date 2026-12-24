@@ -4,8 +4,11 @@ import { constants } from 'node:fs';
 import type { BigIntStats } from 'node:fs';
 import type { FileHandle } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join } from 'node:path';
+import { setImmediate } from 'node:timers/promises';
 import { MAX_PDF_COPY_BYTES } from '../../shared/pdf-copy';
 import { isInside } from '../media/contained';
+
+const HASH_PIECE = 4 * 1024 * 1024;
 
 export interface PdfCopyRequest {
   bytes: Uint8Array;
@@ -352,7 +355,13 @@ export async function writePdfCopy(
 ): Promise<PdfCopyReceipt> {
   stopped(request);
   const bytes = validPdf(request.bytes);
-  const hash = createHash('sha256').update(bytes).digest('hex');
+  const digest = createHash('sha256');
+  // A piece at a time: a scanned book in one go would hold up a press (0.1 s for 200 MB on a fast Mac).
+  for (let at = 0; at < bytes.length; at += HASH_PIECE) {
+    digest.update(bytes.subarray(at, at + HASH_PIECE));
+    await checked(request, () => setImmediate());
+  }
+  const hash = digest.digest('hex');
   const protectedFiles = await protections(request);
   const target = await output(request);
   if (request.newOnly && target.identity)
