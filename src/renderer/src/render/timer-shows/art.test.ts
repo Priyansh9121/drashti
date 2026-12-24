@@ -56,6 +56,26 @@ describe('the rendered pictures of an animated timer', () => {
     expect(asked).toEqual(['body.webp']);
   });
 
+  it('with something more to make ready is here only once that is done, and lets go of it with its pictures', async () => {
+    let done = (): void => undefined;
+    const ready = vi.fn(() => new Promise<void>((resolve) => (done = resolve)));
+    const letGo = vi.fn();
+    art.art(a, { body: 'body.webp' }, { ready, letGo });
+    const coming = art.loadArt(a);
+    await vi.waitFor(() => expect(ready).toHaveBeenCalledOnce());
+    expect(art.artHere(a)).toBe(false);
+    done();
+    await coming;
+    expect(art.artHere(a)).toBe(true);
+    expect(letGo).not.toHaveBeenCalled();
+    art.letGoArt(() => false);
+    expect(letGo).toHaveBeenCalledOnce();
+    // Not here any more, there is nothing to let go a second time.
+    art.letGoArt(() => false);
+    expect(letGo).toHaveBeenCalledOnce();
+    expect(closed).toEqual(['body.webp']);
+  });
+
   it('a show without any can always be drawn', async () => {
     await art.loadArt(a);
     expect(art.artHere(a)).toBe(true);

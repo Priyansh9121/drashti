@@ -1,3 +1,4 @@
+import { leastTime } from '../../../shared/big-moments30';
 import { transitionNote31, TransitionSelect31 } from '../ui/TransitionOptions30';
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
@@ -152,8 +153,8 @@ function TransitionField({
         <div className="space-y-2 pl-2">
           <Seconds
             label="Taking"
-            ms={value.durationMs}
-            min={0.1}
+            ms={Math.max(leastTime(value.kind, 0), value.durationMs)}
+            min={leastTime(value.kind, 100) / 1000}
             max={10}
             testId={`${testId}-seconds`}
             onChange={(durationMs) => {
@@ -167,12 +168,11 @@ function TransitionField({
   );
 }
 
-const describe = (t: Transition) =>
-  t.kind === 'cut'
-    ? 'a cut'
-    : t.kind === 'dissolve'
-      ? `a dissolve of ${t.durationMs / 1000} s`
-      : `${TRANSITION_NAMES[t.kind].toLowerCase()} of ${t.durationMs / 1000} s`;
+const describe = (t: Transition) => {
+  if (t.kind === 'cut') return 'a cut';
+  const takes = `${Math.max(leastTime(t.kind, 0), t.durationMs) / 1000} s`;
+  return `${t.kind === 'dissolve' ? 'a dissolve' : TRANSITION_NAMES[t.kind].toLowerCase()} of ${takes}`;
+};
 
 /** What Drashti does for presentations without a transition of their own (a setting, saved at once). */
 /** Drashti's default transition, as last read or set (one for every page of the editor: Undo sets it back too). */

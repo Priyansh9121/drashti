@@ -367,11 +367,13 @@ describe('what the mouse was on last: a level, a tick, a list (secread6b, Readin
     expect(pressed(field('SELECT'))).toEqual(F_KEYS);
   });
 
-  it('reached with Tab, they keep every key; typed in, all but a clicker’s', () => {
-    for (const target of [field('INPUT', 'range'), field('INPUT', 'checkbox'), field('SELECT')])
+  it('reached with Tab, a level and a tick keep every key; a closed choice and what is typed in, all but a clicker’s', () => {
+    for (const target of [field('INPUT', 'range'), field('INPUT', 'checkbox')])
       expect(pressed(target, true)).toEqual(NONE);
-    for (const type of ['text', 'number'])
-      expect(pressed(field('INPUT', type))).toEqual({ ...NONE, PageDown: 'next', PageUp: 'previous' });
+    const clickers = { ...NONE, PageDown: 'next', PageUp: 'previous' };
+    for (const type of ['text', 'number']) expect(pressed(field('INPUT', type))).toEqual(clickers);
+    // A closed choice has no use for them either: until 25 Dec the speaker pressed and nothing happened.
+    expect(pressed(field('SELECT'), true)).toEqual(clickers);
     expect(pressed(field('TEXTAREA'))).toEqual(NONE);
   });
 
@@ -400,17 +402,18 @@ describe('a clicker’s Page Down and Page Up while the operator types or has a 
   ];
   const THEIRS = [[false], [false]];
 
-  it('are Next and Back in a field of one line and in a menu, in a dialog too', () => {
+  it('are Next and Back in a field of one line, on a closed choice and in a menu, in a dialog too', () => {
     for (const open of [false, true]) {
       dialogOpen = open;
       for (const type of ['', 'text', 'search', 'number', 'password', 'time'])
         expect(clicked(field('INPUT', type)), type).toEqual(SHOWS);
       expect(clicked(choice)).toEqual(SHOWS);
+      expect(clicked(field('SELECT'))).toEqual(SHOWS);
     }
   });
 
   it('held down, move once and never reach the field, the menu or a level the mouse was on', () => {
-    for (const target of [field('INPUT', 'search'), choice, field('INPUT', 'range')])
+    for (const target of [field('INPUT', 'search'), field('SELECT'), choice, field('INPUT', 'range')])
       expect(clicked(target, { repeat: true })).toEqual([[true], [true]]);
     dialogOpen = true;
     expect(clicked(field('INPUT', 'range'), { repeat: true })).toEqual(THEIRS);
@@ -422,14 +425,13 @@ describe('a clicker’s Page Down and Page Up while the operator types or has a 
     for (const more of [{ shiftKey: true }, { ctrlKey: true }, { isComposing: true }, { keyCode: 229 }])
       expect(clicked(field('INPUT', 'search'), more)).toEqual(THEIRS);
     dialogOpen = true;
-    for (const target of [field('SELECT'), new StandInButton('Save', false, false, true)])
-      expect(clicked(target)).toEqual(THEIRS);
+    expect(clicked(new StandInButton('Save', false, false, true))).toEqual(THEIRS);
   });
 
   it('alone: every other key of the show stays the field’s and the menu’s', () => {
     dialogOpen = true;
-    for (const target of [field('INPUT', 'search'), choice])
-      for (const key of [' ', 'ArrowRight', 'ArrowDown', 'b', '.', 'F1', 'F9', 'F12']) {
+    for (const target of [field('INPUT', 'search'), field('SELECT'), choice])
+      for (const key of [' ', 'ArrowRight', 'ArrowDown', 'Home', 'End', 'b', '.', 'F1', 'F9', 'F12']) {
         const { ran, onKey } = listening('darwin');
         const press = new Press(key, { target });
         onKey(press);

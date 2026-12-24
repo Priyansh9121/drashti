@@ -1,4 +1,4 @@
-import type { ElectronApplication, Page } from '@playwright/test';
+import { type ElectronApplication, expect, type Page } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import type { Movement } from '../../src/shared/looks';
 import type { SlideElement, Transition } from '../../src/shared/model';
@@ -182,6 +182,17 @@ export const goLive = (win: Page, presentationId: string, slideIndex: number) =>
 /** The engine's state now. */
 export const engineState = (win: Page) =>
   win.evaluate(async () => (await (globalThis as PageGlobals).drashti.engine.snapshot()).state);
+
+/**
+ * Waits until the change that is on is over by the engine's own clock. A held clock (holdClock) is the screens' alone,
+ * so a press that follows at once is, to the engine, one in the middle of another, and some changes are then a Fade
+ * (shared/transition-registry.ts asPressed).
+ */
+export async function changeOver(win: Page): Promise<void> {
+  const on = (await engineState(win)).layers.slide;
+  const end = (on?.shownAt ?? 0) + (on?.transition?.durationMs ?? 0);
+  await expect.poll(() => Date.now() > end, { intervals: [50] }).toBe(true);
+}
 
 /**
  * Tests only: every screen group moves Calm or Bold (Session 55: Movement went with Looks, every group is Calm; the

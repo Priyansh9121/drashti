@@ -19,6 +19,8 @@ import type { OutputEffectBackend } from '../render/output-effect-session';
 import { createPhotoTunnelBackend30 } from '../render/photo-tunnel30';
 import { transitionFrame, wordsFrame, wordsMove } from '../render/transition-frame';
 import type { ReworkCommand } from '../render/transition-rework-types';
+import { throughUniverses } from '../render/through-universes-way';
+import type { Place } from '../render/timer-shows/universes-gl';
 import {
   WHIRLWIND_PIECES31,
   WHIRLWIND_POSE31,
@@ -333,12 +335,130 @@ const whirlwind: Make = (pen, a, b) => {
   };
 };
 
+/** The worlds of Through the universes, in a few colours: space over the Earth, a land rolled up, mountains, the deep. */
+function worldsOf(): Record<string, HTMLCanvasElement> {
+  const at = chances(240);
+  const night = (pen: Pen, colours: readonly string[]) => {
+    const sky = pen.createLinearGradient(0, 0, W, H);
+    colours.forEach((colour, i) => {
+      sky.addColorStop(i / (colours.length - 1), colour);
+    });
+    pen.fillStyle = sky;
+    pen.fillRect(0, 0, W, H);
+    pen.fillStyle = '#e8f0ffc0';
+    for (let i = 0; i < 120; i++)
+      pen.fillRect((at[i * 2] ?? 0) * W, (at[i * 2 + 1] ?? 0) * H, i % 7 ? 1 : 2, i % 7 ? 1 : 2);
+  };
+  const glow = (pen: Pen, x: number, y: number, r: number, colours: readonly string[]) => {
+    const light = pen.createRadialGradient(x, y, 0, x, y, r);
+    colours.forEach((colour, i) => {
+      light.addColorStop(i / (colours.length - 1), colour);
+    });
+    pen.fillStyle = light;
+    pen.fillRect(0, 0, W, H);
+  };
+  const [earth, land, folded, drop] = [penOf(), penOf(), penOf(), penOf()];
+  night(earth, ['#03060f', '#0b1838', '#050a18']);
+  glow(earth, W * 0.76, H * 1.15, H * 0.82, ['#4da3ff', '#4da3ff', '#4da3ff', '#2a6fd000']);
+  glow(earth, W * 0.76, H * 1.15, H * 0.62, ['#e9f1fb', '#3f7fc4', '#1d4f94', '#123a76', '#123a7600']);
+  // The land, furrow within furrow round the sun at the far end.
+  land.fillStyle = '#0d1c38';
+  land.fillRect(0, 0, W, H);
+  const soils = ['#d6a050', '#a8702f', '#7a5226', '#4a3a22', '#22314f', '#14264a'];
+  for (let ring = 34; ring > 0; ring--) {
+    const r = (ring / 34) ** 1.7 * W * 0.62;
+    land.fillStyle = soils[Math.floor((ring / 35) * 4 + (at[ring] ?? 0) * 2)] ?? '';
+    land.beginPath();
+    for (let i = 0; i < 40; i++) {
+      const turn = (i / 40) * Math.PI * 2;
+      const rough = r * (1 + 0.1 * Math.sin(turn * 3 + ring * 0.4) + 0.06 * Math.sin(turn * 8 - ring));
+      land.lineTo(W * 0.48 + rough * Math.cos(turn), H * 0.48 + rough * Math.sin(turn));
+    }
+    land.fill();
+  }
+  glow(land, W * 0.48, H * 0.48, H * 0.3, ['#ffe7b0', '#e0b26aa0', '#e0b26a00']);
+  night(folded, ['#0c2350', '#2a5fae', '#0c2350']);
+  for (const [colour, high] of [
+    ['#7d5a3e', 0.34],
+    ['#3a2a22', 0.2],
+  ] as const) {
+    folded.fillStyle = colour;
+    folded.beginPath();
+    for (const side of [0, 1]) {
+      folded.moveTo(0, side * H);
+      for (let i = 0; i <= 14; i++) {
+        const up = H * high * (0.55 + 0.75 * (at[i + 40] ?? 0)) * (i % 2 ? 1 : 0.62);
+        folded.lineTo((i / 14) * W, side ? H - up : up);
+      }
+      folded.lineTo(W, side * H);
+    }
+    folded.fill();
+  }
+  night(drop, ['#071233', '#02040c', '#0a1a44']);
+  glow(drop, W / 2, H / 2, H * 0.7, ['#d9953f70', '#3f6fc450', '#2a4f9a00']);
+  for (let i = 0; i < 1400; i++) {
+    const out = (i / 1400) ** 0.8;
+    const turn = out * 5.5 + (i % 2) * Math.PI + ((at[i % 240] ?? 0) - 0.5) * 0.9;
+    const r = (0.04 + out * 0.72 + ((at[(i * 7) % 240] ?? 0) - 0.5) * 0.07) * H;
+    drop.fillStyle = out < 0.35 ? '#ffd58a90' : i % 5 ? '#6fa4ff70' : '#ffffffb0';
+    drop.fillRect(W / 2 + r * 1.25 * Math.cos(turn), H / 2 + r * 0.8 * Math.sin(turn), 2, 2);
+  }
+  glow(drop, W / 2, H / 2, H * 0.13, ['#fff3d2', '#f0b45cb0', '#f0b45c00']);
+  return { earth: earth.canvas, land: land.canvas, folded: folded.canvas, drop: drop.canvas };
+}
+
+/** Through the universes, where all of it is at each moment as the screens have it (render/through-universes-way.ts). */
+const universes: Make = (pen, a, b) => {
+  const worlds = worldsOf();
+  const put = (picture: CanvasImageSource, x: number, y: number, size: number, lean: number) => {
+    pen.setTransform(size, 0, 0, size, W / 2 + x * H, H / 2 - y * H);
+    pen.rotate(lean);
+    pen.drawImage(picture, -W / 2, -H / 2, W, H);
+    pen.resetTransform();
+  };
+  /** A world as it is flung: half as large again as the picture, so that no edge of it shows. */
+  const world = ({ world: name, roll, go, sheet }: Place, [x, y]: readonly number[]) => {
+    const flung = (by = 0) => Math.max(-0.24, Math.min(0.24, by * -0.4));
+    const picture = worlds[name];
+    if (picture) put(picture, flung(x), flung(y), 1.5 + 0.02 * go, -roll * 0.5);
+    if (sheet && sheet.show > 0) put(a.whole, sheet.x, sheet.y, 1 / (1 + sheet.away), sheet.lean * 0.3);
+  };
+  return (p) => {
+    const { view, slide, sharp, size, at, lean } = throughUniverses(p, lengthOf('universes'), W / H);
+    pen.globalAlpha = 1;
+    if (view) {
+      world(view.from, view.through?.before ?? []);
+      const { to, through } = view;
+      if (to && through && through.open > 0) {
+        pen.save();
+        pen.beginPath();
+        for (let i = 0; i < 48; i++) {
+          const turn = (i / 48) * Math.PI * 2;
+          const r = H * through.open * (1 + 0.12 * Math.sin(turn * 3) + 0.06 * Math.sin(turn * 7));
+          pen.lineTo(W / 2 + r * Math.cos(turn), H / 2 + r * Math.sin(turn));
+        }
+        pen.closePath();
+        pen.strokeStyle = '#eaf3ff';
+        pen.lineWidth = 3;
+        pen.stroke();
+        pen.clip();
+        world(to, through.after);
+        pen.restore();
+      }
+    }
+    pen.globalAlpha = sharp;
+    if (sharp > 0) put(slide === 'old' ? a.whole : b.whole, at[0], at[1], size, lean);
+    pen.globalAlpha = 1;
+  };
+};
+
 const DRAWN: Partial<Record<TransitionKind, Make>> = {
   'gold-dust': own('gold-dust', createGoldDustBackend30),
   'photo-tunnel': own('photo-tunnel', createPhotoTunnelBackend30),
   'letter-portal': own('letter-portal', createLetterPortalBackend30),
   'line-drawing': own('line-drawing', createLineDrawingBackend30),
   whirlwind,
+  universes,
   'gl-ripple': (pen, a, b) => (p) => {
     const front = p * 1.25 * H;
     pen.drawImage(a.whole, 0, 0);
@@ -614,6 +734,7 @@ const STILL: Partial<Record<TransitionKind, number>> = {
   'letter-portal': 0.34,
   'line-drawing': 0.3,
   whirlwind: 0.35,
+  universes: 0.15,
   dissolve: 0.5,
   'fade-black': 0.32,
   'light-first': 0.3,

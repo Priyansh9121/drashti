@@ -4,6 +4,7 @@ import { mediaToPreload } from '../../../shared/engine/preload';
 import type { UpNext } from '../../../shared/engine/state';
 import { mediaUrl, displayMediaId, displayUrl } from '../../../shared/media';
 import type { PictureLook } from '../../../shared/picture-look';
+import { useWorldsAhead } from '../render/big-moment-ahead';
 import { deckClip, pointedBeside, usePointedClip } from '../render/clips-ahead';
 import { DeckClipAhead } from '../render/DeckStep';
 import { useMediaAttempt } from '../render/media-attempts';
@@ -229,6 +230,7 @@ export function Preloader({
     };
   }, [initial, sceneReady]);
   const wanted: PreloadMedia[] = useMemo(() => mediaToPreload(next), [next]);
+  useWorldsAhead(next);
   const clip = useMemo(() => deckClip(next), [next]);
   const pointed = pointedBeside(usePointedClip(), clip);
   return (

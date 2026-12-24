@@ -52,8 +52,9 @@ describe('Curved reveal', () => {
   it('is a new kind at the very end: no kind before it changes its number, and it is nobody’s default', () => {
     expect(TRANSITION_KINDS.at(-1)).toBe('curved-reveal');
     expect(TRANSITION_KINDS.indexOf('whirlwind')).toBe(71);
+    expect(TRANSITION_KINDS.indexOf('universes')).toBe(72);
     expect(CATALOGUE_TRANSITIONS.at(-1)).toEqual({
-      number: 64,
+      number: 65,
       kind: 'curved-reveal',
       name: 'Curved reveal',
       durationMs: 900,

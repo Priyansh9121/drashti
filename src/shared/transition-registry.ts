@@ -1,3 +1,5 @@
+import { leastTime } from './big-moments30';
+import type { Transition } from './model';
 import {
   isPhase2Transition,
   PHASE2_TRANSITIONS,
@@ -156,3 +158,22 @@ export const WORD_MOVES31: readonly TransitionKind[] = MOVES.filter((kind) => !H
 
 export const isAddedTransition = (kind: TransitionKind): kind is AddedTransitionKind =>
   (ADDED_TRANSITION_KINDS as readonly TransitionKind[]).includes(kind) || isPhase2Transition(kind);
+
+/**
+ * How a slide put up at `at` comes on, over the one `before` it. Next pressed again while a change still runs, Through
+ * the universes is a plain Fade: a volunteer who presses quickly wants the slide, and dark space between bright slides
+ * four times a second would flash. It has its least time from here on. The engine says it, so every screen, node and
+ * stream shows the same.
+ */
+export function asPressed(
+  chosen: Transition | undefined,
+  at: number,
+  before: { shownAt: number; transition?: Transition } | null,
+): Transition | undefined {
+  if (chosen?.kind !== 'universes') return chosen;
+  const since = before?.transition ? at - before.shownAt : -1;
+  if (before?.transition && since >= 0 && since < before.transition.durationMs)
+    return { kind: 'dissolve', durationMs: 500 };
+  const least = leastTime(chosen.kind, 0);
+  return chosen.durationMs >= least ? chosen : { ...chosen, durationMs: least };
+}

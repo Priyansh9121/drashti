@@ -30,6 +30,7 @@ import { ring, ringTime } from './ring';
 import { rocket, rocketTime } from './rocket';
 import { sand, sandTime } from './sand';
 import { sparks } from './sparks';
+import { universes, universesTime } from './universes';
 import { volcano, volcanoTime } from './volcano';
 import { GAP, watch, watchTime } from './watch';
 
@@ -51,6 +52,7 @@ export const SHOWS: Record<TimerShow, DrawShow> = {
   mandir,
   flight,
   garland,
+  universes,
   mercury,
   crystal,
   circle,
@@ -78,6 +80,7 @@ export const TIMES: Partial<Record<TimerShow, (f: ShowFrame, ctx: CanvasRenderin
   mandir: (f) => cells(f, mandirTime(f), 0.02),
   flight: (f, ctx) => cells(f, flightTime(f, ctx)),
   garland: (f, ctx) => cells(f, garlandTime(f, ctx)),
+  universes: universesTime,
   crystal: (f) => crystalRow(f),
   circle: (f) => cells(f, circleTime(f)),
   watch: (f) => cells(f, watchTime(f), GAP),
