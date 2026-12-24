@@ -12,7 +12,7 @@ import {
 import { shaderFilm } from './shader-film';
 
 /*
- * Ring of light: a spark draws a ring round, once, and leaves it to run out along the edge; where it has passed, the
+ * Circle of light: a spark draws a ring round, once, and leaves it to run out along the edge; where it has passed, the
  * dark glass and its words are there, and the ring stays lit beside the name. Going, the spark runs round once more and
  * takes the light with it to one last point.
  */
@@ -135,7 +135,7 @@ vec4 film(vec2 p) {
 
 const inks = ({ ink, light }: FilmColours) => [ink, blend(ink, light, 0.5)];
 
-export const ringOfLight: Film = {
+export const circleOfLight: Film = {
   font: 'Noto Serif',
   type: [
     [52, 700, 0],
