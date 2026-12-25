@@ -63,6 +63,7 @@ import {
   promises as fsPromises,
 } from 'node:fs';
 import { release as osRelease, tmpdir } from 'node:os';
+import { isDeepStrictEqual } from 'node:util';
 import { type ELDHistogram, monitorEventLoopDelay, PerformanceObserver } from 'node:perf_hooks';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import type { AppInfo, TaskProgress } from '../shared/app-info';
@@ -87,7 +88,6 @@ import {
   unreadPictureWords,
   VIDEO_EXTENSIONS,
 } from '../shared/media';
-import type { SlidePictureResult } from '../shared/slide-picture';
 import { NOT_USED } from '../shared/media-removal';
 import { mediaUpNow } from '../shared/node-media';
 import { MediaRemoval, sweepQuiet, trashedTrimsNotice, TrimCleanup } from './library/media-removal';
@@ -461,7 +461,7 @@ import { createConsoleAppearanceService } from './appearance/appearance-service'
 import { isNewInstall, ownSchema } from './appearance/appearance-file';
 import { createOperatorWindow } from './windows/operator-window';
 import { gpuInfoUpdated } from './windows/rendering-gpu';
-import { performanceMode } from './windows/web-preferences';
+import { performanceMode, profileHere } from './windows/web-preferences';
 import { diagnosticsMarked, markedTitle } from './windows/diagnostics-mark';
 import { StopList, stopAtSessionEnd, stopTimes } from './lifecycle';
 import { killAllLetGo } from './system/let-go';
@@ -544,6 +544,8 @@ import {
   quickPinsSchema,
   readQuickBar,
 } from '../shared/quick-bar';
+import { LibraryPictures } from './library/library-pictures';
+import { registerMadeBackgrounds } from './library/made-backgrounds';
 import { QR_TEXT_MAX, qrSlideName, qrSlidePresentation, qrWords } from './library/qr-slide';
 import { pageSlidePresentation } from './library/page-slide';
 import type { MadeSlidePlace, MakeSlideResult, SlidePlace } from '../shared/page-part';
@@ -608,7 +610,13 @@ import { VideoCaptionsRepo } from './db/video-captions';
 import { CaptionFileReader } from './video-captions/reader';
 import { registerVideoCaptionIpc } from './video-captions/ipc';
 
-import { type EngineState, nothingUp, rowVideoLive, rowAudioLive } from '../shared/engine/state';
+import {
+  type EngineState,
+  nothingUp,
+  nothingUpButMusic,
+  rowVideoLive,
+  rowAudioLive,
+} from '../shared/engine/state';
 import { saveWaitEndsAt, saveWaitsFor, stageMediaHolds } from '../shared/save-waits';
 import { beginMediaRepointSession, resolveMediaRepoint } from './library/media-repoints';
 import { verifiedRecoveredMedia } from './media/recovered-media';
@@ -639,8 +647,8 @@ import { startNode } from './node-mode/node-app';
 import { narrowPrivateFiles } from './private-files';
 import { NodeRepo } from './db/nodes';
 import { NodeService } from './nodes/node-service';
-import { PointAhead } from './point-ahead';
-import { roomToLoadAhead } from '../shared/point-ahead';
+import { places, PointAhead } from './point-ahead';
+import { NOTHING_POINTED, roomToLoadAhead } from '../shared/point-ahead';
 import { spawnLinkWorker } from './nodes/link-worker';
 import { type IdentityLoad, loadIdentity, makeNewIdentity } from './nodes/identity';
 import { RECENT_DAYS, WantedMedia } from './nodes/wanted-media';
@@ -1177,12 +1185,14 @@ const ownFieldsSchema = ownSchema.omit({ id: true }).extend({
     .regex(/^#[0-9a-f]{6}$/u)
     .optional(),
 });
+/** Whether Chromium draws with a graphics chip, once its GPU process has said. */
+const chipSaid = () => (warmUps.hasSaid ? (warmUps.drawsWithoutChip() ? 'no' : 'yes') : 'unknown');
 // alpha.31: Console with its approved colours; one saved from alpha.29's twenty arrangements opens on the nearest of
 // them (appearance/earlier-colours.ts), and their catalogues are no longer read at any start.
 const appearance = createConsoleAppearanceService({
   userData: app.getPath('userData'),
-  // Whether Chromium draws with a graphics chip, once its GPU process has said (Session 60: a live look waits for it).
-  chip: () => (warmUps.hasSaid ? (warmUps.drawsWithoutChip() ? 'no' : 'yes') : 'unknown'),
+  // Session 60: a live look waits for it.
+  chip: chipSaid,
   startIn: sw('DRASHTI_TEST_APPEARANCE'),
   // A new install starts in Lively and keeps it (alpha.24, appearance-file.ts); never a self-test (the Performance
   // check measures what it always has), and the e2e tests start as every start did before unless a spec asks
@@ -1199,16 +1209,17 @@ const appearance = createConsoleAppearanceService({
     log.info(line);
   },
 });
-/** Eclipse Night, on every computer: behind the access page's card it is space (renderer access/LockCard.tsx). */
+/** Pearl Night, on every computer: behind the access page's card it is space (renderer access/LockCard.tsx). */
 const ACCESS_PAGE_COLOUR = 's83';
 handleSync(IPC.appearance.now, (event) => {
   const url = event.senderFrame?.url ?? '';
   // The same page with words of what is done to the library (createOpeningWindow) is in the colour chosen, as ever.
   const access = pageOf(url) === 'lock' && !new URL(url).searchParams.has('doing');
-  return appearance.nowFor(
-    BrowserWindow.fromWebContents(event.sender),
-    access ? ACCESS_PAGE_COLOUR : undefined,
-  );
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!access) return appearance.nowFor(win);
+  // Told of what comes later too: Chromium can say how it draws after this, and its card moves only once that is known.
+  if (win) appearance.track(win, ACCESS_PAGE_COLOUR);
+  return appearance.nowFor(win, ACCESS_PAGE_COLOUR);
 });
 
 const health = new LiveHealth((line) => log.info(line));
@@ -1670,13 +1681,17 @@ const copyWords = async (event: IpcMainInvokeEvent, text: unknown): Promise<bool
   );
 };
 const idListSchema = z.array(idSchema).min(1).max(10_000);
-/** A slide's row the operator's pointer is on (C3, Session 58), or null. */
+/** A slide's row the operator's pointer is on (C3, Session 58), a lower third's or a timer's it came to, or null. */
 const pointAtSchema = z
-  .object({
-    presentationId: idSchema,
-    slideIndex: z.number().int().min(0).max(100_000),
-    arrangementId: idSchema.nullable(),
-  })
+  .union([
+    z.object({
+      presentationId: idSchema,
+      slideIndex: z.number().int().min(0).max(100_000),
+      arrangementId: idSchema.nullable(),
+    }),
+    z.object({ lowerThirdId: idSchema }).strict(),
+    z.object({ timerId: idSchema }).strict(),
+  ])
   .nullable();
 /** What the import's file dialog offers: everything Drashti imports (one list, the scanner's). */
 const IMPORTABLE_EXTENSIONS = importableExtensions();
@@ -1939,7 +1954,10 @@ async function startMain(selfTest: boolean): Promise<void> {
       fromOperator,
       operatorWindow: () => operatorWindow,
       still: () =>
-        appearance.view().motion === 'off' || systemPreferences.getAnimationSettings().prefersReducedMotion,
+        appearance.view().motion === 'off' ||
+        systemPreferences.getAnimationSettings().prefersReducedMotion ||
+        // Its page has no light on a slow computer (access/world/world-play.ts).
+        profileHere(chipSaid()) !== 'capable',
       open: () => {
         openInOrder({
           file: libraryFile(),
@@ -4903,6 +4921,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   let youtubeService: YouTubeService | undefined = undefined;
   // File › Speaker's Language is built again when the language changes (alpha.22): set once the menu is made.
   let conversionActivityChanged: (() => void) | undefined;
+  let airChanged: (() => void) | undefined = undefined;
   // Trim's background work (Session 57: finished cuts checked, accepted cuts carried on, unused cuts swept), told
   // when the stream changes.
   let trimActivityChanged: (() => void) | undefined;
@@ -4988,6 +5007,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       else void automaticReports.wake();
       youtubeService?.streamChanged(status);
       conversionActivityChanged?.();
+      airChanged?.();
       if (nothingUp(engine.current.layers) && !displayOnAir()) void refreshDisplayCopies();
       trimActivityChanged?.();
       for (const check of [...pdfReadWaits]) check();
@@ -6020,6 +6040,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     edits.delete(c);
   // The slide editor's picture import joins the same queue, as does a lower third's logo (alpha.28).
   edits.delete(IPC.slideEditor.addPicture);
+  edits.delete(IPC.library.keepBackground);
   edits.delete(IPC.lowerThirds.pickLogo);
   // Its file reads and queued import finish before playlistFileWrite takes the library’s write lock.
   edits.delete(IPC.playlists.importM3u);
@@ -6122,7 +6143,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       streaming.inUse() || testOnAir
         ? 'Waits while the stream is on air or recording, then carries on by itself.'
         : null,
-    showBusy: () => !nothingUp(engine.current.layers) || stageMediaHolds(engine.current),
+    showBusy: (butMusic = false) =>
+      !(butMusic ? nothingUpButMusic : nothingUp)(engine.current.layers) || stageMediaHolds(engine.current),
     saveBusy: saveWaits,
     freeBytes: diskFreeBytes,
     changed: (jobs) => {
@@ -6970,16 +6992,25 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   // this computer is short of memory (main/point-ahead.ts).
   const pointAhead = new PointAhead({
     deckAt: (t) => playable.order(t.presentationId, t.arrangementId)?.slides[t.slideIndex]?.slide.deck,
-    room: () => roomToLoadAhead(process.getSystemMemoryInfo(), process.platform),
-    tell: (clip) => {
+    styleOf: (id) => lowerThirds.get(id)?.look.style ?? null,
+    onAir: () => displayOnAir(),
+    room: (again) => roomToLoadAhead(process.getSystemMemoryInfo(), process.platform, again),
+    tell: (pointed) => {
       for (const w of BrowserWindow.getAllWindows())
-        if (!w.isDestroyed()) sendToPage(w, IPC.output.pointed, { clip });
-      nodeService?.tellPointed(clip);
+        if (!w.isDestroyed()) sendToPage(w, IPC.output.pointed, pointed);
+      nodeService?.tellPointed(pointed);
     },
   });
-  handle(IPC.output.getPointed, ({ sender }) =>
-    manager.screenIdFor(sender.id) !== undefined || streaming.isProgram(sender) ? pointAhead.current() : null,
-  );
+  airChanged = () => {
+    pointAhead.update();
+  };
+  const placeOf = places((id) => allContents.fromId(id) !== undefined);
+  handle(IPC.output.getPointed, ({ sender }) => ({
+    ...(manager.screenIdFor(sender.id) !== undefined || streaming.isProgram(sender)
+      ? pointAhead.current()
+      : NOTHING_POINTED),
+    place: placeOf(sender.id),
+  }));
   stops.add('pointing ahead', () => {
     pointAhead.stop();
   });
@@ -7056,21 +7087,20 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     (mode === 'pro'
       ? !simpleAccess()
       : presentationId === undefined || aPlaylistsPresentation(simpleScope(), presentationId));
-  /** One picture added to the library as Add files… adds it: its media id (a slide's picture, a lower third's logo). */
-  const importPicture = async (file: string): Promise<SlidePictureResult> => {
-    const done = await imports.start([file], mode === 'simple' ? SIMPLE_IMPORT : {});
-    if (!done.ok) return done;
-    const item = importRepo.report(done.run.id)?.items[0];
-    // A video whose copy stopped part-way would be a dark box on the slide: its own words are said instead.
-    const cut = item?.issues.find((problem) => problem.code === 'not-whole');
-    if (item?.target?.kind === 'media' && !(cut && media.kindAndName(item.target.id)?.kind === 'video'))
-      return { ok: true, mediaId: item.target.id };
-    const issue = cut ?? item?.issues.find((problem) => problem.severity === 'error');
-    return {
-      ok: false,
-      message: issue?.message ?? 'Drashti couldn’t add that file. Choose another.',
-    };
-  };
+  /** One picture added to the library as Add files… adds it: a slide's, a lower third's logo, or one Drashti made. */
+  const pictures = new LibraryPictures({
+    start: (file, signal) => imports.start([file], mode === 'simple' ? SIMPLE_IMPORT : {}, signal),
+    report: (runId) => importRepo.report(runId),
+    isVideo: (mediaId) => media.kindAndName(mediaId)?.kind === 'video',
+    takeBack: (mediaId) => {
+      if (!isDeepStrictEqual(mediaRemoval.usage([mediaId]), NOT_USED)) return;
+      mediaRemoval.remove([mediaId]);
+      mediaRemovalChanged();
+    },
+    log: (message) => {
+      log.warn(message);
+    },
+  });
   handleSlideEditor({
     editor: editorWindow,
     fromOperator,
@@ -7093,7 +7123,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
         });
         return picked.canceled ? null : (picked.filePaths[0] ?? null);
       },
-      importFile: importPicture,
+      importFile: (file) => pictures.take(file),
     },
     // The show's F-keys from the editor's window: pressed in the operator window's page, which acts on them.
     showKey: (key) => {
@@ -7304,29 +7334,15 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     if (done.ok) log.info('QR code: a code was saved where the operator chose');
     return done;
   });
-  /**
-   * A picture Drashti made (a QR code, a PDF page's part) kept in the library through an import as any picture is,
-   * from a temporary file: its media id, or null.
-   */
-  const keepMadePicture = async (
-    png: Uint8Array,
-    fileName: string,
-    prefix: string,
-  ): Promise<string | null> => {
-    const dir = await fsPromises.mkdtemp(join(tmpdir(), prefix));
-    try {
-      const file = join(dir, fileName);
-      await fsPromises.writeFile(file, png);
-      const done = await importPaths([file], {});
-      const made = done.ok
-        ? importRepo.report(done.run.id)?.items.find((i) => i.sourcePath === file)?.target
-        : undefined;
-      return made?.kind === 'media' ? made.id : null;
-    } finally {
-      // Gone once the import has its copy (Windows may hold it a moment: the system empties its temporary folder).
-      await fsPromises.rm(dir, { recursive: true, force: true }).catch(() => undefined);
-    }
-  };
+  registerMadeBackgrounds({
+    allowed: (e, presentationId) =>
+      presentationId === null
+        ? fromOperator(e)
+        : editorWindow.isPage(e.sender) &&
+          mayEditSlides(presentationId) &&
+          presentations.content(presentationId) !== null,
+    keep: (jpeg, fileName, signal) => pictures.keep(jpeg, fileName, 'drashti-background-', signal),
+  });
   // New › QR code… (Session 55, Part 8, G): the code made offline, since alpha.20 in the QR worker and read back first
   // (with the logo in the middle when the window asks, Q60-28), kept as a picture in the library through an import as
   // any picture is, and one slide holding it large, with the words under it unless the window leaves them off.
@@ -7344,8 +7360,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       typeof options === 'object' && options !== null ? options : {};
     const made = await qr.slidePicture(code, asked.logo === true);
     if (!made.ok) return { ok: false, message: made.message };
-    const mediaId = await keepMadePicture(made.png, 'QR code.png', 'drashti-qr-');
-    if (mediaId === null) return { ok: false, message: 'The code’s picture could not be kept: try again.' };
+    const kept = await pictures.keep(made.png, 'QR code.png', 'drashti-qr-');
+    if (!kept.ok) return kept;
     await libraryTurns.turn();
     const libraryId = presentations.ensureLibrary('Default');
     const look = themeLook(themes.themeOrDefault(null), 1920, 1080);
@@ -7354,7 +7370,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
         libraryId,
         presentations.uniqueName(libraryId, qrSlideName(words)),
         words,
-        mediaId,
+        kept.mediaId,
         look,
         asked.words !== false,
       ),
@@ -7909,12 +7925,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     fromOperator,
     operatorWindow: () => operatorWindow,
     pictureExtensions: () => IMPORTABLE_EXTENSIONS.filter((ext) => mediaKindOf(`x.${ext}`) === 'image'),
-    importPicture: async (file) => {
-      const done = await importPaths([file], {});
-      if (!done.ok) return null;
-      const made = importRepo.report(done.run.id)?.items.find((i) => i.sourcePath === file)?.target;
-      return made?.kind === 'media' ? made.id : null;
-    },
+    keepPicture: (png, name) => pictures.keep(png, `${name}.png`, 'drashti-quote-'),
     changed: (view) => {
       sendToOperator(IPC.wallpapers.changed, view);
       // The phones list them too (Session 55, Part 9).
@@ -8104,6 +8115,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     if (shown && engine.current.layers.lowerThird?.id === saved)
       engine.dispatch({ type: 'showLowerThird', lowerThird: shown });
     log.info(`Lower thirds: ${which.data === null ? 'made' : 'changed'} one`);
+    // Just made or changed, it is the one that may be shown next: the screens make it ready.
+    pointAhead.point({ lowerThirdId: saved });
     return { ok: true as const, id: saved };
   });
   handle(IPC.lowerThirds.remove, (e, raw) => {
@@ -8142,7 +8155,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
         message: unreadPictureWords(extOf(file)) ?? 'Choose a picture such as JPEG or PNG.',
       };
     if (!fromLowerThirds(e)) return notLowerThirdOperator;
-    return importPicture(file);
+    return pictures.take(file);
   });
   // The MIDI controller's settings: which device, and what its notes and controllers do.
   const midiNow = () => midiSettingsNow(settings.get('midi'));
@@ -8209,18 +8222,17 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     if (!canKeep()) return cancelled;
     // The picture's file is named as its slide is (Media lists it by that name).
     const file = `${cutText(name.replace(/[\\/:*?"<>|]/gu, ' ').trim(), 120) || 'Page'}.png`;
-    const pictures = Array.isArray(png) ? png : [png];
+    const pages = Array.isArray(png) ? png : [png];
     const mediaIds: string[] = [];
-    for (const [index, picture] of pictures.entries()) {
+    for (const [index, picture] of pages.entries()) {
       if (!canKeep()) return cancelled;
-      const mediaId = await keepMadePicture(
+      const kept = await pictures.keep(
         picture,
-        pictures.length === 1 ? file : `${String(index + 1)} ${file}`,
+        pages.length === 1 ? file : `${String(index + 1)} ${file}`,
         'drashti-page-slide-',
       );
-      if (mediaId === null)
-        return { ok: false, message: 'The slide’s picture could not be kept: try again.' };
-      mediaIds.push(mediaId);
+      if (!kept.ok) return kept;
+      mediaIds.push(kept.mediaId);
     }
     if (!canKeep()) return cancelled;
     const libraryId = presentations.ensureLibrary('Default');
@@ -11953,6 +11965,14 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     return appearance.setFavourite(id, on)
       ? { ok: true as const }
       : { ok: false as const, message: 'That appearance is no longer here.' };
+  });
+  // How the on/off switches are drawn (alpha.31), this computer's, as the appearance is.
+  handle(IPC.appearance.setSwitches, (e, style) => {
+    if (!fromOperator(e) || typeof style !== 'string')
+      return { ok: false as const, message: 'Only the operator window can change the switches.' };
+    return appearance.setSwitches(style)
+      ? { ok: true as const }
+      : { ok: false as const, message: 'Those switches are not here: choose another.' };
   });
   // The menu's ticks follow the appearance shown (Follow the computer's changes too).
   appearance.onChanged(() => {

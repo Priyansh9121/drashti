@@ -11,7 +11,7 @@ import {
   Smartphone as PlainSmartphone,
 } from 'lucide-react';
 import type { LucideIcon, LucideProps } from 'lucide-react';
-import { RectangleHorizontal } from 'lucide-react';
+import { createLucideIcon, Pin, RectangleHorizontal } from 'lucide-react';
 
 export type { LucideIcon as Icon } from 'lucide-react';
 export { Camera, CircleDot, HardDrive, KeyRound, Mic, Radio, Video, Wifi, WifiOff } from 'lucide-react';
@@ -41,8 +41,30 @@ export {
 export { AppWindow, ScreenShare } from 'lucide-react';
 // Picture in picture (Session 50): the box on the screens, and its Swap.
 export { ArrowLeftRight, PictureInPicture2 } from 'lucide-react';
-// ↗: a button that opens a window of its own (alpha.28: Picture in Picture in the top bar, Lower Thirds in the bar).
-export { ArrowUpRight } from 'lucide-react';
+/**
+ * ↗: a button that opens a window of its own (alpha.28: Picture in Picture in the top bar, Lower Thirds in the bar). The
+ * library's two lines over their shadow and their light, which show only as it lifts off (ui/arrows.css).
+ */
+export const ArrowUpRight = createLucideIcon('arrow-up-right', [
+  ['path', { d: 'M7 7h10v10M7 17 17 7', className: 'arrow-shadow', key: 'shadow' }],
+  ['path', { d: 'M2 22 12 12', className: 'arrow-light', key: 'light' }],
+  ['path', { d: 'M7 7h10v10', key: 'head' }],
+  ['path', { d: 'M7 17 17 7', key: 'line' }],
+]);
+/** What folds (ui/TurningChevron.tsx): the library's own shapes with two arms from the tip, so that they can swing. */
+export const FoldRight = createLucideIcon('chevron-right', [
+  ['path', { d: 'M15 12 9 6', key: 'arm' }],
+  ['path', { d: 'M15 12 9 18', key: 'other' }],
+]);
+export const FoldDown = createLucideIcon('chevron-down', [
+  ['path', { d: 'M12 15 6 9', key: 'arm' }],
+  ['path', { d: 'M12 15 18 9', key: 'other' }],
+]);
+export const FoldUp = createLucideIcon('arrow-up', [
+  ['path', { d: 'M12 5 5 12', key: 'arm' }],
+  ['path', { d: 'M12 5 19 12', key: 'other' }],
+  ['path', { d: 'M12 19V5', key: 'shaft' }],
+]);
 // The Access List (Session 54, E4): the Gmails let in, adding one, and its columns' sorting.
 export { ArrowUpDown, UserPlus, Users } from 'lucide-react';
 // Shastra texts, the arti, the calendar and the idle rotation (Session 12).
@@ -53,6 +75,8 @@ export { Mail } from 'lucide-react';
 export { LogOut } from 'lucide-react';
 // Scheduled backups, updates, music and markers (Session 14).
 export { Bookmark, Download, RefreshCw, Shuffle } from 'lucide-react';
+// The music's player (alpha.31): its two pictures to choose from, and Fade out.
+export { CassetteTape, ChartNoAxesColumnDecreasing as FadeOut, Disc3 } from 'lucide-react';
 // Import from a Link (Session 25b): a link, Dropbox (a cloud) and YouTube (a played video).
 export { Link2 } from 'lucide-react';
 // Session 26a: the open playlist's Add files… and Repeat Slides (More tools' wrench went in alpha.22).
@@ -63,8 +87,6 @@ export { Highlighter, Replace, Rows2 } from 'lucide-react';
 export { Combine } from 'lucide-react';
 // Session 26c: a smart playlist, following a folder.
 export { FolderSync } from 'lucide-react';
-// Session 44: back up to a folder playlist's parent folder.
-export { CornerLeftUp } from 'lucide-react';
 // Session 55, Part 7: Trim black and silence in a video's menu.
 export { Scissors } from 'lucide-react';
 // Session 26e: the Picture editor, and zooming the live picture.
@@ -181,6 +203,11 @@ export {
   Wand2,
   X,
 } from 'lucide-react';
+
+/** Pinned: the pin is in, filled (operator/MessagesPanel.tsx). */
+export const PinIn = forwardRef<SVGSVGElement, LucideProps>(function PinIn(props, ref) {
+  return createElement(Pin, { ...props, ref, fill: 'currentColor' });
+}) as LucideIcon;
 
 /**
  * Black-out (Session 25): a screen filled in, as the design lab draws it. One shape for black-out in

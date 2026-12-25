@@ -492,8 +492,22 @@ test('a ring once the work is done and never before; a list, a slider and a colu
     await win.mouse.up();
     await expect.poll(() => edge.evaluate((node) => getComputedStyle(node).transform)).toBe('none');
 
-    // A level, dragged past its most.
+    // A level, dragged past its most: a round knob's mark goes on a few degrees and comes back (alpha.31, the owner's
+    // knobs of 25 Dec); a line, as a contrast theme has it, gives as every line does.
     await win.getByTestId('tool-rail-audio').click();
+    const mark = win.getByTestId('sound-level-audio').locator('.level-knob b');
+    const turned = () => mark.evaluate((node) => Number.parseFloat(getComputedStyle(node).rotate));
+    await expect.poll(turned).toBe(135);
+    const round = await middle(mark);
+    await win.mouse.move(round.x, round.y);
+    await win.mouse.down();
+    await win.mouse.move(round.x, round.y - 200, { steps: 5 });
+    await expect.poll(turned).toBeGreaterThan(138);
+    expect(await turned()).toBeLessThanOrEqual(141);
+    await win.mouse.up();
+    await expect.poll(turned).toBe(135);
+    await win.emulateMedia({ contrast: 'more' });
+    await expect(mark).toBeHidden();
     const level = win.locator('[data-testid^="sound-level-"][data-testid$="-slider"]').first();
     await expect(level).toBeVisible();
     await expect.poll(() => level.evaluate((node) => node.getAnimations().length)).toBe(0);
@@ -507,6 +521,7 @@ test('a ring once the work is done and never before; a list, a slider and a colu
     await expect(level).toHaveValue('100');
     await win.mouse.up();
     await expect.poll(() => level.evaluate((node) => getComputedStyle(node).transform)).toBe('none');
+    await win.emulateMedia({ contrast: 'no-preference' });
 
     // Fitts: what is smaller than 32 px to a press, noted for the report.
     const small = await win.evaluate(() => {

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { lowerThirdName, shownLines, WHERE_NAMES } from '../../../shared/lower-third-words';
 import { useEngine } from '../engine/engine-store';
 import { clickedMany } from '../music/music-store';
+import { aboutToShow } from '../operator/about-to-show';
 import { isRemoveKey } from '../playlists/playlist-shared';
 import { Button, IconButton } from '../ui/Button';
 import { cx } from '../ui/cx';
@@ -140,6 +141,7 @@ export function LowerThirdsPanel({ platform }: { platform: string }) {
             aria-label="Lower thirds"
             data-testid="lower-thirds"
             data-targets-box31=""
+            data-follow31=""
             className="relative max-h-64 space-y-1 overflow-y-auto focus:outline-none"
             onPointerDown={operateOnly ? undefined : box.onPointerDown}
             onKeyDown={(e) => {
@@ -165,6 +167,7 @@ export function LowerThirdsPanel({ platform }: { platform: string }) {
                   data-id={lt.id}
                   data-up={up ? 'true' : undefined}
                   data-marked={chosen ? 'true' : undefined}
+                  {...aboutToShow({ lowerThirdId: lt.id })}
                 >
                   <button
                     type="button"

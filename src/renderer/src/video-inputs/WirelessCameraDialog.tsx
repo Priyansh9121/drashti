@@ -179,7 +179,8 @@ export function WirelessCameraDialog({ editing, back }: { editing: VideoInput | 
           <Button onClick={closeInputDialog}>Close</Button>
           <Button
             variant="primary"
-            disabled={busy || nameError !== null || (currentId ? !current : !status?.on)}
+            busy={busy}
+            disabled={nameError !== null || (currentId ? !current : !status?.on)}
             onClick={() => void save()}
           >
             {currentId ? 'Save' : 'Add and pair'}
@@ -218,11 +219,12 @@ export function WirelessCameraDialog({ editing, back }: { editing: VideoInput | 
               {camera ? stateWords[camera.state] : 'Not connected'}
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button disabled={busy || !status?.on} onClick={() => void run(() => api.pair(currentId))}>
+              <Button busy={busy} disabled={!status?.on} onClick={() => void run(() => api.pair(currentId))}>
                 Pair or reconnect…
               </Button>
               <Button
-                disabled={busy || !status?.on}
+                busy={busy}
+                disabled={!status?.on}
                 onClick={() => void run(() => api.disconnect(currentId))}
               >
                 Disconnect
@@ -263,7 +265,7 @@ export function WirelessCameraDialog({ editing, back }: { editing: VideoInput | 
           </p>
           <div className="flex flex-wrap gap-2">
             {status?.configured && (
-              <Button disabled={busy} onClick={() => void run(() => api.setOn(!status.on))}>
+              <Button busy={busy} onClick={() => void run(() => api.setOn(!status.on))}>
                 {status.on ? 'Stop connections' : 'Start connections'}
               </Button>
             )}
@@ -271,7 +273,7 @@ export function WirelessCameraDialog({ editing, back }: { editing: VideoInput | 
               {status?.configured ? 'Change secure setup…' : 'Set up secure connections…'}
             </Button>
             {status?.configured && (
-              <Button disabled={busy} onClick={() => void run(() => api.forget())}>
+              <Button busy={busy} onClick={() => void run(() => api.forget())}>
                 Forget secure setup
               </Button>
             )}
@@ -307,7 +309,7 @@ export function WirelessCameraDialog({ editing, back }: { editing: VideoInput | 
                   Certificate expires {new Date(expires).toLocaleDateString()}.
                 </p>
               )}
-              <Button disabled={busy || !origin.trim()} onClick={() => void configure()}>
+              <Button busy={busy} disabled={!origin.trim()} onClick={() => void configure()}>
                 Choose certificate and key, then start
               </Button>
             </div>

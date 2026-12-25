@@ -87,7 +87,7 @@ export const PANEL_HELP = {
     chapter: 'phones',
     feature: 'The chat',
     doc: 'operator',
-    text: 'One group chat for this computer and the phones paired with it on the mandir’s Wi-Fi, showing today’s messages only and never on the screens or the stream. Type in the box and press Send to write as Operator; while it is closed, its own button shows how many new messages came in. For more people, show the Chat QR code in Phones; the bin beside a message’s time deletes it for everyone, Clear chat empties it, Remove… beside a person cuts their phone off, and Chat logs opens the folder where every message is kept.',
+    text: 'One group chat for this computer and the phones paired with it on the mandir’s Wi-Fi, showing today’s messages only and never on the screens or the stream. Type in the box and press Send to write as Operator; while it is closed, an envelope on its own button says that new messages came in. For more people, show the Chat QR code in Phones; the bin beside a message’s time deletes it for everyone, Clear chat empties it, Remove… beside a person cuts their phone off, and Chat logs opens the folder where every message is kept.',
     guide: '**Chat.** In **Chat**',
   },
   timers: {
@@ -103,7 +103,7 @@ export const PANEL_HELP = {
     chapter: 'playlists',
     feature: 'Wallpapers',
     doc: 'operator',
-    text: 'The pictures the hall sees whenever nothing is up: click one to use it, and click it again to use none (black). Drop pictures here, from the computer or from Media, or press Import…; pictures dropped on a wallpaper go round in it, each fading into the next. Its right-click menu has Edit wallpaper… (their order, seconds and fade), Rename… and Delete…, each with Undo.',
+    text: 'The pictures the hall sees whenever nothing is up: click one to use it, and click it again to use none (black). Drop pictures here, from the computer or from Media, press Import…, or have one painted with Make a background…; pictures dropped on a wallpaper go round in it, each fading into the next. Its right-click menu has Edit wallpaper… (their order, seconds and fade), Rename… and Delete…, each with Undo.',
     guide: '**Wallpapers** are the pictures the hall sees',
   },
   sabhaflow: {

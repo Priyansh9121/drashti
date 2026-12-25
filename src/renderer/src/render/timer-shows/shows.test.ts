@@ -879,12 +879,18 @@ const EDGES = {
   lion: edgeIn(1.24),
   flight: edgeIn(1.48),
   garland: edgeIn(1.48),
+  rangoli: edgeIn(1.24),
+  diyas: edgeIn(1.32),
+  circle: edgeIn(1.3),
+  watch: edgeIn(1.3),
 } as const;
+/** Whose digits throw a light on the air, made small and laid larger than this: it has no edge of its own. */
+const SOFT: Partial<Record<keyof typeof EDGES, number>> = { diyas: 4 };
 
 /** The highest a digit's upper edge has come in the frame being drawn (px). */
 let top = Infinity;
 /** How high the digits of a frame come, as a share of its height: of all that is drawn whole on a canvas its size. */
-function highest(show: DrawShow, f: ShowFrame, edge: number): number {
+function highest(show: DrawShow, f: ShowFrame, edge: number, soft = Infinity): number {
   top = Infinity;
   const watched = (canvas: FakeCanvas): FakeCanvas => {
     const own = canvas.context;
@@ -933,6 +939,7 @@ function highest(show: DrawShow, f: ShowFrame, edge: number): number {
         if (canvas.width !== f.w || canvas.height !== f.h || own.globalAlpha < 0.02) return;
         if (
           made.width === f.w ||
+          Math.hypot(a, b) > soft ||
           !/^(?:\d|10)$/u.test([...((made.says as Set<string> | undefined) ?? [])].join(''))
         )
           return;
@@ -989,7 +996,7 @@ it.each(Object.entries(EDGES))(
               );
               const seen = [frame, ...(since === 500 ? [standing(frame)] : [])];
               for (const f of seen) {
-                const high = highest(show, f, edge());
+                const high = highest(show, f, edge(), SOFT[name as keyof typeof EDGES]);
                 // A label of two lines ends at 0.24, and its shade, soft, at 0.26.
                 if (!(high > 0.25 && high < 0.85))
                   over.push(
@@ -1094,3 +1101,30 @@ it('the volcano’s sky goes down to the picture’s foot, however high its crat
     ).toBeGreaterThanOrEqual(h - 0.001);
   }
 });
+
+// Two whose numbers and steps are dear: a video plays behind them, and each second would hold it (alpha.31).
+it.each(['rangoli', 'diyas'] as const)(
+  'the %s of a coming second finds its pictures made',
+  { timeout: 90_000 },
+  async (name) => {
+    const show = (await justOpened())[name];
+    const { drawnBy, makeComing } = await import('./store');
+    /** The digits made in the frame with so much left. */
+    const made = (left: number): string[] => {
+      const before = page.made.length;
+      drawnBy(name, () => {
+        draw(show, frameOf({ name: '', left }, 1920, 1080));
+      });
+      return page.made.slice(before).flatMap((one) => ('id' in one ? [String(one.id)] : []));
+    };
+    const faults: string[] = [];
+    // The number alone in each of the last ten seconds, and 0:44 for 0:45, after the frames of the second before.
+    for (const second of [45, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2]) {
+      do made(second * 1000 - 500);
+      while (!makeComing());
+      const late = made((second - 1) * 1000 - 1).filter((id) => /^(strewn|cut)/u.test(id));
+      if (late.length > 0) faults.push(`${String(second - 1)}: ${late.join('; ')}`);
+    }
+    expect(faults).toEqual([]);
+  },
+);

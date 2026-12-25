@@ -158,8 +158,8 @@ describe('the operator window’s first show, as a token is taken', () => {
     return { lock, show };
   }
 
-  it('comes once the light is up, 1.2 s after the yes, however early the window was ready', () => {
-    expect(LIGHT_COMES_MS).toBe(1200);
+  it('comes once the light is up, 0.75 s after the yes, however early the window was ready', () => {
+    expect(LIGHT_COMES_MS).toBe(750);
     for (const ready of [0, 400, LIGHT_COMES_MS - 1]) {
       const { lock, show } = taken(ready);
       vi.advanceTimersByTime(LIGHT_COMES_MS - 1 - ready);
@@ -183,7 +183,7 @@ describe('the operator window’s first show, as a token is taken', () => {
     { type: 'mouseDown', modifiers: ['leftbuttondown'] },
     { type: 'touchStart' },
   ])('is hurried by a key or a press on the lock window, and a second one still lands there: %o', (input) => {
-    const { lock, show } = taken(400);
+    const { lock, show } = taken(200);
     lock.webContents.emit('input-event', {}, input);
     vi.advanceTimersByTime(SECOND_PRESS_MS / 2);
     lock.webContents.emit('input-event', {}, input);

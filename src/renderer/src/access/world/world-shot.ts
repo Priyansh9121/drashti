@@ -16,9 +16,9 @@ import type { Shot } from './world-scene';
 
 /**
  * The arrival: the seconds its light takes to its height, and the sun's angle there, clear over the edge. Drashti's own
- * window waits for it, 1.2 s after the yes at most (main/access/lock-goes.ts), and the page hears the yes 0.1 s late.
+ * window waits for it, 0.75 s after the yes at most (main/access/lock-goes.ts), and the page hears the yes 0.1 s late.
  */
-export const ARRIVAL_S = 1;
+export const ARRIVAL_S = 0.6;
 export const ARRIVAL_SUN = 113;
 /** Where its light first shows, on the edge. */
 const FIRST_LIGHT = 122;
@@ -128,7 +128,7 @@ export function shotOf(play: Playing, width: number, height: number): Shot {
     const stood = ((from % 360) + 360) % 360;
     ownSun = stood > 100 && stood < FIRST_LIGHT;
     rising = mix(ownSun ? stood : FIRST_LIGHT, ARRIVAL_SUN, smooth(s / (ARRIVAL_S * 0.8)));
-    // While the card draws its tick (0.3 s) the light is no more than a hint.
+    // As the card's tick begins the light is no more than a hint.
     arrival = smooth((s - 0.12) / (ARRIVAL_S - 0.12));
     // It stays at its height until this window goes, and nothing in it stops: ever so slowly we rise on, and the sun
     // with us.

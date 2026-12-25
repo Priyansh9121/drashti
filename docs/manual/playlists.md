@@ -73,7 +73,7 @@ In Pro Mode, the open playlist’s **⋯** has **Shuffle** and **Repeat all**, b
 
 **While you drag a row, the show goes on.** The show's keys and a clicker work as always, and **Space** is only **Next**: it never presses the row you hold. Let go to drop the row, or press **Esc** to leave it where it was.
 
-**Deleted by mistake?** Almost everything you delete comes back with **Undo**, in its old place: rows, playlists and folders, presentations, pictures, videos and sounds, audio playlists, messages, timers, lower thirds and wallpapers. A line at the foot of the left column says what went, with **Undo** beside it. It stays 10 seconds, longer while the mouse or the keyboard is on it. After that, **Cmd+Z** (Ctrl+Z on Windows) or **Edit**, then **Undo**, still brings it back, one change a press. Before it deletes a playlist, a folder or an audio playlist, Drashti asks. It asks too when something is on the screens or used somewhere, and says where.
+**Deleted by mistake?** Almost everything you delete comes back with **Undo**, in its old place: rows, playlists and folders, presentations, pictures, videos and sounds, audio playlists, messages, timers, lower thirds and wallpapers. A line at the foot of the left column says what went, with **Undo** beside it. It stays 10 seconds, longer while the mouse or the keyboard is on it. After that, **Cmd+Z** (Ctrl+Z on Windows) or **Edit**, then **Undo**, still brings it back, one change a press. Before it deletes a playlist, a folder or an audio playlist, Drashti asks. It asks too when something is on the screens or used somewhere, and says where. The few things that go for good, with no Undo, say **Hold to delete**: keep the button pressed until it is full, about a second. Let go early and nothing goes.
 
 ![A row taken out: the line at the foot of the left column has Undo](../screenshots/row-undo.png)
 
@@ -205,6 +205,8 @@ If a wallpaper says **Picture missing**, press **Find…** and choose its folder
 A picture that says **Convert picture**, such as HEIC, needs converting in **Media**. Until then the screens leave it out and the wallpaper's other pictures go round. LIVE explains when the wallpaper makes the screens black, including under **F12**.
 
 In Pro Mode the wallpapers are in a picker: the **Wallpaper** button shows the one in use, and the arrow beside it, **Choose the wallpaper**, opens them all, the one in use marked **In use**. A wallpaper with a picture missing or to convert is marked in the picker, with its notice and **Find…** at the top, and on the button's small picture too while the picker is shut (rest the mouse on the button to read why). With **Help** on, the picker has its own **?**, and **Got it** leaves the picker open. A video's **When it ends** choices are there from the start, before the picker is ever opened.
+
+**Make a background…** is for when you have no picture. Drashti paints 22 kinds itself: felt, water, misty hills, clouds, a mosaic and more. Choose one, then its colours. **Another one** paints the same kind afresh. **Use it** keeps it as a picture in the library and makes it the wallpaper; **Undo** takes it off again. The words on the large picture show how a kirtan reads on it. **From a picture…** makes six of the kinds, such as **Printed dots** and **Painting**, out of a picture of yours. In the slide editor it is under **Background**, for the slide you are on.
 
 ![The Wallpapers under the playlists: three placeholder wallpapers, the second chosen](../screenshots/wallpapers.png)
 

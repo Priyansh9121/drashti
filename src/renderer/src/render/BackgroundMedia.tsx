@@ -346,6 +346,8 @@ function VideoSlot({
       data-state={slot.state}
       data-media-id={mediaId}
       data-held-still={held ? 'true' : undefined}
+      // One that goes round behind the words, for hours maybe: what is drawn ahead goes on beside it (when-still.ts).
+      data-loops={layer.loop && !layer.cueId ? 'true' : undefined}
       muted
       playsInline
       crossOrigin={layer.cueId ? 'anonymous' : undefined}

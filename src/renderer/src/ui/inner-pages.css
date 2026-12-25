@@ -1,0 +1,31 @@
+/* The round key back from a page inside a panel (InnerPages.tsx): of its title's own colour, 24 px to see and 32 to hit. */
+.inner-back {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  --inner-back: light-dark(rgb(255 255 255 / 72%), color-mix(in srgb, currentColor 12%, transparent));
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 50%;
+  background: var(--inner-back);
+  color: var(--color-heading);
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -5px;
+    border-radius: 50%;
+  }
+  &:hover {
+    --inner-back: light-dark(#ffffff, color-mix(in srgb, currentColor 22%, transparent));
+  }
+  &:active {
+    --inner-back: color-mix(in srgb, currentColor 30%, transparent);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}

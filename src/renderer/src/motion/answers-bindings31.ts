@@ -182,6 +182,7 @@ export function installAnswers31(doc: Document): () => void {
     if (target?.matches(SEARCHES31)) mayEmpty([target]);
     const button = target?.closest('button');
     if (!button || button.closest('[data-show-control]')) return;
+    void import('./arrows').then(({ arrowGoes }) => arrowGoes(button));
     if (button.matches(ASKS)) {
       const place = refusingPlace31(button);
       if (place && !watching) refusalOf(place);

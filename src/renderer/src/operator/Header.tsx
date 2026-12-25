@@ -1,6 +1,6 @@
 import { ConsoleBrandTile, ConsoleModeGroup } from '../ui/ConsoleHeaderParts';
 import { useRef, type ReactNode } from 'react';
-import { useTopBarFolds } from './top-bar-fold';
+import { useTopBarDay, useTopBarFolds } from './top-bar-fold';
 import { HeaderCalendar } from './HeaderCalendar';
 import type { ToolRailPlacement } from './tool-dock-navigation';
 import './header-arrangement.css';
@@ -21,7 +21,7 @@ import { OscBadge } from '../osc/OscControl';
 import { openNetwork, useNetwork } from '../network/network-store';
 import { showToday } from './today-store';
 import { OnAirBadges } from '../stream/OnAirBadges';
-import { openStreamPanel } from '../stream/stream-store';
+import { openStreamPanel, useStream } from '../stream/stream-store';
 import { enterSimpleMode } from './mode-store';
 import { useDoubleClickSwitch } from './mode-switch';
 import { openPip } from './pip-open';
@@ -31,6 +31,7 @@ import { Tooltip } from '../ui/Tooltip';
 import { cx } from '../ui/cx';
 import { LiveStatus, ScreensSummary } from './StatusLine';
 import { ScreenSwitchButtons } from './ScreenSwitches';
+import { TopCards } from './TopCards';
 import {
   COMPACT_HEADER_GAP,
   CROWDED_STATES_GAP,
@@ -65,7 +66,7 @@ function Words({
 const PIP_LIT = 'bg-[#1b1519]! text-white! hover:bg-[#33262b]! [--color-live-edge:#ff453a]';
 
 /** Picture in Picture ↗ in the top bar, Pro Mode's and (alpha.31) Simple Mode's: it opens the tool's own window. */
-export function TopPip({ crowded = false }: { crowded?: boolean }) {
+export function TopPip({ crowded = false, card = false }: { crowded?: boolean; card?: boolean }) {
   // The box on the screens now (the show's): lit, red with a dot (alpha.28 P6).
   // Lit for the show's box alone: the practice show never has one (it leaves the hall's alone), as the bottom
   // strip's Take off was unlit there until alpha.28.
@@ -80,6 +81,7 @@ export function TopPip({ crowded = false }: { crowded?: boolean }) {
             : 'Picture in Picture: opens its own window, to show something small in a corner of the screens'
         }
         side="bottom"
+        pointer={!card}
       >
         <Button
           variant="ghost"
@@ -88,6 +90,8 @@ export function TopPip({ crowded = false }: { crowded?: boolean }) {
             openPip();
           }}
           data-testid="open-pip"
+          data-follow-row31=""
+          data-card={card ? 'pip' : undefined}
           data-tool-icon-owner="picture-in-picture"
           style={toolIdentityStyle('picture-in-picture')}
           data-live={pipOn ? 'true' : undefined}
@@ -130,11 +134,14 @@ export function Header({
   onOpenScreens,
   extra,
   arranged = false,
+  screensOpen = false,
   day,
   tools,
   toolPlacement = 'topbar',
 }: {
   arranged?: boolean;
+  /** Screens and sound stands open: its key is lit, as Stream's and Phones' are over theirs. */
+  screensOpen?: boolean;
   day?: ReactNode;
   tools?: ReactNode;
   toolPlacement?: ToolRailPlacement;
@@ -150,8 +157,13 @@ export function Header({
   // with Phones off (top-bar.ts).
   // A side rail has no header chips to fold, but its states still need the same measured give-way order.
   const header = useRef<HTMLElement>(null);
-  useTopBarFolds(arranged && toolPlacement !== 'topbar', header, 0, 0);
+  const keys = useRef<HTMLDivElement>(null);
+  const pillFrom = toolPlacement === 'topbar' ? 1920 : 1440;
+  useTopBarFolds(arranged && toolPlacement !== 'topbar', header, 0, 0, pillFrom);
+  const dayRound = useTopBarDay((s) => s.round);
   const crowded = useNetwork((s) => s.status?.on ?? false);
+  const phonesOpen = useNetwork((s) => s.open);
+  const streamOpen = useStream((s) => s.panelOpen);
   // To Simple Mode: a double-click (or Enter twice), nothing else (the owner, 11 Nov 2026); one click says so.
   const toSimple = useDoubleClickSwitch('Simple Mode', () => void enterSimpleMode());
   const headerStates = (
@@ -171,12 +183,15 @@ export function Header({
   );
   const auxiliaryControls = (
     <>
-      <Tooltip content="Stream: to YouTube, and recording" side="bottom">
+      <Tooltip content="Stream: to YouTube, and recording" side="bottom" pointer={!arranged}>
         <Button
           variant="ghost"
           icon={Radio}
           onClick={openStreamPanel}
           data-testid="open-stream"
+          data-follow-row31=""
+          data-card="stream"
+          data-chosen={streamOpen ? '' : undefined}
           className={iconClass('stream', crowded)}
         >
           <Words button="stream" crowded={crowded}>
@@ -184,12 +199,19 @@ export function Header({
           </Words>
         </Button>
       </Tooltip>
-      <Tooltip content="Phones and tablets on this Wi-Fi: a remote, a stage screen" side="bottom">
+      <Tooltip
+        content="Phones and tablets on this Wi-Fi: a remote, a stage screen"
+        side="bottom"
+        pointer={!arranged}
+      >
         <Button
           variant="ghost"
           icon={Smartphone}
           onClick={openNetwork}
           data-testid="open-network"
+          data-follow-row31=""
+          data-card="phones"
+          data-chosen={phonesOpen ? '' : undefined}
           className={iconClass('phones', crowded)}
         >
           <Words button="phones" crowded={crowded}>
@@ -199,7 +221,7 @@ export function Header({
       </Tooltip>
     </>
   );
-  const pip = <TopPip crowded={crowded} />;
+  const pip = <TopPip crowded={crowded} card={arranged} />;
   const pipInTools = arranged && toolPlacement === 'topbar';
   return (
     <header
@@ -253,36 +275,49 @@ export function Header({
         data-top-group=""
         data-crowded={crowded ? 'true' : undefined}
       >
-        {/* Its tooltip names it, as it may show its icon alone (top-bar.ts). */}
-        {auxiliaryControls}
-        <Divider />
-        {/* Picture in Picture (alpha.27, the owner's review of 8 Dec, item 9: "add Picture in Picture to the TOP
+        {/* The keys that open something and say how it stands lie in one tray of the bar's own glass (alpha.31), a light
+              going with the mouse from one to the next (ui/follow-light.ts) and one card under them (TopCards.tsx),
+              which names what stands as its icon alone (top-bar.ts). */}
+        <div ref={keys} data-top-keys="" data-follow31="" data-follow31-live="">
+          {auxiliaryControls}
+          <Divider />
+          {/* Picture in Picture (alpha.27, the owner's review of 8 Dec, item 9: "add Picture in Picture to the TOP
               header near Screens/Stream/Phones"), where Ready? was until then. Since alpha.28 (P6, P8; the owner: "only
               on top, i click and a new window opens") it opens Picture in Picture's own window, marked ↗ as a window
               of its own, as Tools › Picture in Picture… does: the source is chosen there, never here. While the box is
               up it is lit: a red tint and a red dot in its icon's place (the same room, so nothing moves), its name the
               same and its tooltip saying so. Its tooltip names it, as it may show its icon alone (top-bar.ts), and then
               its ↗ goes with its words. */}
-        {!pipInTools && pip}
-        <Divider />
-        {/* Screens and the switches always keep their words (top-bar.ts); since alpha.24 a ghost too, no box. Since
+          {!pipInTools && pip}
+          <Divider />
+          {/* Screens and the switches always keep their words (top-bar.ts); since alpha.24 a ghost too, no box. Since
               alpha.28.1 (the status bar went) how many screens show is in its icon's place, a pill of its own that opens
               the screens dashboard, in the warning colours while a screen is in trouble. */}
-        <ScreensSummary onOpen={openDashboard} />
-        <Tooltip content="Screens and sound" kbd={shortcutText('openScreens', platform)} side="bottom">
-          <Button
-            variant="ghost"
-            onClick={onOpenScreens}
-            className={`${GROUP_BUTTON} px-1.25! min-[1200px]:pr-2! min-[1200px]:pl-2.5!`}
+          <ScreensSummary onOpen={openDashboard} card={arranged} />
+          <Tooltip
+            content="Screens and sound"
+            kbd={shortcutText('openScreens', platform)}
+            side="bottom"
+            pointer={!arranged}
           >
-            Screens
-          </Button>
-        </Tooltip>
-        {/* Audience and Stage (Session 50): this computer's screens of each kind, off and on. */}
-        <ScreenSwitchButtons platform={platform} iconWords={arranged} />
+            <Button
+              variant="ghost"
+              onClick={onOpenScreens}
+              data-follow-row31=""
+              data-card="screens"
+              data-chosen={screensOpen ? '' : undefined}
+              className={`${GROUP_BUTTON} px-1.25! min-[1200px]:pr-2! min-[1200px]:pl-1!`}
+            >
+              Screens
+            </Button>
+          </Tooltip>
+          {/* Audience and Stage (Session 50): this computer's screens of each kind, off and on. */}
+          <ScreenSwitchButtons platform={platform} iconWords={arranged} />
+        </div>
+        {arranged && <TopCards keys={keys} platform={platform} />}
         <Divider />
         {/* The time of day (alpha.31): four colours in one pill of glass; a round key where the bar has no room for it. */}
-        {arranged && <HeaderDaySwitch wideFrom={toolPlacement === 'topbar' ? 1920 : 1440} />}
+        {arranged && <HeaderDaySwitch wideFrom={pillFrom} round={dayRound} />}
         {/* Its tooltip names it, as it may show its icon alone (top-bar.ts). */}
         <ConsoleModeGroup mode="pro" toggle={toSimple}>
           <Tooltip

@@ -5,24 +5,30 @@ import { TIMER_KIND_NAMES } from '../../../shared/timers';
 import { useEngine } from '../engine/engine-store';
 import { TimerText } from '../render/TimerText';
 import { Button } from '../ui/Button';
-import { TextInput } from '../ui/Field';
+import { Field } from '../ui/Field';
 import { CalendarDays, Monitor, Plus, Timer } from '../ui/icons';
 import { START_COUNTDOWN_NAME } from '../../../shared/timer-look';
 import { TimerKeys } from './TimerKeys';
-import { TimerLookDialog } from './TimerLookDialog';
 import { openCalendar } from '../calendar/calendar-store';
 import { LIVE_SECTION, Panel } from '../ui/Panel';
 import { insetCard } from '../ui/cards';
 import { TOOL_ROW } from './tool-row';
+import { chunk31 } from '../ui/chunk31';
 import { cx } from '../ui/cx';
 import { LineFigure } from '../ui/LineFigure';
 import { EmptyState } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import { useRowsDrawn } from '../ui/rows-drawn';
+import { aboutToShow } from './about-to-show';
 import { dispatch } from './actions';
 import { useOperateOnly } from '../simple/simple-features-store';
 
 const NO_TIMERS: TimerState[] = [];
+
+export const timerLook = chunk31(() => import('./TimerLookDialog'));
+const TimerLookDialog = timerLook.part((m) => m.TimerLookDialog);
+export const timeField = chunk31(() => import('../ui/TimeInput'));
+const TimeInput = timeField.part((m) => m.TimeInput);
 
 /**
  * One card a timer, as a message has (alpha.31): its name and time, then its keys in words: Start (or Pause, or Stop for a
@@ -44,6 +50,7 @@ function TimerRow({ t, shown, onLook }: { t: TimerState; shown: boolean; onLook:
       data-tool-row=""
       // relative: its words for a screen reader (sr-only, absolute) stay inside the scrolling column.
       className={cx(TOOL_ROW, 'relative space-y-1.5 px-2.5 py-2')}
+      {...aboutToShow({ timerId: t.id })}
     >
       <div className="flex items-center gap-2">
         <Truncate text={t.name} className="flex-1 text-sm font-medium" />
@@ -120,17 +127,9 @@ function StartCountdown({ onDone }: { onDone: () => void }) {
         A countdown to the sabha’s time over the wallpaper, on the audience and the stage. It goes by itself
         at zero.
       </p>
-      <label className="flex items-center gap-2 text-xs text-muted">
-        The sabha’s time
-        <TextInput
-          aria-label="The sabha’s time"
-          type="time"
-          value={at}
-          onChange={(e) => {
-            setAt(e.target.value);
-          }}
-        />
-      </label>
+      <Field label="The sabha’s time" layout="inline" className="flex-wrap">
+        <TimeInput data-testid="sabha-time" value={at} onChange={setAt} />
+      </Field>
       {problem && (
         <p role="alert" className="text-xs text-warning-fg">
           {problem}

@@ -55,7 +55,13 @@ const CODE = readdirSync(SHOWS_AT)
   .map((file) => readFileSync(join(SHOWS_AT, file), 'utf8'))
   .join('\n');
 const RENDERED = SHOWS.filter((show) => new RegExp(`\\bart\\(\\s*'${show}'`, 'u').test(CODE));
-const FILES = CODE.match(/from '\.\/pictures\/[^']+\.webp'/gu)?.length ?? 0;
+const webps = (code: string) => code.match(/from '\.\/[^']+\.webp'/gu)?.length ?? 0;
+/** The files of Journey through universes' worlds: only a page that has a graphics chip asks for them. */
+const WORLDS = [join(SHOWS_AT, 'universes-gl.ts'), join(SHOWS_AT, '..', 'earth', 'earth.ts')]
+  .map((file) => webps(readFileSync(file, 'utf8')))
+  .reduce((sum, n) => sum + n, 0);
+/** Every other file a show is drawn from. */
+const FILES = webps(CODE) - webps(readFileSync(join(SHOWS_AT, 'universes-gl.ts'), 'utf8'));
 /** As many shows keep theirs on a page. */
 const KEPT = 4;
 /** Where a picture or the figures go: A31_OUT keeps them when the tests pass too. */
@@ -615,6 +621,9 @@ test('A label of any length ends above the digits of every show, whatever the ha
   test.setTimeout(1_800_000);
   const table: string[] = [];
   const wrong: string[] = [];
+  await hall.reload();
+  await outputReady(hall);
+  await watchFiles(hall);
   for (const [width, height] of SHAPES) {
     const shape = `${String(width)} x ${String(height)}`;
     await hallShape(width, height, 1 / 3);
@@ -652,6 +661,11 @@ test('A label of any length ends above the digits of every show, whatever the ha
       const look = { digits: show, over: 'wallpaper', label: 'Placeholder' } as const;
       await dress(look);
       const zero = (await startAndShow()) + 120_000;
+      // Its rendered pictures are here before two drawings are compared: where they come between, they are the difference.
+      if (RENDERED.includes(show))
+        await expect
+          .poll(async () => (await drawing(hall, ON_HALL)).pictures, { message: show })
+          .toBeGreaterThan(0);
       for (const left of [74_400, 10_400, 9900, 9650, 9300, 4900, 4650, 4300, 900]) {
         let top = NaN;
         for (const font of ['Noto Sans', 'Libre Baskerville'] as const) {
@@ -705,6 +719,60 @@ test('A label of any length ends above the digits of every show, whatever the ha
           `label-${shape.replaceAll(' ', '')}-${show}-${String(highest.left)}-${font.slice(0, 5).trim()}`,
         );
       }
+    }
+  }
+  expect(wrong).toEqual([]);
+});
+
+test('Where the time stands in dark glass, so does its label: a pill close round it, never cut, clear of the time', async () => {
+  test.skip(!SHOWS.includes('universes'), 'the one show whose time stands in glass');
+  const wrong: string[] = [];
+  for (const [width, height] of SHAPES) {
+    await hallShape(width, height, 1 / 3);
+    for (const [name, label, rows] of [
+      ['short', 'The sabha starts in', 1],
+      ['gujarati', 'સભા શરૂ થવામાં બાકી સમય', 1],
+      ['long', 'Placeholder words of a label that is as long '.repeat(2).slice(0, 80).trim(), 2],
+      ['long-gujarati', 'નમૂનાના શબ્દો અહીં લાંબા છે '.repeat(3).slice(0, 80).trim(), 2],
+      ['address', 'placeholder.example.org/a-long-address-with-no-space-in-it', 1],
+    ] as const) {
+      await holdClock(app, null);
+      await dress({ digits: 'universes', over: 'wallpaper', label });
+      await at((await startAndShow()) + 45_600);
+      const box = hall.getByTestId('audience-timer-label');
+      await expect(box).toHaveText(label);
+      const { pill, words, letter, lines, page } = await box.evaluate(async (e) => {
+        await document.fonts.ready;
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const rect = (of: Element | null | undefined) => {
+          const { left, right, top, bottom } = of?.getBoundingClientRect() ?? new DOMRect(NaN);
+          return { left, right, top, bottom };
+        };
+        const its = e.querySelector('[data-calm] + span');
+        return {
+          pill: rect(its?.previousElementSibling),
+          words: rect(its),
+          // In the page's own pixels, as the boxes are: the hall's picture is drawn smaller here.
+          letter:
+            (parseFloat(getComputedStyle(e).fontSize) * e.getBoundingClientRect().width) /
+            (e as HTMLElement).offsetWidth,
+          lines: new Set([...(its?.getClientRects() ?? [])].map(({ top }) => Math.round(top))).size,
+          page: { width: innerWidth, height: innerHeight },
+        };
+      });
+      const beside = [words.left - pill.left, pill.right - words.right].map((n) => n / letter);
+      const is = {
+        // As much on either side, and no more than a letter: it is round these words and no others.
+        close: beside.every((n) => n > 0.7 && n < 1.1),
+        whole: pill.left >= 0 && pill.right <= page.width && pill.top >= 0,
+        clear: pill.bottom / page.height < 0.26,
+        round: pill.top < words.top + letter * 0.1 && pill.bottom > words.bottom - letter * 0.1,
+        rows: rows === 1 || lines >= 2,
+        read: letter >= page.height * 0.025,
+      };
+      if (!Object.values(is).every(Boolean))
+        wrong.push(`${String(width)} x ${String(height)}, ${name}: ${JSON.stringify({ is, beside, lines })}`);
+      await still(`pill-${String(width)}-${name}`);
     }
   }
   expect(wrong).toEqual([]);
@@ -1098,7 +1166,9 @@ test('A show whose rendered pictures come late has its time until then, on the s
   // minute after they were drawn, but for the one that is up.
   const all = (list: readonly number[]) => list.reduce((sum, n) => sum + n, 0);
   const { asked, alive } = await files(hall);
-  expect(asked).toBe(all(eachAsked));
+  // Journey through universes asks for its worlds' files too, once its stills are here and where there is a chip.
+  const first = all(eachAsked);
+  expect(SHOWS.includes('universes') ? [first, first + WORLDS] : [first]).toContain(asked);
   expect(alive).toBeLessThanOrEqual(all(eachAsked.slice(-KEPT)));
   expect(alive).toBeGreaterThanOrEqual(eachAsked.at(-1) ?? 0);
 });
@@ -1142,7 +1212,7 @@ test('The gallery has every rendered picture drawn, and lets go of what it does 
   const { asked, alive } = await files(win);
   if (RENDERED.length > KEPT) expect(alive).toBeLessThan(asked);
   // Loaded one show after another, none is let go before it is drawn: no file is loaded twice.
-  if (SHOWS.length === TIMER_SHOWS.length) expect(asked).toBe(FILES);
+  if (SHOWS.length === TIMER_SHOWS.length) expect([FILES, FILES + WORLDS]).toContain(asked);
   await look.getByRole('button', { name: 'Cancel' }).click();
   await expect(look).toHaveCount(0);
   // Closed: a minute later none is kept for nothing.

@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import Database from 'better-sqlite3';
 import { join } from 'node:path';
 import {
+  holdTo,
   launchApp,
   needsRealScreen,
   operatorPage,
@@ -183,7 +184,7 @@ test('a screen, and a group with one, ask before the hall goes dark; an empty gr
         return ask && live ? live.x - (ask.x + ask.width) : null;
       })
       .toBeGreaterThanOrEqual(0);
-    await gone.getByRole('button', { name: 'Remove' }).click();
+    await holdTo(gone, 'remove');
     await expect(win.getByTestId('screen-row')).toHaveCount(0);
 
     // Nothing to lose: no question.

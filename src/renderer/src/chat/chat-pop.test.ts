@@ -12,6 +12,7 @@ import {
   type ChatPop,
   popAfter,
   popChangesAt,
+  popHeld,
   popPhase,
   popText,
   popWords,
@@ -140,6 +141,32 @@ describe('it stays about 10 s, then fades (no fade with reduced motion)', () => 
     expect(popChangesAt(pop, T0 + 2000, 0)).toBe(T0 + CHAT_POP_MS);
     expect(popChangesAt(pop, T0 + CHAT_POP_MS, 0)).toBeNull();
     expect(popChangesAt(null, T0, FADE)).toBeNull();
+  });
+});
+
+describe('it waits while it is pointed at (alpha.31), as the Undo line does', () => {
+  const pop: ChatPop = { message: message(A, 'Placeholder words'), more: 0, at: T0 };
+  const held = popHeld(pop, true, T0 + 4000);
+
+  it('stays up however long the pointer rests on it, and no timer runs', () => {
+    expect(popPhase(held, T0 + 60_000, FADE)).toBe('up');
+    expect(popChangesAt(held, T0 + 60_000, FADE)).toBeNull();
+    expect(popHeld(held, true, T0 + 5000), 'the pointer moving on it changes nothing').toBe(held);
+    expect(popHeld(pop, false, T0 + 5000), 'nor one that leaves without having held it').toBe(pop);
+    expect(popHeld(null, true, T0)).toBeNull();
+  });
+
+  it('left, it goes on with what it had, and at least 2 s', () => {
+    expect(popChangesAt(popHeld(held, false, T0 + 60_000), T0 + 60_000, FADE)).toBe(T0 + 66_000);
+    const late = popHeld(popHeld(pop, true, T0 + 9900), false, T0 + 20_000);
+    expect(popChangesAt(late, T0 + 20_000, FADE)).toBe(T0 + 22_000);
+  });
+
+  it('a newer message in its place is held too, with all its own time after', () => {
+    const next = popAfter(held, [message(B, 'Placeholder newer')], T0 + 30_000, FADE);
+    expect(next?.more).toBe(1);
+    expect(popPhase(next, T0 + 90_000, FADE)).toBe('up');
+    expect(popChangesAt(popHeld(next, false, T0 + 90_000), T0 + 90_000, FADE)).toBe(T0 + 100_000);
   });
 });
 

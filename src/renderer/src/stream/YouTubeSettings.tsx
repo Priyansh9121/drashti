@@ -11,7 +11,9 @@ import {
 } from '../../../shared/youtube';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
+import { DateInput, writeDate } from '../ui/DateInput';
 import { Field, Select, Textarea, TextInput } from '../ui/Field';
+import { HoldButton } from '../ui/HoldButton';
 import { CalendarDays, RefreshCw } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { SectionTitle } from '../ui/Panel';
@@ -19,6 +21,8 @@ import { Loading } from '../ui/States';
 import { Waiting } from '../ui/Waiting';
 import { Toggle } from '../ui/Toggle';
 import { usePersistentState } from '../ui/persist';
+import { writeTime } from '../ui/time-wheel';
+import { TimeInput } from '../ui/TimeInput';
 import { useStream } from './stream-store';
 import { connectYouTube, loadUpcoming, useYouTube, youtubeAction } from './youtube-store';
 import { linkWords, whenWords } from './youtube-words';
@@ -96,11 +100,7 @@ function nextHour(): { date: string; time: string } {
   const at = new Date();
   at.setMinutes(0, 0, 0);
   at.setHours(at.getHours() + 1);
-  const two = (n: number) => String(n).padStart(2, '0');
-  return {
-    date: `${String(at.getFullYear())}-${two(at.getMonth() + 1)}-${two(at.getDate())}`,
-    time: `${two(at.getHours())}:${two(at.getMinutes())}`,
-  };
+  return { date: writeDate(at), time: writeTime({ h: at.getHours(), m: 0 }) };
 }
 
 /** A privacy as the window remembers it. */
@@ -141,7 +141,8 @@ function ScheduleDialog({ profile, onClose }: { profile: StreamProfile; onClose:
             type="submit"
             form={formId}
             variant="primary"
-            disabled={busy || title.trim() === '' || !Number.isFinite(startsAt)}
+            busy={busy}
+            disabled={title.trim() === '' || !Number.isFinite(startsAt)}
             data-testid="youtube-schedule-save"
           >
             Schedule on YouTube
@@ -194,24 +195,15 @@ function ScheduleDialog({ profile, onClose }: { profile: StreamProfile; onClose:
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Date">
-            <TextInput
-              type="date"
+            <DateInput
               value={date}
+              min={writeDate(new Date())}
               data-testid="youtube-date"
-              onChange={(e) => {
-                setDate(e.target.value);
-              }}
+              onChange={setDate}
             />
           </Field>
           <Field label="Starts at">
-            <TextInput
-              type="time"
-              value={time}
-              data-testid="youtube-time"
-              onChange={(e) => {
-                setTime(e.target.value);
-              }}
-            />
+            <TimeInput value={time} data-testid="youtube-time" onChange={setTime} />
           </Field>
         </div>
         <div className="grid grid-cols-2 gap-3">
@@ -275,7 +267,7 @@ function Upcoming({ profile, inUse }: { profile: StreamProfile; inUse: boolean }
         <Button
           size="sm"
           icon={RefreshCw}
-          disabled={busy}
+          busy={busy}
           onClick={() => void loadUpcoming()}
           data-testid="youtube-refresh"
         >
@@ -300,7 +292,8 @@ function Upcoming({ profile, inUse }: { profile: StreamProfile; inUse: boolean }
               ) : (
                 <Button
                   size="sm"
-                  disabled={busy || inUse}
+                  busy={busy}
+                  disabled={inUse}
                   data-testid="youtube-use"
                   onClick={() =>
                     void youtubeAction(() => window.drashti.youtube.useBroadcast(profile.id, b.id))
@@ -394,7 +387,7 @@ export function YouTubeSettings({ profile }: { profile: StreamProfile }) {
                 <Button
                   size="sm"
                   variant="primary"
-                  disabled={busy}
+                  busy={busy}
                   data-testid="youtube-sign-in"
                   onClick={() => void youtubeAction(() => window.drashti.youtube.signIn())}
                 >
@@ -404,13 +397,11 @@ export function YouTubeSettings({ profile }: { profile: StreamProfile }) {
               <Button size="sm" onClick={() => setSettingUp(true)}>
                 Replace the sign-in client…
               </Button>
-              <Button
+              <HoldButton
+                to="remove the sign-in client"
                 size="sm"
-                variant="danger"
-                onClick={() => void youtubeAction(() => window.drashti.youtube.removeClient())}
-              >
-                Remove the sign-in client
-              </Button>
+                onHeld={() => void youtubeAction(() => window.drashti.youtube.removeClient())}
+              />
             </div>
           ) : (
             <>

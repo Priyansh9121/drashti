@@ -47,6 +47,26 @@ function setup(appDefault: Transition = { kind: 'cut', durationMs: 0 }) {
 }
 
 describe('transitions', () => {
+  it('say ahead when the next slide comes with Through the universes, so that the screens make its worlds ready', () => {
+    const { engine, source, setDefault } = setup();
+    const universes: Transition = { kind: 'universes', durationMs: 2800 };
+    source.set('u', [textSlide('u1', 'One'), textSlide('u2', 'Two'), textSlide('u3', 'Three')], [], {
+      // The first is a cut: pressed while a change still runs, this one is a Fade (asPressed).
+      transitions: [{ kind: 'cut', durationMs: 0 }, universes, null],
+      transition: dissolve(600),
+    });
+    engine.dispatch({ type: 'goLive', presentationId: 'u', slideIndex: 0 });
+    expect(engine.current.next).toMatchObject({ slideIndex: 1, universes: true });
+    engine.dispatch({ type: 'next' });
+    expect(engine.current.layers.slide?.transition).toEqual(universes);
+    expect(engine.current.next).toMatchObject({ slideIndex: 2 });
+    expect(engine.current.next).not.toHaveProperty('universes');
+    // As Drashti's default, too.
+    setDefault(universes);
+    engine.dispatch({ type: 'goLive', presentationId: 'plain', slideIndex: 0 });
+    expect(engine.current.next).toMatchObject({ slideIndex: 1, universes: true });
+  });
+
   it('come from the slide, else the presentation, else Drashti’s default; a cut is left out', () => {
     const { engine, setDefault } = setup();
     engine.dispatch({ type: 'goLive', presentationId: 'p', slideIndex: 0 });
@@ -86,6 +106,35 @@ describe('transitions', () => {
       background: { kind: 'media', mediaId: 'pic-3', media: 'image', fit: 'fit', loop: false },
     });
     expect(engine.current.layers.background).not.toHaveProperty('fade');
+  });
+
+  it('a slide pressed again while a change still runs brings its background by the same Fade, and a short one by its least time', () => {
+    const { engine, source } = setup();
+    const by = (kind: Transition['kind'], durationMs: number) => {
+      const of = (name: string) => [textSlide(`${name}-a`, 'One'), textSlide(`${name}-b`, 'Two')];
+      source.set(kind, of(kind), [[bg(`${kind}-1`)], [bg(`${kind}-2`)]], {
+        transition: { kind, durationMs },
+      });
+      engine.dispatch({ type: 'goLive', presentationId: kind, slideIndex: 0 });
+    };
+    const both = () => {
+      const { slide, background } = engine.current.layers;
+      expect(background).toMatchObject({ fade: { at: slide?.shownAt } });
+      return [slide?.transition, background?.kind === 'media' ? background.fade?.durationMs : null];
+    };
+    by('universes', 300);
+    expect(both()).toEqual([{ kind: 'universes', durationMs: 1200 }, 1200]);
+    engine.dispatch({ type: 'next' });
+    expect(both()).toEqual([dissolve(500), 500]);
+    by('liquid', 1000);
+    expect(both()).toEqual([dissolve(500), 500]);
+    // Saved with five seconds, the slide is drawn for its own most, and the background with it.
+    const long = setup();
+    long.source.set('p', [textSlide('a', 'One')], [[bg('pic-1')]], {
+      transition: { kind: 'dawn', durationMs: 5000 },
+    });
+    long.engine.dispatch({ type: 'goLive', presentationId: 'p', slideIndex: 0 });
+    expect(long.engine.current.layers.background).toMatchObject({ fade: { durationMs: 1500 } });
   });
 
   it('do not run again when the live slide is refreshed or put back after a restart', () => {

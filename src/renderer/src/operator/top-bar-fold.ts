@@ -4,7 +4,8 @@ import { create } from 'zustand';
 /*
  * How the arranged top bar with the tools in it gives way as it narrows (the lead's rulings of 16 Dec 2026), one
  * measured rule in place of fixed widths (the 1280 px fold; the group's words from 2064 or 2256 px, SC-RUN1 RC8):
- *   1. the group's words and Picture in Picture's words and ↗ become icons;
+ *   1. the group's words and Picture in Picture's words and ↗ become icons; with the tools at the side (alpha.31) the
+ *      time of day's pill is a round key first, then a long live line gives LINE_GIVES (topBarDayRound);
  *   2. a long live line (anything but "Nothing live": a deck's name · slide, a picture's name; the sound's name too)
  *      shortens, its full words in its title, down to the room "Nothing live" takes;
  *   3. the network's badge (Phones on) gives up its words for its icon and count, its words in its tooltip and for
@@ -29,6 +30,32 @@ export const TOP_BAR_CHIP = 60;
  * comes back, so a line a few pixels longer or shorter never folds and unfolds a chip, or the words, again and again.
  */
 export const UNFOLD_MARGIN = 16;
+
+/** With the tools at the side, what a long live line gives at its end before the group's words go, in px. */
+export const LINE_GIVES = 30;
+
+/** How much narrower the time of day is as its round key than as its pill (day-switch.css: 32 px and 4.1 times that). */
+export const DAY_GIVES = 99.2;
+
+/** Whether the time of day's pill has given way to its round key (Header.tsx). */
+export const useTopBarDay = create<{ round: boolean }>(() => ({ round: false }));
+
+/**
+ * Whether the time of day gives way: while something is live, where the group's words, the pill and the whole line do
+ * not fit together. `gave` it before, it stays so until nothing is live or the window is another size, so it never comes
+ * and goes with the slides. With nothing live it is always the pill.
+ */
+export function topBarDayRound(
+  { has, wordsRoom, full }: Pick<TopBarMeasure, 'has' | 'wordsRoom' | 'full'>,
+  live: boolean,
+  gave: boolean,
+): boolean {
+  return live && (gave || has - wordsRoom < full);
+}
+
+/** A live line's words with its counts at their widest ("slide 9 of 12" as "slide 00 of 12"): no slide changes what fits. */
+export const widestCounts = (words: string): string =>
+  words.replace(/\d+ of (\d+)/gu, (_, of: string) => `${'0'.repeat(of.length)} of ${of}`);
 
 /** On the arranged header while its group's words fit (header-arrangement.css shows them only then, from 1440 px). */
 export const WORDS_FIT = 'data-header-words-fit';
@@ -84,6 +111,8 @@ export interface TopBarMeasure {
   soundHidden?: boolean;
   /** How much wider the group and Picture in Picture are with their words than as icons (0 where they have none). */
   wordsRoom: number;
+  /** Nothing is live, and the line says what was: with the tools at the side it gives all it can before the words. */
+  past?: boolean;
 }
 
 /** The states' width in `m` with `folds` tools folded in place of those folded now. */
@@ -108,7 +137,7 @@ export function topBarSoundHidden(m: TopBarMeasure, folds: number): boolean {
  * The give-way order for one measure: the fewest tools folded for the floor with the network's badge as its icon and
  * the sound's part given way; the sound's part where it fits beside that floor and no tool is folded; the badge's words
  * where they fit beside the floor with the sound's part, the tools as folded; and the group's words only where no tool
- * is folded and the whole line fits beside them. Each comes back only with UNFOLD_MARGIN to spare.
+ * is folded and the whole line fits beside them (all but LINE_GIVES of it, with the tools at the side). Each comes back only with UNFOLD_MARGIN to spare.
  */
 export function topBarRoom(m: TopBarMeasure): { folds: number; words: boolean; badgeIcon: boolean } {
   const gives = Math.max(0, m.badgeGives);
@@ -122,7 +151,8 @@ export function topBarRoom(m: TopBarMeasure): { folds: number; words: boolean; b
   if (folds > 0 || soundHidden || m.wordsRoom <= 0) return { folds, words: false, badgeIcon };
   // The states' width with every tool back in the toolbar and the words shown.
   const room = states - m.wordsRoom;
-  return { folds, words: room >= m.full + (m.words ? 0 : UNFOLD_MARGIN), badgeIcon };
+  const line = m.count > 0 ? m.full : Math.max(m.floor, m.past ? 0 : m.full - LINE_GIVES);
+  return { folds, words: room >= line + (m.words ? 0 : UNFOLD_MARGIN), badgeIcon };
 }
 
 let pen: CanvasRenderingContext2D | null = null;
@@ -178,13 +208,15 @@ export function wordedWidth(header: Pick<HTMLElement, 'querySelectorAll'>): numb
  * measured `estimate` of them folded: null where `on` is false or before the first measure. It also shows the group's
  * words (WORDS_FIT on the header) where they fit, the network's badge's words (NETWORK_ICON) and the sound's part
  * (SOUND_HIDDEN) as they fit. Measured again as the window or the states change size, as what is in
- * the states changes (the live line, a badge, the access line), and as the fonts come.
+ * the states changes (the live line, a badge, the access line), and as the fonts come. From `dayFrom` px on the time of
+ * day is a pill where it fits (useTopBarDay).
  */
 export function useTopBarFolds(
   on: boolean,
   rail: RefObject<HTMLElement | null>,
   count: number,
   estimate: number,
+  dayFrom = Infinity,
 ): number | null {
   const [folds, setFolds] = useState<number | null>(null);
   const folded = useRef(estimate);
@@ -198,6 +230,8 @@ export function useTopBarFolds(
     if (!on || !host || !header || !states) return;
     let live = true;
     let wordsRoom = 0;
+    // The time of day gave way in a window this wide, for what is live.
+    let gave = 0;
     // What is said in the states changes at every slide, and each width read after a change has the bar laid out anew
     // (on an older computer a frame of it, alpha.31): the widths that stand are read first and together, the words'
     // room only as the bar may have changed (`all`), the sound's part only while there is one.
@@ -230,21 +264,33 @@ export function useTopBarFolds(
       }
       header.toggleAttribute(NETWORK_ICON, badgeIcon);
       header.toggleAttribute(SOUND_HIDDEN, soundHidden);
+      // With the tools at the side the line's counts are taken at their widest, and the time of day as its pill.
+      const line = count > 0 ? null : states.querySelector<HTMLElement>('[data-top-shortens]');
+      const said = line?.textContent ?? '';
+      const counts = line ? wordsWidth(line, widestCounts(said)) - wordsWidth(line, said) : 0;
+      const onAir = states.querySelector('[data-on-air]') !== null;
+      const day = innerWidth >= dayFrom;
+      const round = day && header.querySelector('[data-day-small]') !== null;
       const measured: TopBarMeasure = {
         count,
         folded: folded.current,
         words,
         // A chip not drawn yet (no width) counts as the stylesheet's.
         chip: chip !== undefined && chip > 0 ? chip : TOP_BAR_CHIP,
-        has: width + (words ? wordsRoom : 0),
-        full,
+        has: width + (words ? wordsRoom : 0) - (round ? DAY_GIVES : 0),
+        full: full + Math.max(0, counts),
         floor,
+        past: !onAir,
         badgeGives,
         badgeIcon,
         wordsRoom,
         soundGives: Math.max(0, floor - without),
         soundHidden,
       };
+      const givesWay = day && topBarDayRound(measured, onAir, gave === innerWidth);
+      gave = givesWay ? innerWidth : 0;
+      if (givesWay) measured.has += DAY_GIVES;
+      if (useTopBarDay.getState().round !== givesWay) useTopBarDay.setState({ round: givesWay });
       const next = topBarRoom(measured);
       header.toggleAttribute(WORDS_FIT, next.words);
       header.toggleAttribute(NETWORK_ICON, next.badgeIcon);
@@ -273,7 +319,8 @@ export function useTopBarFolds(
       header.removeAttribute(NETWORK_ICON);
       header.removeAttribute(SOUND_HIDDEN);
       useTopBarSoundHidden.setState({ hidden: false });
+      useTopBarDay.setState({ round: false });
     };
-  }, [on, rail, count]);
+  }, [on, rail, count, dayFrom]);
   return on ? folds : null;
 }

@@ -14,6 +14,7 @@
 2. Press **Show** (or Enter in the field).
 3. Change the words and press **Update** to put them up.
 4. Press **Take off** to remove it. In the main Drashti window, **F6** removes every message.
+5. Press the pin beside a message to put it on the quick bar and at the top of this list. Press it again to take it off (Pro Mode).
 
 ![The Messages panel: a message up on the screens, with its field, Update and Take off](../screenshots/messages-panel.png)
 
@@ -65,7 +66,7 @@ With **Dots**, a full-screen countdown's last 10 seconds stand alone and large. 
 
 ## An animated timer
 
-**What it is.** Twenty-two moving pictures for a timer on the hall's screens, six of them for children, with the time as part of the picture. Each plays full screen or in a corner.
+**What it is.** Twenty-nine moving pictures for a timer on the hall's screens, six of them for children, with the time as part of the picture. Each plays full screen or in a corner.
 
 **When you would use it.** For a countdown the whole hall watches, such as the end of a break. The children's ones are for a children's sabha.
 
@@ -96,6 +97,13 @@ For everyone:
 - **Mandir rises**: Swaminarayan Akshardham in Robbinsville, New Jersey, is built stone by stone before dawn. In the last ten seconds its kalashes turn to gold and its flags go up. At zero all ten flags fly, petals fall and the sun shines on the stone.
 - **Flight to sunrise**: one flight as long as your timer, from the stars over a sea of cloud, down over a dark valley with lit villages, and along its river toward the morning. In the last ten seconds the edge of the land burns brighter each second. At zero the sun comes up and its light runs down the valley.
 - **Garland**: marigolds, jasmine and red roses are threaded one by one on a gold string, on blue silk with a woven border. Half of the time, half of the garland. In the last ten seconds ten great lotuses close it. At zero it swings, and petals fall.
+- **Rangoli**: on dark polished stone a great rangoli grows ring by ring in coloured powder. At half the time, half of it is made. In the last ten seconds a lamp is lit beside it each second. At zero it glows, and petals fall on it.
+- **Thousand diyas**: a thousand clay lamps stand on wide steps by still water. They are lit row by row while night comes down. In the last ten seconds their light gathers in the number. At zero every flame rises at once, and their sparks go up and stay as stars.
+- **Journey through universes**: up through the clouds and away from the Earth, then on into other worlds: land rolled up all round you, a drop of water with a galaxy in it, great planets with rings. About once a minute the hall is flung from one into the next, against a skin of light that stretches and lets go. In the last ten seconds that happens every second. At zero it is still, and the sun comes up over the edge of the Earth. The time stands calm in dark glass all the while.
+- **Mercury**: numbers of liquid metal on black glass. Each digit flows into the next one, and drops run along the glass to the number beside it. At zero the metal draws together into one ball, which falls and spreads to a still, bright line.
+- **Crystal**: numbers cut into a block of clear crystal on dark velvet. In the last ten seconds one more of its faces lights up each second. At zero the whole block shines, then it is calm.
+- **Circle of light**: a ring of golden light runs round a disc of deep blue glass and closes as the time goes, over the first light of the morning. With the last minute the sky in the glass turns light, and the sun rises in it until it fills it at ten seconds. Then a point of light is lit on the ring each second. At zero the ring is whole round a golden sun; with a message, the sun goes up out of the ring into the morning sky.
+- **Grand watch**: the open works of a fine watch, its wheels turning together. In the last ten seconds it moves one clean step a second. At zero both hands meet at twelve and a light runs round its gold rim.
 
 **For children**, under a heading of their own:
 
@@ -128,7 +136,7 @@ Good to know:
 **How:**
 
 1. In **Timers**, press **Countdown to the start…**
-2. Set **The sabha’s time**.
+2. Set **The sabha’s time**: click it and type, for example `730p` for 7:30 in the evening. You can also turn its figures with the mouse wheel or drag them, and the two small arrows go a quarter of an hour at a time.
 3. Press **Show the countdown**.
 4. **Hide the countdown** takes it off sooner.
 

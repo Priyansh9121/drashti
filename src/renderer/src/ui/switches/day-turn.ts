@@ -14,14 +14,10 @@ import { paintDay, standAt } from './day-look';
 /** Which stop a colour is; -1 for every other one. */
 export const stopOf = (id: string | undefined): number => SWITCH_STOPS.findIndex((stop) => stop === id);
 
-/** Its movement is brought, and made ready, as a hand comes near, never as the window opens. */
-export async function nearDay() {
+/** Its movement is brought as a hand comes near, never as the window opens, and made ready while the hand rests on it. */
+export async function nearDay(hand?: Element) {
   const crossing = await import('./day-crossing');
-  try {
-    if (showpiece31()) crossing.windowStyles();
-  } catch {
-    // The crossing itself then changes the colours at once.
-  }
+  if (hand) crossing.near(hand);
   return crossing;
 }
 

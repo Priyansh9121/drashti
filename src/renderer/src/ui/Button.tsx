@@ -62,7 +62,15 @@ const sizes: Record<ButtonSize, string> = {
   tool: 'h-13 min-w-13 flex-col gap-1 px-1.5 text-xs leading-none rounded-lg',
 };
 
-const iconSizes: Record<ButtonSize, number> = { xs: 14, sm: 14, md: 16, lg: 18, xl: 26, xxl: 36, tool: 20 };
+export const iconSizes: Record<ButtonSize, number> = {
+  xs: 14,
+  sm: 14,
+  md: 16,
+  lg: 18,
+  xl: 26,
+  xxl: 36,
+  tool: 20,
+};
 const squareSizes: Record<ButtonSize, string> = {
   xs: 'h-6 w-6 rounded-md',
   sm: 'h-7 w-7 rounded-md',
@@ -99,6 +107,14 @@ export function buttonClass(variant: ButtonVariant = 'secondary', size: ButtonSi
   return cx(base, 'whitespace-nowrap', fade, weight(variant), variants[variant], sizes[size]);
 }
 
+/** What `busy` lays over a key. Its form is not sent either, which Enter in a field presses the key for. */
+const BUSY = {
+  'aria-busy': true,
+  'aria-disabled': true,
+  'data-busy': '',
+  onClick: (event: { preventDefault: () => void }) => event.preventDefault(),
+};
+
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, ButtonWork30 {
   variant?: ButtonVariant;
   size?: ButtonSize;
@@ -121,7 +137,12 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, Bu
    * A class name cannot do it: whitespace-normal and the button's own whitespace-nowrap would both apply.
    */
   wrap?: boolean;
-  /** What it was pressed for goes on: the sign of a short wait takes its icon's place, once that is half a second. */
+  /**
+   * What it was pressed for goes on: it looks switched off (busyAsDisabled, src/main/css-group-has.ts) and a press does nothing, but it keeps
+   * the keyboard, which `disabled` loses at the next frame. That is for a key that is off for another reason.
+   */
+  busy?: boolean;
+  /** As `busy`, and the sign of a short wait takes its icon's place, once that is half a second. */
   waits?: boolean;
   ref?: Ref<HTMLButtonElement>;
   children?: ReactNode;
@@ -137,6 +158,7 @@ export function Button({
   instant = false,
   wrap = false,
   waits = false,
+  busy = waits,
   className,
   children,
   type = 'button',
@@ -185,6 +207,7 @@ export function Button({
         paint.capturePointer(event.detail > 0, event.currentTarget);
         onClick?.(event);
       }}
+      {...(busy && BUSY)}
     >
       <ButtonPaint30
         {...paint}
@@ -264,8 +287,12 @@ export interface IconButtonProps
    * state changes at once, with no colour fade, and nothing ever moves it (data-show-control).
    */
   instant?: boolean;
+  /** Its name is told beside its column instead (data-tip, ui/GlideTip.tsx). */
+  besideTip?: boolean;
   ref?: Ref<HTMLButtonElement>;
 }
+
+const never = () => false;
 
 /** A button that is only an icon: its label is read out and shown as a tooltip. */
 export function IconButton({
@@ -276,6 +303,7 @@ export function IconButton({
   variant = 'ghost',
   size = 'md',
   tooltipSide = 'top',
+  besideTip = false,
   instant = false,
   className,
   type = 'button',
@@ -288,9 +316,16 @@ export function IconButton({
 }: IconButtonProps) {
   const paint = useButtonPaint30({ workState, workProgress, workId, successKey });
   return (
-    <Tooltip content={label} kbd={kbd} side={tooltipSide} describes={false}>
+    <Tooltip
+      content={label}
+      kbd={kbd}
+      side={tooltipSide}
+      describes={false}
+      {...(besideTip ? { onlyWhen: never } : {})}
+    >
       <button
         type={type}
+        data-tip={besideTip ? label : undefined}
         aria-label={paint.done ? `${label} — Done` : label}
         aria-busy={workState === 'busy' || undefined}
         data-work-id30={workId}

@@ -58,6 +58,11 @@
       color-mix(in srgb, var(--console-set-ring, #a2a2aa), #ffffff 14%)
     );
     --g31-line: light-dark(color-mix(in srgb, var(--k3-wall), #000000 40%), rgb(0 0 0 / 70%));
+    /* The edge of a pane that is not of glass: seen, 1.35:1 or more, on all it stands on (src/main/a31-key-words.test.ts). */
+    --pane-line: light-dark(
+      color-mix(in srgb, var(--console-set-side, #a2a2aa) 62%, var(--console-s1)),
+      color-mix(in oklab, var(--console-set-ring, #a2a2aa) 42%, var(--console-s1))
+    );
     --g31-lit:
       inset 0 -2px 0 rgb(255 255 255 / 62%), inset 0 -3px 0 rgb(255 255 255 / 30%),
       inset 0 0 0 2px light-dark(rgb(20 24 34 / 18%), rgb(0 0 0 / 30%));
@@ -93,12 +98,7 @@
     }
     /* The quiet ones: low keys of the panel's own stuff, in the thinned metal of the keys beside them: a grey side among
        gold ones looked switched off. The full metal comes when they are pointed at or chosen. */
-    &
-      :where(
-        [data-variant='ghost']:not(.placed-tool-trigger, .placed-tool-more),
-        [data-variant='danger'],
-        [data-key31='quiet']
-      ) {
+    & :where([data-variant='ghost'], [data-variant='danger'], [data-key31='quiet']) {
       --k3-down: 2px;
       --k3-fall: 7px 9px -5px;
       --k3-fall-on: 7px 9px -5px;
@@ -294,23 +294,10 @@
       background-image: var(--k3-face) !important;
     }
 
-    /* A tool's keyboard ring lies inside its face: no light under it, so the ring stands out from the enamel (3:1). */
-    & .placed-tools :is(.placed-tool-trigger, .placed-tool-more):focus-visible {
-      --k3-gloss: transparent;
-      --k3-glow: transparent;
-    }
-
-    /* The tools stand close together in a small window, and in Simple Mode over their panel: lower keys, so none covers
-       the next one's edge. */
+    /* The tools stand close together in Simple Mode, over their panel: lower keys, so none covers the next one's edge. */
     & [data-testid='tool-grid'] [role='toolbar'] [data-variant] {
       --k3-down: 2px;
       --k3-cast: transparent;
-    }
-    @media (max-width: 1199px), (max-height: 819px) {
-      & .placed-tools :is(.placed-tool-trigger, .placed-tool-more)[data-variant] {
-        --k3-down: 2px;
-        --k3-cast: transparent;
-      }
     }
 
     /* 2. Of what metal and enamel. The main button of a place: the colour's own metal. */
@@ -418,14 +405,7 @@
     }
 
     /* 5. The open tool's tile, and what is chosen or on: a key that stays down, in a ring of the colour's own. */
-    &
-      .placed-tools
-      :is(.placed-tool-trigger, .placed-tool-more)[data-variant]:is(
-        [aria-expanded='true'],
-        [aria-pressed='true'],
-        [aria-selected='true']
-      ),
-    & [data-variant][aria-expanded='true']:has(> [data-tool-open-bar]):not(.placed-tools *),
+    & [data-variant][aria-expanded='true']:has(> [data-tool-open-bar]),
     & [data-key31]:not([data-muted]):is([aria-checked='true'], [aria-pressed='true'], [aria-selected='true']),
     & [role='tablist'][data-console-choice-group] > [data-console-choice-pill],
     &
@@ -540,7 +520,8 @@
       );
     }
 
-    /* 8. On the metal bar: keys of smoked glass, so the metal shows through and the words read better than on it. */
+    /* 8. On the metal bar: keys of smoked glass, so the metal shows through and the words read better than on it. Those
+       from Stream to Stage lie in one tray of it, each without a box: the light that goes with the mouse is theirs. */
     & [data-header] {
       /* What has no key of its own there (the calendar) is pointed at, and pressed, in a tint of the bar's words, never
          a panel's fill. */
@@ -558,7 +539,10 @@
     }
     &
       [data-header]
-      :is([data-variant='ghost'], [data-variant='warning']):not(:disabled, [data-console-choice-group] *) {
+      :is([data-variant='ghost']:not([data-top-keys] *), [data-variant='warning'], [data-top-keys]):not(
+        :disabled,
+        [data-console-choice-group] *
+      ) {
       /* On a dark bar of a colour, a face and a foot of the bar's own looked sunk: there the face is a little lighter than
          the bar, and it stands in metal (approved-look30.ts, barKey31). */
       --k3-bar: var(--console-bar-lit, oklch(from var(--console-hdt) calc((1 - l) * 1.25) 0 0));
@@ -588,13 +572,13 @@
       background-origin: border-box;
       box-shadow: var(--k3-bar-key);
       @media (hover: hover) and (pointer: fine) {
-        &:hover {
+        &:hover:not([data-top-keys]) {
           background-color: rgb(
             from var(--console-bar-lit, oklch(from var(--console-hdt) calc(1 - l) 0 0)) r g b / 44%
           );
         }
       }
-      &:active {
+      &:active:not([data-top-keys]) {
         box-shadow:
           inset 0 0 0 1px var(--k3-bar-ring),
           inset 0 3px 0 rgb(0 0 0 / 50%),
@@ -609,6 +593,25 @@
       &[role='switch']:active {
         --tw-inset-shadow: var(--k3-bar-key);
       }
+      &[data-top-keys] {
+        --follow31: linear-gradient(
+          180deg,
+          rgb(from var(--k3-bar) r g b / 78%),
+          rgb(from var(--k3-bar) r g b / 34%)
+        );
+        --follow31-edge:
+          inset 0 1px 0 rgb(255 255 255 / 70%), inset 0 0 0 1px rgb(from var(--k3-bar-ring) r g b / 60%),
+          inset 0 -1px 0 rgb(from var(--k3-bar-ring) r g b / 70%);
+      }
+    }
+    & [data-top-keys] [data-variant='ghost']:hover {
+      color: var(--console-hdt);
+    }
+    /* The one whose panel stands open is the bar turned about: its words' colour the ground, never only a light on it. */
+    & [data-top-keys] [data-chosen][data-chosen] {
+      background: var(--console-hdt);
+      color: var(--console-hd);
+      box-shadow: none;
     }
     /* One of them off: the same key in amber. */
     & [data-header] [data-variant][data-variant='warning']:not(:disabled) {
@@ -617,9 +620,9 @@
       background-image: linear-gradient(180deg, var(--k3-face-a), var(--k3-face-b) 60%);
     }
 
-    /* 9. A choice of two: a well, and the chosen one a key standing in it. */
+    /* 9. A choice of two, or of a few words: a well, and the chosen one a key standing in it. */
     &
-      :is([data-list-column-head], .console-mode-group)[data-console-choice-group]
+      :is([data-list-column-head], [data-choice-groove], .console-mode-group)[data-console-choice-group]
       [data-console-choice-pill] {
       --k3-down: 2px;
       background-color: transparent;
@@ -630,6 +633,17 @@
         inset 0 0 0 1px var(--k3-rim),
         var(--k3-stand),
         0 7px 8px -4px var(--k3-cast);
+    }
+    & [data-choice-groove][data-console-choice-group] [data-console-choice-pill] {
+      border-radius: 9px;
+    }
+    & [data-choice-groove] > [aria-selected='false'] {
+      &:hover {
+        background-color: color-mix(in srgb, var(--console-tx) 9%, transparent) !important;
+      }
+      &:active {
+        background-color: color-mix(in srgb, var(--console-tx) 16%, transparent) !important;
+      }
     }
     /* Pro / Simple is a toggle: a dark groove in every colour, and a knob of metal in it with the mode's word on it. */
     & .console-mode-group {
@@ -718,7 +732,8 @@
     }
     /* A bead of glass in its groove, the level's own colour through it, larger than the 4 px it is. In a dark window the
        dark beside the level is seen in it too, or the bead of a white level is a white ball. */
-    & .live-level::-webkit-slider-thumb {
+    & .live-level::-webkit-slider-thumb,
+    & .music-player [data-time-bar='head'] {
       border: 0;
       background: radial-gradient(
         62% 62% at 38% 26%,
@@ -740,7 +755,13 @@
 
     /* A menu and a tip: a pane of its own ground, solid, with the edge of thick glass: the light along its top, paler
        inside, a faint one round it and a thin dark line at its foot. */
-    & :is([data-console-choice-menu], [role='tooltip'], [data-testid='words-effects-panel']) {
+    &
+      :is(
+        [data-console-choice-menu],
+        [role='tooltip']:not(.top-card),
+        .top-card-pane,
+        [data-testid='words-effects-panel']
+      ) {
       box-shadow:
         inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 58%)),
         inset 0 2px 0 light-dark(#ffffff, rgb(255 255 255 / 13%)),
@@ -870,7 +891,7 @@
     & :is([data-show-control], [data-show-control] *):is([data-console-button30], [data-key31]):active {
       transition-duration: 0s;
     }
-    & [data-console-button30]:is([data-variant='ghost'], [data-header] *):not(.placed-tools *) {
+    & [data-console-button30]:is([data-variant='ghost'], [data-header] *) {
       --k3-travel: 2px;
     }
 
@@ -879,14 +900,12 @@
          piece of its own there only meanwhile (motion/console-pointer-bindings30.ts), cut by the key's edge and moved
          by the graphics chip: as part of the key's own paint the page drew the key again at every frame. */
       &
-        :is(
-          [data-variant='secondary'],
-          [data-variant='strong'],
-          .placed-tool-trigger[data-variant],
-          .placed-tool-more[data-variant]
-        )[data-hand31]:not([data-show-control], :disabled, [data-header] *, [aria-expanded='true']):hover:not(
-          [data-hand31='yes']:active
-        ) {
+        :is([data-variant='secondary'], [data-variant='strong'])[data-hand31]:not(
+          [data-show-control],
+          :disabled,
+          [data-header] *,
+          [aria-expanded='true']
+        ):hover:not([data-hand31='yes']:active) {
         isolation: isolate;
         & > [data-console-band31] {
           display: block;

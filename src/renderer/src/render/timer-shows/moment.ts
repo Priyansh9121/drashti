@@ -8,7 +8,7 @@ import type { ClockStyle } from '../../../../shared/format';
 import { type AudienceTimerLook, DEFAULT_TIMER_LOOK } from '../../../../shared/timer-look';
 import { changedAt, countsDown, type TimerState, timerValue, zeroAt } from '../../../../shared/timers';
 import { fontFamilyFor } from '../fonts';
-import { END_MS, type ShowFrame } from './frame';
+import { CORNER_NUMBERS, END_MS, type ShowFrame } from './frame';
 
 /*
  * The moment an animated timer draws (alpha.31), from the timer, its look and the engine's time: a pure function, so
@@ -83,7 +83,7 @@ export function showMoment(
   const shows = audienceTimerShows(look, timer, now);
   const full = look.place === 'full';
   const labelled = look.label.trim() !== '';
-  const tall = full ? 0.46 * 1.12 ** look.size : 0.52;
+  const tall = full ? 0.46 * 1.12 ** look.size : CORNER_NUMBERS;
   const warned = timeColor(look, timer, now) === look.warn?.color;
   return {
     w,

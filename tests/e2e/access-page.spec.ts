@@ -20,6 +20,7 @@ const watchMoves = (lock: Page) =>
   lock.evaluate(() => {
     const moves: { part: string; ms: number }[] = [];
     (globalThis as Watched).lockMoves = moves;
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called on the part it was asked of, with call()
     const play = Element.prototype.animate;
     Element.prototype.animate = function (frames, options) {
       const part = [...this.attributes].find((a) => a.name.startsWith('data-lock-'))?.name;
@@ -53,7 +54,7 @@ async function standsWhole(lock: Page, what: string): Promise<void> {
   if (own) await lock.setViewportSize(own);
 }
 
-test('the access page is in Eclipse Night whatever is chosen; Drashti opens in the colour chosen', async () => {
+test('the access page is in Pearl Night whatever is chosen; Drashti opens in the colour chosen', async () => {
   const { app, access: list } = await launchApp({ DRASHTI_TEST_APPEARANCE: 's82' }, undefined, {
     as: 'locked',
   });
@@ -66,6 +67,37 @@ test('the access page is in Eclipse Night whatever is chosen; Drashti opens in t
     await lock.getByTestId('access-token').fill(approvedToken(list, PLACEHOLDER_PERSON));
     await lock.getByTestId('access-redeem').click();
     await expect((await operatorPage(app)).locator('html')).toHaveAttribute('data-appearance', 's82');
+  } finally {
+    await app.close();
+  }
+});
+
+test('the graphics chip’s word reaches the access page though it comes after the page: only then does its card move', async () => {
+  const { app } = await launchApp(
+    {
+      DRASHTI_TEST_MOTION_AT_START: 'lively',
+      DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
+      DRASHTI_TEST_GPU_SAID: 'late',
+    },
+    undefined,
+    { as: 'locked' },
+  );
+  try {
+    const lock = await lockPage(app);
+    const page = lock.locator('html');
+    await expect(page).toHaveAttribute('data-opened', '');
+    await expect(page).toHaveAttribute('data-chip', 'unknown');
+    await expect(page).toHaveAttribute('data-console-motion30', 'off');
+    await app.evaluate(() => {
+      (globalThis as { drashtiTestGpuSaid?: () => void }).drashtiTestGpuSaid?.();
+    });
+    await expect(page).toHaveAttribute('data-chip', 'yes');
+    await expect(page).toHaveAttribute('data-console-motion30', 'on');
+    await expect(page).toHaveAttribute('data-appearance', 's83');
+    // Loaded anew, it knows at once, and is in its own colour still.
+    await lock.reload();
+    await expect(page).toHaveAttribute('data-chip', 'yes');
+    await expect(page).toHaveAttribute('data-appearance', 's83');
   } finally {
     await app.close();
   }

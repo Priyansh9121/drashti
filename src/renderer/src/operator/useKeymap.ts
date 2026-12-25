@@ -93,7 +93,7 @@ function besideDialog(target: unknown): boolean {
  * Whether the show has this key though a level, a tick or a list has the keyboard: the mouse was on it last, and nothing
  * is typed there. Until alpha.31 a clicker's Next then turned the hall's sound down by ten and left the slide standing,
  * and B, F1 and F9 did nothing. The arrows stay its own (a level a step on), and a list's letters and Space; reached
- * with Tab, every key does.
+ * with Tab, every key does, but a clicker's on a list (isClickers31).
  */
 function leftByMouse(event: KeyPress, keyboardFocused: (target: unknown) => boolean): boolean {
   const { key, target } = event;
@@ -114,7 +114,7 @@ const plainSpace = (event: KeyPress) =>
 /**
  * The window's keydown listener: a press runs its action once, and is taken (its default prevented) when it
  * does. Ignores key repeats (a held key never skips slides), typing in fields (a level the mouse was on is none:
- * leftByMouse; nor is a field of one line to a clicker's Page Down: isClickers31), keys a control has used itself (the
+ * leftByMouse; nor is a field of one line or a closed list to a clicker's Page Down: isClickers31), keys a control has used itself (the
  * arrows between tabs or through a menu: Session 15, they also moved the slide on the screens), Space on a button the
  * keyboard put the focus on (pressesItself: the button's own press, a25 item 1), and anything while a dialog is open but
  * Screens and Uncover the controls. A key the application menu shows

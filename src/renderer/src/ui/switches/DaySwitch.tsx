@@ -4,7 +4,7 @@ import { STOP_NAMES, SWITCH_STOPS } from '../../../../shared/appearance/switch-s
 import { nearing31 } from '../in-sight31';
 import { Near31 } from '../Near31';
 import { onPagePress } from '../page-press';
-import { radioKeys, radioTabIndex } from '../radio';
+import { onePress, radioKeys, radioTabIndex } from '../radio';
 import { Tooltip } from '../Tooltip';
 import { useMediaQuery } from '../use-media-query';
 import { useAppearance } from '../../appearance/appearance-store';
@@ -35,8 +35,6 @@ function useDay(): { stop: number; rest: number; dark: boolean; going: boolean }
 /** The large one is drawn once its window stands, as the colours' pictures under it are (DepthPreview.tsx). */
 const nearing = nearing31(null);
 
-/** The keys that choose here (radioKeys). */
-const HOLDS = /^(?:Arrow|Home$|End$)/u;
 /** From where a hand that has moved this far takes the knob along. */
 const TAKES = 4;
 
@@ -55,19 +53,13 @@ export function DaySwitch({ size, onDone }: { size: 'small' | 'large'; onDone?: 
   useLayoutEffect(() => {
     if (!going) settle();
   }, [going, settle]);
-  const glass = (
-    <DayGlass
-      stop={rest}
-      dark={dark}
-      whole={near || going}
-      // On the way it stays where it is going.
-      paint={() => {
-        const now = pill.current && standing(pill.current);
-        if (going && pill.current && now) paintDay(pill.current, now);
-        else settle();
-      }}
-    />
-  );
+  // On the way it stays where it is going.
+  const paint = useCallback(() => {
+    const now = pill.current && standing(pill.current);
+    if (going && pill.current && now) paintDay(pill.current, now);
+    else settle();
+  }, [going, settle]);
+  const glass = <DayGlass stop={rest} dark={dark} whole={near || going} size={size} paint={paint} />;
   const go = (to: number, then?: () => void) => {
     if (pill.current) void turnTo(to, pill.current).then(then);
   };
@@ -86,20 +78,19 @@ export function DaySwitch({ size, onDone }: { size: 'small' | 'large'; onDone?: 
       data-day-switch=""
       data-day-size={size}
       data-testid="day-switch"
-      onPointerEnter={() => {
+      onPointerEnter={(event) => {
         setNear(true);
-        void nearDay();
+        void nearDay(event.currentTarget);
       }}
       onFocus={() => {
         setNear(true);
       }}
       onKeyDown={(event) => {
-        // Held down, a key is one choice: each is a file written and every window told, also while live.
-        if (event.repeat && HOLDS.test(event.key)) event.preventDefault();
-        else
+        onePress(
           radioKeys(STOP_NAMES, STOP_NAMES[stop] ?? 'Sunrise', (name) => {
             go(STOP_NAMES.indexOf(name));
-          })(event);
+          }),
+        )(event);
       }}
       // The mouse leaves the keyboard where it is: a clicker's arrows are the show's, never the colour's.
       onMouseDown={(event) => {
@@ -152,14 +143,17 @@ export function DaySwitch({ size, onDone }: { size: 'small' | 'large'; onDone?: 
   );
 }
 
-/** The top bar's: the pill from that width; below it its knob alone, which opens the pill over the bar until it is done. */
-export function HeaderDaySwitch({ wideFrom }: { wideFrom: number }) {
+/**
+ * The top bar's: the pill from that width, unless it has given way to what is live (top-bar-fold.ts); else its knob
+ * alone, which opens the pill over the bar until it is done.
+ */
+export function HeaderDaySwitch({ wideFrom, round = false }: { wideFrom: number; round?: boolean }) {
   const wide = useMediaQuery(`(min-width: ${String(wideFrom)}px)`);
-  return wide ? <DaySwitch size="small" /> : <RoundDaySwitch />;
+  return wide && !round ? <DaySwitch size="small" /> : <RoundDaySwitch />;
 }
 
 function RoundDaySwitch() {
-  const { rest, dark } = useDay();
+  const { rest } = useDay();
   const [open, setOpen] = useState(false);
   // Opened by the keyboard, it takes the keyboard; by the mouse, the arrows stay the show's.
   const byKey = useRef(false);
@@ -208,7 +202,7 @@ function RoundDaySwitch() {
             setOpen(!open);
           }}
         >
-          <DayKey key={rest} stop={rest} dark={dark} />
+          <DayKey key={rest} stop={rest} />
         </button>
       </Tooltip>
       {open && <DaySwitch size="small" onDone={close} />}
@@ -233,7 +227,8 @@ export function DayChoice() {
           ))}
         </div>
       </div>
-      <p className="mx-auto w-fit text-center text-xs text-muted">
+      {/* Two lines' room always: the colours below stay where they are whichever is chosen. */}
+      <p className="mx-auto min-h-[2lh] w-fit text-center text-xs text-muted">
         {stop < 0 && shown
           ? `${shown.name} is chosen now. One press takes you to any time of the day.`
           : (shown?.name ?? '')}

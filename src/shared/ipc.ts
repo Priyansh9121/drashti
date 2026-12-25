@@ -28,6 +28,7 @@ import type { ControllerArea, ControllerReply, ControllerRequest, EngineSeen } f
 import type { VideoCaptionChoice, VideoCaptionResult } from './video-captions';
 import type { YouTubeListResult, YouTubeResult, YouTubeScheduleInput, YouTubeStatus } from './youtube';
 import type { KirtanBundleExportRequest, KirtanBundleExportResult } from './kirtan-bundles';
+import type { MadeBackground } from './made-backgrounds';
 import type { SlidePictureResult } from './slide-picture';
 import type { PdfPageSource, InsertPdfPagesResult, LinkPdfPageResult } from './slide-edit';
 import type { PdfJob, PdfPage, PdfPageReceipt, PdfDone } from './editable-source';
@@ -50,6 +51,7 @@ import type {
   Layout,
   OwnAppearance,
 } from './appearance/appearances';
+import type { ChosenSwitches } from './appearance/switches';
 import type {
   LowerThird,
   LowerThirdDone,
@@ -223,7 +225,7 @@ import type {
 } from './video-inputs';
 import type { ScreenSwitch, ScreenSwitches, ScreenSwitchResult } from './screen-switches';
 import type { PendingScreens } from './keep-screens';
-import type { PointAt, PointedClip } from './point-ahead';
+import type { PointAt, PointAtRow, Pointed, PointedFor } from './point-ahead';
 import type { PipSettingsResult } from './pip';
 import type { PipLayout, PipLayoutsResult, PipLayoutsState } from './pip-layouts';
 import type {
@@ -573,7 +575,7 @@ export const IPC = {
     message: 'engine:message',
     /**
      * The operator window's pointer on a slide's row, or null (C3, Session 58: Q57-26): the screens load that deck
-     * slide's first clip ahead (shared/point-ahead.ts). Operator window only.
+     * slide's first clip ahead (shared/point-ahead.ts); or come to a lower third's or a timer's. Operator window only.
      */
     pointAt: 'engine:point-at',
   },
@@ -597,6 +599,8 @@ export const IPC = {
     setQrChoices: 'library:qr-set-choices',
     /** Download…: the code as a PNG and an SVG, where the person chooses (operator window only). */
     downloadQr: 'library:qr-download',
+    /** Make a background (alpha.31): a painted picture kept in the library, for a wallpaper or a presentation's slides. */
+    keepBackground: 'library:keep-background',
     restoreRevision: 'library:restore-revision',
     legacyPresentations: 'library:legacy-presentations',
     getPresentation: 'library:get-presentation',
@@ -941,6 +945,8 @@ export const IPC = {
     setMoving: 'appearance:set-moving',
     /** Star or unstar an appearance (Session 60). */
     setFavourite: 'appearance:set-favourite',
+    /** How the on/off switches are drawn (alpha.31): one of switches.ts's, or as the colour has them. */
+    setSwitches: 'appearance:set-switches',
     /** main -> operator: View › Appearance… was chosen. */
     open: 'appearance:open',
   },
@@ -1482,7 +1488,8 @@ export const IPC = {
     switchAnswer: 'output:switch-answer',
     /**
      * main -> every window that draws the show (C3, Session 58: Q57-26): the deck slide's first clip to load ahead
-     * for the operator's pointer, and from where (null: none). Only the outputs' Preloader loads it.
+     * for the operator's pointer, and from where (null: none), and the lower third and the timer to make ready. Only
+     * the outputs do.
      */
     pointed: 'output:pointed',
     /** An output or stream page starting after the last pointed event asks what to load. */
@@ -1617,6 +1624,10 @@ export interface InvokeContract {
   [IPC.appearance.setMoving]: { args: [on: boolean]; result: { ok: true } | { ok: false; message: string } };
   [IPC.appearance.setFavourite]: {
     args: [id: string, on: boolean];
+    result: { ok: true } | { ok: false; message: string };
+  };
+  [IPC.appearance.setSwitches]: {
+    args: [choice: ChosenSwitches];
     result: { ok: true } | { ok: false; message: string };
   };
   [IPC.pictures.job]: { args: []; result: PdfJob | null };
@@ -1763,7 +1774,7 @@ export interface InvokeContract {
   [IPC.engine.subscribe]: { args: []; result: EngineSnapshotMessage };
   [IPC.engine.snapshot]: { args: []; result: EngineSnapshotMessage };
   [IPC.engine.command]: { args: [command: EngineCommand, seen?: EngineSeen]; result: CommandResult };
-  [IPC.engine.pointAt]: { args: [target: PointAt | null]; result: null };
+  [IPC.engine.pointAt]: { args: [target: PointAt | PointAtRow | null]; result: null };
   [IPC.library.listPresentations]: { args: []; result: PresentationListing[] };
   [IPC.library.listMedia]: { args: []; result: MediaSummary[] };
   [IPC.library.search]: { args: [query: string]; result: SearchResult };
@@ -1776,6 +1787,10 @@ export interface InvokeContract {
   [IPC.library.keepQrLogo]: { args: [name: string, png: Uint8Array]; result: QrChoicesResult };
   [IPC.library.setQrChoices]: { args: [change: QrChoicesChange]; result: QrChoicesResult };
   [IPC.library.downloadQr]: { args: [text: string, options: { logo: boolean }]; result: QrDownloadResult };
+  [IPC.library.keepBackground]: {
+    args: [background: MadeBackground | null, presentationId: string | null];
+    result: SlidePictureResult;
+  };
   [IPC.library.restoreRevision]: { args: [revisionId: string]; result: RevisionResult };
   [IPC.library.legacyPresentations]: { args: []; result: { id: string; name: string }[] };
   [IPC.playlists.tree]: { args: []; result: PlaylistNode[] };
@@ -2162,7 +2177,7 @@ export interface InvokeContract {
   [IPC.output.keepAnswer]: { args: [keep: boolean]; result: null };
   [IPC.output.switchAnswer]: { args: [yes: boolean]; result: null };
   [IPC.output.getContext]: { args: []; result: OutputContext | null };
-  [IPC.output.getPointed]: { args: []; result: PointedClip | null };
+  [IPC.output.getPointed]: { args: []; result: PointedFor };
   [IPC.output.report]: { args: [report: OutputReport]; result: null };
   [IPC.setup.state]: { args: []; result: SetupState };
   [IPC.setup.setSeen]: { args: []; result: null };
@@ -2387,7 +2402,7 @@ export interface EventContract {
   [IPC.output.identify]: { name: string; groupName: string; label?: string };
   [IPC.output.mediaReady]: { mediaId: string; kind?: 'repair' };
   [IPC.output.gpuRestarted]: { at: number };
-  [IPC.output.pointed]: { clip: PointedClip | null };
+  [IPC.output.pointed]: Pointed;
   [IPC.output.testThrow]: Record<string, never>;
   [IPC.output.testThrowWhile]: { mediaId: string | null };
   [IPC.output.testClock]: { at: number | null };

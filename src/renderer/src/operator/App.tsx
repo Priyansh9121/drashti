@@ -12,7 +12,6 @@ import { connectExtras } from '../library/extras-store';
 import { connectSmart } from '../playlists/smart-store';
 import { connectSaves } from '../markers/save-store';
 import { connectPictureLooks } from '../render/picture-looks';
-import { PictureEditor } from '../pictures/PictureEditor';
 import { MediaInfoDialog } from '../library/MediaInfoDialog';
 import { RemoveConfirm, RemoveItemsConfirm, RemovePlaylistConfirm } from '../library/RemoveConfirm';
 import { MediaRemoveConfirm } from '../library/media-removal';
@@ -43,6 +42,7 @@ import { Middle } from './Middle';
 import { ArrangementListColumn } from './ArrangementLeftColumn';
 import { ArrangementLiveTools } from './ArrangementLiveTools';
 import { useArrangementColumnState } from './arrangement-column-state';
+import { toggleLeftColumn } from './left-fold';
 import { JumpBox } from './JumpBox';
 import { FileMenu } from '../files/FileMenu';
 import { answerUndo } from '../ui/edit-undo';
@@ -55,7 +55,6 @@ import { SoundPlayerStopped } from './SoundPlayerStopped';
 import { ReadyDialog } from './ReadyDialog';
 import { QrSlideDialog } from '../library/QrSlideDialog';
 import { M3uReport } from '../playlists/m3u-actions';
-import { PipDialog } from './PipDialog';
 import { VideoInputNotice } from '../video-inputs/VideoInputNotice';
 import { connectVideoInputs } from '../video-inputs/video-inputs-store';
 import { GuidesDialog } from '../help/GuidesDialog';
@@ -68,10 +67,15 @@ import { ReportDialog } from '../help/LazyReportDialog';
 import { NetworkPanel } from '../network/LazyNetworkPanel';
 import {
   AppearanceDialog,
+  BackupsDialog,
   CombineVideosDialog,
   EditVideoDialog,
   EventsOutDialog,
+  KeysSheet,
+  MarkersDialog,
   OpeningDialog,
+  PictureEditor,
+  PipDialog,
   PipLayoutEditor,
   ScreensDashboard,
   ScreensPanel,
@@ -84,6 +88,7 @@ import {
 } from './LazyDialogs';
 import { showReport } from '../help/report-store';
 import { showManual } from '../help/manual-store';
+import { toggleToolPanel } from './tool-panel-store';
 import { toolDockStore } from './tool-dock-store';
 import { toolForMenu } from './live-tools';
 import { RecoveryBanner } from './RecoveryBanner';
@@ -114,12 +119,10 @@ import { connectKeepScreens } from './keep-screens-store';
 import { connectMode, useMode } from './mode-store';
 import { connectSingleKeys, useSingleKeys } from './single-keys-store';
 import { useStartMarks } from './start-marks';
-import { BackupsDialog } from '../backups/BackupsDialog';
 import { DropFolderDialog } from '../drop/DropFolderDialog';
 import { UpdatesDialog } from '../updates/UpdatesDialog';
 import { LinkDialog } from '../links/LinkDialog';
-import { KeysSheet, showKeysSheet } from './KeysSheet';
-import { MarkersDialog } from '../markers/MarkersDialog';
+import { showKeysSheet } from './keys-sheet-store';
 import { SimpleApp } from '../simple/SimpleApp';
 import { SimpleFeaturesDialog } from '../simple/SimpleFeaturesDialog';
 import { connectSimpleFeatures } from '../simple/simple-features-store';
@@ -309,6 +312,14 @@ function ProApp({ info }: { info: AppInfo | null }) {
         if (slot !== undefined) void pressQuick(slot);
         return;
       }
+      if (action === 'foldPlaylists') {
+        toggleLeftColumn();
+        return;
+      }
+      if (action === 'allTools') {
+        toggleToolPanel();
+        return;
+      }
       void runAction(action, { openScreens, showKeys: showKeysSheet });
     },
     [openScreens],
@@ -449,6 +460,7 @@ function ProApp({ info }: { info: AppInfo | null }) {
           platform={platform}
           run={run}
           onOpenScreens={openScreens}
+          screensOpen={screensOpen}
           onOpenSound={openScreens}
           columnSizes={columnSizes}
           onColumnResize={onColumnResize}

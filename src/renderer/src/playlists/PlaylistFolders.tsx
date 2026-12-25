@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { folderCrumbs, hasFolder, playlistFolders, subfoldersOf } from '../../../shared/playlist-folders';
-import { CornerLeftUp, Folder } from '../ui/icons';
+import { Folder } from '../ui/icons';
+import { InnerBack, InnerPages } from '../ui/InnerPages';
 import { rowClass } from '../ui/ListRow';
 import { Truncate } from '../ui/Truncate';
 import { plural } from '../ui/text';
@@ -75,10 +76,31 @@ export function PlaylistFolders() {
   const here = crumbs.at(-1)?.name ?? '';
   const up = crumbs.at(-2);
   return (
-    <section aria-label="Folders" data-testid="playlist-folders" className="flex min-h-0 flex-1 flex-col">
+    <InnerPages
+      key={node?.id}
+      page={shown}
+      depth={crumbs.length}
+      aria-label="Folders"
+      data-testid="playlist-folders"
+      className="flex min-h-0 flex-1 flex-col"
+    >
       {/* Its icon on the column's heading line, 16 px in, as Playlists' and Wallpapers' (alpha.27, ui-top11; 12 before). */}
-      <div className="flex h-10 shrink-0 items-center gap-1.5 border-t border-line pr-2 pl-4" data-strip="">
-        <Folder size={15} aria-hidden="true" className="shrink-0 text-muted" />
+      <div
+        className="flex h-10 shrink-0 items-center gap-1.5 border-t border-line pr-2 pl-4"
+        data-strip=""
+        data-inner-head=""
+      >
+        {up ? (
+          <InnerBack
+            label={`Back to ${up.name}`}
+            testId="folder-up"
+            onClick={() => {
+              openFolder(up.path);
+            }}
+          />
+        ) : (
+          <Folder size={15} aria-hidden="true" className="shrink-0 text-muted" />
+        )}
         {/* Its whole name to the pointer where it is cut (alpha.28 UI P2, left audit E6). */}
         <h2
           className="min-w-0 flex-1 truncate font-display text-sm font-bold text-heading"
@@ -87,22 +109,7 @@ export function PlaylistFolders() {
           Folders in {here}
         </h2>
       </div>
-      <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pb-2">
-        {up && (
-          <li>
-            <button
-              type="button"
-              data-testid="folder-up"
-              className={`${rowClass({ selected: false, marked: false })} flex w-full items-center gap-2 px-2.5 py-2 text-left text-sm`}
-              onClick={() => {
-                openFolder(up.path);
-              }}
-            >
-              <CornerLeftUp size={15} aria-hidden="true" className="shrink-0 text-muted" />
-              <Truncate text={`Back to ${up.name}`} className="flex-1" />
-            </button>
-          </li>
-        )}
+      <ul data-follow31="" className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pb-2">
         {inside.map((f) => {
           const holds = subfoldersOf(view, f.path).length;
           const says = [f.own > 0 ? plural(f.own, 'item') : '', holds > 0 ? plural(holds, 'folder') : '']
@@ -114,6 +121,7 @@ export function PlaylistFolders() {
                 type="button"
                 data-testid="playlist-folder"
                 data-path={f.path}
+                data-inner-row={f.path}
                 className={`${rowClass({ selected: false, marked: false })} flex w-full items-center gap-2 px-2.5 py-2 text-left`}
                 onClick={() => {
                   openFolder(f.path);
@@ -136,6 +144,6 @@ export function PlaylistFolders() {
           </li>
         )}
       </ul>
-    </section>
+    </InnerPages>
   );
 }

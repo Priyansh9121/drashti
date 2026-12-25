@@ -5,6 +5,8 @@ import { stopConsoleAnimations30 } from '../motion/console-transition30';
 import { pointIcons, pressIcons } from '../motion/icon-moves';
 import { installSearchLight31 } from '../motion/search-light31';
 import { useSyncExternalStore } from 'react';
+import './arrows.css';
+import { installFollowLight } from './follow-light';
 import './smooth31.css';
 import {
   CONSOLE_MOTION30,
@@ -18,10 +20,10 @@ const listeners = new Set<() => void>();
 let reduced: MediaQueryList | undefined;
 let forced: MediaQueryList | undefined;
 let stop: (() => void) | undefined;
-/** The small answers of the window's fields, tick boxes and search boxes (alpha.31), while its motion is on. */
+/** The small answers of the window's fields, tick boxes, search boxes and lists (alpha.31), while its motion is on. */
 let stopAnswers: (() => void) | undefined;
 function answersOf31(doc: Document): () => void {
-  const ends = [installAnswers31(doc), installSearchLight31(doc)];
+  const ends = [installAnswers31(doc), installSearchLight31(doc), installFollowLight(doc)];
   return () => {
     for (const end of ends) end();
   };
@@ -34,10 +36,12 @@ const left = new Map<Element, number>();
 const WAY_BACK_MS = 400;
 /** The give's way down (styles/buttons31.css). */
 const GIVE_MS = 80;
+/** How the arrows go comes with the first hand on a button, so that a window opens without it. */
+const arrows = () => import('../motion/arrows');
 let keyboardEpoch = 0;
 /**
  * The one button the mouse is on, and those it has only just left, for their way back: they alone may swell, shine or
- * give (styles/buttons31.css), or have the line under their words drawn (ui/arrow-hover30.css). A key leaves them as they
+ * give (styles/buttons31.css), or have the line under their words drawn (ui/arrows.css). A key leaves them as they
  * are drawn, so nothing moves, and only takes their give away: Space presses a button too.
  */
 function handOn(target: EventTarget | null): void {
@@ -54,6 +58,7 @@ function handOn(target: EventTarget | null): void {
       was,
       window.setTimeout(() => {
         was.removeAttribute('data-hand31');
+        void arrows().then(({ arrowRests }) => arrowRests(was));
         left.delete(was);
       }, WAY_BACK_MS),
     );
@@ -61,8 +66,13 @@ function handOn(target: EventTarget | null): void {
     window.clearTimeout(left.get(next));
     left.delete(next);
   }
-  if (hand && !['yes', 'down'].includes(hand.getAttribute('data-hand31') ?? '') && mayStart(hand))
+  if (hand && !['yes', 'down'].includes(hand.getAttribute('data-hand31') ?? '') && mayStart(hand)) {
     hand.setAttribute('data-hand31', 'yes');
+    if (active)
+      void arrows().then(({ arrowLeads }) => {
+        if (hand && hand === next) arrowLeads(hand);
+      });
+  }
 }
 /**
  * Right after the show changed nothing starts to move (engine/show-quiet.ts): a button pointed at then swells at the
@@ -155,6 +165,7 @@ export function subscribe(listener: () => void): () => void {
       'handoff',
       'sheen',
       'shine',
+      'hold',
     ] as const)
       root.style.setProperty('--a30-' + name, String(CONSOLE_MOTION30[name]) + 'ms');
     for (const [name, value] of Object.entries({

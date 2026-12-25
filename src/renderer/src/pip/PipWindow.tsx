@@ -457,8 +457,9 @@ export function PipWindow() {
             instant
             data-testid="pip-window-go-live"
             aria-describedby={lineId}
-            disabled={busy || (!action.enabled && !action.live)}
-            aria-disabled={action.live || busy ? true : undefined}
+            busy={busy}
+            disabled={!action.enabled && !action.live}
+            aria-disabled={action.live || undefined}
             icon={action.live ? Check : undefined}
             variant={action.live ? 'secondary' : 'live'}
             className={cx(
@@ -502,7 +503,8 @@ export function PipWindow() {
             instant
             className="-ml-2"
             data-testid="pip-window-swap"
-            disabled={!up || busy}
+            busy={busy}
+            disabled={!up}
             title={up ? 'The box’s picture and the main picture change places' : 'Go live first'}
             onClick={() => void send({ type: 'swapPip' })}
           >

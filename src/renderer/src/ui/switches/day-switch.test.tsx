@@ -79,9 +79,16 @@ describe('the sun switch', () => {
     };
     useAppearance.setState({ view: view('s92') });
     expect(parts()).toEqual(['glass2', 'far0', 'far1', 'far3', 'face2']);
-    // No stop is lit in another colour, and the knob waits as a bead: a dark one has the night's glass.
+    // No stop is lit in another colour, and the knob waits as a bead: in the bar with no glass, whose colours are its own.
     useAppearance.setState({ view: view('s10') });
-    expect(parts()).toEqual(['glass3', 'far0', 'far1', 'far2', 'far3']);
+    expect(parts()).toEqual(['far0', 'far1', 'far2', 'far3']);
+    const plain = [<DaySwitch key="pill" size="small" />, <HeaderDaySwitch key="round" wideFrom={1440} />];
+    for (const one of plain) {
+      const html = renderToStaticMarkup(one);
+      expect(html).toContain('data-day-part="plain"');
+      expect(html).toContain('data-day-part="bead"');
+      expect(html).not.toContain('<image');
+    }
     useAppearance.setState({ view: view('s92'), going: 's83' });
     expect(parts()).toHaveLength(12);
     // The large one is drawn once its window stands: it adds next to nothing to the opening of it.

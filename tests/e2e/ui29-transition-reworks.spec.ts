@@ -1,7 +1,9 @@
 import { DEFAULT_LIGHT, DEFAULT_DARK } from './approved-appearance-axis';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { TRANSITION_REWORKS, type TransitionReworkKind } from '../../src/shared/transition-reworks-29';
+import { HALL_DEPTHS } from '../../src/shared/hall-moves';
+import type { TransitionKind } from '../../src/shared/model';
+import { TRANSITION_REWORKS } from '../../src/shared/transition-reworks-29';
 import {
   launchApp,
   operatorPage,
@@ -14,6 +16,7 @@ import {
 } from './helpers';
 import { engineState, goLive, holdClock, makeSlides, setMovement, setTransition } from './placeholder-slides';
 import { skipOnCiEpyc7763 } from './software-gl-crash-runner';
+import { holdContexts, loseContexts } from './webgl-reading';
 import { sizeOperatorWindow } from './window-size';
 
 // Allocated source candidate only. No image/trace/video capture, retries, timing/performance or full Basics claim.
@@ -39,7 +42,6 @@ const sample = (page: Page) =>
         : null;
     };
     const effect = element.querySelector('[data-transition-rework]');
-    const canvas = effect?.querySelector('canvas');
     return {
       pictures: { in: part('[data-slide-in]'), out: part('[data-slide-out]') },
       incoming: part('[data-words-in]'),
@@ -60,21 +62,13 @@ const sample = (page: Page) =>
         [...node.attributes].map((attribute) => [attribute.name, attribute.value]),
       ),
       holes: effect?.querySelectorAll('[data-rework-reading-hole]').length ?? 0,
-      canvas: canvas
-        ? {
-            display: canvas.style.display,
-            mask: canvas.style.mask,
-            width: canvas.width,
-            height: canvas.height,
-          }
-        : null,
     };
   });
 async function begin(
   app: ElectronApplication,
   win: Page,
   id: string,
-  kind: TransitionReworkKind,
+  kind: TransitionKind,
   ms: number,
   pages: Page[],
 ) {
@@ -113,7 +107,7 @@ for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id])
     { width: 1024, height: 645 },
     { width: 1280, height: 720 },
   ]) {
-    test(`all18 native r2 structures seek on audience/program, ${appearance} ${size.width}`, async ({
+    test(`all16 native r2 structures seek on audience/program, ${appearance} ${size.width}`, async ({
       browserName: _browserName,
     }, info) => {
       skipOnCiEpyc7763(`ui29-transition-reworks, ${appearance} ${size.width}`);
@@ -178,14 +172,7 @@ for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id])
                 '[data-transition-rework] text, [data-transition-rework] image, [data-transition-rework] foreignObject',
               ),
             ).toHaveCount(0);
-            if ('scene' in item) {
-              expect(value.canvas?.display).toBe('');
-              expect(value.canvas?.mask).toContain('-canvas');
-              expect(value.commands).toHaveLength(0);
-            } else {
-              expect(value.canvas?.display).toBe('none');
-              expect(value.commands.length).toBeGreaterThan(0);
-            }
+            expect(value.commands.length).toBeGreaterThan(0);
           }
           // The operator's ordinary LIVE scene has no effect layers or WebGL, even with output Bold.
           await expect(win.locator('[data-transition-rework]')).toHaveCount(0);
@@ -205,20 +192,15 @@ for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id])
             await expect(root(page)).toHaveText(words[1]);
           }
         }
-        // A real context loss selects Fade for Max; CPU Pro remains available afterwards.
+        // A real context loss selects the Fade for the doors; the drawn reworks remain available afterwards.
+        await holdContexts(audience);
         const at = await begin(app, win, id, 'barn-doors-v', 1200, pages);
         await holdClock(app, at + 360);
-        await expect(audience.locator('[data-transition-rework] canvas')).toBeVisible();
-        expect(
-          await audience.locator('[data-transition-rework] canvas').evaluate((canvas) => {
-            const gl = (canvas as HTMLCanvasElement).getContext('webgl2');
-            const loss = gl?.getExtension('WEBGL_lose_context');
-            loss?.loseContext();
-            return Boolean(loss);
-          }),
-        ).toBe(true);
+        await expect(audience.locator('canvas[data-transition-shader="barn-doors-v"]')).toBeVisible();
+        expect(await loseContexts(audience)).toBeGreaterThan(0);
+        await holdClock(app, at + 380);
         await expect(root(audience)).toHaveAttribute('data-transition', 'dissolve');
-        await expect(audience.locator('[data-transition-rework]')).toHaveCount(0);
+        await expect(audience.locator('canvas[data-transition-shader]')).toHaveCount(0);
         const proAt = await begin(app, win, id, 'soft-cut', 900, pages);
         await holdClock(app, proAt + 270);
         for (const page of pages)
@@ -257,7 +239,7 @@ for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id])
     });
   }
 
-test('both real3D reworks automatically use Fade on a no-GPU computer and keep the same saved words', async ({
+test('the doors and the passage automatically use Fade on a no-GPU computer and keep the same saved words', async ({
   browserName: _browserName,
 }, info) => {
   const data = info.outputPath('retained-no-gpu-user-data');
@@ -284,12 +266,12 @@ test('both real3D reworks automatically use Fade on a no-GPU computer and keep t
     await outputReady(audience);
     await setMovement(app, 'bold');
     await audience.emulateMedia({ reducedMotion: 'no-preference' });
-    for (const kind of ['barn-doors-v', 'zoom-through'] as const) {
-      const at = await begin(app, win, id, kind, 1200, [audience]);
+    for (const { kind, durationMs } of HALL_DEPTHS) {
+      const at = await begin(app, win, id, kind, durationMs, [audience]);
       await holdClock(app, at + 250);
       await expect(root(audience)).toHaveAttribute('data-transition', 'dissolve');
       await expect(root(audience)).toHaveAttribute('data-transition-requested', kind);
-      await expect(audience.locator('[data-transition-rework]')).toHaveCount(0);
+      await expect(audience.locator('canvas[data-transition-shader]')).toHaveCount(0);
       await holdClock(app, at + 500);
       await expect(root(audience)).toHaveText(words[1]);
       await expect(audience.locator('[data-fading="true"]')).toHaveCount(0);

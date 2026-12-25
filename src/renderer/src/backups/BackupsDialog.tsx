@@ -1,5 +1,5 @@
 import { HumanDate30 } from '../ui/HumanDate30';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { BackupSchedule, ScheduledBackupsView } from '../../../shared/backups';
 import { BACKUP_KEEP_MAX, SCHEDULED_FOLDER } from '../../../shared/backups';
 import { formatBytes } from '../../../shared/format';
@@ -15,8 +15,9 @@ import { Progress } from '../ui/Progress';
 import { TimeLeft } from '../ui/TimeLeft';
 import { Waiting } from '../ui/Waiting';
 import { Checkbox, Toggle } from '../ui/Toggle';
-import { closeBackups, connectBackups, useBackups } from './backups-store';
+import { closeBackups } from './backups-store';
 import { MoreAbout } from '../ui/MoreAbout';
+import { TimeInput } from '../ui/TimeInput';
 
 /*
  * File > Scheduled Backups… (Session 14): where they go, on which days and
@@ -80,17 +81,7 @@ function Status({ view, now }: { view: ScheduledBackupsView; now: number }) {
   );
 }
 
-export function BackupsDialog() {
-  const open = useBackups((s) => s.open);
-  const view = useBackups((s) => s.view);
-  useEffect(() => {
-    connectBackups();
-  }, []);
-  if (!open || !view) return null;
-  return <BackupsForm view={view} />;
-}
-
-function BackupsForm({ view }: { view: ScheduledBackupsView }) {
+export function BackupsForm({ view }: { view: ScheduledBackupsView }) {
   const [f, setF] = useState<BackupSchedule>(view.schedule);
   const [problem, setProblem] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -184,12 +175,7 @@ function BackupsForm({ view }: { view: ScheduledBackupsView }) {
         </fieldset>
         <div className="flex flex-wrap gap-4">
           <Field label="At (this computer’s clock)">
-            <TextInput
-              type="time"
-              data-testid="backups-time"
-              value={f.time}
-              onChange={(e) => set({ time: e.target.value })}
-            />
+            <TimeInput data-testid="backups-time" value={f.time} onChange={(time) => set({ time })} />
           </Field>
           <Field label="Keep the last">
             <NumberInput
@@ -222,47 +208,5 @@ function BackupsForm({ view }: { view: ScheduledBackupsView }) {
         {saved && <Notice tone="success">Saved.</Notice>}
       </form>
     </Dialog>
-  );
-}
-
-/**
- * The status bar's warning: a scheduled backup skipped or stopped (both modes), or (alpha.15) one that finished
- * without some original documents, until read.
- */
-export function BackupWarning() {
-  const warning = useBackups((s) => s.view?.warning ?? null);
-  // Backing up again would not bring back an original left out of a finished backup: only OK, then.
-  const finished = useBackups((s) => s.view?.last?.outcome === 'done');
-  useEffect(() => {
-    connectBackups();
-  }, []);
-  if (!warning) return null;
-  return (
-    <span
-      data-testid="backup-warning"
-      className="flex min-w-0 items-center gap-1.5 rounded-sm bg-warning-bg px-1.5 py-0.5 text-warning-fg"
-    >
-      <AlertTriangle size={13} aria-hidden="true" className="shrink-0" />
-      <span className="truncate">{warning}</span>
-      {/* Its next step, the one primary of the warning (Session 26g). */}
-      {!finished && (
-        <Button
-          variant="primary"
-          size="sm"
-          data-testid="backup-now"
-          onClick={() => void window.drashti.backups.runNow()}
-        >
-          Back up now
-        </Button>
-      )}
-      <button
-        type="button"
-        aria-label="Dismiss the backup warning"
-        className="shrink-0 rounded-sm underline"
-        onClick={() => void window.drashti.backups.dismiss()}
-      >
-        OK
-      </button>
-    </span>
   );
 }

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SWITCH_STOPS } from '../../../../shared/appearance/switch-stops';
-import { crossDay, knobWay, windowStyles } from './day-crossing';
+import { crossDay, knobWay } from './day-crossing';
 import { beadStand, paintDay, standAt, standing } from './day-look';
 
 /*
@@ -10,8 +10,31 @@ import { beadStand, paintDay, standAt, standing } from './day-look';
  */
 let may = true;
 vi.mock('../../motion/showpiece31', () => ({ showpiece31: () => may }));
-vi.mock('../fold', () => ({ seenOf: (part: Part) => part.getBoundingClientRect() }));
-vi.mock('../motion', () => ({ copyCanvases: () => 0 }));
+/** The window as it was (day-was.ts has its own tests): the colours the window had as it was laid, and whether it is there. */
+interface Laid {
+  was: Part;
+  colours: string | undefined;
+  edge: unknown;
+}
+let laid: Laid[] = [];
+let copied = true;
+const near = vi.fn();
+vi.mock('./day-was', () => ({
+  MOST: 6000,
+  frame: () => new Promise((next) => requestAnimationFrame(next)),
+  near: (hand: unknown) => {
+    near(hand);
+  },
+  layWas: (edge: unknown) => {
+    if (!copied) throw new Error('no copy');
+    const was = new Part();
+    laid.push({ was, colours: html.dataset['appearance'], edge });
+    return {
+      was,
+      turned: (change: () => Promise<boolean>) => change(),
+    };
+  },
+}));
 
 let frames: ((at: number) => void)[] = [];
 let moves: Move[] = [];
@@ -35,31 +58,9 @@ class Part {
   style: Record<string, string> = {};
   children: Part[] = [];
   isConnected = true;
-  root: { adoptedStyleSheets: unknown[]; children: Part[] } | null = null;
-  scrollTop = 0;
-  scrollLeft = 0;
-  scrolledTo: number[] = [];
   setAttribute = (): void => undefined;
-  removeAttribute = (): void => undefined;
   append(...parts: Part[]): void {
     this.children.push(...parts);
-  }
-  prepend(...parts: Part[]): void {
-    this.children.unshift(...parts);
-  }
-  attachShadow() {
-    const children: Part[] = [];
-    this.root = { adoptedStyleSheets: [], children };
-    return Object.assign(this.root, { append: (part: Part) => children.push(part) });
-  }
-  cloneNode(deep = false): Part {
-    const copy = new Part();
-    copy.dataset = { ...this.dataset };
-    if (deep) copy.children = this.children.map((child) => child.cloneNode(true));
-    return copy;
-  }
-  scrollTo(left: number, top: number): void {
-    this.scrolledTo = [left, top];
   }
   moved: { transform: string }[][] = [];
   animate(frames: { transform: string }[]): Move {
@@ -77,7 +78,6 @@ class Part {
   }
 }
 const html = new Part();
-let page: Part;
 let pill: Part;
 let elements = 100;
 
@@ -91,16 +91,6 @@ const pass = async (ms: number): Promise<void> => {
     for (const next of frames.splice(0)) next(clock);
     await turn();
   }
-};
-const sheet = {
-  href: 'file:///styles/app.css',
-  cssRules: [
-    { cssText: ":root[data-base='dark'] .x { color: red; }" },
-    {
-      cssText: '.y { --silk: url(./pearl.webp); mask: url("data:image/svg+xml,%3Csvg/%3E"); fill: url(#a); }',
-    },
-    { cssText: '.z { background-image: url("../silk.webp"); }' },
-  ],
 };
 const lit = () => over.filter((part) => part.isConnected);
 /** A choice as the app makes it: the window is drawn in it, and then the answer is back. */
@@ -118,10 +108,11 @@ beforeEach(() => {
   moves = [];
   looksUp = [];
   over = [];
+  laid = [];
+  copied = true;
+  near.mockClear();
   clock = 0;
   elements = 100;
-  page = new Part();
-  page.append(new Part());
   choose.mockClear();
   html.dataset['appearance'] = 's82';
   pill = new Part();
@@ -138,16 +129,6 @@ beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', (next: (at: number) => void) => frames.push(next));
   vi.stubGlobal('cancelAnimationFrame', () => undefined);
   vi.stubGlobal('setTimeout', (next: () => void) => void Promise.resolve().then(next));
-  vi.stubGlobal('getComputedStyle', () => ({ borderTopLeftRadius: '0px' }));
-  vi.stubGlobal(
-    'CSSStyleSheet',
-    class {
-      words = '';
-      replaceSync = (words: string): void => {
-        this.words = words;
-      };
-    },
-  );
   vi.stubGlobal(
     'MutationObserver',
     class {
@@ -162,13 +143,11 @@ beforeEach(() => {
   );
   vi.stubGlobal('document', {
     documentElement: html,
-    baseURI: 'file:///page.html',
-    styleSheets: [sheet],
     getElementsByTagName: () => ({ length: elements }),
     createElement: () => new Part(),
     querySelector: (what: string) => (what.includes('showpiece31') ? over.at(-1) : null),
     querySelectorAll: (what: string) => (what.includes('[data-day-switch]') ? [pill] : []),
-    body: Object.assign(page, { append: (part: Part) => over.push(part) }),
+    body: { append: (part: Part) => over.push(part) },
   });
 });
 afterEach(async () => {
@@ -193,39 +172,8 @@ describe('the way of the knob', () => {
   });
 });
 
-describe('the window as it was', () => {
-  it('is drawn by the page’s own styles, made once, with its first element for the page’s', () => {
-    const made = windowStyles() as unknown as { words: string }[];
-    expect(made).toHaveLength(1);
-    const [root, y, z] = made[0]?.words.split('\n') ?? [];
-    expect(root).toBe("[data-day-first][data-base='dark'] .x { color: red; }");
-    // A picture is where its sheet says, not beside the page; what is whole already, or a part of the page, stays.
-    expect(y).toBe(
-      '.y { --silk: url(file:///styles/pearl.webp); mask: url("data:image/svg+xml,%3Csvg/%3E"); fill: url(#a); }',
-    );
-    expect(z).toBe('.z { background-image: url("file:///silk.webp"); }');
-    expect(windowStyles()).toEqual(made);
-    expect(windowStyles()[0]).toBe(made[0]);
-  });
-
-  it('keeps the colours it had, scrolled as it was, in a closed root nobody finds anything in', async () => {
-    const list = page.children[0] ?? new Part();
-    list.scrollTop = 140;
-    void press(3);
-    await pass(48);
-    const was = over[0]?.children[0];
-    expect(html.dataset['appearance']).toBe('s83');
-    const [first] = was?.root?.children ?? [];
-    expect(first?.dataset['appearance']).toBe('s82');
-    expect(first?.children[0]?.children[0]?.scrolledTo).toEqual([0, 140]);
-    // The switch itself is seen through it all the time.
-    expect(first?.style['clipPath']).toMatch(/^path\(evenodd/u);
-  });
-});
-
 describe('the crossing', () => {
   it('answers in the first frame: the light goes out from the knob by itself, before the window is copied', async () => {
-    const copied = vi.spyOn(page, 'cloneNode');
     void press(3);
     await turn();
     const [edge, ...rest] = over[0]?.children ?? [];
@@ -238,11 +186,12 @@ describe('the crossing', () => {
     // From the knob's own rim outwards, never back, and at once: nothing the window does then can hold it up.
     expect(sizes[0]).toBeCloseTo(16 / 230.4, 3);
     for (let i = 1; i < sizes.length; i++) expect(sizes[i]).toBeGreaterThan(sizes[i - 1] ?? 9);
-    expect(copied).not.toHaveBeenCalled();
+    expect(laid).toHaveLength(0);
     await pass(16);
-    expect(copied).toHaveBeenCalledOnce();
-    // The window's copy lies under its edge.
-    expect(over[0]?.children.map((part) => part.dataset['part'])).toEqual(['was', 'edge']);
+    expect(laid).toHaveLength(1);
+    // The window as it was lies under its edge, in the colours it had.
+    expect(laid[0]?.edge).toBe(over[0]);
+    expect(laid[0]?.colours).toBe('s82');
   });
 
   it('lays the window as it was there first, then chooses, once; the light cuts it away and is gone at its end', async () => {
@@ -250,20 +199,24 @@ describe('the crossing', () => {
     void press(3).then(crossed);
     await pass(16);
     // Nobody sees the new look bare.
-    expect(over[0]?.children).toHaveLength(2);
+    expect(laid).toHaveLength(1);
     expect(choose).not.toHaveBeenCalled();
     await pass(16);
     expect(choose).toHaveBeenCalledExactlyOnceWith('s83');
-    const [was] = over[0]?.children ?? [];
+    const was = laid[0]?.was;
     const before = was?.style['clipPath'];
+    expect(before).toMatch(/^path\(evenodd/u);
     await pass(200);
     expect(was?.style['clipPath']).not.toBe(before);
     await pass(500);
     expect(lit()).toHaveLength(0);
     expect(crossed).not.toHaveBeenCalled();
+    expect(near).not.toHaveBeenCalled();
     for (const move of moves) move.ends();
     await turn();
     expect(crossed).toHaveBeenCalledOnce();
+    // The hand may still rest there: the next press finds the window's copy ready too.
+    expect(near).toHaveBeenCalledExactlyOnceWith(pill);
     expect(choose).toHaveBeenCalledOnce();
     expect(standing(pill as unknown as Element)).toEqual(standAt(3));
   });
@@ -329,9 +282,7 @@ describe('the crossing', () => {
   });
 
   it('changes at once if the window cannot be copied: the colour asked for always comes', async () => {
-    page.cloneNode = () => {
-      throw new Error('no copy');
-    };
+    copied = false;
     void press(3);
     await pass(32);
     expect(choose).toHaveBeenCalledExactlyOnceWith('s83');

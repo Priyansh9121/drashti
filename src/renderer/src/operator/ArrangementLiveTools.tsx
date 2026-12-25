@@ -1,11 +1,13 @@
 import { useMemo, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
 import type { ArrangementId } from '../../../shared/appearance/arrangements';
-import type { OperatorAction } from '../../../shared/keymap';
+import { shortcutText, type OperatorAction } from '../../../shared/keymap';
 import type { ArrangementGridProps, ArrangementSlots } from './ArrangementGrid';
 import { ArrangementGrid } from './ArrangementGrid';
 import { arrangementGrid } from './arrangement-grid';
+import { EdgeKey } from '../ui/EdgeKey';
+import { useLeftFolded } from './left-fold';
 import { AudioGroup } from '../music/AudioGroup';
-import { MarkerJumps } from '../markers/MarkersDialog';
+import { MarkerJumps } from '../markers/MarkerJumps';
 import { PlayingBars } from '../markers/PlayingBars';
 import { showFocusedControl } from '../markers/bar-room';
 import { ResumeOffers } from '../markers/ResumeOffers';
@@ -13,6 +15,7 @@ import { SoundDeskConnected } from '../sound/SoundDeskConnected';
 import { Header } from './Header';
 import { LiveLines } from './LivePreview';
 import { LiveMonitor } from './ArrangementLive';
+import { AllTools } from './AllTools';
 import { ArrangementTools } from './ArrangementTools';
 import { ToolDock } from './ToolDock';
 import { ToolRail } from './ToolRail';
@@ -27,6 +30,7 @@ export interface ArrangementLiveToolsProps {
   readonly platform: string;
   readonly run: (action: OperatorAction) => void;
   readonly onOpenScreens: () => void;
+  readonly screensOpen?: boolean;
   readonly onOpenSound: (() => void) | null;
   readonly slots: Pick<ArrangementSlots, 'left' | 'middle' | 'wallpaper' | 'bar' | 'alerts' | 'quickBar'>;
   /** Existing App-owned input-to-audience control; no second LIVE renderer. */
@@ -48,6 +52,7 @@ export function ArrangementLiveTools({
   platform,
   run,
   onOpenScreens,
+  screensOpen = false,
   onOpenSound,
   slots,
   liveAccessory,
@@ -62,6 +67,7 @@ export function ArrangementLiveTools({
   const compact = useCompactTools(placement);
   const controller = dock?.controller ?? toolDockStore;
   const presentation = geometry.livePresentation;
+  const leftFolded = useLeftFolded();
   return (
     <ToolDock
       {...dock}
@@ -72,6 +78,7 @@ export function ArrangementLiveTools({
         const tools = (
           <ArrangementTools placement={placement}>
             <ToolRail {...navigation} placement={placement} compact={compact} />
+            {placement === 'rail' && <AllTools platform={platform} {...navigation} />}
           </ArrangementTools>
         );
         return (
@@ -79,12 +86,27 @@ export function ArrangementLiveTools({
             arrangement={arrangement}
             columnSizes={columnSizes}
             onColumnResize={onColumnResize}
+            leftFolded={leftFolded}
+            leftEdge={
+              <EdgeKey
+                side="left"
+                open={!leftFolded}
+                label={leftFolded ? 'Open the playlists' : 'Fold the playlists'}
+                kbd={shortcutText('foldPlaylists', platform)}
+                controls="playlists-column"
+                testId="left-fold"
+                onClick={() => {
+                  run('foldPlaylists');
+                }}
+              />
+            }
             slots={{
               ...slots,
               top: (
                 <Header
                   platform={platform}
                   onOpenScreens={onOpenScreens}
+                  screensOpen={screensOpen}
                   arranged
                   day={day}
                   toolPlacement={placement}

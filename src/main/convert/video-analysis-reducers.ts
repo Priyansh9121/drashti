@@ -10,9 +10,10 @@ export class WaveformReducer {
   constructor(
     private readonly durationMs: number,
     sampleRate = 1000,
+    parts = WAVEFORM_BUCKETS,
   ) {
     this.samples = Math.max(1, Math.ceil((durationMs * sampleRate) / 1000));
-    const count = Math.min(WAVEFORM_BUCKETS, this.samples);
+    const count = Math.min(parts, this.samples);
     this.lows = new Float32Array(count).fill(Number.POSITIVE_INFINITY);
     this.highs = new Float32Array(count).fill(Number.NEGATIVE_INFINITY);
   }

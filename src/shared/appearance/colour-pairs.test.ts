@@ -18,8 +18,8 @@ describe('the pairs of the colours', () => {
     expect(pairs).toHaveLength(40);
     for (const { id } of pairs) expect(partnerOf31(partnerOf31(id)), id).toBe(id);
   });
-  it('gives every other one, and one’s own, Pearl Day or Eclipse Night', () => {
-    expect([named('s82').name, named('s83').name]).toEqual(['Pearl Day', 'Eclipse Night']);
+  it('gives every other one, and one’s own, Pearl Day or Pearl Night', () => {
+    expect([named('s82').name, named('s83').name]).toEqual(['Pearl Day', 'Pearl Night']);
     for (const { id, dark, pair } of APPROVED_COLOURS_30)
       if (pair === undefined) expect(partnerOf31(id), id).toBe(dark ? 's82' : 's83');
     expect(partnerOf31('own-abc123', true)).toBe('s82');
@@ -30,7 +30,7 @@ describe('the pairs of the colours', () => {
       'Palace Sunrise',
       'Pearl Day',
       'White Onyx and Black Amber',
-      'Eclipse Night',
+      'Pearl Night',
     ]);
   });
 });

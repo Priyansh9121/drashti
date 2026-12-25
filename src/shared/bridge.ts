@@ -24,6 +24,7 @@ import type { YouTubeListResult, YouTubeResult, YouTubeScheduleInput, YouTubeSta
 import type { KirtanBundleExportRequest, KirtanBundleExportResult } from './kirtan-bundles';
 import type { PdfPageSource, InsertPdfPagesResult, LinkPdfPageResult } from './slide-edit';
 import type { MakeSlideRequest, MakeSlideResult, SlideMade, SlidePlace } from './page-part';
+import type { MadeBackground } from './made-backgrounds';
 import type { SlidePictureResult } from './slide-picture';
 import type { ReadyReport } from './ready';
 import type { ToolsMenuItem } from './setup-tools';
@@ -32,6 +33,7 @@ import type { PdfJob, PdfPage, PdfPageReceipt, PdfDone } from './editable-source
 import type { PdfCopyFinished, PdfCopyJob, PdfCopyResult, PdfPrintPage } from './pdf-copy';
 import type { QuickBarResult, QuickPin } from './quick-bar';
 import type { AppearanceView, InterfaceMotion, Layout, OwnAppearance } from './appearance/appearances';
+import type { ChosenSwitches } from './appearance/switches';
 import type {
   LowerThird,
   LowerThirdDone,
@@ -218,7 +220,7 @@ import type { ExportFileResult } from './export-file';
 import type { MessageResult, MessageTemplate, MessageTemplateFields } from './messages';
 import type { StageChoiceResult, StageLayout, StageLayoutResult } from './stage-layouts';
 import type { MidiAsk, MidiResult, MidiSeen, MidiSettings } from './midi';
-import type { PointAt, PointedClip } from './point-ahead';
+import type { PointAt, PointAtRow, Pointed, PointedFor } from './point-ahead';
 import type { SearchResult } from './search';
 import type { RenderErrorReport } from './render-errors';
 import type { StartMarks } from './start-marks';
@@ -548,9 +550,10 @@ export interface DrashtiBridge {
     dispatch(command: EngineCommand): Promise<CommandResult>;
     /**
      * The operator's pointer on a slide's row, or null (C3, Session 58: Q57-26): the screens load that deck slide's
-     * first clip ahead. Only the operator window may.
+     * first clip ahead. Or come to a lower third's or a timer's row (alpha.31): they make that one ready. Only the
+     * operator window may.
      */
-    pointAt(target: PointAt | null): Promise<null>;
+    pointAt(target: PointAt | PointAtRow | null): Promise<null>;
   };
   library: {
     listPresentations(): Promise<PresentationSummary[]>;
@@ -584,6 +587,14 @@ export interface DrashtiBridge {
     setQrChoices(change: QrChoicesChange): Promise<QrChoicesResult>;
     /** Download…: the system's save dialog, then the code as a PNG of about 2048 pixels and an SVG there. */
     downloadQr(text: string, options: { logo: boolean }): Promise<QrDownloadResult>;
+    /**
+     * Make a background: the painted picture kept in the library, for a wallpaper (null) or a presentation's slides. No
+     * picture: the one this page is having kept is not wanted any more.
+     */
+    keepBackground(
+      background: MadeBackground | null,
+      presentationId: string | null,
+    ): Promise<SlidePictureResult>;
     /** Undo a change to a presentation's content: write back the copy kept before it. */
     restoreRevision(revisionId: string): Promise<RevisionResult>;
     /** Presentations with slide text in legacy fonts, which search cannot read yet. */
@@ -800,6 +811,8 @@ export interface DrashtiBridge {
     setMoving(on: boolean): Promise<{ ok: true } | { ok: false; message: string }>;
     /** Star or unstar an appearance (Session 60). */
     setFavourite(id: string, on: boolean): Promise<{ ok: true } | { ok: false; message: string }>;
+    /** How the on/off switches are drawn (alpha.31), or as the colour has them. */
+    setSwitches(choice: ChosenSwitches): Promise<{ ok: true } | { ok: false; message: string }>;
     /** View › Appearance… was chosen. */
     onOpen(listener: () => void): () => void;
     /** The appearance or the motion changed (every window draws it by itself; the Appearance window shows it). */
@@ -1477,9 +1490,9 @@ export interface DrashtiBridge {
     onMediaReady(listener: (mediaId: string, kind?: 'repair') => void): () => void;
     /** The GPU process stopped and another starts (Sessions 31–36, ROB-5): play again a video that failed. */
     onGpuRestarted(listener: () => void): () => void;
-    /** The deck slide's first clip to load ahead for the operator's pointer (C3, Session 58), null for none. */
-    getPointed(): Promise<PointedClip | null>;
-    onPointed(listener: (clip: PointedClip | null) => void): () => void;
+    /** What to make ready for the operator's pointer (C3, Session 58). */
+    getPointed(): Promise<PointedFor>;
+    onPointed(listener: (pointed: Pointed) => void): () => void;
     /** Tests only (a packaged Drashti never sends it): draw an element that throws (Session 23). */
     onTestThrow(listener: () => void): () => void;
     /** Tests only (a packaged Drashti never sends it): the scene fails as it draws while this file is up (x53). */

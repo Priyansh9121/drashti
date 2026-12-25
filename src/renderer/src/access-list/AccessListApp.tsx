@@ -18,6 +18,7 @@ import { gmailKey, type AccessPerson } from '../../../shared/access-protocol';
 import { plural } from '../../../shared/text';
 import { shortcutKey } from '../operator/useKeymap';
 import { Button } from '../ui/Button';
+import { chunk31 } from '../ui/chunk31';
 import { cx } from '../ui/cx';
 import { useDeviceNow } from '../ui/device-now';
 import { TextInput } from '../ui/Field';
@@ -25,11 +26,11 @@ import { ListFilter, Search, Upload, UserPlus, Users } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { radioKeys, radioTabIndex } from '../ui/radio';
 import { EmptyState, ErrorState, Loading } from '../ui/States';
-import { AddGmailDialog, LengthDialog, ModeDialog, NoteDialog, RevokeDialog } from './AccessDialogs';
 import { AccessTable } from './AccessTable';
 import {
   choose,
   connectAccessList,
+  couldNotOpen,
   dismissSaid,
   edit,
   exportShown,
@@ -47,6 +48,9 @@ import {
  * asked again every few seconds while the window is open ("Updated just now"), so a request, an Approve link or a
  * status typed into the Sheet shows here within seconds.
  */
+
+/** The dialogs, and all that a dialog needs, once the list has been drawn: no part of the window's start. */
+const dialogs = chunk31(() => import('./AccessDialogs'));
 
 const FILTERS: readonly StatusFilter[] = ['all', ...STATUS_ORDER];
 const FILTER_WORDS: Record<StatusFilter, string> = { all: 'All', ...STATUS_WORDS };
@@ -104,7 +108,7 @@ function ChosenBar({ person }: { person: AccessPerson | null }) {
               <Button
                 key={kind}
                 variant={kind === 'revoke' ? 'danger' : 'secondary'}
-                disabled={busy}
+                busy={busy}
                 data-testid={`access-${kind}`}
                 onClick={() => {
                   act(kind, person.gmail);
@@ -187,6 +191,7 @@ export function AccessListApp() {
   const busy = useAccessList((s) => s.busy);
   const said = useAccessList((s) => s.said);
   const dialog = useAccessList((s) => s.dialog);
+  const asks = dialogs.useCode(dialog !== null, couldNotOpen);
   // For "Updated just now" and "Last seen".
   const now = useDeviceNow(5_000);
   const searchBox = useRef<HTMLInputElement>(null);
@@ -342,7 +347,8 @@ export function AccessListApp() {
             </Button>
             <Button
               icon={Upload}
-              disabled={busy || shown.length === 0}
+              busy={busy}
+              disabled={shown.length === 0}
               title="Saves the rows shown, in their order, as a CSV file"
               data-testid="access-export"
               onClick={() => void exportShown(shown.map((p) => p.gmail))}
@@ -378,13 +384,13 @@ export function AccessListApp() {
         </div>
         <ChosenBar person={chosenPerson} />
       </main>
-      {dialog?.kind === 'add' && <AddGmailDialog />}
-      {dialog?.kind === 'note' && <NoteDialog key={dialog.gmail} gmail={dialog.gmail} />}
-      {dialog?.kind === 'revoke' && <RevokeDialog gmail={dialog.gmail} done={keyboardBack} />}
-      {dialog?.kind === 'length' && (
-        <LengthDialog key={`${dialog.edit}:${dialog.gmail}`} kind={dialog.edit} gmail={dialog.gmail} />
+      {asks && dialog?.kind === 'add' && <asks.AddGmailDialog />}
+      {asks && dialog?.kind === 'note' && <asks.NoteDialog key={dialog.gmail} gmail={dialog.gmail} />}
+      {asks && dialog?.kind === 'revoke' && <asks.RevokeDialog gmail={dialog.gmail} done={keyboardBack} />}
+      {asks && dialog?.kind === 'length' && (
+        <asks.LengthDialog key={`${dialog.edit}:${dialog.gmail}`} kind={dialog.edit} gmail={dialog.gmail} />
       )}
-      {dialog?.kind === 'mode' && <ModeDialog key={dialog.gmail} gmail={dialog.gmail} />}
+      {asks && dialog?.kind === 'mode' && <asks.ModeDialog key={dialog.gmail} gmail={dialog.gmail} />}
     </div>
   );
 }
