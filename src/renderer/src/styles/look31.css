@@ -431,7 +431,7 @@
          one whole key in each of LIVE's two rows. */
       margin-block-start: -8px;
       &:has(.sound-desk__row:empty) {
-        margin-block-start: -68px;
+        margin-block-start: calc(-1 * var(--sound-desk-playing));
       }
     }
     /* The 15 s keys in line with the picture over them, with room for the keys' own edge under them. */

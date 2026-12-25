@@ -186,6 +186,7 @@ export {
   Shapes,
   SkipBack,
   SkipForward,
+  Speaker,
   Square,
   SquareCheck,
   SquareDashed,

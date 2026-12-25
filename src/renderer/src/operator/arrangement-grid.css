@@ -5,10 +5,12 @@
   flex: 1;
   min-width: 960px;
   min-height: 645px;
-  /* The Sound desk: what plays, and two rows of 32 px for the levels, a little apart where the window has the height. By
-     the window alone, so nothing that comes or goes moves it. */
-  --sound-desk-tall: 130px;
+  /* The Sound desk (sound/sound-desk.css): what plays, and two rows of 32 px for the levels, all a little apart where the
+     window has the height. By the window alone, so nothing that comes or goes moves it. */
+  --sound-desk-playing: 52px;
+  --sound-desk-tall: 118px;
   @media (height >= 860px) {
+    --sound-desk-playing: 68px;
     --sound-desk-tall: 144px;
   }
   /* A shorter window is filled, not scrolled (alpha.31): a 1920 × 1080 laptop at 150 % has 633 px inside, Drashti's least
@@ -223,7 +225,7 @@
     min-height: 0;
     overflow: hidden auto;
     & > .arrangement-slot[data-arrangement-slot='tool'] {
-      min-height: 62px;
+      min-height: 74px;
     }
   }
 }

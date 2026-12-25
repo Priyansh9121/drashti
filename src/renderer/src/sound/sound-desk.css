@@ -1,7 +1,6 @@
 .sound-desk {
   box-sizing: border-box;
   display: grid;
-  --sound-desk-playing: 64px;
   grid-template-rows: var(--sound-desk-playing) minmax(0, 1fr);
   height: 100%;
   min-width: 250px;
@@ -9,9 +8,6 @@
   background: var(--window-panel);
   color: var(--window-words);
   container: sound-desk / inline-size;
-  @media (height >= 860px) {
-    --sound-desk-playing: 68px;
-  }
 }
 
 .sound-desk__playback {
@@ -26,15 +22,21 @@
   min-height: 0;
 }
 
-/* What plays, on the approved 4 px grid: its line of 28 px and its time bar's; the 4 px under them only where the window
-   has the height, so that the open tool keeps a key's height beside every bar and a notice. */
+/* What plays, on the approved 4 px grid: its line, its time bar's and 4 px round each. In a shorter window the bar's
+   28 px to the hand begin beside the line's foot, whose keys stand at the bar's two ends, and the open tool has the room. */
 .sound-desk__row [data-testid='time-bar-row'] {
   height: var(--sound-desk-playing);
   gap: 4px;
   padding-top: 4px;
+  @media (height < 860px) {
+    grid-template-rows: 28px 22px;
+    row-gap: 0;
+    padding-block: 2px 0;
+  }
 }
 
 .sound-desk__row div:has(> [data-testid='time-bar']) {
+  align-self: end;
   gap: 4px;
 }
 
@@ -76,9 +78,16 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Where the sound goes stands by Audio's name; Video keeps the same room, so both rails are as long. */
-.sound-desk [data-sound-output-spacer] {
-  display: block;
+/* Where the sound goes, by Audio's name: a key like the others. Video keeps the same room, so both rails are as long. */
+.sound-desk [data-testid='sound-levels'] > * > :nth-child(3) {
+  display: flex;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+}
+.sound-desk :is([data-testid='sound-status'], [data-testid='sound-warning']) {
+  width: 100%;
+  height: 100%;
 }
 
 /* Mute, − and +: as tall as the window has room for, and 32 px to the hand (ui/hit-areas30.css). */
@@ -118,11 +127,20 @@
   .sound-desk [data-testid='sound-levels'] [id$='-name'] {
     position: absolute;
     top: 0;
-    left: 102px;
+    left: 106px;
     width: auto;
     font-size: 12px;
     line-height: 12px;
     pointer-events: none;
+  }
+  /* With the name gone from between them, where the sound goes stands clear of Mute. */
+  .sound-desk [data-testid='sound-levels'] > * > :nth-child(3) {
+    width: 24px;
+    margin-left: 4px;
+  }
+  .sound-desk [data-testid='sound-levels'] output {
+    width: 40px;
+    font-size: 13px;
   }
   .sound-desk .live-level {
     padding-top: 10px;

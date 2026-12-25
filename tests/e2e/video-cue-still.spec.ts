@@ -1509,11 +1509,11 @@ for (const mode of ['pro', 'simple'] as const)
         // ruling): at 1008 × 681 the column under the 54 px top bar and over the 42 px bar is 585 px; LIVE's slot is 277
         // (12 + 24 + 8 over its 157 px frame, Up next's 32, Back · Next · Oops's 44: LivePreview.tsx,
         // arrangement-live.css; so at 1024 × 645, and the column's 300 px holds below 1024, arrangement-grid.ts) and the
-        // desk's 130 since each level has a row of its own (alpha.31; 116 before, so 192), so 178 px (arrangement-grid.css).
+        // desk's 118 since each level has a row of its own (alpha.31; 116 before), so 190 px (arrangement-grid.css).
         expect(
           await win.locator('[data-arrangement-slot="tool"]').evaluate((el) => el.clientHeight),
-          'at least 178 px for the open tool beneath LIVE',
-        ).toBeGreaterThanOrEqual(178);
+          'at least 190 px for the open tool beneath LIVE',
+        ).toBeGreaterThanOrEqual(190);
         // LIVE stands (alpha.28's `data-still` true): the live slot whole and unscrolled, the arranged LIVE in it
         // unscrolled, its picture whole in the window; where LIVE and the desk stand, kept for after the scroll.
         await expect

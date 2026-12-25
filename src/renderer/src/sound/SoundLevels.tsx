@@ -11,7 +11,7 @@ import { useEngine } from '../engine/engine-store';
 import { useNotice } from '../operator/actions';
 import { cx } from '../ui/cx';
 import { ConsoleIcon30 } from '../ui/ConsoleButtonPaint30';
-import { AlertTriangle, Volume2, VolumeX } from '../ui/icons';
+import { AlertTriangle, Speaker, Volume2, VolumeX } from '../ui/icons';
 import { Tooltip } from '../ui/Tooltip';
 import { connectSound, useSound } from '../screens/sound-store';
 import { latestSender } from './latest-sender';
@@ -277,8 +277,8 @@ export function MutedStatus() {
 
 /**
  * Where the sound goes (alpha.28.1, the owner's "also remove this line from bottom": the status bar went): the LIVE
- * column's Audio row's own button, before its name (SoundLevels.tsx), its icon alone: a speaker, or yellow with a
- * warning while the chosen output is not connected. Its words and both levels are its name, description and tooltip,
+ * column's Audio row's own button, by its name (SoundLevels.tsx), its icon alone: a loudspeaker's box, where the sound
+ * comes out (the speaker with its waves is Mute's), or yellow with a warning while the chosen output is not connected. Its words and both levels are its name, description and tooltip,
  * as they were in the bar; in Pro Mode it opens Screens to choose the output.
  */
 export function SoundStatus({ onOpen }: { onOpen: (() => void) | null }) {
@@ -294,7 +294,7 @@ export function SoundStatus({ onOpen }: { onOpen: (() => void) | null }) {
     connectSound();
   }, []);
   if (!status) return <span aria-hidden="true" className="h-6 w-6 shrink-0" />;
-  const IconShape = missing ? AlertTriangle : Volume2;
+  const IconShape = missing ? AlertTriangle : Speaker;
   const levels = `Audio: ${audio}%, Video: ${video}%`;
   const choose = onOpen ? ' · Choose the sound output in Screens' : '';
   return (
@@ -306,6 +306,7 @@ export function SoundStatus({ onOpen }: { onOpen: (() => void) | null }) {
         aria-label={words}
         aria-description={`${levels}${onOpen ? ' · Choose the sound output in Screens' : ''}`}
         data-bar-answer={missing ? 'warning' : 'quiet'}
+        data-key31={onOpen && !missing ? '' : undefined}
         className={cx(
           'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm',
           missing ? 'bg-warning-bg text-warning-fg' : 'text-muted',
