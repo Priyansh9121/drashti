@@ -71,7 +71,6 @@ export function WifiJoinForm({
       {...PRIVATE}
       onSubmit={(event) => {
         event.preventDefault();
-        if (busy) return;
         const parsed = readWifiJoin({ ssid, password, authentication, hidden });
         if (!parsed.ok) {
           setError(parsed.message);
@@ -147,7 +146,7 @@ export function WifiJoinForm({
         Kept on this computer only. Anyone who photographs the code can join this Wi-Fi.
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={busy || enterprise}>
+        <Button type="submit" busy={busy} disabled={enterprise}>
           Remember on this computer
         </Button>
         <Button onClick={onCancel} disabled={busy}>
@@ -248,7 +247,7 @@ function WifiJoinState({ editable }: { editable: boolean }) {
         </>
       )}
       {editable && loaded && (details !== null || error !== null) && (
-        <Button onClick={() => void change(() => window.drashti.wifiJoin.forget())} disabled={busy}>
+        <Button onClick={() => void change(() => window.drashti.wifiJoin.forget())} busy={busy}>
           Forget Wi-Fi details
         </Button>
       )}

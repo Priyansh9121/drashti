@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { KeyboardEvent } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { Words31 } from '../ui/Answers31';
 import {
   ACCESS_NAME_MAX,
@@ -42,6 +42,51 @@ import {
  * Give access again and Change the length ask how long access lasts (the owner's decision of 28 Oct 2026), as Add
  * does: Unlimited chosen at first, so nobody is cut off by a slip; a length counts from when it is given.
  */
+
+/** A dialog that asks the list for one thing: Cancel and its key, that it is asking, and why it was not done. */
+function AskDialog({
+  title,
+  name,
+  words,
+  onSave,
+  children,
+}: {
+  title: string;
+  name: string;
+  words: string;
+  onSave: () => void;
+  children: ReactNode;
+}) {
+  const busy = useAccessList((s) => s.busy);
+  const problem = useAccessList((s) => s.dialogProblem);
+  return (
+    <Dialog
+      title={title}
+      size="sm"
+      onClose={busy ? null : closeDialog}
+      testId={`${name}-dialog`}
+      bodyClassName="space-y-3"
+      footer={
+        <>
+          <Button onClick={closeDialog} disabled={busy}>
+            Cancel
+          </Button>
+          <Button variant="primary" onClick={onSave} busy={busy} data-testid={`${name}-save`}>
+            {words}
+          </Button>
+        </>
+      }
+    >
+      {children}
+      {busy && (
+        <p role="status" className="text-xs text-muted">
+          <Words31>Asking the access list…</Words31>
+        </p>
+      )}
+      {problem && <Notice tone="danger">{problem}</Notice>}
+    </Dialog>
+  );
+}
 
 /** The length chosen in a dialog: one of LENGTH_CHOICES (by its value as text), or days typed. */
 function useLengthChoice(initial: AccessLength) {
@@ -172,7 +217,6 @@ const LENGTH_WORDS: Record<LengthEdit, { title: (gmail: string) => string; butto
 /** Approve, Give access again or Change the length: how long access lasts, counted from now. */
 export function LengthDialog({ kind, gmail }: { kind: LengthEdit; gmail: string }) {
   const busy = useAccessList((s) => s.busy);
-  const problem = useAccessList((s) => s.dialogProblem);
   const view = useAccessList((s) => s.view);
   const person = view?.people?.find((p) => gmailKey(p.gmail) === gmailKey(gmail)) ?? null;
   // Unlimited at first; approving a Gmail the owner added, the length chosen then.
@@ -189,26 +233,10 @@ export function LengthDialog({ kind, gmail }: { kind: LengthEdit; gmail: string 
   const now = person && kind === 'length' ? endsCell(person, view?.listTime ?? null) : null;
   const save = () => {
     setTried(true);
-    if (state.length !== null && !busy) void giveLength(kind, gmail, state.length, mode);
+    if (state.length !== null) void giveLength(kind, gmail, state.length, mode);
   };
   return (
-    <Dialog
-      title={words.title(gmail)}
-      size="sm"
-      onClose={busy ? null : closeDialog}
-      testId="access-length-dialog"
-      bodyClassName="space-y-3"
-      footer={
-        <>
-          <Button onClick={closeDialog} disabled={busy}>
-            Cancel
-          </Button>
-          <Button variant="primary" onClick={save} disabled={busy} data-testid="access-length-save">
-            {words.button}
-          </Button>
-        </>
-      }
-    >
+    <AskDialog title={words.title(gmail)} name="access-length" words={words.button} onSave={save}>
       <p className="text-sm">{words.about}</p>
       {now && (
         <p className="text-sm text-muted" data-testid="access-length-now">
@@ -230,43 +258,22 @@ export function LengthDialog({ kind, gmail }: { kind: LengthEdit; gmail: string 
           testId="access-mode-choice"
         />
       )}
-      {busy && (
-        <p role="status" className="text-xs text-muted">
-          <Words31>Asking the access list…</Words31>
-        </p>
-      )}
-      {problem && <Notice tone="danger">{problem}</Notice>}
-    </Dialog>
+    </AskDialog>
   );
 }
 
 /** Change the mode… (Session 55): Pro or Simple, their Drashti hearing it at its next check, within 15 seconds. */
 export function ModeDialog({ gmail }: { gmail: string }) {
   const busy = useAccessList((s) => s.busy);
-  const problem = useAccessList((s) => s.dialogProblem);
   const view = useAccessList((s) => s.view);
   const person = view?.people?.find((p) => gmailKey(p.gmail) === gmailKey(gmail)) ?? null;
   const [mode, setMode] = useState<AccessMode>(person?.mode ?? 'simple');
-  const save = () => {
-    if (!busy) void giveMode(gmail, mode);
-  };
   return (
-    <Dialog
+    <AskDialog
       title={`Change the mode for ${gmail}`}
-      size="sm"
-      onClose={busy ? null : closeDialog}
-      testId="access-mode-dialog"
-      bodyClassName="space-y-3"
-      footer={
-        <>
-          <Button onClick={closeDialog} disabled={busy}>
-            Cancel
-          </Button>
-          <Button variant="primary" onClick={save} disabled={busy} data-testid="access-mode-save">
-            Change the mode
-          </Button>
-        </>
-      }
+      name="access-mode"
+      words="Change the mode"
+      onSave={() => void giveMode(gmail, mode)}
     >
       <p className="text-sm">
         Their Drashti hears it at its next check, within 15 seconds. With Simple Mode only, it goes to Simple
@@ -284,19 +291,12 @@ export function ModeDialog({ gmail }: { gmail: string }) {
         hint={MODE_HINT}
         testId="access-mode-choice"
       />
-      {busy && (
-        <p role="status" className="text-xs text-muted">
-          <Words31>Asking the access list…</Words31>
-        </p>
-      )}
-      {problem && <Notice tone="danger">{problem}</Notice>}
-    </Dialog>
+    </AskDialog>
   );
 }
 
 export function AddGmailDialog() {
   const busy = useAccessList((s) => s.busy);
-  const problem = useAccessList((s) => s.dialogProblem);
   const [gmail, setGmail] = useState('');
   const [name, setName] = useState('');
   const [note, setNote] = useState('');
@@ -308,7 +308,7 @@ export function AddGmailDialog() {
   const shaped = gmailShaped(gmail);
   const add = () => {
     setTried(true);
-    if (shaped && length.length !== null && !busy)
+    if (shaped && length.length !== null)
       void addGmail({ gmail: gmail.trim(), name, note, approve, length: length.length, mode });
   };
   const onEnter = (e: KeyboardEvent) => {
@@ -317,23 +317,7 @@ export function AddGmailDialog() {
     add();
   };
   return (
-    <Dialog
-      title="Add a Gmail"
-      size="sm"
-      onClose={busy ? null : closeDialog}
-      testId="access-add-dialog"
-      bodyClassName="space-y-3"
-      footer={
-        <>
-          <Button onClick={closeDialog} disabled={busy}>
-            Cancel
-          </Button>
-          <Button variant="primary" onClick={add} disabled={busy} data-testid="access-add-save">
-            {approve ? 'Add and approve' : 'Add'}
-          </Button>
-        </>
-      }
-    >
+    <AskDialog title="Add a Gmail" name="access-add" words={approve ? 'Add and approve' : 'Add'} onSave={add}>
       <Field
         label="Gmail"
         error={tried && !shaped ? 'That does not look like an email address: check it.' : null}
@@ -392,42 +376,21 @@ export function AddGmailDialog() {
         hint="Counted from when it is approved. Unlimited lasts until you revoke it."
       />
       <ModeField value={mode} onChange={setMode} disabled={busy} hint={MODE_HINT} testId="access-add-mode" />
-      {busy && (
-        <p role="status" className="text-xs text-muted">
-          <Words31>Asking the access list…</Words31>
-        </p>
-      )}
-      {problem && <Notice tone="danger">{problem}</Notice>}
-    </Dialog>
+    </AskDialog>
   );
 }
 
 export function NoteDialog({ gmail }: { gmail: string }) {
-  const busy = useAccessList((s) => s.busy);
-  const problem = useAccessList((s) => s.dialogProblem);
   const people = useAccessList((s) => s.view?.people ?? null);
   const [text, setText] = useState(
     () => people?.find((p) => gmailKey(p.gmail) === gmailKey(gmail))?.note ?? '',
   );
-  const save = () => {
-    if (!busy) void saveNote(gmail, text);
-  };
   return (
-    <Dialog
+    <AskDialog
       title={`Note for ${gmail}`}
-      size="sm"
-      onClose={busy ? null : closeDialog}
-      testId="access-note-dialog"
-      footer={
-        <>
-          <Button onClick={closeDialog} disabled={busy}>
-            Cancel
-          </Button>
-          <Button variant="primary" onClick={save} disabled={busy} data-testid="access-note-save">
-            Save note
-          </Button>
-        </>
-      }
+      name="access-note"
+      words="Save note"
+      onSave={() => void saveNote(gmail, text)}
     >
       <Field label="Note" hint="Only you see it: here, and in the Sheet. Leave it empty to clear it.">
         {/* Taken by the dialog, as Add a Gmail…'s field is: the keyboard then goes back to where it came from. */}
@@ -443,17 +406,7 @@ export function NoteDialog({ gmail }: { gmail: string }) {
           }}
         />
       </Field>
-      {busy && (
-        <p role="status" className="mt-2 text-xs text-muted">
-          <Words31>Asking the access list…</Words31>
-        </p>
-      )}
-      {problem && (
-        <Notice tone="danger" className="mt-2">
-          {problem}
-        </Notice>
-      )}
-    </Dialog>
+    </AskDialog>
   );
 }
 

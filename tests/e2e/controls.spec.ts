@@ -1,6 +1,15 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { settled } from './a11y';
-import { launchApp, openLibrary, openSection, operatorPage, operatorReady, setUpScreen } from './helpers';
+import { answersLate } from './a31-cards';
+import {
+  launchApp,
+  openLibrary,
+  openSection,
+  operatorPage,
+  operatorReady,
+  setUpScreen,
+  type PageGlobals,
+} from './helpers';
 import { openEditor, openToolPanel } from './tool-window';
 
 /*
@@ -239,6 +248,76 @@ test('a slider held says its value over its knob, and a place with a name draws 
     // The arrow keys go to every value.
     await slider.press('ArrowRight');
     await expect(slider).toHaveValue('51');
+  } finally {
+    await app.close();
+  }
+});
+
+/** How a key that waits for its answer is drawn, and how it would be if it were `disabled`; it is left as it was. */
+const bothLooks = (key: Locator) =>
+  key.evaluate((key: HTMLButtonElement) => {
+    const look = () => {
+      const { opacity, color, cursor, filter, boxShadow, borderColor, backgroundColor, backgroundImage } =
+        getComputedStyle(key);
+      return { opacity, color, cursor, filter, boxShadow, borderColor, backgroundColor, backgroundImage };
+    };
+    key.style.transition = 'none';
+    const busy = look();
+    const said = ['data-busy', 'aria-busy', 'aria-disabled'].map(
+      (name) => [name, key.getAttribute(name) ?? ''] as const,
+    );
+    for (const [name] of said) key.removeAttribute(name);
+    const rests = look();
+    key.disabled = true;
+    const disabled = look();
+    key.disabled = false;
+    for (const [name, value] of said) key.setAttribute(name, value);
+    key.style.transition = '';
+    return { busy, disabled, rests };
+  });
+
+test('a key whose own answer is on the way keeps the keyboard, looks switched off, and sends once', async () => {
+  const { app } = await launchApp({ DRASHTI_TEST_NETWORK_LOCAL: '1' });
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    /** Pressed by the keyboard, and pressed again while the answer is held back. */
+    const pressedTwice = async (key: Locator, channel: string) => {
+      await answersLate(app, channel, 900);
+      await key.focus();
+      await win.keyboard.press('Enter');
+      await expect(key).toHaveAttribute('aria-disabled', 'true');
+      const { busy, disabled, rests } = await bothLooks(key);
+      expect(busy, 'as a disabled key').toEqual(disabled);
+      expect(busy, 'and not as one that rests').not.toEqual(rests);
+      await win.keyboard.press('Enter');
+      await win.keyboard.press('Space');
+      await expect(key, 'while the answer is on the way').toBeFocused();
+      await expect(key).toHaveAttribute('aria-disabled', 'true');
+    };
+
+    await openSection(win, 'osc');
+    await win.getByTestId('open-osc').click();
+    const osc = win.getByTestId('osc-dialog');
+    const save = osc.getByTestId('osc-save');
+    await pressedTwice(save, 'osc:configure');
+    await expect(save).toBeEnabled();
+    await expect(save, 'and once it came').toBeFocused();
+    expect(await answersLate(app, 'osc:configure', 0)).toBe(1);
+    await osc.getByRole('button', { name: 'Close OSC', exact: true }).click();
+
+    // A glass one, whose keys have rules of their own.
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('s82'));
+    await expect(win.locator('html')).toHaveAttribute('data-appearance', 's82');
+    await win.getByTestId('open-network').click();
+    const wifi = win.getByTestId('wifi-join-card');
+    await wifi.getByRole('button', { name: 'Set up Wi-Fi QR', exact: true }).click();
+    await wifi.getByLabel('Network name', { exact: true }).fill('Placeholder network');
+    await wifi.getByLabel('Wi-Fi security', { exact: true }).selectOption('nopass');
+    const remember = wifi.getByRole('button', { name: 'Remember on this computer', exact: true });
+    await pressedTwice(remember, 'wifi:save');
+    await expect(wifi.getByRole('button', { name: 'Edit Wi-Fi details', exact: true })).toBeFocused();
+    expect(await answersLate(app, 'wifi:save', 0)).toBe(1);
   } finally {
     await app.close();
   }

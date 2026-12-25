@@ -55,7 +55,7 @@ export function YouTubeOnAir({ on }: { on: boolean }) {
           actions={
             <Button
               size="sm"
-              disabled={busy}
+              busy={busy}
               data-testid="youtube-end-there"
               onClick={() => void youtubeAction(() => window.drashti.youtube.endBroadcast(activeId))}
             >
