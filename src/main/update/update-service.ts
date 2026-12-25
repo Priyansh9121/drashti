@@ -41,6 +41,8 @@ const pendingSchema = z.object({
 type Pending = z.infer<typeof pendingSchema>;
 const NOT_SAVED =
   'This could not be saved on this computer’s drive. Free up some space, then choose it again.';
+const NOT_TURNED_OFF =
+  'This could not be turned off just now: the update still installs when Drashti quits. Try again in a moment.';
 const SHA512 = /^[A-Za-z0-9+/]{86}==$/u;
 
 /** A file's size, time and identity, as checked: one changed since is refused at quit. */
@@ -198,7 +200,11 @@ export class UpdateService {
       if (!ready.ok) {
         drop(ready.cause ?? 'this Mac would not take it');
         this.message = ready.message;
-      } else if (p.why !== undefined) this.message = p.why;
+      } else if (p.why !== undefined) {
+        // Said at this start only: by the next there may be room.
+        this.message = p.why;
+        this.waitWith(undefined);
+      }
       this.taken = mac && ready.ok;
       this.checked = checkedNow(file);
       this.checkedSha512 = p.sha512;
@@ -503,8 +509,16 @@ export class UpdateService {
       return this.answer();
     }
     if (!on) {
+      try {
+        this.unkeep();
+      } catch {
+        // Windows held the note longer than it is waited for: with it there, a later quit would install.
+        this.message = NOT_TURNED_OFF;
+        this.deps.log('warn', 'Updates: still installing at quit: its note could not be removed');
+        return this.answer();
+      }
       this.installOnQuit = false;
-      this.unkeep();
+      this.message = null;
       this.deps.log('info', 'Updates: not installing at quit after all');
       return this.answer();
     }
@@ -608,14 +622,17 @@ export class UpdateService {
     if (!ran.ok) this.deps.log('warn', `Updates: not installed: ${ran.message}`);
   }
 
-  /** The say-so stays for the next quit, with why. Written beside and moved: on a full drive the one there stays whole. */
-  private waitWith(why: string): void {
+  /**
+   * The say-so stays for the next quit, with why (or without, once that is said). Written beside and moved: on a full
+   * drive the one there stays whole.
+   */
+  private waitWith(why: string | undefined): void {
     const pending = this.readPending();
     if (!pending) return;
     try {
       writePrivateState(join(this.deps.dir, PENDING), JSON.stringify({ ...pending, why }));
     } catch {
-      this.deps.log('warn', 'Updates: why the update was not installed could not be saved');
+      this.deps.log('warn', 'Updates: the note of an update to install could not be saved');
     }
   }
 
