@@ -6,6 +6,7 @@ import { CHAT_API, CHAT_TEXT_MAX, chatDeletePath } from '../../../src/shared/pho
 import { expectNoSeriousA11yIssues } from '../helpers/a11y';
 import { apiCall, NETWORK_ENV, networkOn, pairToken } from '../helpers/shows/devices';
 import { expectFits, fitFaults } from '../helpers/seeing/fit';
+import { engineState, goLive, makeSlides } from '../helpers/shows/placeholder-slides';
 import type { PageGlobals } from '../helpers/helpers';
 import {
   chooseMenuItem,
@@ -145,13 +146,13 @@ test('the Chat section under LIVE: folded after Messages, then Send as the opera
   await expect(mine.locator('b')).toHaveCount(0);
   await expect(mine.getByTestId('chat-sender')).toHaveCount(0);
   await expect(box).toHaveValue('');
-  // Sent, the box lets the focus go: the next key (a clicker's Next) is the show's (a22-review-chat O-S2).
-  await expect(box).not.toBeFocused();
-  expect(await win.evaluate(() => document.activeElement?.tagName)).not.toBe('TEXTAREA');
-  // Escape leaves the box too, the words kept.
-  await box.fill('Placeholder half typed');
+  // Sent, the box keeps the keyboard for the next message (alpha.31; what a clicker sends is the show's: below).
+  await expect(box).toBeFocused();
+  await win.keyboard.type('Placeholder half typed');
+  // Escape leaves the box, the words kept: the next key is the show's (a22-review-chat O-S2).
   await box.press('Escape');
   await expect(box).not.toBeFocused();
+  expect(await win.evaluate(() => document.activeElement?.tagName)).not.toBe('TEXTAREA');
   await expect(box).toHaveValue('Placeholder half typed');
   await expect.poll(async () => (await chatView(win)).messages.map((m) => m.text)).toEqual([words]);
 
@@ -192,6 +193,77 @@ test('the Chat section under LIVE: folded after Messages, then Send as the opera
   await expect(chat.getByTestId('chat-empty')).toBeVisible();
   await expect.poll(async () => (await chatView(win)).messages.length).toBe(0);
   await app.close();
+});
+
+// Until alpha.31 the box let the keyboard go as a message was sent, and the next one, typed straight on, was the show's
+// keys: its "b" was Black-out and each space Next, in the hall.
+test('the next message typed straight on after Send is written in the box; a clicker moves the show from there', async () => {
+  test.setTimeout(90_000);
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const slides = await makeSlides(
+      win,
+      'Placeholder show',
+      Array.from({ length: 6 }, (_, i) => ({ words: `Placeholder words ${String(i + 1)}` })),
+      { kind: 'cut', durationMs: 0 },
+    );
+    await goLive(win, slides, 1);
+    const hall = async () => {
+      const { layers, blackout } = await engineState(win);
+      return { slide: layers.slide?.slideIndex ?? null, blackout };
+    };
+    const at = (slide: number | null) => expect.poll(hall).toEqual({ slide, blackout: false });
+    await at(1);
+
+    const chat = await openChat(win);
+    const box = chat.getByTestId('chat-text-box');
+    await box.click();
+    await win.keyboard.type('Placeholder one');
+    await win.keyboard.press('Enter');
+    await win.keyboard.type('back at 12. b');
+    await expect(box).toHaveValue('back at 12. b');
+    await win.keyboard.press('Enter');
+    await expect(chat.getByTestId('chat-text')).toHaveText(['Placeholder one', 'back at 12. b']);
+    await at(1);
+
+    // The box has the keyboard, empty and with words in it: what a clicker sends is the show's.
+    await expect(box).toBeFocused();
+    await win.keyboard.press('PageDown');
+    await at(2);
+    await win.keyboard.press('ArrowRight');
+    await at(3);
+    await win.keyboard.type('ab');
+    await win.keyboard.press('PageDown');
+    await at(4);
+    await win.keyboard.press('PageUp');
+    await at(3);
+    // The arrow is the words' own now.
+    await win.keyboard.press('ArrowLeft');
+    await win.keyboard.type('c');
+    await expect(box).toHaveValue('acb');
+    await at(3);
+
+    // Send by the mouse leaves the keyboard in the box, and by the keyboard gives it to the box.
+    await chat.getByTestId('chat-send').click();
+    await win.keyboard.type('b one');
+    await expect(box).toHaveValue('b one');
+    await win.keyboard.press('Tab');
+    await expect(chat.getByTestId('chat-send')).toBeFocused();
+    await win.keyboard.press('Enter');
+    await expect(chat.getByTestId('chat-message')).toHaveCount(4);
+    await expect(box).toBeFocused();
+    await at(3);
+    // The F-keys write nothing either; with Esc every key is the show's again.
+    await win.keyboard.press('F1');
+    await at(null);
+    await win.keyboard.press('Escape');
+    await win.keyboard.press('b');
+    await expect.poll(hall).toEqual({ slide: null, blackout: true });
+  } finally {
+    await app.close();
+  }
 });
 
 test('a phone’s message: counted on the folded heading, named above it on the left, the count gone once opened; the person removed is cut off at once; the Chat QR in Phones', async () => {

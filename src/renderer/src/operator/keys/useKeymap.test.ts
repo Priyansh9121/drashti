@@ -428,6 +428,47 @@ describe('a clicker’s Page Down and Page Up while the operator types or has a 
     expect(clicked(new StandInButton('Save', false, false, true))).toEqual(THEIRS);
   });
 
+  it.each(['darwin', 'win32'] as const)(
+    'in the chat’s box, which keeps the keyboard after Send, with every key that writes nothing there (%s)',
+    (platform) => {
+      const HELD = { repeat: true };
+      const box = (value: string) =>
+        Object.assign(new StandInElement('TEXTAREA'), {
+          value,
+          closest: (selector: string) => (selector === '[data-chat-box]' ? {} : null),
+        });
+      const ran = (value: string, key: string, more: object = {}) => {
+        const { ran, onKey } = listening(platform);
+        const press = new Press(key, { target: box(value), ...more });
+        onKey(press);
+        expect(press.taken, key).toBe(ran.length > 0 || more === HELD);
+        return ran;
+      };
+      for (const value of ['', 'Placeholder words'])
+        for (const [key, does] of [
+          ['PageDown', 'next'],
+          ['PageUp', 'previous'],
+          ['F1', 'clearAll'],
+          ['F9', 'oops'],
+        ] as const) {
+          expect(ran(value, key), key).toEqual([does]);
+          expect(ran(value, key, HELD), `${key}, held`).toEqual([]);
+        }
+      // Another clicker's: they move through the words, once there are some.
+      for (const [key, does] of [
+        ['ArrowRight', 'next'],
+        ['ArrowLeft', 'previous'],
+      ] as const) {
+        expect(ran('', key), key).toEqual([does]);
+        expect(ran('Placeholder words', key), key).toEqual([]);
+      }
+      // What a message is written with, and an input method's.
+      for (const key of ['b', '.', ' ', '?', '1', 'Home', 'End']) expect(ran('', key), key).toEqual([]);
+      for (const more of [{ isComposing: true }, { shiftKey: true }, { ctrlKey: true }, { altKey: true }])
+        expect(ran('Placeholder words', 'PageDown', more)).toEqual([]);
+    },
+  );
+
   it('alone: every other key of the show stays the field’s and the menu’s', () => {
     dialogOpen = true;
     for (const target of [field('INPUT', 'search'), field('SELECT'), choice])
