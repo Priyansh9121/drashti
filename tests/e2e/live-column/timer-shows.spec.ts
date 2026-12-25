@@ -50,12 +50,15 @@ import { makeTestVideo } from '../helpers/shows/test-media';
 const SHOWS = TIMER_SHOWS.filter((s) => (process.env['A31_SHOWS'] ?? s).split(',').includes(s));
 /** Those drawn from pictures rendered beforehand (render/timer-shows/art.ts). */
 const SHOWS_AT = join('src', 'renderer', 'src', 'render', 'timer-shows');
-const CODE = readdirSync(SHOWS_AT)
+const CODE = readdirSync(SHOWS_AT, { recursive: true, encoding: 'utf8' })
   .filter((file) => file.endsWith('.ts') && file !== 'art.ts')
   .map((file) => readFileSync(join(SHOWS_AT, file), 'utf8'))
   .join('\n');
 const RENDERED = SHOWS.filter((show) => new RegExp(`\\bart\\(\\s*'${show}'`, 'u').test(CODE));
-const webps = (code: string) => code.match(/from '\.\/[^']+\.webp'/gu)?.length ?? 0;
+// Without this the tests of the rendered pictures would leave themselves out, and nobody would hear of it.
+if (RENDERED.length === 0 && SHOWS.length === TIMER_SHOWS.length)
+  throw new Error(`No show drawn from rendered pictures is found in ${SHOWS_AT}`);
+const webps = (code: string) => code.match(/from '\.\.?\/[^']+\.webp'/gu)?.length ?? 0;
 /** The files of Journey through universes' worlds: only a page that has a graphics chip asks for them. */
 const WORLDS = [join(SHOWS_AT, 'universes/universes-gl.ts'), join(SHOWS_AT, '..', 'earth', 'earth.ts')]
   .map((file) => webps(readFileSync(file, 'utf8')))
