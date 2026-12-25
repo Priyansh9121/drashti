@@ -23,7 +23,7 @@ interface Asked {
   onSave: () => void;
   onThrowAway: () => void;
 }
-const drawn = vi.hoisted(() => ({ body: null as unknown }));
+const drawn = vi.hoisted(() => ({ body: null }));
 vi.mock('./KeepChanges', () => ({ KeepChangesDialog: () => null, settingsChanged: () => 1 }));
 vi.mock('./Dialog', () => ({
   Dialog: ({ children }: { children: ReactNode }) => {
@@ -192,7 +192,9 @@ beforeEach(async () => {
     window: globalThis,
     document: page,
     drashti,
-    HTMLIFrameElement: class {},
+    HTMLIFrameElement: class {
+      readonly src = '';
+    },
     matchMedia: () => ({ matches: false, ...quiet }),
     IS_REACT_ACT_ENVIRONMENT: true,
   }))
