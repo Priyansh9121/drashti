@@ -52,7 +52,8 @@ async function watch(win: Page): Promise<void> {
       const at = node.getBoundingClientRect();
       return (
         /^(?:dust|gather|confetti)$/u.test(node.dataset['showpiece'] ?? '') &&
-        (!live || (at.right > live.left && at.left < live.right))
+        (!live ||
+          (at.right > live.left && at.left < live.right && at.bottom > live.top && at.top < live.bottom))
       );
     };
     new MutationObserver((changes) => {
