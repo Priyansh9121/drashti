@@ -383,11 +383,6 @@ export class AppearanceService {
     return true;
   }
 
-  /** The Layout: Saral is the only one (alpha.30), so there is nothing to change. */
-  setLayout(layout: string): boolean {
-    return layout === 'saral';
-  }
-
   /** One of Drashti's own windows: told of every change until it closes, in the colour it `keepsTo` if it has one. */
   track(win: AppearanceWindow, keepsTo?: string): void {
     if (this.windows.has(win)) return;

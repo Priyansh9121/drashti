@@ -75,8 +75,6 @@ export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
   IPC.appearance.make,
   IPC.appearance.remove,
   IPC.appearance.setMotion,
-  // alpha.28 UI pass: the Layout, as the motion.
-  IPC.appearance.setLayout,
   // Session 60: Moving: On / Off and the favourites, the Appearance window's too.
   IPC.appearance.setMoving,
   IPC.appearance.setFavourite,

@@ -1,6 +1,5 @@
 import { DEFAULT_DARK, DEFAULT_LIGHT } from '../helpers/seeing/approved-appearance-axis';
 import { expect, test } from '@playwright/test';
-import type { PageGlobals } from '../helpers/helpers';
 import { launchApp, operatorPage, operatorReady } from '../helpers/helpers';
 import { inLayout, inLayoutTitle, withEachLayout } from '../helpers/seeing/layouts';
 import { columnsLaidOutFor, sizeOperatorWindow } from '../helpers/seeing/window-size';
@@ -60,39 +59,6 @@ for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id] as const) {
       expect(frame.middleToRight).toBeLessThanOrEqual(1);
       const sep = await win.getByRole('separator', { name: /live column/i }).boundingBox();
       expect(sep?.width ?? 0).toBeGreaterThanOrEqual(8);
-    } finally {
-      await app.close();
-    }
-  });
-}
-
-/* Removed density choices refuse a new selection without moving the active Console frame.
- * Legacy Ek geometry remains covered by the native layout unit tests and saved-file upgrade fixtures. */
-for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id]) {
-  test(`retired Ek is refused without moving Console (${appearance}, 1280x720)`, async () => {
-    const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: appearance });
-    try {
-      const win = await operatorPage(app);
-      await operatorReady(win);
-      await win.setViewportSize({ width: 1280, height: 720 });
-      await columnsLaidOutFor(win, 1280);
-      const read = () =>
-        win.evaluate(() =>
-          ['column-left', 'column-middle', 'column-right'].map((id) => {
-            const el = document.querySelector(`[data-testid="${id}"]`);
-            if (!el) throw new Error(`No ${id}`);
-            const rect = el.getBoundingClientRect();
-            return [rect.left, rect.top, rect.width, rect.height];
-          }),
-        );
-      const before = await read();
-      expect(
-        await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setLayout('ek')),
-      ).toMatchObject({ ok: false });
-      await expect(win.locator('html')).toHaveAttribute('data-layout', 'saral');
-      await expect(win.getByTestId('arrangement-grid')).toHaveAttribute('data-arrangement', 'console');
-      expect(await read()).toEqual(before);
-      await expect(win.getByTestId('live-preview')).toBeVisible();
     } finally {
       await app.close();
     }

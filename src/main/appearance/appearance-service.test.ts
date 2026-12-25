@@ -372,7 +372,7 @@ describe('AppearanceService', () => {
     expect(kept(dir)).toMatchObject({ motion: 'lively' });
   });
 
-  it('has one Layout, Saral (alpha.30): one kept before opens in it, any other is refused, nothing is written', () => {
+  it('has one Layout, Saral (alpha.30): one kept before opens in it, and nothing is written', () => {
     const dir = fresh();
     const text = JSON.stringify({ version: 1, choice: 'follow', motion: 'lively', own: [], layout: 'rekha' });
     writeFileSync(join(dir, APPEARANCE_FILE), text);
@@ -380,9 +380,6 @@ describe('AppearanceService', () => {
     service.start(new Computer(true));
     const { win, sent } = aWindow();
     service.track(win as never);
-    for (const layout of ['ek', 'rekha', 'bouncy', '', 'Saral'])
-      expect(service.setLayout(layout)).toBe(false);
-    expect(service.setLayout('saral')).toBe(true);
     expect(service.now().layout).toBe('saral');
     expect(service.view().layout).toBe('saral');
     expect(sent).toEqual([]);

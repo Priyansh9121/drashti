@@ -37,12 +37,7 @@ import type { SimpleFeature, SimpleFeatureResult } from '../controls/simple-feat
 import type { PdfJob, PdfPage, PdfPageReceipt, PdfDone } from '../decks/editable-source';
 import type { PdfCopyFinished, PdfCopyJob, PdfCopyResult, PdfPrintPage } from '../pdf/pdf-copy';
 import type { QuickBarResult, QuickPin } from '../controls/quick-bar';
-import type {
-  AppearanceView,
-  InterfaceMotion,
-  Layout,
-  OwnAppearance,
-} from '../appearance/colours/appearances';
+import type { AppearanceView, InterfaceMotion, OwnAppearance } from '../appearance/colours/appearances';
 import type { ChosenSwitches } from '../appearance/switches/switches';
 import type {
   LowerThird,
@@ -814,8 +809,6 @@ export interface DrashtiBridge {
     remove(id: string): Promise<{ ok: true } | { ok: false; message: string }>;
     /** Interface motion: Calm, Lively or Off (Session 40). */
     setMotion(motion: InterfaceMotion): Promise<{ ok: true } | { ok: false; message: string }>;
-    /** The Layout: Saral, Ek or Rekha (alpha.28 UI pass). */
-    setLayout(layout: Layout): Promise<{ ok: true } | { ok: false; message: string }>;
     /** Moving: On or Off (Session 60). */
     setMoving(on: boolean): Promise<{ ok: true } | { ok: false; message: string }>;
     /** Star or unstar an appearance (Session 60). */

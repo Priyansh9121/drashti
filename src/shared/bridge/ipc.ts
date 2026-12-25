@@ -58,7 +58,6 @@ import type {
   AppearanceNow,
   AppearanceView,
   InterfaceMotion,
-  Layout,
   OwnAppearance,
 } from '../appearance/colours/appearances';
 import type { ChosenSwitches } from '../appearance/switches/switches';
@@ -949,8 +948,6 @@ export const IPC = {
     remove: 'appearance:remove',
     /** Interface motion (Session 40): calm, lively or off. */
     setMotion: 'appearance:set-motion',
-    /** The Layout (alpha.28 UI pass): saral, ek or rekha. */
-    setLayout: 'appearance:set-layout',
     /** Moving: On or Off (Session 60): whether a live appearance's touch moves at all. */
     setMoving: 'appearance:set-moving',
     /** Star or unstar an appearance (Session 60). */
@@ -1625,10 +1622,6 @@ export interface InvokeContract {
   [IPC.appearance.remove]: { args: [id: string]; result: { ok: true } | { ok: false; message: string } };
   [IPC.appearance.setMotion]: {
     args: [motion: InterfaceMotion];
-    result: { ok: true } | { ok: false; message: string };
-  };
-  [IPC.appearance.setLayout]: {
-    args: [layout: Layout];
     result: { ok: true } | { ok: false; message: string };
   };
   [IPC.appearance.setMoving]: { args: [on: boolean]; result: { ok: true } | { ok: false; message: string } };
