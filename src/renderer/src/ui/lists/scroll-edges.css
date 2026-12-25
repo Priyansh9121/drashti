@@ -27,6 +27,12 @@
   /* Or it could begin again in the last part of a pixel (Windows at 125 and 150 %): a hairline of the row that fades. */
   mask-repeat: no-repeat;
 }
+/* The fade cuts all that stands outside the box, and a ring with it: the list's own is drawn inside. */
+@media not (forced-colors: active) {
+  [data-scroll-edges]:not([data-scroll-edges='']):focus-visible {
+    outline-offset: -2px;
+  }
+}
 [data-scroll-edges~='top'] {
   --edge-top: 16px;
 }

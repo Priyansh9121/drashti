@@ -33,7 +33,7 @@ import './layout-dialogs.css';
  */
 
 const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), details > summary:first-of-type, [tabindex]:not([tabindex="-1"])';
 
 interface Trap extends Stacked<HTMLElement> {
   readonly root: HTMLElement;
@@ -109,9 +109,18 @@ function sameStop(a: Element | null, b: HTMLElement): boolean {
   );
 }
 
-function focusables(root: HTMLElement): HTMLElement[] {
+/** In a fold that is shut, but not in its heading: it still has a place in the page, and Tab never comes to it. */
+function foldedAway(el: Element): boolean {
+  const fold = el.closest('details:not([open])');
+  if (!fold) return false;
+  if (el.closest('summary')?.parentElement !== fold) return true;
+  return fold.parentElement !== null && foldedAway(fold.parentElement);
+}
+
+export function focusables(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-    (el) => (el.offsetParent !== null && tabStop(el, root)) || el === document.activeElement,
+    (el) =>
+      (el.offsetParent !== null && tabStop(el, root) && !foldedAway(el)) || el === document.activeElement,
   );
 }
 
@@ -429,7 +438,7 @@ export function Dialog({
             // One size of key in every foot; what takes something away stands apart from the one beside it.
             <footer
               className="flex shrink-0 flex-wrap items-center justify-end gap-[10px] border-t border-line px-5 py-3 [&_[data-variant=danger]]:ml-2 [&_[data-variant]]:h-9 [&_[data-variant]]:px-4"
-              onClick={() => {
+              onClickCapture={() => {
                 refusal.current?.disconnect();
                 if (body.current) refusal.current = refusalInSight31(body.current);
               }}
