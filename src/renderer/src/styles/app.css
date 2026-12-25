@@ -159,10 +159,9 @@
   --shadow-primary:
     inset 0 1px 0 var(--depth-primary-top), 0 0 0 1px var(--depth-primary-ring),
     0 10px 24px calc(var(--glow-spread, -8px) - var(--d-corner-grow, 0px)) var(--depth-primary);
-  /* Tailwind's own transitions (transition-colors and the like) and the spinner take the tokens. */
+  /* Tailwind's own transitions (transition-colors and the like) take the tokens. */
   --default-transition-duration: var(--dur-hover);
   --default-transition-timing-function: var(--ease-out);
-  --animate-spin: spin var(--dur-spin) linear infinite;
 
   --shadow-primary-hover:
     inset 0 1px 0 var(--depth-primary-top-hover), 0 0 0 1px var(--depth-primary-ring-hover),
