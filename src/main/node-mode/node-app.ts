@@ -136,6 +136,8 @@ export interface NodeAppDeps {
   computerName: string;
   /** Restart as Main (the role file is written first). */
   restartAsMain(): void;
+  /** The quit goes ahead and the windows close: what stands still then is ended (../app/quit-deadline.ts); or not now. */
+  closing: (goesAhead: boolean) => void;
   /** Something to stop as Drashti quits, in the one ordered list (../lifecycle.ts, Session 23). */
   atQuit(name: string, stop: () => unknown): void;
   /** Where releases are, and how this computer installs one (Session 14: matching Main's version). */
@@ -1337,6 +1339,7 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
       const choice = parent ? dialog.showMessageBoxSync(parent, options) : dialog.showMessageBoxSync(options);
       return choice === 1;
     },
+    closing: deps.closing,
     manager,
   });
   const watchQuitRefusal = (window: BrowserWindow) => {

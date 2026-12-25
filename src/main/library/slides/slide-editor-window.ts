@@ -174,11 +174,6 @@ export class SlideEditorWindow {
     return contents !== null && pageAlive(this.win) && contents.id === this.win.webContents.id;
   }
 
-  /** Its window is open, with its page. */
-  isOpen(): boolean {
-    return pageAlive(this.win);
-  }
-
   /** Its window, when it is open and has the keyboard (the application menu's Undo and Redo go to it then). */
   focused(): BrowserWindow | null {
     const win = this.win;

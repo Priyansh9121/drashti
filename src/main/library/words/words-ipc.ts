@@ -8,6 +8,7 @@ import type { Db } from '../../db/base/database';
 import { handle } from '../../ipc/handle';
 import { log } from '../../logs/log';
 import { driveFull, errorCode, isFull } from '../../plain-errors';
+import { isDamage } from '../pdf/pages';
 import type { Revisions } from '../slides/revisions';
 import type { NewSlideLook } from './words';
 import { presentationFromWords, tooManySlides } from './words';
@@ -122,6 +123,8 @@ export function registerWordsIpc({
     try {
       back = putBack();
     } catch (error) {
+      // A damaged library refuses it every time: said as any change's refusal is, and its step goes (ipc/handle.ts).
+      if (isDamage(error)) throw error;
       log.error(`Undo of a kept change refused (${errorCode(error) ?? 'no code'}); its copies are kept`);
       return { ok: false, again: true, message: isFull(error) ? UNDO_FULL : UNDO_NOT_SAVED };
     }

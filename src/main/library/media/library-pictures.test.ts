@@ -36,12 +36,14 @@ let items: ImportItemReport[] = [];
 const start = vi.fn((_file: string, _signal?: AbortSignal): Promise<ImportResult> =>
   Promise.resolve({ ok: true, run }),
 );
+const turn = vi.fn((): Promise<void> | null => null);
 const takeBack = vi.fn((_mediaId: string) => undefined);
 const log = vi.fn((_message: string) => undefined);
 const pictures = new LibraryPictures({
   start,
   report: () => ({ items }),
   isVideo: (id) => id === 'video-1',
+  turn,
   takeBack,
   log,
 });
@@ -126,4 +128,20 @@ it('let go while it is imported: a new one leaves the library again, one that wa
     );
     expect(takeBack, outcome).toHaveBeenCalledTimes(times);
   }
+});
+
+it('taken back while the library is held, waits its turn: the write never waits in Main', async () => {
+  const wish = new AbortController();
+  start.mockImplementationOnce(() => {
+    wish.abort();
+    return Promise.resolve({ ok: true, run });
+  });
+  let free: () => void = () => undefined;
+  turn.mockReturnValueOnce(new Promise<void>((go) => (free = go)));
+  const kept = pictures.keep(bytes, 'Felt.jpg', 'drashti-background-', wish.signal);
+  await vi.waitFor(() => expect(turn).toHaveBeenCalledOnce());
+  expect(takeBack).not.toHaveBeenCalled();
+  free();
+  await expect(kept).resolves.toMatchObject({ ok: false });
+  expect(takeBack).toHaveBeenCalledExactlyOnceWith('media-1');
 });

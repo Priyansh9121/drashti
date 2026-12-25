@@ -14,6 +14,8 @@ export interface NodeQuitDeps {
   noConfirm(): boolean;
   /** "Quit Drashti?": true for Quit Drashti, false for Keep showing. */
   ask(showing: number): boolean;
+  /** The quit goes ahead and windows close from here (true); it does not, or a question holds it up (false). */
+  closing(goesAhead: boolean): void;
   manager: Pick<OutputManager, 'quitting' | 'cancelQuitting'>;
 }
 
@@ -33,6 +35,8 @@ export class NodeQuit {
     if (this.confirmed) return true;
     const showing = this.deps.showing();
     if (showing === 0 || this.deps.noConfirm()) return true;
+    // The question holds the main thread up for as long as it is open: no quit from before watches it.
+    this.deps.closing(false);
     this.confirmed = this.deps.ask(showing);
     return this.confirmed;
   }
@@ -44,17 +48,20 @@ export class NodeQuit {
       event.preventDefault();
       return;
     }
+    this.deps.closing(true);
     // No output opens or is put back now (QA24-QUITRACE-1).
     this.deps.manager.quitting();
   }
 
   windowClose(event: QuitEvent): void {
-    if (!this.confirm()) event.preventDefault();
+    if (this.confirm()) this.deps.closing(true);
+    else event.preventDefault();
   }
 
   /** The quit was refused or cancelled: screens follow displays again, and the next quit asks again. */
   readonly refused = (): void => {
     this.confirmed = false;
+    this.deps.closing(false);
     this.deps.manager.cancelQuitting();
   };
 }
