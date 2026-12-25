@@ -86,7 +86,8 @@ async function screens(app: ElectronApplication): Promise<{ audience: Page; stag
 
 /** Two screens (audience and stage), and the placeholder sabha with a video. */
 async function setUp(win: Page) {
-  const show = await setUpPlaceholderShow(win, { video: true });
+  // Long enough to play still when a slow computer puts it back: over by then, it goes on from where it was taken off.
+  const show = await setUpPlaceholderShow(win, { video: true, videoSeconds: 30 });
   await setUpScreen(win, 'Main Hall', 0);
   await setUpScreen(win, 'Stage', 1);
   await win.evaluate(async () => {

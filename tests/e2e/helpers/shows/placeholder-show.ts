@@ -34,8 +34,8 @@ export interface PlaceholderShow {
 
 export async function setUpPlaceholderShow(
   win: Page,
-  /** `scenes`: its picture and video drawn with something to see, for the guides' pictures. */
-  options: { video?: boolean; scenes?: boolean } = {},
+  /** `videoSeconds`: how long its video is (2 s). `scenes`: its picture and video drawn with something to see, for the guides' pictures. */
+  options: { video?: boolean; videoSeconds?: number; scenes?: boolean } = {},
 ): Promise<PlaceholderShow> {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-show-'));
   const welcome = join(dir, `${WELCOME}.txt`);
@@ -68,7 +68,12 @@ export async function setUpPlaceholderShow(
     ? null
     : options.scenes
       ? makeScene(clip, 'garden', { seconds: 8, size: '640x360' })
-      : await makeTestVideo(win, clip, { seconds: 2, width: 320, height: 180, hue: 30 });
+      : await makeTestVideo(win, clip, {
+          seconds: options.videoSeconds ?? 2,
+          width: 320,
+          height: 180,
+          hue: 30,
+        });
   const [welcomeId = '', kirtanId = ''] = await importAndGetIds(win, [
     welcome,
     kirtan,
