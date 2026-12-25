@@ -22,7 +22,8 @@ const decks: Record<string, DeckSlide | undefined> = {
 function setUp() {
   const told: (PointedClip | null)[] = [];
   let all: Pointed | null = null;
-  let room = true;
+  let room: boolean | null = true;
+  const asked: boolean[] = [];
   let onAir = false;
   let tick: (() => void) | null = null;
   const stopped = vi.fn();
@@ -31,8 +32,15 @@ function setUp() {
       if (t.presentationId === 'unreadable') throw new Error('cannot read');
       return decks[String(t.slideIndex)];
     },
-    room: () => room,
-    styleOf: (id) => (id === 'placeholder-name' ? 'lt30-CL-05' : null),
+    room: (again) => {
+      asked.push(again);
+      if (room === null) throw new Error('cannot ask');
+      return room;
+    },
+    styleOf: (id) => {
+      if (id === 'unreadable') throw new Error('cannot read');
+      return id === 'placeholder-name' ? 'lt30-CL-05' : null;
+    },
     onAir: () => onAir,
     tell: (pointed) => {
       all = pointed;
@@ -58,7 +66,8 @@ function setUp() {
     at,
     stopped,
     all: () => all,
-    setRoom: (r: boolean) => {
+    asked,
+    setRoom: (r: boolean | null) => {
       room = r;
     },
     setOnAir: (on: boolean) => {
@@ -134,6 +143,32 @@ describe('PointAhead', () => {
     // One that is no longer there.
     s.ahead.point({ lowerThirdId: 'placeholder-gone' });
     expect(s.all()?.style).toBeNull();
+  });
+
+  it('takes what cannot be asked now for none, and never stops what is done beside it', () => {
+    const s = setUp();
+    s.ahead.point({ lowerThirdId: 'placeholder-name' });
+    s.setRoom(null);
+    expect(() => {
+      s.ahead.point({ timerId: 'placeholder-timer' });
+      s.ahead.update();
+    }).not.toThrow();
+    expect(s.all()).toEqual({ clip: null, style: null, timerId: null, onAir: false });
+    s.setRoom(true);
+    s.ahead.point({ lowerThirdId: 'unreadable' });
+    expect(s.all()).toMatchObject({ style: null, timerId: 'placeholder-timer' });
+  });
+
+  it('once let go of for want of memory, asks for clearly more of it until it is loaded again', () => {
+    const s = setUp();
+    s.ahead.point({ lowerThirdId: 'placeholder-name' });
+    s.setRoom(false);
+    s.tick();
+    s.tick();
+    s.setRoom(true);
+    s.tick();
+    s.tick();
+    expect(s.asked).toEqual([false, false, true, true, false]);
   });
 
   it('says whether the stream or a recording runs, as that changes', () => {

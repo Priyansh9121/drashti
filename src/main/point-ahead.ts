@@ -18,14 +18,23 @@ import {
  * And the lower third or the timer whose row it came to last (alpha.31), and whether the stream or a recording runs.
  */
 
+/** What cannot be asked now (a library, the system's own numbers) is none: nothing here stops what is done beside it. */
+function or<T>(none: T, ask: () => T): T {
+  try {
+    return ask();
+  } catch {
+    return none;
+  }
+}
+
 /** How often memory is looked at again while a clip is loaded ahead (ms). */
 export const MEMORY_CHECK_MS = 5000;
 
 export interface PointAheadDeps {
   /** The deck of the slide a click on this row puts up (the engine's own order of slides), or undefined. */
   deckAt: (target: PointAt) => DeckSlide | undefined;
-  /** Whether this computer has memory to spare to load a clip ahead now. */
-  room: () => boolean;
+  /** Whether this computer has memory to spare to load a clip ahead now, or, let go of for want of it, `again`. */
+  room: (again: boolean) => boolean;
   /** The style of the saved lower third with this id. */
   styleOf: (id: string) => string | null;
   /** Whether the stream or a recording runs now. */
@@ -50,6 +59,8 @@ export class PointAhead {
   /** What the screens were last told. */
   private told = NOTHING_POINTED;
   private stopWatching: (() => void) | null = null;
+  /** Memory ran short: at the very limit it would be let go of and loaded again every few seconds. */
+  private short = false;
 
   constructor(private readonly deps: PointAheadDeps) {}
 
@@ -58,19 +69,13 @@ export class PointAhead {
     if (target && !('slideIndex' in target)) {
       this.row = {
         ...this.row,
-        ...('timerId' in target ? target : { style: this.deps.styleOf(target.lowerThirdId) }),
+        ...('timerId' in target ? target : { style: or(null, () => this.deps.styleOf(target.lowerThirdId)) }),
       };
       this.update();
       return;
     }
-    let deck: DeckSlide | undefined;
-    try {
-      deck = target ? this.deps.deckAt(target) : undefined;
-    } catch {
-      // A presentation that cannot be read now is pointed at as nothing: a click on it says why, as before.
-      deck = undefined;
-    }
-    this.wanted = pointedClip(deck);
+    // A presentation that cannot be read now is pointed at as nothing: a click on it says why, as before.
+    this.wanted = pointedClip(target ? or(undefined, () => this.deps.deckAt(target)) : undefined);
     this.update();
   }
 
@@ -90,12 +95,16 @@ export class PointAhead {
   /** Said again where anything of it is another: memory, the stream. */
   update(): void {
     const any = (this.wanted ?? this.row.style ?? this.row.timerId) !== null;
+    this.short = any && !or(false, () => this.deps.room(this.short));
     const { clip, style, timerId } =
-      any && this.deps.room() ? { ...this.row, clip: this.wanted } : NOTHING_POINTED;
+      any && !this.short ? { ...this.row, clip: this.wanted } : NOTHING_POINTED;
     const next = { clip, style, timerId, onAir: this.deps.onAir() };
     if (!samePointed(next, this.told)) {
       this.told = next;
-      this.deps.tell(next);
+      or(null, () => {
+        this.deps.tell(next);
+        return null;
+      });
     }
     // While any is wanted, memory is looked at again now and then: let go of when short, loaded when back.
     if (any && !this.stopWatching)

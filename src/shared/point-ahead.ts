@@ -18,6 +18,8 @@ import { deckStep } from './deck-show';
 
 /** How long the pointer rests on a row before its slide is said (ms): one passing over rows on its way says nothing. */
 export const REST_MS = 60;
+/** The same for a lower third's or a timer's row while a frame that the screens hold would be seen or kept (ms). */
+export const ON_AIR_REST_MS = 300;
 /** How long after the pointer leaves the list (or the keyboard a row) its slide is let go of (ms). */
 export const LINGER_MS = 1000;
 
@@ -112,7 +114,9 @@ export function spareKb(memory: SystemMemory, platform: string): number {
   return memory.free;
 }
 
-/** Whether there is memory to spare to load a pointed slide's clip ahead. */
-export function roomToLoadAhead(memory: SystemMemory, platform: string): boolean {
-  return spareKb(memory, platform) >= leastToSpareKb(memory.total);
+/** Let go of once for want of memory, it is loaded again only with so many times the least to spare. */
+const ROOM_AGAIN = 1.5;
+/** Whether there is memory to spare to load a pointed slide's clip ahead, or, let go of for want of it, `again`. */
+export function roomToLoadAhead(memory: SystemMemory, platform: string, again = false): boolean {
+  return spareKb(memory, platform) >= leastToSpareKb(memory.total) * (again ? ROOM_AGAIN : 1);
 }

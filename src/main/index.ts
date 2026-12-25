@@ -6988,7 +6988,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     deckAt: (t) => playable.order(t.presentationId, t.arrangementId)?.slides[t.slideIndex]?.slide.deck,
     styleOf: (id) => lowerThirds.get(id)?.look.style ?? null,
     onAir: () => displayOnAir(),
-    room: () => roomToLoadAhead(process.getSystemMemoryInfo(), process.platform),
+    room: (again) => roomToLoadAhead(process.getSystemMemoryInfo(), process.platform, again),
     tell: (pointed) => {
       for (const w of BrowserWindow.getAllWindows())
         if (!w.isDestroyed()) sendToPage(w, IPC.output.pointed, pointed);
@@ -8103,13 +8103,13 @@ function start(restoredBefore?: () => RestoreOutcome): void {
           : null;
     if (saved === null) return { ok: false as const, message: 'That lower third no longer exists.' };
     lowerThirdsChanged();
-    // Just made or changed, it is the one that may be shown next: the screens make it ready.
-    pointAhead.point({ lowerThirdId: saved });
     // One on the screens takes its new words and look at once, without playing its in again.
     const shown = lowerThirds.get(saved);
     if (shown && engine.current.layers.lowerThird?.id === saved)
       engine.dispatch({ type: 'showLowerThird', lowerThird: shown });
     log.info(`Lower thirds: ${which.data === null ? 'made' : 'changed'} one`);
+    // Just made or changed, it is the one that may be shown next: the screens make it ready.
+    pointAhead.point({ lowerThirdId: saved });
     return { ok: true as const, id: saved };
   });
   handle(IPC.lowerThirds.remove, (e, raw) => {
