@@ -10,11 +10,9 @@ import { declarationsOf, styleRulesOf } from './testing/window-style-rules';
  * Lucide's drawing: these tests hold which part that is, so a newer Lucide that draws one in another order is found here.
  */
 const FILE = 'styles/icon-moves.css';
-const read = (file: string) => readFileSync(new URL(`../renderer/src/${file}`, import.meta.url), 'utf8');
-const css = read(FILE);
-/** Read, not imported: the page's own code does not belong in Main's types. */
-const ICON_MOVES_MS = Number(/ICON_MOVES_MS = (\d+);/u.exec(read('motion/icon-moves.ts'))?.[1]);
+const css = readFileSync(new URL(`../renderer/src/${FILE}`, import.meta.url), 'utf8');
 const rules = styleRulesOf(FILE, css);
+const said = rules.flatMap((r) => declarationsOf(r.body));
 
 /** Each icon's drawing, part by part, by its Lucide class. */
 const drawn = new Map(
@@ -58,9 +56,9 @@ describe('icons that say what they do', () => {
     ['wifi', 1, 'M12 20h.01', 'the dot'],
     ['wifi', 2, 'a15 15', 'the far arc'],
     ['volume-2', 3, 'a9 9', 'the far wave'],
-    ['smartphone', 3, 'opacity="0"', 'its call, seen only as it moves'],
-    ['message-circle', 2, 'opacity="0"', 'the first dot, seen only as it moves'],
-    ['message-square', 2, 'opacity="0"', 'the first dot, seen only as it moves'],
+    ['smartphone', 3, 'transform="scale(0)"', 'its call, seen only as it moves'],
+    ['message-circle', 2, 'transform="scale(0)"', 'the first dot, seen only as it moves'],
+    ['message-square', 2, 'transform="scale(0)"', 'the first dot, seen only as it moves'],
     ['picture-in-picture-2', 2, 'width="10"', 'the small picture'],
     ['download', 1, 'M12 15V3', 'the arrow’s line'],
     ['download', 3, 'm7 10', 'the arrow’s head'],
@@ -115,37 +113,56 @@ describe('icons that say what they do', () => {
     ] as const) {
       const parts = drawn.get(`lucide-${name}`) ?? [];
       expect(parts.length).toBeGreaterThan(own);
-      expect(parts.map((part) => part.includes('opacity="0"'))).toEqual(parts.map((_, i) => i >= own));
+      expect(parts.map((part) => part.includes('transform="scale(0)"'))).toEqual(
+        parts.map((_, i) => i >= own),
+      );
     }
     expect(renderToStaticMarkup(createElement(icons.Smartphone))).toContain('aria-hidden="true"');
   });
 
-  it('is over, with its delay, when the attribute that starts it goes, and never goes round again', () => {
-    const said = rules.flatMap((r) => declarationsOf(r.body));
-    const longest = (property: string) =>
-      Math.max(
-        ...said.filter((d) => d.property === property).map((d) => Number(/(\d+)ms/u.exec(d.value)?.[1])),
-      );
-    expect(longest('animation-duration')).toBeLessThanOrEqual(ICON_MOVES_MS);
-    expect(longest('animation') + longest('animation-delay')).toBeLessThanOrEqual(ICON_MOVES_MS);
-    expect(css).not.toMatch(/infinite|iteration/u);
+  it('takes 300 ms at most with its wait, as every answer to a press', () => {
+    const times = (property: string) =>
+      said.filter((d) => d.property === property).map((d) => Number(d.value));
+    const [usual = NaN, ...longer] = times('--lasts');
+    expect(usual).toBe(220);
+    expect(longer.length).toBeGreaterThan(5);
+    for (const ms of longer) expect(ms).toBe(300);
+    expect(usual + Math.max(...times('--after'))).toBeLessThanOrEqual(300);
+    // What waits takes the usual time.
+    const partsOf = (property: string) =>
+      rules
+        .filter((r) => declarationsOf(r.body).some((d) => d.property === property && d.value !== '0'))
+        .flatMap((r) => r.selectors)
+        .filter((selector) => !selector.startsWith(':where'))
+        .flatMap((selector) => selector.match(/(?<=\.)lucide-[\w-]+/gu) ?? []);
+    const waits = new Set(partsOf('--after'));
+    expect(partsOf('--lasts').filter((name) => waits.has(name))).toEqual([]);
   });
 
-  it('moves place, size, turn and how much is seen alone, and only an icon that was asked to', () => {
-    const frames = [...css.matchAll(/@keyframes [^{]+\{((?:[^{}]*\{[^{}]*\})+)/gu)].map(
-      ([, body]) => body ?? '',
+  it('says place, size and turn alone, in the three ways there are, and only of an icon that was asked to', () => {
+    const own = said.filter((d) => d.property.startsWith('--'));
+    expect(new Set(own.map((d) => d.property))).toEqual(
+      new Set(['--moves', '--m', '--s', '--r', '--lasts', '--after']),
     );
-    expect(frames).toHaveLength(4);
-    for (const [, property] of frames.join('').matchAll(/([a-z-]+): /gu))
-      expect(['translate', 'scale', 'rotate', 'opacity', 'fill-opacity']).toContain(property);
-    for (const { selectors, media } of rules)
-      if (media.length === 0) for (const s of selectors) expect(s).toContain('[data-moves]');
+    expect(new Set(own.filter((d) => d.property === '--moves').map((d) => d.value))).toEqual(
+      new Set(['none', 'from', 'out', 'round']),
+    );
+    // What plays them is motion/icon-moves.ts.
+    expect(css).not.toMatch(/animation|transition|@keyframes/u);
+    for (const { selectors } of rules) for (const s of selectors) expect(s).toContain('[data-moves]');
   });
 
-  it('never takes an icon away as it begins: what comes into its place is seen there, faint, from the start', () => {
-    const seen = rules.flatMap((r) => declarationsOf(r.body)).filter((d) => d.property === '--o');
-    expect(seen.length).toBeGreaterThan(5);
-    for (const { value } of seen) expect(Number(value)).toBeGreaterThanOrEqual(0.35);
-    expect(css).toContain('opacity: var(--o, 0.5);');
+  it('never takes an icon away: nothing fades, and only what is not there at rest begins at no size', () => {
+    expect(css).not.toContain('opacity');
+    const none = rules.filter((r) =>
+      declarationsOf(r.body).some((d) => d.property === 'scale' && d.value === '0'),
+    );
+    expect(none.flatMap((r) => r.selectors).join()).toMatch(
+      /^\.lucide-smartphone[^,]+,:is\(\.lucide-message-circle, \.lucide-message-square\)[^,]+$/u,
+    );
+    const sizes = said.filter((d) => d.property === '--s' && d.value !== 'none');
+    expect(sizes.length).toBeGreaterThan(5);
+    for (const { value } of sizes)
+      for (const size of value.split(' ')) expect(Number(size)).toBeGreaterThan(0);
   });
 });

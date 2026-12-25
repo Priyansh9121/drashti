@@ -799,6 +799,15 @@
           [data-a11y-picture] *
         ) {
         transition: transform 220ms var(--a30-out);
+        /* An arrow's lean and ↗'s lift glide beside the key's give (ui/arrows.css). */
+        &[data-arrow-leans] {
+          transition:
+            transform 220ms var(--a30-out),
+            translate 200ms var(--ease-out);
+          &.lucide-arrow-up-right {
+            transition-property: transform, --arrow-turn;
+          }
+        }
       }
       &
         :is([data-console-button30], .today-tile):not(
