@@ -584,6 +584,44 @@ for (const strict of [false, true])
       await pass(3100);
       expect([cover(), nothingUp()]).toEqual([null, null]);
     });
+    it('a box of the slides comes with its slide, never black and empty; the wallpaper or a background stays till then', async () => {
+      const pip = {
+        source: { kind: 'slides' },
+        place: DEFAULT_PIP_PLACE,
+        swapped: false,
+        shownAt: T,
+      } as unknown as PipLayer;
+      const box = () => host.querySelector('[data-testid="pip-box"]')?.style['visibility'] ?? null;
+      for (const over of [{ pip }, { pip, background: media('bg') }]) {
+        const behind = 'background' in over ? null : 'wallpaper';
+        await draw(state({}, over), {}, strict);
+        await comes('bg');
+        expect([box(), nothingUp()]).toEqual([null, behind]);
+        await draw(withSlide('a', T, 'a', {}, over), {}, strict);
+        expect([box(), nothingUp()]).toEqual(['hidden', behind]);
+        // Next pressed while it waits: the box waits for that one.
+        await draw(withSlide('b', T + 1, 'b', {}, over), {}, strict);
+        expect([box(), nothingUp()]).toEqual(['hidden', behind]);
+        await comes('b');
+        await pass(20);
+        expect(box()).not.toBe('hidden');
+        expect(nothingUp()).toBeNull();
+        // The next one waits behind the one before, in a box that stays.
+        await draw(withSlide('c', Date.now(), 'never', {}, over), {}, strict);
+        expect(box()).not.toBe('hidden');
+        await draw(state({}, over), {}, strict);
+        // Never held past the slide's own 3 s.
+        await draw(withSlide('d', Date.now(), 'never', {}, over), {}, strict);
+        expect(box()).toBe('hidden');
+        await pass(3100);
+        expect(box()).not.toBe('hidden');
+        // A box put up over a slide the hall sees is there at once.
+        await draw(withSlide('e', Date.now()), {}, strict);
+        await draw(withSlide('e', Date.now(), undefined, {}, over), {}, strict);
+        expect(box()).not.toBe('hidden');
+        await draw(state({}), {}, strict);
+      }
+    });
     it('the slide in the box changed, then the box taken off: the slide is up at once', async () => {
       const pip = {
         source: { kind: 'slides' },
