@@ -25,7 +25,7 @@ export function TableEditor({
     <div
       role="group"
       aria-label="Table cells"
-      className="ring-room31 flex max-h-40 flex-col gap-1 overflow-y-auto"
+      className="ring-room flex max-h-40 flex-col gap-1 overflow-y-auto"
     >
       {ordered.map(({ element, row, column }) => (
         <Button

@@ -36,7 +36,7 @@ export function lay31(
 ): void {
   end?.();
   const over = document.createElement('div');
-  over.dataset['showpiece31'] = kind;
+  over.dataset['showpiece'] = kind;
   over.setAttribute('aria-hidden', 'true');
   const made: HTMLElement[] = [];
   for (const part of parts) {

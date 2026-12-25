@@ -75,7 +75,7 @@ for (const id of ['s58', 's37'])
       await chooseMenuItem(app, 'keyboard-shortcuts');
       const keys = win.getByTestId('keys-sheet');
       await expect(keys).toBeVisible();
-      await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
+      await expect(win.locator('html')).toHaveAttribute('data-console-motion', 'on');
       const toggle = keys.getByTestId('keys-single'),
         knob = toggle.locator('[data-toggle-track]>span');
       await settledSurface(keys);
@@ -105,7 +105,7 @@ for (const id of ['s58', 's37'])
       await photo('toggle-40percent');
       await finish(knob);
       await win.emulateMedia({ reducedMotion: 'reduce' });
-      await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'off');
+      await expect(win.locator('html')).toHaveAttribute('data-console-motion', 'off');
       await toggle.click();
       await expect(toggle).toHaveAttribute('aria-checked', initial ?? 'false');
       expect(await knob.evaluate((n) => n.getAnimations().length)).toBe(0);
@@ -114,14 +114,14 @@ for (const id of ['s58', 's37'])
       expect(
         await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('off')),
       ).toEqual({ ok: true });
-      await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'off');
+      await expect(win.locator('html')).toHaveAttribute('data-console-motion', 'off');
       await toggle.click();
       await expect(toggle).toHaveAttribute('aria-checked', initial === 'true' ? 'false' : 'true');
       expect(await knob.evaluate((n) => n.getAnimations().length)).toBe(0);
       expect(
         await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('lively')),
       ).toEqual({ ok: true });
-      await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
+      await expect(win.locator('html')).toHaveAttribute('data-console-motion', 'on');
       await keys.getByRole('button', { name: 'Close the list of keys', exact: true }).click();
       sheet = await openLibrary(win);
       const tabs = sheet.getByRole('tablist', { name: 'Library', exact: true }),
@@ -145,12 +145,12 @@ for (const id of ['s58', 's37'])
       await settledSurface(sheet);
       await importer.hover();
       const importBox = await importer.boundingBox();
-      await holdNext(win, '[data-console-choice-menu] [data-console-choice-surface30]');
+      await holdNext(win, '[data-console-choice-menu] [data-console-choice-surface]');
       await importer.click();
       const menu = win.getByRole('menu', { name: 'Import', exact: true });
       await expect(menu).toHaveAttribute('data-console-choice-menu', '');
       // Only the menu's face grows (ui/dialogs/Menu.tsx): the menu itself, and with it each choice's place, never moves.
-      const face = menu.locator('[data-console-choice-surface30]');
+      const face = menu.locator('[data-console-choice-surface]');
       await step(face, 96);
       expect(await menu.evaluate((n) => n.getAnimations().length), 'the menu itself never moves').toBe(0);
       expect(await importer.boundingBox(), 'native menu trigger stays stationary').toEqual(importBox);

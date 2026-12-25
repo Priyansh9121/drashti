@@ -20,9 +20,9 @@ const ASKS = "button[type='submit'], button[data-variant='primary'], button[data
 const FIELDS = "input, textarea, select, [contenteditable='true']";
 const WRONG = "[aria-invalid='true']";
 /** What a dialog says of a press it refused: a danger notice, or a line of its own read out at once. */
-const REFUSAL = "[role='alert']:not([data-notice]), [data-notice][data-tone='danger'], [data-field-error31]";
+const REFUSAL = "[role='alert']:not([data-notice]), [data-notice][data-tone='danger'], [data-field-error]";
 const BUSY =
-  "[aria-busy='true'], [data-working31], button[type='submit']:disabled, button[data-variant='primary']:disabled";
+  "[aria-busy='true'], [data-working], button[type='submit']:disabled, button[data-variant='primary']:disabled";
 /** A wrong code or link is known only once Drashti has asked: what is refused later than this is no answer to it. */
 const REFUSED_WITHIN_MS = 12_000;
 /** Long enough for what a press asks for at once to be drawn. */
@@ -52,7 +52,7 @@ const nameOf = (button: Element) => `${button.getAttribute('aria-label') ?? ''} 
 /** A button that empties a search box: its ✕, Clear, Clear the search, Show all, or one that closes it. */
 const CLEARS = /\b(?:clear|close|show all|reset)\b/iu;
 /** Every search box: one of its kind, one in a search, or one that says so. */
-export const SEARCHES31 = "input[type='search'], [role='search'] input, input[data-search31]";
+export const SEARCHES31 = "input[type='search'], [role='search'] input, input[data-search]";
 
 export function installAnswers31(doc: Document): () => void {
   const win = doc.defaultView ?? window;

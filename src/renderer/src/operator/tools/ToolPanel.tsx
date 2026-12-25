@@ -293,7 +293,7 @@ export function ToolPanel({
           }}
         />
       </div>
-      <div className="tool-panel-list" data-follow31="" data-follow31-live="">
+      <div className="tool-panel-list" data-follow="" data-follow-live="">
         {groups.map(({ name, tools }) => (
           <div key={name} role="group" aria-label={name}>
             <h3 aria-hidden="true">{name}</h3>
@@ -304,7 +304,7 @@ export function ToolPanel({
                 <div
                   key={id}
                   className="tool-panel-row"
-                  data-follow-row31=""
+                  data-follow-row=""
                   data-chosen={selected === id ? '' : undefined}
                 >
                   <button

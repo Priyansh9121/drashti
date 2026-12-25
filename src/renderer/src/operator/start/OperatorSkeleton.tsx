@@ -85,25 +85,25 @@ function SkeletonPaint30({
     <span
       ref={ref}
       aria-hidden="true"
-      data-operator-skeleton30=""
+      data-operator-skeleton=""
       data-phase={phase}
       data-moves30={moves ? '' : undefined}
       data-rows={shape === 'picture' ? undefined : ''}
       data-shape31={shape}
     >
       {/* Drawn only while it is seen: a window holds over a hundred of these, so a picture's place is one still part. */}
-      {phase !== 'hidden' && shape === 'picture' && <span data-skeleton-face31="" />}
+      {phase !== 'hidden' && shape === 'picture' && <span data-skeleton-face="" />}
       {phase !== 'hidden' && shape !== 'picture' && (
-        <span data-skeleton-wipe31="">
-          <span data-skeleton-face31="">
+        <span data-skeleton-wipe="">
+          <span data-skeleton-face="">
             {Array.from({ length: PLACES[shape] }, (_, i) => (
-              <span key={i} data-skeleton-shape30="">
+              <span key={i} data-skeleton-shape="">
                 <i />
                 <i />
                 <i />
               </span>
             ))}
-            <span data-skeleton-cloud31="">
+            <span data-skeleton-cloud="">
               <i />
               <i />
               <i />

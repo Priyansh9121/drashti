@@ -34,7 +34,7 @@ export function NextCaptionName30({ label, ordinal }: { label: string; ordinal: 
       if (!alive) return;
       const style = view.getComputedStyle(node);
       pen.font = style.font || `${style.fontSize} ${style.fontFamily}`;
-      const number = node.querySelector<HTMLElement>('[data-next-ordinal30]');
+      const number = node.querySelector<HTMLElement>('[data-next-ordinal]');
       setShown(
         fitNextName30(
           label,
@@ -56,10 +56,10 @@ export function NextCaptionName30({ label, ordinal }: { label: string; ordinal: 
   }, [label, ordinal]);
   return (
     <span ref={root} className="flex min-w-0">
-      <span className="min-w-0 truncate" data-next-name30="">
+      <span className="min-w-0 truncate" data-next-name="">
         {shown}
       </span>
-      <span className="shrink-0" data-next-ordinal30="">
+      <span className="shrink-0" data-next-ordinal="">
         {ordinal}
       </span>
     </span>

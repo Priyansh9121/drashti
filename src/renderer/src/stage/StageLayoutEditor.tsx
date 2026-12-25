@@ -563,11 +563,8 @@ export function StageLayoutEditor({ platform = '' }: { platform?: string }) {
         </>
       }
     >
-      <nav
-        aria-label="Stage layouts"
-        className="ring-room31 flex w-56 shrink-0 flex-col gap-2 overflow-y-auto"
-      >
-        <ul className="space-y-1" data-testid="stage-layout-list" data-follow31="">
+      <nav aria-label="Stage layouts" className="ring-room flex w-56 shrink-0 flex-col gap-2 overflow-y-auto">
+        <ul className="space-y-1" data-testid="stage-layout-list" data-follow="">
           {[{ id: STANDARD, name: 'Standard (built in)' }, ...(s.layouts ?? [])].map((l) => {
             const on = (s.shownId || '') === l.id;
             const inUse = chosenId === l.id;
@@ -578,7 +575,7 @@ export function StageLayoutEditor({ platform = '' }: { platform?: string }) {
                   aria-current={on ? 'true' : undefined}
                   aria-describedby={inUse ? 'stage-layout-in-use' : undefined}
                   data-in-use={inUse ? 'true' : undefined}
-                  data-follow-row31=""
+                  data-follow-row=""
                   onClick={() => {
                     go(l.id);
                   }}

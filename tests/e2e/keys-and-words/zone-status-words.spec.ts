@@ -81,7 +81,7 @@ const statusWords = (win: Page): Promise<Drawn[]> =>
       for (let at: HTMLElement | null = el; at; at = at.parentElement) {
         const s = getComputedStyle(at);
         // The still silk of a colour of glass is read twice: on its ground, and on its brightest light through a pane.
-        if (document.documentElement.dataset['material'] === 'glass' && at.matches('[data-light-ground31]'))
+        if (document.documentElement.dataset['material'] === 'glass' && at.matches('[data-light-ground]'))
           lit = getComputedStyle(document.documentElement).getPropertyValue('--console-w1').trim();
         else if (s.backgroundImage !== 'none') image = true;
         const paint = read(s.backgroundColor);

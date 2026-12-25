@@ -153,7 +153,7 @@ export function ChatPeople({
           <ul
             ref={list}
             aria-label="People in the chat"
-            data-group-lift31=""
+            data-group-lift=""
             // Reached by the keyboard while it scrolls (Simple Mode's has no button in it).
             tabIndex={scrolls ? 0 : undefined}
             className={`h-28 space-y-1 overflow-y-auto pr-1 ${WHOLE_IN_ROOM}`}
@@ -166,7 +166,7 @@ export function ChatPeople({
                 className={cx(TOOL_ROW, 'd-row flex items-center gap-2 px-2 py-1')}
                 data-testid="chat-person"
               >
-                <span data-lift-face31="" className="min-w-0 flex-1">
+                <span data-lift-face="" className="min-w-0 flex-1">
                   <span
                     className={cx(
                       'block text-sm break-words [overflow-wrap:anywhere]',

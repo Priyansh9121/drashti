@@ -46,9 +46,9 @@ async function watch(win: Page): Promise<void> {
     new MutationObserver((changes) => {
       for (const { addedNodes } of changes)
         for (const node of addedNodes)
-          if (node instanceof HTMLElement && node.dataset['showpiece31']) {
+          if (node instanceof HTMLElement && node.dataset['showpiece']) {
             (globalThis as Seen).played31?.push(
-              `${node.dataset['showpiece31']}${getComputedStyle(node).pointerEvents === 'none' ? '' : ' takes presses'}`,
+              `${node.dataset['showpiece']}${getComputedStyle(node).pointerEvents === 'none' ? '' : ' takes presses'}`,
             );
             // Its movements are made in the same turn as it is laid there, before this is told.
             (globalThis as Seen).figures31 = node.getAnimations({ subtree: true }).map(({ effect }) => {
@@ -96,11 +96,11 @@ test('a deleted playlist goes as gold dust, Undo gathers it, files come in with 
     await deleteRow(win, 'Placeholder two', 'mouse');
     await expect.poll(() => played(win)).toEqual(['dust']);
     // The rows under it wait for the dust, and then are where they belong.
-    await expect(win.locator('[data-showpiece31]')).toHaveCount(0);
+    await expect(win.locator('[data-showpiece]')).toHaveCount(0);
     await undo(win);
     await expect(rows(win).filter({ hasText: 'Placeholder two' })).toBeVisible();
     await expect.poll(() => played(win)).toEqual(['gather']);
-    await expect(win.locator('[data-showpiece31]')).toHaveCount(0);
+    await expect(win.locator('[data-showpiece]')).toHaveCount(0);
     expect(
       await win
         .getByTestId('playlist-node')
@@ -116,7 +116,7 @@ test('a deleted playlist goes as gold dust, Undo gathers it, files come in with 
     await (await openLibrary(win)).getByRole('button', { name: 'Import…', exact: true }).click();
     await win.getByRole('menuitem', { name: 'Files…' }).click();
     await expect.poll(() => played(win), { timeout: 20_000 }).toEqual(['confetti']);
-    await expect(win.locator('[data-showpiece31]')).toHaveCount(0);
+    await expect(win.locator('[data-showpiece]')).toHaveCount(0);
     await closeLibrary(win);
 
     await chooseMenuItem(app, 'appearance-window');
@@ -133,7 +133,7 @@ test('a deleted playlist goes as gold dust, Undo gathers it, files come in with 
       await win.locator('.console-mode-group').getByRole('button').first().dblclick();
       await expect(win.getByTestId('simple-mode')).toHaveCount(mode === 'simple' ? 1 : 0);
       await expect.poll(() => played(win)).toEqual(['turn']);
-      await expect(win.locator('[data-showpiece31]')).toHaveCount(0);
+      await expect(win.locator('[data-showpiece]')).toHaveCount(0);
     }
   } finally {
     await app.close();
@@ -161,7 +161,7 @@ test('a colour chosen by the mouse is poured once in Bold, with its own time and
         await nonePlays(win);
         continue;
       }
-      await expect(win.locator('[data-showpiece31]')).toHaveCount(0);
+      await expect(win.locator('[data-showpiece]')).toHaveCount(0);
       expect(await played(win)).toEqual(['colour']);
       const figures = await win.evaluate(() => (globalThis as Seen).figures31 ?? []);
       expect(figures).toHaveLength(1);
@@ -256,7 +256,7 @@ test('rows with a picture go as dust too, several together, and the rows left cl
     await win.getByRole('menuitem', { name: /^Remove from playlist/u }).click();
     await expect(items).toHaveCount(2);
     await expect.poll(() => played(win)).toEqual(['dust']);
-    await expect(win.locator('[data-showpiece31]')).toHaveCount(0);
+    await expect(win.locator('[data-showpiece]')).toHaveCount(0);
     await expect.poll(async () => (await items.first().boundingBox())?.y).toBe(first?.y);
   } finally {
     await app.close();
@@ -278,7 +278,7 @@ async function hold(win: Page, at: number): Promise<void> {
         document.addEventListener(
           kind,
           (event) => {
-            const over = document.querySelector<HTMLElement>('[data-showpiece31]')?.dataset['showpiece31'];
+            const over = document.querySelector<HTMLElement>('[data-showpiece]')?.dataset['showpiece'];
             const on = (event.target as Element).closest<HTMLElement>(
               'button, [role="radio"], [data-testid]',
             );
@@ -292,7 +292,7 @@ async function hold(win: Page, at: number): Promise<void> {
     new MutationObserver((changes, watch) => {
       const over = changes
         .flatMap((change) => [...change.addedNodes])
-        .find((node) => node instanceof HTMLElement && node.dataset['showpiece31']);
+        .find((node) => node instanceof HTMLElement && node.dataset['showpiece']);
       if (!over) return;
       watch.disconnect();
       // Its animations are made in the same turn as it is laid there, before this is told.
@@ -316,7 +316,7 @@ async function watchFirstFrames(win: Page): Promise<void> {
       if (simple === was) return;
       was = simple;
       requestAnimationFrame(() => {
-        const over = document.querySelector<HTMLElement>('[data-showpiece31]')?.dataset['showpiece31'];
+        const over = document.querySelector<HTMLElement>('[data-showpiece]')?.dataset['showpiece'];
         g.first31?.push(`${simple ? 'simple' : 'pro'} under ${over ?? 'nothing'}`);
       });
     }).observe(document.body, { childList: true, subtree: true });
@@ -333,7 +333,7 @@ async function middle(win: Page, testId: string): Promise<{ x: number; y: number
 test('every press made while the window changes lands where it belongs, once; the movement is gone as something goes live', async () => {
   test.setTimeout(120_000);
   const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
-  const over = win.locator('[data-showpiece31]');
+  const over = win.locator('[data-showpiece]');
   const engine = () => win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot());
   const turn = () => win.locator('.console-mode-group').getByRole('button').first().dblclick();
   try {
@@ -352,7 +352,7 @@ test('every press made while the window changes lands where it belongs, once; th
     await hold(win, 100);
     await turn();
     await expect(win.getByTestId('simple-mode')).toHaveCount(1);
-    await expect(over).toHaveAttribute('data-showpiece31', 'turn');
+    await expect(over).toHaveAttribute('data-showpiece', 'turn');
     // The window under it is the real one, at rest: nothing of it is turned, moved or scrolled.
     expect(
       await win.evaluate(() => {
@@ -395,7 +395,7 @@ test('every press made while the window changes lands where it belongs, once; th
     await hold(win, 180);
     await turn();
     await expect(win.getByTestId('simple-mode')).toHaveCount(0);
-    await expect(over).toHaveAttribute('data-showpiece31', 'turn');
+    await expect(over).toHaveAttribute('data-showpiece', 'turn');
     const row = win.getByTestId('playlist-node').first();
     await expect(row).toBeVisible();
     const before = await row.boundingBox();
@@ -403,7 +403,7 @@ test('every press made while the window changes lands where it belongs, once; th
     await win.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
     await win.mouse.wheel(0, 120);
     await expect.poll(async () => (await row.boundingBox())?.y ?? -9999).toBeLessThan(before.y - 40);
-    await expect(over).toHaveAttribute('data-showpiece31', 'turn');
+    await expect(over).toHaveAttribute('data-showpiece', 'turn');
 
     // Neither mode was ever seen bare, before its cube lay over it.
     expect(await win.evaluate(() => (globalThis as Held).first31)).toEqual([
@@ -438,7 +438,7 @@ test('every press made while the window changes lands where it belongs, once; th
     // Something goes live from a phone or a schedule meanwhile: gone, though its own time stands still here.
     await hold(win, 180);
     await turn();
-    await expect(over).toHaveAttribute('data-showpiece31', 'turn');
+    await expect(over).toHaveAttribute('data-showpiece', 'turn');
     await dispatch(win, { type: 'showMessage', message: { id: 'placeholder', text: 'Placeholder message' } });
     await expect(over).toHaveCount(0);
     await dispatch(win, { type: 'clearAll' });
@@ -456,7 +456,7 @@ test('every press made while the window changes lands where it belongs, once; th
     await hold(win, 100);
     await card('s79').click();
     await expect(win.locator('html')).toHaveAttribute('data-appearance', 's79');
-    await expect(over).toHaveAttribute('data-showpiece31', 'colour');
+    await expect(over).toHaveAttribute('data-showpiece', 'colour');
     if (!place) throw new Error('no card in the window');
     const now = (await card('s76').boundingBox()) ?? place;
     await win.evaluate(() => ((globalThis as Held).presses31 = []));

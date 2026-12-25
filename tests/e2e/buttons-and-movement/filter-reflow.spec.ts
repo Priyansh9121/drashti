@@ -85,7 +85,7 @@ test('filter-only visible rows glide200ms, new rows fade; typing and Reduced do 
     await win.evaluate(() => ((globalThis as unknown as FilterWindow30).filterRecords30 = []));
     const search = win.getByRole('searchbox').first();
     await search.fill('Filter proof');
-    await expect(win.locator('[data-filter-motion30]')).toHaveCount(0);
+    await expect(win.locator('[data-filter-motion]')).toHaveCount(0);
     expect(await win.evaluate(() => (globalThis as unknown as FilterWindow30).filterRecords30.length)).toBe(
       0,
     );

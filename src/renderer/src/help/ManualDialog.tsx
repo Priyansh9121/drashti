@@ -211,12 +211,12 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
           aria-label="Chapters"
           className="w-[min(14rem,35%)] shrink-0 overflow-y-auto border-r border-line px-3 pt-1 pb-3"
         >
-          <ul className="space-y-0.5 text-sm" data-follow31="">
+          <ul className="space-y-0.5 text-sm" data-follow="">
             {MANUAL_CHAPTERS.map((c) => (
               <li key={c.id}>
                 <button
                   type="button"
-                  data-help-text-link30=""
+                  data-help-text-link=""
                   aria-current={c.id === chapter && query === '' ? 'true' : undefined}
                   onClick={() => {
                     go(c.id, null);
@@ -226,7 +226,7 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
                     c.id === chapter && query === '' ? 'bg-panel-2 font-semibold text-fg' : 'text-muted',
                   )}
                 >
-                  <span data-help-link-words30="">{c.title}</span>
+                  <span data-help-link-words="">{c.title}</span>
                 </button>
               </li>
             ))}

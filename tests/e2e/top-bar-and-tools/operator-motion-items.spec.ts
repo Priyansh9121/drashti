@@ -213,7 +213,7 @@ type Beside31 = 'the unread mark' | 'a count’s figure' | 'the Undo line';
 const BESIDE31: Readonly<Record<Beside31, { at: string; plays: readonly RegExp[]; once?: true }>> = {
   // The message counts as unread as it comes, on the rail's Chat button (ui/drawing/UnreadBadge.tsx).
   'the unread mark': {
-    at: '[data-unread-arrival30]',
+    at: '[data-unread-arrival]',
     plays: [
       /^(?:[1-9]\d?|1\d\d|2[0-3]\d|240) ms [^:]+: (?:opacity [^,]+|transform .+|opacity [^,]+, transform .+)$/u,
     ],
@@ -221,7 +221,7 @@ const BESIDE31: Readonly<Record<Beside31, { at: string; plays: readonly RegExp[]
   // A count's new figure pops in out of a little blur, and the old one goes (ui/numbers/RollNumber.tsx). They rolled in 180 before,
   // without blur, the whole number at once.
   'a count’s figure': {
-    at: '[data-roll-number30] i',
+    at: '[data-roll-number] i',
     plays: [
       /^300 ms [^:]+: filter blur\(0px\), opacity 1, transform .+$/u,
       /^130 ms [^:]+: filter blur\(2px\), opacity 0, transform .+$/u,
@@ -230,7 +230,7 @@ const BESIDE31: Readonly<Record<Beside31, { at: string; plays: readonly RegExp[]
   // The Undo line opens out of its own Undo: its face, the ground inside the face's line, and its words, which take no
   // pointer (motion/notices/notice.ts).
   'the Undo line': {
-    at: "[data-testid='undo-removal'] > :not(button), [data-testid='undo-removal'] > [data-answer-face31] > span",
+    at: "[data-testid='undo-removal'] > :not(button), [data-testid='undo-removal'] > [data-answer-face] > span",
     plays: [
       /^300 ms linear: clipPath inset\(0px 0px 0px 0px round 0px 0px 0px 0px \/ 0px\)$/u,
       /^300 ms linear: clipPath inset\(1px 0px 0px 0px round 0px 0px 0px 0px \/ 0px\)$/u,
@@ -889,7 +889,7 @@ const watchPill = (editor: Locator) =>
     Element.prototype.animate = function (this: Element, keyframes, options) {
       const animation = own.call(this, keyframes, options);
       const effect = animation.effect;
-      const face = this.closest('[data-answer-face31]');
+      const face = this.closest('[data-answer-face]');
       if (!this.closest('[data-notice]') || !(effect instanceof KeyframeEffect)) return animation;
       const frames = effect.getKeyframes();
       const { delay, duration } = effect.getComputedTiming();
@@ -1009,7 +1009,7 @@ test('M1-09: the words editor’s own refusal opens out of the pill round its ic
         const opens = by === 'pointer' && !isReduced(run);
         await applyRun(win, run);
         await expect(win.locator('html')).toHaveAttribute(
-          'data-console-motion30',
+          'data-console-motion',
           isReduced(run) ? 'off' : 'on',
         );
         await win.getByTestId('library-tools').getByRole('button', { name: 'New…' }).click();
@@ -1070,7 +1070,7 @@ test('M1-09: the words editor’s own refusal opens out of the pill round its ic
         } else expect(seen.plays, `${at}: it is simply there`).toEqual([]);
         expect(
           await notice.evaluate((node) => ({
-            painted: node.querySelectorAll('[data-answer-face31], [data-operator-motion-paint]').length,
+            painted: node.querySelectorAll('[data-answer-face], [data-operator-motion-paint]').length,
             style: node.getAttribute('style') ?? '',
             playing: node
               .getAnimations({ subtree: true })
@@ -1921,7 +1921,7 @@ for (const mode of ['pro', 'simple'] as const)
       console.log(
         'NEXT_HIT_MARKUP',
         await next.evaluate((node) => {
-          const label = [...node.querySelectorAll('[data-console-label30]')].find(
+          const label = [...node.querySelectorAll('[data-console-label]')].find(
             (el) => el.textContent.trim() === 'Next',
           );
           const box = (label ?? node).getBoundingClientRect();

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 
 const renderer = join(__dirname, '../../../../src/renderer/src');
-const mark = /setAttribute\('(data-[a-z]+31)', ''\)/u.exec(
+const mark = /setAttribute\('(data-stepped)', ''\)/u.exec(
   readFileSync(join(renderer, 'motion/cards/group-lift.ts'), 'utf8'),
 )?.[1];
 

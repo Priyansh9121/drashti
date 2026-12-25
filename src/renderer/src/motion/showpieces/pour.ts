@@ -253,7 +253,7 @@ function catchPresses31(node: HTMLElement, end: () => void, grew: () => void): (
   win?.addEventListener('blur', away);
   const under = (event: MouseEvent) => {
     // Under every cover: a tool closed again while it opened leaves its own there for a moment.
-    const covers = doc.querySelectorAll<HTMLElement>("[data-answer-layer31='catch']");
+    const covers = doc.querySelectorAll<HTMLElement>("[data-answer-layer='catch']");
     for (const each of covers) each.style.pointerEvents = 'none';
     const at = doc.elementFromPoint(event.clientX, event.clientY);
     for (const each of covers) each.style.pointerEvents = 'auto';
@@ -422,7 +422,7 @@ export function pourIn31(node: HTMLElement, options: PourOptions31 = {}): boolea
         easing: CONSOLE_LINEAR30,
       })
     : null;
-  const inside = [...node.children].filter((part) => !part.hasAttribute('data-answer-layer31'));
+  const inside = [...node.children].filter((part) => !part.hasAttribute('data-answer-layer'));
   const fades = inside.map((part) =>
     play31(
       part,
@@ -564,7 +564,7 @@ export function asItWas31(copy: HTMLElement, card: Element): void {
 }
 
 /** A card's own words, on its buttons too (operator/today/Today.tsx); those on its picture are the picture's. */
-const WORDS31 = 'p, .today-thumb + span, [data-console-label30]';
+const WORDS31 = 'p, .today-thumb + span, [data-console-label]';
 /**
  * A card on Today opens into its playlist: that stands there whole from the first frame, and the card, words and picture,
  * grows from its own place to the middle of it and goes. It is a picture, and every press is the playlist's own. Today

@@ -27,7 +27,7 @@ test('what the moving light costs', async () => {
           a.getAppMetrics().map((m) => [`${m.type} ${m.name ?? ''} ${m.pid}`, m.cpu.cumulativeCPUUsage ?? 0]),
         ),
       );
-    const where = () => win.locator('[data-pool31="1"]').evaluate((n) => (n as HTMLElement).style.transform);
+    const where = () => win.locator('[data-pool="1"]').evaluate((n) => (n as HTMLElement).style.transform);
     const parts = ['moving', 'held', 'plain'] as const;
     const lines: Record<string, number[]> = { moving: [], held: [], plain: [] };
     for (let round = 0; round < ROUNDS; round++)

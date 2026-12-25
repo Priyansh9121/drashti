@@ -114,7 +114,7 @@ export function PlaylistFolders() {
           Folders in {here}
         </h2>
       </div>
-      <ul data-follow31="" className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pb-2">
+      <ul data-follow="" className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pb-2">
         {inside.map((f) => {
           const holds = subfoldersOf(view, f.path).length;
           const says = [f.own > 0 ? plural(f.own, 'item') : '', holds > 0 ? plural(holds, 'folder') : '']

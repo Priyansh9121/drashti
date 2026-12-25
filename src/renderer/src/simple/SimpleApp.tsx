@@ -308,7 +308,7 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
     <div
       className="relative flex h-full min-h-[540px] min-w-[960px] flex-col bg-ink [@media(min-height:480px)]:min-h-[480px]"
       data-testid="simple-mode"
-      data-light-ground31=""
+      data-light-ground=""
     >
       <MovingLight31 />
       <header
@@ -467,7 +467,7 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
                   <div
                     className="px-3 pt-[calc(0.5rem_-_var(--live-give-row,0px))] [@media(max-height:699px)]:shrink-0 [@media(max-height:699px)]:empty:hidden [@media(max-height:699px)]:pt-0 [@media(max-height:699px)]:pr-0"
                     data-live-give="row"
-                    data-simple-record30=""
+                    data-simple-record=""
                   >
                     <RecordButton compact />
                   </div>

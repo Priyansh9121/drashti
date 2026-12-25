@@ -1,8 +1,8 @@
 /* A number's figures as they change (ui/numbers/RollNumber.tsx): drawn over the real number, which keeps its place. */
-[data-roll-number30][data-rolling31] > :first-child {
+[data-roll-number][data-rolling] > :first-child {
   opacity: 0;
 }
-[data-roll-figures31] {
+[data-roll-figures] {
   position: absolute;
   inset: 0;
   display: flex;
@@ -10,22 +10,22 @@
   pointer-events: none;
   white-space: pre;
 }
-[data-roll-figures31] > span {
+[data-roll-figures] > span {
   position: relative;
   display: block;
 }
-[data-roll-figures31] i {
+[data-roll-figures] i {
   display: block;
   font-style: inherit;
 }
-[data-roll-figures31] [data-roll-old30] {
+[data-roll-figures] [data-roll-old] {
   position: absolute;
   top: 0;
   right: 0;
 }
-[data-roll-new31]::before {
-  content: attr(data-roll-new31);
+[data-roll-new]::before {
+  content: attr(data-roll-new);
 }
-[data-roll-old30]::before {
-  content: attr(data-roll-old30);
+[data-roll-old]::before {
+  content: attr(data-roll-old);
 }

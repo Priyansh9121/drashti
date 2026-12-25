@@ -389,7 +389,7 @@ function FillWithPresentation({
         <ul
           className="max-h-[50vh] min-h-0 space-y-1 overflow-y-auto"
           data-testid="slot-choices"
-          data-follow31=""
+          data-follow=""
         >
           {choices.slice(0, 200).map((p, i) => (
             <Choice key={p.id} p={p} first={i === 0} />

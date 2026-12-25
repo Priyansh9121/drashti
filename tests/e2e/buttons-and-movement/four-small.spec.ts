@@ -26,9 +26,9 @@ for (const colour of ['s58', 's37'])
       await pane.evaluate((n) => {
         n.scrollTop = 0;
       });
-      await expect(pane).toHaveAttribute('data-scroll-edges30', 'bottom');
+      await expect(pane).toHaveAttribute('data-scroll-edges', 'bottom');
       await expect(pane).toHaveCSS('scroll-padding-top', '16px');
-      await expect(pane).toHaveCSS('--edge-bottom30', '16px');
+      await expect(pane).toHaveCSS('--edge-bottom', '16px');
       await win.screenshot({ path: test.info().outputPath(`${colour}-scroll-start.png`) });
       await pane.evaluate((n) => {
         n.scrollTop = (n.scrollHeight - n.clientHeight) / 2;
@@ -36,15 +36,15 @@ for (const colour of ['s58', 's37'])
       const row = win.getByTestId('presentation-row').filter({ hasText: 'Scroll edge 20' });
       await row.evaluate((n) => n.scrollIntoView({ block: 'nearest' }));
       await row.evaluate((n) => {
-        const p = n.closest<HTMLElement>('[data-scroll-edges30]');
+        const p = n.closest<HTMLElement>('[data-scroll-edges]');
         if (!p) throw new Error('No faded parent');
         p.scrollTop += n.getBoundingClientRect().bottom - p.getBoundingClientRect().bottom + 4;
       });
       await row.click();
       await expect(row).toHaveAttribute('aria-current', 'true');
-      await expect(pane).toHaveAttribute('data-scroll-edges30', 'top bottom');
+      await expect(pane).toHaveAttribute('data-scroll-edges', 'top bottom');
       const clearance = await row.evaluate((n) => {
-        const p = n.closest('[data-scroll-edges30]');
+        const p = n.closest('[data-scroll-edges]');
         if (!p) throw new Error('No faded parent');
         const a = n.getBoundingClientRect(),
           b = p.getBoundingClientRect();
@@ -56,19 +56,19 @@ for (const colour of ['s58', 's37'])
       await pane.evaluate((n) => {
         n.scrollTop = n.scrollHeight;
       });
-      await expect(pane).toHaveAttribute('data-scroll-edges30', 'top');
+      await expect(pane).toHaveAttribute('data-scroll-edges', 'top');
       await win.screenshot({ path: test.info().outputPath(`${colour}-scroll-end.png`) });
       await win.emulateMedia({ forcedColors: 'active' });
       await expect(pane).toHaveCSS('mask-image', 'none');
       await win.emulateMedia({ forcedColors: 'none' });
-      await expect(win.locator('[data-testid="live-preview"] [data-scroll-edges30]')).toHaveCount(0);
+      await expect(win.locator('[data-testid="live-preview"] [data-scroll-edges]')).toHaveCount(0);
       // Real content removal changes overflow and must remove both fades, not leave stale styling.
       await pane.evaluate((n) => {
         n.style.height = '100000px';
         n.style.minHeight = '100000px';
         n.style.flex = 'none';
       });
-      await expect(pane).toHaveAttribute('data-scroll-edges30', '');
+      await expect(pane).toHaveAttribute('data-scroll-edges', '');
       await expect(pane).toHaveCSS('mask-image', 'none');
     } finally {
       await app.close();

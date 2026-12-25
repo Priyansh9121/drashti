@@ -58,7 +58,7 @@ for (const size of [
         await win.keyboard.press('Escape');
         await expect(win.getByTestId('about')).toHaveCount(0);
         await win.emulateMedia({ reducedMotion: 'reduce' });
-        await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'off');
+        await expect(win.locator('html')).toHaveAttribute('data-console-motion', 'off');
         const input = await win.evaluate(async () => {
           const d = (globalThis as PageGlobals).drashti;
           const added = await d.videoInputs.add({

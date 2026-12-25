@@ -23,7 +23,7 @@ import { sizeOperatorWindow } from '../helpers/seeing/window-size';
  * prints its slip, a dropdown opens in its own key. Each is caught half-way and then left to end: nothing of it may stay in
  * the page, and nothing of it is there while anything is live. Placeholder content only.
  */
-const PLANE = "[data-answer-layer31='plane']";
+const PLANE = "[data-answer-layer='plane']";
 
 async function start() {
   const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively', ...NETWORK_ENV });
@@ -84,7 +84,7 @@ test('a chat message flies off from Send to its place in the chat, and only then
     await expect(sent).toHaveCount(1);
     await expect(send).toHaveText('Sent');
     // It keeps its size, so nothing beside it moves, and no face of the Send lies under its new words.
-    await expect(send.locator('[data-answer-face31]')).toHaveCount(0);
+    await expect(send.locator('[data-answer-face]')).toHaveCount(0);
     expect((await send.boundingBox())?.width).toBe(wide);
     const [from, plane, to] = [
       await middleOf(send),

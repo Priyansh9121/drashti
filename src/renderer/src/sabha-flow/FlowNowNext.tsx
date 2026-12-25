@@ -296,7 +296,7 @@ export function FlowNowNext({
             <Button
               size="sm"
               icon={ChevronLeft}
-              data-arrow-still31=""
+              data-arrow-still=""
               aria-label="Sabha flow: Back"
               aria-disabled={canBack ? undefined : true}
               className={CANNOT_MOVE}
@@ -308,7 +308,7 @@ export function FlowNowNext({
             <Button
               size="sm"
               iconEnd={ChevronRight}
-              data-arrow-still31=""
+              data-arrow-still=""
               aria-label="Sabha flow: Next"
               aria-disabled={canNext ? undefined : true}
               className={CANNOT_MOVE}

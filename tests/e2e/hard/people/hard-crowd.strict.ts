@@ -1920,7 +1920,7 @@ test('Space, Enter, Page Down and an arrow while a row is in the hand: the show 
       if (!box) throw new Error('it is not in sight');
       return { x: box.x + box.width / 3, y: box.y + box.height / 2, high: box.height };
     };
-    const marks = win.locator('[data-console-drag-ghost30], [data-console-native-drag30]');
+    const marks = win.locator('[data-console-drag-ghost], [data-console-native-drag]');
     const keys: [string, number][] = [
       ['Space', 1],
       ['Space', 4],
@@ -2285,7 +2285,7 @@ test(`${String(HOLDS)} times a row in the hand while the show goes on and others
     await clicks();
     let presses = 0;
     let away: string[] = [];
-    const marks = win.locator('[data-console-drag-ghost30], [data-console-native-drag30]');
+    const marks = win.locator('[data-console-drag-ghost], [data-console-native-drag]');
 
     // Held still over the lower half of the fourth row's name as another hand takes the third out: the list goes up
     // under the hand, with no move of the mouse to say so, and the row let go of there lands after the fifth.

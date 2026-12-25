@@ -34,7 +34,7 @@ function Completion({ done, onDismiss }: { done: StreamCompletion; onDismiss: ()
         <Button
           size="sm"
           className="mt-2"
-          data-help-text-link30=""
+          data-help-text-link=""
           onClick={() => {
             if (!done.canOpen) {
               useStream.setState({ settingsOpen: true });

@@ -355,8 +355,7 @@ for (const hold of ['off', 'reduced', 'forced', 'chipless'] as const) {
         reducedMotion: hold === 'reduced' ? 'reduce' : 'no-preference',
         forcedColors: hold === 'forced' ? 'active' : 'none',
       });
-      if (hold === 'reduced')
-        await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'off');
+      if (hold === 'reduced') await expect(win.locator('html')).toHaveAttribute('data-console-motion', 'off');
       await win.evaluate(() => {
         Object.assign((globalThis as Observed).motionlooks, { questions: [], previews: [], running: [] });
       });

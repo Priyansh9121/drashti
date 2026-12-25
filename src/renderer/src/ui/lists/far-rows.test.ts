@@ -60,7 +60,7 @@ const seen = (target: Row, isIntersecting: boolean, height = 900, time = ++clock
   time,
 });
 const far = () =>
-  list.children.filter((one) => one.hasAttribute('data-far31')).map((one) => list.children.indexOf(one));
+  list.children.filter((one) => one.hasAttribute('data-far')).map((one) => list.children.indexOf(one));
 const change = (target: Row, addedNodes: Row[] = [], removedNodes: Row[] = []) => {
   clock++;
   changed([{ target, addedNodes, removedNodes }]);

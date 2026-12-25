@@ -78,7 +78,7 @@ export function GlideDetails30({
       />
       <div
         ref={body}
-        data-collapse-body30=""
+        data-collapse-body=""
         inert={!open}
         aria-hidden={!open || undefined}
         style={{ height: open ? 'auto' : 0, overflow: 'clip' }}

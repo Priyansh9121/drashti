@@ -33,19 +33,19 @@ afterEach(() => {
 
 describe('the light over words of work', () => {
   it('is on words that say it, and not where the work only waits', () => {
-    expect(renderToStaticMarkup(<Words31>Saving…</Words31>)).toContain('data-work-light31');
-    expect(renderToStaticMarkup(<Words31 working>Importing</Words31>)).toContain('data-work-light31');
+    expect(renderToStaticMarkup(<Words31>Saving…</Words31>)).toContain('data-work-light');
+    expect(renderToStaticMarkup(<Words31 working>Importing</Words31>)).toContain('data-work-light');
     expect(renderToStaticMarkup(<Words31 working={false}>Converting…</Words31>)).not.toContain(
-      'data-work-light31',
+      'data-work-light',
     );
   });
   it('is not over a conversion that waits for the show to end', () => {
     now.state = 'converting';
-    expect(renderToStaticMarkup(<CannotPlayBadge mediaId="m" />)).toContain('data-work-light31');
+    expect(renderToStaticMarkup(<CannotPlayBadge mediaId="m" />)).toContain('data-work-light');
     now.state = 'waiting';
     const waits = renderToStaticMarkup(<CannotPlayBadge mediaId="m" />);
     expect(waits).toContain('Converting…');
-    expect(waits).not.toContain('data-work-light31');
+    expect(waits).not.toContain('data-work-light');
   });
 });
 
@@ -54,10 +54,10 @@ it('words that say work right after the show changed have no light', () => {
   noteShowChange();
   const words = <Words31>Saving…</Words31>;
   clock.mockReturnValue(10_800);
-  expect(renderToStaticMarkup(words)).toContain('data-working31');
-  expect(renderToStaticMarkup(words)).not.toContain('data-work-light31');
+  expect(renderToStaticMarkup(words)).toContain('data-working');
+  expect(renderToStaticMarkup(words)).not.toContain('data-work-light');
   clock.mockReturnValue(10_801);
-  expect(renderToStaticMarkup(words)).toContain('data-work-light31');
+  expect(renderToStaticMarkup(words)).toContain('data-work-light');
   clock.mockRestore();
 });
 

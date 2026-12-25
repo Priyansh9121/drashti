@@ -155,8 +155,8 @@ export const TemplateTile = memo(function TemplateTile({
     // button and choosing it by its name chooses the template too.
     <li
       ref={tile}
-      data-console-pointer-light30=""
-      data-tilt31="button"
+      data-console-pointer-light=""
+      data-tilt="button"
       className="flex min-w-0 flex-col rounded-lg border border-field bg-panel-2 hover:border-accent"
       onPointerEnter={(event) => {
         if (event.pointerType !== 'touch' && !reduce) onPlay(id);
@@ -231,7 +231,7 @@ export const TemplateTile = memo(function TemplateTile({
         )}
         <IconButton
           icon={Heart}
-          data-tilt-still31=""
+          data-tilt-still=""
           iconContent={<LiquidHeart30 checked={favourite} size={16} />}
           label={'Favourite ' + name}
           aria-pressed={favourite}

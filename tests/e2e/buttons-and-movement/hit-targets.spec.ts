@@ -10,8 +10,8 @@ import { hitPadding30 } from '../../../src/renderer/src/ui/buttons/hit-areas.fix
 test('named CSS targets:32px, half gaps, native edge clicks and no scrolling inflation or injected nodes', async () => {
   const { app, win } = await launchMotionApp();
   try {
-    expect(await win.evaluate(() => CSS.supports('anchor-scope', '--compact-target30'))).toBe(true);
-    expect(await win.locator('[data-hit-area30]').count()).toBe(0);
+    expect(await win.evaluate(() => CSS.supports('anchor-scope', '--compact-target'))).toBe(true);
+    expect(await win.locator('[data-hit-area]').count()).toBe(0);
     const before = await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot());
     const css = readFileSync(join(process.cwd(), 'src/renderer/src/ui/buttons/hit-areas.css'), 'utf8');
     await win.evaluate(async (css) => {
@@ -90,7 +90,7 @@ test('named CSS targets:32px, half gaps, native edge clicks and no scrolling inf
     expect(await frame.locator('#ordinary').evaluate((n) => getComputedStyle(n, '::before').content)).toBe(
       'none',
     );
-    expect(await win.locator('[data-hit-area30]').count()).toBe(0);
+    expect(await win.locator('[data-hit-area]').count()).toBe(0);
     await win.evaluate(() => document.getElementById('compact-target-fixture30')?.remove());
     const after = await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot());
     expect(after.state).toEqual(before.state);

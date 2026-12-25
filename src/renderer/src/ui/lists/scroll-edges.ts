@@ -21,7 +21,7 @@ export function installScrollEdges30(doc: Document): () => void {
     stopped = false;
   const paint = (pane: HTMLElement) => {
     const value = scrollEdges30(pane.scrollTop, pane.scrollHeight, pane.clientHeight);
-    if (pane.getAttribute('data-scroll-edges30') !== value) pane.setAttribute('data-scroll-edges30', value);
+    if (pane.getAttribute('data-scroll-edges') !== value) pane.setAttribute('data-scroll-edges', value);
   };
   const isPane = (n: Element) =>
     n.isConnected && n.matches(selector) && !n.closest(excluded) && !n.matches(privateWhole);
@@ -30,7 +30,7 @@ export function installScrollEdges30(doc: Document): () => void {
     if (stopped) return;
     for (const old of panes)
       if (!isPane(old)) {
-        old.removeAttribute('data-scroll-edges30');
+        old.removeAttribute('data-scroll-edges');
         panes.delete(old);
       }
     for (const node of put) for (const n of node.querySelectorAll(selector)) worn.add(n);
@@ -102,6 +102,6 @@ export function installScrollEdges30(doc: Document): () => void {
     resize.disconnect();
     mutations.disconnect();
     doc.removeEventListener('scroll', scroll, true);
-    for (const pane of panes) pane.removeAttribute('data-scroll-edges30');
+    for (const pane of panes) pane.removeAttribute('data-scroll-edges');
   };
 }

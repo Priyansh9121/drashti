@@ -26,7 +26,7 @@ const SHOW = '[data-show-control]';
 const PRESSED = `button, a[href], input, select, textarea, summary, [role="button"], [role="switch"], [tabindex], [draggable="true"], ${SHOW}`;
 /** A playlist's own rows: a presentation's name, and each of its slides. */
 export const MIDDLE31 = '[data-testid="playlist-item"], [data-testid="slide-thumb"]';
-const SOON = 'data-cascade-soon31';
+const SOON = 'data-cascade-soon';
 
 /** What is drawn in a row, in as few parts as hold nothing that takes a press: those may move, the rest stays. */
 export function paintParts31(row: Element): Element[] {
@@ -56,10 +56,10 @@ export function comeIn31(
     }),
   );
   // Drawn off its place, a part never takes the press of the row it is drawn over.
-  if (from['translate'] !== undefined) node.setAttribute('data-cascade31', '');
+  if (from['translate'] !== undefined) node.setAttribute('data-cascade', '');
   playing.add(animation);
   const over = () => {
-    node.removeAttribute('data-cascade31');
+    node.removeAttribute('data-cascade');
     playing.delete(animation);
     if (playing.size > 0) return;
     stopWatching?.();

@@ -193,7 +193,7 @@ type Watched = typeof globalThis & {
   smooth31: { start: (el: Element | null, event: string) => void; stop: () => Seen };
 };
 
-/** What the control `at` (an index the page marked with data-smooth31) or the whole page does for one real event. */
+/** What the control `at` (an index the page marked with data-smooth) or the whole page does for one real event. */
 export async function watch(
   page: Page,
   mark: string | null,
@@ -203,7 +203,7 @@ export async function watch(
 ): Promise<Seen> {
   await page.evaluate(
     ([m, e]) => {
-      const el = m === null ? null : document.querySelector(`[data-smooth31="${m}"]`);
+      const el = m === null ? null : document.querySelector(`[data-smooth="${m}"]`);
       (globalThis as Watched).smooth31.start(el, e);
     },
     [mark, event] as const,
@@ -266,7 +266,7 @@ export async function kindsOnScreen(
         if (seen.has(key)) continue;
         seen.add(key);
         const mark = String(known.length + out.length);
-        el.dataset['smooth31'] = mark;
+        el.dataset['smooth'] = mark;
         const words = (el.getAttribute('aria-label') ?? el.textContent)
           .trim()
           .replace(/\s+/gu, ' ')

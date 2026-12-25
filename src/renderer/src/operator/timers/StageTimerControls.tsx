@@ -127,7 +127,7 @@ function StageTimerRow({ timer }: { timer: TimerState }) {
           <TimerText timer={timer} />
         </span>
       </div>
-      <div data-tool-keys31="" className="mt-1 flex flex-wrap items-center gap-1">
+      <div data-tool-keys="" className="mt-1 flex flex-wrap items-center gap-1">
         {/* What it counts to, changed here (Session 55); otherwise in words, wrapped, never cut, in the narrowest
             right column (300 px). */}
         {!operateOnly && stageTimerTarget(timer) !== null ? (

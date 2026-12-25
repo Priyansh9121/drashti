@@ -67,11 +67,11 @@ export function installPhoneViewport30(doc: Document): () => void {
     }
     if (!saved && editing() && previous - box.height > 80)
       saved = { height: previous, scroll: root?.scrollTop ?? 0 };
-    html.setAttribute('data-phone-viewport30', '');
-    html.toggleAttribute('data-phone-keyboard30', !!saved && box.height < saved.height - 80);
+    html.setAttribute('data-phone-viewport', '');
+    html.toggleAttribute('data-phone-keyboard', !!saved && box.height < saved.height - 80);
     for (const [key, value] of [
-      ['--phone-height30', `${box.height}px`],
-      ['--phone-top30', `${box.top}px`],
+      ['--phone-height', `${box.height}px`],
+      ['--phone-top', `${box.top}px`],
     ])
       if (key && value && html.style.getPropertyValue(key) !== value) html.style.setProperty(key, value);
     if (saved && box.height >= saved.height - 40 && previous < saved.height - 80) {
@@ -85,10 +85,10 @@ export function installPhoneViewport30(doc: Document): () => void {
     sync();
   };
   const pointerInput = () => {
-    if (!stopped) html.setAttribute('data-phone-input30', 'pointer');
+    if (!stopped) html.setAttribute('data-phone-input', 'pointer');
   };
   const keyboardInput = () => {
-    if (!stopped) html.setAttribute('data-phone-input30', 'keyboard');
+    if (!stopped) html.setAttribute('data-phone-input', 'keyboard');
   };
   doc.addEventListener('pointerdown', pointerInput, { capture: true });
   doc.addEventListener('keydown', keyboardInput, { capture: true });
@@ -102,15 +102,15 @@ export function installPhoneViewport30(doc: Document): () => void {
     stopped = true;
     doc.removeEventListener('pointerdown', pointerInput, { capture: true });
     doc.removeEventListener('keydown', keyboardInput, { capture: true });
-    html.removeAttribute('data-phone-input30');
+    html.removeAttribute('data-phone-input');
     view?.removeEventListener('resize', sync);
     view?.removeEventListener('scroll', sync);
     win.removeEventListener('resize', sync);
     win.removeEventListener('pageshow', sync);
     doc.removeEventListener('focusin', focus);
-    html.removeAttribute('data-phone-viewport30');
-    html.removeAttribute('data-phone-keyboard30');
-    html.style.removeProperty('--phone-height30');
-    html.style.removeProperty('--phone-top30');
+    html.removeAttribute('data-phone-viewport');
+    html.removeAttribute('data-phone-keyboard');
+    html.style.removeProperty('--phone-height');
+    html.style.removeProperty('--phone-top');
   };
 }

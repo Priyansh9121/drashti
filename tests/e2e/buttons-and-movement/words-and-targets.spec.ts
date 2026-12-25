@@ -139,14 +139,12 @@ test('in a contrast theme a large playlist on its way is seen and said, and Pro 
     const opening = win.getByRole('status').filter({ hasText: 'Opening the playlist…' });
     await expect(opening).toHaveCount(1);
     // Every shape has an edge that differs from the ground it stands on (a contrast theme takes its own ground away).
-    const shapes = win.locator(
-      '[data-operator-skeleton30][data-shape31="slides"] [data-skeleton-shape30] > i',
-    );
+    const shapes = win.locator('[data-operator-skeleton][data-shape31="slides"] [data-skeleton-shape] > i');
     await expect(shapes.first()).toBeVisible();
     const unseen = await shapes.evaluateAll((all) =>
       all.flatMap((el) => {
         const s = getComputedStyle(el);
-        const face = el.closest('[data-skeleton-face31]');
+        const face = el.closest('[data-skeleton-face]');
         const ground = face ? getComputedStyle(face).backgroundColor : '';
         const seen = parseFloat(s.borderTopWidth) >= 1 && s.borderTopColor !== ground;
         return seen || el.getBoundingClientRect().width === 0
@@ -337,7 +335,7 @@ test('a slide keeps its own colours in a contrast theme wherever it is drawn: a 
     );
     await editor.getByTestId('slide-transition').click();
     const gallery = ed.getByTestId('transition-gallery');
-    const sample = gallery.locator('.tg31-sample:has(p)').first();
+    const sample = gallery.locator('.tg-sample:has(p)').first();
     await sample.scrollIntoViewIfNeeded();
     await expect(sample).toBeVisible();
     changed['the gallery of changes'] = await changedByTheme(sample);
@@ -405,7 +403,7 @@ const targets = (page: Page, buttons: string) =>
         .map((b) => `${a.name} over ${b.name}`),
       ...[
         ...(all[i]
-          ?.closest('[data-notice-card], [data-targets31], [data-header]')
+          ?.closest('[data-notice-card], [data-targets], [data-header]')
           ?.querySelectorAll('button') ?? []),
       ]
         .filter((b) => b !== all[i] && b.checkVisibility() && crossed(a.box, b.getBoundingClientRect()))
@@ -564,21 +562,21 @@ test('the small buttons of the cards, the header and the studio take a press all
     await operatorReady(win);
     await win.mouse.move(10, 400);
     await showStack(app);
-    const behind = win.locator("[data-stand31='behind'] button");
+    const behind = win.locator("[data-stand='behind'] button");
     await expect(behind.first()).toBeAttached();
-    await expect(win.locator('[data-stack31]')).toHaveCSS('--open31', '0');
-    expect(await unseenPresses(win, "[data-stand31='behind'] button")).toEqual([]);
+    await expect(win.locator('[data-stack]')).toHaveCSS('--open', '0');
+    expect(await unseenPresses(win, "[data-stand='behind'] button")).toEqual([]);
     // Open, each of them is as good as any other.
     await pointAtNotices(win);
-    await sound(win, '[data-stand31] button');
-    expect((await targets(win, '[data-stand31] button')).found).toBeGreaterThanOrEqual(3);
+    await sound(win, '[data-stand] button');
+    expect((await targets(win, '[data-stand] button')).found).toBeGreaterThanOrEqual(3);
 
     await openSection(win, 'lower-thirds');
     await win.getByTestId('lower-thirds-panel').getByTestId('lower-third-studio').click();
     const studio = await windowShowing(app, (p) => p.url().includes('lower-thirds.html'), 'the studio');
     await expect(studio.getByTestId('lt-studio')).toBeVisible();
-    await sound(studio, '[data-targets31] > button');
-    expect((await targets(studio, '[data-targets31] > button')).found).toBeGreaterThanOrEqual(5);
+    await sound(studio, '[data-targets] > button');
+    expect((await targets(studio, '[data-targets] > button')).found).toBeGreaterThanOrEqual(5);
   } finally {
     await app.close();
   }

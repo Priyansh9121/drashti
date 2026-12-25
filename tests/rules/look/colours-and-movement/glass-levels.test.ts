@@ -10,7 +10,7 @@ const DRAWN = (BEAD['background'] ?? '').replaceAll('( ', '(').replaceAll(' )', 
 
 it('is found on every ground a level lies on, in all 55 colours: its ring or the line about it is 3:1', () => {
   expect(BEAD['box-shadow']).toContain(
-    'inset 0 0 0 1px var(--g31-metal), var(--g31-lit), 0 0 0 1px var(--g31-line)',
+    'inset 0 0 0 1px var(--g-metal), var(--g-lit), 0 0 0 1px var(--g-line)',
   );
   for (const entry of APPROVED_COLOURS_30) {
     const { t, id } = entry;
@@ -18,8 +18,8 @@ it('is found on every ground a level lies on, in all 55 colours: its ring or the
     for (const ground of [t.bg, t.s1, t.s2, t.s3, t.wbg, t.w1])
       expect(
         Math.max(
-          contrastRatio(on('var(--g31-metal)', ground), ground),
-          contrastRatio(on('var(--g31-line)', ground), ground),
+          contrastRatio(on('var(--g-metal)', ground), ground),
+          contrastRatio(on('var(--g-line)', ground), ground),
         ),
         `${id} on ${ground}`,
       ).toBeGreaterThanOrEqual(3);

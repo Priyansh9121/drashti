@@ -34,7 +34,7 @@ const MOVES = {
   middle: '[data-testid="column-middle"] > main',
   cards: '.today-card, .today-recent > li, .today-quick > li, .today-steps > li',
   tools: '[data-testid="tool-rail-scroll"] > *',
-  shine: '[data-showpiece31="build"] > *',
+  shine: '[data-showpiece="build"] > *',
 } as const;
 
 interface Movement {
@@ -128,7 +128,7 @@ async function watch(win: Page, stands: Record<string, string> = STANDS): Promis
       );
       const look = () => {
         seen.frames++;
-        const line = document.querySelector('[data-today-greeting]:has([data-word-reveal31])');
+        const line = document.querySelector('[data-today-greeting]:has([data-word-reveal])');
         if (line) {
           seen.greeting.unfolds = true;
           if (getComputedStyle(line).backgroundImage !== 'none') seen.greeting.twice = true;
@@ -171,7 +171,7 @@ const inPlace = (win: Page) =>
               ({ effect }) =>
                 effect instanceof KeyframeEffect &&
                 Object.values(moves).some((words) => effect.target?.matches(words)),
-            ).length + document.querySelectorAll('[data-showpiece31], [data-cascade31]').length,
+            ).length + document.querySelectorAll('[data-showpiece], [data-cascade]').length,
         MOVES,
       ),
     )
@@ -233,10 +233,10 @@ for (const size of [
       await watch(win);
       await letGo(win);
       // The greeting's words unfold with it, though no mouse has moved yet.
-      await expect(win.locator('[data-today] [data-word-reveal31]').first()).toBeAttached();
+      await expect(win.locator('[data-today] [data-word-reveal]').first()).toBeAttached();
       await over(win);
       await inPlace(win);
-      await expect(win.locator('[data-today] [data-word-reveal31]')).toHaveCount(0);
+      await expect(win.locator('[data-today] [data-word-reveal]')).toHaveCount(0);
 
       const { movements, places, furthest, frames, greeting } = await seen(win);
       expect(await kinds(win)).toEqual(['cards', 'lists', 'middle', 'shine', 'tools']);
@@ -406,7 +406,7 @@ for (const { what, env, before } of [
       await over(win);
       await inPlace(win);
       expect((await seen(win)).movements).toEqual([]);
-      await expect(win.locator('[data-word-reveal31]')).toHaveCount(0);
+      await expect(win.locator('[data-word-reveal]')).toHaveCount(0);
     } finally {
       await app.close();
     }
@@ -425,7 +425,7 @@ test('everything is in its place at once when something goes live in the middle 
       while ((await d.engine.snapshot()).state.layers.slide === null)
         await new Promise((drawn) => requestAnimationFrame(drawn));
       await new Promise((drawn) => requestAnimationFrame(drawn));
-      return document.querySelectorAll('[data-cascade31], [data-word-reveal31]').length;
+      return document.querySelectorAll('[data-cascade], [data-word-reveal]').length;
     });
     expect(left).toBe(0);
     await inPlace(win);
@@ -455,7 +455,7 @@ test('Today’s cards are laid one after another as the mouse opens it, and are 
     const slide = cards.filter(({ properties }) => properties.includes('transform'));
     expect(slide.map(({ delay }) => delay)).toEqual([0, 45, 90, 135, 180, 225]);
     expect(cards.filter(({ properties }) => properties.includes('opacity'))).toHaveLength(7);
-    await expect(win.locator('[data-today-greeting] [data-word-reveal31]')).toHaveCount(0);
+    await expect(win.locator('[data-today-greeting] [data-word-reveal]')).toHaveCount(0);
     expect((await seen(win)).greeting).toEqual({ unfolds: true, twice: false });
     expect(Math.max(...cards.map(({ delay, ms }) => delay + ms))).toBeLessThanOrEqual(550);
     await inPlace(win);

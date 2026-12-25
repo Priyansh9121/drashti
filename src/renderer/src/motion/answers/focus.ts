@@ -8,7 +8,7 @@ import { stage31, STAGE31 } from '../cards/stage';
  * the dialog's own dim has already set back.
  */
 const MENU = "[role='menu'][data-console-choice-menu]";
-const DRAGGED = '[data-console-native-drag30]';
+const DRAGGED = '[data-console-native-drag]';
 /** Where a dragged card can be let go, and where it came from: both are read while it is in the hand. */
 const LISTS =
   "[role='list'], [role='listbox'], [data-testid='playlist-items'], [data-testid='playlists'], [data-testid='presentation-list']";

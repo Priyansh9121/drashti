@@ -162,8 +162,8 @@ function Mark({ status, read = false }: { status: ToolStatus; read?: boolean }) 
       data-testid={`tool-status-${status.toolId}`}
       data-tool-status={status.tone}
       ref={arrival}
-      data-unread-arrival30={status.toolId === 'chat' ? '' : undefined}
-      data-unread-count30={status.toolId === 'chat' ? count : undefined}
+      data-unread-arrival={status.toolId === 'chat' ? '' : undefined}
+      data-unread-count={status.toolId === 'chat' ? count : undefined}
       data-read={read ? '' : undefined}
       className="ml-auto flex shrink-[100] items-center gap-1 pl-1 text-2xs font-medium text-muted tabular-nums"
       {...privatePart}

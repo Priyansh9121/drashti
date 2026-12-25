@@ -120,7 +120,7 @@ for (const id of ['s58', 's76', 's75', 's37']) {
             await expect(win.locator('[data-header]').getByText('Simple Mode', { exact: true })).toHaveCount(
               0,
             );
-            const ordinal = win.locator('[data-next-ordinal30]');
+            const ordinal = win.locator('[data-next-ordinal]');
             await expect(ordinal).toBeVisible();
             const number = await ordinal.boundingBox();
             const caption = await win.getByTestId('next-caption').boundingBox();
@@ -131,7 +131,7 @@ for (const id of ['s58', 's76', 's75', 's37']) {
             const next = await win.getByTestId('show-next').boundingBox();
             if (!preview || !back || !next) throw new Error('Missing Simple transport preview');
             expect(preview.y - Math.max(back.y + back.height, next.y + next.height)).toBeCloseTo(10, 1);
-            const nameFit = await win.locator('[data-next-name30]').evaluate((node) => {
+            const nameFit = await win.locator('[data-next-name]').evaluate((node) => {
               const range = document.createRange();
               range.selectNodeContents(node);
               const text = range.getBoundingClientRect(),
@@ -258,7 +258,7 @@ for (const id of ['s58', 's76', 's75', 's37']) {
             expect(
               await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('lively')),
             ).toEqual({ ok: true });
-            await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
+            await expect(win.locator('html')).toHaveAttribute('data-console-motion', 'on');
             const headerPaint = win.locator(
               '[data-header] [data-testid="screen-switches"] [data-on] > span[aria-hidden="true"]:not(.rounded-full)',
             );

@@ -17,6 +17,6 @@ it('pairs each figure with what stood in its place, counted from the right', () 
 });
 it('pops the counts in a sentence and leaves its words, years and names alone', () => {
   const html = renderToStaticMarkup(<CountWords31 words="3 of 1,204 in Sabha 2026 007" />);
-  expect(html.match(/data-roll-number30/gu)).toHaveLength(2);
+  expect(html.match(/data-roll-number/gu)).toHaveLength(2);
   expect(html.replace(/<[^>]+>/gu, '')).toBe('3 of 1,204 in Sabha 2026 007');
 });

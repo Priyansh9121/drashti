@@ -75,7 +75,7 @@ test('Pause and Back 15 s are whole, with no fade over them, while a video and a
           const room = row.getBoundingClientRect();
           const style = getComputedStyle(row);
           const fade =
-            style.maskImage === 'none' ? 0 : parseFloat(style.getPropertyValue('--edge-bottom30')) || 0;
+            style.maskImage === 'none' ? 0 : parseFloat(style.getPropertyValue('--edge-bottom')) || 0;
           return (
             key && {
               above: Math.max(0, room.top - key.top),
@@ -129,7 +129,7 @@ test('Messages opens with its field and Show in sight and clear, and nothing pre
         row.evaluate((node) => {
           const box = node.closest('[data-testid="tool-drawer-scroll"]');
           const field = node.querySelector('input')?.getBoundingClientRect();
-          const show = node.querySelector('[data-tool-use31] button')?.getBoundingClientRect();
+          const show = node.querySelector('[data-tool-use] button')?.getBoundingClientRect();
           if (!box || !field || !show) throw new Error('no field or Show');
           const room = box.getBoundingClientRect();
           return {
@@ -154,7 +154,7 @@ test('Messages opens with its field and Show in sight and clear, and nothing pre
           ...parts,
           '[data-testid="notice-place"]',
           '[data-testid="message-row"] input',
-          '[data-testid="message-row"] [data-tool-use31] button',
+          '[data-testid="message-row"] [data-tool-use] button',
         ],
         `a sound started at ${at}`,
         async () => {
@@ -192,7 +192,7 @@ test('Messages opens with its field and Show in sight and clear, and nothing pre
 async function drawnAt(win: Page, act: () => Promise<void>): Promise<string[]> {
   await win.evaluate(() => {
     const row = document.querySelector('[data-testid="message-row"]');
-    const parts = [row?.querySelector('input'), row?.querySelector('[data-tool-use31] button')];
+    const parts = [row?.querySelector('input'), row?.querySelector('[data-tool-use] button')];
     const w = globalThis as { drawn31?: { places: string[]; frames: number; over: boolean } };
     const watch = { places: [] as string[], frames: 0, over: false };
     w.drawn31 = watch;

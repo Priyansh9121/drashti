@@ -1,5 +1,5 @@
 /* These overlays exist only in operator-owned thumbnail/list viewports, never in shared render pages. */
-[data-operator-skeleton30] {
+[data-operator-skeleton] {
   position: absolute;
   inset: 0;
   z-index: 2;
@@ -8,30 +8,30 @@
   border-radius: inherit;
   pointer-events: none;
 }
-[data-operator-skeleton30]:is([data-phase='shown'], [data-phase='leaving']) {
+[data-operator-skeleton]:is([data-phase='shown'], [data-phase='leaving']) {
   display: block;
 }
 /* The skeleton is wiped away over the real thing by a soft edge that crosses it from the left: this box, wider than the
    place by that edge, goes to the right, and the face in it as far to the left, so what is drawn stands still. */
-[data-skeleton-wipe31] {
+[data-skeleton-wipe] {
   position: absolute;
   inset: 0 0 0 -40%;
   width: 140%;
 }
-[data-skeleton-face31] {
+[data-skeleton-face] {
   position: absolute;
   inset: 0 0 0 28.5714%;
   overflow: hidden;
   background: var(--color-panel-2);
 }
-[data-operator-skeleton30][data-rows] [data-skeleton-face31] {
-  background: var(--skeleton-ground31, var(--color-panel));
+[data-operator-skeleton][data-rows] [data-skeleton-face] {
+  background: var(--skeleton-ground, var(--color-panel));
 }
 
 /* One picture's own place, of which a choice of pictures or a long playlist has sixty at once: the light is drawn once and
    stands still, and the picture comes by a fade. Three clouds adrift in each of sixty choices were 183 movements on 286
    layers for as long as the pictures were waited for. */
-[data-shape31='picture'] > [data-skeleton-face31] {
+[data-shape31='picture'] > [data-skeleton-face] {
   inset: 0;
   background: radial-gradient(
       75% 110% at 32% 38%,
@@ -42,9 +42,9 @@
 }
 
 /* ---------- its shapes ---------- */
-[data-skeleton-shape30] {
+[data-skeleton-shape] {
   /* On the ground it lies on: 7 % of the panel's own white was not seen on a light colour's grey ground (1.00 to 1.06). */
-  --bone31: color-mix(in srgb, var(--color-fg) 12%, var(--skeleton-ground31, var(--color-panel)));
+  --bone: color-mix(in srgb, var(--color-fg) 12%, var(--skeleton-ground, var(--color-panel)));
   position: relative;
   display: block;
   min-width: 0;
@@ -52,16 +52,16 @@
     position: absolute;
     display: block;
     border-radius: 4px;
-    background: var(--bone31);
+    background: var(--bone);
   }
 }
 /* A list's row: its picture, its name and a line under it, each row's a little shorter or longer than the last. */
-[data-shape31='rows'] [data-skeleton-face31] {
+[data-shape31='rows'] [data-skeleton-face] {
   display: grid;
   align-content: start;
   gap: 4px;
   padding: 6px 10px;
-  & > [data-skeleton-shape30] {
+  & > [data-skeleton-shape] {
     height: 44px;
     & > i:nth-child(1) {
       inset: 6px auto 6px 4px;
@@ -90,12 +90,12 @@
   }
 }
 /* A grid of pictures with their names under them. */
-[data-shape31='tiles'] [data-skeleton-face31] {
+[data-shape31='tiles'] [data-skeleton-face] {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--skeleton-tile31, 10rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(var(--skeleton-tile, 10rem), 1fr));
   align-content: start;
   gap: 12px;
-  & > [data-skeleton-shape30] {
+  & > [data-skeleton-shape] {
     aspect-ratio: 16 / 11.6;
     & > i:nth-child(1) {
       inset: 0 0 28px;
@@ -116,21 +116,21 @@
 }
 /* An open playlist or presentation: each slide's picture with its words beside it. The place that waits may name its
    rows' height, their picture's width and how far in it stands. */
-[data-shape31='slides'] [data-skeleton-face31] {
-  --row31: var(--skeleton-row31, 72px);
-  --picture31: var(--skeleton-picture31, 128px);
-  --in31: var(--skeleton-in31, 0px);
-  --words31: calc(var(--in31) + var(--picture31) + var(--skeleton-gap31, 18px));
+[data-shape31='slides'] [data-skeleton-face] {
+  --row: var(--skeleton-row, 72px);
+  --picture: var(--skeleton-picture, 128px);
+  --in: var(--skeleton-in, 0px);
+  --words31: calc(var(--in) + var(--picture) + var(--skeleton-gap, 18px));
   display: grid;
   align-content: start;
   gap: 10px;
   padding: 12px 14px;
-  & > [data-skeleton-shape30] {
-    height: var(--row31);
+  & > [data-skeleton-shape] {
+    height: var(--row);
     & > i:nth-child(1) {
       top: 50%;
-      left: var(--in31);
-      width: var(--picture31);
+      left: var(--in);
+      width: var(--picture);
       aspect-ratio: 16 / 9;
       border-radius: 6px;
       translate: 0 -50%;
@@ -157,7 +157,7 @@
 }
 
 /* ---------- the light while it waits: three soft clouds of the colour's own metal, drifting over each other ---------- */
-[data-skeleton-cloud31] {
+[data-skeleton-cloud] {
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -194,72 +194,71 @@
   }
 }
 
-:root[data-console-motion30='on'] [data-operator-skeleton30][data-moves30] {
-  &[data-phase='shown'] [data-skeleton-cloud31] > i {
-    animation: skeleton-cloud31-a 2000ms ease-in-out infinite alternate;
+:root[data-console-motion='on'] [data-operator-skeleton][data-moves30] {
+  &[data-phase='shown'] [data-skeleton-cloud] > i {
+    animation: skeleton-cloud-a 2000ms ease-in-out infinite alternate;
   }
-  &[data-phase='shown'] [data-skeleton-cloud31] > i:nth-child(2) {
-    animation: skeleton-cloud31-b 1600ms ease-in-out infinite alternate;
+  &[data-phase='shown'] [data-skeleton-cloud] > i:nth-child(2) {
+    animation: skeleton-cloud-b 1600ms ease-in-out infinite alternate;
   }
-  &[data-phase='shown'] [data-skeleton-cloud31] > i:nth-child(3) {
-    animation: skeleton-cloud31-c 2600ms ease-in-out infinite alternate;
+  &[data-phase='shown'] [data-skeleton-cloud] > i:nth-child(3) {
+    animation: skeleton-cloud-c 2600ms ease-in-out infinite alternate;
   }
-  &[data-phase='leaving'] [data-skeleton-wipe31] {
+  &[data-phase='leaving'] [data-skeleton-wipe] {
     -webkit-mask-image: linear-gradient(to right, transparent, #000 28.5714%);
     mask-image: linear-gradient(to right, transparent, #000 28.5714%);
-    animation: skeleton-wipe31 280ms cubic-bezier(0.45, 0, 0.35, 1) forwards;
+    animation: skeleton-wipe 280ms cubic-bezier(0.45, 0, 0.35, 1) forwards;
   }
-  &[data-phase='leaving'] [data-skeleton-wipe31] > [data-skeleton-face31] {
-    animation: skeleton-stays31 280ms cubic-bezier(0.45, 0, 0.35, 1) forwards;
+  &[data-phase='leaving'] [data-skeleton-wipe] > [data-skeleton-face] {
+    animation: skeleton-stays 280ms cubic-bezier(0.45, 0, 0.35, 1) forwards;
   }
 }
 /* A contrast theme paints every ground in the window's own colour: there the shapes are their edges. */
 @media (forced-colors: active) {
-  [data-skeleton-shape30] > i,
-  [data-shape31='picture'] > [data-skeleton-face31] {
+  [data-skeleton-shape] > i,
+  [data-shape31='picture'] > [data-skeleton-face] {
     border: 1px solid GrayText;
   }
 }
 /* A picture's place goes by a fade. */
-:root[data-console-motion30='on'] [data-shape31='picture'][data-moves30][data-phase='leaving'] {
+:root[data-console-motion='on'] [data-shape31='picture'][data-moves30][data-phase='leaving'] {
   opacity: 0;
   transition: opacity 160ms ease-out;
 }
 /* By a key, or with the mouse not in use, the real thing is simply there. */
-[data-operator-skeleton30][data-phase='leaving']:not([data-moves30]) {
+[data-operator-skeleton][data-phase='leaving']:not([data-moves30]) {
   opacity: 0;
 }
-@keyframes skeleton-wipe31 {
+@keyframes skeleton-wipe {
   to {
     transform: translateX(100%);
   }
 }
-@keyframes skeleton-stays31 {
+@keyframes skeleton-stays {
   to {
     transform: translateX(-140%);
   }
 }
-@keyframes skeleton-cloud31-a {
+@keyframes skeleton-cloud-a {
   to {
     transform: translate(85%, 12%) scale(1.15);
   }
 }
-@keyframes skeleton-cloud31-b {
+@keyframes skeleton-cloud-b {
   to {
     transform: translate(-70%, -14%) scale(1.25);
   }
 }
-@keyframes skeleton-cloud31-c {
+@keyframes skeleton-cloud-c {
   to {
     transform: translate(-35%, -22%) scale(0.9);
   }
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  [data-operator-skeleton30]
-    :is([data-skeleton-cloud31] > i, [data-skeleton-wipe31], [data-skeleton-face31]) {
+  [data-operator-skeleton] :is([data-skeleton-cloud] > i, [data-skeleton-wipe], [data-skeleton-face]) {
     animation: none !important;
   }
-  [data-operator-skeleton30][data-phase='leaving'] {
+  [data-operator-skeleton][data-phase='leaving'] {
     opacity: 0;
   }
 }

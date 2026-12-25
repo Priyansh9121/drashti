@@ -51,7 +51,7 @@ it('plays neither while anything is live, for the keyboard, or with movement off
 it('asks for no hand while the window builds itself, and for all the rest as ever', () => {
   computer('capable');
   Object.assign(page, { mouse: false });
-  document.documentElement.dataset['consoleMotion30'] = 'on';
+  document.documentElement.dataset['consoleMotion'] = 'on';
   useBuilding31.setState({ words: 0 });
   expect(showpiece31()).toBe(true);
   Object.assign(page, { live: true });

@@ -42,14 +42,14 @@ async function watch(page: Page, hold = false): Promise<void> {
     w.plays31 = plays;
     const own = Object.getOwnPropertyDescriptor(Element.prototype, 'animate')?.value as Element['animate'];
     const parts = [
-      '[data-answer-old31]',
-      '[data-answer-face31]',
-      '[data-answer-layer31="words"] *',
-      '[data-answer-layer31="notice"]',
-      '[data-answer-layer31="edge"]',
-      '[data-console-choice-surface30]',
+      '[data-answer-old]',
+      '[data-answer-face]',
+      '[data-answer-layer="words"] *',
+      '[data-answer-layer="notice"]',
+      '[data-answer-layer="edge"]',
+      '[data-console-choice-surface]',
       '[data-console-choice-exit]',
-      '[data-console-label30]',
+      '[data-console-label]',
       '[role="menuitem"]',
       'circle, path, polyline',
       '[role="dialog"]',
@@ -111,10 +111,10 @@ async function nothingLeft(page: Page): Promise<void> {
           ).length,
         paint: [
           ...document.querySelectorAll<HTMLElement>(
-            '[data-answer-old31], [data-answer-face31], [data-answer-layer31], [data-console-choice-exit], [data-dissolving31]',
+            '[data-answer-old], [data-answer-face], [data-answer-layer], [data-console-choice-exit], [data-dissolving]',
           ),
         ]
-          .map((node) => node.dataset['answerLayer31'] ?? Object.keys(node.dataset).join(' '))
+          .map((node) => node.dataset['answerLayer'] ?? Object.keys(node.dataset).join(' '))
           .filter((name) => name !== 'stage' || !document.querySelector('[data-console-choice-menu]')),
         held: [...document.querySelectorAll<HTMLElement>('[style*="will-change"]')].length,
       })),
@@ -185,7 +185,7 @@ const quietOver = (win: Page) =>
   expect
     .poll(async () => (await owner(win)).sinceShow ?? 0, 'the show has not changed for 0.8 s')
     .toBeGreaterThan(800);
-const motion = (win: Page) => expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
+const motion = (win: Page) => expect(win.locator('html')).toHaveAttribute('data-console-motion', 'on');
 
 test('a menu grows out of its own button, its first row pressed at once, and folds back; a right-click’s grows from the pointer', async () => {
   const { app, win, errors } = await start();
@@ -199,16 +199,16 @@ test('a menu grows out of its own button, its first row pressed at once, and fol
     await importer.click();
     const menu = win.getByRole('menu', { name: 'Import', exact: true });
     await expect(menu).toBeVisible();
-    const [grows] = await on(win, '[data-console-choice-surface30]');
+    const [grows] = await on(win, '[data-console-choice-surface]');
     expect([grows?.what, grows?.ms]).toEqual([['clipPath'], 220]);
     // Its first frame is the button's own rectangle.
-    const first = await drawnOf(menu.locator('[data-console-choice-surface30]'));
+    const first = await drawnOf(menu.locator('[data-console-choice-surface]'));
     for (const side of ['x', 'y', 'width', 'height'] as const)
       expect(first[side], `the face's ${side}`).toBeCloseTo(button[side], 0);
     // What is round it steps back, its button does not; and no place is kept clear for the menu, which stands above that:
     // it was seen as a bright box round the menu until it was as large.
     expect(
-      await win.locator('[data-answer-layer31="stage"]').evaluate(
+      await win.locator('[data-answer-layer="stage"]').evaluate(
         (dim, { menu, button }) => {
           const [, cut = ''] = /"(.+)"/u.exec(getComputedStyle(dim).clipPath) ?? [];
           const pen = new OffscreenCanvas(1, 1).getContext('2d');
@@ -268,7 +268,7 @@ test('a menu grows out of its own button, its first row pressed at once, and fol
     await watch(win, true);
     await win.mouse.click(at.x + 90, at.y + 12, { button: 'right' });
     await expect(win.getByRole('menu')).toBeVisible();
-    const from = await drawnOf(win.locator('[data-console-choice-surface30]'));
+    const from = await drawnOf(win.locator('[data-console-choice-surface]'));
     expect(from.x + from.width / 2).toBeCloseTo(at.x + 90, 0);
     expect(from.y + from.height / 2).toBeCloseTo(at.y + 12, 0);
     await letGo(win);
@@ -297,24 +297,24 @@ test('a search box’s words dissolve as it is cleared, over a box that takes ty
     await search.press('ControlOrMeta+a');
     await search.press('Backspace');
     await expect(search).toHaveValue('');
-    expect(await on(win, '[data-answer-layer31="words"] *')).toEqual([]);
+    expect(await on(win, '[data-answer-layer="words"] *')).toEqual([]);
     // Nor for Escape: nothing moves for a key.
     await search.fill('Placeholder kirtan');
     await watch(win, true);
     await search.press('Escape');
     await expect(search).toHaveValue('');
     await nothingLeft(win);
-    expect(await on(win, '[data-answer-layer31="words"] *')).toEqual([]);
+    expect(await on(win, '[data-answer-layer="words"] *')).toEqual([]);
     await search.fill('Placeholder kirtan');
     await watch(win, true);
     await pressItsCross(win, search);
     await expect(search).toHaveValue('');
-    await expect.poll(async () => (await on(win, '[data-answer-layer31="words"] *')).length).toBe(18);
-    for (const piece of await on(win, '[data-answer-layer31="words"] *')) {
+    await expect.poll(async () => (await on(win, '[data-answer-layer="words"] *')).length).toBe(18);
+    for (const piece of await on(win, '[data-answer-layer="words"] *')) {
       expect(piece.what).toEqual(['filter', 'opacity', 'transform']);
       expect(piece.ms).toBeLessThanOrEqual(300);
     }
-    const layer = win.locator('[data-answer-layer31="words"]');
+    const layer = win.locator('[data-answer-layer="words"]');
     expect(
       await layer.evaluate((node) => ({
         hidden: node.getAttribute('aria-hidden'),
@@ -352,7 +352,7 @@ test('a dialog refused by a press shakes once in its red edge, again if it is pr
     await make.click();
     await expect(editor.getByText('Give the presentation a name.')).toBeVisible();
     await expect.poll(async () => (await shakes()).map((play) => play.ms)).toEqual([320]);
-    expect((await on(win, '[data-answer-layer31="edge"]')).length).toBe(2);
+    expect((await on(win, '[data-answer-layer="edge"]')).length).toBe(2);
     await nothingLeft(win);
     const after = await boxOf(editor);
     expect([after.x, after.width]).toEqual([place.x, place.width]);
@@ -420,9 +420,9 @@ test('Copy becomes Copied: its words, its icon and its tick, in a button that is
     const copied = info.getByRole('button', { name: 'Copied', exact: true });
     await expect(copied).toBeVisible();
     const [words, old, face] = [
-      await on(win, '[data-console-label30]'),
-      await on(win, '[data-answer-old31]'),
-      await on(win, '[data-answer-face31]'),
+      await on(win, '[data-console-label]'),
+      await on(win, '[data-answer-old]'),
+      await on(win, '[data-answer-face]'),
     ];
     expect(words.map((p) => [p.what, p.ms])).toEqual([[['filter', 'opacity', 'translate'], 200]]);
     expect(old.map((p) => [p.what, p.ms])).toEqual([[['filter', 'opacity', 'translate'], 200]]);
@@ -496,7 +496,7 @@ test('Save in Edit Video, pressed by the mouse, has its own ground, edge and sha
       .poll(async () => {
         await win.mouse.move(x - 4, y);
         await win.mouse.move(x, y);
-        return save.getAttribute('data-console-magnetic-active30');
+        return save.getAttribute('data-console-magnetic-active');
       })
       .toBe('');
     await watch(win);
@@ -504,10 +504,8 @@ test('Save in Edit Video, pressed by the mouse, has its own ground, edge and sha
     await win.mouse.up();
     await expect(save).toBeDisabled();
     await expect(save).toHaveText('Save');
-    await expect(save.locator('[data-answer-old31], [data-answer-face31]')).toHaveCount(0);
-    expect((await on(win, '[data-answer-old31]')).length, 'its words changed as an answer').toBeGreaterThan(
-      0,
-    );
+    await expect(save.locator('[data-answer-old], [data-answer-face]')).toHaveCount(0);
+    expect((await on(win, '[data-answer-old]')).length, 'its words changed as an answer').toBeGreaterThan(0);
     expect(
       await save.evaluate((node) => {
         const { background, borderColor, boxShadow } = (node as HTMLElement).style;
@@ -543,7 +541,7 @@ const contrastOn = (words: Locator, box: string) =>
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
     const ground = light(getComputedStyle(node.closest(box) ?? node).backgroundColor);
-    return [node.firstElementChild, node.querySelector('[data-work-light31] > [data-words]')].map((part) => {
+    return [node.firstElementChild, node.querySelector('[data-work-light] > [data-words]')].map((part) => {
       const [hi = 0, lo = 0] = [light(getComputedStyle(part ?? node).color), ground].sort((a, b) => b - a);
       return (hi + 0.05) / (lo + 0.05);
     });
@@ -561,10 +559,10 @@ test('words that say work is running have a light until the work ends, 7:1 at ev
     });
     await chooseMenuItem(app, 'tools-ready');
     const ready = win.getByRole('dialog', { name: 'Ready?' });
-    const working = ready.locator('header [data-working31]');
+    const working = ready.locator('header [data-working]');
     await expect(working).toHaveText('Checking…');
     // One light, over the words' own box and no further, by moving alone.
-    const light = working.locator('[data-work-light31]');
+    const light = working.locator('[data-work-light]');
     expect(
       await light.evaluate((node) => {
         const playing = node.getAnimations({ subtree: true });
@@ -594,15 +592,15 @@ test('words that say work is running have a light until the work ends, 7:1 at ev
     await app.evaluate(() => {
       (globalThis as typeof globalThis & { answer31?: (report: unknown) => void }).answer31?.({ lines: [] });
     });
-    await expect(win.locator('[data-work-light31]')).toHaveCount(0);
-    await expect(win.locator('[data-working31]')).toHaveCount(0);
+    await expect(win.locator('[data-work-light]')).toHaveCount(0);
+    await expect(win.locator('[data-working]')).toHaveCount(0);
 
     // The button that asks again turns itself off for it: its words are as clear in the colours it comes to rest in, and
     // it is not faded with what cannot be pressed.
     const again = ready.getByTestId('ready-again');
     await again.click();
     await expect(again).toBeDisabled();
-    const says = again.locator('[data-working31]');
+    const says = again.locator('[data-working]');
     await expect(says).toHaveText('Checking…');
     await expect
       .poll(() => again.evaluate((node) => node.getAnimations().length), 'its colours are there')
@@ -635,13 +633,13 @@ test('the light over “Loading the messages…” never makes the narrowest too
     // way out of its button (motion/showpieces/pour.ts) it stands past the column itself.
     const tool = win.getByTestId('tool-slot-messages');
     await expect(tool.getByRole('list')).toHaveCount(1);
-    await expect(tool.locator('[data-answer-layer31="pour"]')).toHaveCount(0);
-    const words = win.getByTestId('tool-drawer-scroll').locator('[data-working31]');
+    await expect(tool.locator('[data-answer-layer="pour"]')).toHaveCount(0);
+    const words = win.getByTestId('tool-drawer-scroll').locator('[data-working]');
     await expect(words).toHaveText('Loading the messages…');
     await expect(words).toBeVisible();
     // At each moment of its three passes, and at rest after them.
     const seen = await words.evaluate((node) => {
-      const light = node.querySelector('[data-work-light31]');
+      const light = node.querySelector('[data-work-light]');
       const plays = light?.getAnimations({ subtree: true }) ?? [];
       const column = node.closest('[data-testid="tool-drawer-scroll"]');
       const wider = new Set<number>();
@@ -673,7 +671,7 @@ test('a notice opens out of the pill round its icon and folds back into it; its 
     await sendNotice(app, 'Saved the picture as “Placeholder.png”.');
     const card = win.getByTestId('operator-notice');
     await expect(card).toBeVisible();
-    const face = (await on(win, '[data-answer-face31]')).find((p) => p.what.includes('clipPath'));
+    const face = (await on(win, '[data-answer-face]')).find((p) => p.what.includes('clipPath'));
     expect(face?.ms).toBe(300);
     // Work that ended well: the tick in its ring draws itself.
     const drawn = (await on(win, 'circle, path, polyline')).filter((p) =>
@@ -697,7 +695,7 @@ test('a notice opens out of the pill round its icon and folds back into it; its 
     await watch(win);
     await dismiss.click();
     await expect(card).toHaveCount(0);
-    expect((await on(win, '[data-answer-layer31="notice"]')).map((p) => [p.what, p.ms])).toEqual([
+    expect((await on(win, '[data-answer-layer="notice"]')).map((p) => [p.what, p.ms])).toEqual([
       [['opacity'], 170],
     ]);
     await nothingLeft(win);
@@ -730,7 +728,7 @@ test('the Undo line opens out of a pill as any notice, once for each change; its
     };
     const line = win.getByTestId('undo-removal');
     const faces = async () =>
-      (await on(win, '[data-answer-face31]')).filter((play) => play.what.includes('clipPath'));
+      (await on(win, '[data-answer-face]')).filter((play) => play.what.includes('clipPath'));
 
     let yes = await ask('Placeholder one');
     await watch(win, true);
@@ -1034,7 +1032,7 @@ test('with reduced motion none of them plays, and everything works', async () =>
   try {
     await motion(win);
     await win.emulateMedia({ reducedMotion: 'reduce' });
-    await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'off');
+    await expect(win.locator('html')).toHaveAttribute('data-console-motion', 'off');
     await app.evaluate(({ ipcMain }) => {
       ipcMain.removeHandler('ready:check');
       ipcMain.handle('ready:check', () => new Promise(() => undefined));
@@ -1067,7 +1065,7 @@ test('with reduced motion none of them plays, and everything works', async () =>
     await chooseMenuItem(app, 'tools-ready');
     const ready = win.getByRole('dialog', { name: 'Ready?' });
     await expect(ready.locator('header')).toContainText('Checking…');
-    await expect(win.locator('[data-work-light31]')).toHaveCount(0);
+    await expect(win.locator('[data-work-light]')).toHaveCount(0);
     expect(await seen(win)).toEqual([]);
     await nothingLeft(win);
     expect(errors).toEqual([]);

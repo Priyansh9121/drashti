@@ -1,14 +1,14 @@
 /* What comes next, fanned out behind a Today card's picture (operator/layout/CardFan.tsx). */
-:is(.today-card, .today-tile):has(> .card-fan31 > *) {
+:is(.today-card, .today-tile):has(> .card-fan > *) {
   position: relative;
   isolation: isolate;
 }
-.card-fan31 {
+.card-fan {
   position: absolute;
   z-index: -1;
   pointer-events: none;
 }
-.card-fan31 > * {
+.card-fan > * {
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -17,90 +17,90 @@
   background: #000;
   transform-origin: 50% 120%;
 }
-.today-tile > .card-fan31 > * {
+.today-tile > .card-fan > * {
   border-radius: var(--radius-sm);
 }
-.card-fan31[data-card-fan31='open'] > * {
-  transform: translate(var(--fan-x31), -6%) rotate(var(--fan-turn31));
+.card-fan[data-card-fan='open'] > * {
+  transform: translate(var(--fan-x), -6%) rotate(var(--fan-turn));
 }
 /* They come out from behind the picture as they are first drawn. */
 @starting-style {
-  .card-fan31[data-card-fan31='open'] > * {
+  .card-fan[data-card-fan='open'] > * {
     transform: none;
   }
 }
 /* On a tile a fifth of its picture's width; to the right a little less, where its words step aside for it. Continue's
    picture fills its card's edge (layout-today.css), so there two small ones come out of it to where it melts into the
    ground, above the buttons' line and beside the words, which step aside too; its buttons stay where they are. The card says so itself
-   (data-beside31): a bare `p` or `span` after a :has() restyled every one under an open playlist item each time the mouse
+   (data-beside): a bare `p` or `span` after a :has() restyled every one under an open playlist item each time the mouse
    came or went (tests/rules/code/has-whole-subtree.test.ts). */
-.card-fan31 > [data-side='right'] {
-  --fan-x31: 15%;
-  --fan-turn31: 8deg;
+.card-fan > [data-side='right'] {
+  --fan-x: 15%;
+  --fan-turn: 8deg;
 }
-.card-fan31 > [data-side='left'] {
-  --fan-x31: -20.3%;
-  --fan-turn31: -8deg;
+.card-fan > [data-side='left'] {
+  --fan-x: -20.3%;
+  --fan-turn: -8deg;
 }
-.today-card > .card-fan31 {
+.today-card > .card-fan {
   z-index: 1;
 }
-.today-card > .card-fan31 > * {
+.today-card > .card-fan > * {
   inset: 11% auto auto 63%;
   width: 36%;
   aspect-ratio: 16 / 9;
 }
-.today-card > .card-fan31 > [data-side='right'] {
-  --fan-x31: 6%;
-  --fan-turn31: 9deg;
+.today-card > .card-fan > [data-side='right'] {
+  --fan-x: 6%;
+  --fan-turn: 9deg;
 }
-.today-card > .card-fan31 > [data-side='left'] {
-  --fan-x31: -3%;
-  --fan-turn31: -6deg;
+.today-card > .card-fan > [data-side='left'] {
+  --fan-x: -3%;
+  --fan-turn: -6deg;
   margin-top: 15%;
 }
 /* A narrow picture (layout-today.css): further out, clear of a face in the middle of it. */
 @container today (width < 33rem) {
-  .today-card > .card-fan31 > * {
+  .today-card > .card-fan > * {
     left: 74%;
     width: 34%;
   }
 }
 @container today (width < 28.5rem) {
-  .today-card > .card-fan31 > * {
+  .today-card > .card-fan > * {
     left: 69%;
   }
 }
 @starting-style {
-  .today-card > .card-fan31[data-card-fan31='open'] > * {
+  .today-card > .card-fan[data-card-fan='open'] > * {
     opacity: 0;
     transform: translateX(-45%) scale(0.7);
   }
 }
-.today-card > .card-fan31[data-card-fan31='closing'] > * {
+.today-card > .card-fan[data-card-fan='closing'] > * {
   opacity: 0;
   transform: translateX(-45%) scale(0.7);
 }
-.today-card[data-beside31] p {
+.today-card[data-beside] p {
   translate: 22px;
 }
-.today-tile[data-beside31] > .today-thumb + span {
+.today-tile[data-beside] > .today-thumb + span {
   translate: 9px;
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  html[data-console-motion30='on'] :is(.today-card p, .today-tile > .today-thumb + span) {
+  html[data-console-motion='on'] :is(.today-card p, .today-tile > .today-thumb + span) {
     transition: translate 200ms var(--a30-out);
   }
-  html[data-console-motion30='on'] .card-fan31 > * {
+  html[data-console-motion='on'] .card-fan > * {
     transition: transform 200ms var(--a30-out);
   }
-  html[data-console-motion30='on'] .today-card > .card-fan31 > * {
+  html[data-console-motion='on'] .today-card > .card-fan > * {
     transition-property: transform, opacity;
   }
-  html[data-console-motion30='on'] .card-fan31[data-card-fan31='open'] > * {
+  html[data-console-motion='on'] .card-fan[data-card-fan='open'] > * {
     transition-duration: 280ms;
   }
-  html[data-console-motion30='on'] .card-fan31[data-card-fan31='open'] > [data-side='left'] {
+  html[data-console-motion='on'] .card-fan[data-card-fan='open'] > [data-side='left'] {
     transition-delay: 40ms;
   }
 }

@@ -44,7 +44,7 @@ export function windowStyles(): CSSStyleSheet[] {
 const HOLES = 'video, [data-day-switch], [data-day-key]';
 /** What a copy never has: a tooltip, and all that leaves, is on its way out with the press. */
 const NOT_COPIED =
-  "[data-showpiece31], [data-day-was], [role='tooltip'], [data-leaving-host], script, style, iframe";
+  "[data-showpiece], [data-day-was], [role='tooltip'], [data-leaving-host], script, style, iframe";
 /** Longer than the top bar takes to open for the switch (day-bar.ts), in ms. */
 const BAR_MOVES = 400;
 /** So far out of sight a part's shade may still be seen, in px. */

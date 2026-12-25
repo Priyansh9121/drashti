@@ -67,15 +67,15 @@
   html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-variant='primary']:is(
       :not(:disabled),
-      [data-console-work-state30='busy'],
-      [data-console-work-state30='done']
+      [data-console-work-state='busy'],
+      [data-console-work-state='done']
     ),
   html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-zone]
     [data-variant='primary']:is(
       :not(:disabled),
-      [data-console-work-state30='busy'],
-      [data-console-work-state30='done']
+      [data-console-work-state='busy'],
+      [data-console-work-state='done']
     ) {
     background-image: var(--console-primary-image, none);
     background-color: var(--color-primary);
@@ -573,12 +573,12 @@
 }
 
 /* A one-line fitted slide name must not reserve the invisible full name's wrapped height. */
-:root[data-arrangement='console'] [data-next-compact30]::before {
+:root[data-arrangement='console'] [data-next-compact]::before {
   content: none;
 }
 
 @media (min-height: 700px) {
-  :root[data-arrangement='console'] [data-simple-record30] {
+  :root[data-arrangement='console'] [data-simple-record] {
     padding-top: calc(10px - var(--live-give-row, 0px));
   }
 }
@@ -596,7 +596,7 @@
    read "Placeholder name" as dark as a name (alpha.31, shared/appearance/colours/approved-look.ts, emptyFieldWords31). */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   html[data-arrangement='console'][data-appearance]
-    :is(input, textarea):not([data-dissolving31], [data-header] *)::placeholder {
+    :is(input, textarea):not([data-dissolving], [data-header] *)::placeholder {
     color: var(--console-empty-field, var(--color-faint));
   }
 }

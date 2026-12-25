@@ -171,7 +171,7 @@ const readRing = (win: Page): Promise<RingRead | null> =>
           const face = b === el ? faceAt(s, x, y) : null;
           // The still silk of a colour of glass, and the panes over it: read twice, on its ground and on its brightest light.
           const silk =
-            document.documentElement.dataset['material'] === 'glass' && b.matches('[data-light-ground31]');
+            document.documentElement.dataset['material'] === 'glass' && b.matches('[data-light-ground]');
           if (silk) lit = getComputedStyle(document.documentElement).getPropertyValue('--console-w1').trim();
           else if (!face && s.backgroundImage !== 'none') unresolved.push(`${at}: ${named(b)} has an image`);
           const paint = face ?? read(s.backgroundColor);

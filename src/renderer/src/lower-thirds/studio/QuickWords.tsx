@@ -30,7 +30,7 @@ export function QuickWords({
       role="toolbar"
       aria-label="Quick words"
       data-testid={testId}
-      data-targets31=""
+      data-targets=""
       className="flex flex-wrap gap-1"
       onKeyDown={(e) => {
         const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button')];

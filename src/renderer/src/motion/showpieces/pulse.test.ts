@@ -109,10 +109,10 @@ describe('the colours of what was pressed', () => {
   });
 
   it('are read from the piece that wears its face, drawn aside or leaning with the pointer, or at work', () => {
-    for (const piece of ['[data-console-magnetic-face30]', '[data-tilt-sheet31]', '[data-answer-face31]'])
+    for (const piece of ['[data-console-magnetic-face]', '[data-tilt-sheet]', '[data-answer-face]'])
       expect(look(bare, [], piece), piece).toEqual(golden);
-    const work = '[data-console-work-face30]';
-    expect(look(bare, ['[data-console-work-face-owner30]'], work)).toEqual(golden);
+    const work = '[data-console-work-face]';
+    expect(look(bare, ['[data-console-work-face-owner]'], work)).toEqual(golden);
     // With no movement the button keeps its own ground, and the piece in it has none (ui/buttons/ConsoleButtonPaint.tsx).
     expect(look(gold, [], work)).toEqual(golden);
     expect(look(bare, [], work).ground).toBe(bare.backgroundColor);

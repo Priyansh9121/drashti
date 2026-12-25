@@ -70,7 +70,7 @@ export function RollNumber30({ value, phone = false }: { value: number; phone?: 
   return (
     <span
       ref={ref}
-      data-roll-number30=""
+      data-roll-number=""
       style={{
         position: 'relative',
         display: 'inline-block',
@@ -94,15 +94,15 @@ function popFigures(
 ) {
   const over = host.ownerDocument.createElement('span');
   over.setAttribute('aria-hidden', 'true');
-  over.dataset['rollFigures31'] = '';
+  over.dataset['rollFigures'] = '';
   const moves: Animation[] = [];
   const figure = (text: string, old: boolean) => {
     const node = host.ownerDocument.createElement('i');
-    node.dataset[old ? 'rollOld30' : 'rollNew31'] = text;
+    node.dataset[old ? 'rollOld' : 'rollNew'] = text;
     return node;
   };
   host.append(over);
-  host.dataset['rolling31'] = '';
+  host.dataset['rolling'] = '';
   let nth = 0;
   for (const { now, was } of rollFigures31(from, to)) {
     const place = host.ownerDocument.createElement('span');
@@ -140,7 +140,7 @@ function popFigures(
     over31 = true;
     for (const move of moves) move.cancel();
     over.remove();
-    delete host.dataset['rolling31'];
+    delete host.dataset['rolling'];
     done();
   };
   for (const move of moves) {

@@ -75,7 +75,7 @@ beforeEach(async () => {
   heard = new Map();
   Object.assign(page, { live: false, lively: true, mouse: false, show: [] });
   vi.stubGlobal('document', {
-    documentElement: { dataset: { consoleMotion30: 'on', perf: 'capable' } },
+    documentElement: { dataset: { consoleMotion: 'on', perf: 'capable' } },
     body: new Part('body'),
     createElement: () => new Part('light'),
     querySelector: (words: string) => new Part(words),
@@ -188,13 +188,13 @@ it.each([
   ['something live', () => (page.live = true)],
   ['Motion Calm, Off or reduced', () => (page.lively = false)],
   ['a slow computer', () => (document.documentElement.dataset['perf'] = 'light')],
-  ['no graphics chip', () => (document.documentElement.dataset['consoleMotion30'] = 'off')],
+  ['no graphics chip', () => (document.documentElement.dataset['consoleMotion'] = 'off')],
 ])('plays nothing with %s, and does not wait for another moment', (_, hold) => {
   hold();
   expect(build.buildWindow31(0)).toBe(false);
   expect(played).toEqual([]);
   Object.assign(page, { live: false, lively: true });
-  Object.assign(document.documentElement.dataset, { perf: 'capable', consoleMotion30: 'on' });
+  Object.assign(document.documentElement.dataset, { perf: 'capable', consoleMotion: 'on' });
   expect(build.buildWindow31(0)).toBe(false);
 });
 

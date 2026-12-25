@@ -32,7 +32,7 @@ const items = (win: Page): Locator => win.getByTestId('open-playlist').getByTest
 /** The window keeps still for 0.8 s after anything changes on the screens (QUIET_MS, ui/movement/motion.ts). */
 const quiet = async (win: Page): Promise<void> => {
   await expect.poll(async () => (await owner(win)).sinceShow ?? 0).toBeGreaterThan(800);
-  await expect(win.locator('[data-showpiece31]')).toHaveCount(0);
+  await expect(win.locator('[data-showpiece]')).toHaveCount(0);
 };
 
 async function openList(win: Page, name: string, count: number, mediaId: string): Promise<void> {
@@ -148,7 +148,7 @@ test('a row deleted from 500 moves the rows in sight alone, and asks no other fo
     const at = await removal(win, items(win).nth(2));
     await count(win);
     await press(app, win, [{ ...at, after: 0 }]);
-    await expect(win.locator('[data-showpiece31="dust"]')).toHaveCount(1);
+    await expect(win.locator('[data-showpiece="dust"]')).toHaveCount(1);
     const { moved, asked, sight } = await win.evaluate(() => {
       const page = globalThis as Page31;
       const rows = [...document.querySelectorAll('[data-testid="open-playlist"] [data-select-id]')];
@@ -168,16 +168,16 @@ test('a row deleted from 500 moves the rows in sight alone, and asks no other fo
 
     await win.getByRole('button', { name: /^Undo/u }).first().click();
     await expect(items(win)).toHaveCount(500);
-    await expect(win.locator('[data-showpiece31="gather"]')).toHaveCount(1);
+    await expect(win.locator('[data-showpiece="gather"]')).toHaveCount(1);
     expect(
       await win.evaluate(() => ({
-        dust: document.querySelectorAll('[data-showpiece31="dust"]').length,
+        dust: document.querySelectorAll('[data-showpiece="dust"]').length,
         moving: document
           .getAnimations()
           .filter((a) => (a.effect as KeyframeEffect | null)?.target?.hasAttribute('data-select-id')).length,
       })),
     ).toEqual({ dust: 0, moving: 0 });
-    await expect(win.locator('[data-showpiece31]')).toHaveCount(0);
+    await expect(win.locator('[data-showpiece]')).toHaveCount(0);
   } finally {
     await app.close();
   }
@@ -362,7 +362,7 @@ test('how each row of a short playlist moves as one is deleted', async () => {
     );
     await count(win);
     await press(app, win, [{ ...at, after: 0 }]);
-    await expect(win.locator('[data-showpiece31="dust"]')).toHaveCount(1);
+    await expect(win.locator('[data-showpiece="dust"]')).toHaveCount(1);
     const moved = await win.evaluate(() => (globalThis as Page31).moved31 ?? []);
     const rows = moved.map(({ id, ...row }) => ({ row: ids.indexOf(id), ...row }));
     writeFileSync(`${OUT ?? ''}.look`, `${JSON.stringify(rows, null, 1)}\n`);

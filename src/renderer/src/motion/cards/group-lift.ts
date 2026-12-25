@@ -5,8 +5,8 @@ import './group-lift.css';
 
 /*
  * People, phones or screens that stand together (alpha.31, the owner's twenty, 8): the one pointed at rises and its
- * neighbours step aside, less the further off they stand. `data-group-lift31` on what holds them; each child is one, or,
- * where a row has buttons, what is marked `data-lift-face31` in it moves and the buttons keep their place.
+ * neighbours step aside, less the further off they stand. `data-group-lift` on what holds them; each child is one, or,
+ * where a row has buttons, what is marked `data-lift-face` in it moves and the buttons keep their place.
  *
  * Which one is pointed at is read from where they stand at rest, so one that has risen from under the pointer does not
  * fall and rise again. While something is live they all stand still, as every showpiece does (motion/showpieces/showpiece.ts).
@@ -53,8 +53,8 @@ export function keptInRow31(
   };
 }
 
-const GROUP = '[data-group-lift31]';
-const FACE = '[data-lift-face31]';
+const GROUP = '[data-group-lift]';
+const FACE = '[data-lift-face]';
 
 export function installGroupLift31(doc: Document): () => void {
   const win = doc.defaultView;
@@ -67,7 +67,7 @@ export function installGroupLift31(doc: Document): () => void {
 
   const rest = (node: HTMLElement) => {
     node.style.removeProperty('translate');
-    node.removeAttribute('data-stepped31');
+    node.removeAttribute('data-stepped');
     moved.delete(node);
   };
   const letGo = (now = false) => {
@@ -133,7 +133,7 @@ export function installGroupLift31(doc: Document): () => void {
           if (left === 0 && up === 0) continue;
           node.style.translate = '0px';
           node.getBoundingClientRect();
-          node.setAttribute('data-stepped31', '');
+          node.setAttribute('data-stepped', '');
           moved.add(node);
         }
         node.style.translate = `${String(left)}px ${String(up)}px`;
@@ -152,7 +152,7 @@ export function installGroupLift31(doc: Document): () => void {
   });
   watching.observe(doc.documentElement, {
     attributes: true,
-    attributeFilter: ['data-console-motion30', 'data-console-pointer30', 'data-arrangement'],
+    attributeFilter: ['data-console-motion', 'data-console-pointer', 'data-arrangement'],
   });
   const stopShow = followShow31(() => {
     if (group && !flourish31()) letGo();

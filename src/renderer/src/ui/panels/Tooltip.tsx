@@ -379,7 +379,7 @@ export function Tooltip({
             role="tooltip"
             aria-hidden={describes ? undefined : 'true'}
             data-opened-by={openedBy}
-            data-tooltip-instant30={instant30 ? '' : undefined}
+            data-tooltip-instant={instant30 ? '' : undefined}
             style={{
               position: 'fixed',
               left: place?.x ?? -9999,

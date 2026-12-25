@@ -267,7 +267,7 @@ function Pairing({ status }: { status: NetworkStatus }) {
               {DEVICE_KIND_LABEL[offer.kind]} device: {firstLower(DEVICE_KIND_HELP[offer.kind])}
             </p>
             <Button
-              data-tilt-still31=""
+              data-tilt-still=""
               onClick={() => void networkAction(() => window.drashti.network.cancelPairing())}
             >
               Cancel
@@ -348,9 +348,9 @@ function DeviceRow({ device, now }: { device: DeviceInfo; now: number }) {
       className="flex items-center gap-2 rounded-md border border-line bg-panel-2 px-2.5 py-2"
       data-testid="device-row"
     >
-      <KindIcon data-lift-face31="" size={16} aria-hidden="true" className="shrink-0 text-muted" />
+      <KindIcon data-lift-face="" size={16} aria-hidden="true" className="shrink-0 text-muted" />
       {/* Its words, not the form that renames it: what is typed in and pressed keeps its place. */}
-      <div data-lift-face31={renaming ? undefined : ''} className="min-w-0 flex-1">
+      <div data-lift-face={renaming ? undefined : ''} className="min-w-0 flex-1">
         {renaming ? (
           <form
             className="flex items-center gap-1"
@@ -458,7 +458,7 @@ export function Devices({ status }: { status: NetworkStatus }) {
       {status.devices.length === 0 ? (
         <p className="text-sm text-muted">No phone or tablet is paired yet.</p>
       ) : (
-        <ul className="space-y-1.5" data-testid="device-list" data-group-lift31="">
+        <ul className="space-y-1.5" data-testid="device-list" data-group-lift="">
           {status.devices.map((d) => (
             <DeviceRow key={d.id} device={d} now={now} />
           ))}

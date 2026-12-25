@@ -6,7 +6,7 @@ export function LiquidHeart30({ checked, size = 18 }: { checked: boolean; size?:
   const clip = `heart30-${useId().replace(/:/gu, '')}`;
   return (
     <svg
-      data-liquid-heart30=""
+      data-liquid-heart=""
       data-filled={String(checked)}
       aria-hidden="true"
       width={size}
@@ -23,9 +23,9 @@ export function LiquidHeart30({ checked, size = 18 }: { checked: boolean; size?:
         </clipPath>
       </defs>
       <g clipPath={`url(#${clip})`}>
-        <path data-heart-wave30="" d="M0 3q6-4 12 0t12 0t12 0t12 0V30H0z" />
+        <path data-heart-wave="" d="M0 3q6-4 12 0t12 0t12 0t12 0V30H0z" />
       </g>
-      <path data-heart-line30="" d={outline} />
+      <path data-heart-line="" d={outline} />
     </svg>
   );
 }

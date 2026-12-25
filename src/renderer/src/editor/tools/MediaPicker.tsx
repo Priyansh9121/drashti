@@ -199,7 +199,7 @@ export function MediaPicker({
         disabled={busy}
         aria-label={sounds ? 'Find a sound by name' : 'Find a picture or video by name'}
         placeholder="Find by name"
-        data-search31=""
+        data-search=""
         value={query}
         data-autofocus=""
         onChange={(e) => {
@@ -214,7 +214,7 @@ export function MediaPicker({
       {onChooseInput && !sounds && inputs.length > 0 && (
         <section
           aria-label="Video inputs on this computer"
-          className="ring-room31 max-h-48 shrink-0 overflow-y-auto"
+          className="ring-room max-h-48 shrink-0 overflow-y-auto"
         >
           <h3 className="pb-1 text-xs font-bold text-muted">Video inputs on this computer</h3>
           <ul
@@ -245,7 +245,7 @@ export function MediaPicker({
           ))
         ) : (
           <ul
-            className="ring-room31 grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3 overflow-y-auto"
+            className="ring-room grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3 overflow-y-auto"
             aria-label={sounds ? 'Sounds' : 'Pictures and videos'}
           >
             {shown.map((m) => (

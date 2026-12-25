@@ -148,7 +148,7 @@ export function WallpaperRowView({
             )
           ) : (
             // In a face of its own: what is straight in a button gives with its press, and this turns as well.
-            <span data-console-motion-paint30="" className="inline-flex">
+            <span data-console-motion-paint="" className="inline-flex">
               <TurningChevron open={pickerExpanded} from="down" />
             </span>
           )}

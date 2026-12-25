@@ -313,7 +313,7 @@ export function Menu({
       ref={ref}
       data-motion={consoleMenu ? undefined : arriving}
       data-console-choice-menu={consoleMenu ? '' : undefined}
-      data-follow31={consoleMenu ? '' : undefined}
+      data-follow={consoleMenu ? '' : undefined}
       role="menu"
       aria-label={label}
       tabIndex={-1}
@@ -331,11 +331,11 @@ export function Menu({
         <>
           <span
             ref={choiceSurface}
-            data-console-choice-surface30=""
+            data-console-choice-surface=""
             aria-hidden="true"
             style={{ display: 'none' }}
           />
-          <div ref={choiceContents} data-console-choice-contents30="">
+          <div ref={choiceContents} data-console-choice-contents="">
             {choices}
           </div>
         </>
@@ -458,8 +458,8 @@ export function MenuButton({
     setAt({ x: right < 4 ? box.left : right, y: box.bottom + 4 });
   };
   const common = {
-    'data-console-magnetic30': magnetic ? '' : undefined,
-    'data-goo31': goo ? '' : undefined,
+    'data-console-magnetic': magnetic ? '' : undefined,
+    'data-goo': goo ? '' : undefined,
     'aria-haspopup': 'menu' as const,
     'aria-expanded': at !== null,
     onClick: toggle,

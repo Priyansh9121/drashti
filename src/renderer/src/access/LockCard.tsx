@@ -87,7 +87,7 @@ export function LockCard({
     if (!was || !answering31()) return;
     const other = was.step !== step;
     // A field refused shakes (motion/answers/answers-bindings.ts): that is the one movement then.
-    if (!other && (was.height === now.height || node.querySelector('[data-field-error31]'))) return;
+    if (!other && (was.height === now.height || node.querySelector('[data-field-error]'))) return;
     /** From where it stood, `y` px away, to where it is. */
     const glide = (part: string, y: number, start: Keyframe = {}, end: Keyframe = {}) => {
       const at = node.querySelector(`[data-lock-${part}]`);

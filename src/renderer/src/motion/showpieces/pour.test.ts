@@ -484,7 +484,7 @@ describe('a tool whose rows come while it opens (Messages)', () => {
     // The button's face goes as it was going, where it was seen; the rest of the panel comes clear round that.
     expect(over()).toHaveLength(2);
     const [clears, slab] = over();
-    expect(over().map(({ dataset }) => dataset['answerLayer31'])).toEqual(['pour', 'pour']);
+    expect(over().map(({ dataset }) => dataset['answerLayer'])).toEqual(['pour', 'pour']);
     expect(over().every(({ inert }) => inert === true)).toBe(true);
     expect(slab?.frames?.map((frame) => frame['opacity'])).toEqual([1, 0]);
     expect(slab?.time?.duration).toBeCloseTo(POUR31.open * 0.4, 5);

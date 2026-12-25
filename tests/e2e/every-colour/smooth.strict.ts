@@ -129,7 +129,7 @@ test('every kind of control answers the pointer', async () => {
     for (const { key, kind } of found) {
       if (Date.now() > end) break;
       const there = await page.evaluate((mark) => {
-        const el = document.querySelector<HTMLElement>(`[data-smooth31="${mark}"]`);
+        const el = document.querySelector<HTMLElement>(`[data-smooth="${mark}"]`);
         const box = el?.getBoundingClientRect();
         return box && box.width > 0 ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : null;
       }, kind.mark);

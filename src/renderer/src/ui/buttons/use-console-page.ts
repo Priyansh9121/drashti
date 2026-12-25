@@ -16,7 +16,7 @@ export function enterConsolePage30(node: HTMLElement, group: string, order: numb
   const doc = node.ownerDocument;
   if (
     !consoleLayout30(doc) ||
-    !doc.body.matches('.operator,.editor,[data-console-private30]') ||
+    !doc.body.matches('.operator,.editor,[data-console-private]') ||
     doc.body.matches('.output,.web,.program')
   )
     return;
@@ -84,7 +84,7 @@ export function useConsoleTabPage30(ref: RefObject<HTMLElement | null>, group: s
       !node ||
       !doc ||
       !consoleLayout30(doc) ||
-      !doc.body.matches('.operator,.editor,[data-console-private30]') ||
+      !doc.body.matches('.operator,.editor,[data-console-private]') ||
       doc.body.matches('.output,.web,.program')
     )
       return;

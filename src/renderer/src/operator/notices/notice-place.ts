@@ -19,8 +19,8 @@ export function wantedWhole(place: HTMLElement): number {
   const area = place.firstElementChild;
   // Of notices in a stack (motion/notices/notice-stack.css) the front one, with the edges over it and "2 more": as much open as
   // folded, so that nothing turns on whether they are open.
-  const front = place.querySelector<HTMLElement>("[data-stack31] [data-stand31='front']");
-  const over = front ? Number.parseFloat(getComputedStyle(front).getPropertyValue('--over31')) : 0;
+  const front = place.querySelector<HTMLElement>("[data-stack] [data-stand='front']");
+  const over = front ? Number.parseFloat(getComputedStyle(front).getPropertyValue('--over')) : 0;
   const last =
     front ??
     ([...place.querySelectorAll('[data-testid="operator-notice"], [data-testid="import-notice"]')].at(-1) as
@@ -50,7 +50,7 @@ export interface InTool31 {
   readonly count: number;
   /** The status cards, from the last one up. */
   readonly cards: readonly number[];
-  /** Whether the last of them is about the hall itself (`data-hall31`): a screen computer offline, or a mirrored screen. */
+  /** Whether the last of them is about the hall itself (`data-hall`): a screen computer offline, or a mirrored screen. */
   readonly hall?: boolean;
 }
 
@@ -123,15 +123,15 @@ export function fitInTool31(place: HTMLElement): boolean {
     .filter((card) => tall(card) > 0)
     .reverse();
   // Those about the hall itself are drawn last (motion/notices/notice-stack.css).
-  const ofHall = (card: Element) => card.hasAttribute('data-hall31');
+  const ofHall = (card: Element) => card.hasAttribute('data-hall');
   const cards = [...drawn.filter(ofHall), ...drawn.filter((card) => !ofHall(card))].map(tall);
-  const front = place.querySelector<HTMLElement>("[data-stand31='front']");
+  const front = place.querySelector<HTMLElement>("[data-stand='front']");
   const under = Number.parseFloat(style.paddingBottom);
   const { height, frontFirst, folds } = inTool31({
     slot: place.parentElement.clientHeight,
     under,
     front: front ? tall(front) : 0,
-    count: area.hasAttribute('data-stack31') ? Number.parseFloat(style.getPropertyValue('--over31')) : 0,
+    count: area.hasAttribute('data-stack') ? Number.parseFloat(style.getPropertyValue('--over')) : 0,
     cards,
     hall: drawn.some(ofHall),
   });

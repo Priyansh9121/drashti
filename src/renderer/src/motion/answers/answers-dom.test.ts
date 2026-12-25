@@ -76,7 +76,7 @@ class Part {
     return this.matches(selector) ? this : (this.parentElement?.closest(selector) ?? null);
   }
   querySelector(selector: string): Part | null {
-    const own = selector.startsWith(':scope > [data-answer-face31]') ? 'answerFace31' : null;
+    const own = selector.startsWith(':scope > [data-answer-face]') ? 'answerFace' : null;
     return this.children.find((part) => own !== null && own in part.dataset) ?? null;
   }
   animate() {
@@ -112,7 +112,7 @@ const canvas = () => {
 const page: Page = {
   hidden: false,
   body: { keyed: false, hasAttribute: (name: string) => name === 'data-by-key' && page.body.keyed },
-  documentElement: { dataset: { consoleMotion30: 'on' } },
+  documentElement: { dataset: { consoleMotion: 'on' } },
   createElement: (name: string) => (name === 'canvas' ? canvas() : new Part()),
 };
 const doc = page as unknown as Document;
@@ -130,7 +130,7 @@ beforeEach(() => {
       paddingLeft: '0',
       paddingRight: '0',
       // Laid over the button, as ui/movement/answers31.css has it: it takes no room in it.
-      position: 'answerOld31' in of.dataset ? 'absolute' : '',
+      position: 'answerOld' in of.dataset ? 'absolute' : '',
       ...of.seen(),
     };
     return {
@@ -197,12 +197,12 @@ describe('words that say work is running', () => {
     }));
     button.append(words);
     lightWords31(node(words));
-    for (const name of ['--work-base31', '--work-band31'])
+    for (const name of ['--work-base', '--work-band'])
       expect(contrastRatio(words.style[name] ?? '', '#1b1b1e'), name).toBeGreaterThanOrEqual(7);
     expect(button.style['transition']).toBe('color 1s');
   });
   it('are measured against the moving light at its strongest, where it is behind them', () => {
-    const ground = new Part(['[data-light-ground31]'], () => ({ backgroundColor: '#050506' }));
+    const ground = new Part(['[data-light-ground]'], () => ({ backgroundColor: '#050506' }));
     const words = new Part();
     ground.append(words);
     expect(groundsUnder31(node(words))).toEqual([[5, 5, 6]]);
@@ -222,20 +222,20 @@ describe('words that say work is running', () => {
 
 describe('words that change twice', () => {
   it('leave their button’s second face alone when the first change’s time is up', () => {
-    const button = new Part(['[data-console-button30]'], () => ({ borderTopWidth: '1px' }));
+    const button = new Part(['[data-console-button]'], () => ({ borderTopWidth: '1px' }));
     const label = new Part();
     button.append(label);
     button.style['background'] = 'gold';
     label.offsetWidth = button.clientWidth = 90;
     swapWords31(node(label), 'Save');
-    const first = button.children.find((part) => 'answerOld31' in part.dataset)?.playing[0];
+    const first = button.children.find((part) => 'answerOld' in part.dataset)?.playing[0];
     expect(button.style['background']).toBe('transparent');
     swapWords31(node(label), 'Saving…');
     expect(button.style['background']).toBe('transparent');
     // The browser says the first is over only now.
     first?.finish();
     expect(button.style['background']).toBe('transparent');
-    const second = button.children.find((part) => 'answerOld31' in part.dataset)?.playing[0];
+    const second = button.children.find((part) => 'answerOld' in part.dataset)?.playing[0];
     expect(second).not.toBe(first);
     second?.finish();
     expect(button.style['background']).toBe('gold');
@@ -245,15 +245,15 @@ describe('words that change twice', () => {
 
 describe('words that change in a button held as wide as it was', () => {
   it('leave its face alone: it has not grown or shrunk', () => {
-    const button = new Part(['[data-console-button30]'], () => ({ borderTopWidth: '1px' }));
+    const button = new Part(['[data-console-button]'], () => ({ borderTopWidth: '1px' }));
     const label = new Part();
     button.append(label);
     button.style['background'] = 'gold';
     button.clientWidth = 90;
     label.offsetWidth = 85;
     swapWords31(node(label), 'Send');
-    expect(button.children.some((part) => 'answerOld31' in part.dataset)).toBe(true);
-    expect(button.children.some((part) => 'answerFace31' in part.dataset)).toBe(false);
+    expect(button.children.some((part) => 'answerOld' in part.dataset)).toBe(true);
+    expect(button.children.some((part) => 'answerFace' in part.dataset)).toBe(false);
     expect(button.style['background']).toBe('gold');
   });
 });
@@ -272,7 +272,7 @@ describe('a main button that is drawn aside by the pointer and has new words', (
       ...listens,
       body: { matches: (selector: string) => selector.includes('.operator') },
       documentElement: {
-        dataset: { consoleMotion30: 'on', consolePointer30: 'yes', arrangement: 'console' },
+        dataset: { consoleMotion: 'on', consolePointer: 'yes', arrangement: 'console' },
       },
       defaultView: {
         addEventListener: nothing,
@@ -288,7 +288,7 @@ describe('a main button that is drawn aside by the pointer and has new words', (
         },
       },
     } as never);
-    const button = new Part(['[data-console-button30]', '[data-console-magnetic30]'], () => ({
+    const button = new Part(['[data-console-button]', '[data-console-magnetic]'], () => ({
       borderTopWidth: '1px',
     }));
     const label = new Part();
@@ -306,7 +306,7 @@ describe('a main button that is drawn aside by the pointer and has new words', (
       },
       says: () => {
         swapWords31(node(label), 'Save');
-        const old = button.children.find((part) => 'answerOld31' in part.dataset);
+        const old = button.children.find((part) => 'answerOld' in part.dataset);
         return () => old?.playing[0]?.finish();
       },
     };

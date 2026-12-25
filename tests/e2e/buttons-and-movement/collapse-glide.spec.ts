@@ -15,9 +15,9 @@ test('private disclosures flow open200/close150; keyboard and Reduced stay still
       summary = details.locator('summary');
     await expect(summary).toBeVisible();
     await summary.hover();
-    await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
+    await expect(win.locator('html')).toHaveAttribute('data-console-motion', 'on');
     await details.evaluate((n) => {
-      const node = n.querySelector<HTMLElement>('[data-collapse-body30]');
+      const node = n.querySelector<HTMLElement>('[data-collapse-body]');
       if (!node) throw new Error('No disclosure body');
       const target = n as HTMLElement & { capture30: number[] };
       target.capture30 = [];

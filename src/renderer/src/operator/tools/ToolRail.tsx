@@ -187,7 +187,7 @@ function LegacyToolRail({
                 onClick={() => onSelect(id)}
               >
                 <ToolIdentityIcon id={id} icon={tool.icon} />
-                <span data-console-label30="" data-console-motion-paint30="" className="min-w-0 truncate">
+                <span data-console-label="" data-console-motion-paint="" className="min-w-0 truncate">
                   {tool.name}
                 </span>
                 <ToolStatusMark id={id} status={status} />
@@ -478,8 +478,8 @@ function PlacedToolRail({
           shape={placement === 'rail' ? 'square' : 'round'}
         />
         <span
-          data-console-label30=""
-          data-console-motion-paint30=""
+          data-console-label=""
+          data-console-motion-paint=""
           className={
             compact && placement === 'grid' && !folded ? 'placed-tool-name sr-only' : 'placed-tool-name'
           }
@@ -518,7 +518,7 @@ function PlacedToolRail({
           className="placed-tool-trigger"
           data-testid={`tool-rail-${id}`}
           data-tool-group={TOOL_GROUPS.some((group) => group.tools[0] === id) ? '' : undefined}
-          data-follow-row31=""
+          data-follow-row=""
           data-chosen={active ? '' : undefined}
           data-told={says ? '' : undefined}
           onPointerEnter={() => {
@@ -592,8 +592,8 @@ function PlacedToolRail({
         data-testid="tool-rail-scroll"
         {...(placement === 'rail'
           ? {
-              'data-follow31': '',
-              'data-follow31-live': '',
+              'data-follow': '',
+              'data-follow-live': '',
               onPointerLeave: () => {
                 setTold(null);
               },
@@ -630,8 +630,8 @@ function PlacedToolRail({
               else openMenu(null);
             }}
           >
-            <ChevronDown data-console-motion-paint30="" size={22} aria-hidden="true" />
-            <span data-console-label30="" data-console-motion-paint30="">
+            <ChevronDown data-console-motion-paint="" size={22} aria-hidden="true" />
+            <span data-console-label="" data-console-motion-paint="">
               More
             </span>
             {foldedStates.length > 0 && (

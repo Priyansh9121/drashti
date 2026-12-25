@@ -14,10 +14,10 @@ it('keeps native bar targets unmarked as moving paint and marks only their exist
   expect(covers).toHaveLength(2);
   for (const button of covers) {
     const opening = button.slice(0, button.indexOf('>') + 1);
-    expect(opening).toContain('data-console-button30=""');
-    expect(opening).not.toContain('data-console-motion-paint30');
-    expect(button).toMatch(/<span[^>]*data-console-label30=""[^>]*data-console-motion-paint30=""/u);
-    expect(button).toMatch(/<svg[^>]*data-console-motion-paint30=""/u);
+    expect(opening).toContain('data-console-button=""');
+    expect(opening).not.toContain('data-console-motion-paint');
+    expect(button).toMatch(/<span[^>]*data-console-label=""[^>]*data-console-motion-paint=""/u);
+    expect(button).toMatch(/<svg[^>]*data-console-motion-paint=""/u);
   }
   expect(html).toContain('data-show-control="true"');
 });
@@ -38,14 +38,14 @@ it('gives every native rail icon and caption private paint without an added wrap
   for (const tool of LIVE_TOOLS) {
     expect(html).toMatch(
       new RegExp(
-        `<span[^>]*data-tool-icon="${tool.id}"[^>]*data-console-icon30=""[^>]*data-console-motion-paint30=""`,
+        `<span[^>]*data-tool-icon="${tool.id}"[^>]*data-console-icon=""[^>]*data-console-motion-paint=""`,
         'u',
       ),
     );
     expect(html).toContain(
-      `data-console-label30="" data-console-motion-paint30="" class="min-w-0 truncate">${tool.name}</span>`,
+      `data-console-label="" data-console-motion-paint="" class="min-w-0 truncate">${tool.name}</span>`,
     );
   }
   for (const opening of html.match(/<button\b[^>]*>/gu) ?? [])
-    expect(opening).not.toContain('data-console-motion-paint30');
+    expect(opening).not.toContain('data-console-motion-paint');
 });

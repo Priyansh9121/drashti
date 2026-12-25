@@ -352,8 +352,8 @@ export function leaveChoiceMenu30(node: HTMLElement, from: Box31, grown = 1) {
     win = doc.defaultView;
   if (
     !win ||
-    doc.documentElement.dataset['consoleMotion30'] !== 'on' ||
-    doc.documentElement.dataset['consolePointer30'] !== 'yes' ||
+    doc.documentElement.dataset['consoleMotion'] !== 'on' ||
+    doc.documentElement.dataset['consolePointer'] !== 'yes' ||
     !showQuiet()
   )
     return;
@@ -380,9 +380,9 @@ export function leaveChoiceMenu30(node: HTMLElement, from: Box31, grown = 1) {
   // Its line goes round whatever it is cut to, as growMenu31's: a ground in the line's colour and, on it, its own cut
   // inside the line. Both are drawn by the one part (ui/movement/answers31.css); its words are over them, and cut with it.
   const line = parseFloat(style.borderTopWidth);
-  paint.style.setProperty('--fold-line31', style.borderTopColor);
-  paint.style.setProperty('--fold-ground31', style.backgroundColor);
-  paint.style.setProperty('--fold-edge31', `-${String(line)}px`);
+  paint.style.setProperty('--fold-line', style.borderTopColor);
+  paint.style.setProperty('--fold-ground', style.backgroundColor);
+  paint.style.setProperty('--fold-edge', `-${String(line)}px`);
   // From inside its line: that is a border of the part they are placed in.
   const words = drawnRows31(node, new DOMRect(box.left + line, box.top + line, box.width, box.height), paint);
   doc.body.append(paint);
@@ -405,15 +405,15 @@ export function leaveChoiceMenu30(node: HTMLElement, from: Box31, grown = 1) {
   const cancel = () => {
     if (
       doc.hidden ||
-      doc.documentElement.dataset['consoleMotion30'] !== 'on' ||
-      doc.documentElement.dataset['consolePointer30'] !== 'yes'
+      doc.documentElement.dataset['consoleMotion'] !== 'on' ||
+      doc.documentElement.dataset['consolePointer'] !== 'yes'
     )
       animation.cancel();
   };
   const observer = new MutationObserver(cancel);
   observer.observe(doc.documentElement, {
     attributes: true,
-    attributeFilter: ['data-console-motion30', 'data-console-pointer30'],
+    attributeFilter: ['data-console-motion', 'data-console-pointer'],
   });
   doc.addEventListener('visibilitychange', cancel);
   const remove = () => {

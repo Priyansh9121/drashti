@@ -1,4 +1,4 @@
-const SAID = '[role="alert"], [data-field-error31]';
+const SAID = '[role="alert"], [data-field-error]';
 
 /**
  * A press in a dialog's foot may be refused, and why is said in its body, which scrolls: under the fold, Save seemed to

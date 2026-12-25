@@ -19,8 +19,8 @@ export const LIT31 = [
   "[data-testid='show-next']",
   '[data-arrangement-alerts]',
   // Notices in a stack are one place (notice-stack.ts): they lie over each other, and two holes that cross fill up.
-  "[data-testid='notice-area'][data-stack31]",
-  "[data-testid='notice-area']:not([data-stack31]) [data-notice-card]",
+  "[data-testid='notice-area'][data-stack]",
+  "[data-testid='notice-area']:not([data-stack]) [data-notice-card]",
 ].join(', ');
 
 /** What two boxes share; of no size where they do not meet. */

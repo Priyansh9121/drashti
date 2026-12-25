@@ -109,7 +109,7 @@ const nothingLeft = (win: Page) =>
       win.evaluate(
         () =>
           document.querySelectorAll(
-            '[data-cascade31], [data-cascade-soon31], [data-lifted31], [data-roomy31], [data-console-drag-ghost30], [data-card-edge31], [data-console-magnetic-active30]',
+            '[data-cascade], [data-cascade-soon], [data-lifted], [data-roomy], [data-console-drag-ghost], [data-card-edge], [data-console-magnetic-active]',
           ).length +
           [...document.querySelectorAll<HTMLElement>('[data-testid="playlist-items"] *')].filter(
             (part) => part.style.translate !== '',
@@ -173,7 +173,7 @@ async function hold(win: Page, from: Locator, over: Locator, down = 6): Promise<
   await win.mouse.move(a.x + 60, a.y + a.height / 2);
   await win.mouse.down();
   await win.mouse.move(a.x + 66, a.y + a.height / 2 - 6, { steps: 3 });
-  await expect(win.locator('[data-console-drag-ghost30]')).toBeVisible();
+  await expect(win.locator('[data-console-drag-ghost]')).toBeVisible();
   await libraryAside(win, fromSheet);
   await win.mouse.move(b.x + 80, b.y + down, { steps: 8 });
   // Chromium tells a row first that a drag has entered it, and that it is over it only at the next movement: a hand is
@@ -255,12 +255,12 @@ test('a row in the hand is a card over a hollow, the others make way, and it lan
     const before = await places(items(win));
 
     await hold(win, items(win).nth(5), items(win).nth(2));
-    const card = win.locator('[data-console-drag-ghost30]');
+    const card = win.locator('[data-console-drag-ghost]');
     await expect(card).toHaveCSS('scale', '1.05');
     expect(
       Math.abs(await card.evaluate((node) => Number.parseFloat(node.style.rotate || '0'))),
     ).toBeLessThanOrEqual(8);
-    await expect(card.locator('[data-drag-shadow31]')).toHaveCSS('opacity', '1');
+    await expect(card.locator('[data-drag-shadow]')).toHaveCSS('opacity', '1');
     const source = items(win).nth(5);
     await expect(source.locator('> *').first()).toHaveCSS('opacity', '0');
     // The rows beside the line are drawn aside, 10 px and less further off, and not one of them has moved.
@@ -325,7 +325,7 @@ test('a light runs along the edge of the card pointed at, and is gone with the m
     await settled(win);
     const box = await boxOf(choice);
     await win.mouse.move(box.x + 12, box.y + 12, { steps: 2 });
-    const light = choice.locator('[data-card-edge31] > i');
+    const light = choice.locator('[data-card-edge] > i');
     await expect(light).toHaveCount(1);
     const at = () => light.evaluate((node) => new DOMMatrix(getComputedStyle(node).transform).e);
     const left = await at();
@@ -363,9 +363,9 @@ test('none of it while something is live, from the keyboard, or with movement of
     await expect(items(win)).toHaveCount(ITEMS.length);
     expect(await rose(win)).toEqual(NONE);
     const drawnAside = () =>
-      win.evaluate(() => document.querySelectorAll('[data-lifted31], [data-roomy31]').length);
+      win.evaluate(() => document.querySelectorAll('[data-lifted], [data-roomy]').length);
     await hold(win, items(win).nth(5), items(win).nth(2));
-    await expect(win.locator('[data-console-drag-ghost30]')).toHaveCSS('scale', '1.02');
+    await expect(win.locator('[data-console-drag-ghost]')).toHaveCSS('scale', '1.02');
     expect(await drawnAside()).toBe(0);
     await win.mouse.up();
     await expect.poll(() => labels(win).then((all) => all[2])).toBe('Arti');

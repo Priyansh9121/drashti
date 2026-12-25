@@ -237,7 +237,7 @@ export function StageTemplateDialog({ onClose }: { onClose: () => void }) {
                   aria-describedby={`${id}-${t}`}
                   tabIndex={radioTabIndex(chosen, i, true)}
                   data-testid="stage-template"
-                  data-tilt31=""
+                  data-tilt=""
                   data-template={t}
                   onClick={() => {
                     setTemplate(t);
@@ -278,7 +278,7 @@ export function StageTemplateDialog({ onClose }: { onClose: () => void }) {
             <fieldset className="space-y-2" data-testid="stage-template-timer">
               <legend className="mb-1 text-sm font-medium">The timer it shows</legend>
               <div className="flex flex-wrap gap-x-4 gap-y-3 text-sm">
-                <label data-tick31="" className="inline-flex items-center gap-2">
+                <label data-tick="" className="inline-flex items-center gap-2">
                   <input
                     type="radio"
                     name={`${id}-use`}
@@ -291,7 +291,7 @@ export function StageTemplateDialog({ onClose }: { onClose: () => void }) {
                   />
                   A new timer
                 </label>
-                <label data-tick31="" className="inline-flex items-center gap-2">
+                <label data-tick="" className="inline-flex items-center gap-2">
                   <input
                     type="radio"
                     name={`${id}-use`}

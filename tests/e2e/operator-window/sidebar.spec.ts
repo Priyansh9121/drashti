@@ -25,7 +25,7 @@ import { sizeOperatorWindow } from '../helpers/seeing/window-size';
  * Each movement is caught half-way in the real app and then left to end: nothing of it may stay in the page.
  * Placeholder content only.
  */
-const PANE = "[data-answer-layer31='follow']";
+const PANE = "[data-answer-layer='follow']";
 
 async function start() {
   const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
@@ -72,7 +72,7 @@ test('the light goes with the mouse from row to row, and lies over nothing once 
     const caught = catchAt(win, 40, PANE);
     const second = await pointAt(win, 2);
     expect(await caught).toBe(1);
-    await expect(list).toHaveAttribute('data-following31', '');
+    await expect(list).toHaveAttribute('data-following', '');
     const pane = await win.locator(PANE).boundingBox();
     if (!pane) throw new Error('the pane is not there');
     // Between the two rows, as wide as they are, and it takes no press.
@@ -84,7 +84,7 @@ test('the light goes with the mouse from row to row, and lies over nothing once 
     expect(paint).toContain('linear-gradient');
     await letGo(win);
     await expect(win.locator(PANE)).toHaveCount(0);
-    await expect(list).not.toHaveAttribute('data-following31');
+    await expect(list).not.toHaveAttribute('data-following');
     // The row has the pane's own ground now.
     expect(
       await rows(win)
@@ -408,7 +408,7 @@ test('a menu begins as the key that opens it, in its colour, and its three dots 
     const caught = catchAt(win, 0, '[role="menu"]');
     await importer.click();
     await caught;
-    const face = win.locator('[role="menu"] [data-console-choice-surface30]');
+    const face = win.locator('[role="menu"] [data-console-choice-surface]');
     const worn = await face
       .locator(':scope > span')
       .last()

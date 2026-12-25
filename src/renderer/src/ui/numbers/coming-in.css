@@ -20,7 +20,7 @@
   stroke: var(--color-accent);
 }
 @media (prefers-reduced-motion: no-preference) {
-  html[data-console-motion30='on'] [data-coming-in] > circle:not(:first-child) {
+  html[data-console-motion='on'] [data-coming-in] > circle:not(:first-child) {
     transition: stroke-dashoffset var(--a30-progress) linear;
   }
 }

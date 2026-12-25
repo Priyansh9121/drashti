@@ -17,7 +17,7 @@ export function HumanDate30({
       ? ` ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
       : '';
   return (
-    <time dateTime={date.iso} title={date.full + time} aria-label={date.full + time} data-human-date30="">
+    <time dateTime={date.iso} title={date.full + time} aria-label={date.full + time} data-human-date="">
       {date.label + time}
     </time>
   );

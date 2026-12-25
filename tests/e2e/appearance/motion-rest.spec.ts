@@ -9,7 +9,7 @@ async function controlPaint30(control: Locator) {
     const key = n.getBoundingClientRect();
     return [
       ...n.querySelectorAll<HTMLElement>(
-        '[data-console-label30],[data-console-icon30],[data-console-motion-paint30]',
+        '[data-console-label],[data-console-icon],[data-console-motion-paint]',
       ),
     ].map((p) => {
       const r = p.getBoundingClientRect();
@@ -17,7 +17,7 @@ async function controlPaint30(control: Locator) {
       return {
         text: p.textContent,
         // The band of light that crosses a gold key waits beside it: it is no part of the face, and stays.
-        light: p.matches('[data-console-shine30], [data-console-shine30] *'),
+        light: p.matches('[data-console-shine], [data-console-shine] *'),
         left: tenth(r.left - key.left),
         top: tenth(r.top - key.top),
         width: tenth(r.width),
@@ -103,7 +103,7 @@ for (const [mode, colour] of [
             n.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) && !n.closest('[inert]');
           const nodes = [
             ...document.querySelectorAll<HTMLElement>(
-              '[data-console-label30],[data-console-icon30],[data-roll-number30]>span',
+              '[data-console-label],[data-console-icon],[data-roll-number]>span',
             ),
           ].filter(visible);
           const unsharp = nodes.flatMap((n) => {
@@ -126,7 +126,7 @@ for (const [mode, colour] of [
               const b = n.getBoundingClientRect();
               return { text: n.textContent, x: b.x, y: b.y, w: b.width, h: b.height };
             }),
-            oldNumbers: document.querySelectorAll('[data-roll-old30]').length,
+            oldNumbers: document.querySelectorAll('[data-roll-old]').length,
           };
         });
       const still = await rest();

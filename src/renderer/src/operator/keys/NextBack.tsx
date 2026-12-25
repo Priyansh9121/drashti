@@ -276,8 +276,8 @@ export function NextBack({
         aria-hidden="true"
         data-testid="up-next-words"
         {...(ordinal !== '' && {
-          'data-up-next-slide31': '',
-          style: { '--up-next-slide31': `' · ${ordinal.replace(/^, /u, '')}'` } as CSSProperties,
+          'data-up-next-slide': '',
+          style: { '--up-next-slide': `' · ${ordinal.replace(/^, /u, '')}'` } as CSSProperties,
         })}
       >
         {/* Its bhagwa dot (alpha.28, P12 Signature 3): what goes next, in next's colour, as its row's edge is. */}
@@ -290,7 +290,7 @@ export function NextBack({
             <>
               {captionParts.label}
               {/* In the Console its slide's number is up beside "Up next", where a long name cannot cut it off. */}
-              <bdi data-up-next-number31="">{ordinal}</bdi>
+              <bdi data-up-next-number="">{ordinal}</bdi>
               {captionParts.extra}
             </>
           )}
@@ -346,7 +346,7 @@ export function NextBack({
         // CI's 1024 × 645, where Windows' wrapping gave it one line more than this Mac's (missing-sound-file.spec :292).
         <div
           className="relative min-h-6.5 px-3 text-sm text-fg before:invisible before:block before:pt-1.5 before:break-words before:content-[attr(data-words)] [@media(max-height:699px)]:max-h-[calc(4lh_+_0.375rem)] [@media(max-height:699px)]:overflow-hidden"
-          data-next-compact30={next?.kind === 'slide' && !captionParts.extra ? '' : undefined}
+          data-next-compact={next?.kind === 'slide' && !captionParts.extra ? '' : undefined}
           data-words={captionLine ? words : ''}
           data-testid="next-line"
         >

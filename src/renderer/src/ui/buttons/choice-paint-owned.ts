@@ -15,7 +15,7 @@ export function consoleChoicePaintOwned30(
   if (!root?.dataset || typeof body?.matches !== 'function') return false;
   return (
     root.dataset['arrangement'] === 'console' &&
-    body.matches('.operator,.editor,[data-console-private30]') &&
+    body.matches('.operator,.editor,[data-console-private]') &&
     !body.matches('.output,.web,.program')
   );
 }

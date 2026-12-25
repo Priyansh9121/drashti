@@ -62,7 +62,7 @@ test('an item of the Sabha flow without its number, everything twice as large', 
     await number.fill('');
     await tabTo(win, dialog.getByTestId('flow-item-save'));
     await win.keyboard.press('Enter');
-    const why = dialog.locator('[data-field-error31]');
+    const why = dialog.locator('[data-field-error]');
     await inSight(why, 'the item');
     // The field to blame takes the keyboard: a screen reader says it with what is wrong, and it is mended at once.
     await expect(number, 'the number has the keyboard').toBeFocused();

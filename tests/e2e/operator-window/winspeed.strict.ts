@@ -391,7 +391,7 @@ const meter = (windows: Record<string, Wanted>) => {
     for (const img of root.querySelectorAll('img'))
       if ((!img.complete || img.naturalWidth === 0) && inView(img)) waiting.push('picture');
     for (const el of root.querySelectorAll<HTMLElement>(
-      '[data-operator-skeleton30], [aria-busy="true"], [data-picture-wanted], [data-sample]:empty',
+      '[data-operator-skeleton], [aria-busy="true"], [data-picture-wanted], [data-sample]:empty',
     )) {
       if (el.dataset['phase'] === 'leaving' || el.dataset['phase'] === 'gone') continue;
       if (inView(el) && el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }))

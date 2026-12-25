@@ -76,7 +76,7 @@ button:enabled:focus-visible > .music-place {
     translate: -100% 0;
   }
 }
-:root[data-console-motion30='on'][data-interface-motion='lively']:not(
+:root[data-console-motion='on'][data-interface-motion='lively']:not(
     [data-perf='light'],
     [data-perf='minimal']
   )

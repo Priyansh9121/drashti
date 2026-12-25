@@ -25,7 +25,7 @@ export function ArrangementNotices() {
     <div
       ref={foot}
       data-testid="notice-place"
-      data-in-tool31=""
+      data-in-tool=""
       className="relative flex shrink-0 flex-col-reverse overflow-x-hidden overflow-y-auto @container/notices"
     />
   );

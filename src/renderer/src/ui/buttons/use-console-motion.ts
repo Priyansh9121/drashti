@@ -47,7 +47,7 @@ let keyboardEpoch = 0;
 function handOn(target: EventTarget | null): void {
   const at =
     target instanceof Element
-      ? target.closest('button, a[href], summary[data-help-text-link30], .today-tile')
+      ? target.closest('button, a[href], summary[data-help-text-link], .today-tile')
       : null;
   // Audience and Stage change the hall's screens: nothing ever moves them (operator/top-bar/ScreenSwitches.tsx, SWITCH_STILL).
   const next = at?.closest("[data-testid='screen-switches']") ? null : at;
@@ -131,7 +131,7 @@ function compute(): boolean {
     privateUi:
       body.classList.contains('operator') ||
       body.classList.contains('editor') ||
-      body.hasAttribute('data-console-private30'),
+      body.hasAttribute('data-console-private'),
     output:
       body.classList.contains('output') ||
       body.classList.contains('web') ||
@@ -184,7 +184,7 @@ export function subscribe(listener: () => void): () => void {
     };
     const changed = () => {
       active = compute();
-      root.dataset['consoleMotion30'] = active ? 'on' : 'off';
+      root.dataset['consoleMotion'] = active ? 'on' : 'off';
       if (active) stopAnswers ??= answersOf31(document);
       else {
         stopConsoleAnimations30();
@@ -216,12 +216,12 @@ export function subscribe(listener: () => void): () => void {
         if (hand) give(hand);
         pressIcons(event.target);
       }
-      if (pointer === next && root.dataset['consolePointer30'] !== undefined) return;
+      if (pointer === next && root.dataset['consolePointer'] !== undefined) return;
       pointer = next;
-      root.dataset['consolePointer30'] = pointer ? 'yes' : 'no';
+      root.dataset['consolePointer'] = pointer ? 'yes' : 'no';
       if (!pointer) stopConsoleAnimations30();
     };
-    root.dataset['consolePointer30'] = 'no';
+    root.dataset['consolePointer'] = 'no';
     document.addEventListener('pointerdown', input, { capture: true, passive: true });
     document.addEventListener('pointermove', input, { capture: true, passive: true });
     // On the window: a menu, a number box and a find box take their own keys there and let them go no further, so heard
@@ -248,13 +248,13 @@ export function subscribe(listener: () => void): () => void {
       pointer = false;
       press = null;
       handOn(null);
-      delete root.dataset['consolePointer30'];
+      delete root.dataset['consolePointer'];
       document.body.removeAttribute('data-by-key');
       observer.disconnect();
       reduced?.removeEventListener('change', changed);
       forced?.removeEventListener('change', changed);
       document.removeEventListener('visibilitychange', changed);
-      delete root.dataset['consoleMotion30'];
+      delete root.dataset['consoleMotion'];
     };
   }
   return () => {

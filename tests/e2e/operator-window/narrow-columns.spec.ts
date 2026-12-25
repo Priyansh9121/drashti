@@ -119,7 +119,7 @@ test('both side columns at their least, at the owner’s 1410 × 900: the Wallpa
       () => undefined,
     ),
   );
-  await expect(undo.locator('[data-answer-face31]')).toHaveCount(0);
+  await expect(undo.locator('[data-answer-face]')).toHaveCount(0);
   // Its own parts, each whole and none over another. alpha.29's approved notice motion paints the note's arrival with a
   // span of its own appended to it (799092628 "Include native Undo host in approved notice motion"; operator-paint.ts:
   // `data-operator-motion-paint`, aria-hidden, inert, absolute at inset -2 px behind the note), a picture of the

@@ -4,7 +4,7 @@
   display: none;
 }
 html[data-arrangement='console']
-  body:is(.operator, .editor, [data-console-private30]):not(.output, .web, .program) {
+  body:is(.operator, .editor, [data-console-private]):not(.output, .web, .program) {
   [data-console-choice-group] {
     position: relative;
     isolation: isolate;
@@ -47,7 +47,7 @@ html[data-arrangement='console']
     display: none !important;
   }
   html[data-arrangement='console']
-    body:is(.operator, .editor, [data-console-private30]):not(.output, .web, .program)
+    body:is(.operator, .editor, [data-console-private]):not(.output, .web, .program)
     [data-console-choice-pill] {
     background: Canvas;
     border: 2px solid Highlight;
@@ -56,7 +56,7 @@ html[data-arrangement='console']
 }
 @media (forced-colors: none) {
   html[data-arrangement='console']
-    body:is(.operator, .editor, [data-console-private30]):not(.output, .web, .program)
+    body:is(.operator, .editor, [data-console-private]):not(.output, .web, .program)
     .console-mode-group
     [data-console-choice-pill] {
     background: color-mix(in srgb, var(--color-on-header) 12%, var(--color-header));

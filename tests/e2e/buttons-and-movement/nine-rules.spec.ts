@@ -85,8 +85,8 @@ async function watch(win: Page): Promise<void> {
       'pointerdown',
       () => {
         const moving = [
-          ...document.querySelectorAll<HTMLElement>('[data-answer-layer31], [data-leaving-host]'),
-        ].map((node) => node.dataset['answerLayer31'] ?? node.dataset['leavingHost'] ?? '');
+          ...document.querySelectorAll<HTMLElement>('[data-answer-layer], [data-leaving-host]'),
+        ].map((node) => node.dataset['answerLayer'] ?? node.dataset['leavingHost'] ?? '');
         page.presses31.push({ at: performance.now(), moving });
       },
       true,
@@ -164,7 +164,7 @@ async function draggedMeanwhile(
   const seen = await win.waitForFunction(() => {
     const first = (globalThis as Seen).presses31[0];
     if (first === undefined || performance.now() - first.at < 55) return null;
-    return { opening: document.querySelector("[data-answer-layer31='catch']") !== null };
+    return { opening: document.querySelector("[data-answer-layer='catch']") !== null };
   });
   const opening = (await seen.jsonValue())?.opening === true;
   await win.mouse.move(at.x, at.y);
@@ -385,7 +385,7 @@ test('a dialog grows out of its button and goes back into it, its dim comes once
     // Stage the focus: round a menu, and gone with it.
     const node = win.getByTestId('playlist-node').filter({ hasText: SABHA });
     const menu = win.getByRole('menu');
-    const stage = win.locator('[data-answer-layer31="stage"]');
+    const stage = win.locator('[data-answer-layer="stage"]');
     await node.click({ button: 'right' });
     await expect(menu).toBeVisible();
     await expect(stage).toHaveCount(1);

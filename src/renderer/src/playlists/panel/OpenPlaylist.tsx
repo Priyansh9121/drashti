@@ -2044,7 +2044,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
         {/* Its rows on their way: under the compact view's own details, which stand already. */}
         <li
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-[anchor(--compact-details_bottom,0px)] bottom-0 [--skeleton-gap31:32px] [--skeleton-ground31:var(--color-ink)] [--skeleton-in31:44px] [--skeleton-picture31:80px] [--skeleton-row31:57px]"
+          className="pointer-events-none absolute inset-x-0 top-[anchor(--compact-details_bottom,0px)] bottom-0 [--skeleton-gap:32px] [--skeleton-ground:var(--color-ink)] [--skeleton-in:44px] [--skeleton-picture:80px] [--skeleton-row:57px]"
         >
           <OperatorSkeleton30 identity="open-playlist" pending={opening} shape="slides" />
         </li>

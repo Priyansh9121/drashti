@@ -71,7 +71,7 @@ const fits = (page: Page) =>
         part.scrollWidth > part.clientWidth + 1 &&
         part.clientWidth > 0,
     );
-    const names = [...box.querySelectorAll('.tg31-name > :first-child')].filter((name) => {
+    const names = [...box.querySelectorAll('.tg-name > :first-child')].filter((name) => {
       const own = name.getBoundingClientRect();
       const card = name.closest('button')?.getBoundingClientRect();
       return !card || own.bottom > card.bottom || own.right > card.right;
@@ -213,7 +213,7 @@ test('the slide changes open as a gallery: Water, glass and light first, then th
       expect(faults).toEqual([]);
       expect(await fits(ed)).toEqual([]);
       await ed.evaluate(() => {
-        const names = document.querySelectorAll('.tg31-name > :first-child');
+        const names = document.querySelectorAll('.tg-name > :first-child');
         names.forEach((name, i) => {
           name.textContent = i % 2 ? 'ધીમેથી ખૂલતો સુવર્ણ પ્રકાશ' : 'धीरे-धीरे खुलती सुनहरी रोशनी';
         });
@@ -334,8 +334,8 @@ test('the studio’s chosen template grows from its card into the big preview, a
       new MutationObserver((changes) => {
         for (const { addedNodes } of changes)
           for (const node of addedNodes)
-            if (node instanceof HTMLElement && node.dataset['showpiece31'])
-              seen.push(node.dataset['showpiece31']);
+            if (node instanceof HTMLElement && node.dataset['showpiece'])
+              seen.push(node.dataset['showpiece']);
       }).observe(document.body, { childList: true });
     });
     const seen = () =>

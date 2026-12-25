@@ -23,12 +23,12 @@ it('says nothing odd of a card with no size', () => {
 });
 it('is never on a card the magnet draws aside too: both put its paint aside, and it would stay without any', () => {
   // Left out as soon as it can lean, not only while it does. Today's tiles carry both marks (operator/today/Today.tsx).
-  expect(MAGNETIC30).toContain('[data-console-magnetic30]:not([data-tilt31])');
+  expect(MAGNETIC30).toContain('[data-console-magnetic]:not([data-tilt])');
 });
 it('is painted again as it is chosen under the pointer, or the colour changes, and not as it merely moves', () => {
   for (const name of ['class', 'data-chosen', 'aria-pressed', 'aria-checked', 'data-appearance'])
     expect(newPaint31([null, name]), name).toBe(true);
-  expect(newPaint31(['style', 'data-tilting31', 'data-console-pointer30', null])).toBe(false);
+  expect(newPaint31(['style', 'data-tilting', 'data-console-pointer', null])).toBe(false);
   expect(newPaint31([])).toBe(false);
 });
 it('hears a press on its drawn edge, a few pixels outside the flat card, and never one on a neighbour', () => {

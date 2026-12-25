@@ -172,7 +172,7 @@ function spread(from: DOMRect, own: Light, choose: Asked['choose']): Promise<voi
   const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 40;
   return new Promise((ends) => {
     const run = async () => {
-      const over = document.querySelector("[data-showpiece31='day']");
+      const over = document.querySelector("[data-showpiece='day']");
       const edge = document.createElement('i');
       edge.dataset['part'] = 'edge';
       over?.append(edge);

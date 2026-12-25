@@ -100,7 +100,7 @@ function throwIt(kind: keyof typeof BURSTS31, from: Element | string | null, may
   canvas.width = Math.ceil(width * scale);
   canvas.height = Math.ceil(height * scale);
   canvas.setAttribute('aria-hidden', 'true');
-  canvas.dataset['showpiece31'] = kind;
+  canvas.dataset['showpiece'] = kind;
   canvas.style.cssText = `position:fixed;left:${String(left)}px;top:${String(top)}px;width:${String(width)}px;height:${String(height)}px;pointer-events:none;z-index:60`;
   const style = getComputedStyle(document.body);
   // A job's paint may be a shaded one: its middle colour is the one seen.

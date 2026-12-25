@@ -138,7 +138,7 @@ function SaidLine({ said, onChange }: { said: ScreensSaid; onChange: ((displayId
       data-testid="screens-said"
       data-kind={said.kind}
       // The hall shows the desktop, not the show: no message ever covers it (operator/notices/notice-place.ts).
-      data-hall31={said.kind === 'mirroring' ? '' : undefined}
+      data-hall={said.kind === 'mirroring' ? '' : undefined}
       data-notice-card=""
       className={cx(
         // Since alpha.28.1 a card with the notices (operator/notices/StatusBar.tsx's NoticeArea), 4 px above it as theirs.

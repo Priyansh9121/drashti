@@ -10,7 +10,7 @@
  */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   html[data-arrangement='console'][data-window-look='depth'][data-appearance]
-    body:is(.operator, .editor, [data-console-private30]):not(#k3) {
+    body:is(.operator, .editor, [data-console-private]):not(#k3) {
     /* The key's own light, for a window in dark or in light. */
     --k3-face-a: light-dark(
       color-mix(in oklab, var(--console-s1), #ffffff 70%),
@@ -52,24 +52,24 @@
        as a point, goes through it and gathers at its foot; round its side the glass is thick, and dark. It is held in a
        ring of the colour's own metal, bright where the light meets it, with a fine dark line about it: one of the two
        is 3:1 on whatever it lies on (tests/rules/look/colours-and-movement/glass.test.ts). */
-    --g31-bright: color-mix(in srgb, var(--console-set-top, #ffffff), #ffffff 50%);
-    --g31-metal: light-dark(
+    --g-bright: color-mix(in srgb, var(--console-set-top, #ffffff), #ffffff 50%);
+    --g-metal: light-dark(
       var(--console-set-ring, #a2a2aa),
       color-mix(in srgb, var(--console-set-ring, #a2a2aa), #ffffff 14%)
     );
-    --g31-line: light-dark(color-mix(in srgb, var(--k3-wall), #000000 40%), rgb(0 0 0 / 70%));
+    --g-line: light-dark(color-mix(in srgb, var(--k3-wall), #000000 40%), rgb(0 0 0 / 70%));
     /* The edge of a pane that is not of glass: seen, 1.35:1 or more, on all it stands on (tests/rules/words/key-words.test.ts). */
     --pane-line: light-dark(
       color-mix(in srgb, var(--console-set-side, #a2a2aa) 62%, var(--console-s1)),
       color-mix(in oklab, var(--console-set-ring, #a2a2aa) 42%, var(--console-s1))
     );
-    --g31-lit:
+    --g-lit:
       inset 0 -2px 0 rgb(255 255 255 / 62%), inset 0 -3px 0 rgb(255 255 255 / 30%),
       inset 0 0 0 2px light-dark(rgb(20 24 34 / 18%), rgb(0 0 0 / 30%));
 
     /* What a key is made of, worked out on the key so that each takes its own colours. A state changes these alone: the key
        is drawn once, in 1. Up, it has a light along its top edge, shade at its foot and a long shadow. */
-    & :where([data-variant], [data-console-button30], .today-tile, [data-key31], [data-console-choice-pill]) {
+    & :where([data-variant], [data-console-button], .today-tile, [data-key31], [data-console-choice-pill]) {
       --k3-words: var(--console-tx);
       /* A second line on it is small, not paler: a paler one fell to 3:1 on the key's own light. */
       --color-muted: var(--k3-words);
@@ -144,7 +144,7 @@
       --k3-down: 1px;
       margin-block: -1px 1px;
       /* The area it is pressed on stays in the heading, whose upper edge cuts it (ui/buttons/hit-areas.css). */
-      --compact-down30: 1px;
+      --compact-down: 1px;
     }
     & [data-testid='tool-grid'] [data-tool-strip] [data-variant='ghost'] {
       --k3-down: 1px;
@@ -182,13 +182,13 @@
         transition: inherit;
         pointer-events: none;
       }
-      & > [data-console-band31] {
+      & > [data-console-band] {
         inset: 1px 1px 2px;
       }
     }
     /* Simple Mode's Record stands 6 px over the line of the sounds, all that LIVE's block has for it: on the usual foot it
        stood on the line. */
-    & [data-simple-record30] [data-variant] {
+    & [data-simple-record] [data-variant] {
       --k3-down: 2px;
       --k3-cast: transparent;
     }
@@ -225,8 +225,8 @@
     &
       :where(
         [data-variant],
-        [data-testid='layer-bar'] [data-console-button30],
-        [data-testid='simple-buttons'] [data-console-button30],
+        [data-testid='layer-bar'] [data-console-button],
+        [data-testid='simple-buttons'] [data-console-button],
         [data-key31],
         .today-tile
       ):where(
@@ -235,17 +235,13 @@
           [aria-disabled='true']:not([data-key31]),
           [data-header] *,
           [data-variant='ghost']:is([data-console-choice-group] > *),
-          [data-console-work-face-owner30]:not([data-variant='ghost'])
+          [data-console-work-face-owner]:not([data-variant='ghost'])
         )
       ),
     &
-      [data-console-work-face-owner30]:not(
-        [data-console-work-morph30='bar'],
-        [data-variant='ghost'],
-        :disabled
-      )
-      > [data-console-work-face30],
-    & [data-console-magnetic-face30],
+      [data-console-work-face-owner]:not([data-console-work-morph='bar'], [data-variant='ghost'], :disabled)
+      > [data-console-work-face],
+    & [data-console-magnetic-face],
     & [data-testid='screens-said'] [data-variant]::after {
       color: var(--k3-words);
       border-color: transparent;
@@ -265,16 +261,12 @@
     }
     /* Both faces come with paint of their own, copied or worked out: the key's goes over it, out to the key's edge. */
     &
-      [data-console-work-face-owner30]:not(
-        [data-console-work-morph30='bar'],
-        [data-variant='ghost'],
-        :disabled
-      )
-      > [data-console-work-face30] {
+      [data-console-work-face-owner]:not([data-console-work-morph='bar'], [data-variant='ghost'], :disabled)
+      > [data-console-work-face] {
       clip-path: inset(-3px -3px -24px round 11px);
       background-image: var(--k3-face) !important;
     }
-    & [data-console-magnetic-face30] {
+    & [data-console-magnetic-face] {
       inset: -1px !important;
       background-image: var(--k3-face) !important;
       background-size: var(--k3-fit) !important;
@@ -286,7 +278,7 @@
         var(--k3-stand),
         0 var(--k3-fall) var(--k3-cast) !important;
     }
-    & [data-variant='ghost'] > [data-console-work-face30] {
+    & [data-variant='ghost'] > [data-console-work-face] {
       background-color: transparent !important;
     }
     /* The tabs of a row that are not open: low keys too; the open one's lies behind its words and glides (5). */
@@ -367,7 +359,7 @@
     /* 3. Pointed at: the light on it is stronger, its ring is lit and its shadow longer, as if it had come nearer. */
     @media (hover: hover) and (pointer: fine) {
       &
-        :where([data-variant], [data-console-button30], .today-tile, [data-key31]):where(
+        :where([data-variant], [data-console-button], .today-tile, [data-key31]):where(
           :not(:disabled, [aria-disabled='true'])
         ):hover:not(:active) {
         --k3-ring: var(--k3-ring-top);
@@ -378,7 +370,7 @@
 
     /* 4. Pressed: the enamel is down in its ring; the metal stays. */
     &
-      :where([data-variant], [data-console-button30], .today-tile, [data-key31]):where(
+      :where([data-variant], [data-console-button], .today-tile, [data-key31]):where(
         :not(:disabled, [aria-disabled='true'])
       ):active {
       --k3-in: 3px;
@@ -460,14 +452,14 @@
       :is(
         [data-variant]:not(
           [data-header] *,
-          [data-console-work-state30='busy'],
-          [data-console-work-state30='done']
+          [data-console-work-state='busy'],
+          [data-console-work-state='done']
         ),
         [data-key31]:disabled,
-        :is([data-testid='layer-bar'], [data-testid='simple-buttons']) [data-console-button30]
+        :is([data-testid='layer-bar'], [data-testid='simple-buttons']) [data-console-button]
       ):not([aria-checked='true'], [aria-pressed='true']):is(:disabled, [aria-disabled='true']) {
-      --console-work-face-ground30: transparent;
-      --console-work-face-image30: none;
+      --console-work-face-ground: transparent;
+      --console-work-face-image: none;
       border-color: transparent;
       background-color: transparent;
       background-image: none;
@@ -478,8 +470,8 @@
     }
     &
       :is([data-variant], [data-key31], [data-console-choice-toggle]):not(
-        [data-console-work-state30='busy'],
-        [data-console-work-state30='done']
+        [data-console-work-state='busy'],
+        [data-console-work-state='done']
       ):disabled {
       opacity: 0.74;
       &:not([data-header] *) {
@@ -498,7 +490,7 @@
         ),
         [data-header] [data-variant],
         [data-key31],
-        :is([data-testid='layer-bar'], [data-testid='simple-buttons']) [data-console-button30]
+        :is([data-testid='layer-bar'], [data-testid='simple-buttons']) [data-console-button]
       ):not(.arrangement-wallpaper-row > *, [data-console-choice-group] :not([data-key31])),
     & [role='tablist'][data-console-choice-group] > [data-console-choice-pill] {
       border-radius: 11px;
@@ -594,12 +586,12 @@
         --tw-inset-shadow: var(--k3-bar-key);
       }
       &[data-top-keys] {
-        --follow31: linear-gradient(
+        --follow: linear-gradient(
           180deg,
           rgb(from var(--k3-bar) r g b / 78%),
           rgb(from var(--k3-bar) r g b / 34%)
         );
-        --follow31-edge:
+        --follow-edge:
           inset 0 1px 0 rgb(255 255 255 / 70%), inset 0 0 0 1px rgb(from var(--k3-bar-ring) r g b / 60%),
           inset 0 -1px 0 rgb(from var(--k3-bar-ring) r g b / 70%);
       }
@@ -681,8 +673,8 @@
            that end above and below the word. */
         background: var(--console-knob) !important;
         box-shadow:
-          inset 0 -1px 0 var(--g31-metal),
-          inset 0 0 0 1px var(--g31-bright),
+          inset 0 -1px 0 var(--g-metal),
+          inset 0 0 0 1px var(--g-bright),
           inset 0 2px 0 rgb(255 255 255 / 80%),
           inset 0 3px 0 rgb(255 255 255 / 50%),
           inset 0 4px 0 rgb(255 255 255 / 26%),
@@ -710,19 +702,19 @@
           light-dark(rgb(20 24 34 / 14%), rgb(0 0 0 / 30%)) 100%
         );
         box-shadow:
-          inset 0 1px 0 var(--g31-bright),
-          inset 0 0 0 1px var(--g31-metal),
-          var(--g31-lit),
-          0 0 0 1px var(--g31-line),
+          inset 0 1px 0 var(--g-bright),
+          inset 0 0 0 1px var(--g-metal),
+          var(--g-lit),
+          0 0 0 1px var(--g-line),
           0 2px 4px rgb(0 0 0 / 50%) !important;
       }
     }
     & [aria-checked='true'] > [data-toggle-track] > span {
       box-shadow:
-        inset 0 -1px 0 var(--g31-metal),
-        inset 0 0 0 1px var(--g31-bright),
-        var(--g31-lit),
-        0 0 0 1px var(--g31-line),
+        inset 0 -1px 0 var(--g-metal),
+        inset 0 0 0 1px var(--g-bright),
+        var(--g-lit),
+        0 0 0 1px var(--g-line),
         0 2px 4px rgb(0 0 0 / 50%) !important;
     }
     & .live-level::-webkit-slider-runnable-track {
@@ -746,10 +738,10 @@
           100%
       );
       box-shadow:
-        inset 0 1px 0 var(--g31-bright),
-        inset 0 0 0 1px var(--g31-metal),
-        var(--g31-lit),
-        0 0 0 1px var(--g31-line),
+        inset 0 1px 0 var(--g-bright),
+        inset 0 0 0 1px var(--g-metal),
+        var(--g-lit),
+        0 0 0 1px var(--g-line),
         0 2px 4px rgb(0 0 0 / 50%);
     }
 
@@ -777,23 +769,23 @@
    is paint of its face or of its edge stays with the button's own box, or it would shrink off its edge. */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   @container style(--a30-hand: yes) {
-    html[data-arrangement='console'] body:is(.operator, .editor, [data-console-private30]):not(#k3) {
+    html[data-arrangement='console'] body:is(.operator, .editor, [data-console-private]):not(#k3) {
       &
-        :is([data-console-button30], .today-tile)[data-hand31]:not(
+        :is([data-console-button], .today-tile)[data-hand31]:not(
           :disabled,
           [aria-disabled='true'],
           [role='tab'],
           [data-show-control]
         )
         > :not(
-          [data-console-shine30],
-          [data-console-ring30],
-          [data-console-work-face30],
-          [data-console-magnetic-face30],
-          [data-console-pointer-light-paint30],
-          [data-card-edge31],
-          [data-console-band31],
-          [data-answer-face31],
+          [data-console-shine],
+          [data-console-ring],
+          [data-console-work-face],
+          [data-console-magnetic-face],
+          [data-console-pointer-light-paint],
+          [data-card-edge],
+          [data-console-band],
+          [data-answer-face],
           [data-console-choice-pill],
           [data-a11y-picture],
           [data-a11y-picture] *
@@ -810,21 +802,21 @@
         }
       }
       &
-        :is([data-console-button30], .today-tile):not(
+        :is([data-console-button], .today-tile):not(
           :disabled,
           [aria-disabled='true'],
           [role='tab'],
           [data-show-control]
         ):is([data-hand31='yes']:active, [data-hand31='down'])
         > :not(
-          [data-console-shine30],
-          [data-console-ring30],
-          [data-console-work-face30],
-          [data-console-magnetic-face30],
-          [data-console-pointer-light-paint30],
-          [data-card-edge31],
-          [data-console-band31],
-          [data-answer-face31],
+          [data-console-shine],
+          [data-console-ring],
+          [data-console-work-face],
+          [data-console-magnetic-face],
+          [data-console-pointer-light-paint],
+          [data-card-edge],
+          [data-console-band],
+          [data-answer-face],
           [data-console-choice-pill],
           [data-a11y-picture],
           [data-a11y-picture] *
@@ -833,14 +825,14 @@
         transition-duration: 80ms;
       }
       &
-        [data-console-button30][data-show-control][data-hand31='yes']:not(
+        [data-console-button][data-show-control][data-hand31='yes']:not(
           :disabled,
           [aria-disabled='true']
         ):active
         > :not(
-          [data-console-shine30],
-          [data-console-ring30],
-          [data-console-work-face30],
+          [data-console-shine],
+          [data-console-ring],
+          [data-console-work-face],
           [data-a11y-picture],
           [data-a11y-picture] *
         ) {
@@ -852,8 +844,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  html[data-arrangement='console'][data-console-motion30='on']
-    body:is(.operator, .editor, [data-console-private30]):not(#k3) {
+  html[data-arrangement='console'][data-console-motion='on']
+    body:is(.operator, .editor, [data-console-private]):not(#k3) {
     /* The mode's knob leans to the side it would go to, and stretches that way under the finger; its words turn as it goes. */
     &:not([data-by-key]) .console-mode-group {
       --knob-way: 1;
@@ -887,8 +879,8 @@
     }
 
     /* 11. Down in 80 ms, up in 220 ms: the face, and the words and icon on it with it; never a slide's picture. */
-    & :is([data-console-button30], .today-tile, [data-key31])[data-hand31],
-    & [data-console-magnetic-face30] {
+    & :is([data-console-button], .today-tile, [data-key31])[data-hand31],
+    & [data-console-magnetic-face] {
       transition:
         box-shadow 220ms var(--a30-out),
         background-color 160ms var(--a30-out),
@@ -897,10 +889,10 @@
         transition-duration: 80ms;
       }
     }
-    & :is([data-show-control], [data-show-control] *):is([data-console-button30], [data-key31]):active {
+    & :is([data-show-control], [data-show-control] *):is([data-console-button], [data-key31]):active {
       transition-duration: 0s;
     }
-    & [data-console-button30]:is([data-variant='ghost'], [data-header] *) {
+    & [data-console-button]:is([data-variant='ghost'], [data-header] *) {
       --k3-travel: 2px;
     }
 
@@ -916,19 +908,19 @@
           [aria-expanded='true']
         ):hover:not([data-hand31='yes']:active) {
         isolation: isolate;
-        & > [data-console-band31] {
+        & > [data-console-band] {
           display: block;
         }
       }
       &
         [data-variant][data-hand31]:hover:not([data-hand31='yes']:active)
-        > [data-console-magnetic-face30]
-        > [data-console-band31] {
+        > [data-console-magnetic-face]
+        > [data-console-band] {
         display: block;
       }
-      & [data-console-band31] > i {
+      & [data-console-band] > i {
         background: linear-gradient(110deg, transparent 32%, var(--k3-band) 50%, transparent 68%);
-        animation: b31-light 700ms var(--a30-out);
+        animation: b-light 700ms var(--a30-out);
       }
 
       /* 13. The icon answers: a small swell; a plus or a cross turns, a cog moves on by a tooth. */
@@ -939,7 +931,7 @@
           :disabled,
           [aria-disabled='true']
         ) {
-        & > [data-console-icon30],
+        & > [data-console-icon],
         & svg:is(.lucide-plus, .lucide-x, .lucide-settings) {
           transition:
             scale 260ms var(--a30-out),
@@ -948,10 +940,10 @@
         }
         /* Down with the words beside it: the times above are the hover's, and the way back's. */
         &:is(:active, [data-hand31='down'])
-          > :is([data-console-icon30], svg:is(.lucide-plus, .lucide-x, .lucide-settings)) {
+          > :is([data-console-icon], svg:is(.lucide-plus, .lucide-x, .lucide-settings)) {
           transition-duration: 260ms, 320ms, 80ms;
         }
-        &:hover > [data-console-icon30] {
+        &:hover > [data-console-icon] {
           scale: 1.1;
         }
         &:hover svg:is(.lucide-plus, .lucide-x) {
@@ -964,7 +956,7 @@
     }
   }
 }
-@keyframes b31-light {
+@keyframes b-light {
   to {
     transform: translateX(18%);
   }

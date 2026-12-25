@@ -33,7 +33,7 @@ let hung = 0;
 /** The light's own part, on a card or on a layer: a frame, and the disc under it. */
 export function edgeSpan31(doc: Document): HTMLSpanElement {
   const edge = doc.createElement('span');
-  edge.setAttribute('data-card-edge31', '');
+  edge.setAttribute('data-card-edge', '');
   edge.setAttribute('aria-hidden', 'true');
   edge.inert = true;
   edge.append(doc.createElement('i'));
@@ -113,15 +113,15 @@ export function runEdge31(node: HTMLElement, run: RunEdge31, done?: () => void):
     borderRadius: run.round,
   });
   layer.style.setProperty('position-anchor', anchor);
-  if (run.edge) layer.style.setProperty('--edge31', run.edge);
-  layer.style.setProperty('--disc31', `${String(disc)}px`);
+  if (run.edge) layer.style.setProperty('--edge', run.edge);
+  layer.style.setProperty('--disc', `${String(disc)}px`);
   const glow = edgeSpan31(doc);
-  glow.dataset['edgeGlow31'] = '';
+  glow.dataset['edgeGlow'] = '';
   const drawn = doc.createElement('span');
-  drawn.dataset['edgeDrawn31'] = '';
+  drawn.dataset['edgeDrawn'] = '';
   const light = edgeSpan31(doc);
   const wash = doc.createElement('span');
-  wash.dataset['edgeWash31'] = '';
+  wash.dataset['edgeWash'] = '';
   layer.append(...(run.lights ? [wash] : []), glow, drawn, light);
   doc.body.append(layer);
 

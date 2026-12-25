@@ -139,7 +139,7 @@ for (const size of [
         await expect(button).toHaveAccessibleName(name);
         const icon = button.locator(
           id === 'picture-in-picture'
-            ? ':scope > :is(svg, [data-console-icon30]):first-child'
+            ? ':scope > :is(svg, [data-console-icon]):first-child'
             : `[data-tool-icon="${id}"]`,
         );
         await expect(icon).toBeVisible();

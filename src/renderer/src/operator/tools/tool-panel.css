@@ -105,7 +105,7 @@
 }
 /* They come back as the panel fades; under it they are gone at once, their signs already on their way. */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  html[data-console-motion30='on'] body:not([data-by-key]) .placed-tool-trigger:not([data-under-panel]) {
+  html[data-console-motion='on'] body:not([data-by-key]) .placed-tool-trigger:not([data-under-panel]) {
     transition: opacity var(--a30-hover) var(--a30-out);
   }
 }

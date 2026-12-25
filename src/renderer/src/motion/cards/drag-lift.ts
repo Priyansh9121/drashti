@@ -132,15 +132,15 @@ export function liftDrag31(
     transformOrigin: `${String(hand.clientX - box.left)}px ${String(hand.clientY - box.top)}px`,
     willChange: 'translate, rotate, scale',
   });
-  ghost.setAttribute('data-drag-card31', '');
+  ghost.setAttribute('data-drag-card', '');
   const shadow = doc.createElement('span');
-  shadow.setAttribute('data-drag-shadow31', '');
+  shadow.setAttribute('data-drag-shadow', '');
   ghost.prepend(shadow);
   shadow.animate([{ opacity: 0 }, { opacity: 1 }], {
     duration: CONSOLE_MOTION30.hover,
     easing: CONSOLE_OUT30,
   });
-  source.setAttribute('data-lifted31', '');
+  source.setAttribute('data-lifted', '');
 
   /** Rows drawn aside: what each part is on its way to, and what takes it there. */
   const aside = new Map<HTMLElement, { to: string; animation: Animation }>();
@@ -161,7 +161,7 @@ export function liftDrag31(
       const by = off.get(part) ?? { left: 0, top: 0 };
       return `${String(parseFloat(x) + by.left)}px ${String(parseFloat(y) + by.top)}px`;
     });
-    for (const row of roomy) row.setAttribute('data-roomy31', '');
+    for (const row of roomy) row.setAttribute('data-roomy', '');
     [...to].forEach(([part, goal], i) => {
       aside.get(part)?.animation.cancel();
       part.style.translate = goal;
@@ -175,7 +175,7 @@ export function liftDrag31(
       const over = () => {
         if (!goal && aside.get(part)?.animation === animation) aside.delete(part);
         if (aside.size > 0) return;
-        for (const row of roomy) row.removeAttribute('data-roomy31');
+        for (const row of roomy) row.removeAttribute('data-roomy');
         roomy.clear();
       };
       animation.addEventListener('finish', over, { once: true });
@@ -280,7 +280,7 @@ export function liftDrag31(
     stopShow();
     lines.disconnect();
     removeEventListener('drop', drop, true);
-    source.removeAttribute('data-lifted31');
+    source.removeAttribute('data-lifted');
     closeUp();
   };
   const settle = () => {

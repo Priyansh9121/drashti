@@ -506,7 +506,7 @@ function StatusCard({ children, hall }: { children: ReactNode; hall?: boolean })
     <div
       data-notice-card=""
       // About the hall itself, and said nowhere else in the window: no message ever covers it (notice-place.ts).
-      data-hall31={hall ? '' : undefined}
+      data-hall={hall ? '' : undefined}
       className="pointer-events-auto mt-1 flex max-w-full min-w-0 flex-wrap items-center justify-end gap-1.5 rounded-md border border-line/60 bg-panel-3/90 p-0.5 text-xs text-fg empty:hidden"
     >
       {children}
@@ -585,7 +585,7 @@ export function NoticeArea({
           {more > 0 && (
             <div
               data-notice-card=""
-              data-more31={more}
+              data-more={more}
               className="mt-1 flex items-center gap-2 rounded-md bg-panel-3/75 px-2 py-1 text-xs text-fg"
             >
               <span>{plural(more, 'more import notice')}</span>

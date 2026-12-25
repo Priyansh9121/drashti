@@ -16,7 +16,7 @@ it('keeps the loader private to operator callers and moves sheen only by transfo
   const css = readFileSync(join(root, 'operator/start/operator-skeleton.css'), 'utf8');
   expect(css).toContain('transform: translateX');
   expect(css).not.toContain('background-position');
-  expect(css).toContain("[data-console-motion30='on']");
+  expect(css).toContain("[data-console-motion='on']");
   // A window holds over a hundred of them: none asks the page whether a key was pressed last.
   expect(css).not.toContain('data-by-key');
 });
@@ -31,7 +31,7 @@ it('draws the shapes to be seen on the ground they lie on, in every approved col
     'utf8',
   );
   const share = Number(
-    /--bone31: color-mix\(in srgb, var\(--color-fg\) (\d+)%, var\(--skeleton-ground31, var\(--color-panel\)\)\);/u.exec(
+    /--bone: color-mix\(in srgb, var\(--color-fg\) (\d+)%, var\(--skeleton-ground, var\(--color-panel\)\)\);/u.exec(
       css,
     )?.[1],
   );
@@ -61,7 +61,7 @@ it('keeps one picture’s place still: nothing in it moves, waiting or leaving',
     join(__dirname, '../../../src/renderer/src/operator/start/OperatorSkeleton.tsx'),
     'utf8',
   );
-  expect(view).toContain(`{phase !== 'hidden' && shape === 'picture' && <span data-skeleton-face31="" />}`);
+  expect(view).toContain(`{phase !== 'hidden' && shape === 'picture' && <span data-skeleton-face="" />}`);
   expect(view).toContain(`{phase !== 'hidden' && shape !== 'picture' && (`);
   const moving = windowStyleRules()
     .filter(
@@ -70,5 +70,5 @@ it('keeps one picture’s place still: nothing in it moves, waiting or leaving',
     )
     .flatMap(({ selectors }) => selectors);
   expect(moving.length).toBeGreaterThan(3);
-  for (const selector of moving) expect(selector).toMatch(/\[data-skeleton-(?:cloud31|wipe31)\]/u);
+  for (const selector of moving) expect(selector).toMatch(/\[data-skeleton-(?:cloud|wipe)\]/u);
 });

@@ -28,8 +28,8 @@ export function useWorkLight31(
     look.observe(node.ownerDocument.documentElement, { attributes: true, attributeFilter: LOOK });
     return () => {
       look.disconnect();
-      node.style.removeProperty('--work-base31');
-      node.style.removeProperty('--work-band31');
+      node.style.removeProperty('--work-base');
+      node.style.removeProperty('--work-band');
     };
   }, [box, working]);
   return working;
@@ -42,7 +42,7 @@ export function WorkLight31({ words }: { words: string }) {
   const [moves] = useState(showQuiet);
   if (!moves) return null;
   return (
-    <span aria-hidden="true" data-work-light31="">
+    <span aria-hidden="true" data-work-light="">
       <i data-words={words} />
     </span>
   );
@@ -66,7 +66,7 @@ export function Words31({ children, working: saysSo }: { children: string; worki
     if (words instanceof HTMLElement && ownAnswer31(node.closest('button') ?? node)) swapWords31(words, was);
   }, [children]);
   return (
-    <span ref={box} data-words31="" data-working31={working ? '' : undefined}>
+    <span ref={box} data-words31="" data-working={working ? '' : undefined}>
       <span>{children}</span>
       {working && <WorkLight31 words={children} />}
     </span>
@@ -80,7 +80,7 @@ export function SuccessTick31({ size }: { size: number }) {
     drawTick31(host.current?.querySelector('svg'));
   }, []);
   return (
-    <span ref={host} aria-hidden="true" data-answer-tick31="" className="inline-flex">
+    <span ref={host} aria-hidden="true" data-answer-tick="" className="inline-flex">
       <CircleCheck size={size} aria-hidden="true" />
     </span>
   );

@@ -26,7 +26,7 @@ it('a notice that opens from its pill plays none of its old arrival: each rule o
   // the pill opened, and the pill was drawn round where it began.
   const old = saying('movement/transient-motion.css', /animation:\s*surface-in/u);
   const held = saying('movement/answers31.css', /animation:\s*none/u).filter((one) =>
-    one.includes('[data-pill31]'),
+    one.includes('[data-pill]'),
   );
   expect(old.map(part).sort()).toEqual([' .motionui-visual', ' > p', ' > svg']);
   for (const one of old) {
@@ -37,7 +37,7 @@ it('a notice that opens from its pill plays none of its old arrival: each rule o
 
 it('a notice is said to open from its pill before the pill is measured round its icon', () => {
   const hook = read('dialogs/notice-arrival.ts');
-  const said = hook.indexOf("node.dataset['pill31'] = ''");
+  const said = hook.indexOf("node.dataset['pill'] = ''");
   expect(said).toBeGreaterThan(-1);
   expect(hook.indexOf('if (!arriveNotice31(node)) delete')).toBeGreaterThan(said);
 });

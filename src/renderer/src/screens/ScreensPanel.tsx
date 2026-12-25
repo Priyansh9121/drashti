@@ -530,7 +530,7 @@ export function ScreensPanel({ onClose, platform }: { onClose: () => void; platf
         {!snapshot ? (
           <Loading label="Looking for displays…" />
         ) : (
-          <ul className="space-y-2" data-group-lift31="">
+          <ul className="space-y-2" data-group-lift="">
             {snapshot.displays.map((d) => (
               <DisplayRow
                 key={d.id}

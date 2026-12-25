@@ -21,8 +21,8 @@ export function ToolIdentityIcon({
     <span
       aria-hidden="true"
       data-tool-icon={id}
-      data-console-icon30=""
-      data-console-motion-paint30=""
+      data-console-icon=""
+      data-console-motion-paint=""
       style={{
         ...toolIdentityStyle(id),
         width: size,

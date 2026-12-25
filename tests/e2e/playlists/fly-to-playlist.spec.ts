@@ -52,7 +52,7 @@ async function watch(win: Page): Promise<void> {
     new MutationObserver((changes) => {
       for (const { addedNodes } of changes)
         for (const node of addedNodes)
-          if (node instanceof HTMLElement && node.dataset['showpiece31'] === 'fly') {
+          if (node instanceof HTMLElement && node.dataset['showpiece'] === 'fly') {
             const effect = node.getAnimations()[0]?.effect;
             const way = effect instanceof KeyframeEffect ? effect.getKeyframes().map(place) : [];
             const [from, to] = [place(undefined), place(undefined)];
@@ -79,7 +79,7 @@ async function watch(win: Page): Promise<void> {
     // eslint-disable-next-line @typescript-eslint/unbound-method -- called with its own element below
     const animate = Element.prototype.animate;
     Element.prototype.animate = function (...given) {
-      if (this.matches('[data-row-icon31]')) seen.bounced31++;
+      if (this.matches('[data-row-icon]')) seen.bounced31++;
       return animate.apply(this, given);
     };
   });
@@ -95,9 +95,9 @@ const quiet = async (win: Page) => {
 const drawn = (win: Page) =>
   win.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 async function nothingLeft(win: Page): Promise<void> {
-  await expect(win.locator('[data-showpiece31]')).toHaveCount(0);
+  await expect(win.locator('[data-showpiece]')).toHaveCount(0);
   await expect(win.locator('[data-lands31]')).toHaveCount(0);
-  await expect(win.locator('[data-roll-figures31]')).toHaveCount(0);
+  await expect(win.locator('[data-roll-figures]')).toHaveCount(0);
 }
 const middle = async (win: Page, selector: string) =>
   win
@@ -155,13 +155,13 @@ async function importMany(app: ElectronApplication, win: Page, files: string[]) 
     const seen = globalThis as unknown as Seen;
     seen.button31 = [];
     const look = () => {
-      const fill = el.querySelector<HTMLElement>('[data-console-work30="known"] > span');
+      const fill = el.querySelector<HTMLElement>('[data-console-work="known"] > span');
       const share = /scaleX\(([\d.]+)\)/u.exec(fill?.style.transform ?? '')?.[1];
       seen.button31.push({
-        state: el.getAttribute('data-console-work-state30'),
-        morph: el.getAttribute('data-console-work-morph30'),
+        state: el.getAttribute('data-console-work-state'),
+        morph: el.getAttribute('data-console-work-morph'),
         share: share === undefined ? null : Number(share),
-        ticked: el.querySelector('[data-console-work-label30][data-done]')
+        ticked: el.querySelector('[data-console-work-label][data-done]')
           ? el.getAttribute('aria-label')
           : null,
       });
@@ -170,8 +170,8 @@ async function importMany(app: ElectronApplication, win: Page, files: string[]) 
   });
   await button.click();
   await win.getByRole('menuitem', { name: 'Files…' }).click();
-  await expect(button).toHaveAttribute('data-console-work-state30', 'busy');
-  await expect(button).toHaveAttribute('data-console-work-state30', 'done', { timeout: 60_000 });
+  await expect(button).toHaveAttribute('data-console-work-state', 'busy');
+  await expect(button).toHaveAttribute('data-console-work-state', 'done', { timeout: 60_000 });
   // Its tick is there for a moment only, so it is asked of what the page saw.
   await expect
     .poll(() => win.evaluate(() => (globalThis as unknown as Seen).button31.map((s) => s.ticked)))
@@ -182,7 +182,7 @@ async function importMany(app: ElectronApplication, win: Page, files: string[]) 
   expect(shares).toEqual([...shares].sort((a, b) => a - b));
   expect(shares.filter((s) => s > 0 && s < 1).length).toBeGreaterThan(0);
   // Every time it was looked at with a count while it worked; with its tick it is the button again.
-  await expect(button).not.toHaveAttribute('data-console-work-morph30');
+  await expect(button).not.toHaveAttribute('data-console-work-morph');
   return new Set(seen.filter((s) => s.state === 'busy' && s.share !== null).map((s) => s.morph));
 }
 
@@ -217,7 +217,7 @@ test('an add flies in an arc from its press to its place, several as a fan of fi
 
     // The list in sight: seven files as a fan of five, into the playlist's own row, whose picture alone bounces.
     const row = playlist(win);
-    const count = row.locator('[data-roll-number30]');
+    const count = row.locator('[data-roll-number]');
     const at = await row.boundingBox();
     await win.evaluate(() => ((globalThis as unknown as Seen).bounced31 = 0));
     await pickNext(app, songs(7, 'Placeholder arti'));
@@ -227,7 +227,7 @@ test('an add flies in an arc from its press to its place, several as a fan of fi
     expect(fan).toHaveLength(5);
     const icon = await middle(
       win,
-      '[data-testid="playlist-node"]:has-text("Placeholder sabha") [data-row-icon31]',
+      '[data-testid="playlist-node"]:has-text("Placeholder sabha") [data-row-icon]',
     );
     for (const each of fan) {
       near(each.to, icon);

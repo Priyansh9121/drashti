@@ -24,11 +24,11 @@ export function consolePointerEnabled30(doc?: PointerDocument30): boolean {
   const root = doc?.documentElement?.dataset,
     body = doc?.body;
   return (
-    root?.['consoleMotion30'] === 'on' &&
-    root['consolePointer30'] === 'yes' &&
+    root?.['consoleMotion'] === 'on' &&
+    root['consolePointer'] === 'yes' &&
     root['arrangement'] === 'console' &&
     typeof body?.matches === 'function' &&
-    body.matches('.operator,.editor,[data-console-private30]') &&
+    body.matches('.operator,.editor,[data-console-private]') &&
     !body.matches('.output,.web,.program')
   );
 }
@@ -47,14 +47,14 @@ const forbidden =
  * card's own paint aside and back, and the second would keep the first one's nothing as the card's own, for good.
  */
 export const MAGNETIC30 =
-  '[data-console-magnetic30]:not([data-tilt31]), [data-testid="empty-new-playlist"], [data-testid="playlist-new"], [data-testid="import-button"], [data-testid="library-import"]';
+  '[data-console-magnetic]:not([data-tilt]), [data-testid="empty-new-playlist"], [data-testid="playlist-new"], [data-testid="import-button"], [data-testid="library-import"]';
 /**
  * The keys a band of light crosses, besides the leaning ones: the editor's. In the operator window no other key has it
  * (motion/operator/operator-motion.css), so that one pointed at is drawn once. Which of them now, styles/buttons.css (12) says.
  */
 const keys =
   "body.editor :is([data-variant='secondary'], [data-variant='strong'], .placed-tool-trigger[data-variant], .placed-tool-more[data-variant]):not([data-show-control], [data-header] *)";
-const cards = '[data-console-pointer-light30], [data-today-tile], [data-today-card]';
+const cards = '[data-console-pointer-light], [data-today-tile], [data-today-card]';
 
 /*
  * More to be felt while nothing is live (alpha.31, the owner: "could be more better in all sense, with buttons"): the
@@ -62,8 +62,8 @@ const cards = '[data-console-pointer-light30], [data-today-tile], [data-today-ca
  * of a card pointed at. What is pressed keeps its place; the keys of the show are never among them.
  */
 const leads31 =
-  '[data-variant="primary"]:not([data-show-control], [data-header] *, [data-tilt31] *, [data-testid="layer-bar"] *, [data-testid="simple-buttons"] *)';
-const edged31 = `${cards}, [data-tilt31]`;
+  '[data-variant="primary"]:not([data-show-control], [data-header] *, [data-tilt] *, [data-testid="layer-bar"] *, [data-testid="simple-buttons"] *)';
+const edged31 = `${cards}, [data-tilt]`;
 /** What a face drawn aside must not reach. */
 const pressed31 = 'button, a[href], input, select, textarea, summary, [role="button"], [role="tab"]';
 /** How far off the next button is looked for, on each side. */
@@ -105,7 +105,7 @@ export function installConsolePointer30(doc: Document): () => void {
   let band: HTMLSpanElement | null = null;
   const bandOfLight = () => {
     const cut = doc.createElement('span');
-    cut.setAttribute('data-console-band31', '');
+    cut.setAttribute('data-console-band', '');
     cut.setAttribute('aria-hidden', 'true');
     cut.append(doc.createElement('i'));
     return cut;
@@ -126,14 +126,14 @@ export function installConsolePointer30(doc: Document): () => void {
     host.style.boxShadow = saved.boxShadow;
     saved.face.remove();
     surfaces.delete(host);
-    host.removeAttribute('data-console-magnetic-active30');
+    host.removeAttribute('data-console-magnetic-active');
   };
   const surface = (host: HTMLElement) => {
     if (surfaces.has(host)) return;
     const style = win.getComputedStyle(host);
     const face = doc.createElement('span');
-    face.setAttribute('data-console-magnetic-face30', '');
-    face.setAttribute('data-console-magnetic-surface30', '');
+    face.setAttribute('data-console-magnetic-face', '');
+    face.setAttribute('data-console-magnetic-surface', '');
     face.setAttribute('aria-hidden', 'true');
     face.inert = true;
     Object.assign(face.style, {
@@ -159,7 +159,7 @@ export function installConsolePointer30(doc: Document): () => void {
     host.style.background = 'transparent';
     host.style.borderColor = 'transparent';
     host.style.boxShadow = 'none';
-    host.setAttribute('data-console-magnetic-active30', '');
+    host.setAttribute('data-console-magnetic-active', '');
     host.prepend(face);
   };
   const move = (node: HTMLElement, translate: string, ms: number, returning = false, done?: () => void) => {
@@ -185,11 +185,10 @@ export function installConsolePointer30(doc: Document): () => void {
     [...host.children].filter(
       (child): child is HTMLElement =>
         child instanceof win.HTMLElement &&
-        (child.hasAttribute('data-console-magnetic-face30') ||
-          child.hasAttribute('data-console-motion-paint30') ||
-          child.matches('[data-console-button-paint30]') ||
-          (host.hasAttribute('data-today-tile') &&
-            !child.hasAttribute('data-console-pointer-light-paint30'))),
+        (child.hasAttribute('data-console-magnetic-face') ||
+          child.hasAttribute('data-console-motion-paint') ||
+          child.matches('[data-console-button-paint]') ||
+          (host.hasAttribute('data-today-tile') && !child.hasAttribute('data-console-pointer-light-paint'))),
     );
   /** The room round a button: the ones beside it, and the box it is seen in. */
   const reachOf = (host: HTMLElement) => {
@@ -230,7 +229,7 @@ export function installConsolePointer30(doc: Document): () => void {
   const dim = (now: boolean) => {
     const going = edge;
     edge = null;
-    edgeHost?.removeAttribute('data-card-edged31');
+    edgeHost?.removeAttribute('data-card-edged');
     edgeHost = null;
     if (now) {
       going?.remove();
@@ -248,7 +247,7 @@ export function installConsolePointer30(doc: Document): () => void {
   };
   /** One light, on the edge of the card pointed at; on a card that holds its button, round the button. */
   const follow = (card: HTMLElement | null, x: number, y: number) => {
-    const inner = card?.dataset['tilt31'] ? card.querySelector<HTMLElement>(card.dataset['tilt31']) : card;
+    const inner = card?.dataset['tilt'] ? card.querySelector<HTMLElement>(card.dataset['tilt']) : card;
     const host = inner?.matches(':disabled, [aria-disabled="true"]') || !flourish31() ? null : inner;
     if (host !== edgeHost) {
       dim(false);
@@ -265,7 +264,7 @@ export function installConsolePointer30(doc: Document): () => void {
           ]
             .map((width) => `-${width}`)
             .join(' ');
-        if (style.position === 'static') host.setAttribute('data-card-edged31', '');
+        if (style.position === 'static') host.setAttribute('data-card-edged', '');
         host.prepend(edge);
         edge.animate([{ opacity: 0 }, { opacity: 1 }], CONSOLE_MOTION30.hover);
       }
@@ -342,7 +341,7 @@ export function installConsolePointer30(doc: Document): () => void {
       host &&
       !host.matches(':disabled,[aria-disabled="true"]') &&
       !host.closest(forbidden) &&
-      !host.querySelector(':scope > [data-answer-face31]')
+      !host.querySelector(':scope > [data-answer-face]')
     ) {
       surface(host);
       const box = boxOf(host);
@@ -363,7 +362,7 @@ export function installConsolePointer30(doc: Document): () => void {
       lightHost = card;
       if (card) {
         light = doc.createElement('span');
-        light.setAttribute('data-console-pointer-light-paint30', '');
+        light.setAttribute('data-console-pointer-light-paint', '');
         light.setAttribute('aria-hidden', 'true');
         light.inert = true;
         light.append(doc.createElement('i'));
@@ -398,7 +397,7 @@ export function installConsolePointer30(doc: Document): () => void {
   const changed = (records: MutationRecord[]) => {
     if (
       !consolePointerEnabled30(doc) ||
-      held?.matches(':disabled,[aria-disabled="true"],[data-console-work-state30="busy"]') ||
+      held?.matches(':disabled,[aria-disabled="true"],[data-console-work-state="busy"]') ||
       records.some((record) => record.attributeName === 'data-appearance')
     )
       reset();
@@ -408,13 +407,13 @@ export function installConsolePointer30(doc: Document): () => void {
     attributes: true,
     subtree: true,
     attributeFilter: [
-      'data-console-motion30',
-      'data-console-pointer30',
+      'data-console-motion',
+      'data-console-pointer',
       'data-arrangement',
       'data-appearance',
       'disabled',
       'aria-disabled',
-      'data-console-work-state30',
+      'data-console-work-state',
     ],
   });
   // Something went up while it was drawn aside or lit (a clicker, a phone): it is as it was. One held live already

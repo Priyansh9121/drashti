@@ -26,7 +26,7 @@ export function ImportNoticeLine({ item, canFindMissing }: { item: ImportNotice;
       data-testid="import-notice"
       data-notice-card=""
       // One to act on goes before those that came with it (motion/notices/notice-stack.ts).
-      data-waits31={(item.retry ?? (canFindMissing && item.findMissing)) ? '' : undefined}
+      data-waits={(item.retry ?? (canFindMissing && item.findMissing)) ? '' : undefined}
       className={cx(
         'mt-1 flex max-w-full gap-1.5 rounded-md border border-line/60 border-l-2 border-l-accent bg-panel-3/75 px-2 py-1 text-xs text-fg',
         item.whole ? 'items-start' : 'items-center',

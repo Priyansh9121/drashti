@@ -10,7 +10,7 @@
   pointer-events: none;
   contain: strict;
 }
-.light31 > [data-pool31] {
+.light31 > [data-pool] {
   position: absolute;
   color: var(--console-p1);
   /* A layer of its own only where a graphics chip moves it. Without one the light rests, and a layer would be put together
@@ -18,16 +18,16 @@
   :root[data-chip='yes'] & {
     will-change: transform, opacity;
   }
-  &[data-pool31='2'] {
+  &[data-pool='2'] {
     color: var(--console-p2);
   }
-  &[data-pool31='3'] {
+  &[data-pool='3'] {
     color: var(--console-p3);
   }
-  &[data-pool31='4'] {
+  &[data-pool='4'] {
     color: var(--console-p4);
   }
-  &[data-pool31='5'] {
+  &[data-pool='5'] {
     color: var(--console-p5);
   }
 }
@@ -47,7 +47,7 @@
   }
 }
 /* One long curve, lit along its middle, as the owner's picture. */
-.light31 > [data-arc31] {
+.light31 > [data-arc] {
   position: absolute;
   left: -20%;
   top: 74%;
@@ -76,10 +76,10 @@
 }
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   html[data-arrangement='console'][data-window-look='depth'][data-look-motion~='light'][data-appearance] {
-    --l31-glass: color-mix(in srgb, var(--console-s1) var(--console-pa), transparent);
-    --l31-veil: color-mix(in srgb, var(--console-bg) 34%, transparent);
+    --l-glass: color-mix(in srgb, var(--console-s1) var(--console-pa), transparent);
+    --l-veil: color-mix(in srgb, var(--console-bg) 34%, transparent);
     /* The window's ground, once, under the light; everything over it is clear or glass. */
-    & [data-light-ground31] {
+    & [data-light-ground] {
       background-color: var(--console-bg);
       /* Never the row's number typed to jump: it floats over the window, and standing in it it pushed LIVE and the bar. */
       & > :not(.light31, [data-testid='jump-box']) {
@@ -96,7 +96,7 @@
         [data-zone='bar'],
         [data-arrangement-slot='rail']
       ) {
-      background-color: var(--l31-glass);
+      background-color: var(--l-glass);
       & :is([data-zone], .arrangement-list-column, [data-testid='tool-drawer-scroll']) {
         background-color: transparent;
       }
@@ -118,11 +118,11 @@
        third of its strength, so that quiet words read 7 to 1 there wherever the light is, and still look quieter than the
        full ones. Where no light is behind it the ground looks as it did. */
     & [data-zone='middle'] {
-      background-color: var(--l31-veil);
+      background-color: var(--l-veil);
     }
     /* Five stronger lights: the middle's words are on glass, as the panels'. */
     &[data-look-motion~='blaze'] [data-zone='middle'] {
-      background-color: var(--l31-glass);
+      background-color: var(--l-glass);
     }
     &
       :is(
@@ -133,7 +133,7 @@
       background-color: transparent;
     }
     & :is(.today-card, .today-tile, .today-step, .today-chip, .today-quick-menu[data-variant]) {
-      background-color: var(--l31-glass);
+      background-color: var(--l-glass);
       &:hover {
         background-color: var(--console-s2);
       }

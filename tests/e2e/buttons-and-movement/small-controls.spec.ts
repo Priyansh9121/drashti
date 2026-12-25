@@ -28,7 +28,7 @@ test('small controls:97% private press, invisible targets and warm tooltip witho
     if (!smallBox) throw new Error('No compact native target');
     expect(smallArea.width).toBeGreaterThanOrEqual(smallBox.width);
     expect(smallArea.height).toBeGreaterThanOrEqual(smallBox.height);
-    expect(await win.locator('[data-hit-area30]').count()).toBe(0);
+    expect(await win.locator('[data-hit-area]').count()).toBe(0);
     expect(
       await small.evaluate((n) => [n.scrollWidth <= n.clientWidth, n.scrollHeight <= n.clientHeight]),
     ).toEqual([true, true]);
@@ -43,16 +43,14 @@ test('small controls:97% private press, invisible targets and warm tooltip witho
       );
     });
     await expect(win.locator('html')).toHaveCSS('--a30-press-scale', '0.97');
-    await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
+    await expect(win.locator('html')).toHaveAttribute('data-console-motion', 'on');
     const box = await button.boundingBox();
     if (!box) throw new Error('No Import');
     await win.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await win.mouse.down();
     await expect(button).toHaveJSProperty('disabled', false);
     expect(await button.evaluate((n) => n.matches(':active'))).toBe(true);
-    const label = button
-      .locator(':scope > [data-console-work-label30],:scope > [data-console-label30]')
-      .first();
+    const label = button.locator(':scope > [data-console-work-label],:scope > [data-console-label]').first();
     await expect
       .poll(() => label.evaluate((n) => new DOMMatrix(getComputedStyle(n).transform).a))
       .toBeCloseTo(0.97, 2);
@@ -63,15 +61,15 @@ test('small controls:97% private press, invisible targets and warm tooltip witho
     expect(await tips.count()).toBeGreaterThanOrEqual(2);
     await tips.nth(0).hover();
     await expect(win.locator('[role="tooltip"]')).toBeVisible();
-    await expect(win.locator('[role="tooltip"]')).not.toHaveAttribute('data-tooltip-instant30', '');
+    await expect(win.locator('[role="tooltip"]')).not.toHaveAttribute('data-tooltip-instant', '');
     await tips.nth(1).hover();
     const tip = win.locator('[role="tooltip"]');
-    await expect(tip).toHaveAttribute('data-tooltip-instant30', '');
+    await expect(tip).toHaveAttribute('data-tooltip-instant', '');
     expect(await tip.evaluate((n) => n.getAnimations({ subtree: true }).length)).toBe(0);
     await win.screenshot({ path: test.info().outputPath('small-controls.png') });
     await win.keyboard.press('Tab');
     await expect.poll(() => label.evaluate((n) => getComputedStyle(n).transform)).toBe('none');
-    expect(await win.locator('[data-show-control] [data-hit-area30]').count()).toBe(0);
+    expect(await win.locator('[data-show-control] [data-hit-area]').count()).toBe(0);
   } finally {
     await app.close();
   }

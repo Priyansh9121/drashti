@@ -51,7 +51,7 @@ test('pictures through each movement of the cards and the arrivals', async () =>
     /** Held once something of this moves, where it does not begin at once (the fan waits for a mouse that rests). */
     within?: string,
     /** What is held with it. */
-    all = '[data-tilt31]',
+    all = '[data-tilt]',
   ) => {
     if (only && !only.includes(name.split('-')[0] ?? '')) return;
     for (const [i, at] of moments.entries()) {
@@ -107,7 +107,7 @@ test('pictures through each movement of the cards and the arrivals', async () =>
       async () => over(card, 0.12, 0.45),
       away.bind(null, win),
       26,
-      '.card-fan31 > *',
+      '.card-fan > *',
     );
     await film(
       'fan-tile',
@@ -116,7 +116,7 @@ test('pictures through each movement of the cards and the arrivals', async () =>
       async () => over(win.getByTestId('today-recent').first(), 0.2, 0.5),
       away.bind(null, win),
       26,
-      '.card-fan31 > *',
+      '.card-fan > *',
     );
     // 13: the greeting.
     await film(
@@ -211,7 +211,7 @@ test('pictures through each movement of the cards and the arrivals', async () =>
       await answersLate(app, 'playlists:items', 2600);
       const wipe = async (at: number) => {
         await win.waitForFunction(() => document.querySelector('[data-phase="leaving"]') !== null);
-        await holdAt(win, at, '[data-operator-skeleton30]');
+        await holdAt(win, at, '[data-operator-skeleton]');
       };
       for (const [i, at] of [20, 80, 140, 200, 260].entries()) {
         await rows31(i % 2 ? NAMES.PLAYLIST : RECENT[0]).click();
@@ -267,7 +267,7 @@ test('pictures through each movement of the cards and the arrivals', async () =>
     if (wants('empty'))
       for (const [i, at] of [60, 160, 260, 360, 520].entries()) {
         await openSection(win, 'messages');
-        const held = catchAt(win, at, '[data-word-reveal31]');
+        const held = catchAt(win, at, '[data-word-reveal]');
         await win.getByTestId('tool-rail-audio').click();
         await held;
         await letTimePass(win, 700, 'the panel has grown out of its button, its words held');

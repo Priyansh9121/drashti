@@ -59,7 +59,7 @@ function TimerRow({ t, shown, onLook }: { t: TimerState; shown: boolean; onLook:
           <TimerText timer={t} />
         </span>
       </div>
-      <div data-tool-keys31="" className="flex flex-wrap gap-1">
+      <div data-tool-keys="" className="flex flex-wrap gap-1">
         <TimerKeys timer={t} />
         <Button
           size="sm"

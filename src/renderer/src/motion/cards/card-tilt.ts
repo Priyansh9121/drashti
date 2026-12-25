@@ -30,11 +30,11 @@ export const CARD_TILT31 = {
  * A card. One that is not itself the button names its button here (a CSS selector): that leans with it, and a press on
  * the flat card just off its leaning edge is the button's too.
  */
-const CARD = '[data-tilt31]';
+const CARD = '[data-tilt]';
 /** What keeps its place on a leaning card: a button in it, which must be where it was when it is pressed. */
-const STILL = '[data-tilt-still31]';
+const STILL = '[data-tilt-still]';
 /** A card with a QR code on it. */
-const CODE = 'tiltCode31';
+const CODE = 'tiltCode';
 const FORBIDDEN =
   '[data-show-control], [data-live-preview], [data-slide-id], [data-testid="live-preview"], [data-testid="slide-grid"]';
 /** A tile lower than this is a row of a list (the wallpapers in a narrow column): rows never lean. */
@@ -134,7 +134,7 @@ export function installCardTilt31(doc: Document): () => void {
       boxShadow: style.boxShadow,
       inset: `-${style.borderTopWidth} -${style.borderRightWidth} -${style.borderBottomWidth} -${style.borderLeftWidth}`,
     });
-    const button = host.dataset['tilt31'] ? host.querySelector(host.dataset['tilt31']) : null;
+    const button = host.dataset['tilt'] ? host.querySelector(host.dataset['tilt']) : null;
     light.style.borderRadius =
       style.borderRadius === '0px' && button ? win.getComputedStyle(button).borderRadius : style.borderRadius;
     light.style.inset = sheet.style.inset;
@@ -149,9 +149,9 @@ export function installCardTilt31(doc: Document): () => void {
     const box = host.getBoundingClientRect();
     const { background, borderColor, boxShadow } = host.style;
     const sheet = doc.createElement('span');
-    sheet.setAttribute('data-tilt-sheet31', '');
+    sheet.setAttribute('data-tilt-sheet', '');
     const light = doc.createElement('span');
-    light.setAttribute('data-tilt-light31', '');
+    light.setAttribute('data-tilt-light', '');
     light.append(doc.createElement('i'));
     for (const made of [sheet, light]) {
       made.setAttribute('aria-hidden', 'true');
@@ -166,21 +166,21 @@ export function installCardTilt31(doc: Document): () => void {
     card.sheet.remove();
     card.light.remove();
     for (const part of card.turned) {
-      part.removeAttribute('data-tilt-part31');
+      part.removeAttribute('data-tilt-part');
       (part as HTMLElement).style.removeProperty('transform');
       (part as HTMLElement).style.removeProperty('transform-origin');
     }
     // Its own paint is back in one frame: eased, the card would fade in under its words.
     Object.assign(host.style, card.own);
-    host.style.removeProperty('--tilt-ms31');
-    host.removeAttribute('data-tilting31');
+    host.style.removeProperty('--tilt-ms');
+    host.removeAttribute('data-tilting');
     host.getBoundingClientRect();
     host.style.removeProperty('transition');
   };
 
   const draw = (card: Held, x: number, y: number, lift: number, light: number, ms: number) => {
     const { host, box } = card;
-    host.style.setProperty('--tilt-ms31', `${String(ms)}ms`);
+    host.style.setProperty('--tilt-ms', `${String(ms)}ms`);
     const to = turn(x, y, lift);
     for (const part of parts(host)) {
       const { style } = part as HTMLElement;
@@ -191,7 +191,7 @@ export function installCardTilt31(doc: Document): () => void {
         // Flat first, so that what is new on the card turns with the rest rather than standing there turned.
         style.transform = turn(0, 0, 0);
         part.getBoundingClientRect();
-        part.setAttribute('data-tilt-part31', '');
+        part.setAttribute('data-tilt-part', '');
       }
       style.transform = to;
     }
@@ -277,7 +277,7 @@ export function installCardTilt31(doc: Document): () => void {
     if (held?.host !== found) {
       flatten(CARD_TILT31.flatMs);
       if (found.offsetHeight < ROW_HEIGHT) return;
-      found.setAttribute('data-tilting31', '');
+      found.setAttribute('data-tilting', '');
       held = hold(found);
       // One just let go comes back with the copy it had, from before it was chosen.
       repaint = true;
@@ -293,7 +293,7 @@ export function installCardTilt31(doc: Document): () => void {
   /** The button of the card a press began on, or just outside, and where it stands with the card flat. */
   let pressedOn: { host: HTMLElement; button: HTMLElement; box: DOMRect } | null = null;
   const buttonOf = ({ host, box }: Held): typeof pressedOn => {
-    const named = host.dataset['tilt31'];
+    const named = host.dataset['tilt'];
     const button = named ? host.querySelector<HTMLElement>(named) : host;
     if (!button) return null;
     return {
@@ -345,12 +345,7 @@ export function installCardTilt31(doc: Document): () => void {
   });
   watching.observe(doc.documentElement, {
     attributes: true,
-    attributeFilter: [
-      'data-console-motion30',
-      'data-console-pointer30',
-      'data-arrangement',
-      'data-appearance',
-    ],
+    attributeFilter: ['data-console-motion', 'data-console-pointer', 'data-arrangement', 'data-appearance'],
   });
   // Something went up while a card leant (a clicker, a phone): it lies down.
   const stopShow = followShow31(() => {

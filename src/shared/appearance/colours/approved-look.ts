@@ -60,7 +60,7 @@ function stateWords(paints: ApprovedColour30['t'] | undefined, ground: 'live' | 
   );
 }
 
-/** How much of the ground's own colour, in hundredths, lies between the moving light and the middle's words (--l31-veil in
+/** How much of the ground's own colour, in hundredths, lies between the moving light and the middle's words (--l-veil in
     styles/light.css says the same): `wbg` in the colours is the ground through it. */
 export const VEIL31 = 34;
 

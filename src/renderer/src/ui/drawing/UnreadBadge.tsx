@@ -55,8 +55,8 @@ export function UnreadBadge30({
     <span
       {...props}
       ref={ref}
-      data-unread-arrival30=""
-      data-unread-count30={count}
+      data-unread-arrival=""
+      data-unread-count={count}
       style={{ display: 'inline-flex', ...props.style }}
     >
       {children ?? (

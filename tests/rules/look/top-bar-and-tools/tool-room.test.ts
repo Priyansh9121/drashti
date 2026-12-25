@@ -9,7 +9,7 @@ const value = (body = '', name = '') =>
 
 it('what a tool scrolls clear of is the fade its box is drawn with', () => {
   const fade = /EDGE_FADE_PX = (\d+);/u.exec(read('operator/tools/tool-accordion.ts'))?.[1] ?? 'none';
-  expect(read('ui/lists/scroll-edges.css')).toContain(`--edge-bottom30: ${fade}px;`);
+  expect(read('ui/lists/scroll-edges.css')).toContain(`--edge-bottom: ${fade}px;`);
 });
 
 it('Import… has its icon’s room as its neighbours’ icons have theirs, in a small window too', () => {

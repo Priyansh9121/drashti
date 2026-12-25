@@ -158,7 +158,7 @@ test('a light slows down where it is and stays there with the screens cleared: n
       new MutationObserver(() => {
         marks[lit?.dataset['lit'] === 'true' ? 'up' : 'down'] = performance.now();
       }).observe(lit ?? document.body, { attributes: true, attributeFilter: ['data-lit'] });
-      const pools = [...document.querySelectorAll<HTMLElement>('[data-pool31]')];
+      const pools = [...document.querySelectorAll<HTMLElement>('[data-pool]')];
       const look = () => {
         const pass = document.querySelector('[data-look-touch="sweep"]')?.getAnimations()[0];
         seen.push({

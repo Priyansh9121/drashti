@@ -3,10 +3,10 @@
  * tick when chosen) worn as a 3D key (styles/buttons.css) with a small screen let into it. Everything in the screen
  * is measured in the screen's own width (cqw), so a larger tile is the same picture, larger.
  */
-.tg31-group + .tg31-group {
+.tg-group + .tg-group {
   margin-top: 20px;
 }
-.tg31-group h3 {
+.tg-group h3 {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -14,22 +14,22 @@
   font-size: var(--text-sm);
   font-weight: 700;
 }
-.tg31-big h3 {
+.tg-big h3 {
   font-size: var(--text-base);
 }
-.tg31-big h3 svg {
+.tg-big h3 svg {
   color: var(--color-accent);
 }
-.tg31-tiles {
+.tg-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
   gap: 10px;
 }
-.tg31-big .tg31-tiles {
+.tg-big .tg-tiles {
   /* One full row each, six in it. */
   grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
 }
-.tg31-tile {
+.tg-tile {
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -37,7 +37,7 @@
   border-radius: 11px;
   contain-intrinsic-size: auto 118px;
 }
-.tg31-plain {
+.tg-plain {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -47,7 +47,7 @@
   font-size: var(--text-sm);
   font-weight: 500;
 }
-.tg31-name {
+.tg-name {
   display: flex;
   flex: 1;
   align-items: center;
@@ -59,28 +59,28 @@
   /* Two lines of Devanagari or Gujarati, with their marks above and below, stand clear of each other. */
   line-height: 1.35;
 }
-.tg31-big .tg31-name {
+.tg-big .tg-name {
   font-size: var(--text-sm);
 }
-.tg31-name > :first-child {
+.tg-name > :first-child {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 /* The chosen one's tick: a mark on a disc, plain at arm's length. */
-[data-chosen] > .tg31-name [data-chosen-mark],
-.tg31-plain[data-chosen] [data-chosen-mark] {
+[data-chosen] > .tg-name [data-chosen-mark],
+.tg-plain[data-chosen] [data-chosen-mark] {
   width: 18px;
   height: 18px;
   border-radius: 50%;
   background: var(--color-fg);
 }
-.tg31-tile [data-chosen-mark] svg,
-.tg31-plain [data-chosen-mark] svg {
+.tg-tile [data-chosen-mark] svg,
+.tg-plain [data-chosen-mark] svg {
   /* The key's own face: it stands dark on a light panel in some looks. */
   stroke: var(--k3-face-b, var(--color-panel));
 }
-.tg31-note {
+.tg-note {
   display: flex;
   flex-shrink: 0;
   align-items: baseline;
@@ -93,16 +93,16 @@
   font-size: var(--text-sm);
   line-height: 1.45;
 }
-.tg31-note > b,
-.tg31-note > .tabular-nums {
+.tg-note > b,
+.tg-note > .tabular-nums {
   flex-shrink: 0;
 }
-.tg31-note > .tabular-nums {
+.tg-note > .tabular-nums {
   color: var(--color-muted);
 }
 
 /* The small screen: always dark round its edge, whatever the look, as a screen is. */
-.tg31-sample {
+.tg-sample {
   position: relative;
   aspect-ratio: 16 / 9;
   overflow: hidden;
@@ -117,20 +117,20 @@
     0 1px 0 1px rgb(255 255 255 / 14%);
   contain: strict;
 }
-.tg31-sample :is(canvas, svg, [data-part], [data-transition-door]) {
+.tg-sample :is(canvas, svg, [data-part], [data-transition-door]) {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
-.tg31-sample [data-part] {
+.tg-sample [data-part] {
   background-size: 100% 100%;
 }
-.tg31-sample [data-part='black'] {
+.tg-sample [data-part='black'] {
   opacity: 0;
   background: #000000;
 }
-.tg31-sample p {
+.tg-sample p {
   position: absolute;
   inset-inline: 0;
   top: 19%;
@@ -141,27 +141,27 @@
   text-align: center;
   white-space: nowrap;
 }
-.tg31-sample p:not(:first-child) {
+.tg-sample p:not(:first-child) {
   top: 62%;
   font-size: 6.2cqw;
   font-weight: 500;
 }
-.tg31-sample[data-sample='refrain-hold'] p {
+.tg-sample[data-sample='refrain-hold'] p {
   top: 24%;
   font-size: 11cqw;
   font-weight: 700;
 }
-.tg31-sample[data-sample='refrain-hold'] p:not(:first-child) {
+.tg-sample[data-sample='refrain-hold'] p:not(:first-child) {
   top: 62%;
 }
-.tg31-sample p span {
+.tg-sample p span {
   display: inline-block;
 }
-.tg31-sample p > span:not(:first-child) {
+.tg-sample p > span:not(:first-child) {
   margin-left: 0.28em;
 }
 /* Where both slides' words fade through each other in one place, each is told from the other by standing apart. */
-.tg31-sample:is(
+.tg-sample:is(
     [data-sample='dissolve'],
     [data-sample='focus-pull'],
     [data-sample='zoom'],
@@ -173,7 +173,7 @@
   :is([data-part='words-out'], [data-part='rule-out']) {
   left: -23%;
 }
-.tg31-sample:is(
+.tg-sample:is(
     [data-sample='dissolve'],
     [data-sample='focus-pull'],
     [data-sample='zoom'],
@@ -185,7 +185,7 @@
   :is([data-part='words-in'], [data-part='rule-in']) {
   left: 23%;
 }
-.tg31-sample hr {
+.tg-sample hr {
   position: absolute;
   top: 56.5%;
   left: 41%;
@@ -194,22 +194,22 @@
   border: 0;
   background: currentcolor;
 }
-.tg31-sample
+.tg-sample
   :is([data-transition-line], [data-transition-sweep], [data-transition-light], [data-transition-flash]) {
   position: absolute;
   opacity: 0;
 }
-.tg31-sample [data-transition-line] {
+.tg-sample [data-transition-line] {
   left: 0;
   background: currentcolor;
 }
-.tg31-sample :is([data-transition-light], [data-transition-flash]) {
+.tg-sample :is([data-transition-light], [data-transition-flash]) {
   inset: 0;
 }
-.tg31-sample [data-transition-flash] {
+.tg-sample [data-transition-flash] {
   background: #ffffff;
 }
-.tg31-sample [data-transition-sweep] {
+.tg-sample [data-transition-sweep] {
   z-index: 3;
   inset: 0 auto 0 0;
   width: 18%;

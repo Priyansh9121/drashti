@@ -93,7 +93,7 @@ export function standBeside31(
   const look = (opening: boolean) => {
     const on = showAsked31();
     // The place over the window takes no press then; the dim, cut open over what is lit, and the paper do (Dialog.tsx).
-    room.toggleAttribute('data-beside-show31', on);
+    room.toggleAttribute('data-beside-show', on);
     if (on && !end && (place === 'always' || (opening && place === 'fits')))
       end = keepBeside31(room, place === 'always' ? undefined : paper);
   };

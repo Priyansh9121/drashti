@@ -143,7 +143,7 @@ describe('a status card that comes while a long message stands there', () => {
     const box = (height: number, nth = -1) => ({
       height,
       offsetHeight: height,
-      hasAttribute: (name: string) => name === 'data-hall31' && nth >= 0 && nth === holds.hall,
+      hasAttribute: (name: string) => name === 'data-hall' && nth >= 0 && nth === holds.hall,
     });
     let front = box(0);
     vi.stubGlobal('getComputedStyle', (part: { height?: number }) => ({

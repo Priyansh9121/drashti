@@ -350,7 +350,7 @@ test('the Gujarati greeting is the largest thing on Today, one whole line at eve
       for (const el of place.querySelectorAll('[data-today] *'))
         if (
           !greeting.contains(el) &&
-          !el.closest('[data-today-thumb], [data-card-fan31]') &&
+          !el.closest('[data-today-thumb], [data-card-fan]') &&
           Number.parseFloat(getComputedStyle(el).fontSize) * 1.5 > size
         )
           out.push(`“${el.textContent.trim().slice(0, 30)}” is nearly as large`);

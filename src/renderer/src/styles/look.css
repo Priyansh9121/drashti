@@ -4,7 +4,7 @@
  */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   html[data-arrangement='console'][data-window-look='depth'][data-appearance] {
-    --l31-soft: inset 0 0 0 1px var(--console-ln);
+    --l-soft: inset 0 0 0 1px var(--console-ln);
 
     /* 1. LIVE: one red frame, no second corners over it, and no line under Next. */
     & [data-testid='live-corners'] [data-corner],
@@ -57,7 +57,7 @@
       border-color: transparent;
     }
     /* Audience and Stage: a dot and the word, as the picture; the small screen only where the words have no room. */
-    & [data-header][data-header-words-fit] [data-testid='screen-switches'] [data-console-icon30] {
+    & [data-header][data-header-words-fit] [data-testid='screen-switches'] [data-console-icon] {
       display: none;
     }
     & [data-header] h1 {
@@ -69,7 +69,7 @@
       z-index: 1;
       box-shadow:
         1px 0 0 var(--console-ln),
-        1px 0 0 var(--l31-glass, var(--console-s1));
+        1px 0 0 var(--l-glass, var(--console-s1));
     }
     & [data-header] [data-top-group] {
       gap: 6px;
@@ -117,7 +117,7 @@
     /* 4. Buttons: filled and soft inside one faint line, as the picture. */
     & :is([data-variant='secondary'], [data-variant='strong']):not(:disabled):not([data-header] *) {
       background-color: var(--console-s2);
-      box-shadow: var(--l31-soft);
+      box-shadow: var(--l-soft);
       &:hover {
         background-color: var(--console-s3);
       }
@@ -125,13 +125,13 @@
     &
       :is([data-testid='layer-bar'], [data-testid='simple-buttons'])
       :is([data-clear-room] > button, [data-testid='bar-lower-thirds']) {
-      box-shadow: var(--l31-soft);
+      box-shadow: var(--l-soft);
     }
     /* In an open tool, whose cards have the buttons' own fill, and for the two that cover or empty the screens: a step up. */
     & .arrangement-tool-body :is([data-variant='secondary'], [data-variant='strong']):not(:disabled),
     & [data-bar-room='clear-all'] button:not(:disabled):not([data-header] *),
     & :is([data-testid='blackout-button'], [data-testid='simple-blackout'])[data-dimmed='true'] {
-      --console-work-face-ground30: var(--console-s3);
+      --console-work-face-ground: var(--console-s3);
       background-color: var(--console-s3);
       &:hover {
         background-color: color-mix(in oklab, var(--console-s3), var(--console-tx) 6%);
@@ -140,18 +140,18 @@
     /* A button that shows its work is painted by a face of its own: the same fill as the buttons beside it, and no gold
        while it cannot be pressed. */
     & :is([data-variant='secondary'], [data-variant='strong']) {
-      --console-work-face-ground30: var(--console-s2);
+      --console-work-face-ground: var(--console-s2);
       &:not(:disabled):hover {
-        --console-work-face-ground30: var(--console-s3);
+        --console-work-face-ground: var(--console-s3);
       }
     }
     &
       [data-variant='primary']:disabled:not(
-        [data-console-work-state30='busy'],
-        [data-console-work-state30='done']
+        [data-console-work-state='busy'],
+        [data-console-work-state='done']
       ) {
-      --console-work-face-ground30: var(--console-s2);
-      --console-work-face-image30: none;
+      --console-work-face-ground: var(--console-s2);
+      --console-work-face-image: none;
       background-color: var(--console-s2);
       background-image: none;
       border-color: transparent;
@@ -200,15 +200,15 @@
           display: none;
         }
         /* Which slide comes, said beside "Up next": at its name's end a long name cut it off. */
-        &[data-up-next-slide31] > span:nth-of-type(2) {
+        &[data-up-next-slide] > span:nth-of-type(2) {
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
           &::after {
-            content: var(--up-next-slide31);
+            content: var(--up-next-slide);
           }
         }
-        & [data-up-next-number31] {
+        & [data-up-next-number] {
           display: none;
         }
         & > span:last-child {
@@ -378,7 +378,7 @@
         [data-testid='wallpaper-button'],
         [data-testid='simple-wallpaper']
       )[data-dimmed='true'] {
-      box-shadow: var(--l31-soft);
+      box-shadow: var(--l-soft);
     }
 
     /* The open tool's name beside its fold, as every small title, in both modes. */
@@ -495,7 +495,7 @@
       padding-inline: calc(var(--room-panel) + 3px) calc(var(--room-panel) - 5px);
       &::before {
         inset: calc(var(--room-gap) - 3px) calc(var(--room-panel) - 8px) 3px var(--room-panel);
-        box-shadow: var(--l31-soft);
+        box-shadow: var(--l-soft);
       }
       & > button {
         justify-content: center;
@@ -576,18 +576,18 @@
       }
     }
     /* A button with a painted face of its own hides an inner line: its line is its border. */
-    & [data-variant]:not([data-variant='primary']):has(> [data-console-work-face30]) {
+    & [data-variant]:not([data-variant='primary']):has(> [data-console-work-face]) {
       border-color: var(--console-ln);
     }
     & .today-quick-menu[data-variant] {
       padding-inline: 12px;
       gap: 10px;
       font-weight: 500;
-      --console-work-face-ground30: var(--console-s1);
+      --console-work-face-ground: var(--console-s1);
       &:not(:disabled):hover {
-        --console-work-face-ground30: var(--console-s2);
+        --console-work-face-ground: var(--console-s2);
       }
-      & > :is([data-console-icon30], svg) {
+      & > :is([data-console-icon], svg) {
         /* 16 px in the room of its neighbours' icons, 32 px and 20 in a small window: its words start where theirs do. */
         margin-inline: 8px;
         @media (max-width: 1199px) {

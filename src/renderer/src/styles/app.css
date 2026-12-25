@@ -515,7 +515,7 @@ body.web {
 
   /* Any other scroller whose things stand at its own edge has room round them for the whole ring, the things where they
      were: in the media picker and the lists of layouts its edge cut the ring on two or three sides. */
-  .ring-room31 {
+  .ring-room {
     box-sizing: content-box;
     margin: -4px;
     padding: 4px;
@@ -544,7 +544,7 @@ body.web {
 
   /* A tick or a round choice in the colour's own accent, never the computer's (alpha.31): 4.5:1 or more on its panel in
      all 55 colours, where the main button's colour is as little as 1.2. In the operator's windows alone. */
-  body:is(.operator, .editor, [data-console-private30]) input:is([type='checkbox'], [type='radio']) {
+  body:is(.operator, .editor, [data-console-private]) input:is([type='checkbox'], [type='radio']) {
     accent-color: var(--color-accent);
   }
 
@@ -699,7 +699,7 @@ body.web {
    * They change in the same frame as the screens.
    */
   [data-show-control],
-  [data-show-control] *:not([data-console-motion-paint30]),
+  [data-show-control] *:not([data-console-motion-paint]),
   [data-show-control]::before,
   [data-show-control]::after {
     transition: none !important;

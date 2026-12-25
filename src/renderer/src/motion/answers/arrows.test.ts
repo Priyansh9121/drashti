@@ -122,7 +122,7 @@ it('a round one turns itself: no second one', () => {
 
 it.each([
   ['a show control', '.lucide-chevron-right', '[data-show-control]'],
-  ['the Sabha flow’s Next', '.lucide-chevron-right', '[data-arrow-still31]'],
+  ['the Sabha flow’s Next', '.lucide-chevron-right', '[data-arrow-still]'],
   ['a playlist row’s Up', '.lucide-arrow-up', '[data-move]'],
   ['a menu’s arrow', '.lucide-chevron-down', '[aria-haspopup]'],
   ['a fold’s arrow', '.lucide-chevron-right [data-fold-chevron]', 'button'],

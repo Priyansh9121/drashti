@@ -41,7 +41,7 @@ let styled = 0;
 let shown: string[] = [];
 let watching: (() => void)[] = [];
 const body = {
-  append: (canvas: { dataset: Record<string, string> }) => shown.push(canvas.dataset['showpiece31'] ?? ''),
+  append: (canvas: { dataset: Record<string, string> }) => shown.push(canvas.dataset['showpiece'] ?? ''),
 };
 const list = { isConnected: true, parentElement: body, querySelectorAll: () => page };
 const drawn = (width: number, height: number) => ({
@@ -58,7 +58,7 @@ const canvasOf = () => {
     style: {},
     setAttribute: () => undefined,
     remove: () => {
-      shown.splice(shown.indexOf(dataset['showpiece31'] ?? ''), 1);
+      shown.splice(shown.indexOf(dataset['showpiece'] ?? ''), 1);
     },
     getContext: () => ({
       canvas,

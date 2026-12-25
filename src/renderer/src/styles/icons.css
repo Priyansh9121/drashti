@@ -4,7 +4,7 @@
  * heavier its line on the grid: about 1.5 px in the window at every size. An icon that asks for a line of its own keeps
  * it, and so does one in a picture of the screens. No box changes.
  */
-:where(body:is(.operator, .editor, [data-console-private30]) :not([data-a11y-picture], [data-a11y-picture] *))
+:where(body:is(.operator, .editor, [data-console-private]) :not([data-a11y-picture], [data-a11y-picture] *))
   > svg.lucide[stroke-width='2'] {
   &:is([width='10'], [width='11'], [width='12'], [width='13']) {
     stroke-width: 2.75;

@@ -311,7 +311,7 @@ export function paintStructuralWarmUp(root: HTMLElement, frame: number): void {
     nativePictures.get(canvas)?.(frame);
   // LOOK31 BEGIN again
   // Its curve is drawn again each turn, and what lies on it with it, in part of its tile.
-  for (const curve of root.querySelectorAll<SVGElement>('[data-warm-look31] path'))
+  for (const curve of root.querySelectorAll<SVGElement>('[data-warm-look] path'))
     curve.style.strokeOpacity = frame % 2 === 0 ? '1' : '0.99';
   // LOOK31 END again
   root.querySelectorAll<HTMLElement>('[data-warm-structure-copy]').forEach((copy, index) => {
@@ -826,7 +826,7 @@ function StructuralDrawing({
             (arrangement-left.css). The row stands above that part and is as high as the Library's: the shadow of a
             lower one is drawn another way. Beside it the metal line, alone on its tile (shine.css). */}
         <div
-          data-warm-look31=""
+          data-warm-look=""
           style={{
             position: 'absolute',
             left: 8,

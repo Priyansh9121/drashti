@@ -10,7 +10,7 @@ const watchLeans = (win: Page) =>
     page.leans30 = [];
     new MutationObserver((changes) => {
       for (const { target } of changes)
-        if (target instanceof HTMLElement && target.matches('[data-console-drag-ghost30]'))
+        if (target instanceof HTMLElement && target.matches('[data-console-drag-ghost]'))
           page.leans30?.push(Math.abs(Number.parseFloat(target.style.rotate) || 0));
     }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['style'] });
   });
@@ -32,7 +32,7 @@ const watchReturn = (win: Page) =>
     page.return30 = null;
     const watch = new MutationObserver((changes) => {
       for (const { target } of changes)
-        if (target instanceof HTMLElement && target.matches('[data-console-drag-return30]')) {
+        if (target instanceof HTMLElement && target.matches('[data-console-drag-return]')) {
           const { width, height } = target.getBoundingClientRect();
           page.return30 = {
             seen: width > 0 && height > 0 && getComputedStyle(target).visibility === 'visible',
@@ -42,7 +42,7 @@ const watchReturn = (win: Page) =>
           return;
         }
     });
-    watch.observe(document.body, { subtree: true, attributeFilter: ['data-console-drag-return30'] });
+    watch.observe(document.body, { subtree: true, attributeFilter: ['data-console-drag-return'] });
   });
 for (const id of ['s58', 's37'])
   test(`${id}: private faces, liquid heart and real native drag stay bounded and preserve Undo`, async () => {
@@ -57,7 +57,7 @@ for (const id of ['s58', 's37'])
       const state = await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot());
       const sheet = await openLibrary(win),
         button = sheet.getByRole('button', { name: 'Import…', exact: true });
-      await expect(button).toHaveAttribute('data-console-magnetic30', '');
+      await expect(button).toHaveAttribute('data-console-magnetic', '');
       await sheet.evaluate(async (node) => {
         await Promise.all(
           node
@@ -69,7 +69,7 @@ for (const id of ['s58', 's37'])
       const before = await button.boundingBox();
       if (!before) throw new Error('No native Import target');
       await win.mouse.move(before.x + before.width - 2, before.y + before.height / 2);
-      const face = button.locator('[data-console-magnetic-surface30]');
+      const face = button.locator('[data-console-magnetic-surface]');
       await expect(face).toHaveCount(1);
       await face.evaluate((node) => node.getAnimations().forEach((animation) => animation.finish()));
       const offset = await face.evaluate((node) =>
@@ -86,8 +86,8 @@ for (const id of ['s58', 's37'])
       const dialog = win.getByTestId('appearance-dialog'),
         favourite = dialog.getByTestId('appearance-favourite');
       await expect(favourite).toBeVisible();
-      const heart = favourite.locator('[data-liquid-heart30]'),
-        wave = heart.locator('[data-heart-wave30]');
+      const heart = favourite.locator('[data-liquid-heart]'),
+        wave = heart.locator('[data-heart-wave]');
       // Held part-way by the page itself as it begins: on a busy computer its half second is over before a test can look.
       await wave.evaluate((node) => {
         node.addEventListener(
@@ -111,7 +111,7 @@ for (const id of ['s58', 's37'])
       await expect(wave).toHaveCSS('transform', 'matrix(1, 0, 0, 1, -24, -3)');
       const card = dialog.getByTestId('appearance-choice').first();
       await card.hover();
-      const light = card.locator('[data-console-pointer-light-paint30] > i');
+      const light = card.locator('[data-console-pointer-light-paint] > i');
       await expect(light).toHaveCSS('width', '180px');
       await expect(light).toHaveCSS('opacity', '0.34');
       await win.screenshot({ path: test.info().outputPath(`${id}-pointer-light.png`) });
@@ -119,7 +119,7 @@ for (const id of ['s58', 's37'])
       await favourite.click();
       await expect(heart).toHaveAttribute('data-filled', 'false');
       expect(await wave.evaluate((node) => node.getAnimations().length)).toBe(0);
-      await expect(dialog.locator('[data-console-pointer-light-paint30]')).toHaveCount(0);
+      await expect(dialog.locator('[data-console-pointer-light-paint]')).toHaveCount(0);
       await win.emulateMedia({ reducedMotion: 'no-preference' });
       await win.keyboard.press('Escape');
       await closeLibrary(win);
@@ -168,7 +168,7 @@ for (const id of ['s58', 's37'])
       await win.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
       await win.mouse.down();
       await win.mouse.move(from.x + from.width / 2 + 12, from.y + from.height / 2 + 12, { steps: 4 });
-      const ghost = win.locator('[data-console-drag-ghost30]');
+      const ghost = win.locator('[data-console-drag-ghost]');
       await expect(ghost).toBeVisible();
       const edge = await rows.last().evaluate((node) => {
         const list = node.closest(
@@ -202,7 +202,7 @@ for (const id of ['s58', 's37'])
       expect((Math.sin((lean * Math.PI) / 180) * from.width) / 2).toBeLessThanOrEqual(30.01);
       await win.screenshot({ path: test.info().outputPath(`${id}-native-drag.png`) });
       await win.mouse.up();
-      await expect(win.locator('[data-console-drag-return30]')).toHaveCount(0);
+      await expect(win.locator('[data-console-drag-return]')).toHaveCount(0);
       await expect(ghost).toHaveCount(0);
       await expect
         .poll(async () =>
@@ -234,7 +234,7 @@ for (const id of ['s58', 's37'])
       await win.mouse.move(cancelFrom.x + cancelFrom.width / 2, 8, { steps: 4 });
       await watchReturn(win);
       await win.mouse.up();
-      const returned = win.locator('[data-console-drag-return30]');
+      const returned = win.locator('[data-console-drag-return]');
       const flight = () =>
         win.evaluate(() => (globalThis as { return30?: { seen: boolean; durations: unknown[] } }).return30);
       await expect.poll(flight).toMatchObject({ seen: true });

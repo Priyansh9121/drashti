@@ -42,7 +42,7 @@ for (const colour of ['s58', 's37']) {
         make = editor.getByRole('button', { name: /^Make slides/ });
       await expect(make).toBeEnabled();
       await expect(make).not.toHaveAttribute('data-show-control', '');
-      await make.locator('[data-console-shine30] > span').evaluate((node) => {
+      await make.locator('[data-console-shine] > span').evaluate((node) => {
         (globalThis as Seen).shine31 = new Promise((done) => {
           const end = performance.now() + 20_000;
           const look = () => {
@@ -60,7 +60,7 @@ for (const colour of ['s58', 's37']) {
       await expect
         .poll(() =>
           make
-            .locator('[data-console-label30]')
+            .locator('[data-console-label]')
             .evaluate((n) => new DOMMatrixReadOnly(getComputedStyle(n).transform).a),
         )
         // DESIGN.md, owner21Dec: press0.97; retain the original precision.
@@ -73,9 +73,9 @@ for (const colour of ['s58', 's37']) {
       await library.getByTestId('presentation-row').filter({ hasText: 'Motion real slides' }).click();
       await win.getByTestId('slide-thumb').first().click();
       await closeLibrary(win);
-      await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
+      await expect(win.locator('html')).toHaveAttribute('data-console-motion', 'on');
       const next = win.getByTestId('show-next');
-      const label = next.locator('[data-console-label30]').filter({ hasText: /^Next$/ });
+      const label = next.locator('[data-console-label]').filter({ hasText: /^Next$/ });
       const runningNext = () =>
         next.evaluate(
           (node) => node.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length,
@@ -99,7 +99,7 @@ for (const colour of ['s58', 's37']) {
       expect(
         (await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot())).state.layers.slide,
       ).toMatchObject({ presentationId: id, slideIndex: 0 });
-      await expect(next.locator('[data-console-ring30]')).toHaveCount(0);
+      await expect(next.locator('[data-console-ring]')).toHaveCount(0);
       await win.screenshot({ path: info.outputPath(`${colour}-button-held.png`) });
       await win.mouse.up();
       await expect
@@ -109,10 +109,10 @@ for (const colour of ['s58', 's37']) {
               .slide?.slideIndex,
         )
         .toBe(1);
-      await expect(next.locator('[data-console-ring30]')).toHaveCount(1);
+      await expect(next.locator('[data-console-ring]')).toHaveCount(1);
       expect(await next.boundingBox()).toEqual(before);
       await win.screenshot({ path: info.outputPath(`${colour}-button-confirmed.png`) });
-      await expect(next.locator('[data-console-ring30]')).toHaveCount(0);
+      await expect(next.locator('[data-console-ring]')).toHaveCount(0);
       await expect(label).toHaveCSS('transform', 'none');
       await win.screenshot({ path: info.outputPath(`${colour}-button-rest.png`) });
       const mute = win.getByTestId('sound-mute-audio');
@@ -120,7 +120,7 @@ for (const colour of ['s58', 's37']) {
       // The same owner no-motion ruling covers this marked show control. Its
       // engine state and icon answer immediately; retain the swap proof on Pin.
       await expect(mute).toHaveAttribute('aria-checked', 'false');
-      await expect(mute.locator('[data-console-icon30] svg')).toHaveCount(1);
+      await expect(mute.locator('[data-console-icon] svg')).toHaveCount(1);
       expect(await mute.evaluate((node) => node.getAnimations({ subtree: true }).length)).toBe(0);
       expect(
         await win.evaluate(() =>
@@ -137,7 +137,7 @@ for (const colour of ['s58', 's37']) {
         .filter({ hasText: 'Motion icon proof' })
         .getByTestId('message-pin');
       await expect(pin).not.toHaveAttribute('data-show-control', '');
-      const glyph = pin.locator('[data-console-icon30]');
+      const glyph = pin.locator('[data-console-icon]');
       await glyph.evaluate((node) => {
         (globalThis as Seen).swap31 = new Promise((done) => {
           const watch = new MutationObserver(() => {
@@ -167,7 +167,7 @@ for (const colour of ['s58', 's37']) {
       await expect(glyph.locator('svg')).toHaveCount(1);
       // A preference change cannot replay an already consumed completion.
       await win.emulateMedia({ reducedMotion: 'reduce' });
-      await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'off');
+      await expect(win.locator('html')).toHaveAttribute('data-console-motion', 'off');
       await next.click();
       await expect
         .poll(
@@ -176,13 +176,13 @@ for (const colour of ['s58', 's37']) {
               .slide?.slideIndex,
         )
         .toBe(2);
-      await expect(next.locator('[data-console-ring30]')).toHaveCount(0);
+      await expect(next.locator('[data-console-ring]')).toHaveCount(0);
       await expect(label).toHaveCount(0);
       await expect(next).toHaveCSS('transform', 'none');
       await expect(next).toHaveCSS('translate', 'none');
       await win.emulateMedia({ reducedMotion: 'no-preference' });
-      await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
-      await expect(next.locator('[data-console-ring30]')).toHaveCount(0);
+      await expect(win.locator('html')).toHaveAttribute('data-console-motion', 'on');
+      await expect(next.locator('[data-console-ring]')).toHaveCount(0);
       // Same native control in Simple mode still changes immediately; forced colours suppress new paint.
       await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
       await expect(win.locator('.console-mode-group')).toHaveAttribute('data-console-mode', 'simple');
@@ -192,13 +192,13 @@ for (const colour of ['s58', 's37']) {
         await win.evaluate(() => ({
           forced: matchMedia('(forced-colors: active)').matches,
           reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
-          gate: document.documentElement.dataset['consoleMotion30'],
+          gate: document.documentElement.dataset['consoleMotion'],
         })),
       );
       await expect.poll(() => win.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
-      await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'off');
+      await expect(win.locator('html')).toHaveAttribute('data-console-motion', 'off');
       await expect(win.getByTestId('show-next')).toBeEnabled();
-      await expect(win.locator('[data-console-ring30]')).toHaveCount(0);
+      await expect(win.locator('[data-console-ring]')).toHaveCount(0);
     } finally {
       await app.close();
     }

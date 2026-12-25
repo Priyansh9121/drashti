@@ -47,7 +47,7 @@ export function groundsUnder31(node: Element): Colour[] {
     let grounds: Colour[] = [[flat[0], flat[1], flat[2]]];
     // Pools of light drift over the window's own ground (styles/light.css): it is that at their strongest too.
     const lit31 = getComputedStyle(doc.documentElement).getPropertyValue('--console-wbg').trim();
-    if (lit31 !== '' && at.matches('[data-light-ground31]')) {
+    if (lit31 !== '' && at.matches('[data-light-ground]')) {
       const [r, g, b] = channels31(lit31, doc);
       grounds.push([r, g, b]);
     }
@@ -88,8 +88,8 @@ export function workColours31(
 
 /** Sets the light's two colours on words, for what they and the ground under them are now (ui/movement/answers31.css). */
 export function lightWords31(node: HTMLElement): void {
-  node.style.removeProperty('--work-base31');
-  node.style.removeProperty('--work-band31');
+  node.style.removeProperty('--work-base');
+  node.style.removeProperty('--work-band');
   // A button that turns itself off for its work eases to its new colours: read where they go, not where they were.
   const control = node.closest<HTMLElement>('button');
   const eases = control?.style.transition ?? '';
@@ -98,6 +98,6 @@ export function lightWords31(node: HTMLElement): void {
   const colours = workColours31([r, g, b], groundsUnder31(node));
   if (control) control.style.transition = eases;
   if (!colours) return;
-  node.style.setProperty('--work-base31', colours.base);
-  node.style.setProperty('--work-band31', colours.band);
+  node.style.setProperty('--work-base', colours.base);
+  node.style.setProperty('--work-band', colours.band);
 }

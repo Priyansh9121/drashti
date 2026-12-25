@@ -140,7 +140,7 @@ export function TopCards({ keys, platform }: { keys: RefObject<HTMLElement | nul
       data-testid={goes ? undefined : 'top-card'}
       data-opened-by="pointer"
       // Its way in is its own: none of the plain tips'.
-      data-tooltip-instant30=""
+      data-tooltip-instant=""
       className="top-card text-fg"
       style={{
         top: bar.bottom + FREE,

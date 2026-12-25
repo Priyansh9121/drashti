@@ -240,7 +240,7 @@ describe('the eight made for a purpose', () => {
       /:is\( ?(\.d-row[^)]*?) ?\):not\( ?:disabled, \[aria-disabled='true'\], \[aria-current='true'\], \[aria-selected='true'\] ?\):is\( ?:hover, :active ?\) \{([^}]*)\}/u.exec(
         css.replace(/\s+/gu, ' '),
       );
-    for (const row of ['.d-row', 'data-follow-row31', 'slide-thumb', 'menuitem', "role='option'", 'label'])
+    for (const row of ['.d-row', 'data-follow-row', 'slide-thumb', 'menuitem', "role='option'", 'label'])
       expect(rule?.[1]).toContain(row);
     for (const words of ['--color-muted', '--color-faint'])
       expect(rule?.[2]).toContain(`${words}: var(--console-tx);`);

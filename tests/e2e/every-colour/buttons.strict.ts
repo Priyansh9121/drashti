@@ -18,14 +18,14 @@ import { sizeOperatorWindow } from '../helpers/seeing/window-size';
 const look = (b: Locator) =>
   b.evaluate((n) => {
     // One that leans to the pointer is painted by a face of its own.
-    const c = getComputedStyle(n.querySelector(':scope > [data-console-magnetic-face30]') ?? n);
+    const c = getComputedStyle(n.querySelector(':scope > [data-console-magnetic-face]') ?? n);
     return `${c.backgroundColor} ${c.boxShadow} ${c.filter} ${c.backgroundImage}`;
   });
 /** How far the words (or the icon) on the button have gone down, and how large they are. */
 const words = (b: Locator) =>
   b.evaluate((n) => {
     const on = n.querySelector(
-      ':scope > :is([data-console-label30], [data-console-icon30], [data-console-work-label30])',
+      ':scope > :is([data-console-label], [data-console-icon], [data-console-work-label])',
     );
     const m = new DOMMatrixReadOnly(getComputedStyle(on ?? n.children[0] ?? n).transform);
     return { down: Math.round(m.f * 10) / 10, size: Math.round(m.a * 1000) / 1000 };
@@ -54,7 +54,7 @@ test('every button answers a press, and none is lost', async () => {
     await setUpPlaceholderShow(win, { video: true });
     await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
     await slidesOf(win, KIRTAN).nth(1).click();
-    await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
+    await expect(win.locator('html')).toHaveAttribute('data-console-motion', 'on');
     await letTimePass(
       win,
       900,

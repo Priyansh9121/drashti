@@ -8,12 +8,11 @@
   display: inline-block;
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  html[data-console-motion30='on'] .word31 > span {
-    animation: word-reveal31 500ms var(--a30-out) calc(var(--words-at31, 0ms) + var(--word31) * 100ms)
-      backwards;
+  html[data-console-motion='on'] .word31 > span {
+    animation: word-reveal 500ms var(--a30-out) calc(var(--words-at, 0ms) + var(--word) * 100ms) backwards;
   }
 }
-@keyframes word-reveal31 {
+@keyframes word-reveal {
   from {
     opacity: 0;
     transform: translateY(110%);

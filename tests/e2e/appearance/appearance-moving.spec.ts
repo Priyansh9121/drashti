@@ -52,7 +52,7 @@ async function opened(win: Page): Promise<void> {
 /** Where each light is, with its strength: the pools behind the panels, and the run along the metal. */
 const lights = (win: Page) =>
   win.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('.light31 [data-pool31], .light31[data-run31] > span')].map(
+    [...document.querySelectorAll<HTMLElement>('.light31 [data-pool], .light31[data-run31] > span')].map(
       (el) => `${el.style.transform} ${el.style.opacity}`,
     ),
   );
@@ -382,7 +382,7 @@ test('the light lies behind every word and control in Pro and Simple Mode, takes
           over,
           facts,
           // A script's own styles are a light's place and strength alone (its size is set once).
-          styles: [...document.querySelectorAll<HTMLElement>('[data-pool31], [data-run31] > span')].flatMap(
+          styles: [...document.querySelectorAll<HTMLElement>('[data-pool], [data-run31] > span')].flatMap(
             (el) =>
               [...el.style].filter(
                 (p) => !['transform', 'opacity', 'left', 'top', 'width', 'height'].includes(p),

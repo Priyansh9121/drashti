@@ -43,7 +43,7 @@ async function rests(win: Page, pill: Locator, name: string): Promise<void> {
   const id = STOPS.find(([one]) => one === name)?.[1] ?? '';
   await expect(win.locator('html')).toHaveAttribute('data-appearance', id);
   await expect(stop(pill, name)).toBeChecked();
-  await expect(win.locator("[data-showpiece31='day']")).toHaveCount(0);
+  await expect(win.locator("[data-showpiece='day']")).toHaveCount(0);
   // Its knob stands there: over the middle of the stop, at the two ends a twelfth of one further in (the pill's rim).
   await expect
     .poll(async () => {
@@ -82,9 +82,9 @@ const watch = (win: Page) =>
     new MutationObserver((changes) => {
       for (const { addedNodes } of changes)
         for (const node of addedNodes)
-          if (node instanceof HTMLElement && node.dataset['showpiece31'] === 'day') {
+          if (node instanceof HTMLElement && node.dataset['showpiece'] === 'day') {
             way.lights++;
-            way.most = Math.max(way.most, document.querySelectorAll("[data-showpiece31='day']").length);
+            way.most = Math.max(way.most, document.querySelectorAll("[data-showpiece='day']").length);
             // All over the window, what a press would meet: never the look that is going.
             for (let x = 8; x < innerWidth; x += 24)
               for (let y = 8; y < innerHeight; y += 24)
@@ -418,7 +418,7 @@ test('under its copy the window is held for a moment: never the show’s own, an
           return [left, top, width, height].join(' ');
         };
         const rows = [...document.querySelectorAll('body *')].filter(
-          (part) => part.closest('[data-day-switch], [data-day-was], [data-showpiece31], svg') === null,
+          (part) => part.closest('[data-day-switch], [data-day-was], [data-showpiece], svg') === null,
         );
         const sizes = new Map(rows.map((part) => [part, size(part)]));
         // Every part there is to see, in every frame: where it was before the press.

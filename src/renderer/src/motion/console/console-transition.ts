@@ -21,7 +21,7 @@ export function retargetConsole30(
   eligible: boolean,
   initial?: Paint30,
 ): Animation | null {
-  const privateUi = node.ownerDocument.body.matches('.operator,.editor,[data-console-private30]');
+  const privateUi = node.ownerDocument.body.matches('.operator,.editor,[data-console-private]');
   if (!privateUi || node.ownerDocument.body.matches('.output,.web,.program')) return null;
   const style = node.ownerDocument.defaultView?.getComputedStyle(node);
   const previous = moving.get(node);

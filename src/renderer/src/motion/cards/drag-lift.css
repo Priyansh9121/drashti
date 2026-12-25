@@ -1,8 +1,8 @@
 /* A row in the hand (motion/cards/drag-lift.ts): a card with a deep shadow, and a hollow where it was. */
-[data-drag-card31] {
+[data-drag-card] {
   isolation: isolate;
 }
-[data-drag-shadow31] {
+[data-drag-shadow] {
   position: absolute;
   inset: -1px;
   z-index: -1;
@@ -14,16 +14,16 @@
   pointer-events: none;
 }
 /* Nothing of it changes size: Chromium lets go of a drag whose row does. */
-[data-lifted31] {
+[data-lifted] {
   outline: 1.5px dashed color-mix(in oklab, var(--color-accent) 60%, transparent) !important;
   outline-offset: -3px !important;
   background: color-mix(in oklab, var(--color-ink) 50%, transparent) !important;
   box-shadow: inset 0 2px 8px rgb(0 0 0 / 35%) !important;
 }
-[data-lifted31] > * {
+[data-lifted] > * {
   opacity: 0 !important;
 }
 /* A slide's row cuts its picture to its own box, which stays where it is as the picture makes way. */
-[data-roomy31] {
+[data-roomy] {
   overflow: visible !important;
 }

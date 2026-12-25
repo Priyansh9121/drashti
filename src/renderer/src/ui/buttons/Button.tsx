@@ -195,11 +195,11 @@ export function Button({
       )}
       data-show-control={instant ? '' : undefined}
       data-variant={variant}
-      data-console-button30=""
-      data-work-id30={workId}
-      data-console-work-state30={workState}
-      data-console-work-morph30={paint.morph}
-      data-console-work-face-owner30={paint.enabled && workState !== undefined ? '' : undefined}
+      data-console-button=""
+      data-work-id={workId}
+      data-console-work-state={workState}
+      data-console-work-morph={paint.morph}
+      data-console-work-face-owner={paint.enabled && workState !== undefined ? '' : undefined}
       aria-busy={workState === 'busy' || undefined}
       {...props}
       aria-label={paint.done && name ? `${name} — Done` : name}
@@ -219,20 +219,20 @@ export function Button({
       {workState ? (
         <span
           ref={workLabel}
-          data-console-work-label30=""
-          data-console-work-measure30={buttonPlainWords30(children)}
+          data-console-work-label=""
+          data-console-work-measure={buttonPlainWords30(children)}
           style={
             {
-              '--console-work-label-x30': `${((IconAfter ? iconPx + 8 : 0) - (IconBefore ? iconPx + 8 : 0)) / 2}px`,
+              '--console-work-label-x': `${((IconAfter ? iconPx + 8 : 0) - (IconBefore ? iconPx + 8 : 0)) / 2}px`,
             } as CSSProperties
           }
-          data-console-motion-paint30=""
+          data-console-motion-paint=""
           data-done={paint.done ? '' : undefined}
         >
-          <span data-console-work-current30="" aria-hidden={paint.done || undefined}>
+          <span data-console-work-current="" aria-hidden={paint.done || undefined}>
             {paint.enabled ? buttonWords30(children) : children}
             <span
-              data-console-work-percent30=""
+              data-console-work-percent=""
               aria-hidden={paint.percent === null || undefined}
               style={{
                 display: paint.bar && paint.percent !== null ? 'inline-block' : 'none',
@@ -245,7 +245,7 @@ export function Button({
           </span>
           <span aria-hidden={!paint.done}>
             {paint.done && !IconBefore ? (
-              <span data-answer-done31="">
+              <span data-answer-done="">
                 <SuccessTick31 size={iconPx} />
                 Done
               </span>
@@ -328,12 +328,12 @@ export function IconButton({
         data-tip={besideTip ? label : undefined}
         aria-label={paint.done ? `${label} — Done` : label}
         aria-busy={workState === 'busy' || undefined}
-        data-work-id30={workId}
-        data-console-work-state30={workState}
-        data-console-work-morph30={paint.morph}
-        data-console-work-face-owner30={paint.enabled && workState !== undefined ? '' : undefined}
+        data-work-id={workId}
+        data-console-work-state={workState}
+        data-console-work-morph={paint.morph}
+        data-console-work-face-owner={paint.enabled && workState !== undefined ? '' : undefined}
         data-variant={variant}
-        data-console-button30=""
+        data-console-button=""
         data-show-control={instant ? '' : undefined}
         className={cx(
           base,
@@ -359,7 +359,7 @@ export function IconButton({
         />
         {paint.done ? (
           // Its name says Done (aria-label); the tick is drawn in the icon's own place.
-          <span data-console-icon-done30="">
+          <span data-console-icon-done="">
             <SuccessTick31 size={iconSizes[size]} />
           </span>
         ) : (

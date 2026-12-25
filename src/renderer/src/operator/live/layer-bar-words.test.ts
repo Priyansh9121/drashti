@@ -37,11 +37,11 @@ describe('the layer clears with nothing up: their icons and their words', () => 
         expect(button, label).not.toContain('data-lit');
         // Its word in sight, in a plain span (not hidden, not for a screen reader alone), after its icon.
         expect(button, label).toContain(
-          `<span data-console-label30="" data-console-motion-paint30="">${label}</span>`,
+          `<span data-console-label="" data-console-motion-paint="">${label}</span>`,
         );
         expect(button.indexOf('<svg'), label).toBeGreaterThan(-1);
         expect(button.indexOf('<svg'), label).toBeLessThan(
-          button.indexOf(`<span data-console-label30="" data-console-motion-paint30="">${label}</span>`),
+          button.indexOf(`<span data-console-label="" data-console-motion-paint="">${label}</span>`),
         );
         const opening = button.slice(0, button.indexOf('>') + 1);
         expect(opening, label).not.toMatch(/class="[^"]*\b(?:invisible|sr-only|hidden)\b/u);

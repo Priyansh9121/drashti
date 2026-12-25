@@ -34,7 +34,7 @@ const out = process.env['A31_OUT'] ?? join('test-results', 'a31-polish');
 /** A tick box pressed with the mouse, frame by frame: how far its fill has opened, and how far along its tick is. */
 async function filmTick(win: Page): Promise<void> {
   await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('lively'));
-  await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
+  await expect(win.locator('html')).toHaveAttribute('data-console-motion', 'on');
   const tick = win.getByTestId('sound-picture').locator('input[type=checkbox]');
   const frames = tick.evaluate(
     (el) =>

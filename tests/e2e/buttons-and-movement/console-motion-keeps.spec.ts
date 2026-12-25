@@ -497,7 +497,7 @@ const neutral = async (win: Page) => {
   await win.mouse.move(box.x + 2, box.y + box.height / 2);
 };
 /** The painted face of a button: its label or icon, never the button itself. */
-const FACE = ':is([data-console-label30], [data-console-icon30], [data-console-motion-paint30])';
+const FACE = ':is([data-console-label], [data-console-icon], [data-console-motion-paint])';
 const faceScale = (button: Locator) =>
   button
     .locator(`:scope > ${FACE}`)
@@ -755,8 +755,8 @@ const CASES: KeepCase[] = [
     name: 'M1-06, the Library comes as one page over the playlists',
     // Its key gives and its icon swells under the hand; then it goes as its page comes, so nothing of it comes back.
     parts: {
-      face: '[data-testid="library-button"] > [data-console-icon30]',
-      words: '[data-testid="library-button"] > [data-console-label30]',
+      face: '[data-testid="library-button"] > [data-console-icon]',
+      words: '[data-testid="library-button"] > [data-console-label]',
       page: '[data-testid="library-sheet"]',
     },
     plays: [
@@ -864,7 +864,7 @@ const CASES: KeepCase[] = [
       const menu = win.getByRole('menu');
       await expect(menu).toBeVisible();
       // Grown: its own ground stands again in its face's stead (motion/console/console-choice-motion.ts, growMenu31).
-      await expect(menu.locator('[data-console-choice-surface30]')).toBeHidden();
+      await expect(menu.locator('[data-console-choice-surface]')).toBeHidden();
       await expect.poll(() => menu.evaluate((node) => node.getAnimations({ subtree: true }).length)).toBe(0);
       // The hand is over the menu, as the operator's is: a key pressed now is still a key.
       const at = await centre(menu);
@@ -943,7 +943,7 @@ for (const c of CASES)
           await expect(page.locator('html')).toHaveAttribute('data-interface-motion', run.saved);
         }
         await expect(page.locator('html')).toHaveAttribute(
-          'data-console-motion30',
+          'data-console-motion',
           isReduced(run) ? 'off' : 'on',
         );
         await page.bringToFront();

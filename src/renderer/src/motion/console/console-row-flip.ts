@@ -30,7 +30,7 @@ export function consoleFlipRows30(
   if (!win) return false;
   const known = [...list.querySelectorAll<HTMLElement>(`[${attribute}]`)].flatMap((row) => {
     const previous = before.get(row.getAttribute(attribute) ?? '');
-    if (previous === undefined || row.hasAttribute('data-console-native-drag30')) return [];
+    if (previous === undefined || row.hasAttribute('data-console-native-drag')) return [];
     const current = currentY(row),
       box = row.getBoundingClientRect();
     const top = box.top - current + list.scrollTop;
@@ -47,20 +47,20 @@ export function consoleFlipRows30(
       easing: win.getComputedStyle(list.ownerDocument.documentElement).getPropertyValue('--a30-glide').trim(),
     });
     moves.set(row, a);
-    row.setAttribute('data-console-row-flip30', '');
+    row.setAttribute('data-console-row-flip', '');
     const observer = new win.MutationObserver(() => {
       if (!consolePointerEnabled30(list.ownerDocument)) clean();
     });
     observer.observe(list.ownerDocument.documentElement, {
       attributes: true,
-      attributeFilter: ['data-console-motion30', 'data-console-pointer30'],
+      attributeFilter: ['data-console-motion', 'data-console-pointer'],
     });
     function clean() {
       observer.disconnect();
       a.cancel();
       if (moves.get(row) === a) {
         moves.delete(row);
-        row.removeAttribute('data-console-row-flip30');
+        row.removeAttribute('data-console-row-flip');
       }
     }
     a.onfinish = clean;
@@ -68,7 +68,7 @@ export function consoleFlipRows30(
       observer.disconnect();
       if (moves.get(row) === a) {
         moves.delete(row);
-        row.removeAttribute('data-console-row-flip30');
+        row.removeAttribute('data-console-row-flip');
       }
     };
   }

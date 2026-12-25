@@ -99,7 +99,7 @@ export function SmallAnswers() {
       />
       {/* A chosen playlist's own plate, see-through (shine.css), drawn again with nothing but a curve; and a shade in it.
           Beside them a round light, drawn once. */}
-      <span data-warm-look31="" style={{ ...OWN, left: 8, top: 8, width: 224, height: 112 }}>
+      <span data-warm-look="" style={{ ...OWN, left: 8, top: 8, width: 224, height: 112 }}>
         <Curve />
         <span
           className="absolute top-1 right-1 size-8 rounded-md"
@@ -116,7 +116,7 @@ export function SmallAnswers() {
         />
       </span>
       {/* Its icon is drawn again each turn, and with it the middle of the key, where its edge is not in sight. */}
-      <span data-warm-look31="" style={{ ...OWN, left: 8, top: 76 }}>
+      <span data-warm-look="" style={{ ...OWN, left: 8, top: 76 }}>
         <span
           data-variant="secondary"
           className="flex h-8 w-18 items-center justify-center rounded-md border"

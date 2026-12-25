@@ -90,7 +90,7 @@ export function TopPip({ crowded = false, card = false }: { crowded?: boolean; c
             openPip();
           }}
           data-testid="open-pip"
-          data-follow-row31=""
+          data-follow-row=""
           data-card={card ? 'pip' : undefined}
           data-tool-icon-owner="picture-in-picture"
           style={toolIdentityStyle('picture-in-picture')}
@@ -187,7 +187,7 @@ export function Header({
           icon={Radio}
           onClick={openStreamPanel}
           data-testid="open-stream"
-          data-follow-row31=""
+          data-follow-row=""
           data-card="stream"
           data-chosen={streamOpen ? '' : undefined}
           className={iconClass('stream', crowded)}
@@ -207,7 +207,7 @@ export function Header({
           icon={Smartphone}
           onClick={openNetwork}
           data-testid="open-network"
-          data-follow-row31=""
+          data-follow-row=""
           data-card="phones"
           data-chosen={phonesOpen ? '' : undefined}
           className={iconClass('phones', crowded)}
@@ -252,7 +252,7 @@ export function Header({
             className="today-home"
             onClick={showToday}
           >
-            <span data-press31="" className="inline-block">
+            <span data-press="" className="inline-block">
               Drashti
             </span>
           </button>
@@ -276,7 +276,7 @@ export function Header({
         {/* The keys that open something and say how it stands lie in one tray of the bar's own glass (alpha.31), a light
               going with the mouse from one to the next (ui/lists/follow-light.ts) and one card under them (TopCards.tsx),
               which names what stands as its icon alone (top-bar.ts). */}
-        <div ref={keys} data-top-keys="" data-follow31="" data-follow31-live="">
+        <div ref={keys} data-top-keys="" data-follow="" data-follow-live="">
           {auxiliaryControls}
           <Divider />
           {/* Picture in Picture (alpha.27, the owner's review of 8 Dec, item 9: "add Picture in Picture to the TOP
@@ -301,7 +301,7 @@ export function Header({
             <Button
               variant="ghost"
               onClick={onOpenScreens}
-              data-follow-row31=""
+              data-follow-row=""
               data-card="screens"
               data-chosen={screensOpen ? '' : undefined}
               className={`${GROUP_BUTTON} px-1.25! min-[1200px]:pr-2! min-[1200px]:pl-1!`}

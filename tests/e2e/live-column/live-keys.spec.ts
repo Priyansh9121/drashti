@@ -83,7 +83,7 @@ const read = (win: Page) =>
           const rect = range.getBoundingClientRect();
           if (rect.width > 0 && rect.height > 0) words.push(rect);
         }
-        const icons = [...button.querySelectorAll(':scope > svg, :scope > [data-console-icon30] svg')];
+        const icons = [...button.querySelectorAll(':scope > svg, :scope > [data-console-icon] svg')];
         const iconsHidden =
           icons.length > 0 &&
           icons.every((svg) => {

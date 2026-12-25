@@ -71,12 +71,12 @@ it('moves the metal once a frame, the light nearest to the hand under it, and ke
   expect(set).not.toHaveBeenCalled();
   frame();
   expect(set).toHaveBeenCalledTimes(1);
-  expect(style.get('--light31')).toBe(`${(1 - LIGHTS31[0]).toFixed(3)}em`);
+  expect(style.get('--light')).toBe(`${(1 - LIGHTS31[0]).toFixed(3)}em`);
   expect(marks.has('data-lit31')).toBe(true);
   // At the far end of the words: still the first light, which would else jump.
   light.follow(upper, 100 + 7 * 50);
   frame();
-  expect(style.get('--light31')).toBe(`${(7 - LIGHTS31[0]).toFixed(3)}em`);
+  expect(style.get('--light')).toBe(`${(7 - LIGHTS31[0]).toFixed(3)}em`);
 });
 
 it('goes back to its still place as the mouse leaves, or as a flourish may play no more', () => {

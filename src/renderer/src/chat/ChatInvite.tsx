@@ -51,7 +51,7 @@ export function ChatInviteView({
             <p className="text-xs text-muted" aria-live="off" data-testid="chat-invite-left">
               Works for {minutes(left)} more, for every phone that scans it. Each is paired for today only.
             </p>
-            <Button data-tilt-still31="" onClick={onEnd} data-testid="chat-invite-end">
+            <Button data-tilt-still="" onClick={onEnd} data-testid="chat-invite-end">
               Stop the Chat QR code
             </Button>
           </div>

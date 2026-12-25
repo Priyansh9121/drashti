@@ -30,7 +30,7 @@ export function dragCopy30(source: HTMLElement, box: DOMRect): HTMLElement {
         attribute.name === 'data-node-id' ||
         attribute.name === 'data-slide-id' ||
         attribute.name === 'data-structure-row' ||
-        attribute.name === 'data-console-button30' ||
+        attribute.name === 'data-console-button' ||
         attribute.name === 'data-motion' ||
         attribute.name === 'data-structure'
       )
@@ -63,7 +63,7 @@ export function dragCopy30(source: HTMLElement, box: DOMRect): HTMLElement {
     boxSizing: 'border-box',
     opacity: '1',
   });
-  ghost.dataset['consoleDragGhost30'] = '';
+  ghost.dataset['consoleDragGhost'] = '';
   ghost.setAttribute('aria-hidden', 'true');
   ghost.inert = true;
   return ghost;
@@ -151,7 +151,7 @@ export function beginConsoleNativeDrag30(
       easing: CONSOLE_OUT30,
     });
   };
-  source.setAttribute('data-console-native-drag30', '');
+  source.setAttribute('data-console-native-drag', '');
   let scale = raise();
   lift?.whenCalm(() => {
     held = { scale: POINTER_CARD30.heldScale, tilt: POINTER_CARD30.tilt };
@@ -163,7 +163,7 @@ export function beginConsoleNativeDrag30(
   });
   observer.observe(doc.documentElement, {
     attributes: true,
-    attributeFilter: ['data-console-motion30', 'data-console-pointer30'],
+    attributeFilter: ['data-console-motion', 'data-console-pointer'],
   });
   // Chromium can enter a new target without another dragover until the pointer
   // moves again. Paint that first position too, including just beyond the list.
@@ -190,11 +190,11 @@ export function beginConsoleNativeDrag30(
     rotation?.cancel();
     scale.cancel();
     source.style.opacity = sourceOpacity;
-    source.removeAttribute('data-console-native-drag30');
+    source.removeAttribute('data-console-native-drag');
     if (ghost) {
       if (cancelledDrop && source.isConnected && consolePointerEnabled30(doc)) {
         const returning = ghost;
-        returning.setAttribute('data-console-drag-return30', '');
+        returning.setAttribute('data-console-drag-return', '');
         if (lift) lift.settle();
         else source.style.opacity = '0';
         const returned = trackConsoleAnimation30(

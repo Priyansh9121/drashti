@@ -40,7 +40,7 @@ it('opens with every picture’s place, name and button, and asks for no picture
   const last = page.slice(page.lastIndexOf('<li>'));
   expect(last.slice(0, last.indexOf('</li>')).match(/<[a-z]/gu)).toHaveLength(4);
   // One place for the list itself while it is read, and none for each picture.
-  expect(count(page, 'data-operator-skeleton30')).toBe(1);
+  expect(count(page, 'data-operator-skeleton')).toBe(1);
 });
 
 it('with nothing in Media says where to bring some in, with the button for it where its window can', () => {

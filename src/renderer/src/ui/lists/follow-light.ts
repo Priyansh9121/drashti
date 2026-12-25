@@ -13,26 +13,26 @@ import { handMotion31 } from '../buttons/use-console-motion';
  * it always did. The row's icon comes forward a touch.
  *
  * One part for the whole window. What a list says:
- *   data-follow31                 on what holds the choices, a column or a row of them;
- *   data-follow31="keys"          where they are keys with a face of their own: the light only passes over them;
- *   data-follow-row31             on a choice that is no row of ListRow's (.d-row), a menu's or a help list's.
- *   data-follow31-live            where it goes there while something is live too.
- * A place with a ground of its own (the top bar) sets --follow31, --follow31-edge and --follow31-round on the list, and paints
- * its rows pointed at with them while the list has no data-following31. Not while anything is live, unless the list says so,
+ *   data-follow                 on what holds the choices, a column or a row of them;
+ *   data-follow="keys"          where they are keys with a face of their own: the light only passes over them;
+ *   data-follow-row             on a choice that is no row of ListRow's (.d-row), a menu's or a help list's.
+ *   data-follow-live            where it goes there while something is live too.
+ * A place with a ground of its own (the top bar) sets --follow, --follow-edge and --follow-round on the list, and paints
+ * its rows pointed at with them while the list has no data-following. Not while anything is live, unless the list says so,
  * for a key, or without Lively (motion/showpieces/showpiece.ts): then the ground alone changes, at once.
  */
 const SINK_MS = 80;
 const GLIDE31: KeyframeAnimationOptions = { duration: CONSOLE_MOTION30.hover, easing: CONSOLE_OUT30 };
 
-const LIST31 = '[data-follow31]';
-const ROW31 = ".d-row, [role^='menuitem'], [data-help-text-link30], [data-follow-row31]";
+const LIST31 = '[data-follow]';
+const ROW31 = ".d-row, [role^='menuitem'], [data-help-text-link], [data-follow-row]";
 /** One that has a ground of its own already: the light sinks into it. */
 const LIT31 =
   "[aria-current]:not([aria-current='false']), [aria-selected='true'], [data-chosen], [data-live], .text-danger, .list-row-selected, .list-row-marked, .list-row-drop";
 /** One that cannot be chosen, or that changes the screens: it gives no such answer. */
 const OUT31 = ":disabled, [aria-disabled='true'], [data-show-control], [data-show-control] *";
 /** What the light is made of, as its list has it. */
-const PAINTS31 = ['--follow31', '--follow31-edge'] as const;
+const PAINTS31 = ['--follow', '--follow-edge'] as const;
 
 export type Box31 = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>;
 
@@ -79,7 +79,7 @@ export function rowAt31(target: Element | null): Pointed31 | null {
   return list && row && list.contains(row) && !row.matches(OUT31) ? { row, list } : null;
 }
 
-const liveToo31 = (list: HTMLElement): boolean => list.dataset['follow31Live'] !== undefined;
+const liveToo31 = (list: HTMLElement): boolean => list.dataset['followLive'] !== undefined;
 /** It may move there now. */
 const goes31 = (list: HTMLElement): boolean =>
   flourish31() || (liveToo31(list) && handMotion31(list.ownerDocument));
@@ -99,7 +99,7 @@ export function installFollowLight(doc: Document): () => void {
     goes = pane = null;
     if (was) end31(was);
     glass?.remove();
-    under?.removeAttribute('data-following31');
+    under?.removeAttribute('data-following');
     under = null;
   };
   const glide = (from: HTMLElement, { row: to, list }: Pointed31) => {
@@ -112,19 +112,19 @@ export function installFollowLight(doc: Document): () => void {
     const seen = win.getComputedStyle(list);
     for (const paint of PAINTS31) glass.style.setProperty(paint, seen.getPropertyValue(paint));
     glass.style.borderRadius =
-      seen.getPropertyValue('--follow31-round') || win.getComputedStyle(to).borderRadius;
+      seen.getPropertyValue('--follow-round') || win.getComputedStyle(to).borderRadius;
     doc.body.append(glass);
     pane = glass;
     under = list;
-    const own = list.dataset['follow31'] === 'keys' || to.matches(LIT31);
-    list.setAttribute('data-following31', '');
+    const own = list.dataset['follow'] === 'keys' || to.matches(LIT31);
+    list.setAttribute('data-following', '');
     goes = play31(glass, [{ transform: from31(starts, stands) }, { transform: 'none' }], GLIDE31, () => {
       if (pane !== glass) return;
       if (!own) {
         end();
         return;
       }
-      list.removeAttribute('data-following31');
+      list.removeAttribute('data-following');
       goes = play31(glass, [{ opacity: 1 }, { opacity: 0 }], { duration: SINK_MS, fill: 'forwards' }, () => {
         if (pane === glass) end();
       });
@@ -132,9 +132,9 @@ export function installFollowLight(doc: Document): () => void {
   };
   /** The one row pointed at: its icon comes forward, where movements may play at all. */
   const point = (now: Pointed31 | null, moves: boolean) => {
-    if (at?.row !== now?.row) at?.row.removeAttribute('data-followed31');
+    if (at?.row !== now?.row) at?.row.removeAttribute('data-followed');
     at = now;
-    if (now && moves) now.row.setAttribute('data-followed31', '');
+    if (now && moves) now.row.setAttribute('data-followed', '');
   };
 
   const over = (event: PointerEvent) => {
@@ -162,7 +162,7 @@ export function installFollowLight(doc: Document): () => void {
   };
   const stopShow = followShow31(() => {
     if (!showAsked31() || (at && liveToo31(at.list))) return;
-    at?.row.removeAttribute('data-followed31');
+    at?.row.removeAttribute('data-followed');
     end();
   });
   const quiet = { capture: true, passive: true };

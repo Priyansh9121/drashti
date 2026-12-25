@@ -22,7 +22,7 @@ describe('where the light stands', () => {
 /** Stands in for a page's part: only what is asked of it here is there. */
 const row = (off: boolean) => ({ matches: () => off });
 const target = (list: unknown, its: unknown) =>
-  ({ closest: (selector: string) => (selector === '[data-follow31]' ? list : its) }) as unknown as Element;
+  ({ closest: (selector: string) => (selector === '[data-follow]' ? list : its) }) as unknown as Element;
 
 describe('the row pointed at', () => {
   it('is one of its own list, that can be chosen', () => {

@@ -678,7 +678,7 @@ test('tab switches consume their arrival once, keep keyboard focus, and never re
     ).toBe(false);
     // Since 517a28c46 (the owner's nine rules: "reveal with masks") the page itself stands still in Lively: its own ground
     // lies over it, and an edge that goes the way of the tabs clears that away (wipeIn31, motion/showpieces/pour.ts).
-    const uncovers = '[data-answer-layer31="pour"]';
+    const uncovers = '[data-answer-layer="pour"]';
     const moves = () => consoleMoves(win, ['[role="tabpanel"]', uncovers, '[data-console-choice-pill]']);
     await watchConsoleMoves(win);
     await win.keyboard.press('ArrowRight');
@@ -1007,7 +1007,7 @@ test('entering a list settles its tab pane and Library parent, without replay on
       });
       const left = await win.locator(page).evaluate((el) => {
         const { transform, opacity } = getComputedStyle(el);
-        const over = el.querySelectorAll(':scope > [data-answer-layer31]').length;
+        const over = el.querySelectorAll(':scope > [data-answer-layer]').length;
         return { transform, opacity, over, running: el.getAnimations().length };
       });
       expect(left, `${page} stands as it is drawn`).toEqual({
@@ -1055,7 +1055,7 @@ test('entering a list settles its tab pane and Library parent, without replay on
     await win.mouse.move(0, 0);
     await letTimePass(win, 300, 'leaving the list must not replay its sheet arrival');
     expect(await win.getByTestId('library-sheet').evaluate((el) => el.getAnimations().length)).toBe(0);
-    const uncovers = '#library-panel-media > [data-answer-layer31="pour"]';
+    const uncovers = '#library-panel-media > [data-answer-layer="pour"]';
     expect(await pauseArrival('[data-testid="library-tab-media"]', uncovers), 'one arrival').toBe(1);
     expect(
       await win.locator('#library-panel-media').evaluate((el) => el.getAnimations().length),

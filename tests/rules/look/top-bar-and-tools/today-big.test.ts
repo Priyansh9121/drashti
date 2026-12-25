@@ -76,10 +76,10 @@ describe('Today’s greeting in the colour’s own metal', () => {
     // As motion/showpieces/headline-light.test.ts works with it.
     expect(css).toContain('background-image: linear-gradient(100deg, var(--console-big');
     expect(css).toContain('background-size: 7.6em 100%;');
-    expect(css).toContain('background-position-x: var(--light31, 0em);');
-    const moves = css.slice(css.indexOf('var(--light31, 0em)'));
+    expect(css).toContain('background-position-x: var(--light, 0em);');
+    const moves = css.slice(css.indexOf('var(--light, 0em)'));
     expect(moves).toMatch(
-      /@media \(prefers-reduced-motion: no-preference\) and \(forced-colors: none\) \{\s*html\[data-console-motion30='on'\] \.today-greeting \{\s*transition: background-position-x 400ms/u,
+      /@media \(prefers-reduced-motion: no-preference\) and \(forced-colors: none\) \{\s*html\[data-console-motion='on'\] \.today-greeting \{\s*transition: background-position-x 400ms/u,
     );
     // Nothing of it moves by itself, and no letter does.
     expect(moves).not.toMatch(/animation|filter|transform|translate/u);

@@ -1167,13 +1167,13 @@ test('rows out of sight keep their place in every view, and Find, the keyboard a
         return [...list.querySelectorAll('[data-item-row]')].every((row) => {
           const at = row.getBoundingClientRect();
           const away = Math.max(pane.top - at.bottom, at.top - pane.bottom);
-          return away < pane.height + 1 || at.height <= 160 || row.hasAttribute('data-far31');
+          return away < pane.height + 1 || at.height <= 160 || row.hasAttribute('data-far');
         });
       });
       return list.evaluate((list) => {
         const all = [...list.querySelectorAll<HTMLElement>('[data-item-row]')];
         const tops = () => [...all.map((row) => row.offsetTop), list.scrollHeight];
-        const left = all.filter((row) => row.hasAttribute('data-far31'));
+        const left = all.filter((row) => row.hasAttribute('data-far'));
         const before = tops();
         for (const row of left) row.style.contain = 'none';
         const whole = tops();
@@ -1198,7 +1198,7 @@ test('rows out of sight keep their place in every view, and Find, the keyboard a
     /** None left out for a moment, and those again. */
     const unfar = (none: boolean) =>
       list.evaluate((list, none) => {
-        for (const row of list.querySelectorAll<HTMLElement>('[data-far31]'))
+        for (const row of list.querySelectorAll<HTMLElement>('[data-far]'))
           row.style.contain = none ? 'none' : 'strict';
       }, none);
     const deck = win.locator(`[data-item-row="${last}"]`);

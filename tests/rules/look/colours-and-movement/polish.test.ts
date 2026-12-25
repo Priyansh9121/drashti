@@ -21,7 +21,7 @@ const said = (file: string, selector: string, property: string) =>
     .map((d) => d.value);
 
 it('the ring that goes out when work is done is seen on every ground, in all 55 colours', () => {
-  expect(said('ui/buttons/console-button-motion.css', '[data-console-ring30]', 'border')).toEqual([
+  expect(said('ui/buttons/console-button-motion.css', '[data-console-ring]', 'border')).toEqual([
     '1px solid var(--console-divider-active, var(--color-primary))',
   ]);
   for (const { id, t } of APPROVED_COLOURS_30) {
@@ -32,9 +32,9 @@ it('the ring that goes out when work is done is seen on every ground, in all 55 
 });
 
 it('a working button’s face becomes a bar a fifth of its height, near its foot, and the button keeps its size', () => {
-  const morph = "[data-console-work-morph30='bar']";
-  const face = `html[data-console-motion30='on'] ${morph} > [data-console-work-face30]`;
-  const button = `html[data-arrangement='console'][data-console-motion30='on'] body:is(.operator, .editor, [data-console-private30]) [data-console-button30]${morph}`;
+  const morph = "[data-console-work-morph='bar']";
+  const face = `html[data-console-motion='on'] ${morph} > [data-console-work-face]`;
+  const button = `html[data-arrangement='console'][data-console-motion='on'] body:is(.operator, .editor, [data-console-private]) [data-console-button]${morph}`;
   const sheet = 'ui/buttons/console-button-motion.css';
   expect(said(sheet, face, 'clip-path')).toEqual(['inset(75% 0 5% round 4px)']);
   expect(said(sheet, button, 'border-color')).toEqual(['transparent']);
@@ -64,7 +64,7 @@ it('a drawer’s shadow falls to its open side, in the same blur and spread as e
 
 it('ticks and rounds of the operator’s windows wear the colour’s accent', () => {
   expect(src('styles/app.css')).toContain(
-    "body:is(.operator, .editor, [data-console-private30]) input:is([type='checkbox'], [type='radio']) {\n    accent-color: var(--color-accent);",
+    "body:is(.operator, .editor, [data-console-private]) input:is([type='checkbox'], [type='radio']) {\n    accent-color: var(--color-accent);",
   );
 });
 

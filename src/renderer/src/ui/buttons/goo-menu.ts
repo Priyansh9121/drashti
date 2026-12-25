@@ -119,7 +119,7 @@ export function budMenu31(
   const source = { x: from.left + from.width / 2 - at.left, y: edge - DROP / 4 };
   const id = `goo31-${String(++nth)}`;
   const layer = doc.createElement('span');
-  layer.setAttribute('data-goo31', '');
+  layer.setAttribute('data-goo', '');
   layer.setAttribute('aria-hidden', 'true');
   layer.inert = true;
   // Nothing of it is drawn over the button: the drops come out from under its lower edge.

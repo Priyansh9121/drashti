@@ -618,7 +618,7 @@ const DESK_SLOT = '[data-arrangement-slot="desk"]';
 async function seenToMove(win: Page): Promise<void> {
   await livelyOnAChip(win);
   await expect(win.locator('html')).toHaveAttribute('data-opened', '');
-  await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
+  await expect(win.locator('html')).toHaveAttribute('data-console-motion', 'on');
   const ran = await watchMovement(win, { but: ['[data-a11y-picture]'] });
   await win.getByRole('button', { name: 'Screens', exact: true }).click();
   await expect(win.getByRole('dialog')).toBeVisible();
@@ -704,7 +704,7 @@ async function reducedFromTheStart(win: Page): Promise<void> {
   await win.reload();
   await operatorReady(win);
   await livelyOnAChip(win);
-  await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'off');
+  await expect(win.locator('html')).toHaveAttribute('data-console-motion', 'off');
 }
 
 test('with the computer set to reduce motion, nothing in the window moves at all', async () => {
@@ -732,7 +732,7 @@ test('with interface motion Off, nothing in the window moves at all (Session 40)
   await interfaceMotion(win, 'off');
   await win.reload();
   await operatorReady(win);
-  await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'off');
+  await expect(win.locator('html')).toHaveAttribute('data-console-motion', 'off');
   await nothingMoves(app, win);
   await app.close();
 });
@@ -817,7 +817,7 @@ async function eachOperatorMode(
         )
         .toBe(layerMode);
       const console = chip && !reduced;
-      await expect(win.locator('html')).toHaveAttribute('data-console-motion30', console ? 'on' : 'off');
+      await expect(win.locator('html')).toHaveAttribute('data-console-motion', console ? 'on' : 'off');
       await test.step(name, () => step(app, win, { name, plays, console, first }));
       first = false;
     }
@@ -1028,7 +1028,7 @@ const watchClick = (win: Page, ms: number) =>
             if (!target || seen.has(a)) continue;
             const timing = effect.getComputedTiming();
             seen.set(a, {
-              what: `${target.getAttribute('data-testid') ?? (target.hasAttribute('data-console-ring30') ? 'ring' : target.tagName)}${effect.pseudoElement ?? ''}`,
+              what: `${target.getAttribute('data-testid') ?? (target.hasAttribute('data-console-ring') ? 'ring' : target.tagName)}${effect.pseudoElement ?? ''}`,
               ms: Number(timing.duration ?? 0),
               delay: effect.getTiming().delay ?? 0,
             });

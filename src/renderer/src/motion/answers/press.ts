@@ -34,10 +34,10 @@ export interface Look31 {
  * new words, or at work (console-pointer-bindings.ts, card-tilt.ts, answers.ts, ui/buttons/ConsoleButtonPaint.tsx).
  */
 const WORN31 = [
-  ':scope > [data-console-magnetic-face30]',
-  ':scope > [data-tilt-sheet31]',
-  ':scope > [data-answer-face31]',
-  ':scope[data-console-work-face-owner30] > [data-console-work-face30]',
+  ':scope > [data-console-magnetic-face]',
+  ':scope > [data-tilt-sheet]',
+  ':scope > [data-answer-face]',
+  ':scope[data-console-work-face-owner] > [data-console-work-face]',
 ].join(', ');
 export function lookOf31(control: Element): Look31 {
   const style = getComputedStyle(control);

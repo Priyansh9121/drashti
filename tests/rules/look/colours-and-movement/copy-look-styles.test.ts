@@ -54,8 +54,8 @@ const MOTION_KEYS = [
   'data-moving',
   'data-operator-motion-layer',
   'data-editor-toggle-motion',
-  'data-console-motion30',
-  'data-console-pointer30',
+  'data-console-motion',
+  'data-console-pointer',
 ];
 
 /** Split at commas outside brackets. */

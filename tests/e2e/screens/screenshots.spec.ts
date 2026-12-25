@@ -1816,7 +1816,7 @@ test('Import from a Link: the Dropbox paste field, status and failure notices', 
     await part(win, 'notices-stack', [place], [], 48);
     // By the keyboard: a picture brings a move of the computer's own mouse, and the stack folds again.
     await notices.first().getByRole('button').last().focus();
-    await expect(win.locator('[data-stack31]')).toHaveCSS('--open31', '1');
+    await expect(win.locator('[data-stack]')).toHaveCSS('--open', '1');
     await part(win, 'import-link-report', [place], [], 48);
     for (const button of await notices
       .getByRole('button', { name: 'Dismiss import notice' })

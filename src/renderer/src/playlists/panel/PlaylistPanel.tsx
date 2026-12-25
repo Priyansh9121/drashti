@@ -273,10 +273,10 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                   data-testid="what-each-is-more"
                 >
                   <summary
-                    data-help-text-link30=""
+                    data-help-text-link=""
                     className="mx-auto w-max cursor-pointer rounded-sm text-center font-medium text-fg"
                   >
-                    <span data-help-link-words30="">What’s the difference?</span>
+                    <span data-help-link-words="">What’s the difference?</span>
                   </summary>
                   <span className="mt-1.5 block space-y-1" data-testid="what-each-is">
                     <span className="block">{WHAT_EACH_IS.playlist.line}</span>
@@ -307,7 +307,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
           ref={listRef}
           aria-label="Playlists and folders"
           data-testid={tree.length > 0 ? 'playlist-tree' : undefined}
-          data-follow31=""
+          data-follow=""
           hidden={tree.length === 0}
           tabIndex={-1}
           // Outside a playlist's name (which takes them itself), the library's rows dropped with no playlist open: a
@@ -340,7 +340,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
               </span>
             );
             const icon = (
-              <span aria-hidden="true" data-row-icon31="" className="shrink-0 text-muted">
+              <span aria-hidden="true" data-row-icon="" className="shrink-0 text-muted">
                 {node.isFolder ? (
                   <FolderIcon over={dropOn === node.id} took={took === node.id} />
                 ) : node.kind === 'smart' ? (
@@ -421,7 +421,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                 // On its child rows' icon line: their 1 px edge, the chevron's slot and its gap (left audit A5).
                 style={{ paddingLeft: 7 + (depth + 1) * 14 + 23 }}
                 data-testid="folder-empty"
-                data-reveal31={showQuiet() ? '' : undefined}
+                data-reveal={showQuiet() ? '' : undefined}
               >
                 {WHAT_EACH_IS.folder.line} Use its ⋯ menu (or right-click it) for New playlist here.
               </li>
@@ -873,7 +873,7 @@ function TemplateList() {
             Open a playlist and choose Save as template in its menu.
           </EmptyState>
         ) : (
-          <ul className="space-y-1" aria-label="Templates" data-testid="template-list" data-follow31="">
+          <ul className="space-y-1" aria-label="Templates" data-testid="template-list" data-follow="">
             {templates.map((t) => (
               <li key={t.id} className="flex items-center gap-1">
                 <button

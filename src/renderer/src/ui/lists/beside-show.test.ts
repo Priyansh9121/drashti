@@ -163,13 +163,13 @@ describe('a long read beside the show', () => {
 
     it('leaves what is lit to be pressed, whatever stands open and wherever, for as long as the show is on', () => {
       const all = [open(448, 'fits'), open(1024, 'fits'), open(1024, 'always'), open(896, null)];
-      for (const one of all) expect(one.answers()).toEqual(['data-beside-show31', false]);
+      for (const one of all) expect(one.answers()).toEqual(['data-beside-show', false]);
       on = true;
       changed();
-      for (const one of all) expect(one.answers()).toEqual(['data-beside-show31', true]);
+      for (const one of all) expect(one.answers()).toEqual(['data-beside-show', true]);
       on = false;
       changed();
-      for (const one of all) expect(one.answers()).toEqual(['data-beside-show31', false]);
+      for (const one of all) expect(one.answers()).toEqual(['data-beside-show', false]);
     });
 
     it('keeps the keyboard at such a press: Enter and Space are the dialog’s', () => {
@@ -194,7 +194,7 @@ describe('a long read beside the show', () => {
     expect(manual).toContain('besideShow\n');
     // The place over the window takes no press; the dim, cut open over the hall's controls, and the paper do.
     expect(dialog).toContain(
-      'data-[beside-show31]:pointer-events-none data-[beside-show31]:*:pointer-events-auto',
+      'data-[beside-show]:pointer-events-none data-[beside-show]:*:pointer-events-auto',
     );
     expect(dialog).toContain("right ? null : besideShow ? 'always' : 'fits'");
     expect(dim).toContain('keepClear31(ref.current, [], opened(ref.current))');

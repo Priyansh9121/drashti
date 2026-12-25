@@ -297,13 +297,13 @@ export function useWhatIsThis(
             size="sm"
             variant="ghost"
             data-testid="what-is-this-manual"
-            data-help-text-link30=""
+            data-help-text-link=""
             tabIndex={-1}
             onClick={() => {
               void openManual(help);
             }}
           >
-            <span data-help-link-words30="" data-console-label30="" data-console-motion-paint30="">
+            <span data-help-link-words="" data-console-label="" data-console-motion-paint="">
               Open the manual
             </span>
           </Button>

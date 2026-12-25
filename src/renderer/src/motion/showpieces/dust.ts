@@ -260,7 +260,7 @@ function play(rows: readonly Drawn[], back: boolean, done?: () => void): (() => 
   canvas.width = Math.ceil((right - left) * scale);
   canvas.height = Math.ceil((bottom - top) * scale);
   canvas.setAttribute('aria-hidden', 'true');
-  canvas.dataset['showpiece31'] = back ? 'gather' : 'dust';
+  canvas.dataset['showpiece'] = back ? 'gather' : 'dust';
   canvas.style.cssText = `position:fixed;left:${String(left)}px;top:${String(top)}px;width:${String(canvas.width / scale)}px;height:${String(canvas.height / scale)}px;pointer-events:none;z-index:60`;
   const placed = rows.map(({ picture, box }) => ({
     picture,

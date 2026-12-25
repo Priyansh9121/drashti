@@ -27,7 +27,7 @@ const middle = async (part: Locator) => {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 };
 const quiet = (win: Page) => letTimePass(win, 900, 'the window’s own quiet after the show changed');
-const COVER = "[data-answer-layer31='catch']";
+const COVER = "[data-answer-layer='catch']";
 
 /** Turns of a trackpad, sent together: `by` px down each (nine-rules.spec.ts says why not Playwright's own wheel). */
 const trackpad = async (app: ElectronApplication, win: Page, at: { x: number; y: number }, turns: number) => {

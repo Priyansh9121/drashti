@@ -140,8 +140,8 @@ export function LowerThirdsPanel({ platform }: { platform: string }) {
             tabIndex={-1}
             aria-label="Lower thirds"
             data-testid="lower-thirds"
-            data-targets-box31=""
-            data-follow31=""
+            data-targets-box=""
+            data-follow=""
             className="relative max-h-64 space-y-1 overflow-y-auto focus:outline-none"
             onPointerDown={operateOnly ? undefined : box.onPointerDown}
             onKeyDown={(e) => {
@@ -163,7 +163,7 @@ export function LowerThirdsPanel({ platform }: { platform: string }) {
                   className="flex items-center gap-1.5"
                   data-select-id={lt.id}
                   data-testid="lower-third-row"
-                  data-tool-keys31=""
+                  data-tool-keys=""
                   data-id={lt.id}
                   data-up={up ? 'true' : undefined}
                   data-marked={chosen ? 'true' : undefined}

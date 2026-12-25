@@ -69,11 +69,11 @@ describe('a place too low for the front one and "2 more"', () => {
       getAttribute: () => 'operator-notice',
     });
     const cards = [card(100), card(60)];
-    const front = () => cards.find((one) => one.dataset['stand31'] === 'front') ?? null;
+    const front = () => cards.find((one) => one.dataset['stand'] === 'front') ?? null;
     const place: HTMLElement = {
       dataset: {},
       get clientHeight() {
-        return Math.min(marks.has('data-low31') ? Infinity : wantedWhole(place), most);
+        return Math.min(marks.has('data-low') ? Infinity : wantedWhole(place), most);
       },
       querySelector: (what: string) => (what.includes('status-cards') ? { offsetHeight: 120 } : front()),
       querySelectorAll: () => cards,
@@ -89,14 +89,14 @@ describe('a place too low for the front one and "2 more"', () => {
       hasAttribute: (name: string) => marks.has(name),
       toggleAttribute: (name: string, on: boolean) => {
         marks[on ? 'add' : 'delete'](name);
-        ever ||= marks.has('data-low31');
+        ever ||= marks.has('data-low');
       },
       addEventListener: vi.fn(),
     } as unknown as HTMLElement;
     useNoticePlace.setState({ place });
     stackNotices31(area, () => undefined);
     await Promise.resolve();
-    return { ever, low: marks.has('data-low31') };
+    return { ever, low: marks.has('data-low') };
   };
 
   it('is asked at the height the live column gives it for these, not at the last one’s', async () => {

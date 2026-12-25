@@ -51,7 +51,7 @@ test('an empty place’s figure answers the mouse, rests, and gives its room to 
     await expect.poll(drawn).toBe(atRest);
 
     await win.emulateMedia({ reducedMotion: 'reduce' });
-    await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'off');
+    await expect(win.locator('html')).toHaveAttribute('data-console-motion', 'off');
     await words.hover();
     await rests();
     expect(await drawn(), 'with reduced motion').toBe(atRest);

@@ -274,10 +274,10 @@ const TOOL = said(PILL, 'color: var(--console-tx)');
 const LIT = said(PILL, 'var(--console-rail-ring) 14%');
 /** Where the keys have a tone of their own, so have their signs: these stand on the pane. */
 const SIGNS = said(PILL, '--console-ic:');
-const GLIDE = said(LIGHT, '--follow31-edge:');
+const GLIDE = said(LIGHT, '--follow-edge:');
 /** Dark keys in a light window: its light is the colour's own glow. */
 const GLOW = said(LIGHT, 'var(--console-acb)');
-const TRAY = said(KEYS, '--follow31:');
+const TRAY = said(KEYS, '--follow:');
 const CALM_POINTED = said(CALM, '--k3-face-a: var(--console-h1)');
 const CALM_QUIET = said(CALM, '--k3-face-a: color-mix(in oklab, var(--console-k1) 60%');
 const COPPER = said(CALM, '--k3-band: transparent');
@@ -350,7 +350,7 @@ function glassPanes(words: string): (readonly [string, Paint, string])[] {
 /** The light that goes from key to key in the tray on such a bar. */
 function glassLight(words: string): string {
   const dark = lightness(words) > 0.5 ? 1 : 0;
-  const light = GLASS.map((rule) => rule.body).find((body) => body.includes('--follow31:')) ?? '';
+  const light = GLASS.map((rule) => rule.body).find((body) => body.includes('--follow:')) ?? '';
   const stops = [...light.matchAll(/1 0 0 \/ calc\(([\d.]+) - ([\d.]+) \* var\(--bar-dark\)\)/gu)];
   expect(stops).toHaveLength(2);
   return `linear-gradient(180deg, ${stops
@@ -434,9 +434,9 @@ function every(colour: ApprovedColour30): Record<string, number> {
     // The light where it is thickest, at its top.
     const [, thickest = ''] =
       /linear-gradient\(\s*180deg,\s*color-mix\(in srgb, .+? (\d+)%, transparent\)/u.exec(
-        GLIDE['--follow31'] ?? '',
+        GLIDE['--follow'] ?? '',
       ) ?? [''];
-    const glide = `rgb(from ${now('var(--follow31-wash)')} r g b / ${thickest}%)`;
+    const glide = `rgb(from ${now('var(--follow-wash)')} r g b / ${thickest}%)`;
     out[`a tool${what}, at rest`] = onPane([]);
     out[`a tool${what}, pointed at`] = onPane([glide]);
     out[`a tool${what}, chosen`] = least(
@@ -481,7 +481,7 @@ function every(colour: ApprovedColour30): Record<string, number> {
   if (tray)
     out['a key in the tray, pointed at'] = onBar(
       tray[1],
-      `${glass ? glassLight(t.hdt) : now(TRAY['--follow31'] ?? '')}, ${tray[2]}`,
+      `${glass ? glassLight(t.hdt) : now(TRAY['--follow'] ?? '')}, ${tray[2]}`,
     );
   out['a key in the tray, its panel open'] = contrastRatio(t.hd, t.hdt);
   // Off: its words, thinned, on whatever it lies; one that is chosen keeps its face, thinned as much.

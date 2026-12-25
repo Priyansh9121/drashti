@@ -25,7 +25,7 @@ test('unread badges: first.6/160ms then rolling counts, Reduced and keyboard sta
       (await apiCall(port, CHAT_API.name, { method: 'POST', token, body: { name: 'Badge proof' } })).status,
     ).toBe(200);
     await win.mouse.move(2, 2);
-    await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
+    await expect(win.locator('html')).toHaveAttribute('data-console-motion', 'on');
     await win.evaluate(() => {
       const state = globalThis as unknown as BadgeWindow30;
       state.badgeRecords30 = [];
@@ -34,17 +34,17 @@ test('unread badges: first.6/160ms then rolling counts, Reduced and keyboard sta
         ?.value as Element['animate'];
       Element.prototype.animate = function (frames, options) {
         if (
-          (this.hasAttribute('data-unread-arrival30') ||
-            (this.closest('[data-roll-number30]') && this.closest('[data-unread-arrival30]'))) &&
+          (this.hasAttribute('data-unread-arrival') ||
+            (this.closest('[data-roll-number]') && this.closest('[data-unread-arrival]'))) &&
           typeof options === 'object'
         ) {
           if (!owners.has(this)) owners.set(this, owners.size + 1);
           state.badgeRecords30.push({
             owner: owners.get(this) ?? 0,
-            count: Number(this.getAttribute('data-unread-count30')),
+            count: Number(this.getAttribute('data-unread-count')),
             duration: Number(options.duration),
             frames: frames as Keyframe[],
-            arrival: this.hasAttribute('data-unread-arrival30'),
+            arrival: this.hasAttribute('data-unread-arrival'),
           });
         }
         return original.call(this, frames, options);
@@ -107,11 +107,11 @@ test('unread badges: first.6/160ms then rolling counts, Reduced and keyboard sta
       'KEYBOARD_BADGE',
       await win.evaluate(() => ({
         records: (globalThis as unknown as BadgeWindow30).badgeRecords30,
-        pointer: document.documentElement.dataset['consolePointer30'],
+        pointer: document.documentElement.dataset['consolePointer'],
       })),
     );
     expect(await win.evaluate(() => (globalThis as unknown as BadgeWindow30).badgeRecords30.length)).toBe(0);
-    expect(await win.locator('[data-show-control] [data-unread-arrival30]').count()).toBe(0);
+    expect(await win.locator('[data-show-control] [data-unread-arrival]').count()).toBe(0);
   } finally {
     await app.close();
   }

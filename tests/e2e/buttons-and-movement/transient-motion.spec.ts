@@ -141,7 +141,7 @@ async function watchFaces(win: Page): Promise<void> {
       const paint = this.closest('[data-operator-motion-paint]');
       const choice = this.closest('[role="menu"][data-console-choice-menu]');
       // alpha.31: a notice opens from the pill round its icon, on a face of Console's own (motion/notices/notice.ts).
-      const pill = this.matches('[data-answer-face31]') ? this.parentElement : null;
+      const pill = this.matches('[data-answer-face]') ? this.parentElement : null;
       const host = choice ?? pill ?? paint?.parentElement;
       if (host) {
         const timing = typeof options === 'number' ? { duration: options } : (options ?? {});

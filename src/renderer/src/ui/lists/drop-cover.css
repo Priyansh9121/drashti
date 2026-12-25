@@ -109,7 +109,7 @@
   opacity: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
-  html[data-console-motion30='on'] [data-drop-cover]:not([data-drop-cover='still']) {
+  html[data-console-motion='on'] [data-drop-cover]:not([data-drop-cover='still']) {
     & > [data-drop-light] {
       transition:
         scale var(--a30-move) var(--a30-out),

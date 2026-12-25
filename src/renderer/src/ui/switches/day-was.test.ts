@@ -109,7 +109,7 @@ class Part {
   matches = (what: string): boolean =>
     what === ':hover'
       ? this.hovered
-      : (what.includes('[data-day-was]') && ('dayWas' in this.dataset || 'showpiece31' in this.dataset)) ||
+      : (what.includes('[data-day-was]') && ('dayWas' in this.dataset || 'showpiece' in this.dataset)) ||
         (what.includes('[data-day-switch]') && 'daySwitch' in this.dataset) ||
         (what.includes('[data-header]') && 'header' in this.dataset) ||
         (what.includes('[data-day-moving]') && 'dayMoving' in this.dataset) ||
@@ -204,7 +204,7 @@ const nextFrame = async (): Promise<void> => {
 /** Laid under a light over the window; `gone` as the light is taken away. */
 const lay = () => {
   const light = new Part();
-  light.dataset['showpiece31'] = 'day';
+  light.dataset['showpiece'] = 'day';
   body.append(light);
   const laid = layWas(light as unknown as Element);
   const gone = (): void => {

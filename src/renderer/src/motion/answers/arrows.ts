@@ -21,8 +21,7 @@ const ROUND = named('rotate-cw', 'rotate-ccw', 'refresh-cw');
  * A fold's and a menu's stand as what they open does; the Sabha flow's Back and Next are pressed over and over; and as a
  * playlist's row moves, only the pressed button's own give is seen (tests/e2e/appearance/motion.spec.ts).
  */
-const STILL =
-  '[data-show-control], [data-arrow-still31], [data-move], [aria-haspopup], :disabled, [data-busy]';
+const STILL = '[data-show-control], [data-arrow-still], [data-move], [aria-haspopup], :disabled, [data-busy]';
 
 const arrowOf = (button: Element, kinds: string): SVGElement | null => {
   const arrow = button.closest(STILL) ? null : button.querySelector<SVGElement>(kinds);

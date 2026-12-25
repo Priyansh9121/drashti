@@ -111,7 +111,7 @@ function cuts(
 function faceOf(doc: Document, seen: CSSStyleDeclaration): { face: HTMLElement; ground: HTMLElement | null } {
   const face = doc.createElement('span');
   face.setAttribute('aria-hidden', 'true');
-  face.dataset['answerFace31'] = '';
+  face.dataset['answerFace'] = '';
   face.style.borderRadius = seen.borderRadius;
   if (seen.backgroundImage === 'none' && channels31(seen.backgroundColor, doc)[3] === 1) {
     const ground = doc.createElement('span');
@@ -132,7 +132,7 @@ function shadeOf(doc: Document, seen: CSSStyleDeclaration): HTMLElement | null {
   if (seen.boxShadow === 'none') return null;
   const shade = doc.createElement('span');
   shade.setAttribute('aria-hidden', 'true');
-  shade.dataset['answerFace31'] = '';
+  shade.dataset['answerFace'] = '';
   Object.assign(shade.style, { boxShadow: seen.boxShadow, borderRadius: seen.borderRadius });
   return shade;
 }
@@ -145,7 +145,7 @@ const still = (node: HTMLElement): boolean =>
 
 /** Folded into the stack behind a newer one (notice-stack.css): only its edge shows, and nothing opens or folds there. */
 const inTheBack31 = (node: HTMLElement): boolean =>
-  node.dataset['stand31'] === 'behind' && getComputedStyle(node).contain.includes('size');
+  node.dataset['stand'] === 'behind' && getComputedStyle(node).contain.includes('size');
 
 /** Into sight, to however solid it is: what cannot be pressed now is dim. */
 const COMES: Keyframe[] = [{ opacity: 0, offset: 0 }];

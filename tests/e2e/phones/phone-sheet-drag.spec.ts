@@ -68,7 +68,7 @@ for (const engine of ['chromium', 'webkit'] as const)
       };
       await open();
       const sheet = p.getByTestId('remote-flow-sheet'),
-        handle = sheet.locator('[data-phone-sheet-handle30]'),
+        handle = sheet.locator('[data-phone-sheet-handle]'),
         pane = sheet.locator(':scope > div');
       // Chromium supplies real touch packets; WebKit uses native mouse/wheel at the same narrow layout.
       if (engine === 'chromium') cdp = await p.context().newCDPSession(p);

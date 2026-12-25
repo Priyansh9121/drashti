@@ -83,7 +83,7 @@ const wear = (one: El, kind: El['kind']) => {
   one.kind = kind;
   changed([{ type: 'attributes', target: one, addedNodes: [], removedNodes: [] }]);
 };
-const edges = (one: El) => one.getAttribute('data-scroll-edges30');
+const edges = (one: El) => one.getAttribute('data-scroll-edges');
 /** A row with a few parts in it. */
 const row = () => new El().add(new El(), new El().add(new El(), new El()));
 const rows = (n: number) => Array.from({ length: n }, row);

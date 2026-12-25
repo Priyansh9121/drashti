@@ -50,16 +50,16 @@ function ButtonWord30({ children }: { children: string | number }) {
     const was = said.current;
     said.current = words;
     const node = host.current;
-    const control = node?.closest('[data-console-button30]');
+    const control = node?.closest('[data-console-button]');
     if (!node || !control || was === words || sameButForNumbers31(was, words)) return;
     if (ownAnswer31(control)) swapWords31(node, was);
   }, [words]);
   return (
     <span
       ref={host}
-      data-console-label30=""
-      data-console-motion-paint30=""
-      data-working31={working ? '' : undefined}
+      data-console-label=""
+      data-console-motion-paint=""
+      data-working={working ? '' : undefined}
     >
       {working ? (
         <>
@@ -208,8 +208,8 @@ export function ConsoleIcon30({
   return (
     <span
       ref={host}
-      data-console-icon30=""
-      data-console-motion-paint30=""
+      data-console-icon=""
+      data-console-motion-paint=""
       className={className}
       style={{ display: 'inline-grid', width: size, height: size }}
       aria-hidden="true"
@@ -324,33 +324,33 @@ export function ButtonPaint30({
   return (
     <>
       {enabled && shine && (
-        <span aria-hidden="true" data-console-shine30="">
-          <span data-console-motion-paint30="" />
+        <span aria-hidden="true" data-console-shine="">
+          <span data-console-motion-paint="" />
         </span>
       )}
       {workState !== undefined && (enabled || workState === 'busy' || workState === 'done') && (
         <span
           aria-hidden="true"
-          data-console-work-face30=""
-          data-console-motion-paint30=""
+          data-console-work-face=""
+          data-console-motion-paint=""
           // With nothing moving the button keeps its own ground (it is not the face's owner): one here hid its colour.
           style={
             enabled
               ? {
                   backgroundColor: shine
-                    ? 'var(--console-work-face-ground30, var(--color-primary))'
-                    : 'var(--console-work-face-ground30, var(--color-panel-3))',
+                    ? 'var(--console-work-face-ground, var(--color-primary))'
+                    : 'var(--console-work-face-ground, var(--color-panel-3))',
                   backgroundImage: shine
-                    ? 'var(--console-work-face-image30, var(--console-primary-image, none))'
+                    ? 'var(--console-work-face-image, var(--console-primary-image, none))'
                     : 'none',
                 }
               : undefined
           }
         >
           {(workState === 'busy' || workState === 'done') && (
-            <span data-console-work30={progress === undefined ? 'unknown' : 'known'}>
+            <span data-console-work={progress === undefined ? 'unknown' : 'known'}>
               <span
-                data-console-motion-paint30=""
+                data-console-motion-paint=""
                 style={progress === undefined ? undefined : { transform: `scaleX(${progress})` }}
               />
             </span>
@@ -364,11 +364,11 @@ export function ButtonPaint30({
 /** Confirmed show feedback paints one inert ring without rerendering the LIVE transport. */
 export function pulseButton30(target: HTMLButtonElement | null): void {
   if (!target?.isConnected || !consoleAnswerMotion30()) return;
-  target.querySelector(':scope > [data-console-ring30]')?.remove();
+  target.querySelector(':scope > [data-console-ring]')?.remove();
   const paint = target.ownerDocument.createElement('span');
   paint.setAttribute('aria-hidden', 'true');
-  paint.dataset['consoleRing30'] = '';
-  paint.dataset['consoleMotionPaint30'] = '';
+  paint.dataset['consoleRing'] = '';
+  paint.dataset['consoleMotionPaint'] = '';
   const remove = () => {
     paint.removeEventListener('animationend', remove);
     paint.removeEventListener('animationcancel', remove);

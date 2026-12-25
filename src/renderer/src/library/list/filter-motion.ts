@@ -79,11 +79,11 @@ export function playRows30(list: HTMLElement | null, attribute = 'data-structure
       row.animate(frames, { duration: CONSOLE_MOTION30.page, easing: CONSOLE_GLIDE30, fill: 'none' }),
     );
     moves.set(row, a);
-    row.setAttribute('data-filter-motion30', '');
+    row.setAttribute('data-filter-motion', '');
     const clear = () => {
       if (moves.get(row) === a) {
         moves.delete(row);
-        row.removeAttribute('data-filter-motion30');
+        row.removeAttribute('data-filter-motion');
       }
     };
     a.addEventListener('finish', clear, { once: true });

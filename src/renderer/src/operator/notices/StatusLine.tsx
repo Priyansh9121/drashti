@@ -381,7 +381,7 @@ export function ScreensSummary({ onOpen, card = false }: { onOpen: () => void; c
         // It answers the pointer and a press (alpha.28 UI pass, P1: audit topbar S4, S5; layout-topbar.css).
         data-bar-answer={tone === 'muted' ? 'quiet' : tone}
         data-tone={tone}
-        data-follow-row31=""
+        data-follow-row=""
         data-card={card ? 'count' : undefined}
         data-chosen={open ? '' : undefined}
         className={cx(

@@ -178,7 +178,7 @@ test('films of the small answers', async () => {
   try {
     await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
     await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), colour);
-    await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
+    await expect(win.locator('html')).toHaveAttribute('data-console-motion', 'on');
     await win.evaluate(async () => {
       const d = (globalThis as PageGlobals).drashti;
       for (const name of ['Placeholder aarti', 'Placeholder dhun', 'Placeholder kirtan'])
@@ -329,12 +329,12 @@ test('films of the small answers', async () => {
       await chooseMenuItem(app, 'tools-ready');
       const ready = win.getByRole('dialog', { name: 'Ready?' });
       await expect(ready).toBeVisible();
-      await expect(ready.locator('[data-work-light31]').first()).toBeVisible();
+      await expect(ready.locator('[data-work-light]').first()).toBeVisible();
       await settled(win);
       await shoot(
         win,
         '14-working-words',
-        await about(ready.locator('[data-working31]').first(), 30),
+        await about(ready.locator('[data-working]').first(), 30),
         [200, 420, 560, 700, 860, 1100],
         () => Promise.resolve(),
         () => Promise.resolve(),

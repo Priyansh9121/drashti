@@ -118,12 +118,12 @@ function GuidesWindow() {
             aria-label="Sections"
             className="w-56 shrink-0 overflow-y-auto border-r border-line px-3 pt-1 pb-3"
           >
-            <ul className="space-y-0.5 text-sm" data-follow31="">
+            <ul className="space-y-0.5 text-sm" data-follow="">
               {sections.map((h) => (
                 <li key={h.pid}>
                   <button
                     type="button"
-                    data-help-text-link30=""
+                    data-help-text-link=""
                     aria-current={h.pid === passage ? 'true' : undefined}
                     onClick={() => {
                       go(shown, h.pid);
@@ -133,7 +133,7 @@ function GuidesWindow() {
                       h.pid === passage ? 'bg-panel-2 font-semibold text-fg' : 'text-muted',
                     )}
                   >
-                    <span data-help-link-words30="">
+                    <span data-help-link-words="">
                       {h.children.map((c) => (c.kind === 'text' ? c.text : '')).join('')}
                     </span>
                   </button>

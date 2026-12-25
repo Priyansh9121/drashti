@@ -131,14 +131,14 @@ export function reachDelta31(
 }
 
 /**
- * The first keys a tool is opened for (data-tool-use31: a message's Show) in sight as it opens, with the field over them
+ * The first keys a tool is opened for (data-tool-use: a message's Show) in sight as it opens, with the field over them
  * that is filled in first (alpha.31: at 1280 × 720 Messages opened on a name and half a line, and both had to be looked
  * for). Only the tool's own box scrolls, so LIVE, the notices and the Sound desk stay; in a room that shows them already,
  * nothing does. The Sound desk's empty row is not lent instead: it is taken back as a sound starts, and the notices' keys
  * and Chat's box to type in would move under the hand.
  */
 export function revealToolUse31(panel: HTMLElement): void {
-  const keys = panel.querySelector<HTMLElement>('[data-tool-use31]');
+  const keys = panel.querySelector<HTMLElement>('[data-tool-use]');
   if (!keys) return;
   const box = scrollingBox(keys);
   if (!box?.hasAttribute(WHOLE_BOX)) return;
@@ -153,7 +153,7 @@ export function revealToolUse31(panel: HTMLElement): void {
 
 /** Whether those keys and that field are whole in sight in the tool's own box as they are drawn, under its fade too. */
 export function seesToolUse31(panel: HTMLElement): boolean {
-  const keys = panel.querySelector<HTMLElement>('[data-tool-use31]');
+  const keys = panel.querySelector<HTMLElement>('[data-tool-use]');
   if (!keys) return false;
   const box = scrollingBox(keys);
   if (!box?.hasAttribute(WHOLE_BOX)) return false;

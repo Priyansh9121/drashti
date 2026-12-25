@@ -194,7 +194,7 @@ for (const c of APPROVED_COLOURS_30)
         expect.soft(seen.banned, `${mode}: green, aqua, purple or pink`).toEqual([]);
       const light = strongest(c.t);
       if (light) {
-        const ground = win.locator('[data-light-ground31]');
+        const ground = win.locator('[data-light-ground]');
         await expect(ground, `${mode}: the moving light has its ground`).toHaveCount(1);
         const paint = (value: string) =>
           ground.evaluate((el, v) => {

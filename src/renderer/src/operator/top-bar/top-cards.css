@@ -14,7 +14,7 @@
   }
 }
 /* Audience and Stage change the hall's screens: under the light nothing in them moves (ScreenSwitches.tsx, SWITCH_STILL). */
-html[data-console-motion30='on'] [data-top-keys] [role='switch'][data-followed31] > * {
+html[data-console-motion='on'] [data-top-keys] [role='switch'][data-followed] > * {
   scale: none;
 }
 /*
@@ -52,7 +52,7 @@ html[data-console-motion30='on'] [data-top-keys] [role='switch'][data-followed31
 /* Its edge is every tip's (styles/buttons.css), in a fine line of what glass is made of here. */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   html[data-arrangement='console'][data-window-look='depth'][data-appearance]
-    body:is(.operator, .editor, [data-console-private30]):not(#k3) {
+    body:is(.operator, .editor, [data-console-private]):not(#k3) {
     & .top-card-tie {
       background: linear-gradient(to right, rgb(from var(--console-hdt) r g b / 12%), var(--console-hdt) 70%);
     }

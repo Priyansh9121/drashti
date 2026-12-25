@@ -6,7 +6,7 @@
  */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   html[data-arrangement='console'][data-window-look='depth'][data-appearance]
-    body:is(.operator, .editor, [data-console-private30]):not(#k3) {
+    body:is(.operator, .editor, [data-console-private]):not(#k3) {
     & [data-arrangement-slot='rail'] {
       background-image: none;
       box-shadow: none;
@@ -124,7 +124,7 @@
 /* In its place, as every icon under the light (ui/lists/follow-light.css); pressed, icon and name go down as on a key
    (styles/buttons.css: not right after the show changed); the words roll. */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  html[data-console-motion30='on']
+  html[data-console-motion='on']
     body:not([data-by-key])
     .placed-tools[data-tool-placement='rail']
     .placed-tool-trigger {
@@ -134,7 +134,7 @@
         translate var(--a30-hover) var(--a30-out),
         transform var(--a30-hover) var(--a30-out);
     }
-    &[data-followed31] > [data-tool-icon] {
+    &[data-followed] > [data-tool-icon] {
       scale: 1.14;
     }
     &:is([data-hand31='yes']:active, [data-hand31='down']) > :is([data-tool-icon], .placed-tool-name) {

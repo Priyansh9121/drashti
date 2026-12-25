@@ -49,8 +49,8 @@ for (const colour of ['s58', 's37']) {
       await download.click();
       await expect(dialog).toContainText('Waiting: the stream is on air or recording');
       await expect(download).toHaveAttribute('aria-busy', 'true');
-      await expect(download.locator('[data-console-work30]')).toHaveAttribute('data-console-work30', 'known');
-      await expect(download.locator('[data-console-work30] > span')).toHaveCSS(
+      await expect(download.locator('[data-console-work]')).toHaveAttribute('data-console-work', 'known');
+      await expect(download.locator('[data-console-work] > span')).toHaveCSS(
         'transform',
         'matrix(0, 0, 0, 1, 0, 0)',
       );
@@ -82,10 +82,10 @@ for (const colour of ['s58', 's37']) {
                 .filter((animation) => animation instanceof CSSTransition)
                 .map((animation) => animation.finished.catch(() => undefined)),
             );
-            const label = button.querySelector('[data-console-work-label30]');
-            const words = label?.querySelector('[data-console-work-current30]');
-            const face = button.querySelector('[data-console-work-face30]');
-            const overlay = button.querySelector('[data-console-work30]');
+            const label = button.querySelector('[data-console-work-label]');
+            const words = label?.querySelector('[data-console-work-current]');
+            const face = button.querySelector('[data-console-work-face]');
+            const overlay = button.querySelector('[data-console-work]');
             const fill = overlay?.firstElementChild;
             if (!label || !words || !face || !overlay || !fill)
               throw new Error('Missing native Download work paint');
@@ -183,7 +183,7 @@ for (const colour of ['s58', 's37']) {
             `${paint.id}: actual words remain above the full clipped fill`,
           ).toBeGreaterThanOrEqual(4.5);
           await expect(download).toHaveAttribute('aria-busy', 'true');
-          await expect(download.locator('[data-console-work30] > span')).toHaveCSS(
+          await expect(download.locator('[data-console-work] > span')).toHaveCSS(
             'transform',
             'matrix(0, 0, 0, 1, 0, 0)',
           );
@@ -204,18 +204,18 @@ for (const colour of ['s58', 's37']) {
         });
       }
       await dialog.screenshot({ path: info.outputPath(`${colour}-work-busy-zero.png`) });
-      const firstOperation = await download.getAttribute('data-work-id30');
+      const firstOperation = await download.getAttribute('data-work-id');
       expect(firstOperation).toBeTruthy();
       await dialog.getByRole('button', { name: 'Stop', exact: true }).click();
       await expect(download).toBeEnabled();
       await expect(download).not.toHaveAttribute('aria-busy', 'true');
-      await expect(download.locator('[data-console-work30]')).toHaveCount(0);
-      await expect(download.locator('[data-console-work-label30]')).not.toHaveAttribute('data-done', '');
-      await expect(download.locator('[data-console-ring30]')).toHaveCount(0);
+      await expect(download.locator('[data-console-work]')).toHaveCount(0);
+      await expect(download.locator('[data-console-work-label]')).not.toHaveAttribute('data-done', '');
+      await expect(download.locator('[data-console-ring]')).toHaveCount(0);
       await assertTarget();
       await download.click();
       await expect(dialog).toContainText('Waiting: the stream is on air or recording');
-      expect(await download.getAttribute('data-work-id30')).not.toBe(firstOperation);
+      expect(await download.getAttribute('data-work-id')).not.toBe(firstOperation);
       await onAir(false);
       await expect
         .poll(async () => {
@@ -229,7 +229,7 @@ for (const colour of ['s58', 's37']) {
         })
         .toBe(true);
       await expect(download).toHaveAttribute('aria-busy', 'true');
-      await expect(download.locator('[data-console-work-label30]')).not.toHaveAttribute('data-done', '');
+      await expect(download.locator('[data-console-work-label]')).not.toHaveAttribute('data-done', '');
       await assertTarget();
       await dialog.screenshot({ path: info.outputPath(`${colour}-work-busy-progress.png`) });
       // Bytes remain actual: no fabricated duration-driven fraction or early success while downloading.
@@ -238,8 +238,8 @@ for (const colour of ['s58', 's37']) {
       });
       // Done is said aloud since alpha.31 (4a639b768).
       await expect(download).toHaveAccessibleName('Download — Done');
-      await expect(download.locator('[data-console-work-label30]')).toHaveAttribute('data-done', '');
-      await expect(download).not.toHaveAttribute('data-console-work-morph30', 'bar');
+      await expect(download.locator('[data-console-work-label]')).toHaveAttribute('data-done', '');
+      await expect(download).not.toHaveAttribute('data-console-work-morph', 'bar');
       await assertTarget();
       await expect(dialog.getByTestId('updates-install-on-quit')).toBeEnabled();
       await dialog.screenshot({ path: info.outputPath(`${colour}-work-done.png`) });

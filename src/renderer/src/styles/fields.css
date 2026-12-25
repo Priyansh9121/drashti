@@ -6,7 +6,7 @@
  */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   :where(html[data-arrangement='console'][data-window-look='depth'][data-appearance])
-    :where(body:is(.operator, .editor, [data-console-private30]))
+    :where(body:is(.operator, .editor, [data-console-private]))
     :where(
       input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']),
       select,

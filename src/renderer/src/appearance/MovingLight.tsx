@@ -154,11 +154,11 @@ export function MovingLight31({ bar: over = 'show' }: { bar?: string }) {
     <>
       <div ref={host} aria-hidden="true" inert className="light31" data-testid="moving-light">
         {/* Under the pools: over them it would be a layer of its own, the size of the window, for one thin line. */}
-        <span data-arc31="" />
+        <span data-arc="" />
         {(blaze ? BLAZE : POOLS).map(({ r }, n) => (
           <canvas
             key={n}
-            data-pool31={n + 1}
+            data-pool={n + 1}
             width={SIDE}
             height={SIDE}
             style={{ left: `${-r}vmax`, top: `${-r}vmax`, width: `${2 * r}vmax`, height: `${2 * r}vmax` }}

@@ -8,7 +8,7 @@ import { inset31 } from '../showpieces/cut';
  * the plans and the drawing; what listens for them in a window is answers-bindings.ts.
  *
  * Nothing moves for a press made on the keyboard (DESIGN.md): for a key each is as it will be at once. Only with
- * <html data-console-motion30='on'>: Drashti's own windows, a graphics chip, no reduced motion, no Moving Off. Paint
+ * <html data-console-motion='on'>: Drashti's own windows, a graphics chip, no reduced motion, no Moving Off. Paint
  * alone: what is pressed, read or typed into is in its final place from the first frame, and nothing is left.
  */
 export const ANSWERS31 = {
@@ -42,7 +42,7 @@ const SWAY31 = 'cubic-bezier(0.37, 0, 0.63, 1)';
 const playing = new Map<Animation, () => void>();
 /** This page moves at all. */
 export const moving31 = (doc: Document): boolean =>
-  doc.documentElement.dataset['consoleMotion30'] === 'on' && !doc.hidden;
+  doc.documentElement.dataset['consoleMotion'] === 'on' && !doc.hidden;
 /** What was pressed last was a key (ui/buttons/use-console-motion.ts). */
 export const byKey31 = (doc: Document): boolean => doc.body.hasAttribute('data-by-key');
 /** The answers may play in this page now. */
@@ -130,7 +130,7 @@ const swaps = new WeakMap<Element, Animation>();
  */
 export function swapWords31(label: HTMLElement, was: string): void {
   if (!answering31(label.ownerDocument) || label.closest('[data-show-control]')) return;
-  const control = label.closest<HTMLElement>('[data-console-button30]');
+  const control = label.closest<HTMLElement>('[data-console-button]');
   const holder = control ?? label.parentElement;
   const now = holder && standsAt31(label, holder);
   if (!holder || !now || now.width === 0) return;
@@ -142,7 +142,7 @@ export function swapWords31(label: HTMLElement, was: string): void {
   if (now.height > parseFloat(style.fontSize) * 2.2) return;
   const old = label.ownerDocument.createElement('span');
   old.setAttribute('aria-hidden', 'true');
-  old.dataset['answerOld31'] = '';
+  old.dataset['answerOld'] = '';
   old.dataset['words'] = was;
   holder.append(old);
   const wide = old.offsetWidth;
@@ -179,8 +179,8 @@ function faceFollows31(control: HTMLElement, by: number): (() => void) | null {
   // pointer: its nothing would be kept here as the button's own, for good (motion/console/console-pointer-bindings.ts).
   if (
     Math.abs(by) < 2 ||
-    control.matches('[data-console-magnetic-active30]') ||
-    control.querySelector(':scope > [data-console-work-face30]')
+    control.matches('[data-console-magnetic-active]') ||
+    control.querySelector(':scope > [data-console-work-face]')
   )
     return null;
   const { style } = control;
@@ -195,7 +195,7 @@ function faceFollows31(control: HTMLElement, by: number): (() => void) | null {
   const seen = getComputedStyle(control);
   const face = control.ownerDocument.createElement('span');
   face.setAttribute('aria-hidden', 'true');
-  face.dataset['answerFace31'] = '';
+  face.dataset['answerFace'] = '';
   Object.assign(face.style, {
     top: `-${seen.borderTopWidth}`,
     bottom: `-${seen.borderBottomWidth}`,
@@ -269,7 +269,7 @@ export function layer31(kind: string, over: Element): HTMLSpanElement {
   const node = over.ownerDocument.createElement('span');
   node.setAttribute('aria-hidden', 'true');
   node.inert = true;
-  node.dataset['answerLayer31'] = kind;
+  node.dataset['answerLayer'] = kind;
   // What stands over a place left out of a problem report is left out of it too (shared/help/report-private.ts).
   const hidden = over.closest('[data-report-private]')?.getAttribute('data-report-private');
   if (hidden !== undefined && hidden !== null) node.setAttribute('data-report-private', hidden);
@@ -365,7 +365,7 @@ export function dissolveWords31(field: HTMLInputElement, words: string, scrolled
     return piece;
   });
   // What the box says while it is empty comes only once they are gone (ui/movement/answers31.css).
-  field.setAttribute('data-dissolving31', '');
+  field.setAttribute('data-dissolving', '');
   line.append(...pieces);
   layer.append(line);
   doc.body.append(layer);
@@ -382,7 +382,7 @@ export function dissolveWords31(field: HTMLInputElement, words: string, scrolled
       () => {
         if (--left31 > 0) return;
         layer.remove();
-        field.removeAttribute('data-dissolving31');
+        field.removeAttribute('data-dissolving');
       },
     );
   });

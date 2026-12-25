@@ -4,49 +4,49 @@
  */
 
 /* Paint over the page: a refused field's edge, a search box's words, a tick box half-way. */
-[data-answer-layer31] {
+[data-answer-layer] {
   position: fixed;
   z-index: 95;
   pointer-events: none;
 }
-[data-answer-layer31='edge'] {
+[data-answer-layer='edge'] {
   box-shadow:
     inset 0 0 0 1.5px var(--color-danger),
     0 0 0 3px color-mix(in oklab, var(--color-danger) 32%, transparent);
 }
-[data-answer-layer31='words'] {
+[data-answer-layer='words'] {
   overflow: hidden;
   white-space: pre;
 }
 /* The ring of work just done (motion/showpieces/pulse.ts): its colour and its corners are the button's own. */
-[data-answer-layer31='ring'] {
+[data-answer-layer='ring'] {
   box-sizing: border-box;
   border-style: solid;
 }
-[data-dissolving31]::placeholder {
+[data-dissolving]::placeholder {
   color: transparent;
 }
-[data-answer-layer31='words'] > span {
+[data-answer-layer='words'] > span {
   display: inline-flex;
 }
-[data-answer-layer31='words'] i {
+[data-answer-layer='words'] i {
   font-style: inherit;
 }
 
 /* Words drawn from an attribute: nothing reads them, finds them or copies them. */
-[data-answer-old31]::before,
-[data-answer-layer31='words'] i::before,
-[data-work-light31] > [data-words]::before {
+[data-answer-old]::before,
+[data-answer-layer='words'] i::before,
+[data-work-light] > [data-words]::before {
   content: attr(data-words) / '';
 }
-[data-answer-old31] {
+[data-answer-old] {
   position: absolute;
   z-index: 1;
   width: max-content;
   white-space: pre;
   pointer-events: none;
 }
-[data-answer-face31] {
+[data-answer-face] {
   position: absolute;
   z-index: -1;
   box-sizing: border-box;
@@ -55,9 +55,9 @@
 
 /* A notice that opens from its pill has none of the arrival it had before: its icon is there first, and still, and all
    else comes with its face (motion/notices/notice.ts). Each outweighs the rule it stops (transient-motion.css). */
-body.operator [data-motion='notice'][data-pill31]:not([data-leaving]) .motionui-visual,
-body.operator [data-motion='notice'][data-pill31] > p,
-body.operator [data-motion='notice'][data-pill31] > svg {
+body.operator [data-motion='notice'][data-pill]:not([data-leaving]) .motionui-visual,
+body.operator [data-motion='notice'][data-pill] > p,
+body.operator [data-motion='notice'][data-pill] > svg {
   animation: none;
 }
 
@@ -66,11 +66,11 @@ body.operator [data-motion='notice'][data-pill31] > svg {
 [data-console-choice-exit]::after {
   content: '';
   position: absolute;
-  inset: var(--fold-edge31, 0);
-  background: var(--fold-line31, transparent);
+  inset: var(--fold-edge, 0);
+  background: var(--fold-line, transparent);
 }
 [data-console-choice-exit]::after {
-  background: var(--fold-ground31, transparent);
+  background: var(--fold-ground, transparent);
 }
 
 /* Words that may change, or say that work is running, in a box of their own (Words31). */
@@ -85,7 +85,7 @@ body.operator [data-motion='notice'][data-pill31] > svg {
  * foot, so the line is no taller.
  */
 .truncate > [data-words31]:only-child,
-.truncate > [data-words31]:only-child > [data-work-light31] > [data-words]::before {
+.truncate > [data-words31]:only-child > [data-work-light] > [data-words]::before {
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -100,33 +100,33 @@ body.operator [data-motion='notice'][data-pill31] > svg {
  * times, then it rests off the words: work may wait its turn for as long as a sabha. All of it is cut to the words' own
  * box, which stays: a window that went past them would make the column they are in scroll sideways.
  */
-[data-working31] {
+[data-working] {
   position: relative;
 }
-[data-working31] > span:first-child {
-  color: var(--work-base31, inherit);
+[data-working] > span:first-child {
+  color: var(--work-base, inherit);
 }
-[data-work-light31] {
+[data-work-light] {
   position: absolute;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
 }
-[data-work-light31] > [data-words],
-[data-work-light31] > [data-words]::before {
+[data-work-light] > [data-words],
+[data-work-light] > [data-words]::before {
   position: absolute;
   inset: 0;
 }
-[data-work-light31] > [data-words] {
-  color: var(--work-band31, inherit);
+[data-work-light] > [data-words] {
+  color: var(--work-band, inherit);
   font-style: inherit;
   mask-image: linear-gradient(100deg, transparent 28%, #000 46% 54%, transparent 72%);
-  animation: work-light31 var(--a30-sheen) linear 3 both;
+  animation: work-light var(--a30-sheen) linear 3 both;
 }
-[data-work-light31] > [data-words]::before {
-  animation: work-words31 var(--a30-sheen) linear 3 both;
+[data-work-light] > [data-words]::before {
+  animation: work-words var(--a30-sheen) linear 3 both;
 }
-@keyframes work-light31 {
+@keyframes work-light {
   from {
     transform: translateX(-85%);
   }
@@ -134,7 +134,7 @@ body.operator [data-motion='notice'][data-pill31] > svg {
     transform: translateX(85%);
   }
 }
-@keyframes work-words31 {
+@keyframes work-words {
   from {
     transform: translateX(85%);
   }
@@ -142,39 +142,39 @@ body.operator [data-motion='notice'][data-pill31] > svg {
     transform: translateX(-85%);
   }
 }
-html:not([data-console-motion30='on']) [data-work-light31] {
+html:not([data-console-motion='on']) [data-work-light] {
   display: none;
 }
 /* Nothing moves for a press made on the keyboard. Its length alone goes, as in transient-motion.css. */
-body[data-by-key] [data-work-light31] > [data-words],
-body[data-by-key] [data-work-light31] > [data-words]::before {
+body[data-by-key] [data-work-light] > [data-words],
+body[data-by-key] [data-work-light] > [data-words]::before {
   animation-duration: 0s;
 }
 /* A button that turns itself off for its work says so in words: as clear as any, not faded with what cannot be pressed. */
-[data-variant]:disabled:has([data-working31]) {
+[data-variant]:disabled:has([data-working]) {
   opacity: 1 !important;
 }
 /* On a computer that draws slowly the words stand alone, at their full strength: the light would be drawn at every frame
    for as long as the work lasts, on every row that waits, and take that from the work itself. */
 :root[data-perf='light'] {
-  & [data-work-light31] {
+  & [data-work-light] {
     display: none;
   }
-  & [data-working31] > span:first-child {
+  & [data-working] > span:first-child {
     color: inherit;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-work-light31] {
+  [data-work-light] {
     display: none;
   }
 }
 
 /* The tick of work just done, beside its word and in the room the button has kept for the words it had. */
-[data-answer-done31] {
+[data-answer-done] {
   position: relative;
 }
-[data-answer-done31] > svg {
+[data-answer-done] > svg {
   position: absolute;
   top: calc(50% - 0.5em);
   right: calc(100% + 0.25em);

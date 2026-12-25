@@ -37,14 +37,14 @@
   transform: skewX(-16deg) scaleY(0.72);
 }
 @media (prefers-reduced-motion: no-preference) {
-  html[data-console-motion30='on'] [data-folder],
-  html[data-console-motion30='on'] [data-folder] > :is([data-paper], [data-front]) {
+  html[data-console-motion='on'] [data-folder],
+  html[data-console-motion='on'] [data-folder] > :is([data-paper], [data-front]) {
     transition:
       scale var(--a30-hover) var(--a30-out),
       transform var(--a30-move) var(--a30-out);
   }
   /* The paper is seen going in, behind the front, which closes over it. */
-  html[data-console-motion30='on'] [data-folder='took'] > :is([data-paper], [data-front]) {
+  html[data-console-motion='on'] [data-folder='took'] > :is([data-paper], [data-front]) {
     transition:
       transform var(--a30-move) var(--a30-out),
       opacity var(--a30-hover) linear var(--a30-hover);

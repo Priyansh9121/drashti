@@ -24,9 +24,7 @@ export function installEditorToggleMotion(doc: Document): () => void {
   const controller = createEditorToggleRuntime<HTMLElement>({
     facts: () => ({
       mode:
-        root.dataset['consoleMotion30'] === 'on' ||
-        root.dataset['interfaceMotion'] === 'off' ||
-        reduce.matches
+        root.dataset['consoleMotion'] === 'on' || root.dataset['interfaceMotion'] === 'off' || reduce.matches
           ? 'off'
           : root.dataset['interfaceMotion'] === 'lively' && root.dataset['chip'] === 'yes'
             ? 'lively'
@@ -134,7 +132,7 @@ export function installEditorToggleMotion(doc: Document): () => void {
       'aria-checked',
       'data-interface-motion',
       'data-arrangement',
-      'data-console-motion30',
+      'data-console-motion',
       'data-chip',
       'data-opened',
       'data-window-visible',

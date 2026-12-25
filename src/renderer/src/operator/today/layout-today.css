@@ -122,7 +122,7 @@
 /* ---------- Continue ---------- */
 .today-card {
   /* How far its picture reaches: also where its words begin. */
-  --picture31: 38cqi;
+  --picture: 38cqi;
   position: relative;
   display: flex;
   align-items: center;
@@ -135,7 +135,7 @@
 }
 /* Its words stand on the card's own ground, clear of where the picture has melted into it. */
 .today-card > [data-today-words] {
-  margin-inline-start: calc(var(--picture31) - var(--room-panel, 1.25rem));
+  margin-inline-start: calc(var(--picture) - var(--room-panel, 1.25rem));
 }
 .today-kicker {
   font-size: var(--text-2xs);
@@ -186,18 +186,18 @@
 /* Continue's fills the card's left part from edge to edge (alpha.31), over the card's own line, and melts into its
    ground on the right: no frame, no cast, no words on it. A photo keeps its upper part, where faces are; one on a slide stays as the slide has it. */
 .today-thumb[data-today-thumb='card'] {
-  --melt31:
+  --melt:
     #000 58%, rgb(0 0 0 / 94%) 65%, rgb(0 0 0 / 78%) 72%, rgb(0 0 0 / 55%) 79%, rgb(0 0 0 / 30%) 86%,
     rgb(0 0 0 / 11%) 93%, transparent;
   position: absolute;
   inset: -1px auto -1px -1px;
-  width: var(--picture31);
+  width: var(--picture);
   aspect-ratio: auto;
   border: 0;
   border-radius: 0;
   border-top-left-radius: inherit;
   border-bottom-left-radius: inherit;
-  mask-image: linear-gradient(90deg, var(--melt31));
+  mask-image: linear-gradient(90deg, var(--melt));
   /* Or it begins again in the last part of a pixel: a hairline through the words beside it. */
   mask-repeat: no-repeat;
   & :is(img, video, canvas):not([data-box] *) {
@@ -205,7 +205,7 @@
   }
 }
 /* Words on one plain colour, as a kirtan's: the slide stands whole where the picture is whole, its own ground round it. */
-.today-whole31 {
+.today-whole {
   position: absolute;
   inset: 0 27% 0 0;
 }
@@ -270,7 +270,7 @@
 }
 /* A name that leads on is a box of its own, for the line drawn under it (ui/movement/arrows.css): too long for its tile, it
    shortens itself, as "…" is not drawn for a box. */
-.today-tile-name > [data-help-link-words30]:only-child {
+.today-tile-name > [data-help-link-words]:only-child {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -448,16 +448,16 @@
 /* A 1280-wide window: a narrower picture, so that "Open playlist" and "Open at its last row" stand beside it. */
 @container today (width < 33rem) {
   .today-card {
-    --picture31: 31cqi;
+    --picture: 31cqi;
   }
 }
 /* Where they cannot, they keep a row of their own under it: the picture fills the card's corner over them, and melts
    down into the ground too. (The class twice and not :root before it, which a leaving copy of the card has not.) */
 @container today (width < 28.5rem) {
   .today-card.today-card {
-    --picture31: 36cqi;
+    --picture: 36cqi;
     display: grid;
-    grid-template-columns: calc(var(--picture31) - var(--room-panel, 1.25rem)) minmax(0, 1fr);
+    grid-template-columns: calc(var(--picture) - var(--room-panel, 1.25rem)) minmax(0, 1fr);
     column-gap: 0;
     row-gap: 2px;
     align-items: stretch;
@@ -472,11 +472,11 @@
     grid-column: 1;
     grid-row: 1 / 4;
     /* From the card's corner, over its line and its room. */
-    width: calc(var(--picture31) + 2cqi);
+    width: calc(var(--picture) + 2cqi);
     min-height: 6.5rem;
     margin: calc(-1px - var(--room-panel, 1rem)) 0 0 calc(-1px - var(--room-panel, 1.25rem));
     border-bottom-left-radius: 0;
-    mask-image: linear-gradient(90deg, var(--melt31)), linear-gradient(180deg, var(--melt31));
+    mask-image: linear-gradient(90deg, var(--melt)), linear-gradient(180deg, var(--melt));
     mask-composite: intersect;
   }
   .today-card :is(.today-kicker, .today-card-name, .today-card-meta) {
@@ -504,13 +504,13 @@
     height: 7.5rem;
     margin-inline-end: calc(-1px - var(--room-panel, 1.25rem));
     border-top-right-radius: inherit;
-    mask-image: linear-gradient(180deg, var(--melt31));
+    mask-image: linear-gradient(180deg, var(--melt));
   }
   .today-card :is(.today-kicker, .today-card-name, .today-card-meta) {
     grid-column: 1;
   }
   /* No bare ground beside it for what comes next (card-fan.css). */
-  .today-card > .card-fan31 {
+  .today-card > .card-fan {
     visibility: hidden;
   }
 }
@@ -536,10 +536,10 @@
       -webkit-text-fill-color: transparent;
     }
     & .today-greeting {
-      background-position-x: var(--light31, 0em);
+      background-position-x: var(--light, 0em);
     }
     & .today-greeting .word31 > span {
-      background-position-x: calc(var(--word31) * -1.8em);
+      background-position-x: calc(var(--word) * -1.8em);
     }
     /* Then the line itself draws none: it would draw each moving word a second time, where the line begins. */
     & .today-greeting:has(.word31) {
@@ -548,7 +548,7 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  html[data-console-motion30='on'] .today-greeting {
+  html[data-console-motion='on'] .today-greeting {
     transition: background-position-x 400ms var(--a30-out);
     &[data-lit31] {
       transition-duration: 160ms;

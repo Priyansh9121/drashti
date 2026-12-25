@@ -10,7 +10,7 @@ import { type RefObject, useLayoutEffect } from 'react';
  * list is as long as ever. Not `content-visibility: auto`, which passes over more: with it Chromium 152 tells a screen
  * reader nothing of what is in the row. None that is in sight, or near it, is marked, so nothing seen is cut off.
  */
-const FAR = 'data-far31';
+const FAR = 'data-far';
 /** A row no higher than this holds next to nothing: marking it would cost more than it spares. */
 const LIGHT_PX = 160;
 

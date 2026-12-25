@@ -152,7 +152,7 @@ function SwitchButton({
         data-testid={`switch-${which}`}
         data-on={on ? 'true' : 'false'}
         // The light lies on it while it is on; off, it has the warning's own box.
-        data-follow-row31={on ? '' : undefined}
+        data-follow-row={on ? '' : undefined}
         data-card={iconWords ? which : undefined}
         className={cx(SWITCH_STILL, SWITCH_SIZE)}
         onClick={() => void toggleSwitch(which).then(say)}

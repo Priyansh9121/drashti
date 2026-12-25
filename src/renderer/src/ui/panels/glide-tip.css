@@ -13,7 +13,7 @@
 }
 /* From row to row it goes with the light, at the light's own pace (follow-light.ts); for a key it is there. */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  html[data-console-motion30='on'] body:not([data-by-key]) .glide-tip {
+  html[data-console-motion='on'] body:not([data-by-key]) .glide-tip {
     transition: transform var(--a30-hover) var(--a30-out);
   }
 }

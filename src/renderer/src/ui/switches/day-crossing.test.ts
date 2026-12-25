@@ -154,7 +154,7 @@ beforeEach(() => {
     documentElement: html,
     getElementsByTagName: () => ({ length: elements }),
     createElement: () => new Part(),
-    querySelector: (what: string) => (what.includes('showpiece31') ? over.at(-1) : null),
+    querySelector: (what: string) => (what.includes('showpiece') ? over.at(-1) : null),
     querySelectorAll: (what: string) => (what.includes('[data-day-switch]') ? [pill] : []),
     body: { append: (part: Part) => over.push(part) },
   });

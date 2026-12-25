@@ -9,10 +9,7 @@ import { glass31, parts31, said31 } from '../../../../src/main/testing/style-rul
 /* The switches' beads and the Pro / Simple knob (styles/buttons.css, 9 and 10): glass over the switch's colour. */
 const SHEET = 'styles/buttons.css';
 const OFF = said31(SHEET, 'light-dark(rgb(255 255 255 / 46%), rgb(255 255 255 / 36%)) 45%');
-const ON = said31(
-  SHEET,
-  'inset 0 -1px 0 var(--g31-metal), inset 0 0 0 1px var(--g31-bright), var(--g31-lit)',
-);
+const ON = said31(SHEET, 'inset 0 -1px 0 var(--g-metal), inset 0 0 0 1px var(--g-bright), var(--g-lit)');
 const KNOB = said31(SHEET, 'var(--console-knob) !important');
 const GROOVE = said31(SHEET, 'linear-gradient(180deg, #050506, #1b1b1f)');
 const OTHER = said31(SHEET, 'color: #b9b9c2 !important');
@@ -25,22 +22,22 @@ const groove = GROOVE['background']?.match(/#[0-9a-f]{6}/gu) ?? [];
 
 it('a switch’s bead is found on its track, on and off, in all 55 colours: its ring or the line about it is 3:1', () => {
   expect(OFF['box-shadow']).toContain(
-    'inset 0 0 0 1px var(--g31-metal), var(--g31-lit), 0 0 0 1px var(--g31-line)',
+    'inset 0 0 0 1px var(--g-metal), var(--g-lit), 0 0 0 1px var(--g-line)',
   );
   expect(ON['box-shadow']).toContain(
-    'inset 0 0 0 1px var(--g31-bright), var(--g31-lit), 0 0 0 1px var(--g31-line)',
+    'inset 0 0 0 1px var(--g-bright), var(--g-lit), 0 0 0 1px var(--g-line)',
   );
   for (const entry of APPROVED_COLOURS_30) {
     const glass = glass31(entry);
     const track = glass.paint(TRACK).hex;
     for (const [state, ring, ground] of [
-      ['on', 'var(--g31-bright)', track],
-      ['off', 'var(--g31-metal)', glass.paint('var(--color-panel-3)').hex],
+      ['on', 'var(--g-bright)', track],
+      ['off', 'var(--g-metal)', glass.paint('var(--color-panel-3)').hex],
     ] as const)
       expect(
         Math.max(
           contrastRatio(glass.on(ring, ground), ground),
-          contrastRatio(glass.on('var(--g31-line)', ground), ground),
+          contrastRatio(glass.on('var(--g-line)', ground), ground),
         ),
         `${entry.id}, ${state}`,
       ).toBeGreaterThanOrEqual(3);
@@ -111,13 +108,13 @@ it('no light of the glass lies on Pro or Simple, and each reads at 4.5:1 or more
 it('which side is chosen is plainer than it was: a lit ring round it, and the other word quieter, still 7:1', () => {
   expect(groove).toHaveLength(2);
   const other = /#[0-9a-f]{6}/u.exec(OTHER['color'] ?? '')?.[0] ?? '';
-  expect(KNOB['box-shadow']).toContain('inset 0 0 0 1px var(--g31-bright)');
+  expect(KNOB['box-shadow']).toContain('inset 0 0 0 1px var(--g-bright)');
   for (const ground of groove) {
     // It was #f1f1f4, as loud as the word that is chosen.
     expect(contrastRatio(other, ground)).toBeGreaterThanOrEqual(7);
     expect(contrastRatio(other, ground)).toBeLessThan(0.62 * contrastRatio('#f1f1f4', ground));
     for (const entry of APPROVED_COLOURS_30)
-      expect(contrastRatio(glass31(entry).paint('var(--g31-bright)').hex, ground), entry.id).toBeGreaterThan(
+      expect(contrastRatio(glass31(entry).paint('var(--g-bright)').hex, ground), entry.id).toBeGreaterThan(
         contrastRatio(other, ground) * 0.6,
       );
   }

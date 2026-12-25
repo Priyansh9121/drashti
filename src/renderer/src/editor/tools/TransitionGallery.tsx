@@ -884,7 +884,7 @@ const Sample = memo(function Sample({
   const share = (part: number, whole: number) => `${String((part / whole) * 100)}%`;
   const lines = kind === 'refrain-hold' ? REFRAIN : WORDS;
   return (
-    <div ref={box} className="tg31-sample" data-sample={kind} aria-hidden="true">
+    <div ref={box} className="tg-sample" data-sample={kind} aria-hidden="true">
       {seen && !middle && <canvas width={W} height={H} />}
       {middle && (
         <>
@@ -1076,7 +1076,7 @@ export function TransitionGallery31({
           className="flex shrink-0 flex-wrap gap-2 border-b border-line px-5 py-3"
         >
           {plain.map(([kind, name]) => (
-            <button key={kind} {...tile(kind)} {...choiceCard(kind === value, 'tg31-plain', 'chip')}>
+            <button key={kind} {...tile(kind)} {...choiceCard(kind === value, 'tg-plain', 'chip')}>
               {name}
               <ChosenMark chosen={kind === value} />
             </button>
@@ -1088,17 +1088,17 @@ export function TransitionGallery31({
               key={group.name}
               role="group"
               aria-label={group.name}
-              className={cx('tg31-group', i < 2 && 'tg31-big')}
+              className={cx('tg-group', i < 2 && 'tg-big')}
             >
               <h3 aria-hidden="true">
                 {i < 2 && <Sparkles size={16} />}
                 {group.name}
               </h3>
-              <div className="tg31-tiles">
+              <div className="tg-tiles">
                 {group.kinds.map((kind) => (
-                  <button key={kind} {...tile(kind)} {...choiceCard(kind === value, 'tg31-tile')}>
+                  <button key={kind} {...tile(kind)} {...choiceCard(kind === value, 'tg-tile')}>
                     <Sample kind={kind} playing={kind === pointed && !still} watching={watching} />
-                    <span className="tg31-name">
+                    <span className="tg-name">
                       <span>{names.get(kind)}</span>
                       <ChosenMark chosen={kind === value} />
                     </span>
@@ -1110,7 +1110,7 @@ export function TransitionGallery31({
         </div>
       </div>
       {foot}
-      <div className="tg31-note" data-testid="transition-gallery-note">
+      <div className="tg-note" data-testid="transition-gallery-note">
         <b>{names.get(told)}</b>
         {length && <span className="tabular-nums">{length / 1000} s</span>}
         <span>{note}</span>

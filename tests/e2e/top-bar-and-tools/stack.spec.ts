@@ -26,7 +26,7 @@ async function start(env: Record<string, string> = {}) {
   win.on('pageerror', (e) => errors.push(e.message));
   await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
   await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('s76'));
-  await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
+  await expect(win.locator('html')).toHaveAttribute('data-console-motion', 'on');
   await quiet(win);
   return { app, win, errors };
 }
@@ -57,11 +57,11 @@ const tell = (app: ElectronApplication, count: number, text: string | null) =>
     },
     { count, text },
   );
-const cards = (win: Page) => win.locator('[data-stand31]');
-const front = (win: Page) => win.locator("[data-stand31='front']");
-const open = (win: Page, is: '0' | '1') => expect(win.locator('[data-stack31]')).toHaveCSS('--open31', is);
+const cards = (win: Page) => win.locator('[data-stand]');
+const front = (win: Page) => win.locator("[data-stand='front']");
+const open = (win: Page, is: '0' | '1') => expect(win.locator('[data-stack]')).toHaveCSS('--open', is);
 /** Nothing of the stack is on its way. */
-const still = (win: Page, stack = win.locator('[data-stack31]')) =>
+const still = (win: Page, stack = win.locator('[data-stack]')) =>
   expect
     .poll(() =>
       stack.evaluate(
@@ -81,7 +81,7 @@ const travels = (win: Page) =>
     if (!w.travels31)
       for (const kind of ['animationstart', 'transitionrun'] as const)
         document.addEventListener(kind, (event) => {
-          if (!(event.target instanceof Element) || !event.target.matches('[data-stand31]')) return;
+          if (!(event.target instanceof Element) || !event.target.matches('[data-stand]')) return;
           w.travels31?.push(event instanceof AnimationEvent ? event.animationName : event.type);
         });
     w.travels31 = [];
@@ -117,7 +117,7 @@ test('notices that stand at once lie as a stack of cards, say how many wait, ope
     const edges = await cards(win).evaluateAll((all) =>
       all
         .filter(
-          (card) => card.getAttribute('data-stand31') === 'behind' && getComputedStyle(card).opacity !== '0',
+          (card) => card.getAttribute('data-stand') === 'behind' && getComputedStyle(card).opacity !== '0',
         )
         .map((card) => card.getBoundingClientRect())
         .map(({ top, left, width }) => ({ top, left, width })),
@@ -202,7 +202,7 @@ test('notices that stand at once lie as a stack of cards, say how many wait, ope
     for (let left = await win.getByTestId('import-notice').count(); left > 0; left--)
       await win.getByRole('button', { name: 'Dismiss import notice', exact: true }).first().press('Enter');
     await expect(win.getByTestId('import-notice')).toHaveCount(0);
-    await expect(win.locator('[data-stack31]')).toHaveCount(0);
+    await expect(win.locator('[data-stack]')).toHaveCount(0);
     await expect(pill).toHaveCount(0);
     await expect(win.getByTestId('operator-notice')).toBeVisible();
     expect(errors).toEqual([]);
@@ -223,7 +223,7 @@ test('live, and with reduced motion, the notices still lie as a stack and open, 
     await travels(win);
     await pointAtNotices(win);
     await still(win);
-    expect(await travels(win)).toContain('fan31');
+    expect(await travels(win)).toContain('fan');
     await win.mouse.move(10, 400);
     await open(win, '0');
     await still(win);
@@ -237,7 +237,7 @@ test('live, and with reduced motion, the notices still lie as a stack and open, 
         await win.emulateMedia({ reducedMotion: 'reduce' });
         await quiet(win);
       }
-      await expect(win.locator('[data-stack31][data-moves31]')).toHaveCount(0);
+      await expect(win.locator('[data-stack][data-moves31]')).toHaveCount(0);
       await travels(win);
       await pointAtNotices(win);
       await settledFrames(win);
@@ -260,7 +260,7 @@ async function watchLights(win: Page): Promise<() => Promise<string[]>> {
     new MutationObserver((changes) => {
       for (const { addedNodes } of changes)
         for (const node of addedNodes) {
-          if (!(node instanceof HTMLElement) || node.dataset['answerLayer31'] !== 'edge-light') continue;
+          if (!(node instanceof HTMLElement) || node.dataset['answerLayer'] !== 'edge-light') continue;
           const name = node.style.getPropertyValue('position-anchor');
           const on = [...document.querySelectorAll<HTMLElement>('[style*="anchor-name"]')].find(
             (part) => part.style.getPropertyValue('anchor-name') === name,
@@ -278,7 +278,7 @@ async function watchLights(win: Page): Promise<() => Promise<string[]>> {
       return was;
     });
 }
-const lightsGone = (win: Page) => expect(win.locator("[data-answer-layer31='edge-light']")).toHaveCount(0);
+const lightsGone = (win: Page) => expect(win.locator("[data-answer-layer='edge-light']")).toHaveCount(0);
 
 test('a light goes once round a search box clicked into and leaves its clear edge; not for a key, live, or with reduced motion', async () => {
   test.setTimeout(90_000);
@@ -362,7 +362,7 @@ const seenInPlace = (win: Page) =>
       const { left, top, width, height } = part.getBoundingClientRect();
       return part.contains(document.elementFromPoint(left + width / 2, top + height / 2));
     };
-    const front = place.querySelector("[data-stand31='front']");
+    const front = place.querySelector("[data-stand='front']");
     const dismiss = front?.querySelector('[aria-label^="Dismiss"]');
     const more = place.querySelector('[data-testid="notices-more"]');
     return {
@@ -622,14 +622,14 @@ test('a projector plugged in while Screens is open has a light round its card, o
     await lightsGone(win);
     const [hall] = outputPages(app);
     if (!hall) throw new Error('an output was expected');
-    expect(await hall.locator('[data-answer-layer31]').count()).toBe(0);
+    expect(await hall.locator('[data-answer-layer]').count()).toBe(0);
     expect([...lit, ...(await lights())], 'once').toHaveLength(1);
 
     await dispatch(win, LIVE);
     await quiet(win);
     await plugIn(app, 2);
     await holdStill(
-      async () => (await win.locator("[data-answer-layer31='edge-light']").count()) === 0,
+      async () => (await win.locator("[data-answer-layer='edge-light']").count()) === 0,
       2500,
       'no light while live, nor once the window is quiet again',
     );
@@ -649,7 +649,7 @@ test('the card with a phone’s QR code leans toward the mouse, 4 degrees at the
     await networkOn(win);
     await panel.getByTestId('pair-name').fill('Placeholder phone');
     await panel.getByTestId('pair-remote').click();
-    const card = panel.getByTestId('pairing-offer').locator('[data-tilt-code31]');
+    const card = panel.getByTestId('pairing-offer').locator('[data-tilt-code]');
     await expect(card).toBeVisible();
     await card.scrollIntoViewIfNeeded();
     await quiet(win);
@@ -657,9 +657,7 @@ test('the card with a phone’s QR code leans toward the mouse, 4 degrees at the
     const code = card.getByTestId('qr-code');
     const leans = () =>
       code.evaluate((part) => {
-        const m = new DOMMatrixReadOnly(
-          getComputedStyle(part.closest('[data-tilt-part31]') ?? part).transform,
-        );
+        const m = new DOMMatrixReadOnly(getComputedStyle(part.closest('[data-tilt-part]') ?? part).transform);
         const degrees = (n: number) => (Math.asin(Math.max(-1, Math.min(1, n))) * 180) / Math.PI;
         return Math.max(Math.abs(degrees(m.m13)), Math.abs(degrees(m.m23)));
       });
@@ -686,12 +684,12 @@ test('the card with a phone’s QR code leans toward the mouse, 4 degrees at the
     ] as const) {
       await win.mouse.move(x + 30, y > box.y + 20 ? y - 30 : y + 30);
       await win.mouse.move(x, y, { steps: 4 });
-      await expect(card).toHaveAttribute('data-tilting31', '');
+      await expect(card).toHaveAttribute('data-tilting', '');
       await expect.poll(leans, 'it leans').toBeGreaterThan(3);
       await settledFrames(win);
       expect(await leans()).toBeLessThanOrEqual(4.01);
       expect(await read(), 'leaning, the code is read').toBe(true);
-      await expect(win.locator('[data-tilt-light31][data-lit]')).toHaveCount(0);
+      await expect(win.locator('[data-tilt-light][data-lit]')).toHaveCount(0);
     }
     // Its button is pressed as ever.
     await panel.getByTestId('pairing-offer').getByRole('button', { name: 'Cancel', exact: true }).click();

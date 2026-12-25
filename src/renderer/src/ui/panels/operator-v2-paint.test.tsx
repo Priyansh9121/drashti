@@ -20,9 +20,9 @@ it('an icon that takes another’s place comes from small and soft to itself, an
 it('renders the same authored heart with unique clipped water and persistent checked state even without motion', () => {
   for (const checked of [false, true]) {
     const html = renderToStaticMarkup(createElement(LiquidHeart30, { checked, size: 18 }));
-    expect(html).toContain('data-liquid-heart30=""');
+    expect(html).toContain('data-liquid-heart=""');
     expect(html).toContain(`data-filled="${String(checked)}"`);
-    expect(html).toContain('data-heart-wave30=""');
+    expect(html).toContain('data-heart-wave=""');
     expect(html).toContain('clipPath');
     expect(html).not.toContain('star');
     expect(html).not.toContain('animation:');
@@ -36,7 +36,7 @@ it('rolls only a real changed number, reverses its direction, and leaves SSR/Off
   expect(numberRollFrames30(3, 3, true)).toBeNull();
   expect(numberRollFrames30(3, 4, false)).toBeNull();
   const html = renderToStaticMarkup(createElement(RollNumber30, { value: 42 }));
-  expect(html).toContain('data-roll-number30=""');
+  expect(html).toContain('data-roll-number=""');
   expect(html).toContain('42');
-  expect(html).not.toContain('data-roll-old30');
+  expect(html).not.toContain('data-roll-old');
 });

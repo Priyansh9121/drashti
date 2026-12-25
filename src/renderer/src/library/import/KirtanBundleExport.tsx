@@ -160,7 +160,7 @@ function KirtanBundleForm() {
           <Button onClick={close}>Close</Button>
           <Button
             variant="primary"
-            data-console-magnetic30=""
+            data-console-magnetic=""
             {...work}
             busy={busy}
             disabled={selected.size === 0 || selected.size > KIRTAN_BUNDLE_LIMIT}

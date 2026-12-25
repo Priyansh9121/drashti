@@ -24,8 +24,8 @@
 
     /* 2. The window's name in the same metal, where the bar is dark enough to show it. The words that give under a press
        (ui/movement/smooth.css) wear it themselves: on what is round them, they would leave their metal as they move. */
-    & [data-header] h1:not(:has([data-press31])),
-    & [data-header] h1 [data-press31] {
+    & [data-header] h1:not(:has([data-press])),
+    & [data-header] h1 [data-press] {
       background-image: linear-gradient(100deg, var(--console-wms));
       background-clip: text;
       -webkit-text-fill-color: transparent;
@@ -58,13 +58,13 @@
 
     /* 4. What is chosen: a raised plate with a metal edge down its side; its end under Rename and Delete is the same
        plate, or the light on it would stop there. */
-    --l31-plate: linear-gradient(
+    --l-plate: linear-gradient(
       180deg,
       light-dark(rgb(255 255 255 / 60%), rgb(255 255 255 / 7%)),
       transparent 55%
     );
     & [data-row-backing] {
-      background-image: var(--l31-plate);
+      background-image: var(--l-plate);
     }
     &
       :is(
@@ -74,7 +74,7 @@
         [data-queue-item]:not([data-item-kind='header'])
       )[aria-current='true'],
     & .list-row-selected:has(> [data-testid='presentation-row']) {
-      background-image: linear-gradient(180deg, var(--console-eds)), var(--l31-plate);
+      background-image: linear-gradient(180deg, var(--console-eds)), var(--l-plate);
       background-origin: border-box;
       background-repeat: no-repeat;
       background-size:

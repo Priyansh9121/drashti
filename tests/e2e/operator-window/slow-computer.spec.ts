@@ -18,7 +18,7 @@ async function drawn(win: Page) {
     new MutationObserver((changes) => {
       for (const { addedNodes } of changes)
         for (const node of addedNodes)
-          if (node instanceof HTMLCanvasElement && node.dataset['showpiece31'])
+          if (node instanceof HTMLCanvasElement && node.dataset['showpiece'])
             (globalThis as Seen).played31 = ((globalThis as Seen).played31 ?? 0) + 1;
     }).observe(document.body, { childList: true });
   });
@@ -28,9 +28,9 @@ async function drawn(win: Page) {
   await letTimePass(win, 900, 'the window’s own quiet after the show changed');
   const light = await win.evaluate(() => {
     const said = document.createElement('span');
-    said.dataset['working31'] = '';
-    said.style.setProperty('--work-base31', 'rgb(1, 2, 3)');
-    said.innerHTML = '<span>Converting…</span><span data-work-light31=""><i></i></span>';
+    said.dataset['working'] = '';
+    said.style.setProperty('--work-base', 'rgb(1, 2, 3)');
+    said.innerHTML = '<span>Converting…</span><span data-work-light=""><i></i></span>';
     document.body.append(said);
     const [words, band] = said.children;
     const seen = {

@@ -489,7 +489,7 @@ function MediaFiles({ platform }: { platform: string }) {
           aria-label="Media"
           className="relative min-h-0 flex-1 overflow-y-auto focus:outline-none"
           data-testid="media-list"
-          data-follow31=""
+          data-follow=""
           data-count={media.length}
           onPointerDown={box.onPointerDown}
           onKeyDown={(e) => {
@@ -589,7 +589,7 @@ export function ImportFilesButton() {
       size="sm"
       icon={Import}
       {...work}
-      data-console-magnetic30=""
+      data-console-magnetic=""
       data-testid="empty-import-files"
       onClick={() => void importWithDialog('files', null, 'empty-import')}
     >

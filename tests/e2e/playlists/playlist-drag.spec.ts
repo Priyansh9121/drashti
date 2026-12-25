@@ -304,13 +304,13 @@ test('the show goes on while a row is in the hand: a clicker’s Next reaches it
   await expect(live, 'Back, pressed while a row was held, was lost').toContainText('Placeholder Song One');
   await win.keyboard.press('Escape');
   await win.mouse.up();
-  await expect(win.locator('[data-console-drag-ghost30]')).toHaveCount(0);
+  await expect(win.locator('[data-console-drag-ghost]')).toHaveCount(0);
   await expect(live).toContainText('Placeholder Song One');
   expect(await labels(items)).toEqual([three, one, two]);
 
   // Let go of outside the window, with the window no longer in front, or with the row taken out by another hand
   // meanwhile: nothing moves, and every key is the page's again (Alt+Down moves the chosen row, which no held row lets it).
-  const held = win.locator('[data-console-drag-ghost30], [data-console-native-drag30]');
+  const held = win.locator('[data-console-drag-ghost], [data-console-native-drag]');
   const keysAreBack = async () => {
     await expect(held).toHaveCount(0);
     await items.first().click();
@@ -378,7 +378,7 @@ test('the show goes on while a row is in the hand: a clicker’s Next reaches it
   await expect(live).toContainText('Placeholder Song One');
   await hold(slide('Song Two'), 4);
   await win.mouse.up();
-  await expect(win.locator('[data-console-drag-ghost30]')).toHaveCount(0);
+  await expect(win.locator('[data-console-drag-ghost]')).toHaveCount(0);
   await expect(live).toContainText('Placeholder Song One');
   expect(await labels(items)).toEqual([three, one, two]);
   // And the next click is a click again.

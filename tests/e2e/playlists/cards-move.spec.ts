@@ -20,20 +20,20 @@ import { launchMotionApp } from '../helpers/operator-motion-native';
 
 /** Everything any of them adds while it plays. */
 const TRACES = [
-  '[data-tilting31]',
-  '[data-tilt-sheet31]',
-  '[data-tilt-light31]',
-  '[data-tilt-part31]',
+  '[data-tilting]',
+  '[data-tilt-sheet]',
+  '[data-tilt-light]',
+  '[data-tilt-part]',
   // Its pace too, which it writes on the card itself.
   '[style*="--tilt-"]',
-  '[data-roll-figures31]',
-  '[data-rolling31]',
-  'span[data-goo31]',
-  '[data-stepped31]',
-  '[data-lifted31]',
-  '.card-fan31 > *',
-  '[data-word-reveal31]',
-  '[data-skeleton-wipe31]',
+  '[data-roll-figures]',
+  '[data-rolling]',
+  'span[data-goo]',
+  '[data-stepped]',
+  '[data-lifted]',
+  '.card-fan > *',
+  '[data-word-reveal]',
+  '[data-skeleton-wipe]',
 ].join(', ');
 
 const left = (win: Page) =>
@@ -51,7 +51,7 @@ async function seenDuring(win: Page, act: () => Promise<void>): Promise<string[]
     const look = () => {
       for (const node of document.querySelectorAll(traces))
         for (const { name } of node.attributes) if (name.endsWith('31')) seen.add(name);
-      if (document.querySelector('.card-fan31 > *')) seen.add('fan');
+      if (document.querySelector('.card-fan > *')) seen.add('fan');
     };
     at.a31Watch = new MutationObserver(look);
     at.a31Watch.observe(document, { subtree: true, childList: true, attributes: true });
@@ -115,7 +115,7 @@ const addRow = (win: Page, name: string) =>
     await d.playlists.addItems(id, null, [{ kind: 'header', label: 'Placeholder header' }]);
   }, name);
 const count = (win: Page, name: string) =>
-  win.getByTestId('playlist-node').filter({ hasText: name }).locator('[data-roll-number30]');
+  win.getByTestId('playlist-node').filter({ hasText: name }).locator('[data-roll-number]');
 const plus = (win: Page) => win.getByRole('button', { name: 'New playlist or folder' });
 
 /** Showpieces wait until the show has been quiet for 800 ms (ui/movement/motion.ts QUIET_MS); what the set-up moved has ended. */
@@ -138,17 +138,17 @@ test('cards lean toward the pointer and fan out what comes next, one at a time, 
     await today(win);
     const card = win.getByTestId('today-continue');
     await over(win, 'today-continue', 0.95, 0.5);
-    await expect(card).toHaveAttribute('data-tilting31', '');
+    await expect(card).toHaveAttribute('data-tilting', '');
     // Its paint is turned, right edge nearer (matrix3d's 13th number of a turn about the upright), its own box is not.
     const turned = () =>
-      card.locator('[data-tilt-sheet31]').evaluate((node) => {
+      card.locator('[data-tilt-sheet]').evaluate((node) => {
         const m = new DOMMatrix(getComputedStyle(node).transform);
         return { flat: m.is2D, z: Math.round(m.m13 * 1000) / 1000 };
       });
     await expect.poll(async () => (await turned()).z).toBeGreaterThan(0.02);
     expect(await card.evaluate((node) => getComputedStyle(node).transform)).toBe('none');
     // The next two pictures come out of its own, turned one to each side.
-    const fan = card.locator('.card-fan31 > *');
+    const fan = card.locator('.card-fan > *');
     await expect(fan).toHaveCount(2);
     await expect
       .poll(() =>
@@ -170,8 +170,8 @@ test('cards lean toward the pointer and fan out what comes next, one at a time, 
       .toBe(beside ? '22px' : 'none');
     // On to a tile: only that one leans.
     await over(win, 'today-recent', 0.3, 0.5);
-    await expect(win.locator('[data-tilting31]')).toHaveCount(1);
-    await expect(win.getByTestId('today-recent').first()).toHaveAttribute('data-tilting31', '');
+    await expect(win.locator('[data-tilting]')).toHaveCount(1);
+    await expect(win.getByTestId('today-recent').first()).toHaveAttribute('data-tilting', '');
     await away(win);
     await nothingLeft(win, 'the cards lie flat again');
     // The first movement after a key, straight onto a tile: it has its own paint again when all is over (the magnet, which
@@ -187,7 +187,7 @@ test('cards lean toward the pointer and fan out what comes next, one at a time, 
     const on = await tileNow.boundingBox();
     if (!on) throw new Error('no tile');
     for (const by of [0, 1, 3, 6]) await win.mouse.move(on.x + on.width / 2 + by, on.y + on.height / 2);
-    await expect(tileNow).toHaveAttribute('data-tilting31', '');
+    await expect(tileNow).toHaveAttribute('data-tilting', '');
     await letTimePass(win, 400, 'the magnet has let go');
     await away(win);
     await nothingLeft(win, 'the tile lies flat');
@@ -203,26 +203,26 @@ test('cards lean toward the pointer and fan out what comes next, one at a time, 
     await nothingLeft(win, 'and nothing of the card is left');
     // A tile that holds its button (Import): the flat tile's edge is that button's too.
     await today(win);
-    const tile = win.locator('li[data-tilt31]').first();
+    const tile = win.locator('li[data-tilt]').first();
     await tile.scrollIntoViewIfNeeded();
     await letTimePass(win, 300, 'Today may have scrolled, which lays a card flat');
     const held = await tile.boundingBox();
     if (!held) throw new Error('no Import tile');
     await win.mouse.move(held.x + held.width / 2, held.y + held.height / 2);
-    await expect(tile).toHaveAttribute('data-tilting31', '');
+    await expect(tile).toHaveAttribute('data-tilting', '');
     // Its left edge: the Mac's own scrollbar lies along Today's right one while it shows, and takes the mouse there.
     await win.mouse.move(held.x + 1.5, held.y + held.height / 2);
     await letTimePass(win, 300, 'it leans');
-    await expect(tile).toHaveAttribute('data-tilting31', '');
+    await expect(tile).toHaveAttribute('data-tilting', '');
     await win.mouse.down();
     await win.mouse.up();
     await expect(win.getByRole('menu')).toBeVisible();
     await win.keyboard.press('Escape');
     // The keyboard puts a leaning card down at once.
     await over(win, 'today-continue', 0.9, 0.2);
-    await expect(card).toHaveAttribute('data-tilting31', '');
+    await expect(card).toHaveAttribute('data-tilting', '');
     await win.keyboard.press('Shift');
-    await expect(win.locator('[data-tilting31]')).toHaveCount(0);
+    await expect(win.locator('[data-tilting]')).toHaveCount(0);
   } finally {
     await app.close();
   }
@@ -235,7 +235,7 @@ test('words, numbers, the plus menu, a group, a slow playlist and what leads on:
     // 13: Today's greeting, whole words, in order; then the plain text again.
     await openPlaylist(win, NAMES.PLAYLIST);
     await letTimePass(win, 500, 'the playlist is open');
-    let caught = catchAt(win, 200, '[data-word-reveal31]');
+    let caught = catchAt(win, 200, '[data-word-reveal]');
     await win.getByTestId('drashti-home').click();
     expect(await caught).toBeGreaterThanOrEqual(4);
     const words = win.getByTestId('today').locator('.word31');
@@ -276,7 +276,7 @@ test('words, numbers, the plus menu, a group, a slow playlist and what leads on:
     expect(await chips.nth(1).boundingBox()).toEqual(resting);
 
     // 2: a playlist's rows, 3 to 4. The number is right at once; its figure pops in over it.
-    caught = catchAt(win, 60, '[data-roll-figures31]');
+    caught = catchAt(win, 60, '[data-roll-figures]');
     await addRow(win, RECENT[0]);
     expect(await caught).toBeGreaterThanOrEqual(2);
     await expect(count(win, RECENT[0])).toHaveText('4');
@@ -290,7 +290,7 @@ test('words, numbers, the plus menu, a group, a slow playlist and what leads on:
     caught = catchAt(win, 100, '[role="menu"]');
     await button.click();
     expect(await caught).toBeGreaterThan(5);
-    const goo = win.locator('span[data-goo31]');
+    const goo = win.locator('span[data-goo]');
     await expect(goo.locator('i')).toHaveCount((await win.getByRole('menuitem').count()) + 1);
     // The words stand outside what the filter draws, and each choice is in its place already.
     expect(await goo.locator('[role="menuitem"]').count()).toBe(0);
@@ -312,14 +312,14 @@ test('words, numbers, the plus menu, a group, a slow playlist and what leads on:
     await answersLate(app, 'playlists:items', 900);
     await away(win);
     await openPlaylist(win, RECENT[0]);
-    const waits = win.getByTestId('playlist-items').locator('[data-operator-skeleton30]').first();
+    const waits = win.getByTestId('playlist-items').locator('[data-operator-skeleton]').first();
     await expect(waits).toHaveAttribute('data-phase', 'shown');
     await expect(waits).toHaveAttribute('data-shape31', 'slides');
     expect(
       await waits.evaluate((node) =>
         node.getAnimations({ subtree: true }).map((a) => (a as CSSAnimation).animationName),
       ),
-    ).toEqual(['skeleton-cloud31-a', 'skeleton-cloud31-b', 'skeleton-cloud31-c']);
+    ).toEqual(['skeleton-cloud-a', 'skeleton-cloud-b', 'skeleton-cloud-c']);
     await waits.evaluate(
       (node) =>
         new Promise<void>((done) => {
@@ -344,7 +344,7 @@ test('words, numbers, the plus menu, a group, a slow playlist and what leads on:
       .poll(() =>
         win
           .getByTestId('today-open')
-          .locator('[data-help-link-words30]')
+          .locator('[data-help-link-words]')
           .evaluate((node) => getComputedStyle(node, '::after').transform),
       )
       .toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/u);
@@ -400,7 +400,7 @@ test('with reduced motion none of them plays; while a slide is live the showpiec
     // A card that leans as something goes up lies down.
     await today(win);
     await over(win, 'today-continue', 0.9, 0.3);
-    await expect(win.getByTestId('today-continue')).toHaveAttribute('data-tilting31', '');
+    await expect(win.getByTestId('today-continue')).toHaveAttribute('data-tilting', '');
     await win.evaluate(async () => {
       const d = (globalThis as PageGlobals).drashti;
       const [first] = await d.library.listPresentations();
@@ -410,10 +410,10 @@ test('with reduced motion none of them plays; while a slide is live the showpiec
     await nothingLeft(win, 'the card lay down as the slide went live');
     expect(await seenDuring(win, tryAll), 'live: no tilt, no fan, no words').toEqual([]);
     const answers = await seenDuring(win, small);
-    expect(answers).toContain('data-roll-figures31');
-    expect(answers).toContain('data-goo31');
+    expect(answers).toContain('data-roll-figures');
+    expect(answers).toContain('data-goo');
     // People and screens that stand together keep still too, in a sabha (the lead, 23 Dec).
-    expect(answers).not.toContain('data-stepped31');
+    expect(answers).not.toContain('data-stepped');
     await nothingLeft(win, 'nothing left while live either');
     await clearAll(win);
   } finally {

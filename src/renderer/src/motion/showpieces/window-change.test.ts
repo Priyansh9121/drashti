@@ -58,7 +58,7 @@ beforeEach(() => {
     querySelector: () => new Part(),
     body: {
       append: (over: Part) => {
-        over.shown = { kind: over.dataset['showpiece31'], gone: false };
+        over.shown = { kind: over.dataset['showpiece'], gone: false };
         cubes.push(over.children[0]);
         laid.push(over.shown);
       },

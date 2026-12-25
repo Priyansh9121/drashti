@@ -136,8 +136,8 @@ const FEW = ['header'];
  */
 describe('no :has() turns every p, span or svg under it into a restyle', () => {
   it('reads the selectors this guard is about', () => {
-    expect(bareAfterHas('.today-card:has(> .card-fan31[data-beside31]) p')).toBe('p');
-    expect(bareAfterHas(".today-tile:has(> .card-fan31[data-card-fan31='open']) > .today-thumb + span")).toBe(
+    expect(bareAfterHas('.today-card:has(> .card-fan[data-beside]) p')).toBe('p');
+    expect(bareAfterHas(".today-tile:has(> .card-fan[data-card-fan='open']) > .today-thumb + span")).toBe(
       'span',
     );
     expect(bareAfterHas("[data-strip]:has(> [data-testid='playlist-title']) > svg:first-child")).toBe('svg');

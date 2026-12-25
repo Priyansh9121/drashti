@@ -88,8 +88,8 @@ test('↗ lifts off under the mouse and its button stands; Help’s underline ta
     await expect(dialog).toBeVisible();
     // It grows to its size as it opens, its links with it: their places are read once it is there.
     await settled(win);
-    const link = dialog.locator('nav button[data-help-text-link30]').first(),
-      words = link.locator('[data-help-link-words30]');
+    const link = dialog.locator('nav button[data-help-text-link]').first(),
+      words = link.locator('[data-help-link-words]');
     const box = await link.boundingBox();
     await link.hover();
     await expect

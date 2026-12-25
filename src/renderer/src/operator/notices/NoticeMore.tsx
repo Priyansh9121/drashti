@@ -7,7 +7,7 @@ import { Button } from '../../ui/buttons/Button';
  */
 export function NoticeMore31({ waiting }: { waiting: number }) {
   return (
-    <div data-stack-pill31="" data-targets31="">
+    <div data-stack-pill="" data-targets="">
       <Button
         size="xs"
         tabIndex={-1}

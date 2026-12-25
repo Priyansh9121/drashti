@@ -6,7 +6,7 @@
  */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   html[data-arrangement='console'][data-window-look='depth'][data-appearance]
-    body:is(.operator, .editor, [data-console-private30]):not(#k3) {
+    body:is(.operator, .editor, [data-console-private]):not(#k3) {
     --calm-lit: light-dark(#ffffff, rgb(255 255 255 / 10%));
     --calm-line: light-dark(rgb(20 24 30 / 10%), rgb(255 255 255 / 9%));
     --calm-cast: light-dark(rgb(28 32 40 / 20%), rgb(0 0 0 / 70%));
@@ -69,8 +69,8 @@
           [data-variant='ghost'],
           .today-tile,
           [data-key31],
-          [data-testid='layer-bar'] [data-console-button30],
-          [data-testid='simple-buttons'] [data-console-button30]
+          [data-testid='layer-bar'] [data-console-button],
+          [data-testid='simple-buttons'] [data-console-button]
         ):not(
           :disabled,
           [aria-disabled='true'],

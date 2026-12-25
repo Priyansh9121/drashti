@@ -230,7 +230,7 @@ svg[data-fold-chevron] {
  * As the rest, only for a real pointer, with motion on, and never in a contrast theme.
  */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  html[data-console-motion30='on'] body:not([data-by-key]),
+  html[data-console-motion='on'] body:not([data-by-key]),
   body.web {
     /* On the curve its section and rows glide on (--a30-glide), so that its arms are seen to swing, both ways. */
     & svg[data-fold-chevron][data-turning] {
@@ -246,7 +246,7 @@ svg[data-fold-chevron] {
       transition: transform 120ms var(--ease-out);
     }
   }
-  html[data-console-motion30='on'],
+  html[data-console-motion='on'],
   body.web {
     &
       svg:is(
@@ -256,7 +256,7 @@ svg[data-fold-chevron] {
       transform: translateY(2px);
     }
   }
-  html[data-console-motion30='on'] body [data-hand31]:hover svg[data-arrow-leans] {
+  html[data-console-motion='on'] body [data-hand31]:hover svg[data-arrow-leans] {
     transition-duration: 200ms;
     translate: calc(var(--arrow-x, 0) * 2px) calc(var(--arrow-y, 0) * 2px);
     &.lucide-arrow-up-right {
@@ -268,11 +268,11 @@ svg[data-fold-chevron] {
 /*
  * The words of a button that leads on: pointed at, a line is drawn under them from the left (ui/drawing/LinkWords.tsx).
  */
-body:is(.operator, .editor) [data-help-link-words30] {
+body:is(.operator, .editor) [data-help-link-words] {
   position: relative;
   display: inline-block;
 }
-body:is(.operator, .editor) [data-help-link-words30]::after {
+body:is(.operator, .editor) [data-help-link-words]::after {
   content: '';
   position: absolute;
   left: 0;
@@ -285,27 +285,27 @@ body:is(.operator, .editor) [data-help-link-words30]::after {
   pointer-events: none;
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  html[data-console-motion30='on'] body:is(.operator, .editor) {
+  html[data-console-motion='on'] body:is(.operator, .editor) {
     /* Only of the link the mouse is on, or has just left (use-console-motion.ts): the others are never asked, and the
        window opens with none of them ready to move. */
-    :is(button, a[href], summary)[data-help-text-link30][data-hand31] [data-help-link-words30]::after {
+    :is(button, a[href], summary)[data-help-text-link][data-hand31] [data-help-link-words]::after {
       transition: transform 200ms var(--a30-out);
     }
-    :is(button, a, summary)[data-help-text-link30]:not([data-show-control]):hover
-      [data-help-link-words30]::after {
+    :is(button, a, summary)[data-help-text-link]:not([data-show-control]):hover
+      [data-help-link-words]::after {
       transform: scaleX(1);
     }
   }
 }
 /* A key takes the line away, a partly drawn one too: it is the pointer's. */
-:is(html:not([data-console-motion30='on']) body, body[data-by-key]):is(.operator, .editor) {
-  [data-help-link-words30]::after {
+:is(html:not([data-console-motion='on']) body, body[data-by-key]):is(.operator, .editor) {
+  [data-help-link-words]::after {
     transition: none !important;
     transform: scaleX(0) !important;
   }
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active), (hover: none), (pointer: coarse) {
-  body:is(.operator, .editor) [data-help-link-words30]::after {
+  body:is(.operator, .editor) [data-help-link-words]::after {
     transition: none !important;
     transform: scaleX(0) !important;
   }

@@ -15,7 +15,7 @@ it('a key drawn toward the pointer has one band of light in its own face, which 
   expect(
     saying(
       'styles/buttons.css',
-      /\[data-console-magnetic-face30\]\s*> \[data-console-band31\]$/u,
+      /\[data-console-magnetic-face\]\s*> \[data-console-band\]$/u,
       /^display: block;$/u,
     ),
   ).toHaveLength(1);
@@ -28,13 +28,13 @@ it('the window’s name wears its metal on the very words a press moves: on what
   );
   expect(name.map((r) => r.selectors.map((s) => s.slice(s.indexOf('[data-header]'))))).toEqual([
     // A name with nothing in it that moves (Simple Mode's), and the words that do (operator/top-bar/Header.tsx).
-    ['[data-header] h1:not(:has([data-press31]))', '[data-header] h1 [data-press31]'],
+    ['[data-header] h1:not(:has([data-press]))', '[data-header] h1 [data-press]'],
   ]);
   const header = readFileSync(
     join(import.meta.dirname, '../../../../src/renderer/src/operator/top-bar/Header.tsx'),
     'utf8',
   );
-  expect(header).toMatch(/<h1\b[^>]*>\s*<button\b[\s\S]*?<span data-press31=""[^>]*>\s*Drashti\s*<\/span>/u);
+  expect(header).toMatch(/<h1\b[^>]*>\s*<button\b[\s\S]*?<span data-press=""[^>]*>\s*Drashti\s*<\/span>/u);
 });
 
 /** Sorts the stronger one first. */
@@ -90,12 +90,12 @@ it('what lights a button’s edge or wears its face keeps to the button’s own 
   // Under the finger, and on the way back.
   expect(words).toHaveLength(2);
   for (const piece of [
-    'data-console-magnetic-face30',
-    'data-console-pointer-light-paint30',
-    'data-console-band31',
-    'data-card-edge31',
-    'data-answer-face31',
-    'data-console-work-face30',
+    'data-console-magnetic-face',
+    'data-console-pointer-light-paint',
+    'data-console-band',
+    'data-card-edge',
+    'data-answer-face',
+    'data-console-work-face',
   ])
     for (const rule of words)
       for (const selector of rule.selectors)

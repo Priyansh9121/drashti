@@ -358,7 +358,7 @@ export function Dialog({
       ref={backdrop}
       data-motion={scrim}
       className={cx(
-        'fixed inset-0 flex data-[beside-show31]:pointer-events-none data-[beside-show31]:*:pointer-events-auto',
+        'fixed inset-0 flex data-[beside-show]:pointer-events-none data-[beside-show]:*:pointer-events-auto',
         onTop ? 'z-50' : 'z-40',
         right ? 'justify-end' : 'items-center justify-center p-4',
       )}

@@ -151,11 +151,11 @@ describe('the moving light’s own layers', () => {
     shown.look = ['sweep'];
     expect(draw()).toBe('');
     shown.look = ['light', 'sweep'];
-    expect(draw().match(/data-pool31="/gu)).toHaveLength(3);
-    expect(draw()).toContain('data-arc31');
+    expect(draw().match(/data-pool="/gu)).toHaveLength(3);
+    expect(draw()).toContain('data-arc');
     expect(draw()).not.toContain('data-run31');
     shown.look = ['light', 'blaze', 'sweep'];
-    expect(draw().match(/data-pool31="/gu)).toHaveLength(5);
+    expect(draw().match(/data-pool="/gu)).toHaveLength(5);
     expect(draw()).toContain('data-run31');
   });
 

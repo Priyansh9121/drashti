@@ -39,7 +39,7 @@ export function TurningChevron({
       aria-hidden="true"
       data-fold-chevron={from === 'aside' ? 'aside' : ''}
       data-turning={turning && last.moves ? '' : undefined}
-      data-console-motion-paint30={inShowRow ? '' : undefined}
+      data-console-motion-paint={inShowRow ? '' : undefined}
       data-open={open ? '' : undefined}
       className="shrink-0"
     />

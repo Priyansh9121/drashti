@@ -389,7 +389,7 @@ test('it opens with every sign it covers in sight all the way, and nothing besid
   expect(
     await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('lively')),
   ).toEqual({ ok: true });
-  await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
+  await expect(win.locator('html')).toHaveAttribute('data-console-motion', 'on');
   const under = ['lower-thirds', 'video-inputs', 'qr-code', 'midi', 'osc'];
   // The panel's code comes first, so that what is caught is its movement.
   await win.getByTestId('all-tools-key').click();

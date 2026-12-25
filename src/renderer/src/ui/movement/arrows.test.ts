@@ -91,9 +91,9 @@ describe('a fold’s arrow', () => {
 it('no arrow takes its time by key, with motion off, reduced, or in a contrast theme; none longer than a step', () => {
   const at = css.indexOf('@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {');
   const moving = css.slice(at, css.indexOf('\n}\n', at));
-  expect(moving).toContain("html[data-console-motion30='on'] body:not([data-by-key])");
+  expect(moving).toContain("html[data-console-motion='on'] body:not([data-by-key])");
   expect(moving).toContain('svg[data-fold-chevron][data-turning]');
-  const arrows = css.slice(0, css.indexOf('body:is(.operator, .editor) [data-help-link-words30]'));
+  const arrows = css.slice(0, css.indexOf('body:is(.operator, .editor) [data-help-link-words]'));
   expect(arrows.replace(moving, '')).not.toMatch(/transition|animation/u);
   expect(css).not.toMatch(/animation|infinite|will-change/u);
   for (const [, ms] of css.matchAll(/(\d+)ms/gu)) expect([120, 200]).toContain(Number(ms));

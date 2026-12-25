@@ -55,12 +55,12 @@ test('films of the stack, the lights and the QR card', async () => {
   try {
     await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
     await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), colour);
-    await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
+    await expect(win.locator('html')).toHaveAttribute('data-console-motion', 'on');
     await letTimePass(win, 1500, 'what came before is at rest');
     await settled31(win);
 
     if (wanted('stack')) {
-      const stack = win.locator('[data-stack31]');
+      const stack = win.locator('[data-stack]');
       await win.mouse.move(10, 400);
       await tell(app, 3, null);
       await expect(stack).toHaveCount(1);
@@ -71,7 +71,7 @@ test('films of the stack, the lights and the QR card', async () => {
         await expect(win.getByTestId('operator-notice')).toBeVisible();
       });
       await whole('1-stack-whole-window');
-      const front = await about(win.locator("[data-stand31='front']"), 0);
+      const front = await about(win.locator("[data-stand='front']"), 0);
       await slowFilm31(win, file('2-stack-opens'), place, [60, 135, 170, 210, 270, 420], () =>
         win.mouse.move(front.x + front.width / 2, front.y + front.height / 2, { steps: 3 }),
       );
@@ -107,7 +107,7 @@ test('films of the stack, the lights and the QR card', async () => {
           await app.evaluate(() => {
             (globalThis as { drashtiTestDisplays?: (n: number) => void }).drashtiTestDisplays?.(1);
           });
-          await expect(win.locator("[data-answer-layer31='edge-light']")).toHaveCount(1);
+          await expect(win.locator("[data-answer-layer='edge-light']")).toHaveCount(1);
         },
         // The first picture of the panel takes the longest: slower, so that the light's whole way is seen.
         24,
@@ -119,7 +119,7 @@ test('films of the stack, the lights and the QR card', async () => {
       await networkOn(win);
       await win.getByTestId('pair-name').fill('Placeholder phone');
       await win.getByTestId('pair-remote').click();
-      const card = win.getByTestId('pairing-offer').locator('[data-tilt-code31]');
+      const card = win.getByTestId('pairing-offer').locator('[data-tilt-code]');
       await card.scrollIntoViewIfNeeded();
       await letTimePass(win, 1500, 'what came before is at rest');
       const box = await about(card, 0);

@@ -211,11 +211,7 @@ export function FlowReadList({
       {/* Its width, for the rows' buttons: three from 20rem, else one ⋯ (the list is ~192 px in a 1024-wide window, the
           playlists' least column, and ~265-272 px in their first one, 300, so the ⋯ there too; the three from a
           column ~350 px wide). */}
-      <ol
-        aria-label="Sabha flow items"
-        data-follow31=""
-        className="@container/flow-rows flex flex-col gap-0.5"
-      >
+      <ol aria-label="Sabha flow items" data-follow="" className="@container/flow-rows flex flex-col gap-0.5">
         {flow.items.map((item, i) => {
           const line = flowLine(flow, i, 'full');
           if (!line) return null;

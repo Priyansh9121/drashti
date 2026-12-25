@@ -42,8 +42,8 @@ export function stackNotices31(area: HTMLElement, tell: (waiting: number) => voi
   };
   /** How far each lies from the front one while they are open: folded, there is no way between them to measure. */
   const measure = () => {
-    const front = area.querySelector<HTMLElement>("[data-stand31='front']");
-    for (const card of area.querySelectorAll<HTMLElement>("[data-stand31='behind']")) {
+    const front = area.querySelector<HTMLElement>("[data-stand='front']");
+    for (const card of area.querySelectorAll<HTMLElement>("[data-stand='behind']")) {
       const way = front ? front.offsetTop - card.offsetTop : 0;
       if (way > 0) card.style.setProperty('--way31', `${String(way)}px`);
     }
@@ -53,27 +53,27 @@ export function stackNotices31(area: HTMLElement, tell: (waiting: number) => voi
     const { place } = useNoticePlace.getState();
     if (!place || place !== area.parentElement) return false;
     // Pro Mode's place is given its height here too, by what stands in it.
-    if ('inTool31' in place.dataset) return !fitInTool31(place);
+    if ('inTool' in place.dataset) return !fitInTool31(place);
     // Both are rounded to whole pixels.
     return wantedWhole(place) > place.clientHeight + 1;
   };
   const fit = () => {
     const low = tooLow();
-    area.toggleAttribute('data-low31', low && area.hasAttribute('data-stack31'));
+    area.toggleAttribute('data-low', low && area.hasAttribute('data-stack'));
   };
   const settle = () => {
     const cards = [...area.querySelectorAll<HTMLElement>(PASSING)];
     for (const card of cards) if (!came.has(card) && wasThere(card)) came.set(card, --first);
     const news = cards.filter((card) => !came.has(card));
-    for (const card of comeInOrder31(news, (one) => 'waits31' in one.dataset)) came.set(card, ++last);
+    for (const card of comeInOrder31(news, (one) => 'waits' in one.dataset)) came.set(card, ++last);
     mayMove();
-    area.toggleAttribute('data-stack31', cards.length > 1);
+    area.toggleAttribute('data-stack', cards.length > 1);
     cards.sort((a, b) => (came.get(b) ?? 0) - (came.get(a) ?? 0));
     cards.forEach((card, behind) => {
-      card.dataset['stand31'] = behind === 0 ? 'front' : 'behind';
-      if (behind > 0) card.style.setProperty('--nth31', String(behind));
+      card.dataset['stand'] = behind === 0 ? 'front' : 'behind';
+      if (behind > 0) card.style.setProperty('--nth', String(behind));
       // The front one, and one alone, has nothing of this in its own style.
-      else for (const name of ['--nth31', '--way31']) card.style.removeProperty(name);
+      else for (const name of ['--nth', '--way31']) card.style.removeProperty(name);
     });
     // After Simple Mode's column has given the place its new height for these (it hears of them first): asked at the old
     // one, a notice taller than the last opened the whole stack for a third of a second.
@@ -81,7 +81,7 @@ export function stackNotices31(area: HTMLElement, tell: (waiting: number) => voi
       fit();
       measure();
     });
-    const undrawn = area.querySelector<HTMLElement>('[data-more31]')?.dataset['more31'];
+    const undrawn = area.querySelector<HTMLElement>('[data-more]')?.dataset['more'];
     tell(Math.max(0, cards.length - 1) + Number(undrawn ?? 0));
   };
   const comings = new MutationObserver(settle);

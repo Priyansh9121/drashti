@@ -53,7 +53,7 @@ function Flying({ flight }: { flight: Flight31 }) {
     return () => move?.cancel();
   }, [flight]);
   return (
-    <span ref={ref} aria-hidden="true" inert data-showpiece31="fly" className="flying31">
+    <span ref={ref} aria-hidden="true" inert data-showpiece="fly" className="flying31">
       <ItemPicture item={rowOf(what, media)} />
     </span>
   );

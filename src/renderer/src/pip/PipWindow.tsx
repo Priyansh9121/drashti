@@ -532,7 +532,7 @@ export function PipWindow() {
             role="group"
             aria-label="Border and motion"
             data-testid="pip-window-look"
-            data-reveal31={showQuiet() ? '' : undefined}
+            data-reveal={showQuiet() ? '' : undefined}
             className="space-y-2 rounded-md border border-line bg-panel-2 px-3 py-2"
           >
             <div className="flex flex-wrap gap-x-6 gap-y-1">

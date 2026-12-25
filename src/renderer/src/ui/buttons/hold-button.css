@@ -54,7 +54,7 @@
   translate: 0;
 }
 /* Done with no filling (by key, with reduced motion): its words alone said it. */
-html:not([data-console-motion30='on']) [data-hold-fill],
+html:not([data-console-motion='on']) [data-hold-fill],
 body[data-by-key] [data-hold-fill] {
   display: none;
 }
@@ -67,7 +67,7 @@ body[data-by-key] [data-hold-fill] {
   translate: 0 -2px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  html[data-console-motion30='on'] body:not([data-by-key]) [data-hold] {
+  html[data-console-motion='on'] body:not([data-by-key]) [data-hold] {
     & [data-hold-moves] {
       transition: translate var(--a30-move) var(--a30-out);
     }

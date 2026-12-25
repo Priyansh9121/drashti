@@ -11,17 +11,17 @@
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   /* What opens in place under the button that asked for it (no menu, no section): it settles in from the button's side
      and goes at once. Never put on what holds a show control. */
-  html[data-console-motion30='on']
-    body:is(.operator, .editor, [data-console-private30]):not([data-by-key])
-    [data-reveal31] {
+  html[data-console-motion='on']
+    body:is(.operator, .editor, [data-console-private]):not([data-by-key])
+    [data-reveal] {
     transition:
       opacity 160ms var(--a30-out),
       translate 160ms var(--a30-out);
   }
   @starting-style {
-    html[data-console-motion30='on']
-      body:is(.operator, .editor, [data-console-private30]):not([data-by-key])
-      [data-reveal31] {
+    html[data-console-motion='on']
+      body:is(.operator, .editor, [data-console-private]):not([data-by-key])
+      [data-reveal] {
       opacity: 0;
       translate: 0 -4px;
     }
@@ -31,23 +31,23 @@
      right after the show changed.
      A press answers in the press's own time: a tab, a row, a choice or a toggle took its hover's 160 ms. A Button has a
      press of its own (ui/buttons/Button.tsx). */
-  html[data-console-motion30='on']
-    body:is(.operator, .editor, [data-console-private30])
+  html[data-console-motion='on']
+    body:is(.operator, .editor, [data-console-private])
     :is(button, [role='tab'], [role='option'], summary):not([data-variant]):not([data-show-control]):not(
       [data-show-control] *
     ):active {
     transition-duration: var(--a30-press);
   }
   /* A plain button with no pressed face of its own gives under the finger as every other: its words, never its target. */
-  html[data-console-motion30='on']
-    body:is(.operator, .editor, [data-console-private30]):not([data-by-key])
-    [data-press31] {
+  html[data-console-motion='on']
+    body:is(.operator, .editor, [data-console-private]):not([data-by-key])
+    [data-press] {
     transition: scale var(--a30-move) var(--a30-out);
   }
-  html[data-console-motion30='on']
-    body:is(.operator, .editor, [data-console-private30]):not([data-by-key])
+  html[data-console-motion='on']
+    body:is(.operator, .editor, [data-console-private]):not([data-by-key])
     button:is([data-hand31='yes'], [data-hand31='down']):not(:disabled):active
-    > [data-press31] {
+    > [data-press] {
     scale: var(--a30-press-scale);
     transition-duration: var(--a30-press);
   }
@@ -71,13 +71,13 @@
     }
   }
   /* A level's knob, taken hold of, grows a little (sound/SoundLevels.tsx): the level itself follows the hand at once. */
-  html[data-console-motion30='on']
-    body:is(.operator, .editor, [data-console-private30]):not([data-by-key])
+  html[data-console-motion='on']
+    body:is(.operator, .editor, [data-console-private]):not([data-by-key])
     .live-level::-webkit-slider-thumb {
     transition: scale var(--a30-move) var(--a30-out);
   }
-  html[data-console-motion30='on']
-    body:is(.operator, .editor, [data-console-private30]):not([data-by-key])
+  html[data-console-motion='on']
+    body:is(.operator, .editor, [data-console-private]):not([data-by-key])
     .live-level:enabled:active::-webkit-slider-thumb {
     scale: var(--a31-knob-pressed);
     transition-duration: var(--a30-press);

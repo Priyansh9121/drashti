@@ -632,5 +632,5 @@ it('a deck that moved keeps its slides’ rows, and their numbers alone go on fr
     )?.[1];
   expect([number(0), number(1200)]).toEqual(['4', '1,204']);
   // No number that can roll, which none does in a show control: an effect and a listener for each slide.
-  expect(renderToStaticMarkup(drawn)).not.toContain('data-roll-number30');
+  expect(renderToStaticMarkup(drawn)).not.toContain('data-roll-number');
 });

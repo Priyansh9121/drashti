@@ -339,7 +339,7 @@ function List({ select, onClose }: Opened) {
         onChange={(event) => setTyped(event.target.value)}
         onKeyDown={press}
       />
-      <ul id={id} role="listbox" aria-label={nameOf(select)} data-follow31="">
+      <ul id={id} role="listbox" aria-label={nameOf(select)} data-follow="">
         {found.map(({ at, says, off, group }, i) => [
           group !== null && group !== found[i - 1]?.group && (
             <li key={`${String(at)}:`} role="presentation" className="d-label">
@@ -353,7 +353,7 @@ function List({ select, onClose }: Opened) {
             aria-selected={at === select.selectedIndex}
             aria-disabled={off || undefined}
             data-marked={at === on?.at ? '' : undefined}
-            data-follow-row31=""
+            data-follow-row=""
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
               if (!off) take(at);

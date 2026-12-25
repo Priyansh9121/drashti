@@ -152,9 +152,7 @@ describe('a slide is a picture of what the hall sees: its own colours stay in a 
     );
     // The rulers' numbers lie beside it, on the window's ground.
     expect(canvas).toMatch(/data-testid="editor-rulers"(?:(?!>).)*\bforced-color-adjust-auto\b/su);
-    expect(keeping('.tg31-sample')).toMatchObject([
-      { file: 'editor/tools/transition-gallery.css', media: [] },
-    ]);
+    expect(keeping('.tg-sample')).toMatchObject([{ file: 'editor/tools/transition-gallery.css', media: [] }]);
   });
 });
 
@@ -164,6 +162,6 @@ it('takes the lights of the window and of an edge away in a contrast theme, not 
     /@media \(forced-colors: active\)[^{]*\{\s*\.light31 \{\s*display: none;/u,
   );
   expect(css('motion/cards/edge-light.css')).toMatch(
-    /@media \(forced-colors: active\) \{\s*\[data-answer-layer31='edge-light'\] \{\s*display: none;/u,
+    /@media \(forced-colors: active\) \{\s*\[data-answer-layer='edge-light'\] \{\s*display: none;/u,
   );
 });

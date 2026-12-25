@@ -65,10 +65,10 @@ describe('a long name in a line that shortens ends in "…"', () => {
   it('the words alone in such a line shorten themselves, the light on them too', () => {
     expect(inLines.length).toBeGreaterThanOrEqual(5);
     expect(css('ui/movement/answers31.css')).toMatch(
-      /\.truncate > \[data-words31\]:only-child, \.truncate > \[data-words31\]:only-child > \[data-work-light31\] > \[data-words\]::before \{ overflow: hidden; text-overflow: ellipsis; \}/u,
+      /\.truncate > \[data-words31\]:only-child, \.truncate > \[data-words31\]:only-child > \[data-work-light\] > \[data-words\]::before \{ overflow: hidden; text-overflow: ellipsis; \}/u,
     );
     expect(css('operator/today/layout-today.css')).toMatch(
-      /\.today-tile-name > \[data-help-link-words30\]:only-child \{ max-width: 100%; overflow: hidden; text-overflow: ellipsis;/u,
+      /\.today-tile-name > \[data-help-link-words\]:only-child \{ max-width: 100%; overflow: hidden; text-overflow: ellipsis;/u,
     );
   });
   it('and the whole of them is the line’s tip', () => {
@@ -133,7 +133,7 @@ describe('a contrast theme', () => {
   const forced = '@media (forced-colors: active) {';
   it('draws the shapes of what is on its way by their edges, as it takes their grounds away', () => {
     expect(css('operator/start/operator-skeleton.css')).toContain(
-      `${forced} [data-skeleton-shape30] > i, [data-shape31='picture'] > [data-skeleton-face31] { border: 1px solid GrayText; } }`,
+      `${forced} [data-skeleton-shape] > i, [data-shape31='picture'] > [data-skeleton-face] { border: 1px solid GrayText; } }`,
     );
   });
   it('has no knob beside Pro and Simple, which are plain buttons there', () => {
@@ -146,16 +146,16 @@ describe('a contrast theme', () => {
 describe('small targets grown to their half of the gap (ui/buttons/hit-areas.css)', () => {
   const sheet = css('ui/buttons/hit-areas.css');
   it('takes in every button of a card and of a group that asks', () => {
-    expect(sheet).toMatch(/button:is\( \[data-notice-card\] button, \[data-targets31\] > button,/u);
+    expect(sheet).toMatch(/button:is\( \[data-notice-card\] button, \[data-targets\] > button,/u);
     // The sheet comes with whatever names a group: the operator window's own (operator/main.tsx) or the component's.
     expect(read('operator/main.tsx')).toMatch(/hit-areas'/u);
-    const groups = COMPONENTS.filter((path) => read(path).includes('data-targets31='));
+    const groups = COMPONENTS.filter((path) => read(path).includes('data-targets='));
     expect(groups.length).toBeGreaterThanOrEqual(3);
     for (const path of groups.filter((p) => !p.startsWith('operator/')))
       expect(read(path), path).toMatch(/import '(?:\.\.\/)+ui\/buttons\/hit-areas';/u);
   });
   it('holds them in their own card or group, so what scrolls cuts them with it', () => {
-    expect(sheet).toMatch(/:is\(\[data-notice-card\], \[data-targets31\]\) \{ contain: layout; \}/u);
+    expect(sheet).toMatch(/:is\(\[data-notice-card\], \[data-targets\]\) \{ contain: layout; \}/u);
   });
   it('holds a standing key’s in what stands round it: placed in the window, each was worked out again at every layout', () => {
     const held =
@@ -167,8 +167,8 @@ describe('small targets grown to their half of the gap (ui/buttons/hit-areas.css
     expect(held).not.toMatch(/(?:^|[\s,(>]):has\(/u);
     // A tool's are held round the box it scrolls in, never in it: a key scrolled away then takes its target with it.
     expect(held).toContain('.arrangement-tool-stack,');
-    expect(held).toContain("[data-testid='tool-dock']:has(> [data-targets-box31='tool'])");
-    expect(held).not.toMatch(/data-tool-keys31|data-empty-action/u);
+    expect(held).toContain("[data-testid='tool-dock']:has(> [data-targets-box='tool'])");
+    expect(held).not.toMatch(/data-tool-keys|data-empty-action/u);
     const keys = /button:is\( (.*?) \):not\(\[inert\] \*\) \{ anchor-name/u.exec(sheet)?.[1] ?? '';
     const standing = [...keys.matchAll(/\[data-testid='([\w-]+)'\]/gu)]
       .map((m) => m[1] ?? '')
@@ -189,31 +189,31 @@ describe('small targets grown to their half of the gap (ui/buttons/hit-areas.css
       expect(held, row).toContain(row);
   });
   it('ends them in a tool where the tool’s own box does, and with their key: one scrolled away takes no press', () => {
-    expect(sheet).toMatch(/\[data-targets-box31\] \{ clip-path: inset\(0\); \}/u);
+    expect(sheet).toMatch(/\[data-targets-box\] \{ clip-path: inset\(0\); \}/u);
     expect(sheet).toMatch(
-      /\[data-targets-box31='tool'\] :is\([^)]*\) button::before \{ position-visibility: anchors-visible; \}/u,
+      /\[data-targets-box='tool'\] :is\([^)]*\) button::before \{ position-visibility: anchors-visible; \}/u,
     );
     const dock = read('operator/tools/ToolDock.tsx');
-    expect(dock).toContain("data-targets-box31={arranged || standing ? 'tool' : undefined}");
+    expect(dock).toContain("data-targets-box={arranged || standing ? 'tool' : undefined}");
     // A list in a tool that scrolls by itself is a box too.
     expect(read('lower-thirds/LowerThirdsPanel.tsx')).toMatch(
-      /data-testid="lower-thirds"\s+data-targets-box31=""/u,
+      /data-testid="lower-thirds"\s+data-targets-box=""/u,
     );
   });
   it('gives a switch, a tick box and a choice in a dialog 32 px to press, and moves nothing for it', () => {
     // A line of their words is 20 px high: 6 px above and below it, by what is not laid out.
     expect(sheet).toMatch(
-      /\[role='dialog'\] :is\(\[data-console-choice-toggle\], \[data-tick31\]\) \{ position: relative; &::before \{ content: ''; position: absolute; inset: -6px 0; \} \}/u,
+      /\[role='dialog'\] :is\(\[data-console-choice-toggle\], \[data-tick\]\) \{ position: relative; &::before \{ content: ''; position: absolute; inset: -6px 0; \} \}/u,
     );
     const toggles = read('ui/buttons/Toggle.tsx');
     expect(toggles).toContain('data-console-choice-toggle=""');
-    expect(toggles).toMatch(/<label\s+data-tick31=""/u);
+    expect(toggles).toMatch(/<label\s+data-tick=""/u);
     for (const path of ['screens/LanguagePicker.tsx', 'stage/StageTemplateDialog.tsx'])
-      expect(read(path).match(/<label data-tick31="" className="inline-flex/gu), path).toHaveLength(2);
+      expect(read(path).match(/<label data-tick="" className="inline-flex/gu), path).toHaveLength(2);
   });
   it('leaves the Screens key its own edge, 2 px beside the count of screens', () => {
     expect(css('operator/top-bar/header-arrangement.css')).toMatch(/\[data-top-group\] \{[^}]*gap: 2px;/u);
-    expect(sheet).toMatch(/\[data-testid='screens-summary'\] \{ --compact-right-cap30: 2px; \}/u);
+    expect(sheet).toMatch(/\[data-testid='screens-summary'\] \{ --compact-right-cap: 2px; \}/u);
   });
   it('lets them take a press only where their button does: a notice behind another takes none', () => {
     expect(sheet).not.toContain('pointer-events');

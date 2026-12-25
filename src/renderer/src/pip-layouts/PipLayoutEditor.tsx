@@ -216,7 +216,7 @@ export function PipLayoutEditor({ platform = '' }: { platform?: string }) {
           aria-current={on ? 'true' : undefined}
           aria-describedby={inUse ? 'pip-layout-in-use' : undefined}
           data-testid="pip-layout-item"
-          data-follow-row31=""
+          data-follow-row=""
           data-layout-id={l.id}
           disabled={s.saving}
           onClick={() => {
@@ -288,8 +288,8 @@ export function PipLayoutEditor({ platform = '' }: { platform?: string }) {
     >
       <nav
         aria-label="Picture in Picture layouts"
-        data-follow31=""
-        className="ring-room31 flex w-60 shrink-0 flex-col gap-2 overflow-y-auto"
+        data-follow=""
+        className="ring-room flex w-60 shrink-0 flex-col gap-2 overflow-y-auto"
       >
         <h3 className="px-1 text-xs font-semibold text-muted">Built in</h3>
         <ul className="space-y-1" data-testid="pip-layout-built-in">

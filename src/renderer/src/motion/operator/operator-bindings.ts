@@ -483,7 +483,7 @@ export function installOperatorMotion(doc: Document): () => void {
   });
   const sync = () => {
     runtime.sync();
-    if (root.dataset['consoleMotion30'] !== 'on') {
+    if (root.dataset['consoleMotion'] !== 'on') {
       choiceDots.forEach((a) => a.cancel());
       choiceDots.clear();
     }
@@ -494,7 +494,7 @@ export function installOperatorMotion(doc: Document): () => void {
     breaths.changed();
   });
   const surfaceFor = (node: HTMLElement): M1Item | null => {
-    if (node.hasAttribute('data-tooltip-instant30')) return null;
+    if (node.hasAttribute('data-tooltip-instant')) return null;
     if (node.matches('[role="menu"][data-console-choice-menu]')) return null;
     if (node.id === 'wallpaper-picker' || node.matches('[role="menu"], [role="tooltip"]')) return 'M1-07';
     if (node.matches('[role="dialog"], [role="alertdialog"]')) return 'M1-08';
@@ -718,8 +718,8 @@ export function installOperatorMotion(doc: Document): () => void {
         : null;
       const plan = choicePlan30(
         'toggle',
-        root.dataset['consoleMotion30'] === 'on' &&
-          root.dataset['consolePointer30'] === 'yes' &&
+        root.dataset['consoleMotion'] === 'on' &&
+          root.dataset['consolePointer'] === 'yes' &&
           !button.hasAttribute('disabled'),
       );
       if (dot && plan) {
@@ -942,7 +942,7 @@ export function installOperatorMotion(doc: Document): () => void {
     attributes: true,
     attributeFilter: [
       'data-interface-motion',
-      'data-console-motion30',
+      'data-console-motion',
       'data-chip',
       'data-lit',
       'aria-selected',

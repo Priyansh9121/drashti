@@ -105,8 +105,8 @@ export function Today() {
                     type="button"
                     data-testid="today-recent"
                     data-today-tile=""
-                    data-console-magnetic30=""
-                    data-tilt31=""
+                    data-console-magnetic=""
+                    data-tilt=""
                     className="today-tile"
                     onClick={() => void openRecent(node.id)}
                   >
@@ -147,7 +147,7 @@ function Greeting({ now }: { now: Date }) {
   const known = useScreenSwitches((s) => s.known);
   const phones = useNetwork((s) => s.status?.connected ?? null);
   return (
-    <header data-headline-light31="" className="today-head">
+    <header data-headline-light="" className="today-head">
       <p data-today-date="" className="today-date" title={dateLine(now)}>
         <HumanDate30 value={now} now={now} />
         {calendar && <span className="today-samvat">{samvatLine(calendar, 'en')}</span>}
@@ -159,12 +159,7 @@ function Greeting({ now }: { now: Date }) {
         <WordReveal31 text={`${greeting(now)}.`} after={2} />
       </p>
       {known && (
-        <ul
-          aria-label="The screens and phones"
-          data-today-hall=""
-          data-group-lift31=""
-          className="today-hall"
-        >
+        <ul aria-label="The screens and phones" data-today-hall="" data-group-lift="" className="today-hall">
           <Hall on={switches.audience}>{switches.audience ? 'Audience on' : 'Audience off'}</Hall>
           <Hall on={switches.stage}>{switches.stage ? 'Stage on' : 'Stage off'}</Hall>
           {phones !== null && (
@@ -223,7 +218,7 @@ function Continue({ card, now, picture }: { card: ContinueCard; now: Date; pictu
   const when = dayWords(card.at, now);
   return (
     <Part title="Continue where you left off" part="continue">
-      <div data-testid="today-continue" data-today-card="" data-tilt31="" className="today-card">
+      <div data-testid="today-continue" data-today-card="" data-tilt="" className="today-card">
         <CardFan31 playlistId={card.node.id} itemId={card.itemId} />
         <Thumb picture={picture} size="card" />
         <div data-today-words="" className="min-w-0 flex-1">
@@ -243,12 +238,12 @@ function Continue({ card, now, picture }: { card: ContinueCard; now: Date; pictu
             <RollNumber30 value={card.node.itemCount} /> {card.node.itemCount === 1 ? 'item' : 'items'}
             {row !== null && ` · last up: ${row}${slide === null ? '' : `, slide ${String(slide)}`}`}
           </p>
-          <div data-tilt-still31="" className="today-actions">
+          <div data-tilt-still="" className="today-actions">
             <Button
               variant="primary"
               icon={ListMusic}
               data-testid="today-open"
-              data-help-text-link30=""
+              data-help-text-link=""
               onClick={() => void continueIn(card, false)}
             >
               <LinkWords31>Open playlist</LinkWords31>
@@ -256,7 +251,7 @@ function Continue({ card, now, picture }: { card: ContinueCard; now: Date; pictu
             {card.itemId !== null && (
               <Button
                 data-testid="today-open-at"
-                data-help-text-link30=""
+                data-help-text-link=""
                 onClick={() => void continueIn(card, true)}
               >
                 <LinkWords31>
@@ -333,7 +328,7 @@ function Thumb({ picture, size }: { picture: Shown | undefined; size: 'card' | '
         <PlacedInParent
           content={picture.slide}
           mode={card && ground === null ? 'fill' : 'fit'}
-          className={ground === null ? 'absolute inset-0' : 'today-whole31'}
+          className={ground === null ? 'absolute inset-0' : 'today-whole'}
         >
           <SlideView slide={picture.slide} media="still" />
         </PlacedInParent>
@@ -492,7 +487,7 @@ function QuickStarts() {
         <Quick icon={ListPlus} onClick={() => void createNode(false)}>
           New playlist
         </Quick>
-        <li data-tilt31="button">
+        <li data-tilt="button">
           <MenuButton
             label="Import"
             icon={Import}
@@ -535,9 +530,9 @@ function Quick({
       <button
         type="button"
         data-today-tile=""
-        data-console-magnetic30=""
-        data-tilt31=""
-        data-help-text-link30=""
+        data-console-magnetic=""
+        data-tilt=""
+        data-help-text-link=""
         className={cx('today-tile', 'today-quick-tile')}
         onClick={onClick}
       >
@@ -545,7 +540,7 @@ function Quick({
           <IconOf size={16} />
         </span>
         <span className="today-tile-name">
-          <span data-help-link-words30="">{children}</span>
+          <span data-help-link-words="">{children}</span>
         </span>
       </button>
     </li>

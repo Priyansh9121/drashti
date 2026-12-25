@@ -7,7 +7,7 @@ import { over } from '../../../shared/words/contrast';
 import { declarationsOf, windowStyleRules, type StyleRule } from './window-style-rules';
 
 /*
- * The glass of alpha.31 (styles/buttons.css, --g31-…) as each approved colour draws it, for the tests that measure it:
+ * The glass of alpha.31 (styles/buttons.css, --g-…) as each approved colour draws it, for the tests that measure it:
  * the sheets' own values, with their var(), light-dark() and color-mix() worked out.
  */
 type Vars = Record<string, string>;
@@ -25,7 +25,7 @@ export function said31(file: string, mark: string): Vars {
   if (found.length !== 1) throw new Error(`${String(found.length)} rules of ${file} say ${mark}`);
   return Object.fromEntries(declarationsOf(found[0]?.body ?? '').map((d) => [d.property, d.value]));
 }
-const ROOM = said31('styles/buttons.css', '--g31-bright:');
+const ROOM = said31('styles/buttons.css', '--g-bright:');
 const CALM = said31('styles/calm.css', '--console-knob:');
 
 /** A list split at its own commas. */

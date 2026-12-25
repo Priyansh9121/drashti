@@ -54,7 +54,7 @@
   outline-offset: 1px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  html[data-console-motion30='on'] body:not([data-by-key]) [data-month-sheet]:popover-open {
+  html[data-console-motion='on'] body:not([data-by-key]) [data-month-sheet]:popover-open {
     transition:
       opacity var(--dur-menu) var(--ease-out),
       translate var(--dur-menu) var(--ease-out);

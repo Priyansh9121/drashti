@@ -142,7 +142,7 @@ function inList(path: readonly string[]): Landing31 | null {
       );
       const box = seenBox(row);
       if (!row || !box) continue;
-      const at = middleOf(seenBox(row.querySelector('[data-row-icon31]')) ?? box);
+      const at = middleOf(seenBox(row.querySelector('[data-row-icon]')) ?? box);
       const seen = box.top >= room.top - 1 && box.bottom <= room.bottom + 1;
       return seen
         ? { to: at, small: 0.28, ends: 'row', row }
@@ -261,13 +261,13 @@ export function landed31(key: number, arrived: boolean): void {
   if (left.some((f) => f.row === row)) return;
   row.removeAttribute('data-lands31');
   if (!arrived)
-    for (const figures of row.querySelectorAll('[data-roll-figures31]'))
+    for (const figures of row.querySelectorAll('[data-roll-figures]'))
       for (const move of figures.getAnimations({ subtree: true })) move.cancel();
 }
 
 /** The row's icon alone, added to any bounce still going: the row, its words and what is pressed stay where they are. */
 function bounce31(row: HTMLElement, peak: number): void {
-  const icon = row.querySelector('[data-row-icon31]');
+  const icon = row.querySelector('[data-row-icon]');
   if (!icon || !showpiece31()) return;
   const at = (offset: number, scale: number, turn = 0): Keyframe => ({
     offset,

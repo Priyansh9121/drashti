@@ -12,8 +12,8 @@ export function privatePhoneBadge30(doc: Document): boolean {
   return (
     !!win &&
     doc.body.matches('.web') &&
-    doc.documentElement.hasAttribute('data-phone-viewport30') &&
-    doc.documentElement.getAttribute('data-phone-input30') === 'pointer' &&
+    doc.documentElement.hasAttribute('data-phone-viewport') &&
+    doc.documentElement.getAttribute('data-phone-input') === 'pointer' &&
     !doc.hidden &&
     !win.matchMedia('(prefers-reduced-motion:reduce)').matches &&
     !win.matchMedia('(forced-colors:active)').matches &&

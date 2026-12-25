@@ -349,7 +349,7 @@ export function ToolDock({
       data-testid="tool-drawer-scroll"
       data-live-whole-box=""
       // Scrolling itself, it cuts the wider targets of its small keys at its own edge (ui/buttons/hit-areas.css).
-      data-targets-box31={arranged || standing ? 'tool' : undefined}
+      data-targets-box={arranged || standing ? 'tool' : undefined}
       // While it scrolls it is a named Tab stop of its own (alpha.27's a-drawerfocus), its ring inside its edge.
       role={drawerName === null ? undefined : 'group'}
       aria-label={drawerName ?? undefined}

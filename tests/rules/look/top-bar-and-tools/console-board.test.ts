@@ -21,10 +21,8 @@ it('uses the authored Console region surfaces, soft controls and red live words'
   const light = readFileSync(join(__dirname, '../../../../src/renderer/src/styles/light.css'), 'utf8');
   expect(light).toMatch(/#live-preview-title\[data-lit='true'\] \{\s*color:\s*var\(--console-tx\)/u);
   // The veil under the middle's words, as strong as the colours' own numbers for it (`wbg`) were worked out with.
-  expect(light).toContain(
-    `--l31-veil: color-mix(in srgb, var(--console-bg) ${String(VEIL31)}%, transparent);`,
-  );
-  expect(light).toMatch(/& \[data-zone='middle'\] \{\s*background-color: var\(--l31-veil\);/u);
+  expect(light).toContain(`--l-veil: color-mix(in srgb, var(--console-bg) ${String(VEIL31)}%, transparent);`);
+  expect(light).toMatch(/& \[data-zone='middle'\] \{\s*background-color: var\(--l-veil\);/u);
 });
 
 it('uses authored muted ink exactly on each readable ground, else the quietest that still reads, always quieter than the words', () => {
@@ -192,6 +190,6 @@ it('draws the words of an empty field quieter than the quiet ones, so they never
   expect(approvedConsoleVars30()['--console-empty-field']).toBe('initial');
   const css = readFileSync(join(__dirname, '../../../../src/renderer/src/styles/console-look.css'), 'utf8');
   expect(css).toMatch(
-    /:is\(input, textarea\):not\(\[data-dissolving31\], \[data-header\] \*\)::placeholder \{\s*color: var\(--console-empty-field, var\(--color-faint\)\);/u,
+    /:is\(input, textarea\):not\(\[data-dissolving\], \[data-header\] \*\)::placeholder \{\s*color: var\(--console-empty-field, var\(--color-faint\)\);/u,
   );
 });

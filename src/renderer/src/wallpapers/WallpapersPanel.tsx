@@ -144,7 +144,7 @@ export function WallpaperTileView({
       <button
         type="button"
         data-testid="wallpaper-tile"
-        data-tilt31=""
+        data-tilt=""
         data-wallpaper-id={wallpaper.id}
         data-wallpaper-choice={picker ? '' : undefined}
         data-missing={missing ? missing.kind : undefined}
@@ -442,7 +442,7 @@ export function WallpapersPanel({
       <div
         className={cx(
           'relative flex min-h-0 flex-1 flex-col',
-          picker ? '[--skeleton-tile31:9rem]' : '[--skeleton-tile31:4.5rem]',
+          picker ? '[--skeleton-tile:9rem]' : '[--skeleton-tile:4.5rem]',
         )}
       >
         {view === null && !initialReadSettled ? (

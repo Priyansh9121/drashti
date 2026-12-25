@@ -117,7 +117,7 @@ async function trackPaint(win: Page) {
       const duration = typeof options === 'number' ? options : options?.duration;
       w.operatorPaintCalls.push({
         paint: this.closest('[data-operator-motion-paint]') !== null,
-        face: this.closest('[data-answer-face31]') !== null,
+        face: this.closest('[data-answer-face]') !== null,
         protected:
           this.closest('[data-show-control], [data-a11y-picture], body.output') !== null ||
           this.querySelector('[data-show-control], [data-a11y-picture]') !== null,
@@ -297,7 +297,7 @@ for (const mode of ['calm', 'lively'] as const)
                       owned:
                         target instanceof Element &&
                         target !== node &&
-                        target.closest('[data-console-button30]') === node,
+                        target.closest('[data-console-button]') === node,
                       show: target instanceof Element && target.closest('[data-show-control]') !== null,
                     });
                   }
@@ -444,7 +444,7 @@ test('keyboard validation keeps the native notice immediate without starting sta
       pointerCalls.some(
         (call) =>
           call.notice &&
-          call.target.data['data-answer-face31'] !== undefined &&
+          call.target.data['data-answer-face'] !== undefined &&
           call.properties.includes('clipPath'),
       ),
     ).toBe(true);
@@ -535,7 +535,7 @@ test('the native Undo line opens out of its pill, its Undo held still, and resto
       expect(call.properties.every((property) => may.includes(property))).toBe(true);
       expect(Number(call.options.duration)).toBeLessThanOrEqual(300);
     }
-    await expect(undo.locator('[data-answer-face31]')).toHaveCount(0);
+    await expect(undo.locator('[data-answer-face]')).toHaveCount(0);
     expect(await undo.evaluate((node) => (node as HTMLElement).style.cssText)).toBe('');
     await undo.getByRole('button', { name: 'Undo' }).click();
     await expect(presentation).toHaveCount(1);

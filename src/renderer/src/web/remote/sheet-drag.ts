@@ -30,7 +30,7 @@ export function useSheetDrag30(root: RefObject<HTMLDivElement | null>, onClose: 
       !!node &&
       !!win &&
       doc.body.matches('.web') &&
-      doc.documentElement.hasAttribute('data-phone-viewport30') &&
+      doc.documentElement.hasAttribute('data-phone-viewport') &&
       !win.matchMedia('(prefers-reduced-motion:reduce)').matches &&
       !win.matchMedia('(forced-colors:active)').matches &&
       !doc.hidden
@@ -42,7 +42,7 @@ export function useSheetDrag30(root: RefObject<HTMLDivElement | null>, onClose: 
     if (previous) {
       previous.node.style.translate = previous.translate;
       previous.node.style.willChange = previous.willChange;
-      previous.node.removeAttribute('data-phone-sheet-dragging30');
+      previous.node.removeAttribute('data-phone-sheet-dragging');
     }
   };
   const reset = () => {
@@ -82,7 +82,7 @@ export function useSheetDrag30(root: RefObject<HTMLDivElement | null>, onClose: 
       doc = node?.ownerDocument;
     if (
       !node ||
-      !doc?.documentElement.hasAttribute('data-phone-viewport30') ||
+      !doc?.documentElement.hasAttribute('data-phone-viewport') ||
       !doc.body.matches('.web') ||
       (event.target instanceof Element &&
         event.target.closest('button,a,input,textarea,select,[contenteditable],[role="button"]'))
@@ -110,7 +110,7 @@ export function useSheetDrag30(root: RefObject<HTMLDivElement | null>, onClose: 
     if (moving) {
       node.style.setProperty('will-change', 'translate');
       node.style.setProperty('translate', `0px ${Math.round(offset)}px`);
-      node.setAttribute('data-phone-sheet-dragging30', '');
+      node.setAttribute('data-phone-sheet-dragging', '');
     }
     event.currentTarget.setPointerCapture(event.pointerId);
   };

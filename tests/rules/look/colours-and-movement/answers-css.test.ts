@@ -15,23 +15,23 @@ it('the light over words of work passes three times, then rests; their button is
   const answers = css('ui/movement/answers31.css');
   expect(answers).not.toContain('infinite');
   expect(answers.match(/var\(--a30-sheen\) linear 3 both;/gu)).toHaveLength(2);
-  expect(answers).toMatch(/\[data-variant\]:disabled:has\(\[data-working31\]\) \{\s*opacity: 1 !important;/u);
+  expect(answers).toMatch(/\[data-variant\]:disabled:has\(\[data-working\]\) \{\s*opacity: 1 !important;/u);
 });
 
 it('the light moves inside the words’ own box, so nothing they are in can scroll sideways for it', () => {
   const answers = css('ui/movement/answers31.css');
   // The box over the words stays and cuts; the window in it and the words in that are what move.
-  const box = /\n\[data-work-light31\] \{([^}]*)\}/u.exec(answers)?.[1] ?? '';
+  const box = /\n\[data-work-light\] \{([^}]*)\}/u.exec(answers)?.[1] ?? '';
   expect(box).toContain('inset: 0;');
   expect(box).toContain('overflow: hidden;');
   expect(box).not.toMatch(/animation|transform|translate|mask/u);
   for (const [part, name] of [
-    ['', 'work-light31'],
-    ['::before', 'work-words31'],
+    ['', 'work-light'],
+    ['::before', 'work-words'],
   ] as const)
     // The words are found by their own mark, no longer by a bare `i` (d284cfbb4).
     expect(answers).toMatch(
-      new RegExp(`\\n\\[data-work-light31\\] > \\[data-words\\]${part} \\{[^}]*animation: ${name} `, 'u'),
+      new RegExp(`\\n\\[data-work-light\\] > \\[data-words\\]${part} \\{[^}]*animation: ${name} `, 'u'),
     );
 });
 

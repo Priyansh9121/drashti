@@ -8,7 +8,7 @@
  */
 
 /** Today's upper part, and the words in it that wear the metal. */
-const UPPER = '[data-headline-light31]';
+const UPPER = '[data-headline-light]';
 const WORDS = '[data-today-greeting]';
 /** Where the two lights stand in the metal, in letters' heights from its start (headline-light.test.ts works them out). */
 export const LIGHTS31 = [1.59, 6.17] as const;
@@ -35,7 +35,7 @@ export function headlineLight31(
     win.cancelAnimationFrame(frame);
     frame = 0;
     lit?.words.removeAttribute('data-lit31');
-    lit?.words.style.removeProperty('--light31');
+    lit?.words.style.removeProperty('--light');
     lit = null;
   };
   const draw = () => {
@@ -44,7 +44,7 @@ export function headlineLight31(
     const at = (x - boxOf(lit.words).left) / lit.size;
     lit.light ??= nearestLight31(at);
     lit.words.setAttribute('data-lit31', '');
-    lit.words.style.setProperty('--light31', `${(at - lit.light).toFixed(3)}em`);
+    lit.words.style.setProperty('--light', `${(at - lit.light).toFixed(3)}em`);
   };
   const follow = (target: Element | null, clientX: number) => {
     const words = target?.closest(UPPER)?.querySelector<HTMLElement>(WORDS);

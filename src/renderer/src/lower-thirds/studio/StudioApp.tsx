@@ -303,7 +303,7 @@ export function StudioApp() {
                     role="radiogroup"
                     aria-label="Behind the preview"
                     aria-describedby={behindWords === undefined ? undefined : 'studio-backdrop-said'}
-                    data-targets31=""
+                    data-targets=""
                     className="ml-auto flex gap-1"
                     onKeyDown={radioKeys(BACKDROPS, backdrop, setBackdrop)}
                   >

@@ -199,14 +199,14 @@ test('the switches: chosen where they are tried, the same in every window, moved
     const motion = (to: 'off' | 'lively') =>
       win.evaluate((m) => (globalThis as PageGlobals).drashti.appearance.setMotion(m), to);
     await motion('off');
-    await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'off');
+    await expect(win.locator('html')).toHaveAttribute('data-console-motion', 'off');
     await toggle.hover();
     await look(face);
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-checked', after);
     expect(await pictures(win)).toEqual([rest, there]);
     await motion('lively');
-    await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
+    await expect(win.locator('html')).toHaveAttribute('data-console-motion', 'on');
     await win.evaluate(
       (pid) =>
         (globalThis as PageGlobals).drashti.engine.dispatch({

@@ -127,13 +127,13 @@ export function CardFan31({ playlistId, itemId }: { playlistId: string; itemId: 
         width: `${String(picture.offsetWidth)}px`,
         height: `${String(picture.offsetHeight)}px`,
       });
-      card.toggleAttribute('data-beside31', wordsBeside31(card));
+      card.toggleAttribute('data-beside', wordsBeside31(card));
       // Something went up meanwhile (a clicker, a phone): it folds, as the card lies down.
       const stopShow = followShow31(() => {
         if (!flourish31()) setFan((now) => now && { ...now, phase: 'closing' });
       });
       return () => {
-        card.removeAttribute('data-beside31');
+        card.removeAttribute('data-beside');
         stopShow();
       };
     }
@@ -146,7 +146,7 @@ export function CardFan31({ playlistId, itemId }: { playlistId: string; itemId: 
     };
   }, [phase]);
   return (
-    <span ref={ref} aria-hidden="true" data-card-fan31={phase ?? ''} className="card-fan31">
+    <span ref={ref} aria-hidden="true" data-card-fan={phase ?? ''} className="card-fan">
       {fan?.pictures.map((picture, i) => (
         <span key={i} data-side={i === 0 ? 'right' : 'left'} data-a11y-picture="">
           {picture.kind === 'slide' ? (

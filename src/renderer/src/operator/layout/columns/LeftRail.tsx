@@ -62,7 +62,7 @@ export function LeftRail({ foot }: { foot: ReactNode }) {
       aria-label="Playlists"
       className="left-rail"
       data-testid="left-rail"
-      data-follow31=""
+      data-follow=""
       onDragEnter={() => {
         held.current ??= openForDrag();
       }}
@@ -112,7 +112,7 @@ export function LeftRail({ foot }: { foot: ReactNode }) {
                 type="button"
                 className="left-rail-tile"
                 data-testid="left-rail-playlist"
-                data-follow-row31=""
+                data-follow-row=""
                 data-tip={node.name}
                 data-count={count}
                 aria-label={`${node.name}, ${plural(count, node.isFolder ? 'playlist' : 'row')}`}
@@ -198,7 +198,7 @@ function RailKey({
       type="button"
       className="left-rail-tile"
       data-testid={testId}
-      data-follow-row31=""
+      data-follow-row=""
       data-tip={name}
       aria-label={name}
       onClick={onClick}

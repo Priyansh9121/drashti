@@ -50,7 +50,7 @@ export async function onPlainGround<T>(page: Page, look: () => Promise<T>): Prom
   const silk = (how: 'away' | 'back') =>
     page.evaluate((how) => {
       if (document.documentElement.dataset['material'] !== 'glass') return;
-      for (const ground of document.querySelectorAll<HTMLElement>('[data-light-ground31]'))
+      for (const ground of document.querySelectorAll<HTMLElement>('[data-light-ground]'))
         if (how === 'away') ground.style.setProperty('background-image', 'none', 'important');
         else ground.style.removeProperty('background-image');
     }, how);

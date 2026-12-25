@@ -87,12 +87,12 @@ test('the graphics chip’s word reaches the access page though it comes after t
     const page = lock.locator('html');
     await expect(page).toHaveAttribute('data-opened', '');
     await expect(page).toHaveAttribute('data-chip', 'unknown');
-    await expect(page).toHaveAttribute('data-console-motion30', 'off');
+    await expect(page).toHaveAttribute('data-console-motion', 'off');
     await app.evaluate(() => {
       (globalThis as { drashtiTestGpuSaid?: () => void }).drashtiTestGpuSaid?.();
     });
     await expect(page).toHaveAttribute('data-chip', 'yes');
-    await expect(page).toHaveAttribute('data-console-motion30', 'on');
+    await expect(page).toHaveAttribute('data-console-motion', 'on');
     await expect(page).toHaveAttribute('data-appearance', 's83');
     // Loaded anew, it knows at once, and is in its own colour still.
     await lock.reload();
@@ -205,7 +205,7 @@ for (const [motion, moves] of [
       await expect(page).toHaveAttribute('data-opened', '');
       await expect(page).toHaveAttribute('data-chip', 'yes');
       await expect(page).toHaveAttribute('data-interface-motion', motion);
-      await expect(page).toHaveAttribute('data-console-motion30', moves ? 'on' : 'off');
+      await expect(page).toHaveAttribute('data-console-motion', moves ? 'on' : 'off');
       await expect(lock.getByTestId('access-gmail')).toBeFocused();
       await standsWhole(lock, 'the Gmail');
       await watchMoves(lock);

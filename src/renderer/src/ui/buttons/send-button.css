@@ -5,11 +5,11 @@
   color: var(--color-fg) !important;
   opacity: 1 !important;
 }
-[data-send='sent'] [data-console-icon30] {
+[data-send='sent'] [data-console-icon] {
   color: var(--color-success);
 }
 /* The plane itself is on its way: the one on the key has gone. */
-[data-plane-out] [data-console-icon30] > span:first-child,
-[data-plane-out][data-send='send'] [data-console-icon30] {
+[data-plane-out] [data-console-icon] > span:first-child,
+[data-plane-out][data-send='send'] [data-console-icon] {
   visibility: hidden;
 }

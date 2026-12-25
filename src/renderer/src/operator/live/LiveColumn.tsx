@@ -261,7 +261,7 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['data-stand31'],
+      attributeFilter: ['data-stand'],
     });
     compact.addEventListener('change', choose);
     // The notices' place while this column is up.

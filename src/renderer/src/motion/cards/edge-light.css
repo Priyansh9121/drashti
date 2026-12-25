@@ -3,17 +3,17 @@
  * pointed at (console-pointer.css); here they are in the metal the colour's own keys are set in, a glow goes with
  * them past the edge, and the edge they leave behind is drawn under them.
  */
-[data-answer-layer31='edge-light'] {
-  --metal-light31: var(--console-set-ring, var(--color-accent));
-  --core-light31: var(--console-set-top, #ffffff);
+[data-answer-layer='edge-light'] {
+  --metal-light: var(--console-set-ring, var(--color-accent));
+  --core-light: var(--console-set-top, #ffffff);
   /* On white, gold's own light is nearly white: there it is the metal in its shade. */
   :root[data-base='light'] & {
-    --metal-light31: color-mix(
+    --metal-light: color-mix(
       in oklab,
       var(--console-set-ring, var(--color-accent)) 62%,
       var(--console-set-side, var(--color-accent))
     );
-    --core-light31: var(--console-set-side, var(--color-accent));
+    --core-light: var(--console-set-side, var(--color-accent));
   }
 
   & > span {
@@ -23,15 +23,15 @@
     border-radius: inherit;
     pointer-events: none;
   }
-  & > [data-edge-drawn31] {
-    border: 2px solid var(--edge31, var(--metal-light31));
+  & > [data-edge-drawn] {
+    border: 2px solid var(--edge, var(--metal-light));
   }
-  & > [data-card-edge31] > i {
-    width: var(--disc31);
-    height: var(--disc31);
-    background: radial-gradient(circle, var(--core-light31) 0%, var(--metal-light31) 34%, transparent 70%);
+  & > [data-card-edge] > i {
+    width: var(--disc);
+    height: var(--disc);
+    background: radial-gradient(circle, var(--core-light) 0%, var(--metal-light) 34%, transparent 70%);
   }
-  & > [data-edge-glow31] {
+  & > [data-edge-glow] {
     inset: -9px;
     padding: 11px;
     border-radius: 15px;
@@ -39,19 +39,19 @@
     & > i {
       background: radial-gradient(
         circle,
-        color-mix(in oklab, var(--metal-light31) 70%, transparent) 0%,
-        color-mix(in oklab, var(--metal-light31) 34%, transparent) 34%,
+        color-mix(in oklab, var(--metal-light) 70%, transparent) 0%,
+        color-mix(in oklab, var(--metal-light) 34%, transparent) 34%,
         transparent 68%
       );
     }
   }
-  & > [data-edge-wash31] {
-    background: var(--metal-light31);
+  & > [data-edge-wash] {
+    background: var(--metal-light);
     opacity: 0;
   }
 }
 @media (forced-colors: active) {
-  [data-answer-layer31='edge-light'] {
+  [data-answer-layer='edge-light'] {
     display: none;
   }
 }
