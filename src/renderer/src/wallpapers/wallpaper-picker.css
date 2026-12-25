@@ -211,6 +211,12 @@
   margin-top: 1px;
 }
 
+/* The Wallpaper on and off at its foot, for the folded column's rail (WallpaperRow.tsx): as wide as the button over it. */
+.wallpaper-picker .arrangement-wallpaper-row {
+  flex-shrink: 0;
+  padding-inline: 8px;
+}
+
 .wallpaper-picker-hint {
   display: flex;
   min-height: 28px;
