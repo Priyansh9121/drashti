@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DeckSlide } from '../../../shared/deck';
-import { deckOwnWords, withSlideTransition, withStepTransition } from './DeckTransitions';
+import { deckOwnWords, withStepTransition } from './DeckTransitions';
+import { withSlideTransition } from './slide-changes';
 
 /*
  * A deck's slide's transitions in the slide editor (Session 54, C2): Drashti's own on the slide and on each click,
