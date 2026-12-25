@@ -11,6 +11,7 @@ import { Button, IconButton } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
 import { burst31 } from '../../motion/burst31';
 import { Play, Heart } from '../../ui/icons';
+import { SectionTitle } from '../../ui/SectionTitle';
 import { usePageReducedMotion } from '../../render/page-reduced-motion';
 import { watching31 } from '../../ui/in-sight31';
 import { motionOff } from '../../ui/motion';
@@ -386,7 +387,7 @@ export function Gallery({
               <div key={name ?? collection} className="not-first:mt-5">
                 {name && (
                   <div className="mb-2 flex flex-wrap items-baseline gap-x-2">
-                    <h3 className="text-sm font-semibold text-fg">{name}</h3>
+                    <SectionTitle>{name}</SectionTitle>
                     <p className="text-xs text-muted">{line}</p>
                   </div>
                 )}
