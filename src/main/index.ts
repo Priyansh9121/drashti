@@ -413,6 +413,7 @@ import { Revisions } from './library/slides/revisions';
 import { styleNewText, themeLook } from './library/slides/themes';
 import { defaultTransition, registerSlidesIpc } from './library/slides/slides-ipc';
 import { registerWordsIpc } from './library/words/words-ipc';
+import { UnmadeWords } from './library/words/unmade-words';
 
 import { KirtanBundleExporter } from './import/kirtans/kirtan-bundle-export-service';
 import { registerKirtanBundleIpc } from './library/kirtans/kirtan-bundle-ipc';
@@ -7127,6 +7128,11 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       if (!shouldConfirmQuit(showingCount(), false, noQuitConfirm, streaming.inUse())) app.quit();
     });
   };
+  const unmadeWords = new UnmadeWords(quitAgain);
+  handle(IPC.words.dirty, (e, dirty) => {
+    if (fromOperator(e)) unmadeWords.setDirty(dirty === true);
+    return null;
+  });
   // The slide editor (Session 55, Part 17a): a window of its own, so the show goes on in the operator window meanwhile.
   slideEditor = new SlideEditorWindow({
     quitAgain,
@@ -11147,6 +11153,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     [
       { name: 'slide editor', win: slideEditor?.unsaved() },
       { name: 'Lower Thirds studio', win: studio.unsaved() },
+      { name: 'New presentation window', win: unmadeWords.unsaved() },
     ].flatMap(({ name, win }) => (win ? [{ name, win }] : []));
   /** Before a restart is asked about: gone to and said, when one has changes that the restart would throw away. */
   const unsavedFirst = (): boolean => {
@@ -11165,7 +11172,9 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     if (!shouldConfirmQuit(showingCount(), quitConfirmed, noQuitConfirm, streaming.inUse()))
       // With nothing on the screens that is not asked, and changes not saved ask for themselves, one window at a time.
       return (
-        quitConfirmed || noQuitConfirm || ![slideEditor, studio].some((editor) => editor?.asksBeforeQuit())
+        quitConfirmed ||
+        noQuitConfirm ||
+        ![slideEditor, studio, unmadeWords].some((editor) => editor?.asksBeforeQuit())
       );
     // The question holds the main thread up for as long as it is open: no quit from before watches it.
     unwatchQuit();
@@ -11353,6 +11362,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   /** The operator window's own listeners: the first one's, and one made again after a refused quit (review S3). */
   const watchOperatorWindow = (win: BrowserWindow) => {
     watchdog.watch(win.webContents, 'operator');
+    unmadeWords.opened(win);
     // Never while the show is live: Windows' own page about it is full screen, and nothing new comes before the hall.
     holdSessionEnd(win, () => !printingLive() && unsavedFirst());
     // Windows shut down, restarted or signed out with Drashti open (bh-review S3): no will-quit comes, only this, so

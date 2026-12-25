@@ -245,4 +245,4 @@ If the secret was not kept, **New secret** makes another. Copy it into the recei
 
 ![Safe areas in the slide editor](../screenshots/editor-safe-areas.png)
 
-**Quitting normally.** Quit Drashti normally from its menu (Cmd+Q on a Mac), or close its window on Windows. With nothing on the screens, slides or a lower third changed and not saved are asked about first: save them or throw them away, and Drashti quits by itself. **Keep editing** calls the quit off, and on a Mac a shutdown too. A normal quit leaves no false problem notice at the next start. If a real problem notice appears, read it and use Help to save diagnostics.
+**Quitting normally.** Quit Drashti normally from its menu (Cmd+Q on a Mac), or close its window on Windows. With nothing on the screens, slides or a lower third changed and not saved, and words still in **New presentation**, are asked about first: save them or throw them away, and Drashti quits by itself. **Keep editing** calls the quit off, and on a Mac a shutdown too. A normal quit leaves no false problem notice at the next start. If a real problem notice appears, read it and use Help to save diagnostics.

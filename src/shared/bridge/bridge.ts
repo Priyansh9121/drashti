@@ -1344,6 +1344,12 @@ export interface DrashtiBridge {
      */
     pickLogo(): Promise<SlidePictureResult>;
   };
+  /** New presentation (the library's New…): whether it holds words not made into slides yet. */
+  words: {
+    dirty(dirty: boolean): Promise<null>;
+    /** Drashti is asked to quit, and waits: ask whether to keep them. */
+    onAskClose(listener: () => void): () => void;
+  };
   /** OSC: explicitly allowed local UDP senders, independent of Phones. */
   osc: {
     status(): Promise<OscStatus>;

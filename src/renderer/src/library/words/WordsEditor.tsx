@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { keyText } from '../../../../shared/controls/keymap';
 import { parseLyrics } from '../../../../shared/words/lyrics';
 import { Button } from '../../ui/buttons/Button';
@@ -34,12 +34,29 @@ export function WordsEditor({ platform }: { platform: string }) {
     setAskedFor(open);
     setAsking(false);
   }
+  const dirty = open && (text !== '' || name.trim() !== '');
+  // Quitting asks first: main is told, and told again once the question is gone with the words kept, as a quit may wait
+  // for its answer.
+  useEffect(() => {
+    void window.drashti.words.dirty(dirty);
+  }, [dirty]);
+  const stays = dirty && !asking && !saving;
+  useEffect(() => {
+    if (stays) void window.drashti.words.dirty(true);
+  }, [stays]);
+  useEffect(
+    () =>
+      window.drashti.words.onAskClose(() => {
+        setAsking(true);
+      }),
+    [],
+  );
   if (!open) return null;
   // Its key as this computer writes it: ⌘↩ on a Mac, Ctrl+Enter on Windows (alpha.24, keyplat R5).
   const saveKey = keyText('Mod+Enter', platform);
   /** Close, Esc and Cancel: asking first when a name or words typed would be lost. */
   const requestClose = () => {
-    if (text !== '' || name.trim() !== '') setAsking(true);
+    if (dirty) setAsking(true);
     else closeWords();
   };
   return (
