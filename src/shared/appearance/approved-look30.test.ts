@@ -4,10 +4,12 @@ import { APPROVED_APPEARANCES_30 } from './approved-appearance30';
 import {
   APPROVED_COLOURS_30,
   approvedConsoleVars30,
+  BAR_PLACE31,
   keyTop30,
   nearestApprovedColour30,
 } from './approved-look30';
 import { oklabMix } from './oklab';
+import { hexToOklch } from './oklch';
 import { COLOUR_COUNT } from './colour-count.fixture';
 
 /** `from` to `to`, as the colours' own ids are written. */
@@ -275,6 +277,24 @@ describe('the owner’s colours: nineteen of glass, 53 shiny ones and two simple
       expect(vars['--console-ln']).toBe(t.ln);
     }
     expect(approvedConsoleVars30()['--console-divider-active']).toBe('initial');
+  });
+  it('the time of day’s bead stands out of its place in every bar, in the colour’s own metal where that does', () => {
+    const beads = new Map(
+      APPROVED_COLOURS_30.map(({ id, t }) => {
+        const bead = approvedConsoleVars30(t)['--console-bar-bead'] ?? '';
+        const place = over(t.hdt, BAR_PLACE31, t.hd);
+        expect(contrastRatio(bead, place), id).toBeGreaterThanOrEqual(3);
+        if (contrastRatio(t.acb, place) >= 3) expect(bead, id).toBe(t.acb);
+        // Red in the bar is LIVE's alone.
+        const { c, h } = hexToOklch(bead);
+        expect(c > 0.12 && (h < 38 || h > 340), `${id} red`).toBe(false);
+        return [id, bead] as const;
+      }),
+    );
+    // A light colour under a black bar: its main key is near black there, the knob beside it copper.
+    expect(beads.get('s81')).toBe('#fb9a34');
+    expect(beads.get('s11')).toBe('#dfa231');
+    expect(approvedConsoleVars30()['--console-bar-bead']).toBe('initial');
   });
   it('meets the final words and button contrast budgets', () => {
     for (const { t } of APPROVED_COLOURS_30) {

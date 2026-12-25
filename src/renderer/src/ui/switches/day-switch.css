@@ -123,6 +123,7 @@
 /* In the top bar: clear of the keys beside it, whose tray goes 3 px past them. */
 [data-header] :is([data-day-size='small'], [data-day-small]) {
   --day-plain-ink: var(--console-hdt, var(--color-on-header));
+  --day-bead: var(--console-bar-bead, var(--day-plain-ink));
   margin-inline-start: 3px;
 }
 /* The top bar's round key, and the pill it opens over the bar. */

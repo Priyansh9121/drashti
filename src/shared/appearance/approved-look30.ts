@@ -165,6 +165,14 @@ export function barKey31(
   return [over('#ffffff', 0.3, paints.hd), ring, ring];
 }
 
+/** How much of the bar's words a place in it is tinted with (the time of day's, ui/switches/day-switch.css). */
+export const BAR_PLACE31 = 0.14;
+/** The small bead on that place: the colour's own metal, else its knob's, where it stands out there; else the bar's words. */
+export function barBead31(paints: ApprovedColour30['t']): string {
+  const place = over(paints.hdt, BAR_PLACE31, paints.hd);
+  return [paints.acb, paints.ac, paints.tg].find((own) => contrastRatio(own, place) >= 3) ?? paints.hdt;
+}
+
 /** How far each stop of a metal line is from the ground it lies on: 1.35 along its whole length, and a little over for
     what is mixed and rounded between two of them. */
 const TRIM31 = 1.4;
@@ -312,6 +320,7 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
     '--console-bar-lit': barLit,
     '--console-bar-ring': barRing,
     '--console-bar-side': barSide,
+    '--console-bar-bead': paints ? barBead31(paints) : 'initial',
     '--console-chosen-edge': paints ? chosenEdge31(paints) : 'initial',
     '--console-ems-across': paints ? trimAcross31(paints) : 'initial',
     '--console-big': paints ? metalWords31(paints) : 'initial',
