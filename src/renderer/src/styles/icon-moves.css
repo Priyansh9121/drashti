@@ -146,6 +146,9 @@
   transform-origin: 5px 12px;
   animation-name: icon-out;
 }
+.lucide-smartphone[data-moves] > :nth-child(n + 3) {
+  animation-duration: 300ms;
+}
 .lucide-smartphone[data-moves] > :nth-child(4) {
   transform-origin: 19px 12px;
 }
@@ -154,12 +157,12 @@
   transform-origin: 50% 50%;
 }
 
-/* A screen opens: up from its stand, or down from its aerial. */
+/* A screen dips and opens: on its stand, or under its aerial. */
 :is(.lucide-monitor, .lucide-tv)[data-moves] > rect {
-  --s: 1 0.35;
+  --s: 1 0.4;
   transform-box: fill-box;
   transform-origin: 50% 100%;
-  animation-name: icon-from;
+  animation-name: icon-out;
   animation-duration: 300ms;
 }
 .lucide-tv[data-moves] > rect {

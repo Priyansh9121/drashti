@@ -77,7 +77,7 @@ const arrowMoves = (win: Page, when: 'now' | 'pointed at') =>
             for (const about of ['offset', 'computedOffset', 'easing', 'composite']) what.delete(about);
             seen.set(a, `${[...what].join()} ${String(effect.getTiming().duration)}`);
           }
-          if (since === Infinity && arrow.matches(':hover *')) since = performance.now();
+          if (since === Infinity && arrow.closest('button')?.matches(':hover')) since = performance.now();
           if (watched && performance.now() < since + 400) requestAnimationFrame(look);
           else done([...seen.values()].sort());
         };
