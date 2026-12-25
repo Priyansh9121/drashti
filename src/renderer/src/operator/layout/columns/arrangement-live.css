@@ -280,6 +280,23 @@
   }
 }
 
+/* Where the playing bar's room is under its two lines (a video input's row over it, in a small window), its row closes up
+   into one: Play or Pause, CC, the ⋯ and the slider, in the page's order. The slider's line lay out of sight under the
+   first (alpha.31). The room, and all of LIVE, keep their places; the row's name stays its group's. */
+.arrangement-live [data-testid='time-bar-room'] {
+  container: live-bars / size;
+}
+@container live-bars (height < 64px) {
+  .arrangement-live [data-testid='time-bar-row'] {
+    display: flex;
+    height: 36px;
+    padding-block: 4px;
+    & > span[title] {
+      display: none;
+    }
+  }
+}
+
 /* Shared native LIVE and Simple transport retain their old values outside Console. */
 .operator-live-preview {
   padding: calc(var(--room-gap, 0.75rem) - var(--live-give-top, 0px)) var(--room-panel, 12px) 0;

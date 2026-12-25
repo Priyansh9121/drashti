@@ -118,6 +118,72 @@ test('Pause and Back 15 s are whole, with no fade over them, while a video and a
   }
 });
 
+test('with a camera set up as well, a playing video’s Pause, its time bar and Back 15 s are all whole in a small window', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await setUpPlaceholderShow(win);
+    await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
+    await slidesOf(win, KIRTAN).nth(1).click();
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-live-bar-'));
+    const [videoId = ''] = await importAndGetIds(win, [
+      await makeTestVideo(win, join(dir, 'Placeholder clip.webm'), { seconds: 12, hue: 30 }),
+    ]);
+    await win.evaluate(async (videoId) => {
+      const { engine, videoInputs } = (globalThis as PageGlobals).drashti;
+      await videoInputs.add({ name: 'Placeholder input', device: 'fake_device_0', fit: 'fit' });
+      await engine.dispatch({
+        type: 'setBackground',
+        background: { kind: 'media', mediaId: videoId, media: 'video', fit: 'fill', loop: true },
+      });
+    }, videoId);
+    const room = win.getByTestId('time-bar-room');
+    await expect(win.getByTestId('input-on-audience')).toBeVisible();
+    for (const [width, height] of [
+      [1280, 720],
+      [1366, 768],
+      [1440, 900],
+    ] as const) {
+      await sizeOperatorWindow(app, win, { width, height });
+      const cut = () =>
+        room.evaluate((el) => {
+          const lower = document.querySelector('[data-testid="live-lower-rows"]');
+          const past = (what: Element | null | undefined, box: Element | null) => {
+            if (!what || !box) return 'not there';
+            const [a, b] = [what.getBoundingClientRect(), box.getBoundingClientRect()];
+            return a.height > 0 && a.top >= b.top - 0.5 && a.bottom <= b.bottom + 0.5 ? 'whole' : 'cut';
+          };
+          return {
+            pause: past(el.querySelector('[data-testid="time-bar-pause"]'), el),
+            bar: past(el.querySelector('[role="slider"]'), el),
+            back: past(lower?.querySelector('button'), lower),
+          };
+        });
+      await expect
+        .poll(cut, { message: `at ${String(width)} × ${String(height)}` })
+        .toEqual({ pause: 'whole', bar: 'whole', back: 'whole' });
+      // A hand takes hold of it there: the video waits under it, and plays on as it is let go.
+      const bar = await room.getByRole('slider').boundingBox();
+      if (!bar) throw new Error('no time bar');
+      await win.mouse.move(bar.x + bar.width * 0.5, bar.y + bar.height / 2);
+      await win.mouse.down();
+      await win.mouse.move(bar.x + bar.width * 0.3, bar.y + bar.height / 2, { steps: 4 });
+      const waits = () =>
+        win.evaluate(async () => {
+          const { state } = await (globalThis as PageGlobals).drashti.engine.snapshot();
+          const bg = state.layers.background;
+          return bg?.kind === 'media' && bg.seek?.paused === true;
+        });
+      await expect.poll(waits, { message: 'it waits under the hand' }).toBe(true);
+      await win.mouse.up();
+      await expect.poll(waits, { message: 'and plays on' }).toBe(false);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
 test('Messages opens with its field and Show in sight and clear, and nothing pressed moves as a sound starts', async () => {
   const { app } = await launchApp();
   try {
