@@ -81,18 +81,34 @@ function setup(
   const held: { gate: Promise<void> | null } = { gate: null };
   /** Files the import's process stops at, everything after them in the same import never read. */
   const stopsAt = new Set<string>();
+  /**
+   * How an import goes: `first`, what happens as it starts; `cancel`, stopped before its first file; `free`, what is
+   * free on the library's drive.
+   */
+  const how = { first: () => Promise.resolve(), cancel: false, free: 1024 ** 4 };
   const importFiles = async (paths: string[], options: ImportOptions) => {
     imports.push({ paths, options });
     if (held.gate) await held.gate;
+    await how.first();
     const items: ImportItemReport[] = [];
+    if (how.cancel) paths = [];
     for (const path of paths) {
-      const bytes = await readFile(path).catch(() => null);
+      // A Keynote deck saved as a package is a folder: its own file inside.
+      const bytes = await readFile(path)
+        .catch(() => readFile(join(path, 'Index.zip')))
+        .catch(() => null);
       const name = basename(path);
       if (stopsAt.has(name))
         return { ok: false as const, message: 'Placeholder: the import stopped.', stopped: true as const };
       const base = { id: randomUUID(), sourcePath: path, counts: NO_COUNTS, message: null, issues: [] };
       if (!bytes || bytes.toString() === 'broken') {
         items.push({ ...base, format: 'media', outcome: 'failed', name, target: null });
+        continue;
+      }
+      if (how.free < 2 * 1024 ** 3) {
+        const fix = { kind: 'free-space' as const, neededBytes: 2 * 1024 ** 3 - how.free };
+        const issues = [{ severity: 'error' as const, code: 'no-space', message: 'Placeholder', fix }];
+        items.push({ ...base, format: 'media', outcome: 'failed', name, target: null, issues });
         continue;
       }
       const sha = createHash('sha256').update(bytes).digest('hex').slice(0, 16);
@@ -152,7 +168,11 @@ function setup(
     db,
     playlists,
     importFiles,
-    report: (runId) => ({ items: reports.get(runId) ?? [] }),
+    report: (runId) => ({
+      status: how.cancel ? 'cancelled' : 'done',
+      items: reports.get(runId) ?? [],
+    }),
+    freeBytes: () => how.free,
     importNotice,
     changed: () => undefined,
     views: (v) => views.push(v),
@@ -194,6 +214,7 @@ function setup(
     clock,
     held,
     stopsAt,
+    how,
     settle,
     shown,
     view,
@@ -508,6 +529,84 @@ describe('a smart playlist following a folder', () => {
     await put('Bad.jpg', 'mended now');
     await settle(id);
     expect(shown(id)).toEqual(['Good.jpg', 'Bad.jpg']);
+  });
+
+  it('an import cancelled leaves its files for the next start, never out for good; not taken up again at once (alpha.31)', async () => {
+    await put('One.jpg', 'picture one');
+    const db = openDatabase(':memory:');
+    const first = setup(db);
+    const made = await first.service.create(folder());
+    const id = made.ok ? made.id : '';
+    await first.settle(id);
+    await put('One.jpg', 'picture one, changed');
+    await put('Two.jpg', 'picture two');
+    first.how.cancel = true;
+    await first.settle(id);
+    first.how.cancel = false;
+    await first.settle(id);
+    expect(first.imports).toHaveLength(2);
+    const [was] = first.playlists.itemsOf(id);
+    first.service.stop();
+    // Drashti started again.
+    const next = setup(db);
+    await next.service.start();
+    await next.settle(id);
+    expect(next.shown(id)).toEqual(['One.jpg', 'Two.jpg']);
+    const [now] = next.playlists.itemsOf(id);
+    expect(now?.id).toBe(was?.id);
+    expect(now).not.toMatchObject({ mediaId: was?.kind === 'media' ? was.mediaId : '' });
+  });
+
+  it('a stick pulled out while its files are brought in: back in, they join (alpha.31)', async () => {
+    await put('One.jpg', 'picture one');
+    await put('Two.jpg', 'picture two');
+    const { service, settle, shown, view, how, imports } = setup();
+    const made = await service.create(folder());
+    const id = made.ok ? made.id : '';
+    how.first = () => rename(folder(), `${folder()} out`);
+    await settle(id);
+    how.first = () => Promise.resolve();
+    expect(imports).toHaveLength(1);
+    await service.scan(id);
+    expect([shown(id), view(id)?.state]).toEqual([[], 'folder-gone']);
+    await rename(`${folder()} out`, folder());
+    await settle(id);
+    expect(shown(id)).toEqual(['One.jpg', 'Two.jpg']);
+  });
+
+  it('no room for its files: not tried again while the drive is as full, and brought in once there is room (alpha.31)', async () => {
+    await put('One.jpg', 'picture one');
+    const { service, settle, shown, imports, how } = setup();
+    const made = await service.create(folder());
+    const id = made.ok ? made.id : '';
+    how.free = 1024 ** 3;
+    await settle(id);
+    await settle(id);
+    expect([shown(id), imports.length]).toEqual([[], 1]);
+    how.free = 3 * 1024 ** 3;
+    await settle(id);
+    expect([shown(id), imports.length]).toEqual([['One.jpg'], 2]);
+  });
+
+  it('takes a Keynote deck saved as a package as the deck it is, never the pictures inside it (alpha.31)', async () => {
+    await put('Clip.mp4', 'video one');
+    await put('Talk.key/Index.zip', 'deck one');
+    await put('Talk.key/preview.jpg', 'inside one');
+    await put('Talk.key/Data/one.jpg', 'inside two');
+    const { service, settle, shown, imports, playlists } = setup();
+    const made = await service.create(folder());
+    const id = made.ok ? made.id : '';
+    await settle(id);
+    expect(shown(id)).toEqual(['Clip.mp4', 'Talk']);
+    const items = playlists.itemsOf(id);
+    // Changed inside: the deck again, in its place.
+    await put('Talk.key/Data/one.jpg', 'inside two, changed');
+    await settle(id);
+    expect(imports.map((i) => i.paths.map((path) => basename(path)))).toEqual([
+      ['Clip.mp4', 'Talk.key'],
+      ['Talk.key'],
+    ]);
+    expect(playlists.itemsOf(id).map((i) => i.id)).toEqual(items.map((i) => i.id));
   });
 
   it('refuses a folder of more than the most files, and stops adding when one grows past it', async () => {

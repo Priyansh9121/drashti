@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { openDatabase } from '../../db/base/database';
+import { SearchIndex } from '../../db/library/search';
 import { cleanName, FileActions } from './file-actions';
 
 /*
@@ -108,6 +109,17 @@ describe('Rename', () => {
       ok: false,
       message: 'That presentation is no longer in the library.',
     });
+  });
+
+  it('a renamed presentation is found by its new name, and no longer by its old one', () => {
+    const { db, actions } = library();
+    const search = new SearchIndex(db);
+    search.rebuild();
+    const found = (words: string) => search.search(words).hits.map((hit) => hit.presentationId);
+    expect(found('Katha')).toEqual(['p1']);
+    expect(actions.renamePresentation('p1', 'Placeholder Sandhya')).toEqual({ ok: true });
+    expect(found('Sandhya')).toEqual(['p1']);
+    expect(found('Katha')).toEqual([]);
   });
 
   it('cleans control and direction characters from a newly saved name', () => {

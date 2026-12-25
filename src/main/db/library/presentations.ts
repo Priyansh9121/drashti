@@ -273,6 +273,12 @@ interface ListRow {
   kirtan: string | null;
 }
 
+/** An element's columns as stored, but for its id, its slide and its place. */
+function elementColumns(element: SlideElement) {
+  const { id: _id, kind, frame, rotation, ...props } = element;
+  return [kind, frame.x, frame.y, frame.width, frame.height, rotation ?? 0, JSON.stringify(props)] as const;
+}
+
 export class PresentationRepo {
   private librariesStmt: Statement<[], { id: string; name: string }> | null = null;
   private listStmt: Statement<[string], ListRow> | null = null;
@@ -649,7 +655,8 @@ export class PresentationRepo {
   /**
    * Replace a presentation's content (groups, slides, arrangements, kirtan
    * lines) and source in one transaction. It keeps its id, library and name,
-   * so playlists and the operator's renaming survive a re-import.
+   * so playlists and the operator's renaming survive a re-import, and its
+   * slides theirs (sameSlides).
    */
   replace(id: string, input: NewPresentation): boolean {
     let found = false;
@@ -677,16 +684,66 @@ export class PresentationRepo {
         );
       if (changed.changes === 0) return;
       found = true;
+      const same = this.sameSlides(id, input);
       // Groups cascade to slides, elements and arrangement entries.
       this.db.prepare('DELETE FROM slide_groups WHERE presentation_id = ?').run(id);
       this.db.prepare('DELETE FROM arrangements WHERE presentation_id = ?').run(id);
       this.db.prepare('DELETE FROM kirtans WHERE presentation_id = ?').run(id);
-      this.writeContent(id, input);
+      this.writeContent(id, input, same);
     })();
     return found;
   }
 
-  private writeContent(id: string, input: NewPresentation): void {
+  /**
+   * Which of the stored slides each of `input`'s is (alpha.31): its id, or undefined for a new one. A playlist's own
+   * order, and the show, name slides by their ids: with new ones, a slide taken out into a row of its own was gone from
+   * that row, and back in its deck's. First those with the very same on them, at their place or moved; then each other
+   * is the slide that came after the one before it.
+   */
+  private sameSlides(id: string, input: NewPresentation): (string | undefined)[] {
+    const stored = new Map<string, unknown[]>();
+    for (const [slideId, ...element] of this.db
+      .prepare(
+        `SELECT s.id, e.kind, e.x, e.y, e.width, e.height, e.rotation, e.props
+           FROM slide_groups g JOIN slides s ON s.group_id = g.id LEFT JOIN elements e ON e.slide_id = s.id
+          WHERE g.presentation_id = ?
+          ORDER BY g.position, g.rowid, s.position, s.rowid, e.position, e.rowid`,
+      )
+      .raw()
+      .all(id) as [string, ...unknown[]][]) {
+      const on = stored.get(slideId) ?? [];
+      if (element[0] !== null) on.push(element);
+      stored.set(slideId, on);
+    }
+    const ids = [...stored.keys()];
+    const was = [...stored.values()].map((on) => JSON.stringify(on));
+    const now = input.groups.flatMap((g) =>
+      g.slides.map((sl) => JSON.stringify(sl.elements.map(elementColumns))),
+    );
+    const same = now.map((on, i) => (on === was[i] ? ids[i] : undefined));
+    const left = new Map<string, string[]>();
+    was.forEach((on, i) => {
+      const slideId = ids[i];
+      if (slideId === undefined || same[i] === slideId) return;
+      const alike = left.get(on) ?? [];
+      alike.push(slideId);
+      left.set(on, alike);
+    });
+    now.forEach((on, i) => {
+      same[i] ??= left.get(on)?.shift();
+    });
+    const taken = new Set(same);
+    let next = 0;
+    return same.map((slideId) => {
+      const it = slideId ?? (taken.has(ids[next]) ? undefined : ids[next]);
+      if (it === undefined) return undefined;
+      taken.add(it);
+      next = ids.indexOf(it) + 1;
+      return it;
+    });
+  }
+
+  private writeContent(id: string, input: NewPresentation, same: readonly (string | undefined)[] = []): void {
     const db = this.db;
     const insertGroup = db.prepare(
       'INSERT INTO slide_groups (id, presentation_id, name, color, position) VALUES (?, ?, ?, ?, ?)',
@@ -710,12 +767,13 @@ export class PresentationRepo {
       'INSERT INTO slide_cues (id, slide_id, position, kind, label, media_id, props) VALUES (?, ?, ?, ?, ?, ?, ?)',
     );
     const groupIds: string[] = [];
+    let at = 0;
     input.groups.forEach((group, gi) => {
       const groupId = randomUUID();
       groupIds.push(groupId);
       insertGroup.run(groupId, id, group.name, group.color ?? null, gi);
       group.slides.forEach((slide, si) => {
-        const slideId = randomUUID();
+        const slideId = same[at++] ?? randomUUID();
         insertSlide.run(
           slideId,
           groupId,
@@ -731,19 +789,7 @@ export class PresentationRepo {
         if (setDocument && slide.documentPage) setDocument.run(JSON.stringify(slide.documentPage), slideId);
         if (setPageSize && slide.pageSize) setPageSize.run(JSON.stringify(slide.pageSize), slideId);
         slide.elements.forEach((element, ei) => {
-          const { id: _id, kind, frame, rotation, ...props } = element;
-          insertElement.run(
-            randomUUID(),
-            slideId,
-            ei,
-            kind,
-            frame.x,
-            frame.y,
-            frame.width,
-            frame.height,
-            rotation ?? 0,
-            JSON.stringify(props),
-          );
+          insertElement.run(randomUUID(), slideId, ei, ...elementColumns(element));
         });
         slide.cues?.forEach((cue, ci) => {
           insertCue.run(

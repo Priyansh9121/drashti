@@ -6,7 +6,9 @@ import type { PlaylistItemInfo } from '../../../shared/playlists/playlists';
 import { type Db, openDatabase } from '../base/database';
 import { LATEST_VERSION, MIGRATIONS, schemaVersion } from '../base/migrate';
 import { PlaylistRepo } from './playlists';
-import { PresentationRepo } from '../library/presentations';
+import { DbSlideSource, PresentationRepo } from '../library/presentations';
+import { textSlide } from '../../engine/show/testing';
+import { ownOrderId } from '../../../shared/playlists/order';
 
 /*
  * Session 55, Part 4b (migration 55): a playlist item's own order of its presentation's slides, kept with the item
@@ -113,6 +115,38 @@ describe('an item’s own order of slides', () => {
     expect(playlists.undoSplit(item, { mode: 'presentation' }, made)).toBe(false);
     expect(playlists.undoSplit(item, { mode: 'presentation' }, item)).toBe(false);
     expect(playlists.undoSplit(item, { mode: 'presentation' }, header)).toBe(false);
+  });
+
+  it('the deck’s file changed and put in its place: a row goes on with its own slides, told by what is on them, then by where they are (alpha.31)', () => {
+    const { presentations, playlists, item, deck } = library();
+    const put = (...names: string[]) =>
+      presentations.replace(deck, {
+        libraryId: '',
+        name: '',
+        groups: [
+          { name: '', slides: names.map((n) => ({ elements: textSlide('any', n).elements, notes: n })) },
+        ],
+      });
+    /** What a row plays, by the notes of its slides. */
+    const plays = (id: string) =>
+      new DbSlideSource(presentations, (itemId) => playlists.ownOrder(itemId))
+        .order(deck, ownOrderId(id))
+        ?.slides.map((s) => s.notes);
+    put('One', 'Two', 'Three', 'Four');
+    const known = (presentations.get(deck)?.groups[0]?.slides ?? []).map((s) => s.id);
+    const [s1 = '', s2 = '', s3 = '', s4 = ''] = known;
+    const rest = { mode: 'slides' as const, slideIds: [s4, s1, s3], known };
+    const alone = playlists.splitItem(item, rest, { mode: 'slides', slideIds: [s2] }, 1) ?? '';
+    expect([plays(alone), plays(item)]).toEqual([['Two'], ['Four', 'One', 'Three']]);
+    // Every slide drawn otherwise: by its place.
+    put('1', '2', '3', '4');
+    expect([plays(alone), plays(item)]).toEqual([['2'], ['4', '1', '3']]);
+    // One put in front, and the third changed: a slide the deck has gained plays at the end, as one added in Drashti.
+    put('Title', '1', '2', 'three', '4');
+    expect([plays(alone), plays(item)]).toEqual([['2'], ['4', '1', 'three', 'Title']]);
+    // Shorter: what is gone from the file drops out.
+    put('1', 'three');
+    expect([plays(alone), plays(item)]).toEqual([[], ['1', 'three']]);
   });
 
   it('is copied by Duplicate and kept by a template and the playlists made from it', () => {

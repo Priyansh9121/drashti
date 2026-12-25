@@ -2,13 +2,19 @@ import type { FSWatcher } from 'node:fs';
 import { watch } from 'node:fs';
 import { realpath, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative as pathInside, sep } from 'node:path';
-import type { AutomaticImportNotice, ImportItemReport, ImportOptions } from '../../shared/library/import';
+import type {
+  AutomaticImportNotice,
+  ImportItemReport,
+  ImportOptions,
+  ImportRunStatus,
+} from '../../shared/library/import';
+import { LINK_KEEP_FREE_BYTES } from '../../shared/library/links';
 import type { NewItem, SmartFromDrop, SmartPlaylistView } from '../../shared/playlists/playlists';
 import { SMART_MAX_FILES } from '../../shared/playlists/playlists';
 import type { Db } from '../db/base/database';
 import type { PlaylistRepo } from '../db/playlists/playlists';
 import { folderEntries } from '../files/folder-entries';
-import { formatOf } from '../import/files/scan';
+import { extOf, formatOf } from '../import/files/scan';
 import { type FolderImport, ImportStops } from '../import/files/import-stops';
 import type { CutSeen } from '../import/files/whole-file';
 import { UNFINISHED_MS, wholeNow } from '../import/files/whole-file';
@@ -36,6 +42,9 @@ import { addToFolderParts, folderItems, freeName, madeFrom, type FolderFile } fr
  * - A file that is gone shows as missing (its item stays); one button takes
  *   the missing out. A file whose size or time changed is imported again:
  *   when its bytes differ, it replaces its item in place.
+ * - A file an import never came to (cancelled, the stick pulled out, no room
+ *   on the drive; alpha.31) is no file that will not import: it joins later,
+ *   by itself, once its reason is over (Followed.later).
  * - What the operator took out of the playlist, or deleted from the library,
  *   stays out (alpha.15): its file is never imported again by itself, however
  *   it changes; Undo brings it back.
@@ -55,7 +64,9 @@ export interface SmartFolderDeps {
   /** The normal import. Resolves when it has ended. */
   importFiles(paths: string[], options: ImportOptions): Promise<FolderImport>;
   /** What an import run did, file by file. */
-  report(runId: string): { items: ImportItemReport[] } | null;
+  report(runId: string): { status: ImportRunStatus; items: ImportItemReport[] } | null;
+  /** What is free on the drive the library's files are on (bytes). */
+  freeBytes(): number;
   importNotice(notice: AutomaticImportNotice): void;
   /** A smart playlist's items changed: the window, the engine and the remote hear of it. */
   changed(playlistId: string): void;
@@ -125,6 +136,12 @@ interface Followed {
   /** Files found not whole, by path inside the folder: not read again until they change (import/files/whole-file.ts). */
   cut: Map<string, CutSeen>;
   stops: ImportStops;
+  /**
+   * Files an import never came to, by path inside the folder: brought in again once `room` bytes are free. Null: the
+   * import was cancelled, and does not begin again by itself until the file changes, the folder comes back or Drashti
+   * starts again.
+   */
+  later: Map<string, Found & { room: number | null }>;
   view: SmartPlaylistView;
   /** The look going, if one is. */
   running: Promise<void> | null;
@@ -147,9 +164,24 @@ const SAVE_SMART_FILE = `INSERT INTO smart_files (playlist_id, relative, size, m
 const within = (root: string, path: string) =>
   path === root || path.startsWith(root.endsWith(sep) ? root : root + sep);
 
+/** A Keynote deck saved as a package, a folder: what is in all its files, and when the last of them changed. */
+async function packageAt(dir: string): Promise<Found> {
+  const all: Found = { size: 0, mtimeMs: 0 };
+  for (const e of await folderEntries(dir).catch(() => [])) {
+    const full = join(dir, e.name);
+    const s = e.isDirectory() ? await packageAt(full) : await stat(full).catch(() => null);
+    if (s) {
+      all.size += s.size;
+      all.mtimeMs = Math.max(all.mtimeMs, s.mtimeMs);
+    }
+  }
+  return all;
+}
+
 /**
  * The files in a folder and its subfolders that a smart playlist takes, by "/"-separated path inside it;
- * null when the folder is not there. `tooMany` when there are more than `max`.
+ * null when the folder is not there. `tooMany` when there are more than `max`. A Keynote deck saved as a
+ * package is one of them, never the pictures inside it, as for the import (scan.ts).
  */
 export async function filesIn(
   folder: string,
@@ -166,13 +198,14 @@ export async function filesIn(
       if (e.name.startsWith('.')) continue;
       const full = join(dir, e.name);
       const relative = prefix === '' ? e.name : `${prefix}/${e.name}`;
-      if (e.isDirectory()) {
+      const deck = e.isDirectory() && extOf(e.name) === 'key';
+      if (e.isDirectory() && !deck) {
         if (!SKIPPED_DIRS.has(e.name.toLowerCase())) await walk(full, relative);
         continue;
       }
-      const format = e.isFile() ? formatOf(e.name) : 'unknown';
+      const format = deck || e.isFile() ? formatOf(e.name) : 'unknown';
       if (format !== 'media' && format !== 'pictures') continue;
-      const s = await stat(full).catch(() => null);
+      const s = await (deck ? packageAt(full) : stat(full).catch(() => null));
       if (!s) continue;
       if (files.size >= max) {
         tooMany = true;
@@ -198,6 +231,7 @@ export async function folderHolds(folder: string): Promise<'follows' | 'imports'
     if (e.name.startsWith('.')) continue;
     if (e.isDirectory()) {
       if (SKIPPED_DIRS.has(e.name.toLowerCase())) continue;
+      if (extOf(e.name) === 'key') return 'follows';
       const inside = await folderHolds(join(folder, e.name));
       if (inside === 'follows') return 'follows';
       if (inside === 'imports') holds = 'imports';
@@ -476,6 +510,7 @@ export class SmartFolders {
       pending: new Map(),
       cut: new Map(),
       stops: new ImportStops((notice) => this.deps.importNotice(notice)),
+      later: new Map(),
       running: null,
       again: null,
       soon: null,
@@ -587,6 +622,7 @@ export class SmartFolders {
       f.pending.clear();
       f.cut.clear();
       f.stops.clear();
+      f.later.clear();
       this.setView(f, { state: 'folder-gone', adding: 0, copying: [], stalled: [] });
       return;
     }
@@ -633,6 +669,15 @@ export class SmartFolders {
         f.pending.delete(relative);
         continue;
       }
+      const later = f.later.get(relative);
+      if (
+        later?.size === s.size &&
+        later.mtimeMs === s.mtimeMs &&
+        (later.room === null || this.deps.freeBytes() < later.room)
+      ) {
+        f.pending.delete(relative);
+        continue;
+      }
       // Not whole and unchanged for 2 minutes (Q60-31): its copy stopped, or it is damaged. Never taken by itself, and
       // not waited on either: the light scans look at it again, and it is judged again once it changes.
       const cut = f.cut.get(relative);
@@ -646,8 +691,9 @@ export class SmartFolders {
       if (heldStill(f.pending, relative, s, now, this.deps.settleMs)) ready.push(relative);
     }
     for (const relative of f.pending.keys()) if (!found.files.has(relative)) f.pending.delete(relative);
-    for (const relative of f.cut.keys()) if (!found.files.has(relative)) f.cut.delete(relative);
     f.stops.keep(found.files);
+    for (const seen of [f.cut, f.later])
+      for (const relative of seen.keys()) if (!found.files.has(relative)) seen.delete(relative);
     // Held still, but its own structure says it is still being copied (Q60-31: a copy that stalled): it waits on, as
     // one whose size has not held still, never taken half-written; the playlist's line names it.
     const copying: string[] = [];
@@ -711,17 +757,25 @@ export class SmartFolders {
       this.setView(f, { adding: f.pending.size });
       return result.stopped === true;
     }
+    const { status, items } = this.deps.report(result.runId) ?? { status: 'done', items: [] };
+    const made = madeFrom(items, given);
+    const later = await this.notCameTo(given, made, items, status === 'cancelled');
     // The playlist was deleted meanwhile: nothing to add them to.
     if (this.followed.get(playlistId) !== f) return false;
-    const items = this.deps.report(result.runId)?.items ?? [];
-    const made = madeFrom(items, given);
+    for (const g of given) {
+      const room = later.get(g.relative);
+      const s = files.get(g.relative);
+      if (room === undefined || !s) f.later.delete(g.relative);
+      else f.later.set(g.relative, { ...s, room });
+    }
+    const came = given.filter((g) => !later.has(g.relative));
     // Files with an item already (changed, or back changed) are replaced in place; the rest join.
     const known = (g: FolderFile) => {
       const r = rows.get(g.relative);
       return r !== undefined && r.item_id !== null && r.state !== 'removed';
     };
-    const fresh = given.filter((g) => !known(g));
-    const changed = given.filter(known);
+    const fresh = came.filter((g) => !known(g));
+    const changed = came.filter(known);
     const before = this.deps.playlists.itemsOf(playlistId);
     const had = new Set(before.map((i) => i.id));
     const freshMade = new Map(
@@ -772,6 +826,31 @@ export class SmartFolders {
     this.deps.changed(playlistId);
     this.deps.importNotice({ runId: result.runId });
     return false;
+  }
+
+  /**
+   * The files an import made nothing of for no fault of theirs (alpha.31), remembered before as files that will not
+   * import, and so never looked at again: it was cancelled, the file is gone (its drive taken out), or there was no
+   * room. Each with its `room` (Followed.later).
+   */
+  private async notCameTo(
+    given: readonly FolderFile[],
+    made: ReadonlyMap<string, NewItem>,
+    items: readonly ImportItemReport[],
+    cancelled: boolean,
+  ): Promise<Map<string, number | null>> {
+    const out = new Map<string, number | null>();
+    const free = this.deps.freeBytes();
+    for (const g of given) {
+      if (made.has(g.relative)) continue;
+      const fixes = items.find((i) => i.sourcePath === g.path)?.issues.map((issue) => issue.fix) ?? [];
+      const fix = fixes.find((x) => x?.kind === 'free-space');
+      const needs = fix?.kind === 'free-space' ? free + fix.neededBytes : LINK_KEEP_FREE_BYTES;
+      if (cancelled) out.set(g.relative, null);
+      else if (free < needs) out.set(g.relative, needs);
+      else if (!(await stat(g.path).catch(() => null))) out.set(g.relative, 0);
+    }
+    return out;
   }
 }
 

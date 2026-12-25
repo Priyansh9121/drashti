@@ -411,7 +411,7 @@ import { readInWorker } from './backup/read-in-worker';
 import { spawnBackupWorker } from './backup/spawn-backup-worker';
 import { Revisions } from './library/slides/revisions';
 import { styleNewText, themeLook } from './library/slides/themes';
-import { defaultTransition, registerSlidesIpc } from './library/slides/slides-ipc';
+import { defaultTransition, registerSlidesIpc, stampOf } from './library/slides/slides-ipc';
 import { registerWordsIpc } from './library/words/words-ipc';
 import { UnmadeWords } from './library/words/unmade-words';
 
@@ -7326,12 +7326,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       !e.sender.isDestroyed() &&
       (fromOperator(e) || editorWindow.isPage(e.sender)),
     onAir: () => streaming.inUse() || testOnAir,
-    stamp: (presentationId) => {
-      const row = libraryDb
-        .prepare('SELECT updated_at, content_rev FROM presentations WHERE id = ? AND deleted_at IS NULL')
-        .get(presentationId) as { updated_at: string; content_rev: number } | undefined;
-      return row ? `${row.updated_at}#${String(row.content_rev)}` : null;
-    },
+    stamp: (presentationId) => stampOf(libraryDb, presentationId)?.stamp ?? null,
     validate: (id, doc, stamp) => slideEdits.documentForExport(id, doc, stamp),
     chooseOutput: async (e, name) => {
       const parent = BrowserWindow.fromWebContents(e.sender);
@@ -9696,6 +9691,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     turn: () => libraryTurns.turn(),
     importFiles: importFromFolder,
     report: (runId) => importRepo.report(runId),
+    freeBytes: () => diskFreeBytes(mediaDir),
     importNotice,
     changed: playlistsChanged,
     views: (views) => {

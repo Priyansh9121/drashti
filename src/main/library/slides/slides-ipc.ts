@@ -127,6 +127,18 @@ export function defaultTransition(settings: SettingsRepo): Transition {
   return stored.success ? stored.data : CUT;
 }
 
+/**
+ * A presentation's name, and its content's revision as the editor's stamp (Sessions 31–36: every write of its content
+ * moves it on, so two writes in one millisecond still differ): the editor saves only over what it opened. A new name
+ * is no other content (alpha.31).
+ */
+export const stampOf = (db: Db, id: string): { name: string; stamp: string } | null => {
+  const row = db
+    .prepare('SELECT name, content_rev FROM presentations WHERE id = ? AND deleted_at IS NULL')
+    .get(id) as { name: string; content_rev: number } | undefined;
+  return row ? { name: row.name, stamp: String(row.content_rev) } : null;
+};
+
 export function registerSlidesIpc({
   db,
   presentations,
@@ -200,17 +212,6 @@ export function registerSlidesIpc({
     }
   };
   const drainSourcePreparation = () => Promise.allSettled([...preparations]).then(() => undefined);
-  /**
-   * When the presentation last changed, and its content revision (Sessions 31–36: every write of its content
-   * moves it on, so two writes in one millisecond still differ): the editor saves only over what it opened.
-   */
-  const stampOf = (id: string) => {
-    const row = db
-      .prepare('SELECT name, updated_at, content_rev FROM presentations WHERE id = ? AND deleted_at IS NULL')
-      .get(id) as { name: string; updated_at: string; content_rev: number } | undefined;
-    return row ? { name: row.name, stamp: `${row.updated_at}#${String(row.content_rev)}` } : null;
-  };
-
   /** The presentation the slide editor's window asked for last, and its page: what is prepared of it is that page's. */
   let inEditor: { id: string; page: IpcMainInvokeEvent['sender'] } | null = null;
 
@@ -219,7 +220,7 @@ export function registerSlidesIpc({
     (e, presentationId, rawRequest): EditSlidesResult | Promise<EditSlidesResult> => {
       const id = idSchema.safeParse(presentationId);
       const rows = id.success ? presentations.content(id.data) : null;
-      const stamp = id.success ? stampOf(id.data) : null;
+      const stamp = id.success ? stampOf(db, id.data) : null;
       if (!rows || !stamp) return { ok: false, message: 'That presentation is no longer in the library.' };
       const { doc, unreadable } = editDocOf(rows, stamp.name);
       const stored: EditSlidesResult = {
@@ -255,7 +256,7 @@ export function registerSlidesIpc({
           generations.get(rows.presentationId) === controller &&
           fromOperator(e) &&
           mayPrepareSource(e, rows.presentationId) &&
-          stampOf(rows.presentationId)?.stamp === current;
+          stampOf(db, rows.presentationId)?.stamp === current;
         let initial: ((result: EditSlidesResult) => void) | undefined;
         let opened = false;
         const opening = request.success
@@ -369,8 +370,8 @@ export function registerSlidesIpc({
         return { ok: false, message: 'Choose another PDF in the library, or duplicate this page instead.' };
       const target = presentations.content(id.data),
         source = presentations.content(sourceId.data);
-      const targetStamp = stampOf(id.data),
-        sourceStamp = stampOf(sourceId.data);
+      const targetStamp = stampOf(db, id.data),
+        sourceStamp = stampOf(db, sourceId.data);
       const sourcePdf = db
         .prepare(
           "SELECT 1 FROM presentations WHERE id = ? AND deleted_at IS NULL AND source_kind = 'pictures' AND lower(source_path) LIKE '%.pdf'",
@@ -390,8 +391,8 @@ export function registerSlidesIpc({
         generations.get(id.data) === controller &&
         fromOperator(e) &&
         mayPrepareSource(e, id.data) &&
-        stampOf(id.data)?.stamp === rawStamp &&
-        stampOf(sourceId.data)?.stamp === sourceStamp.stamp;
+        stampOf(db, id.data)?.stamp === rawStamp &&
+        stampOf(db, sourceId.data)?.stamp === sourceStamp.stamp;
       const preparing: Promise<InsertPdfPagesResult> = imported
         .insertFromPdf(target, targetStamp.name, rawStamp, source, sourceStamp.name, sourceStamp.stamp, {
           signal: controller.signal,
@@ -428,7 +429,7 @@ export function registerSlidesIpc({
           message: 'File selection is unavailable. Choose a PDF already in the library instead.',
         };
       const target = presentations.content(id.data),
-        now = stampOf(id.data);
+        now = stampOf(db, id.data);
       if (!target || now?.stamp !== rawStamp)
         return { ok: false, message: 'This presentation changed. Reopen the editor before inserting a PDF.' };
       stopPreparations(undefined, FOR_INSERT);
@@ -440,7 +441,7 @@ export function registerSlidesIpc({
         generations.get(id.data) === controller &&
         fromOperator(e) &&
         mayPrepareSource(e, id.data) &&
-        stampOf(id.data)?.stamp === rawStamp;
+        stampOf(db, id.data)?.stamp === rawStamp;
       const preparing: Promise<InsertPdfPagesResult> = Promise.resolve()
         .then(async () => {
           if (!allowed()) throw new Error('Source preparation cancelled.');
@@ -513,7 +514,7 @@ export function registerSlidesIpc({
       groups: sent.data.groups.map((g) => ({ ...g, slides: g.slides.filter(isWhole) })),
     };
     const before = presentations.content(id.data);
-    const now = stampOf(id.data);
+    const now = stampOf(db, id.data);
     if (!before || !now) return { ok: false, message: 'That presentation is no longer in the library.' };
     if (now.stamp !== stamp && force !== true)
       return {
@@ -631,7 +632,7 @@ export function registerSlidesIpc({
     if (!reading || insertions.has(id)) cancelSourcePreparation(id);
     presentations.setContent(after);
     const now: SlidesNow = {
-      stamp: stampOf(id)?.stamp ?? checked.now.stamp,
+      stamp: stampOf(db, id)?.stamp ?? checked.now.stamp,
       look: lookFor(after.themeId, after),
       ids: [...names],
       own: slidesOf(doc).flatMap(({ id: was, documentPage, deck }) =>
