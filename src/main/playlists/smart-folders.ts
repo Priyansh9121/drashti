@@ -726,6 +726,7 @@ export class SmartFolders {
     });
     if (marked) this.deps.changed(playlistId);
     if (whole.length === 0 || waiting) return;
+    const waited = new Map(f.later);
     const wentOn = await f.stops.take(
       whole,
       found.files,
@@ -739,9 +740,11 @@ export class SmartFolders {
       const s = found.files.get(relative);
       f.pending.delete(relative);
       if (!s || f.stops.leaves(relative, s)) continue;
-      const [row, later] = [saved.get(relative), f.later.get(relative)];
-      const came = row?.size === s.size && row.mtime_ms === s.mtimeMs;
-      if (!came && later?.mtimeMs !== s.mtimeMs) f.later.set(relative, { ...s, room: null });
+      const row = saved.get(relative);
+      const came = row?.state !== 'removed' && row?.size === s.size && row.mtime_ms === s.mtimeMs;
+      // Put off by this very import (no room): it keeps its reason.
+      const putOff = f.later.get(relative) !== waited.get(relative);
+      if (!came && !putOff) f.later.set(relative, { ...s, room: null });
     }
   }
 

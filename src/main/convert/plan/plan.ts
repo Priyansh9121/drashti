@@ -120,17 +120,19 @@ export function parseFfmpegInfo(text: string): MediaInfo {
       // Interlaced (alpha.20): its fields in turn, the top's or the bottom's first.
       const interlaced = /(^|, )(top|bottom)\b/u.test(v[3] ?? '');
       // Its colours: one name for all three ("bt709"), or "matrix/primaries/transfer", "unknown" for one left out.
-      // With none said a player takes HD's from 720 lines on, and SD's below; of a VP9 or AV1 HD's at every height, and
-      // of an AV1 also where it names one of the three (each measured in Electron 44, 26 Dec 2026).
+      // With none said a player takes HD's from 720 lines on, and SD's below; of a VP9 or AV1 HD's at every height. One
+      // named alone counts, but not of a VP8 or AV1 (each measured in Electron 44, 26 Dec 2026).
       const colours = /(?:^|, )((?:bt|fcc|smpte)[^,]*|[^,]*\/[^,]*)/u.exec(v[3] ?? '')?.[1];
-      const matrix = colours ? /^(bt709|bt470bg|smpte170m)\/unknown\/unknown$/u.exec(colours)?.[1] : null;
-      const hd = v[1] === 'av1' || (matrix ? matrix === 'bt709' : v[1] === 'vp9' || Number(v[5]) >= 720);
-      const taken = (v[2] ?? '').startsWith('yuv') && (matrix ?? !colours);
+      const codec = v[1] ?? '';
+      const named = /^(bt709|bt470bg|smpte170m)\/unknown\/unknown$/u.exec(colours ?? '')?.[1];
+      const counts = named !== undefined && codec !== 'vp8' && codec !== 'av1';
+      const hd = counts ? named === 'bt709' : codec === 'vp9' || codec === 'av1' || Number(v[5]) >= 720;
+      const taken = (v[2] ?? '').startsWith('yuv') && (named ?? !colours);
       // Its frame rate (a28-seek): "25 fps", "29.97 fps", "1k fps".
       const rate = /, (\d+(?:\.\d+)?)(k?) fps\b/u.exec(line);
       const fps = rate ? Number(rate[1]) * (rate[2] ? 1000 : 1) : NaN;
       video = {
-        codec: v[1] ?? '',
+        codec,
         pixFmt: v[2] ?? '',
         width: Number(v[4]),
         height: Number(v[5]),

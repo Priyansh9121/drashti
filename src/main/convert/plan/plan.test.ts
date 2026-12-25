@@ -70,7 +70,8 @@ describe('what FFmpeg says a file holds', () => {
     expect(both('vp8', 'tv, progressive')).toEqual(['smpte170m', 'bt709']);
     expect(both('vp9 (Profile 0)', 'tv, progressive')).toEqual(['bt709', 'bt709']);
     expect(both('av1 (Main)', 'tv')).toEqual(['bt709', 'bt709']);
-    // One of the three named: a VP9 is shown by it, an AV1 as if it said nothing.
+    // One of the three named: a VP9 is shown by it, a VP8 or an AV1 as if it said nothing.
+    expect(both('vp8', 'tv, smpte170m/unknown/unknown, progressive')).toEqual(['smpte170m', 'bt709']);
     expect(both('vp9 (Profile 0)', 'tv, bt470bg/unknown/unknown, progressive')).toEqual([
       'smpte170m',
       'smpte170m',

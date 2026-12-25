@@ -82,15 +82,18 @@ function setup(
   /** Files the import's process stops at, everything after them in the same import never read. */
   const stopsAt = new Set<string>();
   /**
-   * How an import goes: `first`, what happens as it starts; `cancel`, stopped before its first file; `free`, what is
+   * How an import goes: `first`, what happens as it starts; `cancel`, stopped before its first file; `queued`,
+   * cancelled while it still waited its turn, so with no report; `free`, what is
    * free on the library's drive.
    */
-  const how = { first: () => Promise.resolve(), cancel: false, free: 1024 ** 4 };
+  const how = { first: () => Promise.resolve(), cancel: false, queued: false, free: 1024 ** 4 };
   const importFiles = async (paths: string[], options: ImportOptions) => {
     imports.push({ paths, options });
     if (held.gate) await held.gate;
     await how.first();
     const items: ImportItemReport[] = [];
+    if (how.queued)
+      return { ok: false as const, message: 'Placeholder: cancelled.', ended: 'cancelled' as const };
     if (how.cancel) paths = [];
     for (const path of paths) {
       // A Keynote deck saved as a package is a folder: its own file inside.
@@ -580,6 +583,33 @@ describe('a smart playlist following a folder', () => {
     expect(warnings.splice(0), 'the one import that stopped').toEqual([
       'Smart playlists: files from a followed folder could not be imported',
     ]);
+  });
+
+  it('a Cancel before an import had its turn holds for one put back after it was taken out, and one that waited for room (alpha.31)', async () => {
+    await put('One.jpg', 'picture one');
+    await put('Back.jpg', 'picture back');
+    const { service, settle, shown, how, imports } = setup();
+    const made = await service.create(folder());
+    const id = made.ok ? made.id : '';
+    await settle(id);
+    await rename(join(folder(), 'Back.jpg'), join(root, 'Back.jpg'));
+    await service.scan(id);
+    service.removeMissing(id);
+    how.free = 1024 ** 3;
+    await put('Room.jpg', 'picture for which there is no room');
+    await settle(id);
+    // The one comes back as it was, there is room for the other, and the operator cancels before they had their turn.
+    await rename(join(root, 'Back.jpg'), join(folder(), 'Back.jpg'));
+    how.free = 1024 ** 4;
+    how.queued = true;
+    const from = imports.length;
+    await settle(id);
+    how.queued = false;
+    for (let i = 0; i < 3; i++) await settle(id);
+    expect(imports.slice(from).map((i) => i.paths.map((path) => basename(path)).toSorted())).toEqual([
+      ['Back.jpg', 'Room.jpg'],
+    ]);
+    expect(shown(id)).toEqual(['One.jpg']);
   });
 
   it('a stick pulled out while its files are brought in: back in, they join (alpha.31)', async () => {
