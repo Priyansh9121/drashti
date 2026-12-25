@@ -27,6 +27,15 @@ function or<T>(none: T, ask: () => T): T {
   }
 }
 
+/**
+ * Gives each page that asks a place of its own, for good (when it draws ahead: render/when-still.ts). Not its window's
+ * place in the system's list: that changes as others come, and two pages had the same one.
+ */
+export function places(): (page: number) => number {
+  const asked: number[] = [];
+  return (page) => (asked.includes(page) ? asked.indexOf(page) : asked.push(page) - 1);
+}
+
 /** How often memory is looked at again while a clip is loaded ahead (ms). */
 export const MEMORY_CHECK_MS = 5000;
 

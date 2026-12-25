@@ -647,7 +647,7 @@ import { startNode } from './node-mode/node-app';
 import { narrowPrivateFiles } from './private-files';
 import { NodeRepo } from './db/nodes';
 import { NodeService } from './nodes/node-service';
-import { PointAhead } from './point-ahead';
+import { places, PointAhead } from './point-ahead';
 import { NOTHING_POINTED, roomToLoadAhead } from '../shared/point-ahead';
 import { spawnLinkWorker } from './nodes/link-worker';
 import { type IdentityLoad, loadIdentity, makeNewIdentity } from './nodes/identity';
@@ -7004,11 +7004,12 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   airChanged = () => {
     pointAhead.update();
   };
+  const placeOf = places();
   handle(IPC.output.getPointed, ({ sender }) => ({
     ...(manager.screenIdFor(sender.id) !== undefined || streaming.isProgram(sender)
       ? pointAhead.current()
       : NOTHING_POINTED),
-    place: BrowserWindow.getAllWindows().findIndex((w) => w.webContents.id === sender.id),
+    place: placeOf(sender.id),
   }));
   stops.add('pointing ahead', () => {
     pointAhead.stop();

@@ -30,6 +30,7 @@ import { picturesWithLocalDisplayCopies } from '../../shared/picture-display';
 import { mediaInState } from '../../shared/node-media';
 import { NO_PICTURE } from '../../shared/no-picture';
 import { NOTHING_POINTED, type Pointed, samePointed } from '../../shared/point-ahead';
+import { places } from '../point-ahead';
 import {
   DEFAULT_NODE_PORT,
   type LinkState,
@@ -1231,9 +1232,10 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
     const screenId = manager.screenIdFor(event.sender.id);
     return screenId ? contextFor(screenId) : null;
   });
+  const placeOf = places();
   handle(IPC.output.getPointed, ({ sender }) => ({
     ...(manager.screenIdFor(sender.id) !== undefined ? pointed : NOTHING_POINTED),
-    place: BrowserWindow.getAllWindows().findIndex((w) => w.webContents.id === sender.id),
+    place: placeOf(sender.id),
   }));
   // Render errors in the node's windows (Session 23): logged; an output draws black and is reloaded once.
   hearRenderErrors({

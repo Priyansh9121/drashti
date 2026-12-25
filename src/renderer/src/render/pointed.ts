@@ -38,7 +38,7 @@ export function hearPointing(): void {
 }
 
 export const pointedNow = (): Pointed => pointed;
-/** This page's place among the computer's windows. */
+/** This page's own place among the computer's pages. */
 export const pagePlace = (): number => place;
 
 /** `listener` called at each change, until what comes back is called. */
