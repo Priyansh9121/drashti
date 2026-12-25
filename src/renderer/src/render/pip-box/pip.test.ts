@@ -561,6 +561,31 @@ describe('the main picture in a swap (Session 51; a dissolve since Session 52)',
     expect(runAt(moved, 500)).toMatchObject({ phase: 'still', place: moved.place });
   });
 
+  it('the slides going into the box: the slide the hall saw goes out as the box comes in, the two never less than one whole', () => {
+    // Cut, the hall was black for 0.2 s with no background behind it (alpha.31).
+    for (const movement of ['calm', 'bold'] as const)
+      for (const motion of ['fade', 'scale', 'slide'] as const) {
+        const slides = box({ source: { kind: 'slides' }, place: place({ motion }) });
+        const length = pipLength('in', motion, movement);
+        for (let t = 0; t < length; t += 5) {
+          const now = slides.shownAt + t;
+          const run = pipRunAt(slides, null, movement, now, HD);
+          const what = `${movement}, ${motion}, ${String(t)} ms`;
+          expect(pipMainPlaces('slides', run, false, true), what).toEqual([
+            { picture: 'background', shown: true },
+            { picture: 'slide', shown: true, dissolve: 'out' },
+          ]);
+          const going = pipMainOpacity(run, 'out', now);
+          expect(going + pipPose(run, now, HD).opacity, what).toBeGreaterThanOrEqual(1 - 1e-9);
+          if (t === 0) expect(going, what).toBe(1);
+          // None of it where the hall saw no slide before the box: under a cover, or with nothing up.
+          expect(pipMainPlaces('slides', run, false), what).toEqual([{ picture: 'background', shown: true }]);
+        }
+        const still = pipRunAt(slides, null, movement, slides.shownAt + length, HD);
+        expect(pipMainPlaces('slides', still, false, true)).toEqual([{ picture: 'background', shown: true }]);
+      }
+  });
+
   it('draws both pictures through the half in which the main picture dissolves, the upper added light for light over the other', () => {
     const both = (...pictures: string[]) => pictures.map((picture) => ({ picture, shown: true }));
     const going = (picture: string, adds = false) => ({
