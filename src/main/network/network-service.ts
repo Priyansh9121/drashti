@@ -177,7 +177,7 @@ export interface NetworkDeps {
    * (localInterfaceAddresses) unless given. A test's placeholders (Session 55): the guides' pictures never show a real
    * computer's address.
    */
-  interfaceAddresses?(outBy: string | null): string[];
+  interfaceAddresses?(prefer: readonly string[]): string[];
   /** Which of them this computer goes out by (goesOutBy, addresses.ts). Left out: the computer's own order holds. */
   goesOutBy?(): Promise<string | null | undefined>;
   engine: {
@@ -498,6 +498,8 @@ export const OFFER_SETTLE_MS = 150;
  * redraws Phones and its codes, and the secure address follows; reading the addresses costs well under a millisecond.
  */
 export const ADDRESS_LOOK_MS = 2_000;
+/** The codes stay at an address once it was first at this many looks in a row (stay): a minute. */
+export const STAY_LOOKS = 30;
 /** How long Phones says this computer moved to another network, unless a phone pairs first. */
 export const MOVED_SAID_MS = 10 * 60_000;
 /** A worker that stopped by itself starts again this long after (as before alpha.28's quit fix: a second). */
@@ -552,8 +554,12 @@ export class NetworkService implements EngineTransport {
   /** While listening (alpha.28): this computer's addresses as last looked at, and the look's timer. */
   private addressKey: string | null = null;
   private addressTimer: ReturnType<typeof setInterval> | null = null;
-  /** The address it goes out by, as the system last said it (askWayOut). */
+  /** The address it goes out by, as the system last said it (askWayOut); never an iPhone's hotspot. */
   private outBy: string | null = null;
+  /** The addresses the codes stay at while they are here, whichever the way out is then (stay). */
+  private stays: string[] = [];
+  /** The first address at the last look, and at how many looks in a row it has been. */
+  private standing: { address: string | undefined; looks: number } = { address: undefined, looks: 0 };
   /** Its last first address on a network (never none): a different one is a move to another network. */
   private lastFirst: string | null = null;
   /** It moved to another network, while Phones says so (MOVED_SAID_MS, or until a phone pairs). */
@@ -732,7 +738,8 @@ export class NetworkService implements EngineTransport {
 
   /** This computer's IPv4 addresses on its networks now, as Phones shows them: the first is the codes' address. */
   private ipv4Now(): string[] {
-    const addresses = this.deps.interfaceAddresses?.(this.outBy) ?? localInterfaceAddresses(this.outBy);
+    const prefer = this.outBy === null ? this.stays : [...this.stays, this.outBy];
+    const addresses = this.deps.interfaceAddresses?.(prefer) ?? localInterfaceAddresses(prefer);
     return addresses.filter((a) => !a.includes(':'));
   }
 
@@ -761,10 +768,28 @@ export class NetworkService implements EngineTransport {
       return;
     }
     void this.deps.goesOutBy().then((address) => {
-      // Not said in time: as it was.
-      if (address !== undefined) this.outBy = address;
+      // Not said in time: as it was. An iPhone, on the cable or joined, is there for the internet: the hall's phones
+      // are seldom on its hotspot, so it never comes before another network for being the way out.
+      if (address !== undefined) this.outBy = address !== null && isPhoneHotspot(address) ? null : address;
       this.lookAtAddresses();
+      this.stay();
     });
+  }
+
+  /**
+   * The codes stay at an address for as long as it is here, once it stood first for a minute and is the way out, or
+   * phones are connected (alpha.31): a 4G stick or an Android phone plugged in for the internet becomes the way out,
+   * and the hall's phones cannot reach it. Not before the minute: a cable is all there is for some seconds as the
+   * computer wakes or changes its Wi-Fi. One first only for want of a way out (a mixer's card) gives way. While Phones
+   * says this computer moved, the address before may be back (the Wi-Fi dropped): it is then the codes' again.
+   */
+  private stay(): void {
+    const [first] = this.ipv4Now();
+    const looks = first === this.standing.address ? this.standing.looks + 1 : 1;
+    this.standing = { address: first, looks };
+    if (first === undefined || looks < STAY_LOOKS) return;
+    if (first === this.outBy || this.connected.size > 0)
+      this.stays = [...(this.moved ? this.stays.slice(0, 1) : []), first];
   }
 
   private stopWatchingAddresses(): void {
@@ -971,6 +996,9 @@ export class NetworkService implements EngineTransport {
     this.deps.settings.set(ON_SETTING, raw);
     this.deps.log('info', raw ? 'Network: turned on' : 'Network: turned off');
     this.triedAgain = 0;
+    // Turned on again, the way out decides afresh.
+    this.stays = [];
+    this.standing = { address: undefined, looks: 0 };
     if (raw) this.startServer();
     else void this.stopServer();
     this.changed();

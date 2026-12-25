@@ -45,10 +45,10 @@ const HALL = '192.168.1.10';
 /** The addresses with these adapters, in the order the computer lists them. */
 function withAdapters(
   adapters: Record<string, NodeOs.NetworkInterfaceInfo[]>,
-  outBy: string | null = null,
+  ...prefer: string[]
 ): string[] {
   nics.now = adapters;
-  return localInterfaceAddresses(outBy);
+  return localInterfaceAddresses(prefer);
 }
 
 describe('the hall’s network first (NET-13)', () => {
@@ -133,9 +133,17 @@ describe('the hall’s network first (NET-13)', () => {
   it('puts the address this computer goes out by first (alpha.31): before a mixer’s network, or WSL’s by the hall’s own switch', () => {
     const cards = { Ethernet: [v4('10.0.5.2')], 'Wi-Fi': [v4(HALL)] };
     expect(withAdapters(cards, HALL)).toEqual([HALL, '10.0.5.2']);
-    // The hall's own network has no internet, and an iPhone on its cable brings it: the code stays with the hall.
-    const cabled = { Ethernet: [v4(HALL)], 'Ethernet 2': [v4('172.20.10.4')] };
-    expect(withAdapters(cabled, '172.20.10.4')).toEqual([HALL, '172.20.10.4']);
+    // The hall's before the way out where the codes are at it: a 4G stick's, wherever the computer lists it.
+    const stick = '192.168.8.100';
+    for (const plugged of [
+      { Ethernet: [v4(HALL)], 'Ethernet 2': [v4(stick)] },
+      { 'Ethernet 2': [v4(stick)], Ethernet: [v4(HALL)] },
+    ])
+      expect(withAdapters(plugged, HALL, stick)).toEqual([HALL, stick]);
+    // The hall's gone: the way out.
+    expect(withAdapters({ Ethernet: [v4('10.0.5.2')], 'Ethernet 2': [v4(stick)] }, HALL, stick)[0]).toBe(
+      stick,
+    );
     // Hyper-V's own switch over the hall's cable is named as WSL's is: the way out tells them apart.
     const switches = {
       'vEthernet (WSL)': [v4('172.20.112.1', { netmask: '255.255.240.0' })],
