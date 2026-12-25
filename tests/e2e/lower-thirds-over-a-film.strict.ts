@@ -353,7 +353,7 @@ test('over a film that never stops, each lower third and countdown comes whole, 
     await expect(hall.locator('canvas[data-timer-show]')).toHaveCount(1);
     await letTimePass(win, 2500, 'it is up');
     const counted = (await both()).hall.counts.map((c) => c.cover);
-    const [least = 0, most = 0] = [counted[0], Math.max(...counted)];
+    const [least = 0, most] = [counted[0], Math.max(...counted)];
     console.log(
       `the countdown, slowed ${String(slower)} times: first frame ${least.toFixed(2)} of ${most.toFixed(2)}`,
     );

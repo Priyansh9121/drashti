@@ -4921,7 +4921,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   let youtubeService: YouTubeService | undefined = undefined;
   // File › Speaker's Language is built again when the language changes (alpha.22): set once the menu is made.
   let conversionActivityChanged: (() => void) | undefined;
-  let airChanged: (() => void) | undefined;
+  let airChanged: (() => void) | undefined = undefined;
   // Trim's background work (Session 57: finished cuts checked, accepted cuts carried on, unused cuts swept), told
   // when the stream changes.
   let trimActivityChanged: (() => void) | undefined;
