@@ -57,9 +57,8 @@ export function toggleFolded(itemId: string): void {
 const asked = new Set<string>();
 let queue: string[] = [];
 let reading = 0;
-/** Not had for now ("could not be read now"), to be asked for again. */
-const lost = new Set<string>();
-const lostAgain = new ReadAgain();
+/** Not had for now ("could not be read now"), each to be asked for again. */
+const lost = new Map<string, ReadAgain>();
 
 /*
  * A long playlist's presentations, a few at a time (alpha.31): all asked for at once, those past the 66th were refused for
@@ -99,12 +98,21 @@ async function readDoc(id: string): Promise<void> {
     docs.set(id, r.ok ? r.presentation : null);
     return { docs };
   });
-  if (!failedForNow(r)) return;
-  lost.add(id);
-  lostAgain.after(r, () => {
-    ask(lost);
-    lost.clear();
+  if (!failedForNow(r)) {
+    lost.delete(id);
+    return;
+  }
+  const again = lost.get(id) ?? new ReadAgain();
+  lost.set(id, again);
+  again.after(r, () => {
+    ask([id]);
   });
+}
+
+/** Not to be asked for again: let go. */
+function forgetLost(id: string): void {
+  lost.get(id)?.stop();
+  lost.delete(id);
 }
 
 function ask(ids: Iterable<string>): void {
@@ -171,7 +179,7 @@ export function forgetDocs(ids?: readonly string[]): void {
     generation += 1;
     asked.clear();
     queue = [];
-    lost.clear();
+    for (const id of lost.keys()) forgetLost(id);
     usePhoneTools.setState({ docs: new Map() });
     return;
   }
@@ -182,7 +190,7 @@ export function forgetDocs(ids?: readonly string[]): void {
   for (const id of gone) {
     ownGeneration.set(id, (ownGeneration.get(id) ?? 0) + 1);
     asked.delete(id);
-    lost.delete(id);
+    forgetLost(id);
     kept.delete(id);
   }
   queue = queue.filter((id) => asked.has(id));

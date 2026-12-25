@@ -51,7 +51,7 @@ it.each([0, 429, 500, 503])('a first read lost (%i) is asked for again until it 
   const leave = followStage(heard);
   says(status);
   for (const connected of feed.online) connected();
-  await vi.advanceTimersByTimeAsync(READ_AGAIN_MS * 2);
+  await vi.advanceTimersByTimeAsync(READ_AGAIN_MS * 1.5);
   expect(heard).not.toHaveBeenCalled();
   says(200);
   await vi.advanceTimersByTimeAsync(READ_AGAIN_MS * 2);
@@ -60,6 +60,7 @@ it.each([0, 429, 500, 503])('a first read lost (%i) is asked for again until it 
 });
 
 it('never again after Drashti’s own no, with the feed down, or once the page is left', async () => {
+  const before = feed.online.size;
   const leave = followStage(() => undefined);
   const connect = async (status: number) => {
     says(status);
@@ -79,5 +80,5 @@ it('never again after Drashti’s own no, with the feed down, or once the page i
   leave();
   await vi.advanceTimersByTimeAsync(READ_AGAIN_MS * 3);
   expect(fetcher).not.toHaveBeenCalled();
-  expect([feed.online.size, feed.changed.size]).toEqual([0, 0]);
+  expect([feed.online.size, feed.changed.size]).toEqual([before, 0]);
 });

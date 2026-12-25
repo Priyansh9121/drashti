@@ -331,7 +331,7 @@ describe.each(['phones', 'nodes'] as const)('Main’s phones and nodes, %s start
     await answered();
     expect(nodes.status()).toMatchObject({
       state: 'failed',
-      message: `Port ${String(base.port + 1)} is in use by another program on this computer, so nodes cannot connect. Close that program and start Drashti again, or restart the computer.${START_AGAIN_WORDS}`,
+      message: `Port ${String(base.port + 1)} is in use by another program on this computer, so nodes cannot connect. Close that program, or restart the computer.${START_AGAIN_WORDS}`,
     });
     other?.close();
     await vi.waitFor(

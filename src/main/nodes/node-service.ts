@@ -345,6 +345,8 @@ export class NodeService implements EngineTransport {
       this.stopping = null;
     });
     this.state = 'off';
+    // Trying a busy port again, it still said so.
+    this.message = null;
     this.boundPort = null;
     for (const l of this.live.values()) l.online = false;
     this.changed();
@@ -365,7 +367,8 @@ export class NodeService implements EngineTransport {
         } else {
           const wait = START_AGAIN_MS[this.triedAgain++];
           this.state = 'failed';
-          this.message = m.result.message + (wait === undefined ? '' : START_AGAIN_WORDS);
+          this.message =
+            m.result.message + (wait === undefined ? ' Then start Drashti again.' : START_AGAIN_WORDS);
           this.deps.log('warn', `Nodes: could not listen (${m.result.message})`);
           this.worker = null;
           worker.kill();

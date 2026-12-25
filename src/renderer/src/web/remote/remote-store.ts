@@ -165,6 +165,7 @@ export async function showPlaylist(playlistId: string | null): Promise<void> {
   }
   if (useRemote.getState().playlistId !== playlistId) {
     useRemote.setState({ playlistId, items: null });
+    itemsAgain.stop();
   }
   await refreshPlaylist(playlistId);
 }
@@ -199,7 +200,6 @@ function catchUpLive(): void {
 const docAgain = new ReadAgain();
 
 async function loadDoc(presentationId: string): Promise<void> {
-  docAgain.stop();
   if (!mayRead()) return;
   const r = await api<{ presentation: PresentationDoc }>(
     `/api/v1/presentations/${encodeURIComponent(presentationId)}`,
@@ -215,6 +215,7 @@ export function view(viewing: Viewing, toShowTab = true): void {
   useRemote.setState(toShowTab ? { viewing, tab: 'show' } : { viewing });
   if (before?.presentationId !== viewing.presentationId) {
     useRemote.setState({ doc: null });
+    docAgain.stop();
     void loadDoc(viewing.presentationId);
   }
 }

@@ -8,7 +8,7 @@ import type * as PhoneTools from './phone-tools-store';
  * refused, and their rows said "could not be read now" until the page was opened again.
  */
 const feed = vi.hoisted(() => ({ state: 'online' }));
-vi.mock('../feed', () => ({ useFeed: { getState: () => feed } }));
+vi.mock('../feed', () => ({ onOnline: () => () => undefined, useFeed: { getState: () => feed } }));
 
 const rows = (count: number, from = 1): PlaylistItemInfo[] =>
   Array.from({ length: count }, (_, i) => ({
@@ -93,11 +93,11 @@ it('one that could not be had for now is asked for again until it is; never one 
   let busy = true;
   status = (id) => (id === '3' ? 404 : id === '1' ? 200 : busy ? 503 : 200);
   tools.readDocsFor(rows(4));
-  await vi.advanceTimersByTimeAsync(READ_AGAIN_MS * 2.5);
+  await vi.advanceTimersByTimeAsync(READ_AGAIN_MS * 3.5);
   expect(docs().get('2')).toBeNull();
   expect(reads.filter((id) => id === '2')).toHaveLength(3);
   feed.state = 'offline';
-  await vi.advanceTimersByTimeAsync(READ_AGAIN_MS * 3);
+  await vi.advanceTimersByTimeAsync(READ_AGAIN_MS * 9);
   expect(reads.filter((id) => id === '2')).toHaveLength(3);
   // The next connection lets go of every row, and they are read afresh.
   feed.state = 'online';
@@ -109,6 +109,19 @@ it('one that could not be had for now is asked for again until it is; never one 
   await vi.advanceTimersByTimeAsync(READ_AGAIN_MS * 3);
   expect(reads).toEqual(['2', '4']);
   expect([...docs().values()].map((doc) => doc?.id ?? null).sort()).toEqual(['1', '2', '4', null]);
+});
+
+it('a broken one is asked for less and less often, and holds back no other', async () => {
+  status = (id) => (id === '1' ? 500 : 200);
+  tools.readDocsFor(rows(1));
+  await vi.advanceTimersByTimeAsync(60 * 60_000);
+  // 3, 6, 12, 24, 48 s, then once a minute.
+  expect(reads.length).toBeLessThan(67);
+  expect(reads.length).toBeGreaterThan(60);
+  status = (id) => (id === '1' || reads.filter((read) => read === id).length === 1 ? 500 : 200);
+  tools.readDocsFor(rows(2));
+  await vi.advanceTimersByTimeAsync(READ_AGAIN_MS * 1.5);
+  expect(docs().get('2')).toMatchObject({ id: '2' });
 });
 
 it('let go while they wait (Simple Mode, another connection): none of them is asked for', async () => {

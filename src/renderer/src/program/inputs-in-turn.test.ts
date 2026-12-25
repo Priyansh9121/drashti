@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DeviceChoice, ProgramContext, ProgramInputs } from '../../../shared/stream/stream';
-import { RETRY_MS } from '../render/video/video-input-state';
+import { REFUSED_RETRY_MS, RETRY_MS } from '../render/video/video-input-state';
 
 /*
  * The stream's own camera and sound input, each on its page (alpha.31): one another app had, or that stopped with no
@@ -18,6 +18,8 @@ class Track extends EventTarget {
 }
 let track: Track;
 let taken: boolean;
+/** The computer does not let Drashti use it (its privacy settings). */
+let refused: boolean;
 /** How long the computer takes to open it. */
 let opensInMs: number;
 let opening: number;
@@ -29,6 +31,7 @@ const open = vi.fn(async () => {
   atOnce = Math.max(atOnce, opening);
   if (opensInMs > 0) await new Promise((resolve) => setTimeout(resolve, opensInMs));
   opening--;
+  if (refused) throw new DOMException('Placeholder', 'NotAllowedError');
   if (taken) throw new DOMException('Placeholder', 'NotReadableError');
   track = new Track();
   return { getTracks: () => [track], getVideoTracks: () => [track], getAudioTracks: () => [track] };
@@ -39,6 +42,7 @@ beforeEach(() => {
   vi.resetModules();
   open.mockClear();
   taken = true;
+  refused = false;
   opensInMs = opening = atOnce = 0;
   listed = [CHOSEN];
   said = [];
@@ -127,6 +131,20 @@ describe.each(['camera', 'sound'] as const)('the stream’s own input that is lo
     // On: left alone.
     await pass(RETRY_MS * 5);
     expect(open).toHaveBeenCalledTimes(7);
+  });
+
+  it('the computer did not let Drashti use it: on by itself once its settings do, looked at less often', async () => {
+    refused = true;
+    taken = false;
+    const { state, ask, words } = await page(kind);
+    ask(context());
+    await pass(0);
+    expect(state()).toBe('blocked');
+    await pass(REFUSED_RETRY_MS * 3);
+    expect(open).toHaveBeenCalledTimes(4);
+    refused = false;
+    await pass(REFUSED_RETRY_MS);
+    expect(words()).toEqual(['none', 'starting', 'blocked', 'on']);
   });
 
   it('never opens it twice at once, however long the computer takes', async () => {

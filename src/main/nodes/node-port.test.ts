@@ -6,7 +6,7 @@ import { controllerTest } from './controller-testing';
  * The nodes' port busy as Drashti starts (alpha.31): it was tried once, so a hall on a node stayed dark until Drashti was
  * started again, though the phones' port beside it came back by itself.
  */
-const TAKEN = 'Port 8741 is in use by another program.';
+const TAKEN = 'Port 8741 is in use by another program. Close that program, or restart the computer.';
 let h: ReturnType<typeof controllerTest>;
 beforeEach(() => {
   vi.useFakeTimers();
@@ -31,7 +31,11 @@ it('is tried again a few times, further and further apart, saying why all along;
     expect(h.service.status()).toMatchObject({ state: 'failed', message: TAKEN + START_AGAIN_WORDS });
     taken();
   }
-  expect(h.service.status()).toMatchObject({ state: 'failed', message: TAKEN });
+  // Only then has Drashti to be started again, and it says so.
+  expect(h.service.status()).toMatchObject({
+    state: 'failed',
+    message: `${TAKEN} Then start Drashti again.`,
+  });
   vi.advanceTimersByTime(60 * 60_000);
   expect(starts()).toBe(1 + START_AGAIN_MS.length);
 });
@@ -43,6 +47,14 @@ it('listens as soon as the port is free, and rests then', () => {
   expect(h.service.status()).toMatchObject({ state: 'listening', message: null });
   vi.advanceTimersByTime(60 * 60_000);
   expect(starts()).toBe(2);
+});
+
+it('the last node gone while the port is being tried: nothing says it is any more', () => {
+  taken();
+  vi.advanceTimersByTime(START_AGAIN_MS[0] ?? 0);
+  expect(h.service.status()).toMatchObject({ state: 'failed', message: TAKEN + START_AGAIN_WORDS });
+  h.service.remove(h.node.id);
+  expect(h.service.status()).toMatchObject({ state: 'off', message: null });
 });
 
 it('never with no node left, or once Drashti closes', async () => {

@@ -578,12 +578,12 @@ describe('the phone’s open playlist', () => {
         remote.view({ presentationId: 'deck', item: null });
         online();
         await vi.advanceTimersByTimeAsync(READ_AGAIN_MS * 3);
-        expect(lostReads()).toBe(4);
+        expect(lostReads()).toBe(3);
         expect(remote.useRemote.getState().items).toBeNull();
         // With the feed down it waits: the next connection reads everything.
         feed.state = 'offline';
-        await vi.advanceTimersByTimeAsync(READ_AGAIN_MS * 3);
-        expect(lostReads()).toBe(4);
+        await vi.advanceTimersByTimeAsync(READ_AGAIN_MS * 9);
+        expect(lostReads()).toBe(3);
         feed.state = 'online';
         online();
         await vi.advanceTimersByTimeAsync(0);
