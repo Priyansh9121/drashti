@@ -9,6 +9,7 @@ import type { Db } from '../db/base/database';
 import type { PlaylistRepo } from '../db/playlists/playlists';
 import { folderEntries } from '../files/folder-entries';
 import { formatOf } from '../import/files/scan';
+import { type FolderImport, ImportStops } from '../import/files/import-stops';
 import type { CutSeen } from '../import/files/whole-file';
 import { UNFINISHED_MS, wholeNow } from '../import/files/whole-file';
 import { addToFolderParts, folderItems, freeName, madeFrom, type FolderFile } from './folder-playlist';
@@ -30,6 +31,8 @@ import { addToFolderParts, folderItems, freeName, madeFrom, type FolderFile } fr
  *   there yet, import/files/whole-file.ts; Q60-31) waits on, however long its copy
  *   stalls, and the playlist's line names it; unchanged for 2 minutes, the
  *   line says its copy may have stopped, or it is damaged.
+ * - A file the import's process stops at each time (alpha.31) is left where it lies, and said once
+ *   (import/files/import-stops.ts).
  * - A file that is gone shows as missing (its item stays); one button takes
  *   the missing out. A file whose size or time changed is imported again:
  *   when its bytes differ, it replaces its item in place.
@@ -50,10 +53,7 @@ export interface SmartFolderDeps {
   /** The turn to write what the operator asked for (db/base/write-lock.ts); null or left out: at once. */
   turn?(): Promise<void> | null;
   /** The normal import. Resolves when it has ended. */
-  importFiles(
-    paths: string[],
-    options: ImportOptions,
-  ): Promise<{ ok: true; runId: string } | { ok: false; message: string }>;
+  importFiles(paths: string[], options: ImportOptions): Promise<FolderImport>;
   /** What an import run did, file by file. */
   report(runId: string): { items: ImportItemReport[] } | null;
   importNotice(notice: AutomaticImportNotice): void;
@@ -124,6 +124,7 @@ interface Followed {
   pending: Map<string, Seen>;
   /** Files found not whole, by path inside the folder: not read again until they change (import/files/whole-file.ts). */
   cut: Map<string, CutSeen>;
+  stops: ImportStops;
   view: SmartPlaylistView;
   /** The look going, if one is. */
   running: Promise<void> | null;
@@ -474,6 +475,7 @@ export class SmartFolders {
       folder,
       pending: new Map(),
       cut: new Map(),
+      stops: new ImportStops((notice) => this.deps.importNotice(notice)),
       running: null,
       again: null,
       soon: null,
@@ -584,6 +586,7 @@ export class SmartFolders {
         this.deps.log('info', 'Smart playlists: a followed folder is not there');
       f.pending.clear();
       f.cut.clear();
+      f.stops.clear();
       this.setView(f, { state: 'folder-gone', adding: 0, copying: [], stalled: [] });
       return;
     }
@@ -596,6 +599,7 @@ export class SmartFolders {
       // Which files are past the limit is anyone's guess: add and mark nothing until some go.
       f.pending.clear();
       f.cut.clear();
+      f.stops.clear();
       this.setView(f, { state: 'too-many', adding: 0, copying: [], stalled: [] });
       return;
     }
@@ -637,11 +641,13 @@ export class SmartFolders {
         stalled.push(relative);
         continue;
       }
+      if (f.stops.leaves(relative, s)) continue;
       // New, or changed: ready once its size has held still for the settle time.
       if (heldStill(f.pending, relative, s, now, this.deps.settleMs)) ready.push(relative);
     }
     for (const relative of f.pending.keys()) if (!found.files.has(relative)) f.pending.delete(relative);
     for (const relative of f.cut.keys()) if (!found.files.has(relative)) f.cut.delete(relative);
+    f.stops.keep(found.files);
     // Held still, but its own structure says it is still being copied (Q60-31: a copy that stalled): it waits on, as
     // one whose size has not held still, never taken half-written; the playlist's line names it.
     const copying: string[] = [];
@@ -673,16 +679,23 @@ export class SmartFolders {
       missing: this.missingCount(playlistId),
     });
     if (marked) this.deps.changed(playlistId);
-    if (whole.length > 0 && !waiting) await this.importReady(playlistId, f, whole, found.files, rows);
+    if (whole.length > 0 && !waiting)
+      await f.stops.take(
+        whole,
+        found.files,
+        (part) => this.importReady(playlistId, f, part, found.files, rows),
+        () => this.followed.get(playlistId) === f && !(this.deps.onAir?.() ?? false),
+      );
   }
 
+  /** Whether the import's process stopped with these in it. */
   private async importReady(
     playlistId: string,
     f: Followed,
     ready: readonly string[],
     files: ReadonlyMap<string, Found>,
     rows: ReadonlyMap<string, Row>,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const given: FolderFile[] = ready.map((relative) => ({
       path: join(f.folder, ...relative.split('/')),
       relative,
@@ -696,10 +709,10 @@ export class SmartFolders {
     if (!result.ok) {
       this.deps.log('warn', 'Smart playlists: files from a followed folder could not be imported');
       this.setView(f, { adding: f.pending.size });
-      return;
+      return result.stopped === true;
     }
     // The playlist was deleted meanwhile: nothing to add them to.
-    if (this.followed.get(playlistId) !== f) return;
+    if (this.followed.get(playlistId) !== f) return false;
     const items = this.deps.report(result.runId)?.items ?? [];
     const made = madeFrom(items, given);
     // Files with an item already (changed, or back changed) are replaced in place; the rest join.
@@ -758,6 +771,7 @@ export class SmartFolders {
     this.setView(f, { adding: f.pending.size, missing: this.missingCount(playlistId) });
     this.deps.changed(playlistId);
     this.deps.importNotice({ runId: result.runId });
+    return false;
   }
 }
 
