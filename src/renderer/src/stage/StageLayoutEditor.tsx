@@ -496,7 +496,7 @@ export function StageLayoutEditor({ platform = '' }: { platform?: string }) {
   // A box being dragged (Session 55): the layout as it was when the drag began, for one Undo step at its end.
   const dragFrom = useRef<typeof s.editing>(null);
   useEffect(() => (s.open ? ownUndo({ undo: undoStage }) : undefined), [s.open]);
-  const dirty = isDirty(s);
+  const dirty = s.open && isDirty(s);
   // Its question answered with Save changes: a quit waits for that too.
   const [saving, setSaving] = useState(false);
   useQuitAsks('stageLayout', dirty, ask !== null || saving, () => {

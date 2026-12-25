@@ -280,3 +280,11 @@ describe.each(dialogs)('$what, with changes not saved, as Drashti is asked to qu
     expect(told).toEqual([[dialog.what, false]]);
   });
 });
+
+it('a stage layout changed while its editor is closed holds no quit: nobody would see the question', async () => {
+  await turn(() => {
+    useStageLayouts.setState({ open: false, saved: stageLayout, editing: { ...stageLayout, ...changed } });
+    root.render(<StageLayoutEditor />);
+  });
+  expect(told).not.toContainEqual(['stageLayout', true]);
+});
