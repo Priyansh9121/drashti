@@ -319,6 +319,38 @@ describe('a converted original, added again anywhere (Session 51)', () => {
     }
   });
 
+  it('what uses an original again moves to its copy only together with the conversion’s Undo of it', () => {
+    const db = library();
+    const service = new ConvertService({
+      db,
+      mediaDir: join(tmpdir(), 'drashti-added-again-nowhere'),
+      ffmpegPath: () => 'placeholder-ffmpeg',
+      busy: () => null,
+      freeBytes: () => 100 * 1024 ** 3,
+      changed: () => undefined,
+      libraryChanged: () => undefined,
+      log: () => undefined,
+    });
+    const uses = () => db.prepare("SELECT media_id FROM playlist_items WHERE id = 'i'").pluck().get();
+    try {
+      db.exec(`
+        INSERT INTO playlist_items (id, playlist_id, position, kind, media_id) VALUES ('i', 'pl', 0, 'media', 'avi');
+        CREATE TRIGGER full BEFORE UPDATE OF moved ON media_conversions
+          BEGIN SELECT RAISE(ABORT, 'placeholder: the drive is full'); END;
+      `);
+      expect(() => service.convert(['avi'])).toThrow('the drive is full');
+      expect(uses()).toBe('avi');
+      db.exec('DROP TRIGGER full');
+      service.convert(['avi']);
+      expect(uses()).toBe('mp4');
+      expect(service.undo('cv-avi')).toEqual({ ok: true });
+      expect(uses()).toBe('avi');
+    } finally {
+      service.close();
+      db.close();
+    }
+  });
+
   it('repairs a wallpaper on a converted original at startup and keeps it for Undo', async () => {
     const db = library();
     db.exec(`
