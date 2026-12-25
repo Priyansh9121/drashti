@@ -68,6 +68,7 @@ function setup(start = new Date(2026, 5, 17, 23, 0).getTime()) {
   };
   /** The computer's clock set to another time: nothing waited for comes any sooner. */
   const setClock = (to: number) => {
+    if (pending) pending.due += to - clock;
     clock = to;
   };
   return { repo, load, make, runTo, setClock, set, views };
