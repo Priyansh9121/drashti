@@ -27,7 +27,8 @@ const priorityItem = (p: PriorityItem): MenuItemConstructorOptions => ({
 });
 
 /**
- * View › Appearance (Sessions 39–40): Follow the computer and each appearance, as radio items, then the window.
+ * View › Appearance (Sessions 39–40): Follow the computer and each appearance, one ticked, then the window. Never radio
+ * items (alpha.31): each family is a group of its own to Electron, which ticks the first of every group as it is opened.
  * Session 60: each family's under its name (a heading that does nothing), in the window's order (appearanceChoices).
  */
 export interface AppearanceItems {
@@ -47,6 +48,28 @@ export const appearanceChoices = (list: readonly Appearance[]): AppearanceItems[
   { id: FOLLOW, label: 'Follow the Computer' },
   ...inWindowOrder(list).map((a) => ({ id: a.id, label: a.name, family: familyOf(a) })),
 ];
+
+/**
+ * The appearance has changed. Another colour moves the ticks in the menu that stands: a menu built again for each kept
+ * a press on Next waiting (alpha.31). Other names in it (one's own, made or gone), or another menu, and it is built.
+ */
+export function menuFollows(choices: AppearanceItems['choices'], chosen: string, rebuild: () => void): void {
+  const itemsOf = (id: string) =>
+    (Menu.getApplicationMenu()?.getMenuItemById(id)?.submenu?.items ?? []).filter(
+      (item) => item.type === 'checkbox',
+    );
+  const colours = itemsOf('appearance');
+  const stands =
+    colours.length === choices.length &&
+    choices.every(({ id, label }, i) => colours[i]?.id === `appearance-${id}` && colours[i].label === label);
+  if (!stands) {
+    rebuild();
+    return;
+  }
+  const ticked = [`appearance-${chosen}`, `time-of-day-${chosen}`];
+  // The one pressed too: Electron takes the tick off a ticked one as it is chosen again.
+  for (const item of [...colours, ...itemsOf('time-of-day')]) item.checked = ticked.includes(item.id);
+}
 
 export interface MenuActions {
   /** Simple Mode leaves out backup and restore, and offers the way back to Pro Mode. */
@@ -439,7 +462,7 @@ export function installMenu(actions: MenuActions): void {
                     {
                       id: `appearance-${c.id}`,
                       label: c.label,
-                      type: 'radio',
+                      type: 'checkbox',
                       checked: c.id === actions.appearance.chosen,
                       click: () => {
                         actions.appearance.choose(c.id);

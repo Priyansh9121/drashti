@@ -312,10 +312,15 @@ for (const mode of AGAIN ? [] : MODES)
       };
       const child = await Child.start(start);
       const steps: Step[] = [];
+      // Kept among the steps: it clears the screens and chooses a wallpaper, and a find done again needs that too.
+      const rest = async () => {
+        steps.push({ do: 'rest' });
+        rests.push(await child.rest());
+      };
       let modalFor = 0;
       let since = 0;
       try {
-        rests.push(await child.rest(start));
+        await rest();
         let alive = true;
         while (alive && Date.now() < until) {
           let s: Step = await choose(child, next, since);
@@ -355,9 +360,9 @@ for (const mode of AGAIN ? [] : MODES)
           alive = !brought.some((f) =>
             /^(could not go on|crashed|error screen|cannot be closed|the window is empty)/u.test(f.kind),
           );
-          if (alive && steps.length % STRETCH === 0) rests.push(await child.rest(start));
+          if (alive && steps.length % STRETCH === 0) await rest();
         }
-        if (alive) rests.push(await child.rest(start));
+        if (alive) await rest();
       } catch (error) {
         tell(
           `the walk's own fault: ${String(error).slice(0, 400)}   <- ${steps.slice(-4).map(say).join(' | ')}`,
