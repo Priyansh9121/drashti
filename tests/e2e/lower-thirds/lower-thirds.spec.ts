@@ -287,6 +287,9 @@ async function startHeldOutput(env: Record<string, string> = {}) {
 test('a lower third finishes its entrance when the held clock is let go', async () => {
   const { app, win, out } = await startHeldOutput();
   try {
+    // Letter by letter in Bold only: in Calm, which every room starts in, the entrance is over in a quarter of a second.
+    await setMovement(app, 'bold');
+    await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', 'bold');
     const lowerThird = {
       id: 'placeholder-resume-lower-third',
       // The long letter entrance leaves time to hold it mid-flight before the clock is let go.
