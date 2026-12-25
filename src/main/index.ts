@@ -72,7 +72,7 @@ import { formatBytes, formatClock } from '../shared/words/format';
 import type { ImportOptions, ImportResult } from '../shared/library/import';
 import { loadedBooks } from '../shared/library/import';
 import { type LibraryChange, listedKirtan, type NewFromWordsResult } from '../shared/library/library';
-import { importOptionsSchema, importPathsSchema, runIdSchema } from '../shared/library/import-schema';
+import { importOptionsSchema, importPathsOf, runIdSchema } from '../shared/library/import-schema';
 import { type EventChannel, type EventContract, IPC } from '../shared/bridge/ipc';
 import { acceleratorFor, SINGLE_KEYS_TEXT } from '../shared/controls/keymap';
 import {
@@ -413,6 +413,7 @@ import { Revisions } from './library/slides/revisions';
 import { styleNewText, themeLook } from './library/slides/themes';
 import { defaultTransition, registerSlidesIpc } from './library/slides/slides-ipc';
 import { registerWordsIpc } from './library/words/words-ipc';
+import { UnmadeWords } from './library/words/unmade-words';
 
 import { KirtanBundleExporter } from './import/kirtans/kirtan-bundle-export-service';
 import { registerKirtanBundleIpc } from './library/kirtans/kirtan-bundle-ipc';
@@ -6926,15 +6927,15 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   });
 
   const importPaths = async (rawPaths: unknown, rawOptions: unknown): Promise<ImportResult> => {
-    const paths = importPathsSchema.safeParse(rawPaths);
+    const asked = importPathsOf(rawPaths);
     const options = importOptionsSchema.safeParse(rawOptions ?? {});
-    if (!paths.success) return { ok: false, message: 'Choose one or more files or folders to import.' };
+    if (!asked.ok) return asked;
     if (!options.success) return { ok: false, message: 'Those import options are not valid.' };
-    if (!paths.data.every((p) => isAbsolute(p)))
+    if (!asked.paths.every((p) => isAbsolute(p)))
       return { ok: false, message: 'Import needs full file paths.' };
     // Simple Mode keeps its own formats and conflict policy. A retried link can carry the 1080p cap.
     const simpleOptions = { ...SIMPLE_IMPORT, maxVideoHeight: options.data.maxVideoHeight };
-    return imports.start(paths.data, mode === 'simple' ? simpleOptions : options.data);
+    return imports.start(asked.paths, mode === 'simple' ? simpleOptions : options.data);
   };
 
   // ---- IPC ----------------------------------------------------------------
@@ -7137,6 +7138,11 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       if (!shouldConfirmQuit(showingCount(), false, noQuitConfirm, streaming.inUse())) app.quit();
     });
   };
+  const unmadeWords = new UnmadeWords(quitAgain);
+  handle(IPC.words.dirty, (e, dirty) => {
+    if (fromOperator(e)) unmadeWords.setDirty(dirty === true);
+    return null;
+  });
   // The slide editor (Session 55, Part 17a): a window of its own, so the show goes on in the operator window meanwhile.
   slideEditor = new SlideEditorWindow({
     quitAgain,
@@ -11155,6 +11161,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     [
       { name: 'slide editor', win: slideEditor?.unsaved() },
       { name: 'Lower Thirds studio', win: studio.unsaved() },
+      { name: 'New presentation window', win: unmadeWords.unsaved() },
     ].flatMap(({ name, win }) => (win ? [{ name, win }] : []));
   /** Before a restart is asked about: gone to and said, when one has changes that the restart would throw away. */
   const unsavedFirst = (): boolean => {
@@ -11173,7 +11180,9 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     if (!shouldConfirmQuit(showingCount(), quitConfirmed, noQuitConfirm, streaming.inUse()))
       // With nothing on the screens that is not asked, and changes not saved ask for themselves, one window at a time.
       return (
-        quitConfirmed || noQuitConfirm || ![slideEditor, studio].some((editor) => editor?.asksBeforeQuit())
+        quitConfirmed ||
+        noQuitConfirm ||
+        ![slideEditor, studio, unmadeWords].some((editor) => editor?.asksBeforeQuit())
       );
     // The question holds the main thread up for as long as it is open: no quit from before watches it.
     unwatchQuit();
@@ -11375,6 +11384,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   /** The operator window's own listeners: the first one's, and one made again after a refused quit (review S3). */
   const watchOperatorWindow = (win: BrowserWindow) => {
     watchdog.watch(win.webContents, 'operator');
+    unmadeWords.opened(win);
     // Never while the show is live: Windows' own page about it is full screen, and nothing new comes before the hall.
     holdSessionEnd(win, () => !printingLive() && unsavedFirst());
     // Windows shut down, restarted or signed out with Drashti open (bh-review S3): no will-quit comes, only this, so

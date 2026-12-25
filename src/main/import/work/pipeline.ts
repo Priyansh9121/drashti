@@ -54,6 +54,7 @@ import type {
   ParsedMediaRef,
   ParsedPlaylist,
   ParsedPlaylistDoc,
+  ParsedPlaylistItem,
   ParsedPresentation,
   ParsedSlide,
 } from './model';
@@ -116,6 +117,7 @@ import { StepTimes, stepsLine } from './step-times';
 import { importKirtanBundle } from '../kirtans/kirtan-bundle-import';
 import { extractZip, ZipError } from '../files/zip';
 import { cutText, plural, slidesHave } from '../../../shared/words/text';
+import { freeName } from '../../playlists/folder-playlist';
 import { readabilityCounts, REFERENCE_LINES } from '../../../shared/words/readable';
 import { standsUpright } from '../../../shared/words/text-runs';
 import { nfc, nfcDeep, nfcElement } from '../../../shared/words/nfc';
@@ -1896,18 +1898,82 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     return null;
   };
 
+  /** What a playlist's row says of a presentation not found, until it is (keptPlaces). */
+  const NOT_FOUND = 'Not found when the playlist was imported.';
+  type NamedPresentation = Extract<ParsedPlaylistItem, { kind: 'presentation' }>;
+  const notFound = (item: NamedPresentation, where: Where): ImportIssue => ({
+    severity: 'warning',
+    code: 'missing-presentation',
+    message: `“${item.name}” is in the playlist, but its file was not found${item.path ? ` (${fileNameOf(item.path)})` : ''}. Import it, then import the playlist again.`,
+    fix: { kind: 'import-again', sourcePath: where.sourcePath },
+  });
+  /** A playlist's rows and report line could not be written. */
+  const unwrittenPlaylist =
+    (where: Where, kind: SourceKind, name: string, at: number) => (error: unknown) => {
+      failed(where, reportFormat(kind), name, `Could not write this playlist. ${unwritten(error)}`, [], at);
+    };
+
+  /** The same file again: what it could not find then goes into the places kept for it, found now. */
+  const findAgain = async (
+    where: Where,
+    kind: SourceKind,
+    doc: ParsedPlaylistDoc,
+    ids: readonly string[],
+  ) => {
+    const named = (lists: readonly ParsedPlaylist[]): NamedPresentation[] =>
+      lists.flatMap((l) => [...l.items.filter((i) => i.kind === 'presentation'), ...named(l.children)]);
+    const all = named(doc.playlists);
+    const found: { place: string; presentation: string; item: NamedPresentation }[] = [];
+    const issues: ImportIssue[] = [];
+    for (const place of playlists.keptPlaces(ids, NOT_FOUND)) {
+      const [item, ...others] = all.filter((i) => i.name === place.label);
+      if (!item) continue;
+      // Two files under one name: which of them the place is for is not known.
+      const sure = others.every((o) => o.path === item.path && o.arrangementRef === item.arrangementRef);
+      const presentation = sure ? await presentationFor(item, kind, where) : null;
+      if (presentation === null) issues.push(notFound(item, where));
+      else found.push({ place: place.id, presentation, item });
+    }
+    const names = found.slice(0, 3).map((f) => `“${f.item.name}”`);
+    const more = found.length > 3 ? ` and ${plural(found.length - 3, 'other', 'others')}` : '';
+    const item: NewImportItem = {
+      sourcePath: where.sourcePath,
+      format: reportFormat(kind),
+      counts: NO_COUNTS,
+      outcome: found.length > 0 ? 'replaced' : 'skipped',
+      name: doc.name,
+      target: { kind: 'playlist', id: ids[0] ?? '' },
+      message:
+        found.length > 0
+          ? `Found now, and in ${found.length === 1 ? 'its place' : 'their places'}: ${names.join(', ')}${more}.`
+          : 'Already in the library, unchanged since it was imported.',
+      issues,
+    };
+    const at = position++;
+    batch.write(
+      () => {
+        for (const f of found) playlists.fillKeptPlace(f.place, f.presentation, f.item.arrangementRef);
+        imports.addItem(ctx.runId, at, item);
+      },
+      {
+        committed: () => {
+          addToTotals(totals, item);
+        },
+        failed: unwrittenPlaylist(where, kind, doc.name, at),
+      },
+    );
+  };
+
   const importPlaylist = async (where: Where, kind: SourceKind, hash: string, doc: ParsedPlaylistDoc) => {
     const base = { sourcePath: where.sourcePath, format: reportFormat(kind), counts: NO_COUNTS };
     const earlier = playlists.findImported(kind, where.sourcePath);
-    if (earlier.length > 0 && earlier.every((e) => e.hash === hash)) {
-      record({
-        ...base,
-        outcome: 'skipped',
-        name: doc.name,
-        target: { kind: 'playlist', id: earlier[0]?.id ?? '' },
-        message: 'Already in the library, unchanged since it was imported.',
-        issues: [],
-      });
+    const same = earlier.some((e) => e.hash === hash);
+    const count = (lists: readonly ParsedPlaylist[]): number =>
+      lists.reduce((sum, l) => sum + 1 + count(l.children), 0);
+    // One of its playlists deleted here since comes back with the file: it is imported whole.
+    const ids = earlier.map((e) => e.id);
+    if (same && playlists.stillHere(ids, where.sourcePath) >= count(doc.playlists)) {
+      await findAgain(where, kind, doc, ids);
       return;
     }
     // The presentations it names come first (they may need importing now).
@@ -1919,14 +1985,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
           if (item.kind !== 'presentation') continue;
           const id = await presentationFor(item, kind, where);
           resolved.set(item, id);
-          if (!id) {
-            issues.push({
-              severity: 'warning',
-              code: 'missing-presentation',
-              message: `“${item.name}” is in the playlist, but its file was not found${item.path ? ` (${fileNameOf(item.path)})` : ''}. Import it, then import the playlist again.`,
-              fix: { kind: 'import-again', sourcePath: where.sourcePath },
-            });
-          }
+          if (!id) issues.push(notFound(item, where));
         }
         await walk(list.children);
       }
@@ -1963,7 +2022,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
                   : {
                       kind: 'placeholder',
                       label: item.name,
-                      hint: 'Not found when the playlist was imported.',
+                      hint: NOT_FOUND,
                     };
               }
               case 'media': {
@@ -1979,16 +2038,34 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
             }
           }),
         });
-        if (earlier.length > 0) playlists.removeImported(kind, where.sourcePath);
-        const counts = playlists.insertTree(doc.playlists.map(convert), source, hash);
+        // One changed here since it came in stays, and what the file holds now stands beside it.
+        const kept = playlists.makeRoom(kind, where.sourcePath);
+        const [one = ''] = kept;
+        const stays =
+          kept.length === 1
+            ? `“${one}” stays as it is in Drashti, with anything changed or added there: what its file holds now came in beside it.`
+            : `${plural(kept.length, 'playlist')} stay as they are in Drashti, with anything changed or added there: what their file holds now came in beside them.`;
+        const updated = same ? 'Whole again, as its file has it.' : 'Updated from the changed file.';
+        const message = kept.length > 0 ? stays : earlier.length > 0 ? updated : null;
+        const lists = doc.playlists.map(convert).map((list) => ({
+          ...list,
+          name: earlier.length > 0 ? freeName(playlists, list.name) : list.name,
+        }));
+        const counts = playlists.insertTree(lists, source, hash);
         const item: NewImportItem = {
           ...base,
-          outcome: earlier.length > 0 ? 'replaced' : 'imported',
+          outcome: kept.length > 0 ? 'kept-both' : earlier.length > 0 ? 'replaced' : 'imported',
           name: doc.name,
           target: counts.ids[0] ? { kind: 'playlist', id: counts.ids[0] } : null,
           counts: { ...NO_COUNTS, playlists: counts.playlists, media: media.count },
-          message: earlier.length > 0 ? 'Updated from the changed file.' : null,
-          issues: [...issues, ...media.issues],
+          message,
+          issues: [
+            ...(kept.length > 0
+              ? [{ severity: 'warning' as const, code: 'playlist-kept', message: stays, fix: null }]
+              : []),
+            ...issues,
+            ...media.issues,
+          ],
         };
         imports.addItem(ctx.runId, at, item);
         time('write', started);
@@ -2000,16 +2077,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
           addToTotals(totals, item);
           told(marked);
         },
-        failed: (error) => {
-          failed(
-            where,
-            reportFormat(kind),
-            doc.name,
-            `Could not write this playlist. ${unwritten(error)}`,
-            [],
-            at,
-          );
-        },
+        failed: unwrittenPlaylist(where, kind, doc.name, at),
       },
     );
   };

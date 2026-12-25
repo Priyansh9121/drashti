@@ -109,6 +109,26 @@ describe('a folder destination captured by drops and imports', () => {
     expect(usePlaylists.getState().openId).toBe('child');
   });
 
+  it('more than 500 go in a part at a time, with one Undo (alpha.31: all were refused)', async () => {
+    addToFolder.mockImplementation((_folder: string, items: NewItem[]) =>
+      Promise.resolve(
+        items.length > 500
+          ? { ok: false, message: 'Those items cannot be added to the folder.' }
+          : {
+              ok: true,
+              playlistId: 'child',
+              ids: items.map((i) => (i.kind === 'media' ? `row ${i.mediaId}` : '')),
+            },
+      ),
+    );
+    const many = Array.from({ length: 501 }, (_, n): NewItem => ({ kind: 'media', mediaId: String(n) }));
+    const ids = await addToLibraryFolder('folder', many);
+    expect(ids).toEqual(many.map((_, n) => `row ${String(n)}`));
+    expect(useUndo.getState().stack).toHaveLength(1);
+    await undoRemoval();
+    expect(removeItems).toHaveBeenCalledExactlyOnceWith(ids);
+  });
+
   it('keeps the chosen folder while the import runs and a different folder is selected', async () => {
     const pending = importIntoLibraryFolder('folder', ['/placeholder/clip.webm']);
     usePlaylists.setState({ selectedNodeId: 'elsewhere' });

@@ -74,6 +74,7 @@ export function inputOf(lt: LowerThird | LowerThirdInput): LowerThirdInput {
     animation: lt.animation,
     ...(lt.outAnimation === undefined ? {} : { outAnimation: lt.outAnimation }),
     ...(lt.seconds === undefined ? {} : { seconds: lt.seconds }),
+    ...(lt.logo === undefined ? {} : { logo: lt.logo }),
   };
 }
 

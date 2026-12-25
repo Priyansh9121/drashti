@@ -12,7 +12,7 @@ import type {
   SmartFromDrop,
   TimerCue,
 } from '../../../../shared/playlists/playlists';
-import { POSITION_MAX } from '../../../../shared/playlists/playlists';
+import { NEW_ITEMS_MAX, PLAYLIST_IDS_MAX, POSITION_MAX } from '../../../../shared/playlists/playlists';
 import { getCurrentEngineState, useEngine } from '../../engine/engine-store';
 import { showImportNotice } from '../../library/import/import-notices';
 import { importPaths, type ImportDestination } from '../../library/import/import-store';
@@ -783,6 +783,14 @@ export function markedItems(): PlaylistItemInfo[] {
   return items.filter((i) => marked.includes(i.id));
 }
 
+/** What the main process takes at once, part by part, in order. */
+const partsOf = <T>(all: readonly T[], most: number): T[][] =>
+  Array.from({ length: Math.ceil(all.length / most) }, (_, n) => all.slice(n * most, (n + 1) * most));
+
+/** Undo of items added: all of them out again. */
+const takenOut = (ids: readonly string[]) =>
+  inParts(partsOf(ids, PLAYLIST_IDS_MAX).map((part) => () => undone(api().removeItems(part), reload)));
+
 /** Add presentations, media or a header to a playlist, at a position or at the end; `added` as soon as they are in it. */
 export async function addItems(
   playlistId: string,
@@ -791,13 +799,18 @@ export async function addItems(
   added?: () => void,
 ): Promise<string[]> {
   if (items.length === 0) return [];
-  const result = await api().addItems(playlistId, at, items);
-  if (!settled(result)) return [];
-  if (result.ids.length > 0) added?.();
+  const ids: string[] = [];
+  for (const part of partsOf(items, NEW_ITEMS_MAX)) {
+    const result = await api().addItems(playlistId, at === null ? null : at + ids.length, part);
+    if (!settled(result)) break;
+    ids.push(...result.ids);
+  }
+  if (ids.length === 0) return [];
+  added?.();
   await reload();
   if (usePlaylists.getState().openId === playlistId)
-    usePlaylists.setState({ marked: result.ids, anchorId: result.ids[0] ?? null });
-  return result.ids;
+    usePlaylists.setState({ marked: ids, anchorId: ids[0] ?? null });
+  return ids;
 }
 
 /** An item's name, as its row shows it. */
@@ -839,7 +852,7 @@ export async function addFromLibrary(
     .map(itemName);
   pushRemoval({
     text: `Added ${describeSome(names, ids.length, 'item')} to “${nodeOf(playlistId)?.name ?? 'the playlist'}”`,
-    restore: () => undone(api().removeItems(ids), reload),
+    restore: takenOut(ids),
   });
   return ids;
 }
@@ -851,16 +864,23 @@ export async function addToLibraryFolder(
   from: TakeOff31 | null = null,
 ): Promise<string[]> {
   if (items.length === 0) return [];
-  let result: FolderPlaylistResult;
-  try {
-    result = await api().addToFolder(folderId, items);
-  } catch {
-    const message = 'The items couldn’t be added to the folder. Try again.';
-    usePlaylists.setState({ problem: message });
-    throw new Error(message);
+  const ids: string[] = [];
+  let playlistId = '';
+  for (const part of partsOf(items, NEW_ITEMS_MAX)) {
+    let result: FolderPlaylistResult;
+    try {
+      result = await api().addToFolder(folderId, part);
+    } catch {
+      result = { ok: false, message: 'The items couldn’t be added to the folder. Try again.' };
+    }
+    if (!settled(result)) {
+      // What is in already stays, with its Undo; what was refused is said.
+      if (ids.length > 0) break;
+      throw new Error(result.message);
+    }
+    ids.push(...result.ids);
+    ({ playlistId } = result);
   }
-  if (!settled(result)) throw new Error(result.message);
-  const { ids, playlistId } = result;
   const flown = ids.length === 0 || flyToPlaylist31(from, [playlistId, ...andItsFolders(folderId)], items);
   await loadTree();
   usePlaylists.setState((s) => ({ closed: s.closed.filter((id) => id !== folderId) }));
@@ -870,7 +890,7 @@ export async function addToLibraryFolder(
     usePlaylists.setState({ marked: ids, anchorId: ids[0] ?? null });
     pushRemoval({
       text: `Added ${describeSome([], ids.length, 'item')} to “${nodeOf(playlistId)?.name ?? 'the playlist'}”`,
-      restore: () => undone(api().removeItems(ids), reload),
+      restore: takenOut(ids),
     });
   }
   return ids;

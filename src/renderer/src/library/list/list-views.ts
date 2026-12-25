@@ -1,4 +1,4 @@
-import type { LibraryFilters } from './KirtanFilters';
+import type { LibraryFilters } from './kirtan-filter';
 
 /*
  * Which view a library list's rows are in, for its structural motion (ui/panels/structure-motion.ts, useListMotion): rows

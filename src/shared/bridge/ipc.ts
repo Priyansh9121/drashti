@@ -1051,6 +1051,12 @@ export const IPC = {
     /** main -> operator: a slide was made from a PDF page (for its Undo). */
     slideMade: 'slideeditor:slide-made',
   },
+  /** New presentation, in the operator window: it holds words not made into slides yet, so a quit asks first. */
+  words: {
+    dirty: 'words:dirty',
+    /** main -> operator: Drashti is asked to quit; ask whether to keep them. */
+    askClose: 'words:ask-close',
+  },
   /** OSC settings belong only to this computer's operator window, in Pro Mode. */
   osc: { status: 'osc:status', configure: 'osc:configure', changed: 'osc:changed' },
   /** The MIDI controller's settings (changing them: operator window, Pro Mode). */
@@ -2074,6 +2080,7 @@ export interface InvokeContract {
   [IPC.lowerThirds.keepOpen]: { args: []; result: null };
   [IPC.lowerThirds.watchLive]: { args: [on: boolean]; result: null };
   [IPC.lowerThirds.pickLogo]: { args: []; result: SlidePictureResult };
+  [IPC.words.dirty]: { args: [dirty: boolean]; result: null };
   [IPC.slideEditor.open]: {
     args: [presentationId: string, slideId: string | null];
     result: { ok: true } | { ok: false; message: string };
@@ -2373,6 +2380,7 @@ export interface EventContract {
   [IPC.slideEditor.askClose]: null;
   [IPC.slideEditor.edited]: SlidesSaved;
   [IPC.slideEditor.slideMade]: SlideMade;
+  [IPC.words.askClose]: null;
   [IPC.wallpapers.changed]: WallpapersView;
   [IPC.calendar.changed]: CalendarView;
   [IPC.output.context]: OutputContext;

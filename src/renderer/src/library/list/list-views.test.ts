@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LibraryFilters } from './KirtanFilters';
+import type { LibraryFilters } from './kirtan-filter';
 import { mediaView, presentationsView } from './list-views';
 
 const NONE: LibraryFilters = { category: null, kavi: null, raag: null, occasion: null };

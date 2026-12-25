@@ -169,6 +169,21 @@ it.each(['deck-other-app', 'pictures-converter'])('shows only the %s warning, on
   ]);
 });
 
+it('says that a playlist changed in Drashti stayed beside its changed file', () => {
+  const message = 'Placeholder: it stays as it is.';
+  showImportFailures(
+    reportOf([
+      {
+        ...deckOf('Placeholder lists', [{ severity: 'warning', code: 'playlist-kept', message, fix: null }]),
+        outcome: 'kept-both',
+      },
+    ]),
+  );
+  expect(useImportNotices.getState().notices.map((n) => n.text)).toEqual([
+    `“Placeholder lists” · ${message}`,
+  ]);
+});
+
 it('says when an import replaced the markers of media already in the library', () => {
   const message = 'Placeholder clip has the start, end and markers from this import now.';
   const issue = { severity: 'info' as const, code: 'markers-replaced', message, fix: null };

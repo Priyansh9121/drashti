@@ -825,6 +825,13 @@ const bridge: DrashtiBridge = {
     streamStatus: () => invoke(IPC.stream.status),
     onStreamChanged: (listener) => on(IPC.stream.changed, listener),
   },
+  words: {
+    dirty: (dirty) => invoke(IPC.words.dirty, dirty),
+    onAskClose: (listener) =>
+      on(IPC.words.askClose, () => {
+        listener();
+      }),
+  },
   osc: {
     status: () => invoke(IPC.osc.status),
     configure: (settings) => invoke(IPC.osc.configure, settings),

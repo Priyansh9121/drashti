@@ -1,52 +1,27 @@
 import { captureKirtanFilter30 } from './filter-motion';
 import { useId, useMemo } from 'react';
-import { create } from 'zustand';
-import type { PresentationSummary } from '../../../../shared/library/library';
 import { Button } from '../../ui/buttons/Button';
 import { Select } from '../../ui/panels/Field';
 import { plural } from '../../ui/drawing/text';
-import { useLibrary } from './library-store';
-
-/*
- * Filtering the library by kirtan details: category, kavi, raag and
- * occasion. While any is set, the list shows only the kirtans that have
- * every one of them.
- */
-
-export interface LibraryFilters {
-  category: string | null;
-  kavi: string | null;
-  raag: string | null;
-  occasion: string | null;
-}
-
-const NONE: LibraryFilters = { category: null, kavi: null, raag: null, occasion: null };
-
-export const useFilters = create<{ open: boolean; f: LibraryFilters }>(() => ({ open: false, f: NONE }));
-
-export const filtering = (f: LibraryFilters): boolean => Object.values(f).some((v) => v !== null);
+import { applyFilters, filtering, type LibraryFilters, NO_FILTERS, useFilters } from './kirtan-filter';
+import { shownPresentations, useLibrary } from './library-store';
 
 export function toggleFilters(): void {
   useFilters.setState((s) => ({ open: !s.open || filtering(s.f) }));
 }
 
 export function clearFilters(): void {
-  useFilters.setState({ f: NONE });
+  useFilters.setState({ f: NO_FILTERS });
 }
 
-/** The presentations these filters let through (all of them when none is set). */
-export function applyFilters(list: readonly PresentationSummary[], f: LibraryFilters): PresentationSummary[] {
-  if (!filtering(f)) return [...list];
-  return list.filter((p) => {
-    const k = p.kirtan;
-    if (!k) return false;
-    return (
-      (f.category === null || k.category === f.category) &&
-      (f.kavi === null || k.kavi === f.kavi) &&
-      (f.raag === null || k.raag === f.raag) &&
-      (f.occasion === null || k.occasions.includes(f.occasion))
-    );
-  });
+/** One of the filters set: what the list no longer shows is marked no more, so Delete never takes it out of sight. */
+export function setFilter(key: keyof LibraryFilters, value: string | null): void {
+  useFilters.setState((s) => ({ f: { ...s.f, [key]: value } }));
+  const shown = new Set(shownPresentations().map((p) => p.id));
+  useLibrary.setState((s) => ({
+    marked: s.marked.filter((id) => shown.has(id)),
+    anchorId: s.anchorId !== null && shown.has(s.anchorId) ? s.anchorId : null,
+  }));
 }
 
 const FIELDS = [
@@ -110,8 +85,7 @@ export function KirtanFilters() {
               value={f[key] ?? ''}
               onChange={(e) => {
                 captureKirtanFilter30(e.currentTarget.ownerDocument);
-                const v = e.target.value === '' ? null : e.target.value;
-                useFilters.setState((s) => ({ f: { ...s.f, [key]: v } }));
+                setFilter(key, e.target.value === '' ? null : e.target.value);
               }}
             >
               <option value="">Any</option>

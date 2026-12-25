@@ -24,9 +24,9 @@ import { alive } from './helpers/processes';
 
 /*
  * alpha.31, sudden death: "Quit Drashti?" is only asked while a screen shows or the stream is on, so with nothing on the
- * screens a quit threw away changes not saved in the slide editor or the Lower Thirds studio without a word. Their own
- * question holds such a quit, which goes on by itself once they are saved or thrown away; with a show on, Quit Drashti
- * takes them with it, as before.
+ * screens a quit threw away changes not saved in the slide editor or the Lower Thirds studio, or words still in New
+ * presentation, without a word. Their own question holds such a quit, which goes on by itself once they are saved or
+ * thrown away; with a show on, Quit Drashti takes them with it, as before.
  */
 const NOTES = 'Placeholder notes not saved yet';
 
@@ -72,11 +72,26 @@ async function typedName({ app, win }: Open): Promise<Page> {
   await studio.getByTestId('lower-third-line').first().fill('Placeholder name');
   return studio;
 }
+/** New presentation open in the operator window, with a name and words typed and no slides made. */
+async function typedWords({ win }: Open): Promise<void> {
+  await openLibrary(win);
+  await win.getByTestId('library-tools').getByRole('button', { name: 'New…' }).click();
+  const words = win.getByTestId('words-editor');
+  await words.getByRole('textbox', { name: 'Name' }).fill('Placeholder new words');
+  await words.getByTestId('words-text').fill(NOTES);
+}
 const quit = (app: ElectronApplication) =>
   app.evaluate(({ app }) => {
     setImmediate(() => {
       app.quit();
     });
+  });
+/** The operator window's own X. */
+const closeOperator = (app: ElectronApplication) =>
+  app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()
+      .find((w) => w.webContents.getURL().includes('index.html'))
+      ?.close();
   });
 const gone = (pid: number) =>
   expect.poll(() => alive(pid), { timeout: 20_000, message: 'Drashti quits' }).toBe(false);
@@ -86,13 +101,32 @@ async function closes(page: Page, name: string): Promise<void> {
   await button.click({ noWaitAfter: true }).catch(() => undefined);
   await expect.poll(() => page.isClosed(), { message: `${name} closes the window` }).toBe(true);
 }
-function notesSaved(library: string): unknown {
+function counted(library: string, sql: string, value: string): unknown {
   const db = new Database(library, { readonly: true });
   try {
-    return db.prepare('SELECT COUNT(*) FROM slides WHERE notes = ?').pluck().get(NOTES);
+    return db.prepare(sql).pluck().get(value);
   } finally {
     db.close();
   }
+}
+const notesSaved = (library: string) =>
+  counted(library, 'SELECT COUNT(*) FROM slides WHERE notes = ?', NOTES);
+const presentationsNamed = (library: string, name: string) =>
+  counted(library, 'SELECT COUNT(*) FROM presentations WHERE name = ?', name);
+/** "Quit Drashti?" writes down in a file what it says and offers, and is answered with its button number `answer`. */
+async function answerQuit(app: ElectronApplication, answer: number): Promise<() => string[]> {
+  const said = join(mkdtempSync(join(tmpdir(), 'drashti-unsaved-')), 'said.txt');
+  await app.evaluate(
+    ({ dialog }, { said, answer }) => {
+      dialog.showMessageBoxSync = (...args: unknown[]) => {
+        const { detail, buttons } = args.at(-1) as { detail?: string; buttons?: string[] };
+        process.getBuiltinModule('node:fs').writeFileSync(said, [detail, ...(buttons ?? [])].join('\n'));
+        return answer;
+      };
+    },
+    { said, answer },
+  );
+  return () => (existsSync(said) ? readFileSync(said, 'utf8').split('\n') : []);
 }
 
 test('Use This Computer as a Node… and Restore Library… with slides not saved: said and gone to, nothing asked or thrown away', async () => {
@@ -132,11 +166,7 @@ test('nothing on the screens, slides changed and not saved: a quit asks, and not
     await ask.getByRole('button', { name: 'Keep editing' }).click();
     await expect(ask).toHaveCount(0);
     // The operator window's own close, on Windows the usual way out: it stays, so the show can still be worked.
-    await d.app.evaluate(({ BrowserWindow }) => {
-      BrowserWindow.getAllWindows()
-        .find((w) => w.webContents.getURL().includes('index.html'))
-        ?.close();
-    });
+    await closeOperator(d.app);
     await expect(ask, 'the window’s close asks').toBeVisible();
     await expect(d.win.getByTestId('presentation-list'), 'the operator window stays').toBeVisible();
     await closes(ed, 'Save changes');
@@ -266,24 +296,10 @@ test('with a show on, Quit Drashti takes the slide editor with it, unless its qu
     await setUpScreen(d.win);
     await outputReady(await outputPage(d.app));
     const ed = await typed(d);
-    const said = join(mkdtempSync(join(tmpdir(), 'drashti-unsaved-')), 'said.txt');
-    /** "Quit Drashti?" writes down what it says and offers, and is answered with its button number `answer`. */
-    const quitAnswered = async (answer: number) => {
-      await d.app.evaluate(
-        ({ dialog }, { said, answer }) => {
-          dialog.showMessageBoxSync = (...args: unknown[]) => {
-            const { detail, buttons } = args.at(-1) as { detail?: string; buttons?: string[] };
-            process.getBuiltinModule('node:fs').writeFileSync(said, [detail, ...(buttons ?? [])].join('\n'));
-            return answer;
-          };
-        },
-        { said, answer },
-      );
-      await quit(d.app);
-    };
-    await quitAnswered(2);
+    const said = await answerQuit(d.app, 2);
+    await quit(d.app);
     await expect
-      .poll(() => (existsSync(said) ? readFileSync(said, 'utf8').split('\n') : []))
+      .poll(said)
       .toEqual([
         expect.stringContaining(
           'The slide editor has changes that are not saved: quitting throws them away.',
@@ -294,9 +310,68 @@ test('with a show on, Quit Drashti takes the slide editor with it, unless its qu
       ]);
     await expect(ed.getByTestId('slides-notes-text'), 'gone to, as it was').toHaveValue(NOTES);
     expect(alive(d.pid), 'and Drashti stays').toBe(true);
-    await quitAnswered(1);
+    await answerQuit(d.app, 1);
+    await quit(d.app);
     await gone(d.pid);
     expect(notesSaved(d.library)).toBe(0);
+  } finally {
+    if (alive(d.pid)) await killApp(d.app);
+  }
+});
+
+test('words in New presentation, not made into slides: a quit asks, Keep editing calls it off, and Save changes goes on with it', async () => {
+  const d = await open();
+  try {
+    await typedWords(d);
+    const words = d.win.getByTestId('words-text');
+    const ask = d.win.getByTestId('keep-changes');
+    await quit(d.app);
+    await expect(ask, 'the quit asks').toBeVisible();
+    await ask.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(ask).toHaveCount(0);
+    await expect(words).toHaveValue(NOTES);
+    await holdStill(() => alive(d.pid), 1000, 'Drashti runs on');
+    await closeOperator(d.app);
+    await expect(ask, 'the window’s own close asks too').toBeVisible();
+    await ask
+      .getByRole('button', { name: 'Save changes' })
+      .click({ noWaitAfter: true })
+      .catch(() => undefined);
+    await gone(d.pid);
+    expect(presentationsNamed(d.library, 'Placeholder new words')).toBe(1);
+  } finally {
+    if (alive(d.pid)) await killApp(d.app);
+  }
+});
+
+test('words in New presentation with a show on: Quit Drashti? names them and goes to them; thrown away, a quit asks nothing', async () => {
+  const d = await open();
+  try {
+    await setUpScreen(d.win);
+    await outputReady(await outputPage(d.app));
+    await typedWords(d);
+    const said = await answerQuit(d.app, 2);
+    await quit(d.app);
+    await expect
+      .poll(said)
+      .toEqual([
+        expect.stringContaining(
+          'The New presentation window has changes that are not saved: quitting throws them away.',
+        ),
+        'Keep showing',
+        'Quit Drashti',
+        'Go to the New presentation window',
+      ]);
+    await expect(d.win.getByTestId('words-text')).toHaveValue(NOTES);
+    await d.win.getByTestId('words-editor').getByRole('button', { name: 'Cancel' }).click();
+    await d.win.getByTestId('keep-changes').getByRole('button', { name: 'Throw them away' }).click();
+    await expect(d.win.getByTestId('words-editor')).toHaveCount(0);
+    await holdStill(() => alive(d.pid), 1000, 'Drashti runs on');
+    const plain = await answerQuit(d.app, 1);
+    await quit(d.app);
+    await gone(d.pid);
+    expect(plain()).toEqual([expect.not.stringContaining('not saved'), 'Keep showing', 'Quit Drashti']);
+    expect(presentationsNamed(d.library, 'Placeholder new words')).toBe(0);
   } finally {
     if (alive(d.pid)) await killApp(d.app);
   }

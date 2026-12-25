@@ -282,6 +282,11 @@ export interface PlaylistSummary {
 /** This computer's video input of a name (shared/video-and-sound/video-inputs.ts inputNamed), or null. */
 export type InputLookup = (name: string) => VideoInput | null;
 
+/** A playlist or folder and all in it, none of them deleted, as `sub`. */
+const TREE = `WITH RECURSIVE sub(id) AS (
+  SELECT id FROM playlists WHERE id = ? AND deleted_at IS NULL
+  UNION ALL SELECT p.id FROM playlists p JOIN sub ON p.parent_id = sub.id WHERE p.deleted_at IS NULL)`;
+
 export class PlaylistRepo {
   private readonly shastra: ShastraRepo;
   /**
@@ -289,6 +294,7 @@ export class PlaylistRepo {
    * paired phone's Undo sends, up to 1,000 at once.
    */
   private kindStmt: Statement<[string], { is_folder: number; is_template: number }> | null = null;
+  private arrangementStmt: Statement<[string, string], { id: string }> | null = null;
   /** The plain playlists whose files have been looked at in this run (fromFolderIds). */
   private readonly lookedAt = new Set<string>();
 
@@ -303,7 +309,7 @@ export class PlaylistRepo {
     this.shastra = new ShastraRepo(db);
   }
 
-  /** Top-level playlists imported from this file, with the hash they were imported with. */
+  /** The library's top-level playlists imported from this file (never a deleted one), with the hash they came with. */
   findImported(
     kind: ImportSource['kind'],
     path: string,
@@ -311,17 +317,87 @@ export class PlaylistRepo {
     return (
       this.db
         .prepare(
-          'SELECT id, name, source_hash FROM playlists WHERE source_kind = ? AND source_path = ? AND parent_id IS NULL ORDER BY position',
+          'SELECT id, name, source_hash FROM playlists WHERE source_kind = ? AND source_path = ? AND parent_id IS NULL AND deleted_at IS NULL ORDER BY position',
         )
         .all(kind, path) as { id: string; name: string; source_hash: string | null }[]
     ).map((r) => ({ id: r.id, name: r.name, hash: r.source_hash }));
   }
 
-  /** Remove the playlists imported from this file (their items and sub-playlists go with them). */
-  removeImported(kind: ImportSource['kind'], path: string): number {
-    return this.db
-      .prepare('DELETE FROM playlists WHERE source_kind = ? AND source_path = ? AND parent_id IS NULL')
-      .run(kind, path).changes;
+  /**
+   * The playlists imported from this file make room for what its changed file holds: they are deleted (for 30 days, as
+   * by hand), but never one that was changed in Drashti since: a row, a name, how it plays, or a playlist made in it.
+   * That one stays as it is, no longer the file's. The names of those.
+   */
+  makeRoom(kind: ImportSource['kind'], path: string): string[] {
+    const changed = this.db.prepare(
+      `${TREE} SELECT 1 FROM playlists WHERE id IN (SELECT id FROM sub)
+         AND (source_path IS NOT ? OR updated_at <> created_at OR shuffle = 1 OR repeat_all = 1) LIMIT 1`,
+    );
+    const letGo = this.db.prepare(
+      `${TREE} UPDATE playlists SET source_kind = NULL, source_path = NULL, source_hash = NULL
+         WHERE id IN (SELECT id FROM sub)`,
+    );
+    const kept: string[] = [];
+    for (const { id, name } of this.findImported(kind, path))
+      if (changed.get(id, path)) {
+        letGo.run(id);
+        kept.push(name);
+      } else this.remove([id]);
+    return kept;
+  }
+
+  /** How many playlists and folders the file brought are in the library still: these, and all in them. */
+  stillHere(ids: readonly string[], path: string): number {
+    const count = this.db
+      .prepare(`${TREE} SELECT COUNT(*) FROM playlists WHERE id IN (SELECT id FROM sub) AND source_path = ?`)
+      .pluck();
+    return ids.reduce((sum, id) => sum + (count.get(id, path) as number), 0);
+  }
+
+  /** The places the import kept, with this hint, for what it did not find: in these playlists and all in them. */
+  keptPlaces(ids: readonly string[], hint: string): { id: string; label: string }[] {
+    const places = this.db.prepare(
+      `${TREE} SELECT id, label FROM playlist_items
+        WHERE playlist_id IN (SELECT id FROM sub) AND kind = 'placeholder' AND hint = ? AND deleted_at IS NULL`,
+    );
+    return ids.flatMap((id) => places.all(id, hint) as { id: string; label: string }[]);
+  }
+
+  /**
+   * A presentation found at last, in the place kept for it: under the name its file gives it, in the arrangement it
+   * names there. The file's own doing, so no change made to the playlist (makeRoom).
+   */
+  fillKeptPlace(itemId: string, presentationId: string, arrangementRef: string | null): void {
+    this.db.transaction(() => {
+      const list = this.db
+        .prepare(
+          'SELECT id, updated_at FROM playlists WHERE id = (SELECT playlist_id FROM playlist_items WHERE id = ?)',
+        )
+        .get(itemId) as { id: string; updated_at: string } | undefined;
+      const arrangement =
+        arrangementRef === null ? undefined : this.arrangementOf(presentationId, arrangementRef);
+      this.db
+        .prepare(
+          `UPDATE playlist_items SET kind = 'presentation', presentation_id = ?, hint = NULL, arrangement_id = ?, order_mode = ?
+            WHERE id = ? AND kind = 'placeholder' AND deleted_at IS NULL`,
+        )
+        .run(
+          presentationId,
+          arrangement ?? null,
+          arrangement === undefined ? 'presentation' : 'arrangement',
+          itemId,
+        );
+      if (list)
+        this.db.prepare('UPDATE playlists SET updated_at = ? WHERE id = ?').run(list.updated_at, list.id);
+    })();
+  }
+
+  /** The arrangement a playlist item names, found by its id in the source file. */
+  private arrangementOf(presentationId: string, ref: string): string | undefined {
+    this.arrangementStmt ??= this.db.prepare(
+      'SELECT id FROM arrangements WHERE presentation_id = ? AND source_ref = ? ORDER BY position LIMIT 1',
+    );
+    return this.arrangementStmt.get(presentationId, ref)?.id;
   }
 
   /** Insert a tree of playlists at the top level, after the ones already there. */
@@ -339,10 +415,7 @@ export class PlaylistRepo {
       `INSERT INTO playlist_items (id, playlist_id, position, kind, presentation_id, media_id, label, color, hint, arrangement_id, order_mode)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
-    // The arrangement a playlist item names, found by its id in the source file.
-    const arrangementByRef = this.db.prepare(
-      'SELECT id FROM arrangements WHERE presentation_id = ? AND source_ref = ? ORDER BY position LIMIT 1',
-    );
+    const asMade = this.db.prepare('UPDATE playlists SET updated_at = created_at WHERE id = ?');
     const top = (
       this.db
         .prepare('SELECT COALESCE(MAX(position), -1) + 1 AS next FROM playlists WHERE parent_id IS NULL')
@@ -369,7 +442,7 @@ export class PlaylistRepo {
       list.items.forEach((item, i) => {
         const arrangement =
           item.kind === 'presentation' && item.arrangementRef
-            ? (arrangementByRef.get(item.presentationId, item.arrangementRef) as { id: string } | undefined)
+            ? this.arrangementOf(item.presentationId, item.arrangementRef)
             : undefined;
         insertItem.run(
           randomUUID(),
@@ -381,11 +454,13 @@ export class PlaylistRepo {
           item.label,
           item.kind === 'header' ? item.color : null,
           item.kind === 'placeholder' ? item.hint : null,
-          arrangement?.id ?? null,
+          arrangement ?? null,
           arrangement ? 'arrangement' : 'presentation',
         );
         counts.items++;
       });
+      // Its own rows are no change made to it (makeRoom).
+      asMade.run(id);
       list.children.forEach((child, i) => {
         write(child, id, i);
       });
@@ -1346,6 +1421,9 @@ export class PlaylistRepo {
           return [];
         }),
       );
+      // Its own draw, over its own rows; the crossfade is in the settings already.
+      const { shuffle, repeatAll } = this.playOptions(playlistId);
+      if (shuffle || repeatAll) this.setPlayOptions(id, { shuffle, repeatAll });
       return id;
     })();
   }
