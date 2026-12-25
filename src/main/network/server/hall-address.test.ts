@@ -133,6 +133,9 @@ describe('the hall’s network first (NET-13)', () => {
   it('puts the address this computer goes out by first (alpha.31): before a mixer’s network, or WSL’s by the hall’s own switch', () => {
     const cards = { Ethernet: [v4('10.0.5.2')], 'Wi-Fi': [v4(HALL)] };
     expect(withAdapters(cards, HALL)).toEqual([HALL, '10.0.5.2']);
+    // The hall's own network has no internet, and an iPhone on its cable brings it: the code stays with the hall.
+    const cabled = { Ethernet: [v4(HALL)], 'Ethernet 2': [v4('172.20.10.4')] };
+    expect(withAdapters(cabled, '172.20.10.4')).toEqual([HALL, '172.20.10.4']);
     // Hyper-V's own switch over the hall's cable is named as WSL's is: the way out tells them apart.
     const switches = {
       'vEthernet (WSL)': [v4('172.20.112.1', { netmask: '255.255.240.0' })],

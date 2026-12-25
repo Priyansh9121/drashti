@@ -108,7 +108,8 @@ function awayAdapter(name: string, nic: NetworkInterfaceInfo): boolean {
  * This computer's addresses on its local networks (not loopback), IPv4 first. The QR codes point at the first, so the
  * hall's network comes before a VPN's or a virtual machine's adapter listed ahead of it (NET-13); those stay listed,
  * after. Among each, the one it goes out by (`outBy`, goesOutBy below) comes first: a second network card, for the
- * mixer or the cameras, seldom leads anywhere. Otherwise the computer's own order holds.
+ * mixer or the cameras, seldom leads anywhere. An iPhone's hotspot, joined for the internet beside the hall's network,
+ * does not come first for that. Otherwise the computer's own order holds.
  */
 export function localInterfaceAddresses(outBy: string | null = null): string[] {
   const found: { address: string; rank: number }[] = [];
@@ -119,7 +120,10 @@ export function localInterfaceAddresses(outBy: string | null = null): string[] {
       const v4 = nic.family === 'IPv4';
       found.push({
         address: v4 ? nic.address : plainAddress(nic.address),
-        rank: (v4 ? 0 : 4) + (awayAdapter(name, nic) ? 2 : 0) + (nic.address === outBy ? 0 : 1),
+        rank:
+          (v4 ? 0 : 4) +
+          (awayAdapter(name, nic) ? 2 : 0) +
+          (nic.address === outBy && !isPhoneHotspot(outBy) ? 0 : 1),
       });
     }
   }
