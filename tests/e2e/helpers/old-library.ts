@@ -17,7 +17,9 @@ export function asAlpha30Left(db: Database.Database, decks: number): void {
   const libraryId = db.prepare('SELECT id FROM libraries LIMIT 1').pluck().get();
   db.transaction(() => {
     const p = db.prepare('INSERT INTO presentations (id, library_id, name) VALUES (?, ?, ?)');
-    const g = db.prepare(`INSERT INTO slide_groups (id, presentation_id, name, position) VALUES (?, ?, '', 0)`);
+    const g = db.prepare(
+      `INSERT INTO slide_groups (id, presentation_id, name, position) VALUES (?, ?, '', 0)`,
+    );
     const s = db.prepare('INSERT INTO slides (id, group_id, position, deck) VALUES (?, ?, ?, ?)');
     for (let i = 0; i < decks; i++) {
       const talk = `talk ${String(Math.floor(i / 100))}`;
@@ -29,7 +31,9 @@ export function asAlpha30Left(db: Database.Database, decks: number): void {
     }
   })();
   db.pragma('wal_checkpoint(TRUNCATE)');
-  db.prepare(`UPDATE slides SET deck = json_set(deck, '$.preparing', json('true')) WHERE id = ?`).run(CUT_SHORT);
+  db.prepare(`UPDATE slides SET deck = json_set(deck, '$.preparing', json('true')) WHERE id = ?`).run(
+    CUT_SHORT,
+  );
 }
 
 /** What of it is in `db`: the list, the slide cut short still waiting, and everything else counted. */
@@ -42,7 +46,9 @@ export function whatIsLeft(db: Database.Database) {
       presentations: one('SELECT count(*) FROM presentations WHERE deleted_at IS NULL'),
       slides: one('SELECT count(*) FROM slides'),
       // All but the one cut short, which is a picture alone once a start has seen it.
-      decks: one(`SELECT count(*) FROM slides WHERE deck = (SELECT deck FROM slides WHERE id = 'talk 0 slide 1')`),
+      decks: one(
+        `SELECT count(*) FROM slides WHERE deck = (SELECT deck FROM slides WHERE id = 'talk 0 slide 1')`,
+      ),
     },
   };
 }
