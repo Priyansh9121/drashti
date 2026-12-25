@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { EngineState } from '../../../shared/engine/state';
 import type * as WhenStill from './when-still';
 
 /*
@@ -32,15 +33,24 @@ afterEach(() => {
 });
 
 /** One that wants so many turns. */
-function wants(turns: number, pauseMs?: number) {
+function wants(turns: number, pauseMs?: number, chip = false) {
   const seen = { turns: 0, rests: 0 };
   const cancel = still.whenStill({
     turn: () => (++seen.turns < turns ? 'more' : 'none'),
     rest: () => seen.rests++,
+    chip,
     ...(pauseMs === undefined ? {} : { pauseMs }),
   });
   return { seen, cancel };
 }
+/** What the show has, on whichever page it is drawn. */
+async function show(its: { background?: object; pip?: object; timers?: object[] }) {
+  const { useEngine } = await import('../engine/engine-store');
+  const { background = null, pip = null, timers = [] } = its;
+  const layers = { audio: null, background, slide: null, pip, lowerThird: null, messages: [] };
+  useEngine.setState({ state: { layers, timers } as unknown as EngineState });
+}
+const FILM = { kind: 'media', media: 'video', mediaId: 'placeholder-film', fit: 'fill', loop: true };
 
 describe('what is drawn while the show stands still', () => {
   it('begins three seconds after it was asked for, and takes one turn after another', async () => {
@@ -120,7 +130,102 @@ describe('what is drawn while the show stands still', () => {
   });
 });
 
-describe('what is drawn beside a film that goes round behind the words', () => {
+describe('what a graphics chip makes for the first time', () => {
+  const film = { paused: false, ended: false, loops: true };
+
+  it('waits for as long as a film moves on the page, and goes on three seconds after its end', async () => {
+    videos = [film];
+    const { seen } = wants(100, 100, true);
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(seen.turns).toBe(0);
+    videos = [{ ...film, ended: true }];
+    await vi.advanceTimersByTimeAsync(1900);
+    expect(seen.turns).toBe(0);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(seen.turns).toBeGreaterThan(5);
+  });
+
+  it.each([0, 250, 500, 750])('begins no sooner as the film is taken away, whenever (%i)', async (ms) => {
+    const { noteShowChange } = await import('../engine/show-changed');
+    videos = [film];
+    const { seen } = wants(100, 100, true);
+    await vi.advanceTimersByTimeAsync(60_000 + ms);
+    videos = [];
+    noteShowChange();
+    await vi.advanceTimersByTimeAsync(2990);
+    expect(seen.turns).toBe(0);
+    // And then one soon after the other.
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(seen.turns).toBeGreaterThan(10);
+  });
+
+  it.each([
+    ['a film', { background: { ...FILM, startedAt: 0 } }],
+    ['a camera', { background: { kind: 'input', name: 'Placeholder camera' } }],
+    ['a camera in the box', { pip: { source: { kind: 'input', name: 'Placeholder camera' } } }],
+  ])('waits for %s that only another page draws', async (_, up) => {
+    await show(up);
+    const { seen } = wants(100, 100, true);
+    const other = wants(1);
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(seen.turns).toBe(0);
+    // One that needs no chip does not wait behind it.
+    expect(other.seen.turns).toBe(1);
+    await show({});
+    await vi.advanceTimersByTimeAsync(1900);
+    expect(seen.turns).toBe(0);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(seen.turns).toBeGreaterThan(5);
+  });
+
+  it('goes on once such a film is paused, or has played to its end with its last picture up', async () => {
+    await show({ background: { ...FILM, startedAt: Date.now(), seek: { toMs: 0, at: 0, paused: true } } });
+    const paused = wants(1, 100, true);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(paused.seen.turns).toBe(1);
+    await show({ background: { ...FILM, loop: false, startedAt: Date.now(), durationMs: 60_000 } });
+    const over = wants(1, 100, true);
+    await vi.advanceTimersByTimeAsync(62_000);
+    expect(over.seen.turns).toBe(0);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(over.seen.turns).toBe(1);
+  });
+
+  it('stops where it is as a film begins, and gives back what it held', async () => {
+    const { seen } = wants(100, 100, true);
+    await vi.advanceTimersByTimeAsync(4000);
+    const before = seen.turns;
+    expect(before).toBeGreaterThan(5);
+    await show({ background: { ...FILM, startedAt: Date.now() } });
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(seen).toEqual({ turns: before, rests: 1 });
+  });
+
+  it('is made at once beside a film where the operator has come to it, on the stream’s page after the hall’s', async () => {
+    const begins = async () => {
+      let after = -1;
+      const from = Date.now();
+      const done = still.whenStill({
+        now: () => true,
+        chip: true,
+        turn: () => ((after = Date.now() - from), 'none'),
+      });
+      await vi.advanceTimersByTimeAsync(1000);
+      done();
+      return after;
+    };
+    await show({ background: { ...FILM, startedAt: 0 } });
+    expect(await begins()).toBeLessThan(20);
+    (await import('./pointed')).hallGoesFirst();
+    expect(await begins()).toBeGreaterThanOrEqual(250);
+    expect(await begins()).toBeLessThan(270);
+    // With no film there is none to hold.
+    await show({});
+    expect(await begins()).toBeLessThan(20);
+  });
+});
+
+describe('what needs no chip, beside a film that goes round behind the words', () => {
   const film = { paused: false, ended: false, loops: true };
 
   it('goes on after twenty seconds of nothing else, a turn every two seconds', async () => {
@@ -138,23 +243,6 @@ describe('what is drawn beside a film that goes round behind the words', () => {
     videos = [];
     await vi.advanceTimersByTimeAsync(5000);
     expect(seen.turns).toBeGreaterThan(turns + 20);
-  });
-
-  it('has another time than the other windows’ pages', async () => {
-    const at: number[] = [];
-    for (const place of [0, 1, 7]) {
-      vi.resetModules();
-      const nothing = { clip: null, style: null, timerId: null, onAir: false, place };
-      const output = { onPointed: () => undefined, getPointed: () => Promise.resolve(nothing) };
-      vi.stubGlobal('window', { drashti: { output } });
-      (await import('./pointed')).hearPointing();
-      still = await import('./when-still');
-      videos = [film];
-      const begun = Date.now();
-      still.whenStill({ turn: () => (at.push(Date.now() % 2000), 'none') });
-      await vi.advanceTimersByTimeAsync(30_000 - (Date.now() - begun));
-    }
-    expect(at.map((ms) => Math.floor(ms / 250))).toEqual([0, 1, 7]);
   });
 
   it('waits for a slide’s own video as ever, however long it plays', async () => {
@@ -182,18 +270,15 @@ describe('what is drawn beside a film that goes round behind the words', () => {
     expect(seen.turns).toBe(before);
     await vi.advanceTimersByTimeAsync(3000);
     expect(seen.turns).toBeGreaterThan(before);
-    // What it was drawing goes on where it was.
-    expect(seen.rests).toBe(0);
   });
 
-  it('leaves a countdown’s last ten seconds alone, and a second on either side', async () => {
-    const { timersAre } = await import('./timer-shows/ahead');
+  it('leaves the last ten seconds of any countdown alone, and a second on either side', async () => {
     videos = [film];
     const { seen } = wants(100);
     await vi.advanceTimersByTimeAsync(30_000);
     const before = seen.turns;
     const timer = { kind: 'countdown', durationMs: 11_000, elapsedMs: 0, startedAt: Date.now() };
-    timersAre([timer as never]);
+    await show({ timers: [timer] });
     await vi.advanceTimersByTimeAsync(11_900);
     expect(seen.turns).toBe(before);
     await vi.advanceTimersByTimeAsync(4000);
@@ -202,7 +287,7 @@ describe('what is drawn beside a film that goes round behind the words', () => {
 
   it('waits while the stream or a recording runs', async () => {
     let tell: (pointed: unknown) => void = () => undefined;
-    const nothing = { clip: null, style: null, timerId: null, onAir: false, place: 0 };
+    const nothing = { clip: null, style: null, timerId: null, onAir: false };
     vi.stubGlobal('window', {
       drashti: {
         output: {

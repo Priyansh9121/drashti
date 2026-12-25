@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DeckSlide } from '../shared/deck';
 import type { PointAt, Pointed, PointedClip } from '../shared/point-ahead';
-import { MEMORY_CHECK_MS, places, PointAhead } from './point-ahead';
+import { MEMORY_CHECK_MS, PointAhead } from './point-ahead';
 
 /*
  * The deck slide the operator points at, told to the screens that load ahead (C3, Session 58: Q57-26): only as it
@@ -79,23 +79,6 @@ function setUp() {
     watching: () => tick !== null,
   };
 }
-
-it('gives each page that asks a place of its own, the same each time', () => {
-  const placeOf = places(() => true);
-  expect([31, 7, 31, 12, 7].map(placeOf)).toEqual([0, 1, 0, 2, 1]);
-});
-
-it('gives the place of a page that is gone to the next: a stream opened again and again never has the hall’s', () => {
-  const hall = 3;
-  let stream = hall;
-  const placeOf = places((page) => page === hall || page === stream);
-  expect(placeOf(hall)).toBe(0);
-  for (let opened = 1; opened <= 9; opened++) {
-    stream = hall + opened;
-    expect(placeOf(stream)).toBe(1);
-    expect(placeOf(hall)).toBe(0);
-  }
-});
 
 describe('PointAhead', () => {
   it('tells the screens a deck slide’s first clip and its jump’s start, only as it changes', () => {

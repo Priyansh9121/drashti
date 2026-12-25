@@ -220,7 +220,7 @@ import type { ExportFileResult } from './export-file';
 import type { MessageResult, MessageTemplate, MessageTemplateFields } from './messages';
 import type { StageChoiceResult, StageLayout, StageLayoutResult } from './stage-layouts';
 import type { MidiAsk, MidiResult, MidiSeen, MidiSettings } from './midi';
-import type { PointAt, PointAtRow, Pointed, PointedFor } from './point-ahead';
+import type { PointAt, PointAtRow, Pointed } from './point-ahead';
 import type { SearchResult } from './search';
 import type { RenderErrorReport } from './render-errors';
 import type { StartMarks } from './start-marks';
@@ -1491,7 +1491,7 @@ export interface DrashtiBridge {
     /** The GPU process stopped and another starts (Sessions 31–36, ROB-5): play again a video that failed. */
     onGpuRestarted(listener: () => void): () => void;
     /** What to make ready for the operator's pointer (C3, Session 58). */
-    getPointed(): Promise<PointedFor>;
+    getPointed(): Promise<Pointed>;
     onPointed(listener: (pointed: Pointed) => void): () => void;
     /** Tests only (a packaged Drashti never sends it): draw an element that throws (Session 23). */
     onTestThrow(listener: () => void): () => void;

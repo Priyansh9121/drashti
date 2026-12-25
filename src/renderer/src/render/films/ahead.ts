@@ -69,6 +69,7 @@ export function filmsAhead(saved: readonly string[], take = takeFilmStage): Ahea
   let stage: ReturnType<typeof takeFilmStage> = null;
   let to: HTMLCanvasElement | null = null;
   return {
+    chip: true,
     pauseMs: PAUSE_MS,
     turn() {
       const [id] = wanted;
