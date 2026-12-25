@@ -84,6 +84,7 @@ function* cutPieces(aspect: number): Parts<WhirlwindPieces31> {
   const wide = Array.from({ length: WHIRLWIND_PIECES31 * 8 }, () => (random() - 0.5) * 0.5);
   let seeds: number[] = [];
   for (let total = WHIRLWIND_PIECES31; seeds.length < WHIRLWIND_PIECES31 * 2; total++) {
+    if (total % 40 === 0) yield;
     seeds = [];
     for (let i = 0; i < total && seeds.length < WHIRLWIND_PIECES31 * 2; i++) {
       const r = reach * Math.pow((i + 0.5 + (wide[i * 2] ?? 0)) / total, 0.6);

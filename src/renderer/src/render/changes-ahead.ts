@@ -157,9 +157,13 @@ export function changesAhead(
       }
       return left.size > 0 ? 'more' : 'none';
     },
-    // The show moves again: another time from the change it had come to, most of which goes by at once then.
+    /*
+     * The show moves again: another time from the change it had come to. What it draws on is given back once all are
+     * there and the show stands still: that alone holds every page's frames, two or three, and a Next was just pressed.
+     */
     rest() {
       work = inTurn();
+      if (left.size > 0) return;
       three?.dispose();
       three = null;
       gl?.getExtension('WEBGL_lose_context')?.loseContext();
