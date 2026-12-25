@@ -43,7 +43,7 @@ it('keeps the previous slide until Go while arming the same decoded cue, and Cle
   ).toBeNull();
 });
 
-it('lets the sound go at once when it is cleared in the moment before Go, the old picture still held', () => {
+it('lets a sound go at once when it is cleared in the moment before Go; one that the Go itself ends plays until then', () => {
   const before = initialEngineState();
   const sound = { mediaId: 'tune', startedAt: 0, loop: false, volume: 1 } as EngineState['layers']['audio'];
   const background = {
@@ -71,6 +71,12 @@ it('lets the sound go at once when it is cleared in the moment before Go, the ol
   const cleared = keeper.at({ ...after, layers: { ...after.layers, audio: null } }, 300);
   expect(cleared?.layers.audio).toBeNull();
   expect(cleared?.layers.background).toEqual(before.layers.background);
+  // A deck's own sound, across its slides, goes with the deck: silent at Go, never at the press.
+  const ends = { ...after, layers: { ...after.layers, audio: null } };
+  const deck = new CuedStartKeeper();
+  deck.at(before, 100);
+  for (const now of [200, 499]) expect(deck.at(ends, now)?.layers.audio, String(now)).toBe(sound);
+  expect(deck.at(ends, 500)?.layers.audio).toBeNull();
 });
 
 it('gives the armed decoder its crossfade clock before Go while holding the old scene', () => {
