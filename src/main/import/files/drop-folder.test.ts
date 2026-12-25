@@ -77,7 +77,7 @@ function setup(options: { db?: Db; maxBytes?: number; air?: { on: boolean }; sim
       const name = basename(path);
       if (stopsAt.has(name)) {
         imports.push({ names: paths.map((p) => basename(p)), bytes });
-        return { ok: false as const, message: 'Placeholder: the import stopped.', stopped: true as const };
+        return { ok: false as const, message: 'Placeholder: the import stopped.', ended: 'stopped' as const };
       }
       const base = { id: randomUUID(), sourcePath: path, counts: NO_COUNTS, message: null, issues: [] };
       bytes.push(content?.length ?? -1);

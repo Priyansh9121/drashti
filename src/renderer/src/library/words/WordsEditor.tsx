@@ -51,6 +51,13 @@ export function WordsEditor({ platform }: { platform: string }) {
       }),
     [],
   );
+  // Gone with the page (Simple Mode, a window that stopped working): nobody is there to ask, so no quit waits for it.
+  useEffect(
+    () => () => {
+      void window.drashti.words.dirty(false);
+    },
+    [],
+  );
   if (!open) return null;
   // Its key as this computer writes it: ⌘↩ on a Mac, Ctrl+Enter on Windows (alpha.24, keyplat R5).
   const saveKey = keyText('Mod+Enter', platform);

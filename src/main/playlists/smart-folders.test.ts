@@ -99,7 +99,7 @@ function setup(
         .catch(() => null);
       const name = basename(path);
       if (stopsAt.has(name))
-        return { ok: false as const, message: 'Placeholder: the import stopped.', stopped: true as const };
+        return { ok: false as const, message: 'Placeholder: the import stopped.', ended: 'stopped' as const };
       const base = { id: randomUUID(), sourcePath: path, counts: NO_COUNTS, message: null, issues: [] };
       if (!bytes || bytes.toString() === 'broken') {
         items.push({ ...base, format: 'media', outcome: 'failed', name, target: null });

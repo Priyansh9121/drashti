@@ -185,8 +185,8 @@ export interface ImportTimings {
 
 export type ImportResult =
   | { ok: true; run: ImportRunSummary; timings?: ImportTimings }
-  /** `stopped`: the import's process ended in the middle of it, at one of its files. */
-  | { ok: false; message: string; stopped?: true };
+  /** `ended`: 'stopped', its process ended by itself in the middle of it, at one of its files; 'cancelled' by the operator. */
+  | { ok: false; message: string; ended?: 'stopped' | 'cancelled' };
 
 export function emptyTotals(): ImportTotals {
   return {

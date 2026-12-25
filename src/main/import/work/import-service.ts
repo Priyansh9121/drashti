@@ -187,7 +187,7 @@ export class ImportService {
   private enqueue(work: Omit<Job, 'runId' | 'resolve'>, signal?: AbortSignal): Promise<ImportResult> {
     return new Promise((resolve) => {
       if (signal?.aborted) {
-        resolve({ ok: false, message: CANCELLED });
+        resolve({ ok: false, message: CANCELLED, ended: 'cancelled' });
         return;
       }
       const job: Job = { ...work, runId: randomUUID(), resolve };
@@ -208,7 +208,7 @@ export class ImportService {
     const waiting = this.queue.findIndex((j) => j.runId === runId);
     if (waiting >= 0) {
       const [job] = this.queue.splice(waiting, 1);
-      job?.resolve({ ok: false, message: CANCELLED });
+      job?.resolve({ ok: false, message: CANCELLED, ended: 'cancelled' });
       this.sayOver(runId);
       this.checkHold();
       return true;
@@ -400,7 +400,7 @@ export class ImportService {
             : `The import ${this.cancelLimit ? 'was stopped after Cancel' : 'stopped unexpectedly'} (exit code ${code})`,
         );
         this.recordFailure(job, message);
-        settle({ ok: false, message, stopped: true }, null);
+        settle({ ok: false, message, ended: this.cancelLimit ? 'cancelled' : 'stopped' }, null);
       },
     };
     this.active = active;

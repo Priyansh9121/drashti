@@ -13,6 +13,7 @@ import { formatBytes } from '../../../shared/words/format';
 import type {
   AutomaticImportNotice,
   ImportItemReport,
+  ImportRunStatus,
   ImportOptions,
   RefusedImport,
 } from '../../../shared/library/import';
@@ -20,7 +21,7 @@ import type { Db } from '../../db/base/database';
 import { folderEntries } from '../../files/folder-entries';
 import { madeFrom } from '../../playlists/folder-playlist';
 import { type Found, heldStill, type Seen } from '../../playlists/smart-folders';
-import { type FolderImport, ImportStops, STOPS_IT } from './import-stops';
+import { type FolderImport, ImportStops, STOPS_IT, type Taken } from './import-stops';
 import type { CutSeen } from './whole-file';
 import { UNFINISHED_MS, wholeNow } from './whole-file';
 import { unreadPictureWords } from '../../../shared/video-and-sound/media';
@@ -71,7 +72,7 @@ export interface DropFolderDeps {
   dataDir: string;
   /** The normal import. Resolves when it has ended. */
   importFiles(paths: string[], options: ImportOptions): Promise<FolderImport>;
-  report(runId: string): { items: ImportItemReport[] } | null;
+  report(runId: string): { status: ImportRunStatus; items: ImportItemReport[] } | null;
   /** The stream is on air or recording: what held still waits. */
   onAir(): boolean;
   /** Simple Mode omits the batch success notice. */
@@ -529,13 +530,12 @@ export class DropFolder {
       );
   }
 
-  /** Whether the import's process stopped with these in it. */
   private async take(
     folder: string,
     names: readonly string[],
     files: ReadonlyMap<string, Found>,
     anyway: boolean,
-  ): Promise<boolean> {
+  ): Promise<Taken> {
     const given = names.map((name) => ({ path: join(folder, name), relative: name }));
     const result = await this.deps.importFiles(
       given.map((g) => g.path),
@@ -545,9 +545,9 @@ export class DropFolder {
     if (!result.ok) {
       // Tried again at the next look.
       this.deps.log('warn', 'Drop folder: files could not be imported');
-      return result.stopped === true;
+      return result.ended ?? 'taken';
     }
-    const items = this.deps.report(result.runId)?.items ?? [];
+    const { status, items } = this.deps.report(result.runId) ?? { status: 'done', items: [] };
     const made = madeFrom(items, given);
     const at = new Date(this.deps.now()).toISOString();
     // What each file taken was stored as (a picture, a video or a sound), for the notice.
@@ -589,6 +589,6 @@ export class DropFolder {
         `${plural(taken, ...batchWords(took))} from the drop folder ${taken === 1 ? 'is' : 'are'} in Media.`,
       );
     this.changed();
-    return false;
+    return status === 'cancelled' ? status : 'taken';
   }
 }

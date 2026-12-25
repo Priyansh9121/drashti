@@ -331,7 +331,7 @@ export class PlaylistRepo {
   makeRoom(kind: ImportSource['kind'], path: string): string[] {
     const changed = this.db.prepare(
       `${TREE} SELECT 1 FROM playlists WHERE id IN (SELECT id FROM sub)
-         AND (source_path IS NOT ? OR updated_at <> created_at OR shuffle = 1 OR repeat_all = 1) LIMIT 1`,
+         AND (source_path IS NOT ? OR updated_at <> created_at OR shuffle = 1 OR repeat_all = 1 OR settings IS NOT NULL) LIMIT 1`,
     );
     const letGo = this.db.prepare(
       `${TREE} UPDATE playlists SET source_kind = NULL, source_path = NULL, source_hash = NULL

@@ -15,7 +15,7 @@ import type { Db } from '../db/base/database';
 import type { PlaylistRepo } from '../db/playlists/playlists';
 import { folderEntries } from '../files/folder-entries';
 import { extOf, formatOf } from '../import/files/scan';
-import { type FolderImport, ImportStops } from '../import/files/import-stops';
+import { type FolderImport, ImportStops, type Taken } from '../import/files/import-stops';
 import type { CutSeen } from '../import/files/whole-file';
 import { UNFINISHED_MS, wholeNow } from '../import/files/whole-file';
 import { addToFolderParts, folderItems, freeName, madeFrom, type FolderFile } from './folder-playlist';
@@ -725,23 +725,28 @@ export class SmartFolders {
       missing: this.missingCount(playlistId),
     });
     if (marked) this.deps.changed(playlistId);
-    if (whole.length > 0 && !waiting)
-      await f.stops.take(
-        whole,
-        found.files,
-        (part) => this.importReady(playlistId, f, part, found.files, rows),
-        () => this.followed.get(playlistId) === f && !(this.deps.onAir?.() ?? false),
-      );
+    if (whole.length === 0 || waiting) return;
+    const wentOn = await f.stops.take(
+      whole,
+      found.files,
+      (part) => this.importReady(playlistId, f, part, found.files, rows),
+      () => this.followed.get(playlistId) === f && !(this.deps.onAir?.() ?? false),
+    );
+    if (wentOn) return;
+    // Cancelled: what it never came to does not begin again by itself either.
+    for (const relative of whole) {
+      const s = found.files.get(relative);
+      if (s && f.pending.delete(relative)) f.later.set(relative, { ...s, room: null });
+    }
   }
 
-  /** Whether the import's process stopped with these in it. */
   private async importReady(
     playlistId: string,
     f: Followed,
     ready: readonly string[],
     files: ReadonlyMap<string, Found>,
     rows: ReadonlyMap<string, Row>,
-  ): Promise<boolean> {
+  ): Promise<Taken> {
     const given: FolderFile[] = ready.map((relative) => ({
       path: join(f.folder, ...relative.split('/')),
       relative,
@@ -751,17 +756,18 @@ export class SmartFolders {
       given.map((g) => g.path),
       { onConflict: 'replace', automatic: true },
     );
+    if (!result.ok && result.ended === 'cancelled') return result.ended;
     for (const g of given) f.pending.delete(g.relative);
     if (!result.ok) {
       this.deps.log('warn', 'Smart playlists: files from a followed folder could not be imported');
       this.setView(f, { adding: f.pending.size });
-      return result.stopped === true;
+      return result.ended ?? 'taken';
     }
     const { status, items } = this.deps.report(result.runId) ?? { status: 'done', items: [] };
     const made = madeFrom(items, given);
     const later = await this.notCameTo(given, made, items, status === 'cancelled');
     // The playlist was deleted meanwhile: nothing to add them to.
-    if (this.followed.get(playlistId) !== f) return false;
+    if (this.followed.get(playlistId) !== f) return 'taken';
     for (const g of given) {
       const room = later.get(g.relative);
       const s = files.get(g.relative);
@@ -825,7 +831,7 @@ export class SmartFolders {
     this.setView(f, { adding: f.pending.size, missing: this.missingCount(playlistId) });
     this.deps.changed(playlistId);
     this.deps.importNotice({ runId: result.runId });
-    return false;
+    return status === 'cancelled' ? status : 'taken';
   }
 
   /**
