@@ -282,6 +282,11 @@ export interface PlaylistSummary {
 /** This computer's video input of a name (shared/video-and-sound/video-inputs.ts inputNamed), or null. */
 export type InputLookup = (name: string) => VideoInput | null;
 
+/** A playlist or folder and all in it, none of them deleted, as `sub`. */
+const TREE = `WITH RECURSIVE sub(id) AS (
+  SELECT id FROM playlists WHERE id = ? AND deleted_at IS NULL
+  UNION ALL SELECT p.id FROM playlists p JOIN sub ON p.parent_id = sub.id WHERE p.deleted_at IS NULL)`;
+
 export class PlaylistRepo {
   private readonly shastra: ShastraRepo;
   /**
@@ -324,15 +329,12 @@ export class PlaylistRepo {
    * That one stays as it is, no longer the file's. The names of those.
    */
   makeRoom(kind: ImportSource['kind'], path: string): string[] {
-    const tree = `WITH RECURSIVE sub(id) AS (
-      SELECT id FROM playlists WHERE id = ?
-      UNION ALL SELECT p.id FROM playlists p JOIN sub ON p.parent_id = sub.id WHERE p.deleted_at IS NULL)`;
     const changed = this.db.prepare(
-      `${tree} SELECT 1 FROM playlists WHERE id IN (SELECT id FROM sub)
+      `${TREE} SELECT 1 FROM playlists WHERE id IN (SELECT id FROM sub)
          AND (source_path IS NOT ? OR updated_at <> created_at OR shuffle = 1 OR repeat_all = 1) LIMIT 1`,
     );
     const letGo = this.db.prepare(
-      `${tree} UPDATE playlists SET source_kind = NULL, source_path = NULL, source_hash = NULL
+      `${TREE} UPDATE playlists SET source_kind = NULL, source_path = NULL, source_hash = NULL
          WHERE id IN (SELECT id FROM sub)`,
     );
     const kept: string[] = [];
@@ -344,13 +346,18 @@ export class PlaylistRepo {
     return kept;
   }
 
+  /** How many playlists and folders the file brought are in the library still: these, and all in them. */
+  stillHere(ids: readonly string[], path: string): number {
+    const count = this.db
+      .prepare(`${TREE} SELECT COUNT(*) FROM playlists WHERE id IN (SELECT id FROM sub) AND source_path = ?`)
+      .pluck();
+    return ids.reduce((sum, id) => sum + (count.get(id, path) as number), 0);
+  }
+
   /** The places the import kept, with this hint, for what it did not find: in these playlists and all in them. */
   keptPlaces(ids: readonly string[], hint: string): { id: string; label: string }[] {
     const places = this.db.prepare(
-      `WITH RECURSIVE sub(id) AS (
-         SELECT id FROM playlists WHERE id = ? AND deleted_at IS NULL
-         UNION ALL SELECT p.id FROM playlists p JOIN sub ON p.parent_id = sub.id WHERE p.deleted_at IS NULL)
-       SELECT id, label FROM playlist_items
+      `${TREE} SELECT id, label FROM playlist_items
         WHERE playlist_id IN (SELECT id FROM sub) AND kind = 'placeholder' AND hint = ? AND deleted_at IS NULL`,
     );
     return ids.flatMap((id) => places.all(id, hint) as { id: string; label: string }[]);

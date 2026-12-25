@@ -358,6 +358,27 @@ describe('importing ProPresenter 6 files', () => {
     ]);
   });
 
+  it('brings one playlist deleted out of an imported folder back when its file, unchanged, is imported again', async () => {
+    const t = setup();
+    const file = t.write(
+      'Default.pro6pl',
+      pp6Playlist([
+        { name: 'Sunday', entries: [{ header: 'Opening' }] },
+        { name: 'Monday', entries: [] },
+      ]),
+    );
+    await t.run([file]);
+    const names = () => t.playlists.list().map((p) => p.name);
+    expect(names()).toEqual(['Services', 'Sunday', 'Monday']);
+    t.playlists.remove(t.playlists.list().flatMap((p) => (p.name === 'Sunday' ? [p.id] : [])));
+    expect((await t.run([file])).report?.items[0]).toMatchObject({
+      outcome: 'replaced',
+      message: 'Whole again, as its file has it.',
+    });
+    expect(names()).toEqual(['Services', 'Sunday', 'Monday']);
+    expect((await t.run([file])).report?.items[0]?.outcome).toBe('skipped');
+  });
+
   it('keeps what a person made in an imported folder when its changed file is imported again, and says so', async () => {
     const t = setup();
     const sunday = (...headers: string[]) =>
@@ -374,7 +395,7 @@ describe('importing ProPresenter 6 files', () => {
     sunday('Opening', 'New');
     const again = (await t.run([file])).report?.items[0];
     const stays =
-      '“Services” stays as it is in Drashti, with anything changed or added there: its changed file came in beside it.';
+      '“Services” stays as it is in Drashti, with anything changed or added there: what its file holds now came in beside it.';
     expect(again).toMatchObject({
       outcome: 'kept-both',
       message: stays,

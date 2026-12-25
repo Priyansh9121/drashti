@@ -1918,14 +1918,13 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     where: Where,
     kind: SourceKind,
     doc: ParsedPlaylistDoc,
-    earlier: { id: string }[],
+    ids: readonly string[],
   ) => {
     const named = (lists: readonly ParsedPlaylist[]): NamedPresentation[] =>
       lists.flatMap((l) => [...l.items.filter((i) => i.kind === 'presentation'), ...named(l.children)]);
     const all = named(doc.playlists);
     const found: { place: string; presentation: string; item: NamedPresentation }[] = [];
     const issues: ImportIssue[] = [];
-    const ids = earlier.map((e) => e.id);
     for (const place of playlists.keptPlaces(ids, NOT_FOUND)) {
       const [item, ...others] = all.filter((i) => i.name === place.label);
       if (!item) continue;
@@ -1968,8 +1967,13 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
   const importPlaylist = async (where: Where, kind: SourceKind, hash: string, doc: ParsedPlaylistDoc) => {
     const base = { sourcePath: where.sourcePath, format: reportFormat(kind), counts: NO_COUNTS };
     const earlier = playlists.findImported(kind, where.sourcePath);
-    if (earlier.some((e) => e.hash === hash)) {
-      await findAgain(where, kind, doc, earlier);
+    const same = earlier.some((e) => e.hash === hash);
+    const count = (lists: readonly ParsedPlaylist[]): number =>
+      lists.reduce((sum, l) => sum + 1 + count(l.children), 0);
+    // One of its playlists deleted here since comes back with the file: it is imported whole.
+    const ids = earlier.map((e) => e.id);
+    if (same && playlists.stillHere(ids, where.sourcePath) >= count(doc.playlists)) {
+      await findAgain(where, kind, doc, ids);
       return;
     }
     // The presentations it names come first (they may need importing now).
@@ -2039,8 +2043,10 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         const [one = ''] = kept;
         const stays =
           kept.length === 1
-            ? `“${one}” stays as it is in Drashti, with anything changed or added there: its changed file came in beside it.`
-            : `${plural(kept.length, 'playlist')} stay as they are in Drashti, with anything changed or added there: their changed file came in beside them.`;
+            ? `“${one}” stays as it is in Drashti, with anything changed or added there: what its file holds now came in beside it.`
+            : `${plural(kept.length, 'playlist')} stay as they are in Drashti, with anything changed or added there: what their file holds now came in beside them.`;
+        const updated = same ? 'Whole again, as its file has it.' : 'Updated from the changed file.';
+        const message = kept.length > 0 ? stays : earlier.length > 0 ? updated : null;
         const lists = doc.playlists.map(convert).map((list) => ({
           ...list,
           name: earlier.length > 0 ? freeName(playlists, list.name) : list.name,
@@ -2052,7 +2058,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
           name: doc.name,
           target: counts.ids[0] ? { kind: 'playlist', id: counts.ids[0] } : null,
           counts: { ...NO_COUNTS, playlists: counts.playlists, media: media.count },
-          message: kept.length > 0 ? stays : earlier.length > 0 ? 'Updated from the changed file.' : null,
+          message,
           issues: [
             ...(kept.length > 0
               ? [{ severity: 'warning' as const, code: 'playlist-kept', message: stays, fix: null }]
