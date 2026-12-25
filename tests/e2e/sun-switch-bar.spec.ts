@@ -56,10 +56,15 @@ interface Barred {
 const watch = (win: Page) =>
   win.evaluate(() => {
     const seen = (part: Element): [number, number] => {
-      // What is cut off is neither drawn nor pressed.
-      const { left, right, width } = part.getBoundingClientRect();
-      const cut = /^inset\(\S+ ([\d.]+)%/u.exec(getComputedStyle(part).clipPath)?.[1] ?? 0;
-      return [left, right - (width * Number(cut)) / 100];
+      // What is cut off, of it or of what it stands in, is neither drawn nor pressed.
+      const box = part.getBoundingClientRect();
+      let { right } = box;
+      for (let at: Element | null = part; at?.closest('[data-top-keys] *'); at = at.parentElement) {
+        const cut = /^inset\(\S+ ([\d.]+)%/u.exec(getComputedStyle(at).clipPath)?.[1] ?? 0;
+        const whole = at.getBoundingClientRect();
+        right = Math.min(right, whole.right - (whole.width * Number(cut)) / 100);
+      }
+      return [box.left, right];
     };
     const barred: Barred = {
       frames: [],
@@ -415,6 +420,7 @@ test('it stays open under the hand and closes when the hand has gone, never a ke
     // A double press on the key is one.
     await away(win);
     await key.dblclick();
+    await expect(pill).toBeVisible();
     await holdStill(() => pill.isVisible(), 600, 'the second press of a double one closes nothing');
     await expect(html).toHaveAttribute('data-appearance', 's92');
 
