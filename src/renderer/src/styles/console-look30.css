@@ -486,11 +486,18 @@
   html[data-arrangement='console'][data-window-look='depth'][data-appearance] [data-header] {
     --color-header-field: var(--console-hdd);
   }
-  /* The screens' count, on a solid disc its number reads on (7:1), with more contrast asked for too. */
+  /* The screens' count, on a solid disc its number reads on (7:1), with more contrast asked for too. A gold thinned over
+     black looks olive (hue 66 to 120, darker than the middle): there it is a warm brown, as light as it was. */
   html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-header]
     .bg-header-field\/25 {
-    background-color: var(--console-hdc);
+    background-color: oklch(
+      from var(--console-hdc) l c
+        calc(
+          h - (h - 58) * clamp(0, (0.5 - l) * 99, 1) * clamp(0, (h - 66) * 99, 1) *
+            clamp(0, (120 - h) * 99, 1)
+        )
+    );
   }
   html[data-arrangement='console'][data-window-look='depth'][data-appearance]
     [data-header]

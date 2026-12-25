@@ -313,12 +313,12 @@ test('between the panes the silk is one soft light, never a bright bar, and a pa
     await win.getByTestId('presentation-row').filter({ hasText: 'Kirtan' }).first().click();
     const pane = win.getByTestId('slide-grid');
     await expect(pane).toBeVisible();
-    const worst = new Map<string, number>();
     for (const size of sizes) {
       await sizeOperatorWindow(app, win, size);
       await win.mouse.move(size.width - 1, size.height - 1);
       const box = await pane.boundingBox();
-      if (!box) throw new Error('no pane');
+      const fold = await win.getByTestId('left-fold').boundingBox();
+      if (!box || !fold) throw new Error('no pane');
       for (const id of SILK) {
         await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), id);
         await expect(win.locator('html')).toHaveAttribute('data-appearance', id);
@@ -329,25 +329,31 @@ test('between the panes the silk is one soft light, never a bright bar, and a pa
           const i = (Math.round(y) * width + Math.round(x)) * 4;
           return light([rgba[i] ?? 0, rgba[i + 1] ?? 0, rgba[i + 2] ?? 0]);
         };
-        let [bar, edge] = [1, 99];
-        // Down both sides, off the round corners: four px out in the gap, three px in on the pane, and its own line.
+        const lightest = (x: number, y: number) =>
+          Math.max(...Array.from({ length: 21 }, (_, i) => at(x, y + i - 10)));
+        let [bar, rows, unseen] = [1, 0, 0];
+        // Down both sides, off the round corners and below the keys that fold the columns, which lie in the gap at its
+        // top: four px out in the gap, three px in on the pane, and its own line.
         for (const [out, line, inside] of [
           [box.x - 4, box.x, box.x + 3],
           [box.x + box.width + 3, box.x + box.width - 1, box.x + box.width - 4],
         ] as const)
-          for (let y = box.y + 16; y < box.y + box.height - 16; y++) {
-            bar = Math.max(bar, between(at(out, y), at(inside, y)));
-            edge = Math.min(
-              edge,
-              Math.max(between(at(line, y), at(inside, y)), between(at(out, y), at(inside, y))),
-            );
+          for (let y = fold.y + fold.height + 20; y < box.y + box.height - 16; y++) {
+            // A fold runs aslant and its upper edge is steep, so seven px on it is a few px higher or lower: its crest in
+            // the gap against its crest on the pane, within ten. Where nothing runs through, every px is its own crest.
+            if (at(out, y) >= lightest(out, y)) bar = Math.max(bar, between(at(out, y), lightest(inside, y)));
+            rows++;
+            if (Math.max(between(at(line, y), at(inside, y)), between(at(out, y), at(inside, y))) < 1.03)
+              unseen++;
           }
-        worst.set(id, Math.max(worst.get(id) ?? 1, bar));
+        const edge = 1 - unseen / rows;
         // A shade is drawn in whole steps of 255: 1.25, and what that rounding makes of it.
         if (bar > 1.27)
           bars.push(`${id} ${String(size.width)}: the gap ${bar.toFixed(2)} to 1 against the pane`);
-        if (edge < 1.03) edges.push(`${id} ${String(size.width)}: the pane's edge ${edge.toFixed(3)} to 1`);
-        said.push(`${id} ${String(size.width)} gap ${bar.toFixed(2)} edge ${edge.toFixed(2)}`);
+        // A light of the silk may cross the line and be as light as it for a few px.
+        if (edge < 0.95)
+          edges.push(`${id} ${String(size.width)}: the pane's edge seen on ${edge.toFixed(3)} of it`);
+        said.push(`${id} ${String(size.width)} gap ${bar.toFixed(2)} edge seen ${edge.toFixed(3)}`);
       }
     }
   } finally {

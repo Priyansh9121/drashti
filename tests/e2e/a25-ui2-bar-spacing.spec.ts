@@ -1,4 +1,3 @@
-import { cssPaint30 } from './css-paint30';
 import { DEFAULT_DARK, DEFAULT_LIGHT, activePaint } from './approved-appearance-axis';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
@@ -8,7 +7,10 @@ import type { EngineState } from '../../src/shared/engine/state';
 import { initialEngineState } from '../../src/shared/engine/state';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../src/shared/lower-thirds';
 import type { PageGlobals } from './helpers';
-import { launchApp, OWN_APPEARANCE, operatorPage, operatorReady } from './helpers';
+import { launchApp, letTimePass, OWN_APPEARANCE, operatorPage, operatorReady } from './helpers';
+import { filledAs } from './panel-paints';
+import { decodePng } from './png-decode';
+import { contrastRatio } from '../../src/shared/contrast';
 import { columnsLaidOutFor } from './window-size';
 
 // Own new spec only. Snapshot fixtures reach the real operator renderer through its normal IPC subscription;
@@ -114,6 +116,45 @@ async function appearance(app: ElectronApplication, win: Page, look: Look): Prom
   // Depth-all (s60-ui1-depth): every built-in appearance draws Depth, so the named Black and White do too, as
   // appearance-service.test.ts pins ("Black, White and other named choices keep Depth").
   await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
+}
+
+/**
+ * How far each clear's line stands from the bar just outside it, as the picture shows them, in the middle of its two long
+ * sides. (On a screen of one pixel to a px the short ones can lie half way between two, as the words' widths have it, and
+ * are then two pixels of half the strength.)
+ */
+async function linesAgainstTheBar(win: Page) {
+  const { width, rgba } = decodePng(await win.screenshot({ scale: 'css', animations: 'disabled' }));
+  const at = (x: number, y: number) =>
+    [0, 1, 2].map((i) => rgba[(Math.floor(y) * width + Math.floor(x)) * 4 + i] ?? 0) as [
+      number,
+      number,
+      number,
+    ];
+  const hex = (c: readonly number[]) => `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+  const lines = [];
+  for (const room of await win.locator('[data-clear-room]').all()) {
+    const box = await room.locator('button').boundingBox();
+    if (!box) throw new Error('No room for a clear');
+    const x = box.x + box.width / 2;
+    const [top, foot] = [Math.round(box.y), Math.round(box.y + box.height)];
+    for (const [side, on, beside] of [
+      // Inside the key's own border, which is clear here.
+      ['top', top + 1, top - 3],
+      ['foot', foot - 2, foot + 2],
+    ] as const) {
+      const [mark, bar] = [hex(at(x, on)), hex(at(x, beside))];
+      lines.push({
+        layer: await room.getAttribute('data-clear-room'),
+        side,
+        mark,
+        bar,
+        against: contrastRatio(mark, bar),
+      });
+    }
+  }
+  expect(lines.length).toBeGreaterThanOrEqual(6);
+  return lines;
 }
 
 async function helpState(win: Page, on: boolean, alt = false): Promise<void> {
@@ -683,6 +724,18 @@ for (const simple of [false, true])
               });
             });
             records.push({ width, forcedColors, paint });
+            const { mu } = activePaint(look === 'depth-light' ? DEFAULT_LIGHT.id : DEFAULT_DARK.id);
+            const line = await filledAs(
+              win,
+              `color-mix(in srgb, ${mu} ${look === 'depth-light' ? '60%' : '54%'}, transparent)`,
+            );
+            if (forcedColors === 'none') {
+              await letTimePass(win, 300, 'a state sent a moment ago has faded in');
+              expect(
+                (await linesAgainstTheBar(win)).filter(({ against }) => against < 3),
+                `${width}: each waiting clear's line at 3 to 1 against the bar beside it`,
+              ).toEqual([]);
+            }
             for (const frame of paint) {
               if ((forcedColors === 'active' && frame.outerFill) || frame.innerFrames > 0)
                 paintDefects.push(`${width}, ${forcedColors}: ${JSON.stringify(frame)}`);
@@ -697,10 +750,10 @@ for (const simple of [false, true])
               );
               if (forcedColors === 'none') {
                 // alpha.31 (the owner's 3D keys, 22 Dec 2026): what cannot be pressed is no key. It lies flat in the bar,
-                // no fill of its own, inside the palette's one faint line, painted inset (no physical outline).
-                const paint = activePaint(look === 'depth-light' ? DEFAULT_LIGHT.id : DEFAULT_DARK.id);
+                // no fill of its own, inside one line, painted inset (no physical outline). In a colour of glass, as these
+                // are since 25 Dec 2026, that line is the quiet words' own, clear enough to find the place by (below).
                 expect(frame.outerFillColour).toBe('rgba(0, 0, 0, 0)');
-                expect(frame.outerShadow).toContain(`${cssPaint30(paint.ln)} 0px 0px 0px 1px inset`);
+                expect(frame.outerShadow).toContain(`${line} 0px 0px 0px 1px inset`);
               }
             }
             // Pro's empty clears are native-disabled. Simple's remain keyboard stops with their ring.

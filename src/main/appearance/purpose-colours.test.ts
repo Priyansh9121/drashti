@@ -2,7 +2,11 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { contrastRatio, luminance, over } from '../../shared/contrast';
-import { APPROVED_COLOURS_30, approvedConsoleVars30, type ApprovedColour30 } from '../../shared/appearance/approved-look30';
+import {
+  APPROVED_COLOURS_30,
+  approvedConsoleVars30,
+  type ApprovedColour30,
+} from '../../shared/appearance/approved-look30';
 import { oklabMix } from '../../shared/appearance/oklab';
 
 /*
@@ -231,7 +235,11 @@ describe('the eight made for a purpose', () => {
   it('let every word of a row read, 7 to 1, pointed at and pressed, on every ground', () => {
     // Its quiet words are its full ones then: with any light that is seen (1.2 to 1) they came to 4.7 in one of these.
     const css = readFileSync(resolve('src/renderer/src/styles/glass-material.css'), 'utf8');
-    const rule = /:is\((\.d-row[^)]*)\):not\([^)]*\):is\(:hover, :active\) \{([^}]*)\}/u.exec(css);
+    // However its lines are broken.
+    const rule =
+      /:is\( ?(\.d-row[^)]*?) ?\):not\( ?:disabled, \[aria-disabled='true'\], \[aria-current='true'\], \[aria-selected='true'\] ?\):is\( ?:hover, :active ?\) \{([^}]*)\}/u.exec(
+        css.replace(/\s+/gu, ' '),
+      );
     for (const row of ['.d-row', 'data-follow-row31', 'slide-thumb', 'menuitem', "role='option'", 'label'])
       expect(rule?.[1]).toContain(row);
     for (const words of ['--color-muted', '--color-faint'])

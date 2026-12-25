@@ -145,6 +145,12 @@ const WAYS: readonly (readonly [why: string, ways: readonly string[]])[] = [
     'the line of light from the top bar’s card to its key (top-cards.css): the card first 19, 19 / 21, 19',
     ['linear-gradient(to right, C, C 70%)'],
   ],
+  [
+    // Square corners. Timed on 25 Dec 2026 in s82 and s83, three fresh starts each way, Today first shown in the colour and
+    // come back to: again 18, 18, 33 / 18, 18, 17 and 18, 18, 18 / 18, 18, 18.
+    'the soft end of the plates under Today’s words in glass (glass-material.css): first 50, 33, 50 / 33, 33, 33 and 34, 33, 18 / 33, 34, 33',
+    ['a blur round a 0 px corner (C 0px 0px 12px 8px)'],
+  ],
 ];
 /** Ways allowed in one place alone, by where the readers say it is. */
 const PLACED: readonly RegExp[] = [
