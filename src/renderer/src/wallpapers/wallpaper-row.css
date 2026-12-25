@@ -76,6 +76,25 @@
   color: var(--wallpaper-text);
 }
 
+/* One key and no half of one: the rail's, as large as a playlist's tile there (operator/left-rail.css), and the on and off
+   at the foot of the chooser that it opens. Over the rules that join two halves (styles/console-look30.css,
+   styles/buttons31.css). */
+.arrangement-wallpaper-row[data-one-key] {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 4px 12px;
+
+  & > .arrangement-wallpaper-main {
+    height: 36px;
+    border-radius: 10px !important;
+    clip-path: none !important;
+
+    &[data-testid='wallpaper-choose'] {
+      justify-content: center !important;
+      padding: 0 !important;
+    }
+  }
+}
+
 .arrangement-wallpaper-row > button > * {
   pointer-events: none;
 }

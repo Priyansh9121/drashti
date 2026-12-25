@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, type Ref } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { onPagePress } from '../ui/page-press';
 import type { WallpaperPickerBox } from './wallpaper-picker';
@@ -18,10 +18,12 @@ export interface WallpaperPickerProps {
   zone?: 'left' | 'right';
   panelRef?: Ref<HTMLDivElement>;
   opener?: () => HTMLElement | null;
+  /** Under the wallpapers. */
+  foot?: ReactNode;
 }
 
 /** The approved non-modal view, using the existing panel’s commands, dialogs and undo paths. */
-export function WallpaperPickerView({ onClose, box, zone = 'left', panelRef }: WallpaperPickerProps) {
+export function WallpaperPickerView({ onClose, box, zone = 'left', panelRef, foot }: WallpaperPickerProps) {
   return (
     <div
       ref={panelRef}
@@ -60,6 +62,7 @@ export function WallpaperPickerView({ onClose, box, zone = 'left', panelRef }: W
       }}
     >
       <WallpapersPanel fill picker onClose={onClose} onChosen={onClose} />
+      {foot}
     </div>
   );
 }

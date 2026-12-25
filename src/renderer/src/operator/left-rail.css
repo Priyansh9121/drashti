@@ -152,24 +152,3 @@
     display: none;
   }
 }
-
-/* The Wallpaper under it keeps its on and off, as its picture alone, as wide as a tile; what it shows is chosen with the
-   column open. One key now and no half of one: over the rules that join its two halves (styles/console-look30.css,
-   styles/buttons31.css). */
-.arrangement-grid[data-left-rail] .arrangement-wallpaper-row {
-  grid-template-columns: minmax(0, 1fr);
-  padding-inline: 12px;
-
-  & > .arrangement-wallpaper-main {
-    justify-content: center !important;
-    padding: 0 !important;
-    border-radius: 10px !important;
-    clip-path: none !important;
-    & > :is(.arrangement-wallpaper-words, kbd) {
-      display: none;
-    }
-  }
-  & > .arrangement-wallpaper-choose {
-    display: none;
-  }
-}
