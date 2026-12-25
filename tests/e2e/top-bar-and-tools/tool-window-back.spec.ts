@@ -8,10 +8,11 @@ import {
   operatorPage,
   operatorReady,
   type PageGlobals,
+  slidesOf,
   windowShowing,
 } from '../helpers/helpers';
 import { logText } from '../helpers/log-lines';
-import { setUpPlaceholderShow } from '../helpers/shows/placeholder-show';
+import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from '../helpers/shows/placeholder-show';
 
 /*
  * alpha.31: a Messages, Timers or Picture in Picture window, or the window for Zoom, whose process dies is loaded again
@@ -112,6 +113,10 @@ async function whole(app: ElectronApplication, kind: keyof typeof PAGE) {
       { message: `${kind} opens`, timeout: 30_000, intervals: [500] },
     )
     .toBe(true);
+  // However busy the computer: a page answers in turn, so what Playwright asked it before this is answered too. One
+  // that has died already is asked nothing more.
+  const page = await windowShowing(app, (p) => p.url().includes(PAGE[kind]), kind);
+  await page.evaluate(() => true).catch(() => undefined);
   return windowOf(app, kind);
 }
 
@@ -218,14 +223,21 @@ test('the window for Zoom is back with its picture though the picture stands sti
 test('each comes back behind the operator window, which keeps the keyboard: Space stays Next', async () => {
   needsRealScreen();
   test.setTimeout(180_000);
-  const { app, win, slideUp } = await sabha();
+  const { app, win } = await sabha();
+  // Up from its row, as an operator puts it up. Put up past the window, another presentation stays chosen in the middle,
+  // and Next starts that one, at its first slide (actions.ts, nextOpens).
+  await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
+  await slidesOf(win, KIRTAN).nth(0).click();
+  const upNow = (slide: number, message: string) =>
+    expect(win.getByTestId('live-text'), message).toContainText(`${KIRTAN} · slide ${String(slide)} of 5`);
+  await upNow(1, 'the first slide');
   /** Where a key pressed now goes: the window in front, and the page that has the keyboard. */
   const keyboard = () =>
     app.evaluate(({ BrowserWindow, webContents }) => {
       const page = (url: string | undefined) => /([\w-]+)\.html/u.exec(url ?? '')?.[1] ?? 'none';
       return `${page(BrowserWindow.getFocusedWindow()?.webContents.getURL())}, ${page(webContents.getFocusedWebContents()?.getURL())}`;
     });
-  for (const kind of KINDS) {
+  for (const [i, kind] of KINDS.entries()) {
     const was = await open(app, win, kind);
     // Just opened it is in front itself: this look sees who has the keyboard.
     const own = kind === 'pip' || kind === 'zoom' ? kind : 'tools';
@@ -242,14 +254,13 @@ test('each comes back behind the operator window, which keeps the keyboard: Spac
       1500,
       `${kind} is back behind the operator window`,
     );
-    const before = await slideUp();
     // To the page that has the keyboard, not to the operator's by name (as Playwright's own key would go).
     await app.evaluate(({ webContents }) => {
       const page = webContents.getFocusedWebContents();
       page?.sendInputEvent({ type: 'keyDown', keyCode: 'Space' });
       page?.sendInputEvent({ type: 'keyUp', keyCode: 'Space' });
     });
-    await expect.poll(slideUp, { message: `Next with ${kind} back` }).not.toBe(before);
+    await upNow(i + 2, `Next with ${kind} back`);
   }
   await app.close();
 });
