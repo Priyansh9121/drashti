@@ -447,7 +447,7 @@ const watchHall = (page: Page) =>
       if (scene.querySelector('[data-layer="blackout"]')) return true;
       const shows = (el: Element) => {
         const s = getComputedStyle(el);
-        return s.visibility !== 'hidden' && Number(s.opacity) > 0.01;
+        return s.display !== 'none' && s.visibility !== 'hidden' && Number(s.opacity) > 0.01;
       };
       for (const el of scene.querySelectorAll<HTMLElement>('[data-bg-slot]'))
         if (el.dataset['state'] !== 'loading' && el.dataset['state'] !== 'failed' && shows(el)) return true;
@@ -459,10 +459,11 @@ const watchHall = (page: Page) =>
         )
       )
         return true;
-      // A slide that still waits for its pictures is on the page and not yet to be seen.
+      // A slide that still waits for its pictures is on the page and not yet to be seen. A change drawn by the graphics
+      // chip (Through the universes) hides both slides under its canvas, which is shown once it has drawn them.
       return [
         ...scene.querySelectorAll(
-          '[data-layer="slide"] [data-slide-in], [data-layer="slide"] [data-slide-out]',
+          '[data-layer="slide"] :is([data-slide-in], [data-slide-out], canvas[data-transition-shader])',
         ),
       ].some(shows);
     };

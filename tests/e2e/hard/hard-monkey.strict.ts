@@ -20,6 +20,7 @@ import {
   type Target,
 } from './hard-monkey';
 import { openToolPanel } from '../helpers/seeing/tool-window';
+import { setTransition } from '../helpers/shows/placeholder-slides';
 
 /*
  * alpha.31, the hard testing: a child at the keyboard. A walk by chance over the real window, in Pro and in Simple, at
@@ -604,7 +605,30 @@ test('the rules see a fault made on purpose', async () => {
       ).toEqual([]);
       expect(child.compared, 'all of LIVE').toBe(24 * 14);
     }
-    // A hall that hears nothing more of the show, as one that really stays behind: the find says what it was told last.
+    // A big change from the wallpaper hides the slide under its canvas for nearly 3 s: the hall is not blank then.
+    const [language] = await win.evaluate(() =>
+      (globalThis as PageGlobals).drashti.library.listPresentations(),
+    );
+    await setTransition(win, language?.id ?? '', { kind: 'universes', durationMs: 2800 }, 3);
+    await child.step({ do: 'answers', which: 'clear all', then: 1500 });
+    await win.evaluate(
+      (presentationId) =>
+        (globalThis as PageGlobals).drashti.engine.dispatch({
+          type: 'goLive',
+          presentationId,
+          slideIndex: 1,
+        }),
+      language?.id ?? '',
+    );
+    await expect(
+      hall?.locator('canvas[data-transition-shader]') ?? win.locator('nothing'),
+      'the change is drawn on its canvas',
+    ).toBeVisible();
+    await letTimePass(win, 3500, 'the whole change');
+    expect(await child.step({ do: 'agree' }), 'a big change').toEqual([]);
+    // A hall that really stays behind: told of each change without what changed, it says it has drawn it, so that Drashti's
+    // own watchdog leaves it (one that says nothing it starts again after 5 s, and readLog tells). The find says what it
+    // was told last.
     await child.step({ do: 'put', what: 'long slide', then: 1500 });
     expect(await child.step({ do: 'agree' }), 'the hall hears the show').toEqual([]);
     await app.evaluate(
@@ -613,7 +637,7 @@ test('the rules see a fault made on purpose', async () => {
         if (!page) throw new Error('no page of the hall’s');
         const send = page.send.bind(page);
         page.send = (channel: string, ...args: unknown[]) => {
-          if (channel !== shows) send(channel, ...args);
+          send(channel, ...(channel === shows ? args.map((m) => ({ ...(m as object), ops: [] })) : args));
         };
       },
       { url: hall?.url(), shows: IPC.engine.message },
