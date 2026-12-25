@@ -152,8 +152,8 @@ export const answersLate = (app: ElectronApplication, channel: string, ms: numbe
           ? run
           : async (...args: unknown[]) => {
               kept.a31Asked = (kept.a31Asked ?? 0) + 1;
-              // eslint-disable-next-line no-restricted-syntax -- in the main process: held back, as a busy one is
               await new Promise<void>((resolve) => {
+                // eslint-disable-next-line no-restricted-syntax -- in the main process: held back, as a busy one is
                 setTimeout(resolve, late);
                 (kept.a31Waiting ??= []).push(resolve);
               });
