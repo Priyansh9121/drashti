@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   TOP_BAR_CHIP,
   LINE_GIVES,
+  topBarDayRound,
   UNFOLD_MARGIN,
+  widestCounts,
   topBarFolds,
   topBarRoom,
   topBarSoundHidden,
@@ -131,6 +133,13 @@ describe('topBarRoom: the order the top bar gives way in (the lead’s ruling of
     // Never below the floor, and nothing where nothing long is up.
     expect(side({ words: true, has: 899, floor: 400 })).toBe(false);
     expect(side({ words: true, has: 889, floor: 390 })).toBe(false);
+  });
+
+  it('1c. with nothing live the line gives all it can before the words, down to the floor', () => {
+    const past = (over: Partial<TopBarMeasure>) =>
+      topBarRoom(bar({ count: 0, full: 400, past: true, words: true, ...over })).words;
+    expect(past({ has: 670 })).toBe(true);
+    expect(past({ has: 669 })).toBe(false);
   });
 
   it('2. a long line shortens next, down to the floor, before any tool folds', () => {
@@ -312,5 +321,31 @@ describe('the sound’s part beside the line gives way wholly before any tool fo
       words: false,
       badgeIcon: false,
     });
+  });
+});
+
+describe('topBarDayRound: the time of day gives way first (the lead, 25 Dec 2026)', () => {
+  /** 310 px of states beside the pill and the words, as at 1440 px. */
+  const at = (full: number) => ({ has: 810, wordsRoom: 500, full });
+
+  it('is a round key where what is live does not fit whole beside the pill and the words', () => {
+    expect(topBarDayRound(at(310), true, false)).toBe(false);
+    expect(topBarDayRound(at(311), true, false)).toBe(true);
+  });
+
+  it('having given way stays so for whatever is live next, and is the pill again with nothing live', () => {
+    expect(topBarDayRound(at(200), true, true)).toBe(true);
+    expect(topBarDayRound(at(200), false, true)).toBe(false);
+    expect(topBarDayRound(at(900), false, false)).toBe(false);
+  });
+
+  it('takes a line’s counts at their widest, so no slide tips it', () => {
+    expect(widestCounts('Specimen_Demo_Paper 2 · slide 9 of 12')).toBe(
+      'Specimen_Demo_Paper 2 · slide 00 of 12',
+    );
+    expect(widestCounts('Specimen_Demo_Paper 2 · slide 10 of 12')).toBe(
+      'Specimen_Demo_Paper 2 · slide 00 of 12',
+    );
+    expect(widestCounts('Nothing live')).toBe('Nothing live');
   });
 });

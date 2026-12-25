@@ -53,20 +53,13 @@ export function DaySwitch({ size, onDone }: { size: 'small' | 'large'; onDone?: 
   useLayoutEffect(() => {
     if (!going) settle();
   }, [going, settle]);
-  const glass = (
-    <DayGlass
-      stop={rest}
-      dark={dark}
-      whole={near || going}
-      size={size}
-      // On the way it stays where it is going.
-      paint={() => {
-        const now = pill.current && standing(pill.current);
-        if (going && pill.current && now) paintDay(pill.current, now);
-        else settle();
-      }}
-    />
-  );
+  // On the way it stays where it is going.
+  const paint = useCallback(() => {
+    const now = pill.current && standing(pill.current);
+    if (going && pill.current && now) paintDay(pill.current, now);
+    else settle();
+  }, [going, settle]);
+  const glass = <DayGlass stop={rest} dark={dark} whole={near || going} size={size} paint={paint} />;
   const go = (to: number, then?: () => void) => {
     if (pill.current) void turnTo(to, pill.current).then(then);
   };
@@ -150,10 +143,13 @@ export function DaySwitch({ size, onDone }: { size: 'small' | 'large'; onDone?: 
   );
 }
 
-/** The top bar's: the pill from that width; below it its knob alone, which opens the pill over the bar until it is done. */
-export function HeaderDaySwitch({ wideFrom }: { wideFrom: number }) {
+/**
+ * The top bar's: the pill from that width, unless it has given way to what is live (top-bar-fold.ts); else its knob
+ * alone, which opens the pill over the bar until it is done.
+ */
+export function HeaderDaySwitch({ wideFrom, round = false }: { wideFrom: number; round?: boolean }) {
   const wide = useMediaQuery(`(min-width: ${String(wideFrom)}px)`);
-  return wide ? <DaySwitch size="small" /> : <RoundDaySwitch />;
+  return wide && !round ? <DaySwitch size="small" /> : <RoundDaySwitch />;
 }
 
 function RoundDaySwitch() {
