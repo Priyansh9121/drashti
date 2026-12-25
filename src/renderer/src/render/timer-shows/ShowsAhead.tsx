@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { lookOf, showSize } from '../../../../shared/audience-timer';
 import type { EngineState } from '../../../../shared/engine/state';
 import type { Size } from '../../../../shared/scaling';
@@ -7,8 +7,9 @@ import type { TimerState } from '../../../../shared/timers';
 import { engineNow } from '../clock';
 import { ClockStyleContext } from '../clock-style';
 import { drawsWithoutChip } from '../chipless';
+import { onPointed, pointedNow } from '../pointed';
 import { type Left, whenStill } from '../when-still';
-import { framesAhead, showChanged } from './ahead';
+import { framesAhead, showChanged, timersAre } from './ahead';
 import type { ShowFrame } from './frame';
 import { keepAhead } from './let-go';
 import { canvasSize, madeAhead, showReady } from './paint';
@@ -17,7 +18,10 @@ import { canvasSize, madeAhead, showReady } from './paint';
  * The pictures of the library's animated timers, made before one goes up (alpha.31, ahead.ts), at the very size this
  * page has them: a few of a frame's pictures at a time (store.ts drawnWithin), one show after another, while the show
  * stands still (when-still.ts), so that a press never waits long for them; and never while a timer's animation is up.
+ * The one whose row the operator comes to goes before the others, whatever plays.
  */
+
+const chosenTimer = (): string | null => pointedNow().timerId;
 
 /** The newest ones of the library, at the most: the shows keep about as many pictures. */
 const MOST_TIMERS = 3;
@@ -43,7 +47,9 @@ export function ShowsAhead({
   });
   useEffect(() => {
     showChanged(engineNow());
+    timersAre(show.timers);
   }, [show]);
+  const chosen = useSyncExternalStore(onPointed, chosenTimer, chosenTimer);
   const [resized, setResized] = useState(0);
   useEffect(() => {
     const again = () => {
@@ -55,11 +61,10 @@ export function ShowsAhead({
     };
   }, []);
   // What its pictures are made from; not where it stands: started, paused or reset it has the same ones.
+  const newest = timers.filter((t) => showOf(lookOf(t)) !== null).reverse();
   const wanted = JSON.stringify(
-    timers
-      .filter((t) => showOf(lookOf(t)) !== null)
-      .slice(-MOST_TIMERS)
-      .reverse()
+    [...newest.filter((t) => t.id === chosen), ...newest.filter((t) => t.id !== chosen)]
+      .slice(0, MOST_TIMERS)
       .map((t) => [t.id, t.kind, t.durationMs, t.targetTime, lookOf(t)]),
   );
   useEffect(() => {
@@ -88,6 +93,8 @@ export function ShowsAhead({
         const { width, height } = showSize(look, { width: canvas.width, height: canvas.height });
         const { w, h } = canvasSize((seen * width) / canvas.width, width, height, drawsWithoutChip());
         frames = framesAhead({ look, timer, style: now.current.style }, engineNow(), w, h);
+        // Shown before they are all there, it has at least those that it goes up with.
+        if (ids[0] === chosen) frames.unshift(...frames.slice(-3));
         ready = false;
         void showReady(show, frames[0]?.font ?? '').then(() => {
           ready = true;
@@ -115,8 +122,8 @@ export function ShowsAhead({
       return ids.length > 0 ? 'more' : 'none';
     };
     if (ids.length === 0) return;
-    return whenStill({ turn, rest });
-  }, [wanted, up, resized, canvas.width, canvas.height]);
+    return whenStill({ turn, rest, now: () => chosen !== null && ids[0] === chosen });
+  }, [wanted, chosen, up, resized, canvas.width, canvas.height]);
   return (
     <div
       ref={ref}

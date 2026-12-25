@@ -1467,7 +1467,7 @@ function LowerThirdPicture({
       userLogo: shown.logo ? <LogoPicture media={shown.logo.media} /> : undefined,
     } as const;
     return authoredDesign30.group === 'film' ? (
-      <Film30 {...drawn} gpu={environment.gpu} lift={lift} />
+      <Film30 {...drawn} gpu={environment.gpu} lift={lift} live={!held} />
     ) : (
       <AuthoredLowerThird30 {...drawn} />
     );

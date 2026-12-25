@@ -1,5 +1,6 @@
 /* Placeholder-only helpers for controller and engine unit tests. */
 import type { EngineCommand } from '../../shared/engine/commands';
+import { NOTHING_POINTED } from '../../shared/point-ahead';
 import { openDatabase } from '../db/database';
 import { NodeRepo } from '../db/nodes';
 import { ScreenRepo } from '../db/screens';
@@ -48,7 +49,7 @@ export function controllerTest(
     nodes,
     screens,
     settings,
-    pointed: () => null,
+    pointed: () => NOTHING_POINTED,
     spawn: (): LinkWorker => ({
       send: (message) => {
         messages.push(structuredClone(message));

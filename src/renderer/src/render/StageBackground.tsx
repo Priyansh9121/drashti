@@ -165,6 +165,7 @@ function StageBackgroundFile({
         data-testid="stage-background-video"
         data-media-id={background.mediaId}
         data-ready={String(ready)}
+        data-loops="true"
         muted
         loop
         playsInline

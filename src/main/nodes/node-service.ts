@@ -15,7 +15,7 @@ import type { EngineCommand } from '../../shared/engine/commands';
 import type { DeviceAnswer } from '../../shared/network-api';
 import { type EngineMessage, type EngineSnapshotMessage, isClockWord } from '../../shared/engine/protocol';
 import type { EngineState } from '../../shared/engine/state';
-import type { PointedClip } from '../../shared/point-ahead';
+import type { Pointed } from '../../shared/point-ahead';
 import type { EngineTransport } from '../../shared/engine/transport';
 import {
   DEFAULT_NODE_PORT,
@@ -63,7 +63,7 @@ export interface NodeServiceDeps {
   /** The ports that are this computer's phones' (network-service.ts). Left out: none. */
   phonePorts?(): number[];
   /** What a node joining after the last pointed message should load. */
-  pointed(): PointedClip | null;
+  pointed(): Pointed;
   spawn(): LinkWorker;
   /**
    * Main's certificate and id, made the first time a node is paired; or, when the kept one could
@@ -386,7 +386,7 @@ export class NodeService implements EngineTransport {
         worker.send({
           type: 'to-node',
           nodeId: m.nodeId,
-          message: { type: 'pointed', clip: this.deps.pointed() },
+          message: { type: 'pointed', ...this.deps.pointed() },
         });
         this.pushWanted(true);
         this.changed();
@@ -932,12 +932,12 @@ export class NodeService implements EngineTransport {
   }
 
   /**
-   * The deck slide's first clip the operator points at (C3, Session 58: Q57-26), or null: every node connected loads
-   * it ahead on its outputs, as Main's outputs do.
+   * What the operator points at (C3, Session 58: Q57-26): every node connected makes it ready on its outputs, as Main's
+   * outputs do.
    */
-  tellPointed(clip: PointedClip | null): void {
+  tellPointed(pointed: Pointed): void {
     for (const [nodeId, l] of this.live)
-      if (l.online) this.worker?.send({ type: 'to-node', nodeId, message: { type: 'pointed', clip } });
+      if (l.online) this.worker?.send({ type: 'to-node', nodeId, message: { type: 'pointed', ...pointed } });
   }
 
   reload(nodeId: string, screenId: string): NodesResult {
