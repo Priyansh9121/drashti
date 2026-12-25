@@ -54,7 +54,7 @@ const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** When a show was saved, in the computer's own time: "on Fri 9 Oct at 18:34"; null when it cannot be read. */
-export function stoppedWhen(savedAt: string): string | null {
+export function stoppedWhen(savedAt: string | number): string | null {
   const at = new Date(savedAt);
   if (Number.isNaN(at.getTime())) return null;
   const two = (n: number) => String(n).padStart(2, '0');
