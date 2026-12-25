@@ -24,6 +24,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - An updated computer keeps its Motion. To see every new movement in Drashti’s own window, choose Bold in View › Appearance…; Calm and Reduced quieten it.
 - A backup no longer stops at a picture, video or sound that cannot be read: it names it. A scheduled backup keeps the good copy it already has of one that is damaged or missing here.
 - A press from a phone that arrives late, after the show has moved on, changes nothing.
+- Next always goes on, also when the next video is not ready yet or cannot be read.
 - While a recording gets ready, the Stream panel says so until REC shows.
 - Next, Back, Oops, Black-out and Clear all never move, whatever the colour.
 - A bundle for another mandir whose slides use a new slide change opens only in alpha.31.

@@ -11,9 +11,9 @@ const PARTICIPANTS = ['hall', 'audio'];
  * Three videos in a playlist: a (goes on to the next), b and c (each holds its end). a plays from 10,000 on the engine's
  * clock, its trimmed 7.5 s ending at 17,500. With a 2 s crossfade, the playlist's own crossfade into b is at 15,500, and
  * the engine sends its Go a second ahead, at 14,500 (QA23-FADE-9). After them, a sound row s and a presentation row p
- * (p1, 3 slides).
+ * (p1, 3 slides). `primed` false: b's first frame is on no page yet.
  */
-function setup(crossfadeMs = 2000) {
+function setup(crossfadeMs = 2000, primed = true) {
   let now = 10_000;
   const waits: { at: number; run: () => void; canceled: boolean }[] = [];
   const lists = new MemoryPlaylistSource();
@@ -40,6 +40,7 @@ function setup(crossfadeMs = 2000) {
       mediaLength: () => 10_000,
       mediaMarkers: () => ({ startMs: 500, endMs: 8000, markers: [] }),
       videoCueParticipants: () => PARTICIPANTS,
+      videoInput: (id) => ({ id, name: 'Placeholder camera', device: 'Placeholder', fit: 'fit' }),
       schedule: (ms, run) => {
         const job = { at: now + ms, run, canceled: false };
         waits.push(job);
@@ -72,7 +73,7 @@ function setup(crossfadeMs = 2000) {
   engine.dispatch({ type: 'playItem', playlistId: 'pl', itemId: 'a' });
   if (crossfadeMs > 0) {
     if (!engine.current.videoCue?.automatic) throw new Error('No automatic crossfade cue for b');
-    ready();
+    if (primed) ready();
   }
   const background = () => {
     const bg = engine.current.layers.background;
@@ -284,6 +285,106 @@ describe('Next while a playlist’s crossfade is sent but not begun (nextskip27;
     expect(x.fades()).toHaveLength(1);
     expect(x.shown()).toEqual(['first', 'second', 'third']);
   });
+});
+
+// Until alpha.31 Next was refused then: Simple Mode has no Cancel to press, and a damaged file kept it so to a's end.
+describe('Next while the playlist’s next video is not ready, or cannot load (alpha.31)', () => {
+  const report = (x: ReturnType<typeof setup>, page: string, ready: boolean) => {
+    const cue = x.engine.current.videoCue;
+    if (!cue) throw new Error('No cue');
+    x.engine.reportVideoCue(cue.id, page, ready);
+    return cue.id;
+  };
+  for (const [name, at, before] of [
+    ['on no page yet', 11_000, () => undefined],
+    ['on one page of the two', 11_000, (x) => report(x, 'hall', true)],
+    ['nowhere, its file damaged', 11_000, (x) => report(x, 'hall', false)],
+    ['not there though the playlist’s own time has come, a’s last picture held', 18_000, () => undefined],
+  ] as [string, number, (x: ReturnType<typeof setup>) => unknown][])
+    it(`its first frame ${name}: Next puts b up at once, as a click on its row does, and once`, () => {
+      const x = setup(2000, false);
+      before(x);
+      x.advance(at);
+      const cued = x.engine.current.videoCue?.id;
+      expect(x.background(), 'a up').toBe('first');
+      expect(x.engine.dispatch({ type: 'next' })).toMatchObject({ ok: true, changed: true });
+      expect(x.live()).toBe('b');
+      expect(x.engine.current.layers.background).toMatchObject({ mediaId: 'second', startedAt: at });
+      expect(x.engine.current.videoCue, 'its cue is gone').toBeNull();
+      // Its first frame come on the pages after all, a's end, and the hold's: b plays on, started once.
+      if (cued) for (const page of PARTICIPANTS) x.engine.reportVideoCue(cued, page, true);
+      x.advance(25_000);
+      expect(x.live()).toBe('b');
+      expect(x.engine.current.layers.background).toMatchObject({ mediaId: 'second', startedAt: at });
+      expect(x.shown()).toEqual(['first', 'second']);
+      expect(x.fades(), 'a cut').toEqual([]);
+      // And Back undoes it: a again.
+      expect(x.engine.dispatch({ type: 'back' })).toMatchObject({ ok: true, changed: true });
+      expect(x.live()).toBe('a');
+    });
+
+  it('a presentation cued beside it goes up, as ever with Next', () => {
+    const x = setup(2000, false);
+    x.engine.dispatch({ type: 'cueNext', presentationId: 'p1', label: 'Placeholder cue' });
+    expect(x.engine.dispatch({ type: 'next' }).ok).toBe(true);
+    expect(x.engine.current.live).toMatchObject({ presentationId: 'p1', slideIndex: 0 });
+  });
+});
+
+it('LIVE’s camera on for longer than the video had left, and off again: it goes on, and crossfades at its own end', () => {
+  const x = setup();
+  const camera = { type: 'toggleInput', inputId: 'cam' } as const;
+  x.advance(12_500);
+  x.engine.dispatch(camera);
+  x.advance(60_000);
+  x.engine.dispatch(camera);
+  x.advance(60_500);
+  expect(x.live()).toBe('a');
+  // 2.5 s in as the camera went up, 5 s of it were left.
+  expect(x.engine.current.layers.background).toMatchObject({
+    mediaId: 'first',
+    seek: { at: 60_000, toMs: 3_000 },
+  });
+  x.ready();
+  x.advance(63_100);
+  expect(x.engine.current.videoCrossfade).toMatchObject({ at: 63_000, durationMs: 2000 });
+  expect(x.shown(), 'a, a again after the camera, b').toEqual(['first', 'first', 'second']);
+});
+
+describe('a clear beside a crossfade (alpha.31)', () => {
+  for (const [name, at] of [
+    ['before it', 11_000],
+    ['sent, not begun', 15_000],
+    ['half way', 16_500],
+  ] as const)
+    it(`${name}: Clear messages, audio and slide leave it whole; Clear background and Clear all take it away`, () => {
+      for (const layer of ['messages', 'audio', 'slide', 'background', 'all'] as const) {
+        const x = setup();
+        x.engine.dispatch({ type: 'showMessage', message: { id: 'm', text: 'Placeholder words' } });
+        x.advance(at);
+        const video = () => {
+          const { videoCue = null, videoCrossfade = null, videoStart = null } = x.engine.current;
+          return { videoCue, videoCrossfade, videoStart };
+        };
+        const was = video();
+        expect(was.videoCue ?? was.videoCrossfade, 'cued, or crossfading').toBeTruthy();
+        x.engine.dispatch(layer === 'all' ? { type: 'clearAll' } : { type: 'clearLayer', layer });
+        if (layer === 'background' || layer === 'all') {
+          expect(x.background(), layer).toBeNull();
+          x.advance(25_000);
+          expect(video(), layer).toEqual({ videoCue: null, videoCrossfade: null, videoStart: null });
+          expect(x.background(), layer).toBeNull();
+          continue;
+        }
+        expect(video(), layer).toEqual(was);
+        x.advance(16_600);
+        expect(x.engine.current.videoCrossfade, layer).toMatchObject({ at: AT, durationMs: 2000 });
+        x.advance(17_500);
+        expect(x.live(), layer).toBe('b');
+        expect(x.fades(), layer).toHaveLength(1);
+        expect(x.shown(), layer).toEqual(['first', 'second']);
+      }
+    });
 });
 
 describe('Oops of a Pause and of a Play in the middle of a crossfade (alpha.31)', () => {

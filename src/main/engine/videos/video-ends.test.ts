@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { EngineCommand } from '../../../shared/engine/commands';
 import { parseEngineCommand } from '../../../shared/engine/commands';
 import { ENGINE_STATE_VERSION, readsEngineVersion } from '../../../shared/engine/state';
+import { INPUT_FADE_MS, type VideoInput } from '../../../shared/video-and-sound/video-inputs';
 import type { WhenEnds } from '../../../shared/wallpapers/wallpapers';
 import { MemoryPlaylistSource } from '../show/playlist-source';
 import { ShowEngine } from '../show/show-engine';
@@ -16,6 +17,7 @@ import { makeSource, RecordingTransport, textSlide } from '../show/testing';
  */
 
 const LENGTHS: Record<string, number> = { clip: 10_000, last: 6_000 };
+const CAMERA: VideoInput = { id: 'cam', name: 'Placeholder camera', device: 'Placeholder', fit: 'fit' };
 
 function setup(whenEnds?: WhenEnds) {
   const source = makeSource();
@@ -47,6 +49,7 @@ function setup(whenEnds?: WhenEnds) {
     mediaLength: (id) => LENGTHS[id] ?? null,
     mediaKind: (id) => (id === 'pic' || id.startsWith('wall') ? 'image' : 'video'),
     pictureLook: (id) => (id === 'wall-a' ? { brightness: 10 } : null) as never,
+    videoInput: (id) => (id === CAMERA.id ? CAMERA : null),
     schedule: (delay, run) => {
       const job = { at: clock + delay, run, cancelled: false };
       jobs.push(job);
@@ -262,15 +265,17 @@ describe('when a video ends', () => {
  */
 describe('a video brought back after it would have ended', () => {
   const clear: EngineCommand = { type: 'clearLayer', layer: 'background' };
+  const camera: EngineCommand = { type: 'toggleInput', inputId: CAMERA.id };
   const ways = [
-    ['Oops after a clear', clear, 'oops'],
-    ['Put it back after Clear all', { type: 'clearAll' }, 'putBack'],
-    ['Back after Next', { type: 'next' }, 'back'],
-    ['Oops after Next', { type: 'next' }, 'oops'],
+    ['Oops after a clear', clear, { type: 'oops' }],
+    ['Put it back after Clear all', { type: 'clearAll' }, { type: 'putBack' }],
+    ['Back after Next', { type: 'next' }, { type: 'back' }],
+    ['Oops after Next', { type: 'next' }, { type: 'oops' }],
+    ['LIVE’s camera on, and off again', camera, camera],
   ] as const;
 
   for (const whenEnds of [undefined, 'next'] as const)
-    for (const [name, off, type] of ways)
+    for (const [name, off, back] of ways)
       it(`${name}, its row on ${whenEnds ?? 'Wallpaper'}: it goes on from where it was taken off, to its end`, () => {
         const { engine, elapse, now } = setup(whenEnds);
         engine.setChosenWallpaper(WALL);
@@ -279,10 +284,10 @@ describe('a video brought back after it would have ended', () => {
         elapse(4_000);
         engine.dispatch(off);
         elapse(20_000);
-        expect(engine.dispatch({ type })).toMatchObject({ ok: true, changed: true });
-        const back = { mediaId: 'clip', startedAt, seek: { at: now(), toMs: 4_000 } };
+        expect(engine.dispatch(back)).toMatchObject({ ok: true, changed: true });
+        const goesOn = { mediaId: 'clip', startedAt, seek: { at: now(), toMs: 4_000 } };
         elapse(5_900);
-        expect(background(engine)).toMatchObject(back);
+        expect(background(engine)).toMatchObject(goesOn);
         expect(engine.current.live.playlist?.itemId).toBe('i-clip');
         elapse(200);
         expect(background(engine)?.mediaId).toBe(whenEnds === 'next' ? 'pic' : undefined);
@@ -318,6 +323,14 @@ describe('a video brought back after it would have ended', () => {
     expect(background(engine)?.seek).toBeUndefined();
     elapse(3_100);
     expect(background(engine)).toBeNull();
+    // The camera off again in time: the same.
+    engine.dispatch(playItem('i-clip'));
+    elapse(4_000);
+    engine.dispatch(camera);
+    elapse(3_000);
+    engine.dispatch(camera);
+    expect(background(engine)).toMatchObject({ mediaId: 'clip', fade: { durationMs: INPUT_FADE_MS } });
+    expect(background(engine)?.seek).toBeUndefined();
   });
 
   it('a change that did not take it off never starts it again: Oops of a message shown over it, once it has ended', () => {
