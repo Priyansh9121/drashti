@@ -6275,6 +6275,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
         plan: editPlan,
       }),
     sourceId: (id) => videoEdits.sourceId(id),
+    videoEdit: (id) => videoEdits.read(id),
     db: libraryDb,
     media,
     mediaDir,

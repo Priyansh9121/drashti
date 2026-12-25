@@ -135,6 +135,8 @@ export interface CombineJob {
   damaged: string[];
   /** The videos whose picture stops long before their file ends, by name: their last one stands still from there. */
   stops: string[];
+  /** The videos whose Edit Video copy was not ready, by name: their originals were taken. */
+  unedited: string[];
   state: 'waiting' | 'preparing' | 'done' | 'failed' | 'stopped';
   progress: null | number;
   /** About how long it still takes (ms), while it is being made. */
