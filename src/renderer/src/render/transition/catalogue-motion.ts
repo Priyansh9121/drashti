@@ -8,11 +8,7 @@ import {
   PHASE2_TRANSITIONS,
   type Phase2TransitionKind,
 } from '../../../../shared/decks/phase2-transition-registry';
-import {
-  chosenLength31,
-  isAddedTransition,
-  WORD_MOVES31,
-} from '../../../../shared/slides/transition-registry';
+import { drawnLength, isAddedTransition, WORD_MOVES31 } from '../../../../shared/slides/transition-registry';
 
 export interface CatalogueMotionPolicy {
   /** Existing per-group design choice, independent of the operator window's comfort preference. */
@@ -144,10 +140,15 @@ export function drawnSlideTransition(input: {
       : requested;
   if (native) return { kind, ms: requestedMs };
   const ms = resolveTransitionDuration(requested, kind, requestedMs);
-  if (kind === 'dissolve' || !playsAsChosen31(requested, { ...policy, kirtan })) return { kind, ms };
+  if (
+    isAddedTransition(requested) &&
+    (kind === 'dissolve' || !playsAsChosen31(requested, { ...policy, kirtan }))
+  )
+    return { kind, ms };
   // On a Calm screen the length of most was never seen (one saved at five seconds was the 500 ms Fade), and a Slow one
-  // may ask a second and a half. Where one plays it is over in about a second, whatever was saved.
-  return { kind, ms: chosenLength31(requested, ms) };
+  // may ask a second and a half. Where one plays it is over in about a second, whatever was saved; and so is the Fade a
+  // Wipe, a Push or a Zoom comes down to, as the background that the engine sends with it.
+  return { kind, ms: drawnLength({ kind: requested, durationMs: ms }, kirtan) };
 }
 
 /**

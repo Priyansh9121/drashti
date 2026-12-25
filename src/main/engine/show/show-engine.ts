@@ -2819,7 +2819,9 @@ export class ShowEngine {
     // import, or deleted from the library) does the same, the slide naming the file; before, it went up all the
     // same, and every screen went black. One Drashti cannot play still goes up, as before.
     const fade =
-      transition && transition.durationMs > 0 ? { at, durationMs: drawnLength(transition) } : undefined;
+      transition && transition.durationMs > 0
+        ? { at, durationMs: drawnLength(transition, played.slide.kirtan) }
+        : undefined;
     const layers: EngineAction[] = [];
     let inputMissing: string | null = null;
     let fileMissing: string | null = null;
@@ -4634,13 +4636,13 @@ export class ShowEngine {
     if (!captionsOnly && !metadataOnly) {
       this.showRevision = this.revision + 1;
       for (const { path } of ops) this.changedAt.set(path.at(-1) ?? '', this.showRevision);
-    }
-    this.send(ops);
       if (this.changedAt.get('slide') === this.showRevision) {
         const at = this.drawnNow();
         const before = this.slideChanges.findLastIndex((c) => at - c.at > CLEAR_WITHIN_MS);
         this.slideChanges = [...this.slideChanges.slice(Math.max(0, before)), { rev: this.showRevision, at }];
       }
+    }
+    this.send(ops);
     // Live captions alone (Session 55, Part 10): the screens have them (the patch); nothing in the main process reads
     // them, so its listeners (the recovery file, the menus, the phones' counts…) and timers are spared the work, every
     // second or so while someone speaks: the show comes first. The same for the operator's levels and mutes alone

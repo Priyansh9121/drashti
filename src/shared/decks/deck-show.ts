@@ -112,6 +112,7 @@ export function nativeStepTiming(layer: TimingLayer): NativeStepTiming | null {
 export function lastChange(layer: TimingLayer & { transition?: Transition }): {
   shownAt: number;
   transition?: Transition;
+  slide?: RenderSlide;
 } {
   const click = nativeStepTiming(layer);
   return click?.drashti ? { shownAt: click.shownAt, transition: click.drashti.transition } : layer;
