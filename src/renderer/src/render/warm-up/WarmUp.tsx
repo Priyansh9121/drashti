@@ -2226,17 +2226,20 @@ export function WarmUp({
         // A moment on: every change drawn again in part, as a show's next frame is.
         if (!gives) pauseClock(step.at + 50);
         await steadyFrames();
-        // The other groups again, their pictures decoded, each in the place of the one before it; at its cap part-way only.
+        // The other groups again, their pictures decoded, each in the place of the one before it and in a frame a moment, as
+        // a hall screen's (drawWarmGroups); at its cap part-way only.
         for (let n = 1; n <= others; n += 1) {
           flushSync(() => {
             setPainted(n);
           });
           for (const on of hurry || atCap() ? [0] : [0, 50]) {
             pauseClock(step.at + on);
-            await steadyFrames();
+            await boundedFrames(1);
             if (!warming()) return;
           }
         }
+        if (others > 0) await steadyFrames();
+        if (!warming()) return;
         // At its cap those were two frames each: the native turns they lacked, within the last passes' time.
         const native = page === 'live' && uiParent !== null;
         if (native && atCap() && turns.left() > 0) await boundedFrames(turns.left());

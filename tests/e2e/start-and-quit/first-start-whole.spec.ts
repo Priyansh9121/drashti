@@ -9,9 +9,9 @@ import { decodePng } from '../helpers/seeing/png-decode';
  * The first start's welcome stands whole in every frame of the window (alpha.31). The LIVE picture's warm-up draws behind
  * it at that start, for no opening plays then. Painted all at once, and again beside itself a moment on, it asked for
  * more tiles than Chromium gives a page of a sharp screen, and the window's own were left out with its: the welcome stood
- * with a part of its face missing, the window's words showing through its own. Chromium says so in its log each
- * time; which tiles it leaves out is chance. A computer too busy to draw it in time never asks for all of it at once, so
- * how much of the warm-up is painted at once is counted too, whatever its pace.
+ * with a part of its face missing, the window's words showing through its own. Whether that is seen, and whether Chromium
+ * says so in its log, is chance: not on a computer too busy to draw it all in time, nor after a reload, as here. So how
+ * much of the warm-up is painted at once is counted, whatever its pace.
  */
 interface Painted {
   /** LIVE's warm-up's scenes, those painted part-way, and the most painted at once. */
