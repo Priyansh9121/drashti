@@ -85,20 +85,22 @@ function sitsAlike(ring: ReturnType<typeof ringOn>, as: typeof ring, page: Box, 
   }
 }
 /**
- * In how many points two pictures are not the same, and by how much at most (of 255); null for the same. A page drawn
- * again beside a new mark is rounded otherwise in a few points (19 of 392368 seen, 24 Dec 2026), by 1: nobody can see it.
- * So 1 of 255, in at most one point of 10,000, is let pass, and nothing more.
+ * In how many points of this part two pictures are not the same, and by how much at most (of 255); null for the same. 1
+ * of 255, which nobody can see, in at most one point of 10,000, is let pass, and nothing more.
  */
-function apart(a: Decoded, b: Decoded): string | null {
+function apart(a: Decoded, b: Decoded, part: Box): string | null {
   if (a.width !== b.width || a.height !== b.height) return 'another size';
   let [points, most] = [0, 0];
-  for (let n = 0; n < a.rgba.length; n += 4) {
-    const by = Math.max(...[0, 1, 2].map((c) => Math.abs((a.rgba[n + c] ?? 0) - (b.rgba[n + c] ?? 0))));
-    if (by > 0) points += 1;
-    most = Math.max(most, by);
-  }
-  if (most <= 1 && points * 10_000 <= a.rgba.length / 4) return null;
-  return `${String(points)} of ${String(a.rgba.length / 4)} points, by ${String(most)} at most`;
+  for (let y = part.y; y < part.y + part.height; y++)
+    for (let x = part.x; x < part.x + part.width; x++) {
+      const [p, q] = [at(a, x, y), at(b, x, y)];
+      const by = Math.max(...p.map((c, i) => Math.abs(c - (q[i] ?? 0))));
+      if (by > 0) points += 1;
+      most = Math.max(most, by);
+    }
+  const all = part.width * part.height;
+  if (most <= 1 && points * 10_000 <= all) return null;
+  return `${String(points)} of ${String(all)} points, by ${String(most)} at most`;
 }
 /** How many points differ between two pictures, outside a place. */
 function differ(a: Decoded, b: Decoded, but: Box): number {
@@ -118,6 +120,23 @@ const round = (box: Box, by: number): Box => ({
   width: box.width + 2 * by,
   height: box.height + 2 * by,
 });
+
+/**
+ * The hall drawn as its whole canvas, a point to each of the canvas's own, whatever this computer's display is: two of
+ * its pictures are compared as finely everywhere, and a page's picture is not made smaller for it: now and then that
+ * comes out softer the next time it is drawn (13781 points, by 57 at most, seen in a hall of 960 x 508).
+ */
+async function wholeCanvas(out: Page): Promise<void> {
+  const dots = await out.evaluate(() => devicePixelRatio);
+  const camera = await out.context().newCDPSession(out);
+  const [width, height] = [1920 / dots, 1080 / dots];
+  await camera.send('Emulation.setDeviceMetricsOverride', {
+    width,
+    height,
+    deviceScaleFactor: dots,
+    mobile: false,
+  });
+}
 
 async function open() {
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_NO_CONVERTER: '1' });
@@ -212,6 +231,7 @@ const whole = (picture: Decoded): Box => ({ x: 0, y: 0, width: picture.width, he
 test('a page of a PDF stays its own picture in the hall and in a saved PDF, with a ring round its words where it was drawn', async () => {
   test.setTimeout(240_000);
   const { app, out, folder, file, edit, hall, keep } = await open();
+  await wholeCanvas(out);
   const before = await hall('page-1-before');
   const paper = where(before, light);
   const { ed, editor } = await edit();
@@ -224,15 +244,17 @@ test('a page of a PDF stays its own picture in the hall and in a saved PDF, with
     return [picture, whole(picture)];
   }
 
-  // While it is saved the hall's page is looked at again and again: it never goes, and never is another one.
+  // While it is saved the hall's page is looked at again and again: it never goes, and never is another one. The whole
+  // hall each time, and its words read in the picture: for a picture of a part the page is scaled a moment, and a few of
+  // its points then come out a shade apart with nothing changed.
   const words = { x: paper.x, y: paper.y, width: paper.width, height: Math.floor(paper.height * 0.27) };
-  const steady = await out.screenshot({ clip: words });
+  const steady = await out.screenshot();
   const others: Buffer[] = [];
   /** When each look that has ended began. */
   const looks: number[] = [];
   const look = async () => {
     const begun = Date.now();
-    const now = await out.screenshot({ clip: words });
+    const now = await out.screenshot();
     if (!now.equals(steady)) others.push(now);
     looks.push(begun);
   };
@@ -257,7 +279,7 @@ test('a page of a PDF stays its own picture in the hall and in a saved PDF, with
     keep(`page-3-other-${String(n + 1)}`, look);
   });
   expect(
-    others.flatMap((look) => apart(decodePng(steady), decodePng(look)) ?? []),
+    others.flatMap((look) => apart(decodePng(steady), decodePng(look), words) ?? []),
     `the hall showed something else while it was saved, in ${String(looks.length)} looks`,
   ).toEqual([]);
 
@@ -343,6 +365,7 @@ test('a ring sits where it was drawn on a turned page and on one with its edges 
 test('one changed line is written in its place, in English and in Gujarati; every other point of the page is the PDF’s', async () => {
   test.setTimeout(240_000);
   const { app, out, folder, edit, hall, keep } = await open();
+  await wholeCanvas(out);
   const before = await hall('line-1-before');
   const paper = where(before, light);
   const { ed, editor } = await edit();
