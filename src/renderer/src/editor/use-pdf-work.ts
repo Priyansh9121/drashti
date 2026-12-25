@@ -14,13 +14,13 @@ import {
   useEditor,
 } from './editor-store';
 import type { MakeSlideBase } from './MakeSlideDialog';
-import { addSlideAfter, changeSlide, moveSlidesBy } from './ops';
+import { addSlideAfter, changeSlide, moveSlidesBy, slideWord } from './ops';
 import { isPdfPage, visibleEditorGroup } from './pdf-context';
 import type { PdfCanvasTool } from './pdf-marks';
 import type { PdfPagesPlace } from './PdfInsertDialog';
 import { turnPdfPageRight } from './pdf-page-ops';
 import { replacePdfPage, splitPdfPages } from './pdf-pages';
-import { actOnSlides, slideWord } from './slide-actions';
+import { actOnSlides } from './slide-actions';
 import { finishTextEditing } from './TextBoxEditor';
 
 /*
