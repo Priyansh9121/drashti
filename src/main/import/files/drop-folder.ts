@@ -54,6 +54,8 @@ const NOT_WHOLE =
 /** …and said once, with this. */
 const NOT_WHOLE_NOTICE =
   'Not whole, and unchanged for 2 minutes: its copy may have stopped, or it is damaged. Use Import… to bring it in as it is.';
+/** The operator's Cancel came before it. */
+const CANCELLED = 'Its import was cancelled. Use Import… to bring it in.';
 /** Watching stopped with an error: watched again after this long (the scan carries on meanwhile). */
 const REWATCH_MS = 5000;
 
@@ -521,13 +523,24 @@ export class DropFolder {
       return;
     }
     this.state = 'watching';
-    if (ready.length > 0)
-      await this.stops.take(
-        ready,
-        files,
-        (names) => this.take(folder, names, files, false),
-        () => !this.stopped && !this.deps.onAir(),
-      );
+    if (ready.length === 0) return;
+    const wentOn = await this.stops.take(
+      ready,
+      files,
+      (names) => this.take(folder, names, files, false),
+      () => !this.stopped && !this.deps.onAir(),
+    );
+    if (wentOn) return;
+    // Cancelled: what it never came to does not begin again by itself, and says why.
+    const known = this.deps.db.prepare(
+      'SELECT 1 FROM drop_files WHERE folder = ? AND name = ? AND size = ? AND mtime_ms = ?',
+    );
+    for (const name of ready) {
+      const found = files.get(name);
+      if (found && !known.get(folder, name, found.size, found.mtimeMs))
+        this.record(folder, name, found, 'failed', null, CANCELLED);
+    }
+    this.changed();
   }
 
   private async take(
@@ -570,7 +583,7 @@ export class DropFolder {
             found,
             'failed',
             null,
-            item?.message ?? 'It could not be imported.',
+            item?.message ?? (status === 'cancelled' ? CANCELLED : 'It could not be imported.'),
           );
         }
       }

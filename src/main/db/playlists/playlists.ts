@@ -326,12 +326,13 @@ export class PlaylistRepo {
   /**
    * The playlists imported from this file make room for what its changed file holds: they are deleted (for 30 days, as
    * by hand), but never one that was changed in Drashti since: a row, a name, how it plays, or a playlist made in it.
-   * That one stays as it is, no longer the file's. The names of those.
+   * That one stays as it is, no longer the file's. The names of those. The mark Drashti itself puts on one from a folder
+   * (markFromFolder) is no change.
    */
   makeRoom(kind: ImportSource['kind'], path: string): string[] {
     const changed = this.db.prepare(
       `${TREE} SELECT 1 FROM playlists WHERE id IN (SELECT id FROM sub)
-         AND (source_path IS NOT ? OR updated_at <> created_at OR shuffle = 1 OR repeat_all = 1 OR settings IS NOT NULL) LIMIT 1`,
+         AND (source_path IS NOT ? OR updated_at <> created_at OR shuffle = 1 OR repeat_all = 1 OR COALESCE(settings, ?) <> ?) LIMIT 1`,
     );
     const letGo = this.db.prepare(
       `${TREE} UPDATE playlists SET source_kind = NULL, source_path = NULL, source_hash = NULL
@@ -339,7 +340,7 @@ export class PlaylistRepo {
     );
     const kept: string[] = [];
     for (const { id, name } of this.findImported(kind, path))
-      if (changed.get(id, path)) {
+      if (changed.get(id, path, FROM_FOLDER_SETTINGS, FROM_FOLDER_SETTINGS)) {
         letGo.run(id);
         kept.push(name);
       } else this.remove([id]);

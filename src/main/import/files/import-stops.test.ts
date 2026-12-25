@@ -56,7 +56,30 @@ describe('a file that stops the import’s process', () => {
     expect(t.asked.length - before).toBe(1);
     stops = false;
     await t.look();
-    expect(t.asked.at(-1)).toHaveLength(1000);
+    expect(new Set(t.asked.slice(before + 1).flat()).size, 'all of them, once one came in').toBe(1000);
+  });
+
+  it('is each of many beside each other: the good ones after them come in, in the same look', async () => {
+    const names = named(10);
+    const bad = names.slice(0, 5);
+    const t = folder(names, (part) => (part.some((n) => bad.includes(n)) ? 'stopped' : 'taken'));
+    await t.look();
+    expect(t.said).toEqual(bad);
+    expect(t.stops.left()).toEqual(bad);
+    const good = t.asked.filter((part) => !part.some((n) => bad.includes(n))).flat();
+    expect(good.sort(), 'each once').toEqual(names.slice(5).sort());
+  });
+
+  it('is found too where the last file is another such one: a good one’s turn comes at a later look', async () => {
+    const names = named(12);
+    const bad = [...names.slice(0, 5), ...names.slice(-1)];
+    const t = folder(names, (part) => (part.some((n) => bad.includes(n)) ? 'stopped' : 'taken'));
+    await t.look();
+    expect(t.said).toEqual([]);
+    for (let looks = 0; looks < 6; looks++) await t.look();
+    expect(t.said).toEqual(bad);
+    const good = t.asked.filter((part) => !part.some((n) => bad.includes(n))).flat();
+    expect(good.sort(), 'each once').toEqual(names.slice(5, -1).sort());
   });
 
   it('is no longer looked for once the operator cancels: nothing more is imported, and none blamed', async () => {

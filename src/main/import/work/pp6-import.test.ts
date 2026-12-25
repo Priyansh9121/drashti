@@ -424,6 +424,19 @@ describe('importing ProPresenter 6 files', () => {
     expect(mine()).toEqual(kept);
   });
 
+  it('Drashti’s own mark on a playlist from a folder is no change of a person’s: its changed file takes its place', async () => {
+    const t = setup();
+    const sunday = (header: string) =>
+      t.write('Default.pro6pl', pp6Playlist([{ name: 'Sunday', entries: [{ header }] }]));
+    const file = sunday('Opening');
+    await t.run([file]);
+    const list = t.playlists.list().find((p) => p.name === 'Sunday');
+    t.playlists.markFromFolder(list?.id ?? '');
+    sunday('Closing');
+    expect((await t.run([file])).report?.items[0]).toMatchObject({ outcome: 'replaced', issues: [] });
+    expect(t.playlists.list().map((p) => p.name)).toEqual(['Services', 'Sunday']);
+  });
+
   it('puts a presentation imported later in the place a playlist kept for it, as the notice says', async () => {
     const t = setup();
     const file = t.write(

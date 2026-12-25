@@ -120,11 +120,12 @@ export function parseFfmpegInfo(text: string): MediaInfo {
       // Interlaced (alpha.20): its fields in turn, the top's or the bottom's first.
       const interlaced = /(^|, )(top|bottom)\b/u.test(v[3] ?? '');
       // Its colours: one name for all three ("bt709"), or "matrix/primaries/transfer", "unknown" for one left out.
-      // With none said a player takes HD's from 720 lines on, and SD's below.
+      // With none said a player takes HD's from 720 lines on, and SD's below; of VP9 and AV1 it takes nothing by height.
       const colours = /(?:^|, )((?:bt|fcc|smpte)[^,]*|[^,]*\/[^,]*)/u.exec(v[3] ?? '')?.[1];
       const matrix = colours ? /^(bt709|bt470bg|smpte170m)\/unknown\/unknown$/u.exec(colours)?.[1] : null;
       const hd = matrix ? matrix === 'bt709' : Number(v[5]) >= 720;
-      const taken = (v[2] ?? '').startsWith('yuv') && (matrix ?? !colours);
+      const guessed = !colours && !/^(?:vp9|av1)$/u.test(v[1] ?? '');
+      const taken = (v[2] ?? '').startsWith('yuv') && (matrix ?? guessed);
       // Its frame rate (a28-seek): "25 fps", "29.97 fps", "1k fps".
       const rate = /, (\d+(?:\.\d+)?)(k?) fps\b/u.exec(line);
       const fps = rate ? Number(rate[1]) * (rate[2] ? 1000 : 1) : NaN;

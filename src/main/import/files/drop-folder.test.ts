@@ -65,11 +65,17 @@ function setup(options: { db?: Db; maxBytes?: number; air?: { on: boolean }; sim
   const busy = new Set<string>();
   /** Files the import's process stops at, everything after them in the same import never read. */
   const stopsAt = new Set<string>();
+  /** The operator cancels the next import before it begins. */
+  const cancels = { next: false };
   const watching = { failed: null as (() => void) | null, count: 0 };
   const scheduled: { ms: number; run: () => void }[] = [];
   let mediaChanged = 0;
   const importFiles = async (paths: string[], options: ImportOptions) => {
     importOptions.push(options);
+    if (cancels.next) {
+      cancels.next = false;
+      return { ok: false as const, message: 'Placeholder: cancelled.', ended: 'cancelled' as const };
+    }
     const items: ImportItemReport[] = [];
     const bytes: number[] = [];
     for (const path of paths) {
@@ -175,6 +181,7 @@ function setup(options: { db?: Db; maxBytes?: number; air?: { on: boolean }; sim
     clock,
     busy,
     stopsAt,
+    cancels,
     air,
     watching,
     scheduled,
@@ -513,6 +520,21 @@ describe('the drop folder', () => {
     await h.settle();
     expect(h.dropped()).toEqual(['A.png', 'B.png', 'C.png', 'D.png']);
     expect(h.service.view().notTaken).toEqual([]);
+  });
+
+  it('a Cancel holds: what it never came to does not begin again by itself, and says why; a changed file does (alpha.31)', async () => {
+    const h = setup();
+    await h.service.setFolder(folder);
+    for (const name of ['A.png', 'B.png']) await put(name, `placeholder ${name}`);
+    h.cancels.next = true;
+    for (let i = 0; i < 3; i++) await h.settle();
+    expect(h.imports).toEqual([]);
+    const reason = 'Its import was cancelled. Use Import… to bring it in.';
+    const notTaken = ['A.png', 'B.png'].map((name) => ({ name, reason, tooLarge: false }));
+    expect(h.service.view()).toMatchObject({ waiting: 0, notTaken });
+    await put('B.png', 'placeholder B, a new copy');
+    await h.settle();
+    expect(h.dropped()).toEqual(['B.png']);
   });
 
   it('a file another program still has open waits (Windows’ check), then is taken', async () => {

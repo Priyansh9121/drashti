@@ -60,6 +60,16 @@ describe('what FFmpeg says a file holds', () => {
     });
   });
 
+  it('takes no colours by height of a VP9 or AV1 that says none, as the player does', () => {
+    const film = (codec: string, says: string) =>
+      parseFfmpegInfo(`  Stream #0:0: Video: ${codec}, yuv420p(${says}), 1920x1080, 25 fps, 25 tbr, 1k tbn`)
+        .video?.coloursTaken;
+    expect(film('h264 (High)', 'progressive')).toBe('bt709');
+    expect(film('vp9 (Profile 0)', 'tv, progressive')).toBeUndefined();
+    expect(film('av1 (Main)', 'tv')).toBeUndefined();
+    expect(film('vp9 (Profile 0)', 'tv, bt470bg/unknown/unknown, progressive')).toBe('smpte170m');
+  });
+
   it('knows transparency from the pixel format', () => {
     expect(hasAlpha(parseFfmpegInfo(ALPHA))).toBe(true);
     expect(hasAlpha(parseFfmpegInfo(TIFF_ALPHA))).toBe(true);
