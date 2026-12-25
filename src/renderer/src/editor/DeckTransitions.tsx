@@ -11,6 +11,7 @@ import { CUT, type Transition, type TransitionKind } from '../../../shared/model
 import { WORD_MOVES31 } from '../../../shared/transition-registry';
 import { Field, NumberInput, Select } from '../ui/Field';
 import { phase2DurationOnSelection } from '../../../shared/phase2-transition-registry';
+import { withSlideTransition } from './slide-changes';
 import { PaceField } from './TransitionPace';
 
 /*
@@ -35,12 +36,6 @@ export function deckOwnWords(deck: DeckSlide): string {
   if (!t || t.durationMs <= 0) return 'None';
   const name = (t.name.split(':').at(-1) ?? t.name).replace(/^./u, (c) => c.toUpperCase());
   return `${name}, ${String(Math.round(t.durationMs / 100) / 10)} s${t.soundId ? ', with its sound' : ''}`;
-}
-
-/** A deck's slide with Drashti's own transition into it, or none (the deck's own). */
-export function withSlideTransition(deck: DeckSlide, own: DeckDrashtiTransition | null): DeckSlide {
-  const { drashti: _was, ...rest } = deck;
-  return own ? { ...rest, drashti: own } : rest;
 }
 
 /** A deck's slide with Drashti's own transition for click `index` (from 1), or none (the deck's own). */
