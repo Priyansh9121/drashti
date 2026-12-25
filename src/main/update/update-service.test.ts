@@ -434,6 +434,43 @@ describe('a pending update, after a restart (Session 30)', () => {
     expect(t.installed).toEqual([file]);
   });
 
+  it('a drive filled since the say-so: the quit runs nothing, the next start says why, the next quit installs (alpha.31)', async () => {
+    const ran: string[] = [];
+    // One drive: the packed file and two whole copies, each taken as three times its size.
+    const needs = body.length * 7;
+    let free = needs;
+    const unsigned = { valid: false, subject: null, status: 'NotSigned' };
+    const installer = windowsInstaller({
+      self: 'C:\\Placeholder\\Drashti.exe',
+      signatures: { read: () => Promise.resolve(unsigned), readSync: () => unsigned },
+      run: (file) => ran.push(file),
+      temp: 'C:\\Placeholder\\Temp',
+      freeBytes: () => free,
+    });
+    const t = service('http://127.0.0.1:9', { current: '1.0.0', installer });
+    const file = pend(t.dir, '1.0.1', body);
+    const u = t.make();
+    await until(() => u.view().phase === 'ready');
+    expect((await u.setInstallOnQuit(true)).ok).toBe(true);
+    expect(u.view()).toMatchObject({ installOnQuit: true, message: null });
+    // A sabha's recording.
+    free = needs - 1;
+    u.quit();
+    expect(ran).toEqual([]);
+    const next = t.make();
+    await until(() => next.view().phase === 'ready');
+    expect(next.view()).toMatchObject({
+      installOnQuit: true,
+      message: expect.stringMatching(
+        /^Drive C had .+ free when Drashti quit, and this update needs .+ to install\. Free up some space/u,
+      ) as string,
+    });
+    free = needs;
+    next.quit();
+    expect(ran).toEqual([file]);
+    expect(existsSync(join(t.dir, 'pending.json'))).toBe(false);
+  });
+
   it('a signed Mac that stopped as it took the update is given it again, or the switch is off (alpha.31)', async () => {
     for (const takes of [true, false]) {
       const given: string[] = [];
