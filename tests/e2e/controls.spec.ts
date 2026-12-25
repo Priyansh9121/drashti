@@ -1,5 +1,4 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { settled } from './a11y';
 import { answersLate } from './a31-cards';
 import {
   launchApp,
@@ -19,9 +18,39 @@ import { openEditor, openToolPanel } from './tool-window';
  */
 const LIVELY = { DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_MOTION_AT_START: 'lively' };
 
-const middle = async (page: Page, on: string) => {
-  const box = await page.locator(on).boundingBox();
-  if (!box) throw new Error(`${on} is not there`);
+/**
+ * Where a part stands, once it does: in one place for ten frames and 0.3 s, and nothing it is in moving. `settled` looks
+ * once at what moves, and what a press opens may still begin to grow after its words can be read.
+ */
+const standing = async (part: Locator) => {
+  await part.evaluate(async (part) => {
+    let was = '';
+    let since = 0;
+    let now = 0;
+    for (let still = 0; still < 10 || now - since < 300; still++) {
+      now = await new Promise<number>((next) => requestAnimationFrame(next));
+      const { x, y, width, height } = part.getBoundingClientRect();
+      const is = [x, y, width, height].join();
+      const moves = document
+        .getAnimations()
+        .some(
+          (a) =>
+            a.playState === 'running' &&
+            a.effect?.getComputedTiming().iterations !== Infinity &&
+            (a.effect as KeyframeEffect | null)?.target?.contains(part),
+        );
+      if (is === was && !moves) continue;
+      was = is;
+      since = now;
+      still = 0;
+    }
+  });
+  const box = await part.boundingBox();
+  if (!box) throw new Error('what was measured is gone');
+  return box;
+};
+const middle = async (part: Locator) => {
+  const box = await standing(part);
   return { ...box, midX: box.x + box.width / 2, midY: box.y + box.height / 2 };
 };
 
@@ -84,7 +113,7 @@ test('a time of day: typed as it is said, a quarter of an hour on, by the arrow 
     await win.keyboard.press('ArrowUp');
     await stands(7, 1);
     // By hand: a row up is the next one.
-    const drum = await middle(win, '[data-testid="sabha-time"] [data-time-drum="hour"]');
+    const drum = await middle(time.locator('[data-time-drum="hour"]'));
     await win.mouse.move(drum.midX, drum.midY);
     await win.mouse.down();
     await win.mouse.move(drum.midX, drum.midY - 36, { steps: 6 });
@@ -112,8 +141,7 @@ test('what goes for good is held for: let go early it stays, held it goes; by ke
     await expect(key).toHaveAccessibleName('Hold to remove');
     await expect(key.locator('[data-hold-fill]')).toBeHidden();
     // Its size once the dialog stands: until then it grows out of the button pressed.
-    await settled(win);
-    const was = await key.boundingBox();
+    const was = await standing(key);
     // Once the window answers the hand (not for 0.8 s after the show changed), its bin keeps shut all the same.
     await watchKey(key);
     await expect(async () => {
@@ -162,9 +190,7 @@ test('held by the mouse until it is full, it is done', async () => {
       .getByRole('button', { name: /^Remove/u })
       .click();
     const key = win.getByTestId('screen-remove-confirm').locator('[data-hold]');
-    await expect(key).toBeVisible();
-    await settled(win);
-    const at = await middle(win, '[data-testid="screen-remove-confirm"] [data-hold]');
+    const at = await middle(key);
     await watchKey(key);
     await win.mouse.move(at.midX, at.midY);
     await win.mouse.down();
@@ -191,9 +217,7 @@ test('files over the Library: their kinds, the side they come from, and what let
     const win = await operatorPage(app);
     await operatorReady(win);
     const sheet = await openLibrary(win);
-    await settled(win);
-    const at = await sheet.boundingBox();
-    if (!at) throw new Error('the Library is not there');
+    const at = await standing(sheet);
     const files = await win.evaluateHandle(() => {
       const dt = new DataTransfer();
       dt.items.add(new File(['x'], 'placeholder.pdf', { type: 'application/pdf' }));
@@ -231,8 +255,7 @@ test('a slider held says its value over its knob, and a place with a name draws 
     const made = await openEditor(app, panel.getByRole('button', { name: 'New message' }), 'messages');
     const slider = made.getByLabel('See-through');
     await slider.scrollIntoViewIfNeeded();
-    const rail = await slider.boundingBox();
-    if (!rail) throw new Error('the slider is not there');
+    const rail = await standing(slider);
     // The knob's middle goes from 7 px in to 7 px before the end (ui/level.css).
     const x = (percent: number) => rail.x + 7 + ((rail.width - 14) * percent) / 100;
     const y = rail.y + rail.height / 2;
