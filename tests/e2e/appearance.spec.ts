@@ -91,13 +91,14 @@ const looksLike = (a: Appearance, source: string) => ({
   source,
 });
 
-/** Which radio item the View › Appearance menu has ticked. */
+/** Which colour the View › Appearance menu has ticked, as it is opened. */
 const ticked = (app: ElectronApplication) =>
-  app.evaluate(({ Menu }) =>
-    (Menu.getApplicationMenu()?.getMenuItemById('appearance')?.submenu?.items ?? [])
-      .filter((i) => i.type === 'radio' && i.checked)
-      .map((i) => i.id),
-  );
+  app.evaluate(({ Menu }) => {
+    const menu = Menu.getApplicationMenu()?.getMenuItemById('appearance')?.submenu;
+    // What Electron does with it first: in every group of radio items without a tick it ticks one.
+    (menu as unknown as { _menuWillShow: () => void })._menuWillShow();
+    return (menu?.items ?? []).filter((i) => i.checked).map((i) => i.id);
+  });
 
 test('choosing each appearance changes the window at once, its own colour and the native parts too, and lasts over a restart', async () => {
   // The owner's 55 colours are exercised through the actual runtime picker.
@@ -110,13 +111,17 @@ test('choosing each appearance changes the window at once, its own colour and th
     await expect.poll(() => drawn(app, win)).toEqual(looksLike(a, a.base));
     expect(await ticked(app)).toEqual([`appearance-${a.id}`]);
   }
+  // Chosen again, it keeps its tick.
+  const last = `appearance-${CATALOGUE.at(-1)?.id ?? ''}`;
+  await chooseMenuItem(app, last);
+  await expect.poll(() => ticked(app)).toEqual([last]);
   // In the menu's order (Session 43: Dhaja and Tiranga after White), in the menu and the Appearance window alike.
   // alpha.29: Follow, then each family together, the ten defaults first (IN_ORDER, above).
   const order = [FOLLOW, ...IN_ORDER.map((a) => a.id)];
   expect(
     await app.evaluate(({ Menu }) =>
       (Menu.getApplicationMenu()?.getMenuItemById('appearance')?.submenu?.items ?? [])
-        .filter((i) => i.type === 'radio')
+        .filter((i) => i.type === 'checkbox')
         .map((i) => i.id),
     ),
   ).toEqual(order.map((id) => `appearance-${id}`));

@@ -1,5 +1,13 @@
 import { EventEmitter } from 'node:events';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -196,6 +204,45 @@ describe('AppearanceService', () => {
     expect(again.shown().id).toBe(LIGHT);
     // The computer turning dark changes nothing while another is chosen.
     expect(again.background()).toBe(again.shown().colours.ink);
+  });
+
+  it('tells the windows of a choice before the file has it, and keeps it though one cannot be told', () => {
+    const dir = fresh();
+    const service = createConsoleAppearanceService({ userData: dir, say: () => undefined });
+    service.start(new Computer(true));
+    service.choose(DARK);
+    const { win } = aWindow();
+    const onDisk: unknown[] = [];
+    win.webContents.send = () => onDisk.push(kept(dir)['choice']);
+    service.track(win as never);
+    expect(service.choose(LIGHT)).toBe(true);
+    expect(onDisk).toEqual([DARK]);
+    expect(kept(dir)['choice']).toBe(LIGHT);
+    service.onChanged(() => {
+      throw new Error('a menu that cannot be told');
+    });
+    expect(() => service.choose(DARK)).toThrow('cannot be told');
+    expect(kept(dir)['choice']).toBe(DARK);
+  });
+
+  it('a choice that cannot be written stands until Drashti closes, and the log says so', () => {
+    const dir = fresh();
+    const said: string[] = [];
+    const service = createConsoleAppearanceService({ userData: dir, say: (l) => said.push(l) });
+    service.start(new Computer(true));
+    service.choose(DARK);
+    // What is written first and then moved to its place: a folder there lets nothing be written, on any computer.
+    mkdirSync(join(dir, `${APPEARANCE_FILE}.writing`));
+    const { win, sent } = aWindow();
+    service.track(win as never);
+    expect(service.choose(LIGHT)).toBe(true);
+    expect(service.shown().id).toBe(LIGHT);
+    expect(sent.at(-1)).toMatchObject({ id: LIGHT });
+    expect(said.join('\n')).toContain('the choice could not be kept for the next start');
+    // The next start has the one before, whole.
+    const again = createConsoleAppearanceService({ userData: dir, say: () => undefined });
+    again.start(new Computer(true));
+    expect(again.shown().id).toBe(DARK);
   });
 
   it('sets aside a file it cannot read and follows the computer, saying so', () => {
