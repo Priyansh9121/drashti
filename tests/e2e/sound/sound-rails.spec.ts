@@ -70,11 +70,13 @@ for (const [width, height] of [
         const reach = await key.evaluate((el) => {
           const r = el.getBoundingClientRect();
           const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
+          // In the last pixel of the 32, which is a whole px on a plain screen: half a px in is what is beside it there.
+          const last = 16 - 1 / devicePixelRatio;
           return [
             [x - 15.5, y],
-            [x + 15.5, y],
+            [x + last, y],
             [x, y - 15.5],
-            [x, y + 15.5],
+            [x, y + last],
           ].map(([x = 0, y = 0]) => document.elementFromPoint(x, y)?.closest('button') === el);
         });
         expect(reach, `${name}: 32 px to the hand`).toEqual([true, true, true, true]);
