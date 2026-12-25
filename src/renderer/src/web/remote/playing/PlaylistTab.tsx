@@ -18,7 +18,7 @@ import { PRESS_EDGE, PRESS_SHOW } from '../../press';
 import { press, tap } from '../../taps';
 import { TIMER_ALONE_WORDS } from '../phone-mode';
 import { phoneRows, rowTap } from '../phone-rows';
-import { readDocsFor, toggleFolded, usePhoneTools } from '../phone-tools-store';
+import { readDocsFor, readFirst, toggleFolded, usePhoneTools } from '../phone-tools-store';
 import { playlistPaths } from './playlist-paths';
 import { showPlaylist, useRemote } from '../remote-store';
 
@@ -103,8 +103,10 @@ function Rows({
   const rows = useMemo(() => phoneRows(items, docs, new Set(folded), false), [items, docs, folded]);
   const go = (row: MiddleRow) => {
     const does = rowTap(row, playlistId, false);
-    if (does.kind === 'fold') toggleFolded(does.itemId);
-    else if (does.kind === 'post') void tap(press(does.path, does.body));
+    if (does.kind === 'fold') {
+      toggleFolded(does.itemId);
+      readFirst(items.find((item) => item.id === does.itemId));
+    } else if (does.kind === 'post') void tap(press(does.path, does.body));
   };
   return (
     <ul className="space-y-1.5" data-testid="remote-items">

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { PresentationDoc } from '../../../../shared/library/library';
 import type { PlaylistItemInfo } from '../../../../shared/playlists/playlists';
 import { api } from '../device';
+import { failedForNow, ReadAgain } from '../read-again';
 import { groupDocId } from '../../playlists/rows/rows';
 
 /*
@@ -52,8 +53,24 @@ export function toggleFolded(itemId: string): void {
 
 // ---- the presentations the rows come from -------------------------------------------------------------------------
 
-/** Read now, or being read. */
+/** Being read, or to be read (`queue`, in the rows' order). */
 const asked = new Set<string>();
+let queue: string[] = [];
+let reading = 0;
+/** Not had for now ("could not be read now"), to be asked for again. */
+const lost = new Set<string>();
+const lostAgain = new ReadAgain();
+
+/*
+ * A long playlist's presentations, a few at a time (alpha.31): all asked for at once, those past the 66th were refused for
+ * good (server.ts: a phone may ask 20 a second, 40 at once), and this phone's own Next waited behind them. So two at once,
+ * and never more of them than leaves its presses and pictures room.
+ */
+const AT_ONCE = 2;
+const MOST = { reads: 20, inMs: 1250 };
+/** When the newest of them began. */
+let began: number[] = [];
+let pause: ReturnType<typeof setTimeout> | undefined;
 
 /**
  * Whether the rows' presentations may be read now: remote-store.ts gives its own (this connection's hall heard, and it
@@ -82,20 +99,66 @@ async function readDoc(id: string): Promise<void> {
     docs.set(id, r.ok ? r.presentation : null);
     return { docs };
   });
+  if (!failedForNow(r)) return;
+  lost.add(id);
+  lostAgain.after(r, () => {
+    ask(lost);
+    lost.clear();
+  });
+}
+
+function ask(ids: Iterable<string>): void {
+  for (const id of ids) {
+    if (asked.has(id)) continue;
+    asked.add(id);
+    queue.push(id);
+  }
+  readNext();
+}
+
+function readNext(): void {
+  clearTimeout(pause);
+  // Not to be read now (a new connection, Simple Mode): every row is let go before they may be, and asks again.
+  if (!docsMay()) queue = [];
+  while (reading < AT_ONCE) {
+    const wait = (began.at(-MOST.reads) ?? -Infinity) + MOST.inMs - performance.now();
+    if (wait > 0) {
+      pause = setTimeout(readNext, wait);
+      return;
+    }
+    const id = queue.shift();
+    if (id === undefined) return;
+    began = [...began.slice(1 - MOST.reads), performance.now()];
+    reading += 1;
+    void readDoc(id).finally(() => {
+      reading -= 1;
+      readNext();
+    });
+  }
+}
+
+/** The presentation (or Shastra passage) a row comes from, or null: none, or it is gone. */
+function docIdOf(item: PlaylistItemInfo | undefined): string | null {
+  if (item?.kind !== 'presentation' && item?.kind !== 'shastra') return null;
+  return item.kind === 'presentation' && item.presentationName === null ? null : groupDocId(item);
+}
+
+/** A row the person opened: its presentation before the others still to be read. */
+export function readFirst(item: PlaylistItemInfo | undefined): void {
+  const id = docIdOf(item);
+  if (id !== null && queue.includes(id)) queue = [id, ...queue.filter((other) => other !== id)];
 }
 
 /** The presentations (and Shastra passages) a playlist's rows come from, each read once until they change. */
 export function readDocsFor(items: readonly PlaylistItemInfo[] | null): void {
   if (!items || !docsMay()) return;
   const { docs } = usePhoneTools.getState();
-  for (const item of items) {
-    if (item.kind !== 'presentation' && item.kind !== 'shastra') continue;
-    if (item.kind === 'presentation' && item.presentationName === null) continue;
-    const id = groupDocId(item);
-    if (docs.has(id) || asked.has(id)) continue;
-    asked.add(id);
-    void readDoc(id);
-  }
+  ask(
+    items.flatMap((item) => {
+      const id = docIdOf(item);
+      return id === null || docs.has(id) ? [] : [id];
+    }),
+  );
 }
 
 /**
@@ -107,6 +170,8 @@ export function forgetDocs(ids?: readonly string[]): void {
   if (ids === undefined) {
     generation += 1;
     asked.clear();
+    queue = [];
+    lost.clear();
     usePhoneTools.setState({ docs: new Map() });
     return;
   }
@@ -117,7 +182,9 @@ export function forgetDocs(ids?: readonly string[]): void {
   for (const id of gone) {
     ownGeneration.set(id, (ownGeneration.get(id) ?? 0) + 1);
     asked.delete(id);
+    lost.delete(id);
     kept.delete(id);
   }
+  queue = queue.filter((id) => asked.has(id));
   usePhoneTools.setState({ docs: kept });
 }
