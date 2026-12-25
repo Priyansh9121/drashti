@@ -2,7 +2,6 @@ import Database from 'better-sqlite3';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   closeSync,
-  constants,
   copyFileSync,
   existsSync,
   linkSync,
@@ -12,7 +11,7 @@ import {
   rmSync,
   statSync,
 } from 'node:fs';
-import { copyFile, link, mkdir, rm } from 'node:fs/promises';
+import { copyFile, mkdir, rm } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { documentPageFromJson } from '../../../shared/pdf/document-page';
 import { cutText } from '../../../shared/words/text';
@@ -26,6 +25,8 @@ import {
 } from '../../import/media/originals-store';
 import { realPlace } from '../../media/contained';
 import { renameThroughLock } from '../../files/state-file';
+import { errorCode } from '../../plain-errors';
+import { publishExclusive } from '../pdf/pdf-copy-file';
 
 export interface OriginalBackupSet {
   version: 1;
@@ -193,21 +194,13 @@ export async function copyOriginalSet(
     try {
       await mkdir(dirname(target), { recursive: true });
       await copyFile(source, partial);
+      // USB filesystems such as exFAT/FAT need no hard links, by whatever code each system says so (alpha.31: Windows' own
+      // stopped the backup). The completion note is still written only after this exclusive copy and its digest
+      // verification have finished; an existing file is never overwritten.
       try {
-        await link(partial, target);
+        await publishExclusive(partial, target);
       } catch (error) {
-        const code = error instanceof Error && 'code' in error ? error.code : null;
-        if (code !== 'EEXIST') {
-          // USB filesystems such as exFAT/FAT need no hard links. The completion note is still written only
-          // after this exclusive copy and its digest verification have finished; an existing file is never overwritten.
-          if (!['ENOTSUP', 'EOPNOTSUPP', 'ENOSYS', 'EPERM'].includes(String(code))) throw error;
-          try {
-            await copyFile(partial, target, constants.COPYFILE_EXCL);
-          } catch (copyError) {
-            if (!(copyError instanceof Error && 'code' in copyError && copyError.code === 'EEXIST'))
-              throw copyError;
-          }
-        }
+        if (errorCode(error) !== 'EEXIST') throw error;
       }
       if (!(await verifiedOriginal(into, original)))
         throw new Error('A retained original could not be copied whole.');
