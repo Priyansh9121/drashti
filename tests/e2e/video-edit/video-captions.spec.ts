@@ -65,11 +65,10 @@ async function chooseCC(win: Page, label: string) {
     .click();
 }
 
-test('stored SRT captions follow the hall and stream video clocks through play, pause, seek, language, trims and looping; stage and live speech step aside', async () => {
+test('stored SRT captions follow the hall and stream video clocks through play, pause, seek, language, trims and looping; the stage steps aside', async () => {
   test.setTimeout(180_000);
   const { app } = await launchApp({
     ...ENV,
-    DRASHTI_TEST_SPEECH: 'Live placeholder alpha|Live placeholder beta',
     // Words left out of captions (alpha.24, QA24-CAPCLEAN-1): a test-only placeholder word, never a real one. The
     // files below carry it, and the screens show their cues without it.
     DRASHTI_TEST_CAPTION_CLEAN: 'zqvorn',

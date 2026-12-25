@@ -40,7 +40,7 @@ import { chipOf, webglReadingOf } from '../stream/webgl-reading';
  * bh-streamsound (the owner's bug hunt, 16 Dec): the stream's own sound, as it is RECORDED, through alpha.29's new
  * load. alpha.25's B08 lost stream sound when the encoder fell behind (src/main/stream/worker/pipeline.ts writeAudio
  * still drops PCM past twice its input limit), and alpha.29 adds load the stream lives beside: a hall screen's
- * warm-up (F1), GL Max lower thirds (their GPU context and programs made on a first Take), live captions, and the
+ * warm-up (F1), GL Max lower thirds (their GPU context and programs made on a first Take), and the
  * stream preview closed and opened mid-show. A user hears any of it as a skip in the recording or on air.
  *
  * A generated video flashes white and beeps at the same instant each second (stream-lip-sync.spec.ts's source). The
@@ -158,10 +158,7 @@ async function recordThroughLoad(which: string): Promise<Recorded> {
   const folder = join(dir, 'recordings');
   await mkdir(folder, { recursive: true });
   const file = flashAndBeep(join(dir, 'Placeholder flash and beep.mp4'));
-  const { app } = await launchApp({
-    DRASHTI_WINDOWED_OUTPUTS: '1',
-    DRASHTI_TEST_SPEECH: 'Placeholder words one|Placeholder words two',
-  });
+  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' });
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
@@ -344,7 +341,7 @@ async function recordThroughLoad(which: string): Promise<Recorded> {
 }
 
 const LOAD =
-  'while a hall screen opens and warms up, GL Max lower thirds come and go, captions run, and the preview is closed and opened';
+  'while a hall screen opens and warms up, GL Max lower thirds come and go, and the preview is closed and opened';
 
 test(`the stream’s recording keeps every second of its own sound ${LOAD} (bh-streamsound)`, async () => {
   test.setTimeout(300_000);

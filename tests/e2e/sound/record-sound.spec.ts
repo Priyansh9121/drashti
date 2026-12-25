@@ -16,10 +16,7 @@ test('Record sound off air saves generated audio without AI caption drafts', asy
   test.setTimeout(90_000);
   const folder = test.info().outputPath('recordings');
   await mkdir(folder, { recursive: true });
-  const { app } = await launchApp({
-    DRASHTI_TEST_FAKE_DEVICES: '1',
-    DRASHTI_TEST_SPEECH: 'Test tone',
-  });
+  const { app } = await launchApp({ DRASHTI_TEST_FAKE_DEVICES: '1' });
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
