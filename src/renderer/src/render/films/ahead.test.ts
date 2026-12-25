@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { filmsAhead } from './ahead';
+import { filmsAhead, holdFilm, SMALL_FIRST } from './ahead';
 import type { Film } from './film';
 import { FILMS } from './films';
 import type { FilmDrawn, takeFilmStage } from './stage';
@@ -58,11 +58,56 @@ describe('the films drawn once before one is wanted', () => {
     expect(taken()).toBe(0);
     while (ahead.turn() === 'more');
     ahead.rest?.();
-    expect(drawn).toEqual(ids);
+    expect(drawn).toEqual(SMALL_FIRST);
     expect(taken()).toBe(0);
   });
 
   it('has none to draw where the graphics chip draws none', () => {
     expect(filmsAhead([], () => null).turn()).toBe('none');
+  });
+
+  it('knows of each how long it takes, and draws the small ones first', () => {
+    expect([...SMALL_FIRST].sort()).toEqual([...ids].sort());
+    const { drawn, take } = stages(0);
+    const ahead = filmsAhead(['lt30-CL-05', 'lt30-CL-03'], take);
+    while (ahead.turn() === 'more');
+    expect(drawn.slice(0, 3)).toEqual(['CL-03', 'CL-05', SMALL_FIRST[1]]);
+  });
+});
+
+describe('the film that is about to be wanted', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal('document', {
+      documentElement: { dataset: {} },
+      createElement: () => ({ getContext: () => null }),
+      querySelector: () => null,
+      // A video plays.
+      querySelectorAll: () => [{ paused: false, ended: false }],
+    });
+    vi.stubGlobal('requestIdleCallback', (run: () => void) => setTimeout(run, 0));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('is drawn at once beside a video, and its stage is held until it is let go', async () => {
+    const { drawn, take, taken } = stages(2);
+    const letGo = holdFilm('lt30-CL-05', take);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(drawn).toEqual(['CL-05']);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(drawn).toEqual(['CL-05']);
+    expect(taken()).toBe(1);
+    letGo();
+    expect(taken()).toBe(0);
+  });
+
+  it('takes no stage for a lower third that needs none', () => {
+    const { take, taken } = stages(0);
+    for (const style of [null, 'band', 'lt30-MX-01']) holdFilm(style, take)();
+    holdFilm('lt30-MX-01', take);
+    expect(taken()).toBe(0);
   });
 });

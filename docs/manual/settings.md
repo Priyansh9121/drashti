@@ -35,11 +35,11 @@ The rail opens by itself for the **Library**, for **Sabha flow**, while you name
 
 In all but the two Simple ones, each job has a colour of its own: Next, the other buttons, what the mouse is on, the switches and the sliders. The buttons are three-dimensional in every colour: one goes down when it is pressed, and comes back up when you let go. **Next**, **Back**, **Oops**, **Black-out** and **Clear all** stay in their place.
 
-**Follow the computer**, the first choice, is **Eclipse Night** when the computer is set to dark and **Pearl Day** when it is set to light. It changes when the computer does. Your **Favourites** stand above the families, and **Your own** below them. Words stay easy to read in every colour.
+**Follow the computer**, the first choice, is **Pearl Night** when the computer is set to dark and **Pearl Day** when it is set to light. It changes when the computer does. Your **Favourites** stand above the families, and **Your own** below them. Words stay easy to read in every colour.
 
 If the colour you had is no longer in the list, Drashti has opened in the new one nearest to it, or on **Follow the computer**. Choose any other as below. Colours of your own are kept.
 
-**The sun switch**, at the top beside **Pro**, goes between four of them: **Sunrise** (**Palace Sunrise**), **Day** (**Pearl Day**), **Dusk** (**White Onyx and Black Amber**) and **Night** (**Eclipse Night**). Press the one you want, press the glass knob for the next one, or drag it along. In a narrower window it is one round button: press it, and the four open. If you had another colour, **Undo** in the notice brings it back.
+**The sun switch**, at the top beside **Pro**, goes between four of them: **Sunrise** (**Palace Sunrise**), **Day** (**Pearl Day**), **Dusk** (**White Onyx and Black Amber**) and **Night** (**Pearl Night**). Press the one you want, press the glass knob for the next one, or drag it along. In a narrower window it is one round button: press it, and the four open. If you had another colour, **Undo** in the notice brings it back.
 
 **When you would use it.** To make the window easier on the eyes, or to suit the occasion: look under **Made for a purpose** first.
 

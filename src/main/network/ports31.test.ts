@@ -8,13 +8,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ENGINE_STATE_VERSION, initialEngineState } from '../../shared/engine/state';
 import type * as Network from '../../shared/network';
 import type * as Nodes from '../../shared/nodes';
+import { NOTHING_POINTED } from '../../shared/point-ahead';
 import { openDatabase } from '../db/database';
 import { DeviceRepo } from '../db/devices';
 import { NodeRepo } from '../db/nodes';
+import { ScreenRepo } from '../db/screens';
 import { SettingsRepo } from '../db/settings';
 import { pairWithMain } from '../node-mode/link-client';
 import { certificateFingerprint, makeIdentity } from '../nodes/certificate';
-import { NodeService, type NodeServiceDeps } from '../nodes/node-service';
+import { NodeService } from '../nodes/node-service';
 import { runLinkWorker } from '../nodes/worker/run';
 import { standInPorts } from '../stream/testing/stand-in-ports';
 import { NetworkService, type NetworkDeps } from './network-service';
@@ -116,7 +118,9 @@ function start(first: 'phones' | 'nodes') {
     sentAt: 0,
     session: 'placeholder',
   };
-  const log = (_level: string, line: string) => said.push(line);
+  const log = (_level: string, line: string) => {
+    said.push(line);
+  };
   phones = new NetworkService({
     devices: new DeviceRepo(db),
     settings,
@@ -147,8 +151,8 @@ function start(first: 'phones' | 'nodes') {
   nodes = new NodeService({
     nodes: new NodeRepo(db),
     settings,
-    screens: { groups: () => [], nodeScreens: () => [] },
-    pointed: () => null,
+    screens: new ScreenRepo(db),
+    pointed: () => NOTHING_POINTED,
     spawn: () => here(runLinkWorker),
     identity: () => ({
       cert: MAIN.certPem,
@@ -157,19 +161,28 @@ function start(first: 'phones' | 'nodes') {
       id: 'main',
       name: 'Placeholder Main',
     }),
+    newIdentity: () => undefined,
     version: '1.0.0-test',
     phonePorts: () => phones.ports,
     addresses: () => ['127.0.0.1'],
     bind: '127.0.0.1',
-    engine: { ...snapshot, snapshot: () => snapshot, state: () => snapshot.state, rev: () => 0 },
+    engine: {
+      snapshot: () => snapshot,
+      state: () => snapshot.state,
+      rev: () => snapshot.rev,
+      acceptsPress: () => false,
+      session: snapshot.session,
+    },
     wanted: () => [],
+    mediaFile: () => null,
     onAir: () => false,
     changed: () => undefined,
     screensChanged: () => undefined,
+    thumbs: () => undefined,
     localOutputs: () => [],
     log,
     now: Date.now,
-  } as unknown as NodeServiceDeps);
+  });
   nodes.tellAccess(true);
   for (const service of first === 'phones' ? [phones, nodes] : [nodes, phones]) service.resume();
 }

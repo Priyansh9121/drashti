@@ -304,7 +304,7 @@ export function Header({
               data-follow-row31=""
               data-card="screens"
               data-chosen={screensOpen ? '' : undefined}
-              className={`${GROUP_BUTTON} px-1.25! min-[1200px]:pr-2! min-[1200px]:pl-2.5!`}
+              className={`${GROUP_BUTTON} px-1.25! min-[1200px]:pr-2! min-[1200px]:pl-1!`}
             >
               Screens
             </Button>
@@ -315,7 +315,7 @@ export function Header({
         {arranged && <TopCards keys={keys} platform={platform} />}
         <Divider />
         {/* The time of day (alpha.31): four colours in one pill of glass; a round key where the bar has no room for it. */}
-        {arranged && <HeaderDaySwitch wideFrom={toolPlacement === 'topbar' ? 1920 : 1470} />}
+        {arranged && <HeaderDaySwitch wideFrom={toolPlacement === 'topbar' ? 1920 : 1440} />}
         {/* Its tooltip names it, as it may show its icon alone (top-bar.ts). */}
         <ConsoleModeGroup mode="pro" toggle={toSimple}>
           <Tooltip

@@ -924,8 +924,8 @@ const bridge: DrashtiBridge = {
       }),
     getPointed: () => invoke(IPC.output.getPointed),
     onPointed: (listener) =>
-      on(IPC.output.pointed, ({ clip }) => {
-        listener(clip);
+      on(IPC.output.pointed, (pointed) => {
+        listener(pointed);
       }),
     onTestThrow: (listener) =>
       on(IPC.output.testThrow, () => {

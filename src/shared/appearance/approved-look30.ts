@@ -13,7 +13,7 @@ export type ApprovedColour30 = (typeof APPROVED_COLOURS_30)[number];
 
 /**
  * The colour that belongs to this one, as light as it is dark: the one it names (`pair`), else Pearl Day for a dark one
- * and Eclipse Night for a light one. One's own is not in the list: `dark` says what it is.
+ * and Pearl Night for a light one. One's own is not in the list: `dark` says what it is.
  */
 export function partnerOf31(id: string, dark = true): string {
   const colour = APPROVED_COLOURS_30.find((entry) => entry.id === id);

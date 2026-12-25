@@ -225,7 +225,7 @@ import type {
 } from './video-inputs';
 import type { ScreenSwitch, ScreenSwitches, ScreenSwitchResult } from './screen-switches';
 import type { PendingScreens } from './keep-screens';
-import type { PointAt, PointedClip } from './point-ahead';
+import type { PointAt, PointAtRow, Pointed, PointedFor } from './point-ahead';
 import type { PipSettingsResult } from './pip';
 import type { PipLayout, PipLayoutsResult, PipLayoutsState } from './pip-layouts';
 import type {
@@ -575,7 +575,7 @@ export const IPC = {
     message: 'engine:message',
     /**
      * The operator window's pointer on a slide's row, or null (C3, Session 58: Q57-26): the screens load that deck
-     * slide's first clip ahead (shared/point-ahead.ts). Operator window only.
+     * slide's first clip ahead (shared/point-ahead.ts); or come to a lower third's or a timer's. Operator window only.
      */
     pointAt: 'engine:point-at',
   },
@@ -1488,7 +1488,8 @@ export const IPC = {
     switchAnswer: 'output:switch-answer',
     /**
      * main -> every window that draws the show (C3, Session 58: Q57-26): the deck slide's first clip to load ahead
-     * for the operator's pointer, and from where (null: none). Only the outputs' Preloader loads it.
+     * for the operator's pointer, and from where (null: none), and the lower third and the timer to make ready. Only
+     * the outputs do.
      */
     pointed: 'output:pointed',
     /** An output or stream page starting after the last pointed event asks what to load. */
@@ -1773,7 +1774,7 @@ export interface InvokeContract {
   [IPC.engine.subscribe]: { args: []; result: EngineSnapshotMessage };
   [IPC.engine.snapshot]: { args: []; result: EngineSnapshotMessage };
   [IPC.engine.command]: { args: [command: EngineCommand, seen?: EngineSeen]; result: CommandResult };
-  [IPC.engine.pointAt]: { args: [target: PointAt | null]; result: null };
+  [IPC.engine.pointAt]: { args: [target: PointAt | PointAtRow | null]; result: null };
   [IPC.library.listPresentations]: { args: []; result: PresentationListing[] };
   [IPC.library.listMedia]: { args: []; result: MediaSummary[] };
   [IPC.library.search]: { args: [query: string]; result: SearchResult };
@@ -2176,7 +2177,7 @@ export interface InvokeContract {
   [IPC.output.keepAnswer]: { args: [keep: boolean]; result: null };
   [IPC.output.switchAnswer]: { args: [yes: boolean]; result: null };
   [IPC.output.getContext]: { args: []; result: OutputContext | null };
-  [IPC.output.getPointed]: { args: []; result: PointedClip | null };
+  [IPC.output.getPointed]: { args: []; result: PointedFor };
   [IPC.output.report]: { args: [report: OutputReport]; result: null };
   [IPC.setup.state]: { args: []; result: SetupState };
   [IPC.setup.setSeen]: { args: []; result: null };
@@ -2401,7 +2402,7 @@ export interface EventContract {
   [IPC.output.identify]: { name: string; groupName: string; label?: string };
   [IPC.output.mediaReady]: { mediaId: string; kind?: 'repair' };
   [IPC.output.gpuRestarted]: { at: number };
-  [IPC.output.pointed]: { clip: PointedClip | null };
+  [IPC.output.pointed]: Pointed;
   [IPC.output.testThrow]: Record<string, never>;
   [IPC.output.testThrowWhile]: { mediaId: string | null };
   [IPC.output.testClock]: { at: number | null };

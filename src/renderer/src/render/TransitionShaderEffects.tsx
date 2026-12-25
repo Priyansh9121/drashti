@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useContext, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { drawsWholeSlides, isHallMove } from '../../../shared/hall-moves';
 import type { Size } from '../../../shared/scaling';
 import type {
@@ -7,6 +7,7 @@ import type {
 } from '../../../shared/phase2-transition-registry';
 import type { EffectFailure } from './catalogue-motion';
 import { bindTransitionShader } from './transition-shader-binding';
+import { WarmDrawing } from './warm-drawing';
 
 export function TransitionShaderEffects({
   kind,
@@ -40,6 +41,7 @@ export function TransitionShaderEffects({
   const canvas = useRef<HTMLCanvasElement>(null);
   // Which canvas: a fresh one each time the binding gave its context back and is asked to draw again.
   const [surface, setSurface] = useState(0);
+  const unseen = useContext(WarmDrawing);
   const { width, height } = size;
   useLayoutEffect(() => {
     // The effects host is this canvas's parent. Mounted with it in one commit, its ref is not attached yet when this
@@ -61,6 +63,7 @@ export function TransitionShaderEffects({
       active: true,
       visible: true,
       gpu,
+      unseen,
       // Whirlwind, Through the universes and "Water, glass and light" need WebGL2: a chip that refuses it still draws
       // every other change.
       onFailure: () =>
@@ -96,6 +99,7 @@ export function TransitionShaderEffects({
     height,
     scope,
     gpu,
+    unseen,
     onFailure,
     surface,
   ]);

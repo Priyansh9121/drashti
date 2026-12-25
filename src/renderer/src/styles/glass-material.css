@@ -5,12 +5,13 @@
  *
  * A key has a flat top and a firm, darker foot; pressed, it goes down over its foot. In a light colour whose keys are light
  * too it is soft raised paper, lit from above on the left; pressed, it sinks into the ground and its shadow turns inside.
- * Still paint alone: nothing here moves, has a size or a place. Every other colour is drawn as before.
+ * Still paint alone: nothing here moves, and nothing has a size or a place of its own but the middle's one pane, which
+ * reaches over the divider's empty room. Every other colour is drawn as before.
  */
 :root {
   --silk-pearl: url('../assets/silk/pearl.webp');
   --silk-onyx: url('../assets/silk/onyx.webp');
-  --silk-eclipse: url('../assets/silk/eclipse.webp');
+  --silk-night: url('../assets/silk/night.webp');
   --silk-desert: url('../assets/silk/desert.webp');
   --silk-storm: url('../assets/silk/storm.webp');
   --silk-polar: url('../assets/silk/polar.webp');
@@ -33,6 +34,7 @@
    face is not, on sand, copper or a middle blue; with more contrast asked for as well. */
 @media not (forced-colors: active) {
   html[data-material='glass'][data-arrangement='console'][data-window-look='depth'][data-appearance]
+    body:not(#k3)
     [data-zone]
     :is(
       [data-testid='blackout-button'],
@@ -75,6 +77,19 @@
       );
       --state-hover: var(--d-hover);
       --state-press: var(--d-hover-strong);
+    }
+
+    /* The quiet words of a row come forward as it is pointed at, like a key's: a light strong enough to be seen took them
+       under 7 to 1 (Denim and Copper 4.7, pressed). What is chosen has quiet words of its own. */
+    &
+      :is(.d-row, [data-follow-row31], [data-testid='slide-thumb'], [role^='menuitem'], [role='option'], label):not(
+        :disabled,
+        [aria-disabled='true'],
+        [aria-current='true'],
+        [aria-selected='true']
+      ):is(:hover, :active) {
+      --color-muted: var(--console-tx);
+      --color-faint: var(--console-tx);
     }
 
     /* 1. The keys. */
@@ -297,6 +312,38 @@
       }
     }
 
+    /* The well of Pro / Simple is the bar's own tone, a shade deeper, where the bar is light, and the other word is the
+       bar's; where the bar is dark it is the dark one of every colour. The knob is as it is everywhere. */
+    & .console-mode-group {
+      --bar-dark: clamp(0, (l - 0.5) * 99, 1);
+      background:
+        linear-gradient(
+          180deg,
+          oklch(from var(--console-hdt) 0.1156 0.0032 285.9 / var(--bar-dark)),
+          oklch(from var(--console-hdt) 0.2238 0.0077 285.8 / var(--bar-dark))
+        ),
+        color-mix(in srgb, var(--console-hd), #000000 var(--glass-well, 14%));
+      box-shadow:
+        inset 0 2px 5px oklch(from var(--console-hdt) 0 0 0 / calc(0.3 + 0.5 * var(--bar-dark))),
+        inset 0 0 0 1px oklch(from var(--console-hdt) 0 0 0 / calc(0.34 + 0.26 * var(--bar-dark))),
+        0 1px 0 oklch(from var(--console-hdt) 1 0 0 / calc(0.7 - 0.4 * var(--bar-dark)));
+      & [data-console-mode-action] {
+        color: oklch(
+          from var(--console-hdt) calc(l + (0.7885 - l) * var(--bar-dark))
+            calc(c + (0.0126 - c) * var(--bar-dark)) calc(h + (286.1 - h) * var(--bar-dark))
+        ) !important;
+        @media (hover: hover) and (pointer: fine) {
+          &:hover {
+            color: oklch(from var(--console-hdt) clamp(0, (l - 0.5) * 99, 1) 0 0) !important;
+          }
+        }
+      }
+    }
+    /* A middle blue: as deep as its word still reads at 7:1. */
+    &:is([data-appearance='s96'] *) {
+      --glass-well: 9%;
+    }
+
     & [data-testid='screens-summary'] > [aria-hidden] {
       background-color: color-mix(in srgb, var(--console-hdt) 16%, transparent);
     }
@@ -391,10 +438,27 @@
     }
     & [data-testid='playlist-items'] > [data-item-index],
     & [data-light-ground31] [data-testid='slide-grid'] {
-      background-color: color-mix(in srgb, var(--glass-tile) 94%, transparent);
+      background-color: color-mix(in srgb, var(--glass-tile) var(--glass-tile-solid, 94%), transparent);
     }
+    /* In the two of the recording the light goes on through the largest pane, as far as words still read on it. */
+    &:is([data-appearance='s82'] *) {
+      --glass-tile-solid: 84%;
+    }
+    &:is([data-appearance='s83'] *) {
+      --glass-tile-solid: 82%;
+    }
+    /* A whole pane, 8 px from LIVE as from the list and the bars: it lies over the divider's empty room too, and gives
+       that room back inside, so the slides, their scroll bar and the divider's target are where they were. */
     & [data-light-ground31] [data-testid='slide-grid'] {
-      border-radius: 14px 14px 0 0;
+      border-radius: 14px;
+    }
+    & [data-arrangement-resizable='true'] [data-arrangement-gutter='end'] [data-testid='slide-grid'] {
+      margin-inline-end: -24px;
+      padding-inline-end: 24px;
+    }
+    /* Its viewport shows as far as the slot does, which is cut at its own edge. */
+    & [data-arrangement-resizable='true'] [data-arrangement-gutter='end'] > :is(main, section) {
+      overflow-clip-margin: 24px;
     }
     /* The one on the screens speaks as what is chosen does; its red bar and its dot say which it is. */
     & [data-zone='middle'] [data-testid='slide-thumb'][aria-current='true'] {

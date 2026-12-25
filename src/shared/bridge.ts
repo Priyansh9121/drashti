@@ -220,7 +220,7 @@ import type { ExportFileResult } from './export-file';
 import type { MessageResult, MessageTemplate, MessageTemplateFields } from './messages';
 import type { StageChoiceResult, StageLayout, StageLayoutResult } from './stage-layouts';
 import type { MidiAsk, MidiResult, MidiSeen, MidiSettings } from './midi';
-import type { PointAt, PointedClip } from './point-ahead';
+import type { PointAt, PointAtRow, Pointed, PointedFor } from './point-ahead';
 import type { SearchResult } from './search';
 import type { RenderErrorReport } from './render-errors';
 import type { StartMarks } from './start-marks';
@@ -550,9 +550,10 @@ export interface DrashtiBridge {
     dispatch(command: EngineCommand): Promise<CommandResult>;
     /**
      * The operator's pointer on a slide's row, or null (C3, Session 58: Q57-26): the screens load that deck slide's
-     * first clip ahead. Only the operator window may.
+     * first clip ahead. Or come to a lower third's or a timer's row (alpha.31): they make that one ready. Only the
+     * operator window may.
      */
-    pointAt(target: PointAt | null): Promise<null>;
+    pointAt(target: PointAt | PointAtRow | null): Promise<null>;
   };
   library: {
     listPresentations(): Promise<PresentationSummary[]>;
@@ -1489,9 +1490,9 @@ export interface DrashtiBridge {
     onMediaReady(listener: (mediaId: string, kind?: 'repair') => void): () => void;
     /** The GPU process stopped and another starts (Sessions 31–36, ROB-5): play again a video that failed. */
     onGpuRestarted(listener: () => void): () => void;
-    /** The deck slide's first clip to load ahead for the operator's pointer (C3, Session 58), null for none. */
-    getPointed(): Promise<PointedClip | null>;
-    onPointed(listener: (clip: PointedClip | null) => void): () => void;
+    /** What to make ready for the operator's pointer (C3, Session 58). */
+    getPointed(): Promise<PointedFor>;
+    onPointed(listener: (pointed: Pointed) => void): () => void;
     /** Tests only (a packaged Drashti never sends it): draw an element that throws (Session 23). */
     onTestThrow(listener: () => void): () => void;
     /** Tests only (a packaged Drashti never sends it): the scene fails as it draws while this file is up (x53). */

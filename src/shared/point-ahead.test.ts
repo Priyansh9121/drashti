@@ -82,4 +82,12 @@ describe('memory to spare', () => {
     expect(roomToLoadAhead(windows, 'win32')).toBe(true);
     expect(roomToLoadAhead({ ...windows, free: 700 * 1024 }, 'win32')).toBe(false);
   });
+
+  it('is enough again only clearly above the least, once it was not', () => {
+    const least = leastToSpareKb(16 * GB);
+    const has = (times: number) => ({ total: 16 * GB, free: least * times });
+    expect(roomToLoadAhead(has(1.1), 'win32')).toBe(true);
+    expect(roomToLoadAhead(has(1.1), 'win32', true)).toBe(false);
+    expect(roomToLoadAhead(has(1.6), 'win32', true)).toBe(true);
+  });
 });

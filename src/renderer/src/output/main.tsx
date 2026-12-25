@@ -25,6 +25,7 @@ import { HallScene } from './HallScene';
 import { KeepQuestion } from './KeepQuestion';
 import { SwitchQuestion } from './SwitchQuestion';
 import { connectOutput, useOutput } from './output-store';
+import { hearPointing } from '../render/pointed';
 import { Preloader } from './Preloader';
 import { initialPicturesFor } from './initial-picture-preload';
 import { hallView } from '../render/audience-picture';
@@ -387,6 +388,7 @@ function Output() {
   }, [ready, stage]);
   useEffect(() => {
     connectOutput();
+    hearPointing();
     // Fonts first, so the first live slide never shows a fallback font.
     void preloadFonts().then(() => {
       setFontsReady(true);

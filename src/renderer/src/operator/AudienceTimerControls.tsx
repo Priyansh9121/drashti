@@ -5,6 +5,7 @@ import { TimerText } from '../render/TimerText';
 import { Button } from '../ui/Button';
 import { Field, Select } from '../ui/Field';
 import { Monitor } from '../ui/icons';
+import { aboutToShow } from './about-to-show';
 import { dispatch } from './actions';
 import { TimerKeys } from './TimerKeys';
 
@@ -29,6 +30,7 @@ export function AudienceTimerControls() {
     <div
       data-testid="stage-audience-timer"
       className="space-y-1.5 rounded-md border border-line bg-panel-2 p-2"
+      {...aboutToShow({ timerId: t.id })}
     >
       <div className="flex items-end gap-2">
         <Field label="Timer for the audience" className="min-w-0 flex-1">

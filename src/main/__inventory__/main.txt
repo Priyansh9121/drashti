@@ -8,7 +8,7 @@ layouts.layout-default = "saral"
 layouts.legacy-layout-default = "saral"
 layouts.interface-motions = ["calm","lively","off"]
 layouts.motion-kinds = ["light","blaze","sweep"]
-colours.approved-30 = ids=["s82","s92","s83","s84","s85","s86","s87","s88","s89","s90","s91","s93","s94","s95","s96","s97","s98","s99","s100","s76","s78","s79","s80","s81","s75","s51","s52","s53","s54","s55","s56","s57","s58","s59","s60","s61","s62","s63","s31","s32","s33","s34","s35","s36","s37","s38","s39","s40","s41","s42","s43","s44","s45","s46","s47","s11","s12","s13","s14","s15","s16","s17","s18","s19","s20","s21","s22","s23","s24","s25","s26","s27","s01","s02"] size=151908 sha=97d086d039cd4a92
+colours.approved-30 = ids=["s82","s92","s83","s84","s85","s86","s87","s88","s89","s90","s91","s93","s94","s95","s96","s97","s98","s99","s100","s76","s78","s79","s80","s81","s75","s51","s52","s53","s54","s55","s56","s57","s58","s59","s60","s61","s62","s63","s31","s32","s33","s34","s35","s36","s37","s38","s39","s40","s41","s42","s43","s44","s45","s46","s47","s11","s12","s13","s14","s15","s16","s17","s18","s19","s20","s21","s22","s23","s24","s25","s26","s27","s01","s02"] size=151904 sha=ff8e10a7aff993b5
 colours.colour-tokens = ["ink","panel","panel-2","panel-3","line","line-strong","field","fg","muted","faint","accent","primary-hi","primary","primary-lo","on-primary","primary-edge","live","live-edge","next","next-fg","next-wash","warning","warning-bg","warning-fg","success","success-bg","success-fg","danger","danger-strong","danger-bg","danger-fg","onair","rec","guide","selection"]
 colours.decoration-tokens = ["header","on-header","on-header-muted","header-ring","header-field","second","heading","header-2","strip","strip-2","layer","layer-edge"]
 colours.editor-marks = {"guide":"#17409f","selection":"#2563eb"}
@@ -135,7 +135,7 @@ menu.darwin.pro.03-View > 06 separator = {"type":"separator"}
 menu.darwin.pro.03-View > 07 Show Books, Templates and Kirtan Details = {"checked":false,"id":"show-extras","label":"Show Books, Templates and Kirtan Details","type":"checkbox"}
 menu.darwin.pro.03-View > 08 Show Safe Areas = {"checked":false,"id":"show-safe-areas","label":"Show Safe Areas","type":"checkbox"}
 menu.darwin.pro.03-View > 09 separator = {"type":"separator"}
-menu.darwin.pro.03-View > 10 Appearance = {"id":"appearance","label":"Appearance"} (92) sha=684972bd1bc344b5
+menu.darwin.pro.03-View > 10 Appearance = {"id":"appearance","label":"Appearance"} (92) sha=86274396dffa64bd
 menu.darwin.pro.03-View > 11 separator = {"type":"separator"}
 menu.darwin.pro.03-View > 12 Access List… = {"id":"access-list","label":"Access List…"}
 menu.darwin.pro.03-View > 13 separator = {"type":"separator"}
@@ -366,7 +366,7 @@ menu.win32.pro.02-View > 06 separator = {"type":"separator"}
 menu.win32.pro.02-View > 07 Show Books, Templates and Kirtan Details = {"checked":false,"id":"show-extras","label":"Show Books, Templates and Kirtan Details","type":"checkbox"}
 menu.win32.pro.02-View > 08 Show Safe Areas = {"checked":false,"id":"show-safe-areas","label":"Show Safe Areas","type":"checkbox"}
 menu.win32.pro.02-View > 09 separator = {"type":"separator"}
-menu.win32.pro.02-View > 10 Appearance = {"id":"appearance","label":"Appearance"} (92) sha=684972bd1bc344b5
+menu.win32.pro.02-View > 10 Appearance = {"id":"appearance","label":"Appearance"} (92) sha=86274396dffa64bd
 menu.win32.pro.02-View > 11 separator = {"type":"separator"}
 menu.win32.pro.02-View > 12 Access List… = {"id":"access-list","label":"Access List…"}
 menu.win32.pro.02-View > 13 separator = {"type":"separator"}
@@ -535,9 +535,9 @@ menu.win32.locked.00-File = {"label":"File"} (1)
 menu.win32.locked.00-File > 00 quit = {"role":"quit"}
 menu.win32.locked.01-editMenu = {"role":"editMenu"}
 colours.console.count = 74
-colours.console.s82 = "Pearl Day" "Day and night" light look=[] vars=397:afacae85f2ea9575
+colours.console.s82 = "Pearl Day" "Day and night" light look=[] vars=397:37ee74f4da1a3e9a
 colours.console.s92 = "White Onyx and Black Amber" "Day and night" light look=[] vars=397:331d186c44e9be2f
-colours.console.s83 = "Eclipse Night" "Day and night" dark look=[] vars=397:28e72b2e5aec5953
+colours.console.s83 = "Pearl Night" "Day and night" dark look=[] vars=397:baaf70d71f8b0192
 colours.console.s84 = "Desert" "Day and night" light look=[] vars=397:f359f91eaa25a040
 colours.console.s85 = "Storm" "Day and night" dark look=[] vars=397:e259085aac924f40
 colours.console.s86 = "Polar Day" "Day and night" light look=[] vars=397:85f89f1e1f4ff2d9
@@ -609,6 +609,6 @@ colours.console.s26 = "Shiny saffron on white" "Shiny" light look=["sweep"] vars
 colours.console.s27 = "Shiny platinum on white" "Shiny" light look=["sweep"] vars=397:cf3a54bb8e60aec9
 colours.console.s01 = "Simple black" "Simple" dark look=[] vars=397:f5734fb08569ed02
 colours.console.s02 = "Simple white" "Simple" light look=[] vars=397:632f364cf6f17119
-colours.console.follow-dark = s83 dark look=[] vars=397:28e72b2e5aec5953
-colours.console.follow-light = s82 light look=[] vars=397:afacae85f2ea9575
+colours.console.follow-dark = s83 dark look=[] vars=397:baaf70d71f8b0192
+colours.console.follow-light = s82 light look=[] vars=397:37ee74f4da1a3e9a
 colours.console.own-sample = dark look=["sweep"] vars=397:6513978ca4a0857b

@@ -86,7 +86,18 @@ it('only strengthens the two existing Mac warm-membership lists, preserving ever
   // pixel and is drawn at two, so whenever it came before the warm-up, the soft kinds were made at another softness.
   const real = 'await sizeOperatorWindow(app, win, scene.size, true);';
   expect(whole.split(real)).toHaveLength(2);
-  const source = whole.replace(held, '').replace(real, 'await sizeOperatorWindow(app, win, scene.size);');
+  // Pinned 25 Dec 2026: 3cdb918c2 (alpha.31) adds five steps before the membership's, the light on a tool pointed at, the
+  // top bar's card and its going on, and the tools' panel and its folding: these lines alone, and without them every hash
+  // below is the one it had.
+  const lively =
+    /^ {6}\/\/ alpha\.31: the light on what is pointed at[\s\S]*?(?=^ {6}await operation\('membership-addition')/gmu;
+  const steps = whole.match(lively) ?? [];
+  expect(steps).toHaveLength(1);
+  expect(hash(steps[0] ?? '')).toBe('fb1bd2dd43a7f95ede84600f3358c1640da50d5274511c145ec5df951fc82ab6');
+  const source = whole
+    .replace(held, '')
+    .replace(real, 'await sizeOperatorWindow(app, win, scene.size);')
+    .replace(lively, '');
   const added =
     "'RP((BGRA8+D24_S8 x4->1).rgba) + CoverBoundsRenderStep[InverseCover] + SolidColor SrcOver ',";
   const lines = source.split('\n');

@@ -1,6 +1,6 @@
 import type { ControllerArea, ControllerReply, ControllerRequest } from './controller-actions';
 import type { EngineMessage } from './engine/protocol';
-import type { PointedClip } from './point-ahead';
+import type { Pointed } from './point-ahead';
 import type { UpdateView } from './updates';
 import type { DisplayInfo, DisplayKey, ScalingMode, ScreenFeed, ScreenRole } from './screens';
 import type { ClockStyle } from './format';
@@ -230,10 +230,10 @@ export type ToNode =
    */
   | { type: 'access'; letIn: boolean }
   /**
-   * The deck slide's first clip the operator points at on Main (C3, Session 58: Q57-26), and from where, for the
-   * node's outputs to load ahead as Main's do; null: none.
+   * What the operator points at on Main (C3, Session 58: Q57-26), for the node's outputs to make ready as Main's do; an
+   * older Main says a slide's clip alone.
    */
-  | { type: 'pointed'; clip: PointedClip | null }
+  | ({ type: 'pointed' } & Pick<Pointed, 'clip'> & Partial<Pointed>)
   | { type: 'bye'; reason: NodeByeReason; mainVersion?: string };
 
 /** What each kind of goodbye means, as the node's window says it. */

@@ -388,6 +388,8 @@ export function ScreensSummary({ onOpen, card = false }: { onOpen: () => void; c
           // Reserve the plural count's room too:1 screen must not move the control compared with0/2 screens.
           simple ? 'min-w-20' : 'min-w-6',
           'shrink-0 items-center justify-center rounded-md',
+          // It counts what the next key names, Screens: clear of the key before it.
+          card && 'min-[1200px]:ml-1.5',
         )}
         data-testid="screens-summary"
       >

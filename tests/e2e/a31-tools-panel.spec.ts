@@ -187,8 +187,10 @@ test('one card goes along the bar’s keys, over the middle alone, and a press d
 test('the bar’s keys keep their words beside the switch for the time of day, which is a round key where both have no room', async () => {
   await slidesOf(win, KIRTAN).first().click();
   const bar = win.getByTestId('app-header');
+  await sizeOperatorWindow(app, win, { width: 1366, height: 768 });
+  await expect(bar.getByTestId('day-key')).toBeVisible();
   for (const [width, day] of [
-    [1440, 'day-key'],
+    [1440, 'day-switch'],
     [1470, 'day-switch'],
     [1920, 'day-switch'],
   ] as const) {

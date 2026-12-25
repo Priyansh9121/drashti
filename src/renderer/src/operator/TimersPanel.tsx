@@ -19,6 +19,7 @@ import { LineFigure } from '../ui/LineFigure';
 import { EmptyState } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import { useRowsDrawn } from '../ui/rows-drawn';
+import { aboutToShow } from './about-to-show';
 import { dispatch } from './actions';
 import { useOperateOnly } from '../simple/simple-features-store';
 
@@ -49,6 +50,7 @@ function TimerRow({ t, shown, onLook }: { t: TimerState; shown: boolean; onLook:
       data-tool-row=""
       // relative: its words for a screen reader (sr-only, absolute) stay inside the scrolling column.
       className={cx(TOOL_ROW, 'relative space-y-1.5 px-2.5 py-2')}
+      {...aboutToShow({ timerId: t.id })}
     >
       <div className="flex items-center gap-2">
         <Truncate text={t.name} className="flex-1 text-sm font-medium" />

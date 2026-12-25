@@ -694,6 +694,37 @@ test('the studio with nothing made yet: one lit key makes the first, Save says w
         expect(fit.needs, `${what}: nothing cut (${JSON.stringify(fit)})`).toBeLessThanOrEqual(fit.has);
       }
     }
+    // Its five words in one groove: whole, in one row and easy to press at the window's least size, and the arrows, Home
+    // and End go from one to the next.
+    await sizeStudio(app, studio, { width: 900, height: 560 });
+    const tabs = studio.getByRole('tablist', { name: 'Settings' }).getByRole('tab');
+    await expect(tabs).toHaveText(['Words', 'Style', 'Animation', 'Background', 'Timing']);
+    const boxes = await tabs.evaluateAll((all) =>
+      all.map((tab) => ({
+        top: tab.getBoundingClientRect().top,
+        height: tab.getBoundingClientRect().height,
+        cut: tab.scrollWidth > tab.clientWidth,
+      })),
+    );
+    for (const box of boxes) {
+      expect(box).toMatchObject({ top: boxes[0]?.top, cut: false });
+      expect(box.height).toBeGreaterThanOrEqual(32);
+    }
+    await expect(tabs.last()).toBeInViewport({ ratio: 1 });
+    await tabs.first().focus();
+    for (const [key, name] of [
+      ['ArrowLeft', 'Timing'],
+      ['ArrowRight', 'Words'],
+      ['ArrowDown', 'Style'],
+      ['ArrowUp', 'Words'],
+      ['End', 'Timing'],
+      ['Home', 'Words'],
+    ] as const) {
+      await studio.keyboard.press(key);
+      const now = studio.getByRole('tab', { name, exact: true });
+      await expect(now, key).toBeFocused();
+      await expect(now, key).toHaveAttribute('aria-selected', 'true');
+    }
     // The one lit key of the window, while there is nothing to save.
     await expect(make).toHaveAttribute('data-variant', 'primary');
     await expect(save).toBeDisabled();

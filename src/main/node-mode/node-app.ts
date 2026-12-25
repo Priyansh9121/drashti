@@ -29,7 +29,7 @@ import { sharpenStep } from '../../shared/picture-look';
 import { picturesWithLocalDisplayCopies } from '../../shared/picture-display';
 import { mediaInState } from '../../shared/node-media';
 import { NO_PICTURE } from '../../shared/no-picture';
-import { type PointedClip, sameClip } from '../../shared/point-ahead';
+import { NOTHING_POINTED, type Pointed, samePointed } from '../../shared/point-ahead';
 import {
   DEFAULT_NODE_PORT,
   type LinkState,
@@ -750,11 +750,11 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
         .catch(() => undefined);
     }
   };
-  let pointed: PointedClip | null = null;
-  const updatePointed = (clip: PointedClip | null) => {
-    if (sameClip(pointed, clip)) return;
-    pointed = clip;
-    for (const win of outputWindows.values()) sendToPage(win, IPC.output.pointed, { clip });
+  let pointed = NOTHING_POINTED;
+  const updatePointed = (next: Pointed) => {
+    if (samePointed(pointed, next)) return;
+    pointed = next;
+    for (const win of outputWindows.values()) sendToPage(win, IPC.output.pointed, next);
   };
   const fromMain = (message: ToNode) => {
     switch (message.type) {
@@ -876,10 +876,12 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
       case 'access':
         mainAccess.heard(message.letIn);
         return;
-      // The deck slide the operator points at on Main (C3, Session 58): this node's outputs load its clip ahead.
-      case 'pointed':
-        updatePointed(message.clip);
+      // What the operator points at on Main (C3, Session 58): this node's outputs make it ready.
+      case 'pointed': {
+        const { clip, style = null, timerId = null, onAir = false } = message;
+        updatePointed({ clip, style, timerId, onAir });
         return;
+      }
       case 'tryAgain': {
         // Try again on Main's dashboard or its notice (Sessions 31–36): an output given up on, tried again
         // now by the node's watchdog, its count of crashes starting afresh.
@@ -934,7 +936,7 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
     } else {
       cancelActions();
       controllerReady = false;
-      updatePointed(null);
+      updatePointed(NOTHING_POINTED);
     }
     viewChanged();
   };
@@ -1229,9 +1231,10 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
     const screenId = manager.screenIdFor(event.sender.id);
     return screenId ? contextFor(screenId) : null;
   });
-  handle(IPC.output.getPointed, ({ sender }) =>
-    manager.screenIdFor(sender.id) !== undefined ? pointed : null,
-  );
+  handle(IPC.output.getPointed, ({ sender }) => ({
+    ...(manager.screenIdFor(sender.id) !== undefined ? pointed : NOTHING_POINTED),
+    place: BrowserWindow.getAllWindows().findIndex((w) => w.webContents.id === sender.id),
+  }));
   // Render errors in the node's windows (Session 23): logged; an output draws black and is reloaded once.
   hearRenderErrors({
     log: (line) => {

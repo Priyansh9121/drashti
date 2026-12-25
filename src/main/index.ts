@@ -648,7 +648,7 @@ import { narrowPrivateFiles } from './private-files';
 import { NodeRepo } from './db/nodes';
 import { NodeService } from './nodes/node-service';
 import { PointAhead } from './point-ahead';
-import { roomToLoadAhead } from '../shared/point-ahead';
+import { NOTHING_POINTED, roomToLoadAhead } from '../shared/point-ahead';
 import { spawnLinkWorker } from './nodes/link-worker';
 import { type IdentityLoad, loadIdentity, makeNewIdentity } from './nodes/identity';
 import { RECENT_DAYS, WantedMedia } from './nodes/wanted-media';
@@ -1209,7 +1209,7 @@ const appearance = createConsoleAppearanceService({
     log.info(line);
   },
 });
-/** Eclipse Night, on every computer: behind the access page's card it is space (renderer access/LockCard.tsx). */
+/** Pearl Night, on every computer: behind the access page's card it is space (renderer access/LockCard.tsx). */
 const ACCESS_PAGE_COLOUR = 's83';
 handleSync(IPC.appearance.now, (event) => {
   const url = event.senderFrame?.url ?? '';
@@ -1681,13 +1681,17 @@ const copyWords = async (event: IpcMainInvokeEvent, text: unknown): Promise<bool
   );
 };
 const idListSchema = z.array(idSchema).min(1).max(10_000);
-/** A slide's row the operator's pointer is on (C3, Session 58), or null. */
+/** A slide's row the operator's pointer is on (C3, Session 58), a lower third's or a timer's it came to, or null. */
 const pointAtSchema = z
-  .object({
-    presentationId: idSchema,
-    slideIndex: z.number().int().min(0).max(100_000),
-    arrangementId: idSchema.nullable(),
-  })
+  .union([
+    z.object({
+      presentationId: idSchema,
+      slideIndex: z.number().int().min(0).max(100_000),
+      arrangementId: idSchema.nullable(),
+    }),
+    z.object({ lowerThirdId: idSchema }).strict(),
+    z.object({ timerId: idSchema }).strict(),
+  ])
   .nullable();
 /** What the import's file dialog offers: everything Drashti imports (one list, the scanner's). */
 const IMPORTABLE_EXTENSIONS = importableExtensions();
@@ -4917,6 +4921,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   let youtubeService: YouTubeService | undefined = undefined;
   // File › Speaker's Language is built again when the language changes (alpha.22): set once the menu is made.
   let conversionActivityChanged: (() => void) | undefined;
+  let airChanged: (() => void) | undefined = undefined;
   // Trim's background work (Session 57: finished cuts checked, accepted cuts carried on, unused cuts swept), told
   // when the stream changes.
   let trimActivityChanged: (() => void) | undefined;
@@ -5002,6 +5007,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       else void automaticReports.wake();
       youtubeService?.streamChanged(status);
       conversionActivityChanged?.();
+      airChanged?.();
       if (nothingUp(engine.current.layers) && !displayOnAir()) void refreshDisplayCopies();
       trimActivityChanged?.();
       for (const check of [...pdfReadWaits]) check();
@@ -6986,16 +6992,24 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   // this computer is short of memory (main/point-ahead.ts).
   const pointAhead = new PointAhead({
     deckAt: (t) => playable.order(t.presentationId, t.arrangementId)?.slides[t.slideIndex]?.slide.deck,
-    room: () => roomToLoadAhead(process.getSystemMemoryInfo(), process.platform),
-    tell: (clip) => {
+    styleOf: (id) => lowerThirds.get(id)?.look.style ?? null,
+    onAir: () => displayOnAir(),
+    room: (again) => roomToLoadAhead(process.getSystemMemoryInfo(), process.platform, again),
+    tell: (pointed) => {
       for (const w of BrowserWindow.getAllWindows())
-        if (!w.isDestroyed()) sendToPage(w, IPC.output.pointed, { clip });
-      nodeService?.tellPointed(clip);
+        if (!w.isDestroyed()) sendToPage(w, IPC.output.pointed, pointed);
+      nodeService?.tellPointed(pointed);
     },
   });
-  handle(IPC.output.getPointed, ({ sender }) =>
-    manager.screenIdFor(sender.id) !== undefined || streaming.isProgram(sender) ? pointAhead.current() : null,
-  );
+  airChanged = () => {
+    pointAhead.update();
+  };
+  handle(IPC.output.getPointed, ({ sender }) => ({
+    ...(manager.screenIdFor(sender.id) !== undefined || streaming.isProgram(sender)
+      ? pointAhead.current()
+      : NOTHING_POINTED),
+    place: BrowserWindow.getAllWindows().findIndex((w) => w.webContents.id === sender.id),
+  }));
   stops.add('pointing ahead', () => {
     pointAhead.stop();
   });
@@ -8100,6 +8114,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     if (shown && engine.current.layers.lowerThird?.id === saved)
       engine.dispatch({ type: 'showLowerThird', lowerThird: shown });
     log.info(`Lower thirds: ${which.data === null ? 'made' : 'changed'} one`);
+    // Just made or changed, it is the one that may be shown next: the screens make it ready.
+    pointAhead.point({ lowerThirdId: saved });
     return { ok: true as const, id: saved };
   });
   handle(IPC.lowerThirds.remove, (e, raw) => {
