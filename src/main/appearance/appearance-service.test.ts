@@ -214,7 +214,7 @@ describe('AppearanceService', () => {
     const { win } = aWindow();
     const onDisk: unknown[] = [];
     win.webContents.send = () => onDisk.push(kept(dir)['choice']);
-    service.track(win);
+    service.track(win as never);
     expect(service.choose(LIGHT)).toBe(true);
     expect(onDisk).toEqual([DARK]);
     expect(kept(dir)['choice']).toBe(LIGHT);
@@ -234,7 +234,7 @@ describe('AppearanceService', () => {
     // What is written first and then moved to its place: a folder there lets nothing be written, on any computer.
     mkdirSync(join(dir, `${APPEARANCE_FILE}.writing`));
     const { win, sent } = aWindow();
-    service.track(win);
+    service.track(win as never);
     expect(service.choose(LIGHT)).toBe(true);
     expect(service.shown().id).toBe(LIGHT);
     expect(sent.at(-1)).toMatchObject({ id: LIGHT });
