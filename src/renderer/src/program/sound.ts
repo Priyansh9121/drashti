@@ -111,6 +111,8 @@ export class StreamSound {
   private readonly keep = this.ctx.createConstantSource();
   private awake = false;
   private input: { key: string; stream: MediaStream; source: AudioNode; stop?: () => void } | null = null;
+  /** The input last asked for, until it stops: asked again (inputs-in-turn.ts), it is not said to be starting again. */
+  private asked: string | null = null;
   private own = new Map<string, OwnSound>();
   private ownOn = false;
   private readonly samples = new Float32Array(2048);
@@ -175,6 +177,8 @@ export class StreamSound {
     const device = findDevice(choice, useProgram.getState().microphones);
     const key = choice ? (device?.id ?? 'missing') : '';
     if (this.input?.key === key) return;
+    const again = key === this.asked;
+    this.asked = key;
     this.closeInput();
     if (!choice) {
       setSoundState('none');
@@ -184,7 +188,7 @@ export class StreamSound {
       setSoundState('missing');
       return;
     }
-    setSoundState('starting');
+    if (!again) setSoundState('starting');
     try {
       // Tests only (alpha.23, the stream-clock seam): Main's generated clip in place of the device, played on this
       // graph's own clock. Main never has one in a packaged Drashti.
@@ -212,6 +216,7 @@ export class StreamSound {
       this.input = { key, stream, source };
       for (const t of stream.getAudioTracks())
         t.addEventListener('ended', () => {
+          this.asked = null;
           this.closeInput();
           setSoundState('missing');
         });

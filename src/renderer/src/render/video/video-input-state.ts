@@ -50,10 +50,13 @@ export function stopReasonOf(error: unknown): StopReason {
   return 'busy';
 }
 
+/** How soon an input that is gone, or that another app had, is tried again by itself (the stream's own too). */
+export const RETRY_MS = 3000;
+
 /** How soon it is tried again by itself (it is tried again too as the computer's devices change), or never. */
 export function retryAfterMs(reason: StopReason): number | null {
   if (reason === 'muted') return null;
-  return reason === 'refused' ? 10_000 : 3000;
+  return reason === 'refused' ? 10_000 : RETRY_MS;
 }
 
 /**
