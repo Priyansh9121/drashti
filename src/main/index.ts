@@ -9709,7 +9709,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     dataDir: userDataDir,
     importFiles: async (paths, options) => {
       const result = await imports.start(paths, options);
-      return result.ok ? { ok: true, runId: result.run.id } : { ok: false, message: result.message };
+      return result.ok ? { ok: true, runId: result.run.id } : result;
     },
     report: (runId) => importRepo.report(runId),
     onAir: () => streaming.inUse() || testOnAir,

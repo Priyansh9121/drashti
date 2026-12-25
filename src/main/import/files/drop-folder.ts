@@ -37,6 +37,8 @@ import { isInsideOrSame } from '../../media/contained';
  *   has it open): one still being copied or downloaded is never taken half-way. Taken again only if it
  *   changes; a file that goes leaves its media in the library. One whose media the operator deleted is never
  *   taken again by itself, however it changes (alpha.15): importing it by hand, or Undo, brings it back.
+ * - A file the import's process stopped at three times in a row (alpha.31) is left where it lies, and said once: until
+ *   it changes, or Drashti starts again.
  * - At most 2 GB a file: a larger one is listed, and Import anyway brings it in.
  * - While the stream is on air or recording, what held still waits.
  * - The folder is only ever read. In Simple Mode it carries on, with no notice.
@@ -51,6 +53,10 @@ const NOT_WHOLE =
 /** …and said once, with this. */
 const NOT_WHOLE_NOTICE =
   'Not whole, and unchanged for 2 minutes: its copy may have stopped, or it is damaged. Use Import… to bring it in as it is.';
+/** How often in a row the import's process may stop at a file before that file is left alone (alpha.31). */
+const STOPS_MAX = 3;
+const STOPS_IT =
+  'Drashti could not read it: the import stopped at it each time. It is left where it is; a new copy of it may work.';
 /** Watching stopped with an error: watched again after this long (the scan carries on meanwhile). */
 const REWATCH_MS = 5000;
 
@@ -71,7 +77,7 @@ export interface DropFolderDeps {
   importFiles(
     paths: string[],
     options: ImportOptions,
-  ): Promise<{ ok: true; runId: string } | { ok: false; message: string }>;
+  ): Promise<{ ok: true; runId: string } | { ok: false; message: string; stopped?: true }>;
   report(runId: string): { items: ImportItemReport[] } | null;
   /** The stream is on air or recording: what held still waits. */
   onAir(): boolean;
@@ -150,6 +156,8 @@ export class DropFolder {
   private readonly pending = new Map<string, Seen>();
   /** Files found not whole: not read again until they change (import/files/whole-file.ts). */
   private readonly cut = new Map<string, CutSeen>();
+  /** Files in an import whose process stopped, how often in a row, each as it was then; while Drashti runs. */
+  private readonly stops = new Map<string, Found & { times: number }>();
   private running: Promise<void> | null = null;
   private again: Promise<void> | null = null;
   private soonCancel: (() => void) | null = null;
@@ -303,6 +311,8 @@ export class DropFolder {
             tooLarge: r.state === 'not-taken' && r.size > this.maxBytes,
           }))
       : [];
+    for (const [name, { times }] of this.stops)
+      if (times === STOPS_MAX) notTaken.push({ name, reason: STOPS_IT, tooLarge: false });
     return {
       folder,
       on,
@@ -334,6 +344,7 @@ export class DropFolder {
     this.deps.settings.set(SETTING, { folder, on: true });
     this.pending.clear();
     this.cut.clear();
+    this.stops.clear();
     this.state = 'watching';
     this.deps.log('info', 'Drop folder: a folder was chosen');
     this.watchFolder();
@@ -348,6 +359,7 @@ export class DropFolder {
     this.deps.settings.set(SETTING, { folder, on });
     this.pending.clear();
     this.cut.clear();
+    this.stops.clear();
     this.deps.log('info', `Drop folder: turned ${on ? 'on' : 'off'}`);
     if (on) {
       this.state = 'watching';
@@ -404,6 +416,7 @@ export class DropFolder {
     if (!on || !folder) {
       this.pending.clear();
       this.cut.clear();
+      this.stops.clear();
       this.state = 'off';
       return;
     }
@@ -412,6 +425,7 @@ export class DropFolder {
       if (this.state !== 'folder-gone') this.deps.log('info', 'Drop folder: the folder is not there');
       this.pending.clear();
       this.cut.clear();
+      this.stops.clear();
       this.state = 'folder-gone';
       return;
     }
@@ -460,6 +474,9 @@ export class DropFolder {
         refused.push({ name, reason: unreadPicture ?? `${why} Use Import… for other supported files.` });
         continue;
       }
+      const stop = this.stops.get(name);
+      if (stop && (stop.size !== found.size || stop.mtimeMs !== found.mtimeMs)) this.stops.delete(name);
+      else if (stop && stop.times === STOPS_MAX) continue;
       if (!heldStill(this.pending, name, found, now, this.deps.settleMs)) continue;
       // Still open in the program writing it (Windows): it waits as a file that has not held still.
       if (await (this.deps.busy ?? busyOnWindows)(join(folder, name))) {
@@ -500,6 +517,7 @@ export class DropFolder {
     if (refused.length > 0) this.deps.importNotice({ refused });
     for (const name of this.pending.keys()) if (!files.has(name)) this.pending.delete(name);
     for (const name of this.cut.keys()) if (!files.has(name)) this.cut.delete(name);
+    for (const name of this.stops.keys()) if (!files.has(name)) this.stops.delete(name);
     // Files not taken that have gone from the folder leave the list (the library never loses anything).
     const forget = this.deps.db.prepare(
       "DELETE FROM drop_files WHERE folder = ? AND name = ? AND state != 'taken'",
@@ -513,6 +531,27 @@ export class DropFolder {
     }
     this.state = 'watching';
     if (ready.length > 0) await this.take(folder, ready, files, false);
+  }
+
+  /**
+   * The import's process stopped with these in it: each half goes by itself, down to the one file it stops at, so the
+   * others come in. That file is left alone after three times in a row, the last by itself, and said.
+   */
+  private async stoppedAt(
+    folder: string,
+    names: readonly string[],
+    files: ReadonlyMap<string, Found>,
+  ): Promise<void> {
+    const alone = names.length === 1;
+    for (const name of names) {
+      const times = Math.min((this.stops.get(name)?.times ?? 0) + 1, alone ? STOPS_MAX : STOPS_MAX - 1);
+      this.stops.set(name, { ...(files.get(name) ?? { size: 0, mtimeMs: 0 }), times });
+      if (times === STOPS_MAX) this.deps.importNotice({ refused: [{ name, reason: STOPS_IT }] });
+    }
+    if (alone) return;
+    const half = Math.ceil(names.length / 2);
+    for (const part of [names.slice(0, half), names.slice(half)])
+      if (!this.stopped && !this.deps.onAir()) await this.take(folder, part, files, false);
   }
 
   private async take(
@@ -530,8 +569,10 @@ export class DropFolder {
     if (!result.ok) {
       // Tried again at the next look.
       this.deps.log('warn', 'Drop folder: files could not be imported');
+      if (result.stopped && !anyway) await this.stoppedAt(folder, names, files);
       return;
     }
+    for (const name of names) this.stops.delete(name);
     const items = this.deps.report(result.runId)?.items ?? [];
     const made = madeFrom(items, given);
     const at = new Date(this.deps.now()).toISOString();
