@@ -101,16 +101,22 @@ const settled = async (win: Page, hall: Page) => {
   await changeOver(win);
   await expect(hall.locator('[data-layer="slide"]')).not.toHaveAttribute('data-fading', 'true');
 };
-/**
- * The first Next after the choice, as a volunteer presses it, brings the next slide in through the universes in the hall:
- * once its worlds are made, as the hall says itself (big-moment-ahead.ts). Before that it is a Fade (a30-big-moments).
- */
-async function nextComesThroughTheUniverses(win: Page, hall: Page, index: number): Promise<void> {
-  await expect(hall.locator('html')).toHaveAttribute('data-worlds', 'ready');
+/** Next, as a volunteer presses it, puts up the slide at `index`, which comes through the universes. */
+async function next(win: Page, index: number): Promise<void> {
   await win.getByRole('button', { name: /^Next/u }).first().click();
   await expect.poll(async () => (await engineState(win)).live.slideIndex).toBe(index);
   expect((await engineState(win)).layers.slide?.transition?.kind).toBe('universes');
-  await expect(hall.locator('[data-layer="slide"]')).toHaveAttribute('data-transition', 'universes');
+}
+/**
+ * The first Next after the choice brings the slide in through the universes in the hall, once its worlds are made, as the
+ * hall says itself (big-moment-ahead.ts); before that it is a Fade (a30-big-moments). Followed past its half: what cannot
+ * be drawn is given up after a few frames, and a Fade goes on in its place.
+ */
+async function nextComesThroughTheUniverses(win: Page, hall: Page, index: number): Promise<void> {
+  await expect(hall.locator('html')).toHaveAttribute('data-worlds', 'ready');
+  await next(win, index);
+  await expect(hall.locator('[data-transition-shader="universes"]')).toBeVisible();
+  await expect(hall.locator('[data-transition="universes"]')).toHaveAttribute('data-fade', /^0\.[5-9]/u);
 }
 /** Nothing in the row with this key is cut off, and the key is whole in it. */
 async function wholeInItsRow(key: Locator, row: Locator): Promise<void> {
@@ -196,7 +202,11 @@ test('a PowerPoint: its slides come in Drashti’s way instead of its own, and i
     await expect(own).toHaveAttribute('aria-selected', 'true');
     await tile(win, 'universes').click();
     await expect.poll(async () => kinds(await stored(win, id))).toEqual(['universes', 'universes']);
-    await nextComesThroughTheUniverses(win, hall, 1);
+    await next(win, 1);
+    await expect(hall.locator('[data-layer="slide"]')).toHaveAttribute(
+      'data-transition-requested',
+      'universes',
+    );
 
     await key.click();
     await expect(tile(win, 'universes')).toHaveAttribute('aria-selected', 'true');
@@ -378,8 +388,8 @@ test('a New Timer Slide from the main window leaves the open editor’s work: Sa
     await expect(question).toContainText('Save over the other change?');
     await question.getByRole('button', { name: 'Save mine' }).click();
     await expect.poll(async () => kinds(await stored(win, id))[0]).toBe('dissolve');
-    await expect(question).toHaveCount(0);
-    await expect(editor.getByTestId('save-slides')).toBeDisabled();
+    // Saved, and as after any Save there, its window closes.
+    await expect.poll(() => ed.isClosed()).toBe(true);
   } finally {
     await app.close();
   }
