@@ -123,7 +123,7 @@ it('one that did not go is in the box again, before what was typed since, and wh
     setChatDraft('Placeholder one');
     enter();
     if (since !== '') setChatDraft(since);
-    await answered({ ok: false, message: 'Placeholder reason' } as ChatResult);
+    await answered({ ok: false, message: 'Placeholder reason' });
     expect(drawn()['value']).toBe(since === '' ? 'Placeholder one' : `Placeholder one\n${since}`);
     expect(useChat.getState().error).toBe('Placeholder reason');
   }

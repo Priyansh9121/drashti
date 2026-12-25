@@ -296,7 +296,7 @@ test('with a filter set, Shift-click and Delete take only what the list shows, n
       }
       return (await d.library.listPresentations())
         .map((p) => p.name)
-        .filter((n) => /^Placeholder A/u.test(n));
+        .filter((n) => n.startsWith('Placeholder A'));
     },
     { kirtans, talks },
   );
@@ -318,7 +318,7 @@ test('with a filter set, Shift-click and Delete take only what the list shows, n
     win.evaluate(async () =>
       (await (globalThis as PageGlobals).drashti.library.listPresentations())
         .map((p) => p.name)
-        .filter((n) => /^Placeholder A/u.test(n)),
+        .filter((n) => n.startsWith('Placeholder A')),
     );
   await expect.poll(async () => (await left()).some((n) => n.endsWith('kirtan'))).toBe(false);
   expect(await left(), 'the hidden talks are in the library still').toEqual(talks);

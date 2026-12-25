@@ -78,6 +78,10 @@ export class ImportStops {
     return over !== 'cancelled';
   }
 
+  private notTheFiles(): boolean {
+    return this.whatever;
+  }
+
   private async part(
     names: readonly string[],
     files: ReadonlyMap<string, Found>,
@@ -110,8 +114,9 @@ export class ImportStops {
     }
     const half = Math.ceil(names.length / 2);
     for (const some of [names.slice(0, half), names.slice(half)]) {
-      if (this.whatever || !goesOn()) break;
+      if (!goesOn()) break;
       if ((await this.part(some, files, take, goesOn)) === 'cancelled') return 'cancelled';
+      if (this.notTheFiles()) break;
     }
     return came;
   }

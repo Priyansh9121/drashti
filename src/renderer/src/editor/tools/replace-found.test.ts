@@ -10,7 +10,7 @@ import { replaceFound } from './find-replace';
  * typed. Ending the typing puts them in the document, here as in a text box.
  */
 
-const typing = vi.hoisted(() => ({ finish: () => undefined as void }));
+const typing = vi.hoisted((): { finish: () => void } => ({ finish: () => undefined }));
 vi.mock('../words/TextBoxEditor', () => ({ finishTextEditing: () => typing.finish() }));
 const { commit, useEditor } = await import('../editor-store');
 
@@ -67,7 +67,7 @@ const press = (times: number, replacement: string, from = 0) => {
   const said: (number | null)[] = [];
   for (let i = 0; i < times; i++) {
     const done = replaceFound('red', plain, at, replacement);
-    said.push(done && done.replaced);
+    said.push(done?.replaced ?? null);
     at = done?.at ?? at;
   }
   return { at, said };
