@@ -19,7 +19,7 @@ import {
   combineReadArgs,
 } from './combine-plan';
 import type { ExportFileResult } from '../../../shared/library/export-file';
-import { exportMediaFile } from '../edit/export-file';
+import { exportMediaFile, offeredName } from '../edit/export-file';
 import { emptyAtStart } from '../lighter-copies/quit-removal';
 import type { ConvertService, CopyOptions } from '../plan/convert-service';
 import { PiecedVideo } from '../making/pieced-video';
@@ -223,7 +223,7 @@ export class CombineVideos {
     // Also save a copy to a file: chosen now, before anything is made (cancelled: nothing is).
     let copyTo: string | null = null;
     if (request.saveCopy) {
-      copyTo = await this.deps.pickCopy(name);
+      copyTo = await this.deps.pickCopy(offeredName(name, '.mp4'));
       if (copyTo === null) return { ok: true, job: null };
       if (this.closing() || !this.current(sources))
         return { ok: false, message: 'The videos changed while the save dialog was open. Combine again.' };

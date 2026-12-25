@@ -227,6 +227,34 @@ it('a work folder still held at the start (Windows) never stops Drashti starting
   ).not.toThrow();
 });
 
+it('a copy saved to a file too is offered under a name every computer takes; the video in Media keeps its own', async () => {
+  const { dir, work } = library();
+  const offered: string[] = [];
+  writeFileSync(join(dir, 'one.mp4'), 'placeholder video');
+  const combines = new CombineVideos({
+    mediaDir: dir,
+    workDir: work,
+    row: (id: string) => ({
+      name: `${id} 7:30.mp4`,
+      kind: 'video',
+      path: 'one.mp4',
+      sha256: 'a',
+      durationMs: 5000,
+    }),
+    discardUnlisted: () => Promise.resolve(0),
+    pickCopy: (name: string) => {
+      offered.push(name);
+      return Promise.resolve(null);
+    },
+  } as unknown as CombineDeps);
+  const mediaIds = ['Morning', 'Evening'];
+  expect(await combines.start({ mediaIds, transition: 'cut', transitionMs: 500, saveCopy: true })).toEqual({
+    ok: true,
+    job: null,
+  });
+  expect(offered).toEqual(['Morning 7_30 + Evening 7_30.mp4']);
+});
+
 it('nor do the work folders of edited and of lighter copies: emptied at the next start, once let go', () => {
   const { dir } = library();
   const folders = ['video-edit-work', 'video-proxy-work'];

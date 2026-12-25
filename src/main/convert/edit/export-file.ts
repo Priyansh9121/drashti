@@ -2,6 +2,7 @@ import { constants, lstatSync, realpathSync, type BigIntStats } from 'node:fs';
 import { copyFile, open, rm, type FileHandle } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import type { ExportFileResult } from '../../../shared/library/export-file';
+import { safeName } from '../../links/names';
 import { freeFileName } from '../trim/trim';
 import type { TrimMediaKind } from '../../../shared/video-and-sound/trim';
 
@@ -121,6 +122,11 @@ function withExtension(name: string, extension: string): string {
     : `${name}${extension}`;
 }
 
+/** The name a save dialog begins with: a name in Media may hold what Windows refuses in a file's ("Sabha 7:30"). */
+export function offeredName(name: string, extension: string): string {
+  return safeName(withExtension(name, extension).replace(/[\\/]/gu, '_'), `Video${extension}`);
+}
+
 export async function exportMediaFile(deps: ExportFileDeps, mediaId: string): Promise<ExportFileResult> {
   const lookup = () => {
     if (deps.media) return deps.media(mediaId);
@@ -136,8 +142,8 @@ export async function exportMediaFile(deps: ExportFileDeps, mediaId: string): Pr
   // Its own type kept: a video renamed in Media without its extension is offered with it, and so saved.
   const extension = extname(video.path);
   const picked = audio
-    ? await deps.pickDest(withExtension(video.name, extension), 'audio')
-    : await deps.pickDest(withExtension(video.name, extension));
+    ? await deps.pickDest(offeredName(video.name, extension), 'audio')
+    : await deps.pickDest(offeredName(video.name, extension));
   if (picked === null) return { ok: true, path: null };
   // Read again: it may have gone while the dialog was open.
   const current = () => {
