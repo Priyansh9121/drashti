@@ -497,6 +497,7 @@ import { openGalleryWindow } from './windows/gallery-window';
 import { createConsoleAppearanceService } from './appearance/appearance-service';
 import { isNewInstall, ownSchema } from './appearance/appearance-file';
 import { createOperatorWindow } from './windows/operator-window';
+import { placeWindow } from './windows/place-window';
 import { gpuInfoUpdated } from './windows/rendering-gpu';
 import { performanceMode, profileHere } from './windows/web-preferences';
 import { diagnosticsMarked, markedTitle } from './windows/diagnostics-mark';
@@ -4263,7 +4264,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
         );
         if (back && operatorWindow && !operatorWindow.isDestroyed()) {
           log.info('Keep these screens?: the controls are put back on the display they were on.');
-          operatorWindow.setBounds(back);
+          placeWindow(operatorWindow, back);
           guardOperator();
         }
       }
@@ -4452,7 +4453,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     const target = placeOperator(operatorWindow.getBounds(), listDisplays(), showing);
     if (target) {
       log.info('The operator window was under an output; moving it to a free display.');
-      operatorWindow.setBounds(target);
+      placeWindow(operatorWindow, target);
     }
     const here = operatorDisplayId();
     setUncoverShortcut(here !== null && showing.has(here));

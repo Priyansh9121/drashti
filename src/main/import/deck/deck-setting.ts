@@ -1,5 +1,6 @@
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { renameThroughLock } from '../../files/state-file';
 
 /*
  * File › Decks With Their Animations on This Computer (Session 54, C review): whether a PowerPoint or Keynote deck
@@ -30,7 +31,7 @@ export function readDeckAnimations(userData: string, platform: NodeJS.Platform):
 export function writeDeckAnimations(userData: string, on: boolean): void {
   const file = join(userData, FILE);
   writeFileSync(`${file}.writing`, JSON.stringify({ on }, null, 2));
-  renameSync(`${file}.writing`, file);
+  renameThroughLock(`${file}.writing`, file);
 }
 
 /**
