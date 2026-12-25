@@ -19,7 +19,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Bigger movements, only while nothing is live: what you delete goes as gold dust, and Undo gathers it back. They need Motion on Bold in View › Appearance…. Next, Back, Oops, Black-out and Clear all stay in their place.
 - Make a background… paints 22 kinds of picture for a slide or a wallpaper.
 - Simple Mode: Picture in Picture is in the top bar, and the right column no longer shakes.
-- Pro Mode: with no tool open, what is on the screens is listed under LIVE.
+- Pro Mode: Audio and Video are sliders, each with a − and a + key. With no tool open, what is on the screens is listed under LIVE.
 - Oops takes back music started by mistake, and a short video too. Quitting asks first about slides and lower thirds you have not saved.
 - Safer in a sabha: on a Mac, Command+H no longer hides the hall’s picture. Next goes on rightly when another helper takes away the live slide, and after a crash. Recordings, videos and countdowns stay right when the computer’s clock is set. A bad Wi-Fi no longer costs a phone or a screen computer its pairing. A damaged library is never backed up over good copies.
 - Mended: a first press while the window opens is no longer lost; a long text without an empty line comes in whole; when something cannot be saved or brought in, Drashti says why.
