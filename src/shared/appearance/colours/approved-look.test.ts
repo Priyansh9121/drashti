@@ -377,6 +377,26 @@ describe('the owner’s colours: nineteen of glass, 53 shiny ones and two simple
       if (contrastRatio(t.nxt, t.w1) >= 7) expect(vars['--console-next-s1'], id).toBe(t.nxt);
     }
   });
+  // The owner, 25 Dec, evening: red is LIVE's alone in Palace Sunrise too, and no blue in a black, copper and white room.
+  it('marks what comes next in Palace Sunrise in dark gold, and draws White Onyx’s levels in copper', () => {
+    const paints = (id: string) => {
+      const t = APPROVED_COLOURS_30.find((colour) => colour.id === id)?.t;
+      if (!t) throw new Error(`Missing ${id}`);
+      return { t, grounds: [t.bg, t.s1, t.s2, t.s3, t.w1, t.wbg] };
+    };
+    const [sunrise, onyx] = [paints('s75'), paints('s81')];
+    expect([sunrise.t.nx, sunrise.t.nxt]).toEqual(['#8a5a00', '#8a5a00']);
+    expect(onyx.t.sl).toBe('#a5521c');
+    for (const ground of sunrise.grounds)
+      expect(contrastRatio(sunrise.t.nx, ground), `next on ${ground}`).toBeGreaterThanOrEqual(3);
+    for (const ground of onyx.grounds)
+      expect(contrastRatio(onyx.t.sl, ground), `a level on ${ground}`).toBeGreaterThanOrEqual(3);
+  });
+  it('names no colour after an eclipse, which is held to be inauspicious', () => {
+    expect(APPROVED_COLOURS_30.find((colour) => colour.id === 's58')?.name).toBe('Black, gold and red glow');
+    for (const { id, name, use = '' } of APPROVED_COLOURS_30)
+      expect(`${name} ${use}`, id).not.toMatch(/eclipse|grahan/iu);
+  });
   it('keeps exact saved colours and maps retired colours by background distance', () => {
     const first = APPROVED_COLOURS_30[0];
     if (!first) throw new Error('Missing first palette.');
