@@ -232,19 +232,26 @@ async function fits(win: Page, where: string) {
           const mute = row.querySelector('[data-testid="sound-mute-audio"]')?.getBoundingClientRect();
           if (desk && (!mute || r.left - mute.right < 8)) faults.push('Sound: not 8 px clear of Mute');
           // Each part's own box, one after the other within the row (alpha.31: its press area, 4 px round it, is not
-          // drawn). In a narrow column the name stands over the rail (alpha.31): it is read with the rail it belongs to.
+          // drawn). In a narrow column the name stands over its number (alpha.31): over nothing else, and in its row.
           const parts = [...row.children].filter(drawn);
-          const over31 = parts.filter((part) => getComputedStyle(part).position === 'absolute');
-          const rail = row.querySelector('input')?.getBoundingClientRect();
-          let last = rail?.left ?? 0;
-          for (const part of over31) {
+          const placed = parts.filter((part) => getComputedStyle(part).position === 'absolute');
+          for (const part of placed) {
             const box = part.getBoundingClientRect();
-            if (!rail || outside(box, rail) || box.bottom > rail.top + 12.01 || box.left < last - 0.01)
-              faults.push(`the Audio row: ${name(part)} is not over its rail alone`);
-            last = box.right;
+            if (outside(box, row.getBoundingClientRect())) faults.push(`${name(part)}: outside its row`);
+            for (const other of parts) {
+              const its = other.getBoundingClientRect();
+              if (
+                other !== part &&
+                box.left < its.right - 0.01 &&
+                box.right > its.left + 0.01 &&
+                box.top < its.bottom - 0.01 &&
+                box.bottom > its.top + 0.01
+              )
+                faults.push(`the Audio row: ${name(part)} lies over ${name(other)}`);
+            }
           }
           let from = row.getBoundingClientRect().left;
-          for (const part of parts.filter((one) => !over31.includes(one))) {
+          for (const part of parts.filter((one) => !placed.includes(one))) {
             const box = part.getBoundingClientRect();
             if (box.left < from - 0.01)
               faults.push(

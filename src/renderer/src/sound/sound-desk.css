@@ -122,38 +122,26 @@
   --live-level-fill: var(--window-line-strong);
 }
 
-/* A column with less room for the rail: the name stands over it, and in the narrowest the number too. */
+/* A column with less room for the rail: the name stands over its number, at the row's end. */
 @container sound-desk (width < 330px) {
   .sound-desk [data-testid='sound-levels'] [id$='-name'] {
     position: absolute;
-    top: 0;
-    left: 106px;
+    top: 1px;
+    right: 0;
     width: auto;
     font-size: 12px;
-    line-height: 12px;
-    pointer-events: none;
+    line-height: 14px;
+  }
+  .sound-desk [data-testid='sound-levels'] output {
+    align-self: end;
+    width: 40px;
+    font-size: 13px;
+    line-height: 17px;
   }
   /* With the name gone from between them, where the sound goes stands clear of Mute. */
   .sound-desk [data-testid='sound-levels'] > * > :nth-child(3) {
     width: 24px;
     margin-left: 4px;
-  }
-  .sound-desk [data-testid='sound-levels'] output {
-    width: 40px;
-    font-size: 13px;
-  }
-  .sound-desk .live-level {
-    padding-top: 10px;
-  }
-}
-@container sound-desk (width < 290px) {
-  .sound-desk [data-testid='sound-levels'] output {
-    position: absolute;
-    top: 0;
-    right: 38px;
-    font-size: 12px;
-    line-height: 12px;
-    pointer-events: none;
   }
 }
 
