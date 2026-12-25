@@ -128,14 +128,17 @@ test('Delete… in the menu of the presentation open in the middle: used nowhere
   const grid = win.getByTestId('slide-grid');
   await expect(grid).toHaveAttribute('data-presentation-id', testId);
   const more = grid.getByRole('button', { name: 'Presentation actions' });
-  // The one right-click menu (Session 55, Part 14): Edit slides…, Rename…, Show in Finder and Delete….
+  // Slide changes… (alpha.31), then the one right-click menu (Session 55, Part 14): Edit slides…, Rename…, Show in
+  // Finder and Delete….
   const del = win.getByRole('menuitem', { name: 'Delete…', exact: true });
   const confirm = win.getByTestId('remove-confirm');
 
   // From the keyboard: the menu takes the focus on its first choice; Esc closes it alone, back on its button.
   await more.focus();
   await win.keyboard.press('Enter');
-  await expect(win.getByRole('menuitem', { name: 'Edit slides…' })).toBeFocused();
+  await expect(win.getByRole('menuitem').first()).toHaveText('Slide changes…');
+  await expect(win.getByRole('menuitem').first()).toBeFocused();
+  await expect(win.getByRole('menuitem', { name: 'Edit slides…' })).toBeVisible();
   await expect(del).toBeVisible();
   await win.keyboard.press('Escape');
   await expect(del).toHaveCount(0);
