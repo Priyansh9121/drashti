@@ -328,13 +328,15 @@ describe('while the window changes under it', () => {
     gone();
   });
 
-  it('never holds the show’s own: LIVE with Next, Back and Oops, and the bar with Clear all and Black-out', () => {
+  it('never holds the show’s own: LIVE with Next, Back and Oops, the bar with Clear all and Black-out, and the top bar, which measures itself', () => {
     const own = ['live-column', 'arrangement-live', 'layer-bar'].map((testid) => {
       const part = named(testid, {}, named(`in ${testid}`));
       part.dataset['testid'] = testid;
       return part;
     });
-    body.append(named('middle', {}, named('beside'), ...own));
+    const top = named('top', {}, named('in the top bar'));
+    top.dataset['header'] = '';
+    body.append(named('middle', {}, named('beside'), ...own, top));
     const { turned, gone } = lay();
     void turned(() => new Promise(() => undefined));
     expect(held()).toEqual(['beside']);

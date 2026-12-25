@@ -207,9 +207,11 @@ export function near(hand: Element, quiet = 60): void {
 
 /**
  * The show's own, which nothing ever holds, whatever its size or place: LIVE with Up next, Next, Back and Oops, and the bar
- * with Clear all, the other clears and Black-out.
+ * with Clear all, the other clears and Black-out. The top bar too: it says what is live, and as that changes it measures
+ * what has room in it (operator/top-bar-fold.ts), where a held part has the size it had.
  */
-const SHOW = "[data-testid='live-column'], [data-testid='arrangement-live'], [data-testid='layer-bar']";
+const SHOW =
+  "[data-testid='live-column'], [data-testid='arrangement-live'], [data-testid='layer-bar'], [data-header]";
 /** No part is held longer than this (ms), whatever becomes of the window's frames or of the change. */
 const HELD_AT_MOST = 300;
 

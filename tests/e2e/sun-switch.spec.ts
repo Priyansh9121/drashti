@@ -474,6 +474,8 @@ const SHOW_OWN = {
   Oops: '[data-testid="show-oops"]',
   'Black-out': '[data-testid="blackout-button"]',
   'Clear all': '[data-testid="layer-bar"] button',
+  // Held, it took a line that comes live in that moment for longer than it is, and the pill made way for nothing.
+  'The top bar': '[data-testid="app-header"]',
 };
 /** What the browser says of a part that moved with no press on it. */
 interface Shift {
