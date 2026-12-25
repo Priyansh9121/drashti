@@ -12,7 +12,22 @@ const pathSchema = z
   .max(4096)
   .refine((p) => !p.includes('\0'), 'a path cannot contain NUL');
 
-export const importPathsSchema = z.array(pathSchema).min(1).max(1000);
+/** The most files and folders one import is asked for; a folder brings all it holds. */
+const PATHS_MAX = 1000;
+const importPathsSchema = z.array(pathSchema).min(1).max(PATHS_MAX);
+
+/** The files and folders an import, or a drop, is given; or why they cannot be. */
+export function importPathsOf(raw: unknown): { ok: true; paths: string[] } | { ok: false; message: string } {
+  const paths = importPathsSchema.safeParse(raw);
+  if (paths.success) return { ok: true, paths: paths.data };
+  const many = Array.isArray(raw) && raw.length > PATHS_MAX;
+  return {
+    ok: false,
+    message: many
+      ? 'That is more than 1,000 files at once. Import the folder they are in, or fewer files at a time.'
+      : 'Choose one or more files or folders to import.',
+  };
+}
 
 const choiceSchema = z.enum(['replace', 'keep-both', 'skip']);
 

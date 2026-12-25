@@ -72,7 +72,7 @@ import { formatBytes, formatClock } from '../shared/words/format';
 import type { ImportOptions, ImportResult } from '../shared/library/import';
 import { loadedBooks } from '../shared/library/import';
 import { type LibraryChange, listedKirtan, type NewFromWordsResult } from '../shared/library/library';
-import { importOptionsSchema, importPathsSchema, runIdSchema } from '../shared/library/import-schema';
+import { importOptionsSchema, importPathsOf, runIdSchema } from '../shared/library/import-schema';
 import { type EventChannel, type EventContract, IPC } from '../shared/bridge/ipc';
 import { acceleratorFor, SINGLE_KEYS_TEXT } from '../shared/controls/keymap';
 import {
@@ -6916,15 +6916,15 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   });
 
   const importPaths = async (rawPaths: unknown, rawOptions: unknown): Promise<ImportResult> => {
-    const paths = importPathsSchema.safeParse(rawPaths);
+    const asked = importPathsOf(rawPaths);
     const options = importOptionsSchema.safeParse(rawOptions ?? {});
-    if (!paths.success) return { ok: false, message: 'Choose one or more files or folders to import.' };
+    if (!asked.ok) return asked;
     if (!options.success) return { ok: false, message: 'Those import options are not valid.' };
-    if (!paths.data.every((p) => isAbsolute(p)))
+    if (!asked.paths.every((p) => isAbsolute(p)))
       return { ok: false, message: 'Import needs full file paths.' };
     // Simple Mode keeps its own formats and conflict policy. A retried link can carry the 1080p cap.
     const simpleOptions = { ...SIMPLE_IMPORT, maxVideoHeight: options.data.maxVideoHeight };
-    return imports.start(paths.data, mode === 'simple' ? simpleOptions : options.data);
+    return imports.start(asked.paths, mode === 'simple' ? simpleOptions : options.data);
   };
 
   // ---- IPC ----------------------------------------------------------------
