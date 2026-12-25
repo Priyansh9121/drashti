@@ -193,7 +193,8 @@ interface Watch {
   ground: boolean;
   focused: number;
   long: number;
-  intervals: Set<unknown>;
+  /** Each that runs: how often, and where in the app it was started. */
+  intervals: Map<unknown, string>;
   timeouts: Set<unknown>;
   frames: number;
   /** The page's own, not counted: for what this file itself looks at frame by frame. */
@@ -223,7 +224,7 @@ function countTimers(): void {
     ground: false,
     focused: 0,
     long: 0,
-    intervals: new Set(),
+    intervals: new Map(),
     timeouts: new Set(),
     frames: 0,
     frame: globalThis.requestAnimationFrame.bind(globalThis),
@@ -233,7 +234,11 @@ function countTimers(): void {
   Object.assign(globalThis, {
     setInterval: (...args: Parameters<typeof every>) => {
       const id = every(...args);
-      w.intervals.add(id);
+      const from = new Error().stack?.split('\n')[2] ?? '';
+      w.intervals.set(
+        id,
+        `${String(args[1] ?? 0)} ms, ${from.slice(from.lastIndexOf('/') + 1).replace(')', '')}`,
+      );
       return id;
     },
     clearInterval: (id: never) => {
@@ -1818,6 +1823,10 @@ export class Child {
           await new Promise((r) => (w?.frame ?? requestAnimationFrame)(r));
         let shown = 1;
         for (const all = document.createTreeWalker(document); all.nextNode();) shown += 1;
+        // Each kind of interval by itself too, so that a find says whose they are.
+        const kinds: Record<string, number> = {};
+        for (const which of w?.intervals.values() ?? [])
+          kinds[`interval of ${which}`] = (kinds[`interval of ${which}`] ?? 0) + 1;
         return {
           shown,
           elements: document.querySelectorAll('*').length,
@@ -1828,6 +1837,7 @@ export class Child {
             .length,
           loops: document.getAnimations().filter((a) => a.playState === 'running').length,
           intervals: w?.intervals.size ?? 0,
+          ...kinds,
           timeouts: w?.timeouts.size ?? 0,
           frames: (w?.frames ?? 0) - from,
         };
