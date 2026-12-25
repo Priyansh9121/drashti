@@ -112,13 +112,7 @@ export function FlowItemDialog({
           <Button onClick={onClose} data-testid="flow-item-cancel">
             Cancel
           </Button>
-          <Button
-            variant="primary"
-            type="submit"
-            form={formId}
-            disabled={saving}
-            data-testid="flow-item-save"
-          >
+          <Button variant="primary" type="submit" form={formId} busy={saving} data-testid="flow-item-save">
             {adding ? 'Add' : 'Save'}
           </Button>
         </>

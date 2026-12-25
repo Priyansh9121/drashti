@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Words31 } from '../ui/Answers31';
 import type { OscStatus } from '../../../shared/osc';
 import { Button } from '../ui/Button';
@@ -68,7 +68,14 @@ function OscDialog({ status, error, pro }: { status: OscStatus; error: string | 
   const [port, setPort] = useState(String(status.settings.port));
   const [senders, setSenders] = useState(status.settings.senders.join('\n'));
   const [busy, setBusy] = useState(false);
+  const onSwitch = useRef<HTMLButtonElement>(null);
+  const turnsOff = useRef(false);
+  // Turned off, the key that did it goes: the keyboard to the switch that turns it on again.
+  useLayoutEffect(() => {
+    if (!busy && turnsOff.current && !status.settings.enabled) onSwitch.current?.focus();
+  }, [busy, status.settings.enabled]);
   const save = async (off = false) => {
+    turnsOff.current = off;
     setBusy(true);
     await saveOsc(
       off
@@ -141,6 +148,7 @@ function OscDialog({ status, error, pro }: { status: OscStatus; error: string | 
         </Words31>
       </p>
       <Toggle
+        ref={onSwitch}
         label="Enable OSC control"
         checked={enabled}
         onChange={setEnabled}

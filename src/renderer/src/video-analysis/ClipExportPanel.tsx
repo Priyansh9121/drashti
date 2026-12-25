@@ -161,7 +161,8 @@ export function ClipExportPanel({
           onClick={() => {
             void exportClip();
           }}
-          disabled={busy || waits !== null}
+          busy={busy}
+          disabled={waits !== null}
         >
           Export clip…
         </Button>

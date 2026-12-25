@@ -57,7 +57,7 @@ export function WordsEditor({ platform }: { platform: string }) {
             <Count text={text} />
           </span>
           <Button onClick={requestClose}>Cancel</Button>
-          <Button variant="primary" kbd={saveKey} disabled={saving} onClick={() => void makeSlides()}>
+          <Button variant="primary" kbd={saveKey} busy={saving} onClick={() => void makeSlides()}>
             Make slides
           </Button>
         </>

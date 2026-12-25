@@ -110,7 +110,8 @@ export function BackupsForm({ view }: { view: ScheduledBackupsView }) {
           <Button
             className="mr-auto"
             data-testid="backups-run-now"
-            disabled={view.schedule.folder === null || view.state !== 'idle'}
+            busy={view.state !== 'idle'}
+            disabled={view.schedule.folder === null}
             onClick={() => {
               void window.drashti.backups.runNow().then((r) => {
                 if (!r.ok) setProblem(r.message);

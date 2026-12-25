@@ -34,7 +34,7 @@ export function PlaylistsUnread({
           variant="primary"
           size={size === 'sm' ? 'sm' : 'lg'}
           icon={RotateCcw}
-          disabled={trying}
+          busy={trying}
           data-testid={what === 'playlists' ? 'playlists-try-again' : 'playlist-items-try-again'}
           onClick={() => {
             setTrying(true);

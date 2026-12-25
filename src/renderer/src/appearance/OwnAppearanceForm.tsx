@@ -188,7 +188,8 @@ export function OwnAppearanceForm({ start, onDone }: { start: OwnStart; onDone: 
         <Button onClick={onDone}>Cancel</Button>
         <Button
           variant="primary"
-          disabled={!check.ok || !named || saving || checking !== asked}
+          busy={saving}
+          disabled={!check.ok || !named || checking !== asked}
           data-testid="appearance-make-save"
           onClick={() => void save()}
         >

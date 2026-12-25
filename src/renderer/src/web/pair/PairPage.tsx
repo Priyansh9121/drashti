@@ -190,7 +190,7 @@ export function PairPage() {
             {done ? (
               <PairDone done={done} />
             ) : (
-              <Button type="submit" variant="primary" size="xl" disabled={busy} className="w-full">
+              <Button type="submit" variant="primary" size="xl" busy={busy} className="w-full">
                 {busy ? 'Pairing…' : 'Pair'}
               </Button>
             )}

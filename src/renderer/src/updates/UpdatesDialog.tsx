@@ -106,7 +106,8 @@ export function UpdatesDialog() {
             className="mr-auto"
             icon={RefreshCw}
             data-testid="updates-check"
-            disabled={view.phase === 'checking' || view.phase === 'downloading' || view.phase === 'waiting'}
+            busy={view.phase === 'checking'}
+            disabled={view.phase === 'downloading' || view.phase === 'waiting'}
             onClick={() => void window.drashti.updates.check()}
           >
             Check now
@@ -141,7 +142,7 @@ export function UpdatesDialog() {
                 icon={Download}
                 data-testid="updates-download"
                 {...work}
-                disabled={view.phase !== 'available' || work.workState === 'busy'}
+                busy={view.phase !== 'available' || work.workState === 'busy'}
                 onClick={() => void downloadUpdate30()}
               >
                 Download

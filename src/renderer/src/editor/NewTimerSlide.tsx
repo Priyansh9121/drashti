@@ -163,7 +163,8 @@ export function NewTimerSlideDialog({
             variant="primary"
             icon={Timer}
             data-testid="new-timer-slide-add"
-            disabled={timerId === null || !look || adding}
+            busy={adding}
+            disabled={timerId === null || !look}
             onClick={() => void add()}
           >
             Add the slide

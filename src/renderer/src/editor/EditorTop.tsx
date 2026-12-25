@@ -146,7 +146,8 @@ export function EditorTop({
             successKey={pdf.copied}
             aria-label="Save as PDF…"
             title="Save as PDF…"
-            disabled={!ready || pdf.busy}
+            busy={pdf.pending === 'save-copy'}
+            disabled={!ready || (pdf.busy && pdf.pending !== 'save-copy')}
             onClick={() => {
               void pdf.saveCopy();
             }}
@@ -187,7 +188,8 @@ export function EditorTop({
           >
             <Button
               size="sm"
-              disabled={!dirty || saving || blocked}
+              busy={saving}
+              disabled={!dirty || (blocked && !saving)}
               data-testid="save-stay"
               onClick={() => {
                 onSave({ stay: true });
@@ -201,7 +203,8 @@ export function EditorTop({
             size="sm"
             kbd={shown('saveAndClose')}
             kbdClassName="ml-1 @max-[75rem]/editor-top:hidden"
-            disabled={saving || blocked}
+            busy={saving}
+            disabled={blocked && !saving}
             data-testid="save-slides"
             aria-label={dirty ? 'Save and close' : 'Close'}
             onClick={() => {

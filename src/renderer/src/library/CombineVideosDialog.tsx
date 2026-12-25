@@ -123,7 +123,8 @@ export function Combine({
           <Button onClick={closeCombineVideos}>Close</Button>
           <Button
             variant="primary"
-            disabled={busy || going || destination === null}
+            busy={busy}
+            disabled={going || destination === null}
             onClick={() => void combine()}
           >
             Combine

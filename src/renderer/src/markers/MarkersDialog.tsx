@@ -271,12 +271,12 @@ function MarkersForm({
       footer={
         <>
           {preparing && (
-            <Button disabled={submitting} onClick={() => void stop()}>
+            <Button busy={submitting} onClick={() => void stop()}>
               Stop
             </Button>
           )}
           {trim?.canReset && (
-            <Button disabled={submitting} onClick={() => void reset()}>
+            <Button busy={submitting} onClick={() => void reset()}>
               Reset to original
             </Button>
           )}
@@ -299,7 +299,8 @@ function MarkersForm({
             type="submit"
             form="markers-form"
             data-testid="markers-save"
-            disabled={submitting || preparing}
+            busy={submitting}
+            disabled={preparing}
           >
             {cuts ? (isVideo ? 'Save trimmed video' : 'Save trimmed audio') : 'Save'}
           </Button>
@@ -546,7 +547,7 @@ function MarkersForm({
                 type="button"
                 icon={Download}
                 data-testid={isVideo ? 'markers-save-mp4' : 'markers-save-m4a'}
-                disabled={saveJob?.state === 'saving' || saveJob?.state === 'waiting'}
+                busy={saveJob?.state === 'saving' || saveJob?.state === 'waiting'}
                 onClick={() => void saveMp4()}
               >
                 {isVideo ? 'Save as MP4…' : 'Save as M4A…'}

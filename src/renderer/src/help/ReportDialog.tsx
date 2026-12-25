@@ -376,7 +376,8 @@ export function ReportDialog() {
         <Button onClick={closeReport}>Cancel</Button>
         <Button
           variant="primary"
-          disabled={Boolean(problem) || s.busy || cannot !== null || s.opened?.full === true}
+          busy={s.busy}
+          disabled={Boolean(problem) || cannot !== null || s.opened?.full === true}
           onClick={() => void review()}
         >
           Review…
@@ -394,7 +395,8 @@ export function ReportDialog() {
       <>
         {s.page !== 'reports' && <Button onClick={() => void showReports()}>Your reports</Button>}
         <span className="flex-1" />
-        <Button variant="primary" onClick={closeReport}>
+        {/* In Send's place, with the keyboard it had: a second Enter never closes this before the answer. */}
+        <Button variant="primary" busy={s.page === 'sending'} onClick={closeReport}>
           Done
         </Button>
       </>

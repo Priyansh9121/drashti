@@ -214,7 +214,8 @@ function PairForm({
         variant="primary"
         type="submit"
         size="lg"
-        disabled={busy || paired !== null || address.trim() === '' || code === ''}
+        busy={busy}
+        disabled={paired !== null || address.trim() === '' || code === ''}
       >
         {busy ? 'Pairing…' : paired ? 'Paired' : 'Pair with Main'}
       </Button>

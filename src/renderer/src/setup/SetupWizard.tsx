@@ -447,7 +447,7 @@ export function SetupWizard({ platform }: { platform: string }) {
                   <Button
                     variant="primary"
                     data-testid="setup-screens-done"
-                    disabled={busy}
+                    busy={busy}
                     onClick={() => void finishScreens()}
                   >
                     Done
@@ -458,7 +458,7 @@ export function SetupWizard({ platform }: { platform: string }) {
                 <Button
                   variant="primary"
                   data-testid="setup-finish"
-                  disabled={busy}
+                  busy={busy}
                   onClick={() => void finishSetup()}
                 >
                   Finish

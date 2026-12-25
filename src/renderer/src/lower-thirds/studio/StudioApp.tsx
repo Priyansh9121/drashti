@@ -458,7 +458,8 @@ export function StudioApp() {
               variant="primary"
               size="sm"
               data-testid="lower-third-save"
-              disabled={!hasWords || saving || (!dirty && id !== null)}
+              busy={saving}
+              disabled={!hasWords || (!dirty && id !== null)}
               {...saveWaits}
               onClick={() => void save()}
             >

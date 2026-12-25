@@ -156,7 +156,7 @@ function Address({
           size="sm"
           data-testid={`events-test-${String(index)}`}
           sending={test}
-          disabled={test.says === 'sending'}
+          busy={test.says === 'sending'}
           onClick={() => {
             setAnswer(null);
             void test.send(async () => {
@@ -364,7 +364,8 @@ export function EventsOutForm({ view }: { view: EventsOutView }) {
               variant="primary"
               className="ml-auto"
               data-testid="events-add"
-              disabled={sending || url.trim() === ''}
+              busy={sending}
+              disabled={url.trim() === ''}
             >
               Add
             </Button>

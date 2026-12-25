@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import '../render/fonts.css';
 import '../styles/app.css';
 import { NodeApp } from './NodeApp';
+import { installFocusKeeper } from '../ui/focus-keeper';
 import { WindowBoundary } from '../ui/WindowBoundary';
 import { reportRenderError } from '../ui/render-errors';
 
@@ -23,3 +24,5 @@ createRoot(root, {
 );
 
 startLiveHealth();
+// As in the operator window: Pair goes once it is paired, and the keyboard stays by Main.
+installFocusKeeper();

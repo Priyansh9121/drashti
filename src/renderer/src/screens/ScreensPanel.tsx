@@ -571,7 +571,7 @@ export function ScreensPanel({ onClose, platform }: { onClose: () => void; platf
               }}
             />
           </Field>
-          <Button variant="primary" icon={Plus} type="submit" disabled={busy || !newGroup.trim()}>
+          <Button variant="primary" icon={Plus} type="submit" busy={busy} disabled={!newGroup.trim()}>
             Add group
           </Button>
         </form>

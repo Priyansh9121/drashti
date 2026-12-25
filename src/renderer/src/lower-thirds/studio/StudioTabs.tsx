@@ -238,7 +238,7 @@ function LogoField() {
         )}
         <Button
           size="sm"
-          disabled={choosing}
+          busy={choosing}
           data-testid="lower-third-logo-choose"
           onClick={() => {
             void choose();

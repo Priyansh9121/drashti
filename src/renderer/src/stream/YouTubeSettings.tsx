@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { StreamProfile } from '../../../shared/stream';
 import {
   YOUTUBE_DESCRIPTION_MAX,
@@ -334,6 +334,15 @@ export function YouTubeSettings({ profile }: { profile: StreamProfile }) {
   useEffect(() => {
     if (channel !== null) void loadUpcoming();
   }, [channel]);
+  // Sign in goes as it is pressed, and the keyboard waits on this part (ui/focus-keeper.ts): never on Cancel, which a
+  // second Enter would press. Signed in, it goes on to what is done next.
+  const signsIn = useRef(false);
+  const scheduleKey = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (channel === null || !signsIn.current) return;
+    signsIn.current = false;
+    if (document.activeElement?.contains(scheduleKey.current)) scheduleKey.current?.focus();
+  }, [channel]);
   const link = status?.links[profile.id];
   return (
     <section className="space-y-2" aria-label="YouTube" data-testid="youtube-settings">
@@ -389,7 +398,10 @@ export function YouTubeSettings({ profile }: { profile: StreamProfile }) {
                   variant="primary"
                   busy={busy}
                   data-testid="youtube-sign-in"
-                  onClick={() => void youtubeAction(() => window.drashti.youtube.signIn())}
+                  onClick={() => {
+                    signsIn.current = true;
+                    void youtubeAction(() => window.drashti.youtube.signIn());
+                  }}
                 >
                   Sign in to YouTube…
                 </Button>
@@ -410,6 +422,7 @@ export function YouTubeSettings({ profile }: { profile: StreamProfile }) {
                   Signed in to YouTube: {signedIn.channel}
                 </span>
                 <Button
+                  ref={scheduleKey}
                   size="sm"
                   variant="primary"
                   icon={CalendarDays}

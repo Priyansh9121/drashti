@@ -97,8 +97,10 @@ async function signIn(win: Page, standIn: GoogleStandIn, opened: () => Promise<s
   await expect(youtube.getByTestId('youtube-client-secret')).toHaveValue(STANDIN_CLIENT_SECRET);
   await youtube.getByTestId('youtube-client-id').fill(STANDIN_CLIENT_ID);
   await youtube.getByTestId('youtube-client-save').click();
-  await youtube.getByTestId('youtube-sign-in').click();
+  // By the keyboard, which stays in this part once the key has gone: never on Cancel, for a second Enter.
+  await youtube.getByTestId('youtube-sign-in').press('Enter');
   await expect(youtube.getByTestId('youtube-signing-in')).toBeVisible();
+  await expect(youtube).toBeFocused();
   await expect.poll(async () => (await opened()).length).toBe(1);
   const [address] = await opened();
   // Google's page, on the stand-in: never Google's own.
@@ -109,6 +111,7 @@ async function signIn(win: Page, standIn: GoogleStandIn, opened: () => Promise<s
   await expect(youtube.getByTestId('youtube-signed-in')).toHaveText(
     `Signed in to YouTube: ${STANDIN_CHANNEL}`,
   );
+  await expect(youtube.getByTestId('youtube-schedule-open')).toBeFocused();
 }
 
 /** Tomorrow's date as a date field holds it. */

@@ -67,6 +67,6 @@ describe('the dialogs that keep a typed draft (pairsafe27 SHOULD-3)', () => {
   it('Events out sends one address at a time: Add waits for the answer, as the field still holds it', () => {
     const text = files['../events/EventsOutDialog.tsx'] ?? '';
     expect(text).toMatch(/if \(sending\) return;/);
-    expect(text).toMatch(/disabled=\{sending \|\| url\.trim\(\) === ''\}/);
+    expect(text).toMatch(/busy=\{sending\}\s+disabled=\{url\.trim\(\) === ''\}/);
   });
 });
