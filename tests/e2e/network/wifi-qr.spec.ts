@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import WebSocket from 'ws';
 import { readPng } from '../../../src/main/library/qr/qr-raster';
 import { REPORT_PRIVATE_ATTR } from '../../../src/shared/help/report-private';
-import { expectNoSeriousA11yIssues } from '../helpers/a11y';
+import { expectNoSeriousA11yIssues, settled } from '../helpers/a11y';
 import {
   chooseMenuItem,
   holdStill,
@@ -122,6 +122,8 @@ for (const { perf, leaves, ...context } of COMPUTERS.flatMap((computer) =>
       const panel = win.getByTestId('network-panel');
       const card = panel.getByTestId('wifi-join-card');
       await expect(card.getByTestId('wifi-network-name')).toHaveText(SSID);
+      // Open: on its way out of its button the panel's QR is no picture that a phone reads yet.
+      await settled(win);
       const baseline = readPng(await card.getByTestId('qr-code').screenshot());
       expect(Boolean(baseline && decodeQR(baseline, { format: 'RGBA' }) === PAYLOAD)).toBe(true);
       // Where the QR stands, and the window's picture reads it there (so a QR in sight is read) before any form hides it.
