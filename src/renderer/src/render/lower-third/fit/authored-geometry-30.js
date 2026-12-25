@@ -2201,9 +2201,12 @@ export const buildAuthored30 = (s, names) => {
       const stc = (who) => ({ i: CAPS(1.1, P.stripC, 'letter-spacing:.12em'), t: who.s });
       const R0 = spec.R;
       const pieces = [];
-      const sliceWidth = v === 'slices' ? grownWidth('RP-05', 34, 77.8) : 34;
+      // A long name widens the plate itself, so that it stays joined to its coin.
+      const key = MORE.find((entry) => entry[3].v === v)[0],
+        plateWidth = grownWidth(key, 34, 77.8),
+        fit = { key, width: plateWidth, max: 77.8 };
       const capP = {
-        x: v === 'slices' ? 15 + sliceWidth : 49,
+        x: 15 + plateWidth,
         b: 8,
         w: 2.2,
         h: 8,
@@ -2216,13 +2219,13 @@ export const buildAuthored30 = (s, names) => {
         xd: 0.25,
       };
       const stripP = {
-        ...(v === 'slices' ? { fit: { key: 'RP-05', width: sliceWidth, max: 77.8 } } : {}),
+        fit,
         x: 15,
         b: 3.9,
-        w: sliceWidth - 4,
+        w: plateWidth - 4,
         h: 3.1,
         upper: P.strip.top,
-        faces: slab2(sliceWidth - 4, 3.1, 0.8, P.strip, stc(cur), stc(nxt), 'padding:0 2.6cqw 0 4.6cqw;'),
+        faces: slab2(plateWidth - 4, 3.1, 0.8, P.strip, stc(cur), stc(nxt), 'padding:0 2.6cqw 0 4.6cqw;'),
         ...R0.strip,
         flip: tp(0, 0, 0, 180),
         ft: 0.25,
@@ -2242,12 +2245,12 @@ export const buildAuthored30 = (s, names) => {
           pieces.push({
             x: 15,
             b: 8 + (2 - k) * h3,
-            w: sliceWidth,
-            fit: { key: 'RP-05', width: sliceWidth, max: 77.8 },
+            w: plateWidth,
+            fit,
             h: h3,
             upper: k === 0 ? P.plate.top : P.plate.right,
             faces: slab2(
-              sliceWidth,
+              plateWidth,
               h3,
               2,
               k === 0 ? P.plate : { ...P.plate, top: P.plate.right },
@@ -2270,12 +2273,13 @@ export const buildAuthored30 = (s, names) => {
         pieces.push({
           x: 15,
           b: 8,
-          w: 34,
+          w: plateWidth,
+          fit,
           h: 8,
           upper: P.plate.top,
           faces: [
             ...slab2(
-              34,
+              plateWidth,
               8,
               2,
               P.plate,
@@ -2283,7 +2287,7 @@ export const buildAuthored30 = (s, names) => {
               ct(nxt),
               `padding-left:4.6cqw;padding-right:5cqw;box-shadow:inset 0 0 0 .14cqw ${P.M};`,
             ),
-            ...(on && ph === 'in' ? [sweep(34, 8, 1.04, R0.sw)] : []),
+            ...(on && ph === 'in' ? [sweep(plateWidth, 8, 1.04, R0.sw)] : []),
           ],
           ...R0.plate,
           flip: tp(0, 0, 0, 180),
@@ -3114,16 +3118,20 @@ export const buildAuthored30 = (s, names) => {
         nd: 1300,
         f: (g) => {
           const { P, box, wd, cur, nxt, pc, cut, range, ph } = g,
-            w = 7.2,
-            W5 = w * 5;
+            W5 = grownWidth('NW-02', 36, 88),
+            w = W5 / 5,
+            // a wider cube is a deeper one, or its next side would not fill its place; its front stays where it is
+            back = (7.2 - w) / 2;
           return range(5).map((k) =>
             pc({
               x: 5 + k * w,
               b: 6.4,
               w,
               h: 7.6,
+              fit: { key: 'NW-02', width: W5, max: 88 },
               bz: -2.8,
               z: k,
+              ...(back && { org: `50% 50% ${back}cqw` }),
               faces: box(
                 w,
                 7.6,
@@ -3135,13 +3143,19 @@ export const buildAuthored30 = (s, names) => {
                   bg: { right: P.plate.front, left: P.plate.front },
                 },
                 `box-shadow:inset 0 .16cqw 0 ${P.M},inset 0 -.16cqw 0 ${P.M};`,
-              ).filter(
-                (_, face) =>
-                  ph !== 'rest' ||
-                  (face !== 1 && face !== 2) ||
-                  (face === 1 && k === 0) ||
-                  (face === 2 && k === 4),
-              ),
+              )
+                .filter(
+                  (_, face) =>
+                    ph !== 'rest' ||
+                    (face !== 1 && face !== 2) ||
+                    (face === 1 && k === 0) ||
+                    (face === 2 && k === 4),
+                )
+                .map((side) =>
+                  back
+                    ? { ...side, f: side.f.replace('transform:', `transform:translateZ(${back}cqw) `) }
+                    : side,
+                ),
               i: [tp(0, -34, 0, -90, 0, 0), 0.6, k * 0.1, { mid: tp(0, 0.7, 0, 0) }],
               n: [tp(0, 0, 0, 0, -90), 0.65, k * 0.1, { mid: tp(0, -1.4, -3, 0, -45) }],
               o: [tp(0, 14, 0, 60), 0.4, (4 - k) * 0.06],
@@ -4579,7 +4593,10 @@ export const buildAuthored30 = (s, names) => {
         pal: { plate: '#2a1206', acc: '#e46a12', met: '#d4a24a', strip: '#f6f1e7' },
         nd: 1600,
         f: (g) => {
-          const { P, a, F, pc, box, wd, half, hold, nd, dv, sv, lathe, loop, abs } = g;
+          const { P, a, F, pc, box, wd, half, hold, nd, dv, sv, lathe, loop, abs } = g,
+            width = grownWidth('OB-02', 33, 74),
+            // the light reaches as far as the plate does
+            far = `--far:${29 + width}cqw;`;
           const bowl = (q) => {
             const c = mixc(P.M, q > 0 ? W : K, Math.abs(q) * 0.4),
               d = mixc(c, K, 0.35);
@@ -4616,11 +4633,12 @@ export const buildAuthored30 = (s, names) => {
             pc({
               x: 19,
               b: 6,
-              w: 33,
+              w: width,
+              fit: { key: 'OB-02', width, max: 74 },
               h: 8.8,
               z: 1,
               faces: box(
-                33,
+                width,
                 8.8,
                 1.8,
                 P.plate,
@@ -4630,9 +4648,9 @@ export const buildAuthored30 = (s, names) => {
                 },
                 `box-shadow:inset 0 .16cqw 0 ${P.M},inset 0 -.16cqw 0 ${P.M};`,
               ),
-              i: [TP0, 1.1, 0.85, { solid: 1, wr: a('ciIn', 1.1, 0.85, 'soft') }],
-              n: [TP0, 0.01, 0, { wr: a('ciFold', 1.5, 0, 'lin') }],
-              o: [TP0, 0.5, 0, { wr: a('ciOut', 0.45, 0, 'go') }],
+              i: [TP0, 1.1, 0.85, { solid: 1, wr: far + a('ciIn', 1.1, 0.85, 'soft') }],
+              n: [TP0, 0.01, 0, { wr: far + a('ciFold', 1.5, 0, 'lin') }],
+              o: [TP0, 0.5, 0, { wr: far + a('ciOut', 0.45, 0, 'go') }],
             }),
             pc({
               x: 3.6,
@@ -4802,7 +4820,10 @@ export const buildAuthored30 = (s, names) => {
         nd: 1500,
         f: (g) => {
           const { P, pc, box, wd, half, hold, nd, dv, range, loop } = g,
-            B = mixc(P.P, W, 0.25);
+            B = mixc(P.P, W, 0.25),
+            width = grownWidth('OB-04', 35, 88),
+            // the rangoli stays round and under the middle of a wider plate
+            middle = (width - 35) / 2;
           const pet = (m, r0, r1, w, c, o = 0) =>
               range(m)
                 .map(
@@ -4840,12 +4861,12 @@ export const buildAuthored30 = (s, names) => {
             );
           return [
             pc({
-              x: 8.5,
+              x: 8.5 + middle,
               b: 8,
               w: 32,
               h: 2,
               z: 0,
-              pv: '24.5% 16%',
+              pv: `${24.5 + middle}% 16%`,
               faces: [
                 hold(
                   dv(
@@ -4888,12 +4909,13 @@ export const buildAuthored30 = (s, names) => {
             pc({
               x: 7,
               b: 5.4,
-              w: 35,
+              w: width,
+              fit: { key: 'OB-04', width, max: 88 },
               h: 8.2,
               z: 1,
               org: '50% 100%',
               faces: box(
-                35,
+                width,
                 8.2,
                 1.4,
                 P.plate,
@@ -6028,11 +6050,14 @@ export const buildAuthored30 = (s, names) => {
         nd: 1500,
         f: (g) => {
           const { P, a, pc, box, wd, sw, hold, nd, dv, range, loop, n } = g,
+            width = grownWidth('OB-15', 46, 90),
+            // the sky and the sun stay round and over the middle of a wider plate
+            middle = (width - 46) / 2,
             night = ['#1a2148', '#2b3570', '#46539b'],
             day = [mixc(P.A, W, 0.05), mixc(P.A, W, 0.35), mixc(P.M, W, 0.45)];
           const sky = (cs, x) =>
             pc({
-              x: 17,
+              x: 17 + middle,
               b: 13.2,
               w: 30,
               h: 15,
@@ -6072,7 +6097,7 @@ export const buildAuthored30 = (s, names) => {
             });
           const orb = (sun, x) =>
             pc({
-              x: 28,
+              x: 28 + middle,
               b: 13.4,
               w: 8,
               h: 8,
@@ -6150,11 +6175,12 @@ export const buildAuthored30 = (s, names) => {
             pc({
               x: 5,
               b: 5,
-              w: 46,
+              w: width,
+              fit: { key: 'OB-15', width, max: 90 },
               h: 8.4,
               z: 2,
               org: '0% 50%',
-              faces: box(46, 8.4, 2.2, { ...P.plate, top: P.M }, { front: sw((x) => wd(x), 'wUp', 0.4) }),
+              faces: box(width, 8.4, 2.2, { ...P.plate, top: P.M }, { front: sw((x) => wd(x), 'wUp', 0.4) }),
               i: [tp(0, 0, 0, 0, 0, 0, 0, 1), 0.55, 0, { e: 'wipe' }],
               n: null,
               o: [tp(0, 0, 0, 0, 0, 0, 0, 1), 0.35, 0.45],

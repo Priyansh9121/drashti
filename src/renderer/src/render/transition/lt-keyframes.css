@@ -416,13 +416,13 @@
     clip-path: circle(0cqw at 10.6cqw 41cqw);
   }
   to {
-    clip-path: circle(62cqw at 10.6cqw 41cqw);
+    clip-path: circle(var(--far) at 10.6cqw 41cqw);
   }
 }
 @keyframes ciOut {
   from {
     opacity: 1;
-    clip-path: circle(62cqw at 10.6cqw 41cqw);
+    clip-path: circle(var(--far) at 10.6cqw 41cqw);
   }
   to {
     opacity: 1;
@@ -432,7 +432,7 @@
 @keyframes ciFold {
   0%,
   100% {
-    clip-path: circle(62cqw at 10.6cqw 41cqw);
+    clip-path: circle(var(--far) at 10.6cqw 41cqw);
   }
   45%,
   55% {
