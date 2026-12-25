@@ -23,12 +23,17 @@ vi.mock('./once-drawn-idle', () => ({
 const { comesThroughUniverses, worldsAhead } = await import('./big-moment-ahead');
 
 let changes = false;
+let page: { worlds?: string } = {};
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
   load.mockResolvedValue(code);
   changes = false;
-  vi.stubGlobal('document', { querySelector: () => (changes ? {} : null) });
+  page = {};
+  vi.stubGlobal('document', {
+    querySelector: () => (changes ? {} : null),
+    documentElement: { dataset: page },
+  });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -45,6 +50,24 @@ it('makes them once the page is idle, and lets them go only well after Next show
   expect(code.letGoUniverses, 'the change just begun draws with them').not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(60_000);
   expect(code.letGoUniverses).toHaveBeenCalledOnce();
+});
+
+it('says on its page when they are made, for as long as Next comes with them; never where they cannot be', async () => {
+  let made: (here: boolean) => void = () => undefined;
+  code.holdUniverses.mockReturnValueOnce(new Promise<boolean>((resolve) => (made = resolve)));
+  const stop = worldsAhead();
+  await vi.advanceTimersByTimeAsync(20);
+  expect(page.worlds, 'being made').toBeUndefined();
+  made(true);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(page.worlds).toBe('ready');
+  stop();
+  expect(page.worlds).toBeUndefined();
+  code.holdUniverses.mockResolvedValueOnce(false);
+  const second = worldsAhead();
+  await vi.advanceTimersByTimeAsync(20);
+  expect(page.worlds).toBeUndefined();
+  second();
 });
 
 it('waits for the slide that is just coming on', async () => {

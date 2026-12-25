@@ -102,24 +102,15 @@ const settled = async (win: Page, hall: Page) => {
   await expect(hall.locator('[data-layer="slide"]')).not.toHaveAttribute('data-fading', 'true');
 };
 /**
- * Next, as a volunteer presses it, brings the next slide in through the universes in the hall. Pressed in the moment of
- * the choice it may be the Fade the hall keeps for worlds not made yet (a30-big-moments), on a busy computer: it is asked
- * for there and then, and the same step taken again is the change itself.
+ * The first Next after the choice, as a volunteer presses it, brings the next slide in through the universes in the hall:
+ * once its worlds are made, as the hall says itself (big-moment-ahead.ts). Before that it is a Fade (a30-big-moments).
  */
 async function nextComesThroughTheUniverses(win: Page, hall: Page, index: number): Promise<void> {
-  const layer = hall.locator('[data-layer="slide"]');
-  const step = async (name: RegExp, to: number) => {
-    await win.getByRole('button', { name }).first().click();
-    await expect.poll(async () => (await engineState(win)).live.slideIndex).toBe(to);
-  };
-  await step(/^Next/u, index);
+  await expect(hall.locator('html')).toHaveAttribute('data-worlds', 'ready');
+  await win.getByRole('button', { name: /^Next/u }).first().click();
+  await expect.poll(async () => (await engineState(win)).live.slideIndex).toBe(index);
   expect((await engineState(win)).layers.slide?.transition?.kind).toBe('universes');
-  await expect(layer).toHaveAttribute('data-transition-requested', 'universes');
-  await settled(win, hall);
-  await step(/^Back/u, index - 1);
-  await settled(win, hall);
-  await step(/^Next/u, index);
-  await expect(layer).toHaveAttribute('data-transition', 'universes');
+  await expect(hall.locator('[data-layer="slide"]')).toHaveAttribute('data-transition', 'universes');
 }
 /** Nothing in the row with this key is cut off, and the key is whole in it. */
 async function wholeInItsRow(key: Locator, row: Locator): Promise<void> {
