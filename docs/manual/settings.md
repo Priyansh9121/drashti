@@ -6,7 +6,7 @@ How Drashti looks on this computer, how it opens, and what it does by itself: ba
 
 **What it is.** Where the parts of the Pro Mode window sit. There is one arrangement, **A Console**: the library on the left, the slides in the middle, LIVE on the right, the ten tools down the far right, and the bar with **Clear all**, **Help** and **Black-out** along the bottom.
 
-The top bar has the date, what is live, **Stream**, **Phones**, **Picture in Picture**, the number of screens, **Screens**, **Audience**, **Stage** and the **Pro** and **Simple** switch. In a narrow window their words give way to icons: rest the mouse on one to read its name. Rest it on any of them for a moment and a small card says how it stands, before you press: whether you are on air and for how long, which phones are connected, what each screen shows now. The card closes by itself as the mouse leaves. A long line of what is live ends in “…”: rest the mouse on it to read it whole. Simple Mode keeps its own plain window, in the chosen colours.
+The top bar has the date, what is live, **Stream**, **Phones**, **Picture in Picture**, the number of screens, **Screens**, **Audience**, **Stage**, the round key of the sun switch (**Appearance**, below) and the **Pro** and **Simple** switch. In a narrow window their words give way to icons: rest the mouse on one to read its name. Rest it on any of them for a moment and a small card says how it stands, before you press: whether you are on air and for how long, which phones are connected, what each screen shows now. The card closes by itself as the mouse leaves. A long line of what is live ends in “…”: rest the mouse on it to read it whole. Simple Mode keeps its own plain window, in the chosen colours.
 
 **When you would use it.** There is nothing to choose. You can make the columns wider or narrower to suit the desk.
 
@@ -39,7 +39,7 @@ In all but the two Simple ones, each job has a colour of its own: Next, the othe
 
 If the colour you had is no longer in the list, Drashti has opened in the new one nearest to it, or on **Follow the computer**. Choose any other as below. Colours of your own are kept.
 
-**The sun switch**, at the top beside **Pro**, goes between four of them: **Sunrise** (**Palace Sunrise**), **Day** (**Pearl Day**), **Dusk** (**White Onyx and Black Amber**) and **Night** (**Pearl Night**). Press the one you want, press the glass knob for the next one, or drag it along. In a narrower window it is one round button: press it, and the four open. If you had another colour, **Undo** in the notice brings it back.
+**The sun switch** is the round key at the top right, beside **Pro**. It goes between four of them: **Sunrise** (**Palace Sunrise**), **Day** (**Pearl Day**), **Dusk** (**White Onyx and Black Amber**) and **Night** (**Pearl Night**). Press the key: the four open, and the keys beside it move aside to make room. Press the one you want, or drag the glass knob along. It closes when the mouse leaves it, or when you press the knob or **Esc**. If you had another colour, **Undo** in the notice brings it back.
 
 **When you would use it.** To make the window easier on the eyes, or to suit the occasion: look under **Made for a purpose** first.
 
@@ -50,13 +50,13 @@ If the colour you had is no longer in the list, Drashti has opened in the new on
 3. Press **Favourite** to keep the one chosen at the top, under **Favourites**. Press it again to take it off.
 4. It stays chosen when Drashti starts again.
 5. Choose it in Pro Mode. Simple Mode shows the same colour, with no way to change it.
-6. The four of the sun switch are also in **View**, **Appearance**, **Time of Day**, and the large switch is at the top of **Appearance…**
+6. The four of the sun switch are also in **View**, **Appearance**, **Time of Day**, and a larger switch is at the top of **Appearance…** There, a press on the knob goes on to the next one.
 
 ![The Appearance window: the colours in their families](../screenshots/appearance-window.png)
 
 ## Your own appearance
 
-**What it is.** An appearance you make from one of the colours: your name, **Dark** or **Light**, and the colour of the next thing to do. Drashti works out the rest: its buttons, what you point at, the switches and the levels each get a shade of their own, set in its metal, as in the 55. It says if a colour could be taken for LIVE or a warning.
+**What it is.** An appearance you make from one of the colours: your name, **Dark** or **Light**, and the colour of the next thing to do. Drashti works out the rest: its buttons, what you point at, the switches and the levels each get a shade of their own, set in its metal, as in the others. It says if a colour could be taken for LIVE or a warning.
 
 **When you would use it.** For the mandir's own colours.
 

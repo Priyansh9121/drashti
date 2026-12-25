@@ -16,6 +16,8 @@
 
 ![The Drashti Manual open at Start here](../screenshots/manual-window.png)
 
+**The pictures of the Earth** in Drashti (behind the access page, in **Through the universes** and in **Journey through universes**) are made from pictures by NASA Earth Observatory and NASA Goddard Space Flight Center. NASA does not endorse Drashti.
+
 ## What is this?
 
 **What it is.** **Help**, at the end of the bar along the bottom (before **Black-out**), shows the small **?** on each panel's heading (the **Stream** and **Phones and tablets** panels' too, where one click opens this manual at their passage; and beside **Next** and **Back** and the show controls) and the keys on the buttons. Drashti starts with it off, so the window is calm, and remembers it on this computer. A **?** says in two or three sentences what the panel is for, in a card over the window beside it (in the middle, so nothing moves and **LIVE** and the show controls stay in sight); **Open the manual** opens this manual at that panel's chapter. Without Help, hold **Alt** (**Option ⌥** on a Mac) to see the keys while you hold it; let go of it, then press the key (a key pressed with it still held does nothing).

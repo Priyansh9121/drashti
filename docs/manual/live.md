@@ -29,7 +29,7 @@ With no tool open, **On screen** under the buttons lists **Slide**, **Background
 **How:**
 
 1. Press **Next**, or **Space**, **→**, **↓** or **Page Down**.
-2. Press **Back**, or **←**, **↑** or **Page Up**.
+2. Press **Back**, or **←**, **↑** or **Page Up**. In Simple Mode, **Back** undoes the last **Next**: what was up before it is up again.
 3. **Shift+→** jumps to the start of the next item; **Shift+←** to the item before.
 4. A presentation's name clicked with nothing up: **Next** starts it from its first slide.
 
