@@ -536,7 +536,8 @@ test('the small buttons of the cards, the header and the studio take a press all
     const win = await operatorPage(app);
     await operatorReady(win);
     // Room for every card at once: what scrolls away in a smaller window takes no press there (hidden-hits.strict.ts).
-    await sizeOperatorWindow(app, win, { width: 1280, height: 900 });
+    // 900 was enough until Pro Mode's levels took a row more of LIVE's column (alpha.31): four notices then lacked 8 px.
+    await sizeOperatorWindow(app, win, { width: 1280, height: 930 });
     await showCards(app, win);
     for (const id of ['link-stop', 'update-status', 'backup-warning', 'operator-notice'])
       await expect(win.getByTestId(id)).toBeVisible();
