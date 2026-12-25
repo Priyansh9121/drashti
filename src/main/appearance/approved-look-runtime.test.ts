@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { createConsoleAppearanceService } from './appearance-service';
-import { createMountedAppearanceService } from './combination-mount.fixture';
 import { APPEARANCE_FILE } from './appearance-file';
 import { contrastRatio } from '../../shared/words/contrast';
 import { neverWanted31 } from '../../shared/appearance/colours/derive';
@@ -11,25 +10,26 @@ import {
   CLEAR_COLOUR_IDS,
   clearTokenName,
   COMBINATION_TOOL_IDS,
+  GROUP_COLOUR_CONTEXTS,
+  GROUP_COLOUR_SLUGS,
+  groupTokenName,
   TOOL_COLOUR_CONTEXTS,
   toolTokenName,
 } from '../../shared/appearance/combinations/combination-contract';
-import { combinationManifest } from '../../shared/appearance/combinations/combination-manifest';
 import { APPROVED_COLOURS_30 } from '../../shared/appearance/colours/approved-look';
 import approved from '../../shared/appearance/colours/approved-colours30.json';
-import { BUNDLED_CATALOGUES } from './bundled-catalogues';
 import { COLOUR_COUNT } from '../../shared/appearance/colours/colour-count.fixture';
 
 it('offers every approved colour and keeps Console through a retired arrangement command', () => {
   const userData = mkdtempSync(join(tmpdir(), 'look30-'));
-  const service = createMountedAppearanceService({ userData, say: () => undefined }, BUNDLED_CATALOGUES);
+  const service = createConsoleAppearanceService({ userData, say: () => undefined });
   expect(service.list()).toHaveLength(COLOUR_COUNT);
   expect(service.choose('s55')).toBe(true);
   expect(service.now().vars['--color-ink']).toBe('#071232');
   expect(service.now().vars['--wordmark']).toBe('#ffffff');
   expect(service.choose('arrangement:night')).toBe(false);
   expect(service.now().arrangement).toBe('console');
-  const reopened = createMountedAppearanceService({ userData, say: () => undefined }, BUNDLED_CATALOGUES);
+  const reopened = createConsoleAppearanceService({ userData, say: () => undefined });
   expect(reopened.shown().id).toBe('s55');
 });
 
@@ -49,7 +49,6 @@ it('opens each colour alpha.30 had as the one that took its place, and leaves it
       colourState: { version: 1, selections: { console: { mode: 'chosen', id } } },
     });
     writeFileSync(file, saved);
-    // As Main starts it (createConsoleAppearanceService), without the twenty old catalogues.
     const service = createConsoleAppearanceService({ userData, say: () => undefined });
     expect(service.shown().id, name).toBe(now);
     expect(service.now().id, name).toBe(now);
@@ -63,7 +62,7 @@ it('opens retired alpha.29 settings as Console and an approved colour', () => {
     join(userData, APPEARANCE_FILE),
     JSON.stringify({ version: 1, choice: 'white', motion: 'calm', arrangement: 'night', layout: 'ek' }),
   );
-  const service = createMountedAppearanceService({ userData, say: () => undefined }, BUNDLED_CATALOGUES);
+  const service = createConsoleAppearanceService({ userData, say: () => undefined });
   expect(service.now().arrangement).toBe('console');
   expect(service.now().layout).toBe('saral');
   expect(service.list().some((entry) => entry.id === service.shown().id)).toBe(true);
@@ -83,7 +82,7 @@ it('keeps a saved custom appearance chosen through the Console upgrade', () => {
       own: [own],
     }),
   );
-  const service = createMountedAppearanceService({ userData, say: () => undefined }, BUNDLED_CATALOGUES);
+  const service = createConsoleAppearanceService({ userData, say: () => undefined });
   expect(service.shown().id).toBe(own.id);
   expect(service.now().arrangement).toBe('console');
   expect(service.own()).toMatchObject([own]);
@@ -100,7 +99,9 @@ it('gives no colour a tool’s, a group’s or a clear’s mark from the old sha
       TOOL_COLOUR_CONTEXTS.map((context) => toolTokenName(id, context)),
     ),
     ...CLEAR_COLOUR_IDS.map(clearTokenName),
-    ...combinationManifest('console').roles.filter((role) => role.startsWith('--group-')),
+    ...Object.values(GROUP_COLOUR_SLUGS).flatMap((slug) =>
+      GROUP_COLOUR_CONTEXTS.map((context) => groupTokenName(slug, context)),
+    ),
   ];
   expect(roles).toHaveLength(11 * 5 + 6 + 8 * 2);
   const none = Object.fromEntries(roles.map((role) => [role, 'initial']));
@@ -115,7 +116,7 @@ it('gives no colour a tool’s, a group’s or a clear’s mark from the old sha
 
 it('resolves the public Next and LIVE indicator roles in every approved palette', () => {
   const userData = mkdtempSync(join(tmpdir(), 'look30-indicators-'));
-  const service = createMountedAppearanceService({ userData, say: () => undefined }, BUNDLED_CATALOGUES);
+  const service = createConsoleAppearanceService({ userData, say: () => undefined });
   for (const palette of APPROVED_COLOURS_30) {
     expect(service.choose(palette.id)).toBe(true);
     const vars = service.now().vars;

@@ -1,9 +1,6 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { combinationAppearance } from '../../../../src/shared/appearance/combinations/combination-appearance.fixture';
-import { parseDraftCatalogue } from '../../../../src/shared/appearance/combinations/draft-combination-schema';
-import { contrastRatio } from '../../../../src/shared/words/contrast';
 
 /*
  * The 'rail' tool placement's keyboard ring (D209). In the nine rail arrangements the tools stand in a 58 px rail of
@@ -39,22 +36,5 @@ describe("the tool rail's keyboard ring", () => {
     expect(flat(source('operator/layout/arrangement-grid.css'))).toContain(
       ".arrangement-slot[data-zone='top'] { color: var(--zone-top-text); background: var(--zone-top-surface); }",
     );
-  });
-
-  it("stands at least 3:1 on the top zone's ground, the rail's, in every set of all twenty catalogues", () => {
-    const dir = join(__dirname, '..', '..', '..', '..', 'src', 'shared', 'appearance', 'catalogues');
-    const under: string[] = [];
-    let sets = 0;
-    for (const name of readdirSync(dir).filter((file) => file.endsWith('.json')))
-      for (const entry of parseDraftCatalogue(JSON.parse(readFileSync(join(dir, name), 'utf8')) as unknown)
-        .combinations) {
-        const ring = combinationAppearance(entry).decoration['header-ring'];
-        const ground = entry.tokens['--zone-top-surface'] ?? '';
-        const ratio = contrastRatio(ring, ground);
-        sets++;
-        if (ratio < 3) under.push(`${name}/${entry.name}: ${ring} on ${ground} ${ratio.toFixed(2)}:1`);
-      }
-    expect(under).toEqual([]);
-    expect(sets).toBe(2000);
   });
 });

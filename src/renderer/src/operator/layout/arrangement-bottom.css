@@ -150,9 +150,7 @@
   }
 
   [data-arrangement-bottom='true'] [data-testid='blackout-button'][data-lit] {
-    /* LIVE's edge as a set gives it to the bar, at 3:1 on it (shared/appearance/colours/set-words.ts: Cobalt Niche's own was
-       under 3:1 on the bar, as in 49 of the 2,000 sets); the set's own with none. */
-    border-color: var(--set-live-edge-bar, var(--color-live-edge));
+    border-color: var(--color-live-edge);
     background: var(--zone-right-live-label);
     color: var(--zone-right-on-live-label);
   }

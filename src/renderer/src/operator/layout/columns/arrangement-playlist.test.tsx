@@ -2,7 +2,6 @@ import { createElement, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ArrangementId } from '../../../../../shared/appearance/arrangements/arrangements';
-import type { ApprovedArrangementId } from '../../../../../shared/appearance/arrangements/arrangement-registration';
 import { playlistViewEntries, usePlaylistLayout } from '../../../playlists/panel/PlaylistLayout';
 import { gridInsertionIndex } from '../../../playlists/panel/playlist-layout-geometry';
 import { ArrangementGrid, type ArrangementSlots } from '../ArrangementGrid';
@@ -32,7 +31,7 @@ const expectedDefaults = {
   'inner-spine': { layout: 'grid', width: 160 },
   'broadcast-bridge': { layout: 'grid', width: 160 },
   'paired-bays': { layout: 'list', width: 208 },
-} satisfies Record<ApprovedArrangementId, { layout: 'list' | 'grid' | 'cards'; width: number }>;
+} satisfies Record<ArrangementId, { layout: 'list' | 'grid' | 'cards'; width: number }>;
 afterEach(() => vi.unstubAllGlobals());
 
 function prepare(entries: Record<string, string> = {}) {

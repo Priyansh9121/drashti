@@ -31,27 +31,15 @@ function Bar({ colour, width, className }: { colour: string; width: string; clas
 }
 
 /** A title strip across the top of a column's picture, with its heading on it (none in Black and White). */
-function Strip({
-  appearance,
-  width,
-  zone,
-}: {
-  appearance: Appearance;
-  width: string;
-  zone?: 'left' | 'middle';
-}) {
-  const d = appearance.decoration;
-  const tokens = appearance.combination?.tokens;
-  const band = zone && tokens?.[`--zone-${zone}-band`];
-  const words = zone && tokens?.[`--zone-${zone}-on-band`];
+function Strip({ appearance, width }: { appearance: Appearance; width: string }) {
   const strips = hasStrips(appearance);
   return (
     <span
       className="-mx-[8%] -mt-[8%] flex h-[16%] min-h-[6px] items-center px-[8%]"
       data-decoration={strips ? '' : undefined}
-      style={band ? { background: band } : strips ? { backgroundImage: stripImage(appearance) } : undefined}
+      style={strips ? { backgroundImage: stripImage(appearance) } : undefined}
     >
-      <Bar colour={words ?? d.heading} width={width} />
+      <Bar colour={appearance.decoration.heading} width={width} />
     </span>
   );
 }
@@ -131,7 +119,6 @@ export function AppearancePreview({
   const c = appearance.colours;
   const d = appearance.decoration;
   const z = appearance.zones;
-  const tokens = appearance.combination?.tokens;
   // Choice cards request Depth explicitly; callers that omit it retain the flat component fallback.
   const zone = (colours: ZoneColours, side = false): CSSProperties => ({
     background: depth && side ? colours['panel-2'] : colours.panel,
@@ -216,12 +203,12 @@ export function AppearancePreview({
           data-part="left"
           style={{ ...zone(z.left, true), ...(glass && { background: pane(glass.bg) }) }}
         >
-          <Strip appearance={appearance} width="60%" zone="left" />
+          <Strip appearance={appearance} width="60%" />
           <span
             className={cx('block h-[14%] border', row)}
             data-part="chosen"
             style={{
-              background: tokens?.['--zone-left-selected'] ?? z.left['panel-3'],
+              background: z.left['panel-3'],
               borderColor: d.second,
               ...(metal && {
                 borderColor: 'transparent',
@@ -240,7 +227,7 @@ export function AppearancePreview({
           data-part="middle"
           style={glass ? undefined : zone(z.middle)}
         >
-          <Strip appearance={appearance} width="30%" zone="middle" />
+          <Strip appearance={appearance} width="30%" />
           <div className="grid grid-cols-3 content-start gap-[5%]">
             {/* One row of slides over silk, so that its folds are seen. */}
             {[0, 1, 2, 3, 4, 5].slice(0, glass ? 3 : 6).map((i) => (
@@ -248,8 +235,8 @@ export function AppearancePreview({
                 key={i}
                 className={cx('block aspect-video border', row)}
                 style={{
-                  background: tokens?.['--zone-middle-card'] ?? '#000000',
-                  borderColor: i === 1 ? (tokens?.['--frame-live-on-card'] ?? c['live-edge']) : z.middle.line,
+                  background: '#000000',
+                  borderColor: i === 1 ? c['live-edge'] : z.middle.line,
                 }}
               />
             ))}
@@ -260,10 +247,10 @@ export function AppearancePreview({
           data-part="right"
           style={{ ...zone(z.right, true), ...(glass && { background: pane(glass.s1) }) }}
         >
-          <Bar colour={tokens?.['--zone-right-text'] ?? d.second} width="40%" />
+          <Bar colour={d.second} width="40%" />
           <span
             className={cx('self-start px-[6%] text-[7px] leading-[11px] font-bold text-white', row)}
-            style={{ background: c.live, color: tokens?.['--zone-right-on-live-label'] }}
+            style={{ background: c.live }}
           >
             LIVE
           </span>
@@ -286,8 +273,8 @@ export function AppearancePreview({
               className={cx('flex h-[14px] flex-1 items-center justify-center text-[7px] font-bold', button)}
               data-part="next"
               style={{
-                background: tokens?.['--zone-right-text'] ?? c.primary,
-                color: tokens?.['--zone-right-surface'] ?? c['on-primary'],
+                background: c.primary,
+                color: c['on-primary'],
                 ...(metal && {
                   backgroundImage: metal.acbi,
                   boxShadow: setIn ?? `inset 0 1px 0 ${metal.kg}, 0 2px 0 ${metal.kf}`,

@@ -242,7 +242,7 @@ export class AppearanceService {
         '--console-primary-image': paints.acbi,
         '--wordmark': paints.hdt,
         '--wordmark-rule': paints.hdd,
-        ...(approved ? {} : ownCombinationVars(shown, this.settings.arrangement)),
+        ...(approved ? {} : ownCombinationVars(shown)),
         ...(approved ? {} : ownSigns31(paints)),
       },
       motion: this.settings.motion,

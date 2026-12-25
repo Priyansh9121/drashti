@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
  * rule in place of RC8's 2064 and 2256 px): header-arrangement.css keeps the group's words and Picture in Picture's
  * words and ↗ out from 1440 px wherever the tools are in the top bar, unless the bar measured room for them
  * (top-bar-fold.ts sets data-header-words-fit; renderer/src/operator/top-bar/header-arrangement-words.test.tsx checks where),
- * and દૃષ્ટિ keeps PARITY-PHOTOS' 1440 px. Read here, as middle-words-contrast.test.ts reads the renderer's CSS: a
+ * and દૃષ્ટિ keeps PARITY-PHOTOS' 1440 px. Read here, as middle-words.test.ts reads the renderer's CSS: a
  * renderer test cannot read a file.
  */
 const css = readFileSync(

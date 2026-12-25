@@ -2,7 +2,6 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ArrangementId } from '../../../../../shared/appearance/arrangements/arrangements';
-import type { ApprovedArrangementId } from '../../../../../shared/appearance/arrangements/arrangement-registration';
 import { endWindow, freshWindow } from '../../../help/fresh-window';
 import { createToolDockStore } from '../../tools/tool-dock-store';
 import { TOOL_IDS } from '../../tools/tool-dock-state';
@@ -66,7 +65,7 @@ const expectedComposition = {
   'broadcast-bridge': { tools: 'topbar', live: 'compact' },
   'paired-bays': { tools: 'rail', live: 'column' },
 } satisfies Record<
-  ApprovedArrangementId,
+  ArrangementId,
   { tools: 'topbar' | 'rail' | 'grid'; live: 'column' | 'compact' | 'studio' | 'big' }
 >;
 

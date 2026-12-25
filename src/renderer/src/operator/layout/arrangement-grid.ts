@@ -1,5 +1,4 @@
 import type { ArrangementId } from '../../../../shared/appearance/arrangements/arrangements';
-import type { ApprovedArrangementId } from '../../../../shared/appearance/arrangements/arrangement-registration';
 import type { PlaylistLayout } from '../../playlists/panel/playlist-layout-geometry';
 
 export type ArrangementToolPlacement = 'topbar' | 'rail' | 'grid';
@@ -371,7 +370,7 @@ const DEFINITIONS = {
   },
   ...IP_DEFINITIONS,
   ...QT_DEFINITIONS,
-} satisfies Record<ApprovedArrangementId, ArrangementDefinition>;
+} satisfies Record<ArrangementId, ArrangementDefinition>;
 
 /** Pure geometry only; shared setting ids and all colour/persistence policy belong to appearance. */
 export function arrangementGrid(arrangement: ArrangementId, width: number): ArrangementGridGeometry {

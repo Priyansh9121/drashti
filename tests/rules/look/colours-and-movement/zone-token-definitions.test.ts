@@ -2,7 +2,6 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { APPROVED_APPEARANCES_30 } from '../../../../src/shared/appearance/colours/approved-appearance';
-import { DRAFT_ARRANGEMENTS } from '../../../../src/shared/appearance/combinations/combination-manifest';
 import { appearanceVars } from '../../../../src/shared/appearance/colours/vars';
 import { ownCombinationVars } from '../../../../src/shared/appearance/colours/own-combination-vars';
 
@@ -23,8 +22,7 @@ it('defines every zone variable consumed by the app in production sources, not t
   const declarations = new Set([...renderer.matchAll(/(--zone-[\w-]+)\s*:/g)].map((match) => match[1]));
   for (const appearance of APPROVED_APPEARANCES_30) {
     for (const key of Object.keys(appearanceVars(appearance))) declarations.add(key);
-    for (const arrangement of DRAFT_ARRANGEMENTS)
-      for (const key of Object.keys(ownCombinationVars(appearance, arrangement))) declarations.add(key);
+    for (const key of Object.keys(ownCombinationVars(appearance))) declarations.add(key);
   }
   const uses = [...new Set([...renderer.matchAll(/var\((--zone-[\w-]+)/g)].map((match) => match[1]))];
   expect(uses.length).toBeGreaterThan(50);

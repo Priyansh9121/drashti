@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
  * up their own 8 px end, so they still read 8 px from the line; the banded strips and the sheets over the list reach
  * back over the 8 px, edge to edge as the mock's bands, what is on them still 8 px in (renderer/src/operator/
  * arrangement-list-inset.test.tsx marks the slots; tests/e2e/buttons-and-movement/left-even.spec.ts presses beside it). Read here, as
- * middle-words-contrast.test.ts reads the renderer's CSS. Not where the tool rail meets the line (R, T): the list keeps
+ * middle-words.test.ts reads the renderer's CSS. Not where the tool rail meets the line (R, T): the list keeps
  * the gutter there (the lead's ruling of 16 Dec).
  */
 const operator = join(__dirname, '..', '..', '..', '..', 'src', 'renderer', 'src', 'operator');
