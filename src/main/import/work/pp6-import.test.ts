@@ -358,6 +358,51 @@ describe('importing ProPresenter 6 files', () => {
     ]);
   });
 
+  it('keeps what a person made in an imported folder when its changed file is imported again, and says so', async () => {
+    const t = setup();
+    const sunday = (...headers: string[]) =>
+      t.write(
+        'Default.pro6pl',
+        pp6Playlist([{ name: 'Sunday', entries: headers.map((header) => ({ header })) }]),
+      );
+    const file = sunday('Opening');
+    await t.run([file]);
+    const [top, list] = t.playlists.list();
+    t.playlists.addItems(list?.id ?? '', null, [{ kind: 'header', label: 'Placeholder of mine' }]);
+    const own = t.playlists.create('Placeholder own list', top?.id ?? null, false) ?? '';
+    t.playlists.addItems(own, null, [{ kind: 'header', label: 'Placeholder in it' }]);
+    sunday('Opening', 'New');
+    const again = (await t.run([file])).report?.items[0];
+    const stays =
+      '“Services” stays as it is in Drashti, with anything changed or added there: its changed file came in beside it.';
+    expect(again).toMatchObject({
+      outcome: 'kept-both',
+      message: stays,
+      issues: [{ severity: 'warning', code: 'playlist-kept', message: stays, fix: null }],
+    });
+    const labels = (id: string) => t.playlists.items(id).map((i) => i.label);
+    const newest = () => {
+      const now = t.playlists.list();
+      const beside = now.filter((p) => p.name === 'Services (2)');
+      expect(beside).toHaveLength(1);
+      return labels(now.find((p) => p.parentId === beside[0]?.id)?.id ?? '');
+    };
+    const mine = () => [
+      labels(list?.id ?? ''),
+      labels(own),
+      t.playlists.list().filter((p) => p.id === top?.id),
+    ];
+    const kept = [['Opening', 'Placeholder of mine'], ['Placeholder in it'], [top]];
+    expect(mine()).toEqual(kept);
+    expect(newest()).toEqual(['Opening', 'New']);
+    // The kept one is no longer the file's: the new one is, and as nobody changed that, its file does.
+    expect((await t.run([file])).report?.items[0]?.outcome).toBe('skipped');
+    sunday('Opening', 'Newer');
+    expect((await t.run([file])).report?.items[0]).toMatchObject({ outcome: 'replaced', issues: [] });
+    expect(newest()).toEqual(['Opening', 'Newer']);
+    expect(mine()).toEqual(kept);
+  });
+
   it('keeps the arrangement a presentation plays in, and the one a playlist item names', async () => {
     const t = setup();
     const verse = { text: [{ rtf: cocoaRtf([['Placeholder verse', 72, [255, 255, 255]]]) }] };

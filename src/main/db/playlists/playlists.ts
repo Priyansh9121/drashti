@@ -317,11 +317,30 @@ export class PlaylistRepo {
     ).map((r) => ({ id: r.id, name: r.name, hash: r.source_hash }));
   }
 
-  /** Remove the playlists imported from this file (their items and sub-playlists go with them). */
-  removeImported(kind: ImportSource['kind'], path: string): number {
-    return this.db
-      .prepare('DELETE FROM playlists WHERE source_kind = ? AND source_path = ? AND parent_id IS NULL')
-      .run(kind, path).changes;
+  /**
+   * The playlists imported from this file make room for what its changed file holds: they are deleted (for 30 days, as
+   * by hand), but never one that was changed in Drashti since: a row, a name, how it plays, or a playlist made in it.
+   * That one stays as it is, no longer the file's. The names of those.
+   */
+  makeRoom(kind: ImportSource['kind'], path: string): string[] {
+    const tree = `WITH RECURSIVE sub(id) AS (
+      SELECT id FROM playlists WHERE id = ?
+      UNION ALL SELECT p.id FROM playlists p JOIN sub ON p.parent_id = sub.id WHERE p.deleted_at IS NULL)`;
+    const changed = this.db.prepare(
+      `${tree} SELECT 1 FROM playlists WHERE id IN (SELECT id FROM sub)
+         AND (source_path IS NOT ? OR updated_at <> created_at OR shuffle = 1 OR repeat_all = 1) LIMIT 1`,
+    );
+    const letGo = this.db.prepare(
+      `${tree} UPDATE playlists SET source_kind = NULL, source_path = NULL, source_hash = NULL
+         WHERE id IN (SELECT id FROM sub)`,
+    );
+    const kept: string[] = [];
+    for (const { id, name } of this.findImported(kind, path))
+      if (changed.get(id, path)) {
+        letGo.run(id);
+        kept.push(name);
+      } else this.remove([id]);
+    return kept;
   }
 
   /** Insert a tree of playlists at the top level, after the ones already there. */
@@ -339,6 +358,7 @@ export class PlaylistRepo {
       `INSERT INTO playlist_items (id, playlist_id, position, kind, presentation_id, media_id, label, color, hint, arrangement_id, order_mode)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
+    const asMade = this.db.prepare('UPDATE playlists SET updated_at = created_at WHERE id = ?');
     // The arrangement a playlist item names, found by its id in the source file.
     const arrangementByRef = this.db.prepare(
       'SELECT id FROM arrangements WHERE presentation_id = ? AND source_ref = ? ORDER BY position LIMIT 1',
@@ -386,6 +406,8 @@ export class PlaylistRepo {
         );
         counts.items++;
       });
+      // Its own rows are no change made to it (makeRoom).
+      asMade.run(id);
       list.children.forEach((child, i) => {
         write(child, id, i);
       });

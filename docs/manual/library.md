@@ -52,6 +52,8 @@ A link in a folder to a file somewhere else is left out, and a notice says so. T
 
 While files come in, a line says how many are done. **Cancel** beside it stops the import at once, even with a slow USB stick. What came in before that stays in the library. You can go on with the show and with your edits meanwhile: an import never changes what is on the screens. When a presentation that is up comes in again, **Up next** shows its new slides, and the next press brings them.
 
+A playlist file from another program, imported again after it changed, takes the place of what it brought before. A playlist you changed or added to in Drashti since then stays as it is, and the changed file comes in beside it; a notice says so.
+
 A file that does not come in has a notice saying why, and what to do. When a file is empty or damaged, its copy may have stopped part-way: copy it again, then import it again. A Word, PowerPoint or Keynote file locked with a password must have it taken off first, in its own app; the notice says where. A link to a file that is not there is skipped: copy the file itself. A bundle inside another bundle is not opened: save it as a file of its own, then import that.
 
 ## New… from words

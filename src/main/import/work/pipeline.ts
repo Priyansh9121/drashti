@@ -116,6 +116,7 @@ import { StepTimes, stepsLine } from './step-times';
 import { importKirtanBundle } from '../kirtans/kirtan-bundle-import';
 import { extractZip, ZipError } from '../files/zip';
 import { cutText, plural, slidesHave } from '../../../shared/words/text';
+import { freeName } from '../../playlists/folder-playlist';
 import { readabilityCounts, REFERENCE_LINES } from '../../../shared/words/readable';
 import { standsUpright } from '../../../shared/words/text-runs';
 import { nfc, nfcDeep, nfcElement } from '../../../shared/words/nfc';
@@ -1899,7 +1900,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
   const importPlaylist = async (where: Where, kind: SourceKind, hash: string, doc: ParsedPlaylistDoc) => {
     const base = { sourcePath: where.sourcePath, format: reportFormat(kind), counts: NO_COUNTS };
     const earlier = playlists.findImported(kind, where.sourcePath);
-    if (earlier.length > 0 && earlier.every((e) => e.hash === hash)) {
+    if (earlier.some((e) => e.hash === hash)) {
       record({
         ...base,
         outcome: 'skipped',
@@ -1979,16 +1980,32 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
             }
           }),
         });
-        if (earlier.length > 0) playlists.removeImported(kind, where.sourcePath);
-        const counts = playlists.insertTree(doc.playlists.map(convert), source, hash);
+        // One changed here since it came in stays, and what the file holds now stands beside it.
+        const kept = playlists.makeRoom(kind, where.sourcePath);
+        const [one = ''] = kept;
+        const stays =
+          kept.length === 1
+            ? `“${one}” stays as it is in Drashti, with anything changed or added there: its changed file came in beside it.`
+            : `${plural(kept.length, 'playlist')} stay as they are in Drashti, with anything changed or added there: their changed file came in beside them.`;
+        const lists = doc.playlists.map(convert).map((list) => ({
+          ...list,
+          name: earlier.length > 0 ? freeName(playlists, list.name) : list.name,
+        }));
+        const counts = playlists.insertTree(lists, source, hash);
         const item: NewImportItem = {
           ...base,
-          outcome: earlier.length > 0 ? 'replaced' : 'imported',
+          outcome: kept.length > 0 ? 'kept-both' : earlier.length > 0 ? 'replaced' : 'imported',
           name: doc.name,
           target: counts.ids[0] ? { kind: 'playlist', id: counts.ids[0] } : null,
           counts: { ...NO_COUNTS, playlists: counts.playlists, media: media.count },
-          message: earlier.length > 0 ? 'Updated from the changed file.' : null,
-          issues: [...issues, ...media.issues],
+          message: kept.length > 0 ? stays : earlier.length > 0 ? 'Updated from the changed file.' : null,
+          issues: [
+            ...(kept.length > 0
+              ? [{ severity: 'warning' as const, code: 'playlist-kept', message: stays, fix: null }]
+              : []),
+            ...issues,
+            ...media.issues,
+          ],
         };
         imports.addItem(ctx.runId, at, item);
         time('write', started);
