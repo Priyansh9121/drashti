@@ -358,7 +358,7 @@ const CONSOLE_EDGES = {
   liveWord: 0,
   levels: null,
   levelsRow: [12, 12],
-  levelsApart: 8,
+  levelsApart: 20,
   levelsLine: 0,
   tools: { count: 10, left: [4], right: [4] },
   sideways: 0,
@@ -369,7 +369,14 @@ const CONSOLE_EDGES = {
  * its own (the approved step of 21 Dec, arrangement-live.css): the row under it and Up next's card keep the whole 280,
  * so they reach 32 px past the picture on each side, evenly.
  */
-const SHORT_EDGES = { ...CONSOLE_EDGES, back: -32, oops: [-32, 0], upNextCard: -32, nextUp: -26 };
+const SHORT_EDGES = {
+  ...CONSOLE_EDGES,
+  back: -32,
+  oops: [-32, 0],
+  upNextCard: -32,
+  nextUp: -26,
+  levelsApart: 8,
+};
 const SHORT_PICTURE = 216;
 
 /**
@@ -399,9 +406,10 @@ async function lineOf(win: Page, px: number): Promise<string> {
  *   .css), Next ends 6 px before Oops (`next`, the row's gap) and starts 6 px after Back (`backToNext`); Oops's words
  *   are centred in it (its key out of the flow, its padding 6 px each side: arrangement-live.css), as before.
  * - the Audio and Video levels are in the Sound desk under the open tool (the grid's `desk` slot, SoundDesk.tsx), one row
- *   at every height (sound-desk.css `[data-testid='sound-levels']`: two equal columns, gap 8px, padding 4px 8px): the
+ *   at every height (sound-desk.css `[data-testid='sound-levels']`: two equal columns, 20 px between them where the
+ *   column is 340 px wide or more and 8 px where it is narrower, padding 4px 8px): the
  *   row from the desk's left edge (Audio's line) to its right (Video's switch), 8 px in at each (`levelsRow`), Audio's
- *   switch ending 8 px before Video's line (`levelsApart`), both on one line (`levelsLine`, 0).
+ *   switch ending 20 px before Video's line (`levelsApart`), both on one line (`levelsLine`, 0).
  * - the tools are down the rail at the window's right since alpha.30's approved Console (`tools`; the top bar's chips
  *   before): every one of its toolbar's buttons in from the rail's edges by the same at both sides, which no button
  *   leaves, and nothing reaches past the rail's room (`sideways`, 0). LIVE's own slot never reaches past its room either

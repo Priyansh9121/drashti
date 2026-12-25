@@ -338,15 +338,15 @@ export function StudioApp() {
                 </p>
               </div>
             </section>
-            {/* 16 px wider than until alpha.31: its five tabs are keys now, and stand 4 px apart in one row, as the
-                choices of this window do (at 2 px their edges met). */}
+            {/* Wide enough for its five words whole in one row: one groove, the chosen one its key, as the Library and Sabha
+                flow in the main window. */}
             <section aria-label="Its settings" className="flex w-88 shrink-0 flex-col">
               <div
                 role="tablist"
                 data-console-choice-group=""
-                data-targets31=""
+                data-choice-groove=""
                 aria-label="Settings"
-                className="flex shrink-0 flex-wrap gap-1 border-b border-line pb-2"
+                className="flex shrink-0 flex-wrap gap-0.5 rounded-[12px] bg-panel-2 p-[3px] ring-1 ring-line ring-inset"
                 onKeyDown={radioKeys(tabIds, tab, (next) => {
                   useStudio.setState({ tab: next });
                   requestAnimationFrame(() => {
@@ -363,11 +363,10 @@ export function StudioApp() {
                     role="tab"
                     aria-selected={t.id === tab}
                     aria-controls="studio-tab-panel"
-                    data-key31={t.id === tab ? undefined : 'quiet'}
                     tabIndex={t.id === tab ? 0 : -1}
                     className={cx(
-                      'h-7 rounded-md px-1.5 text-sm',
-                      t.id === tab ? 'bg-panel-3 font-medium text-fg' : 'text-muted hover:text-fg',
+                      'h-8 flex-auto rounded-[9px] px-1 text-sm font-medium text-fg',
+                      t.id === tab && 'bg-panel-3',
                     )}
                     onClick={() => {
                       useStudio.setState({ tab: t.id });

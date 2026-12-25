@@ -936,7 +936,7 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
     } else {
       cancelActions();
       controllerReady = false;
-      updatePointed(null);
+      updatePointed(NOTHING_POINTED);
     }
     viewChanged();
   };
