@@ -141,7 +141,8 @@ function ScheduleDialog({ profile, onClose }: { profile: StreamProfile; onClose:
             type="submit"
             form={formId}
             variant="primary"
-            disabled={busy || title.trim() === '' || !Number.isFinite(startsAt)}
+            busy={busy}
+            disabled={title.trim() === '' || !Number.isFinite(startsAt)}
             data-testid="youtube-schedule-save"
           >
             Schedule on YouTube
@@ -266,7 +267,7 @@ function Upcoming({ profile, inUse }: { profile: StreamProfile; inUse: boolean }
         <Button
           size="sm"
           icon={RefreshCw}
-          disabled={busy}
+          busy={busy}
           onClick={() => void loadUpcoming()}
           data-testid="youtube-refresh"
         >
@@ -291,7 +292,8 @@ function Upcoming({ profile, inUse }: { profile: StreamProfile; inUse: boolean }
               ) : (
                 <Button
                   size="sm"
-                  disabled={busy || inUse}
+                  busy={busy}
+                  disabled={inUse}
                   data-testid="youtube-use"
                   onClick={() =>
                     void youtubeAction(() => window.drashti.youtube.useBroadcast(profile.id, b.id))
@@ -385,7 +387,7 @@ export function YouTubeSettings({ profile }: { profile: StreamProfile }) {
                 <Button
                   size="sm"
                   variant="primary"
-                  disabled={busy}
+                  busy={busy}
                   data-testid="youtube-sign-in"
                   onClick={() => void youtubeAction(() => window.drashti.youtube.signIn())}
                 >

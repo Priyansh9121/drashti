@@ -1671,15 +1671,25 @@ test('M1-09: a phone’s chat leaves by the pointer as a wordless ghost at its c
           await expect(blackout, 'focus stays on Black-out').toBeFocused();
           if (mode === 'off') {
             await ownerIdle(win);
-            await win.getByRole('button', { name: 'Screens', exact: true }).hover();
-            await expect(tip).toBeVisible();
-            expect(await stillness(tip), 'Reduced: the tooltip arrives still').toEqual({
-              name: 'none',
-              transition: '0s',
-              running: 0,
-            });
-            await win.keyboard.press('Escape');
-            await expect(tip).toHaveCount(0);
+            // A key's own tooltip, and the one card the top bar's keys have in its place (TopCards.tsx, alpha.31).
+            for (const [key, words, what] of [
+              [win.getByTestId('help-toggle'), tip, 'the tooltip'],
+              [
+                win.getByRole('button', { name: 'Screens', exact: true }),
+                win.getByTestId('top-card'),
+                'the card',
+              ],
+            ] as const) {
+              await key.hover();
+              await expect(words, `Reduced: ${what}`).toBeVisible();
+              expect(await stillness(words), `Reduced: ${what} arrives still`).toEqual({
+                name: 'none',
+                transition: '0s',
+                running: 0,
+              });
+              await win.keyboard.press('Escape');
+              await expect(words, `Reduced: ${what} goes`).toHaveCount(0);
+            }
           }
         },
       });

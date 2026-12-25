@@ -264,7 +264,7 @@ export function MakeBackground({
         footer={
           <>
             <Button onClick={onClose}>Cancel</Button>
-            <Button variant="primary" data-testid="background-use" disabled={busy} onClick={() => void use()}>
+            <Button variant="primary" data-testid="background-use" busy={busy} onClick={() => void use()}>
               {busy ? 'Making it…' : 'Use it'}
             </Button>
           </>

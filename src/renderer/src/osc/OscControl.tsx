@@ -104,7 +104,8 @@ function OscDialog({ status, error, pro }: { status: OscStatus; error: string | 
               onClick={() => {
                 void save(true);
               }}
-              disabled={!pro || busy}
+              busy={busy}
+              disabled={!pro}
               data-testid="osc-off"
             >
               Turn OSC off
@@ -115,7 +116,8 @@ function OscDialog({ status, error, pro }: { status: OscStatus; error: string | 
             onClick={() => {
               void save();
             }}
-            disabled={!pro || busy}
+            busy={busy}
+            disabled={!pro}
             data-testid="osc-save"
           >
             Save OSC settings

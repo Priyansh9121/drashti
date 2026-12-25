@@ -293,3 +293,68 @@ test('every word of a colour of glass reads on every pixel under it', async () =
   expect(read).toBeGreaterThan(100);
   expect(low).toEqual([]);
 });
+
+test('between the panes the silk is one soft light, never a bright bar, and a pane keeps its edge', async () => {
+  test.setTimeout(400_000);
+  const { app } = await launchApp({
+    DRASHTI_WINDOWED_OUTPUTS: '1',
+    DRASHTI_TEST_SEED_PLACEHOLDERS: '',
+    DRASHTI_TEST_APPEARANCE: 's82',
+  });
+  const bars: string[] = [];
+  const edges: string[] = [];
+  const said: string[] = [];
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await setUpPlaceholderShow(win, { video: false, scenes: true });
+    await closePlaylistIfOpen(win);
+    await openLibrary(win);
+    await win.getByTestId('presentation-row').filter({ hasText: 'Kirtan' }).first().click();
+    const pane = win.getByTestId('slide-grid');
+    await expect(pane).toBeVisible();
+    const worst = new Map<string, number>();
+    for (const size of sizes) {
+      await sizeOperatorWindow(app, win, size);
+      await win.mouse.move(size.width - 1, size.height - 1);
+      const box = await pane.boundingBox();
+      if (!box) throw new Error('no pane');
+      for (const id of SILK) {
+        await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), id);
+        await expect(win.locator('html')).toHaveAttribute('data-appearance', id);
+        await letTimePass(win, 160, 'what the colour starts has begun');
+        await settled(win);
+        const { width, rgba } = decodePng(await win.screenshot({ scale: 'css', animations: 'disabled' }));
+        const at = (x: number, y: number) => {
+          const i = (Math.round(y) * width + Math.round(x)) * 4;
+          return light([rgba[i] ?? 0, rgba[i + 1] ?? 0, rgba[i + 2] ?? 0]);
+        };
+        let [bar, edge] = [1, 99];
+        // Down both sides, off the round corners: four px out in the gap, three px in on the pane, and its own line.
+        for (const [out, line, inside] of [
+          [box.x - 4, box.x, box.x + 3],
+          [box.x + box.width + 3, box.x + box.width - 1, box.x + box.width - 4],
+        ] as const)
+          for (let y = box.y + 16; y < box.y + box.height - 16; y++) {
+            bar = Math.max(bar, between(at(out, y), at(inside, y)));
+            edge = Math.min(
+              edge,
+              Math.max(between(at(line, y), at(inside, y)), between(at(out, y), at(inside, y))),
+            );
+          }
+        worst.set(id, Math.max(worst.get(id) ?? 1, bar));
+        // A shade is drawn in whole steps of 255: 1.25, and what that rounding makes of it.
+        if (bar > 1.27)
+          bars.push(`${id} ${String(size.width)}: the gap ${bar.toFixed(2)} to 1 against the pane`);
+        if (edge < 1.03) edges.push(`${id} ${String(size.width)}: the pane's edge ${edge.toFixed(3)} to 1`);
+        said.push(`${id} ${String(size.width)} gap ${bar.toFixed(2)} edge ${edge.toFixed(2)}`);
+      }
+    }
+  } finally {
+    await app.close();
+  }
+  console.log(said.join('\n'));
+  expect(said).toHaveLength(SILK.length * sizes.length);
+  expect(bars).toEqual([]);
+  expect(edges).toEqual([]);
+});

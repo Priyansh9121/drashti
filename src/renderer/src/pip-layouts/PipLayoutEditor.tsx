@@ -275,7 +275,8 @@ export function PipLayoutEditor({ platform = '' }: { platform?: string }) {
           {e && (
             <Button
               variant="primary"
-              disabled={s.saving || !dirty}
+              busy={s.saving}
+              disabled={!dirty}
               onClick={() => void savePipLayout()}
               data-testid="pip-layout-save"
             >

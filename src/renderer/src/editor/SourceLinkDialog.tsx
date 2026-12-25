@@ -99,7 +99,12 @@ export function SourceLinkDialog({
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" disabled={busy || !selected || !pictureId} onClick={() => void link()}>
+          <Button
+            variant="primary"
+            busy={busy}
+            disabled={!selected || !pictureId}
+            onClick={() => void link()}
+          >
             Link selected page
           </Button>
         </>
@@ -116,7 +121,7 @@ export function SourceLinkDialog({
           keep their steps.
         </Notice>
       )}
-      <Button disabled={busy} onClick={() => void choose()}>
+      <Button busy={busy} onClick={() => void choose()}>
         Choose a PDF reading copy…
       </Button>
       <fieldset disabled={busy} className="my-3">
