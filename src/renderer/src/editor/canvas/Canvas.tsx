@@ -322,6 +322,8 @@ export function Canvas({
     Math.min((size.width - 2 * pad) / pageSize.width, (size.height - 2 * pad) / pageSize.height),
   );
   const scale = scaleFor(zoom, fit);
+  // The rulers' numbers stand clear of each other at every size: 1000 is some 25 px wide.
+  const ruled = [100, 200, 500].find((step) => step * scale >= 32) ?? 1000;
   const width = pageSize.width * scale;
   const height = pageSize.height * scale;
   // Where the slide sits: in the middle while it fits, else the room round it in from the scrolled area's edges.
@@ -1179,27 +1181,27 @@ export function Canvas({
                 // Beside the slide, on the window's own ground.
                 className="pointer-events-none absolute inset-0 overflow-visible forced-color-adjust-auto"
               >
-                {Array.from({ length: Math.floor(pageSize.width / 100) + 1 }, (_, i) => (
+                {Array.from({ length: Math.floor(pageSize.width / ruled) + 1 }, (_, i) => (
                   <text
                     key={`x${i}`}
-                    x={i * 100}
+                    x={i * ruled}
                     y={-8 / scale}
                     fill="var(--color-muted)"
                     fontSize={11 / scale}
                   >
-                    {i * 100}
+                    {i * ruled}
                   </text>
                 ))}
-                {Array.from({ length: Math.floor(pageSize.height / 100) + 1 }, (_, i) => (
+                {Array.from({ length: Math.floor(pageSize.height / ruled) + 1 }, (_, i) => (
                   <text
                     key={`y${i}`}
                     x={-5 / scale}
-                    y={i * 100}
+                    y={i * ruled}
                     textAnchor="end"
                     fill="var(--color-muted)"
                     fontSize={11 / scale}
                   >
-                    {i * 100}
+                    {i * ruled}
                   </text>
                 ))}
               </svg>

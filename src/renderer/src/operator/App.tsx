@@ -433,7 +433,10 @@ function ProApp({ info }: { info: AppInfo | null }) {
   // Original native controls, rendered once in the current Pro/practice shell.
   const quickBar = pinCount > 0 ? <QuickBar platform={platform} run={run} /> : null;
   const bottomBar = <LayerBar platform={platform} run={run} arranged={!practising} />;
-  const liveAccessory = <InputOnAudience className="px-3 pt-2" compact give="row" />;
+  // In a low window it gives 6 px of the empty room over it, so that the open tool keeps its 140 (ui-live-size.spec.ts).
+  const liveAccessory = (
+    <InputOnAudience className="px-3 pt-2 [@media(max-height:779px)]:pt-0.5" compact give="row" />
+  );
   const alerts = (
     <>
       <AccessEndsNotice />

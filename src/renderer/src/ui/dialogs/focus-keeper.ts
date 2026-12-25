@@ -28,6 +28,8 @@
 const PLACES =
   'header, footer, main, aside, nav, section[aria-label], section[aria-labelledby], [role="region"], [role="group"], [role="search"], [role="dialog"], [role="alertdialog"], [role="banner"], [role="contentinfo"], [role="main"], [role="complementary"], [role="navigation"]';
 
+const MODES = '[data-console-mode]';
+
 /** What can take the keyboard (Dialog.tsx's FOCUSABLE, with tabindex -1 too: made again, it took it then). */
 const FOCUSABLE =
   'a[href], button, input:not([type="hidden"]), select, textarea, [tabindex], [contenteditable="true"]';
@@ -38,6 +40,8 @@ interface Place {
   readonly tag: string;
   readonly role: string | null;
   readonly label: string | null;
+  /** The mode's switch (ui/buttons/ConsoleHeaderParts.tsx): the same one in either mode, whose name says the mode. */
+  readonly modes: boolean;
 }
 
 /** A row of a list the control sat in. */
@@ -85,6 +89,7 @@ export function rememberPlace(el: HTMLElement): void {
         tag: at.tagName,
         role: at.getAttribute('role'),
         label: at.getAttribute('aria-label'),
+        modes: at.matches(MODES),
       });
   }
   // A portal may have no landmark of its own (a help card, a menu). Keep its originating region through every
@@ -145,7 +150,9 @@ function nowhere(el: HTMLElement | null): boolean {
 function likeIt(place: Place, top: Element | undefined): HTMLElement | null {
   const all =
     place.label !== null && place.tag !== 'MAIN'
-      ? document.querySelectorAll<HTMLElement>(`${place.tag}[aria-label="${CSS.escape(place.label)}"]`)
+      ? document.querySelectorAll<HTMLElement>(
+          place.modes ? MODES : `${place.tag}[aria-label="${CSS.escape(place.label)}"]`,
+        )
       : ['HEADER', 'FOOTER', 'MAIN', 'ASIDE', 'NAV'].includes(place.tag)
         ? document.querySelectorAll<HTMLElement>(place.tag)
         : [];

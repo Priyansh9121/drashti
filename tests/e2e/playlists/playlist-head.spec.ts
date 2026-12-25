@@ -165,6 +165,18 @@ for (const mode of ['pro', 'simple'] as const)
           'down',
         );
         await expect(moves.getByRole('combobox', { name: 'Order', exact: true })).toBeVisible();
+        const room = await moves.evaluate((line) => {
+          const box = line.getBoundingClientRect();
+          const parts = [...line.children].map((part) => part.getBoundingClientRect());
+          return {
+            left: Math.min(...parts.map((part) => part.left)) - box.left,
+            right: box.right - Math.max(...parts.map((part) => part.right)),
+          };
+        });
+        expect(
+          Math.min(room.left, room.right),
+          'Order, Up and Down stand clear of the row’s edges',
+        ).toBeGreaterThanOrEqual(6);
       }
       // Their words in sight wherever the row has room for them (lead 2: keep the words where they fit): both in the
       // owner's window as it opens. In sight, not only there: a button showing its icon alone keeps its words unseen.

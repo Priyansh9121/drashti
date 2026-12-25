@@ -229,7 +229,7 @@ If the drive cannot save the video recording, it stops and says why, a full driv
   2. Check or change **Name**, **Save in** (**Choose…** changes the folder) and, for a YouTube video, **Quality** (each height it offers, with about how big; the best up to 1080p unless you choose).
   3. **Download its captions**, ticked to begin with, saves a YouTube video's captions beside it, with a second copy in **Captions for learning**.
   4. Press **Download** (Enter). It comes into the playlist open now (with none open, a new one named after it). **Cancel** or **Esc** closes the window without keeping changes.
-  5. A status card shows how it goes, with **Stop**, then **Show in Finder** (**Show in Explorer** on Windows).
+  5. A status card shows how it goes, with **Stop**, then the saved file's name and **Show in Finder** (**Show in Explorer** on Windows).
 
   From Audio the same window brings a YouTube video’s sound as MP3 (**Best**, **192 kbps** or **128 kbps**). On air or recording, the check and the download wait; you may type a name and press Download to queue it. A failed caption keeps the video and has a notice (`docs/admin-guide.md`, section 14).
 
