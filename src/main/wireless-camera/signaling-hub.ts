@@ -13,7 +13,7 @@ import {
   type WirelessCameraView,
 } from '../../shared/phones/wireless-camera';
 import { videoInputNameSchema, sameInputName } from '../../shared/video-and-sound/video-inputs';
-import { RateLimiter } from '../network/server/limits';
+import { RateLimiter, steadyNow } from '../network/server/limits';
 
 export interface CameraPhoneConnection {
   /** False means the bounded transport cannot accept this message. */
@@ -81,7 +81,8 @@ export class CameraSignalingHub {
   private readonly limits: RateLimiter;
   constructor(
     private readonly changed: (view: WirelessCameraView[]) => void,
-    private readonly now: () => number = Date.now,
+    /** A clock nobody can set: an invitation ends when its time has gone by. */
+    private readonly now: () => number = steadyNow,
   ) {
     this.limits = new RateLimiter(64, 128, now);
   }
@@ -178,10 +179,10 @@ export class CameraSignalingHub {
 
   private newInvitation(camera: Camera): CameraInvitation {
     const secret = token();
-    const expiresAt = this.now() + CAMERA_INVITATION_MS;
-    camera.invitation = { digest: digest(secret), expiresAt };
+    camera.invitation = { digest: digest(secret), expiresAt: this.now() + CAMERA_INVITATION_MS };
     this.changed(this.view());
-    return { cameraId: camera.id, secret, expiresAt };
+    // By the computer's clock, which Main and the window go by.
+    return { cameraId: camera.id, secret, expiresAt: Date.now() + CAMERA_INVITATION_MS };
   }
 
   /** Called only after an adapter has required trusted HTTPS, exact Origin, local peer and bounded framing. */

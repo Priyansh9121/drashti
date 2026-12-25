@@ -68,7 +68,7 @@ import { referenceInputSchema } from '../../shared/library/shastra';
 import { type HallGroup, hallPicture } from '../../shared/stage/stage-layouts';
 import type { DeviceRepo, DeviceRow } from '../db/show/devices';
 import { isPhoneHotspot, localInterfaceAddresses } from './server/addresses';
-import { RateLimiter } from './server/limits';
+import { RateLimiter, steadyNow } from './server/limits';
 import type { NetworkWorker } from './network-worker';
 import type { PreviewSource } from './pictures/previews';
 import type { SecureListen, SecureStartResult, ServerOptions } from './server/server';
@@ -273,6 +273,8 @@ export interface NetworkDeps {
   log(level: 'info' | 'warn', message: string): void;
   notice?(text: string): void;
   now(): number;
+  /** The time by a clock nobody can set, which a pairing code ends by (limits.ts steadyNow when left out). */
+  steady?: () => number;
   /**
    * Whether Drashti is let in (Session 54, access by Gmail): while it is not, every device's request, every pairing
    * and every file is refused, here and in the worker. Left out (a test): let in.
@@ -466,16 +468,16 @@ const SEEN_WRITE_MS = 10 * 60 * 1000;
 /** A pairing the network's worker gave up on is undone only this soon after it was made (pairsafe27 858-B). */
 const PAIRED_UNDO_MS = 60_000;
 
-/** A pairing code on offer (startPairing): what it pairs, and until when. */
+/** A pairing code on offer (startPairing): what it pairs, and until when (steady). */
 interface PairingOffer {
   code: string;
   kind: DeviceKind;
   name: string;
-  expiresAt: number;
+  endsAt: number;
   wrong: number;
 }
 
-/** What a pairing the worker asked for made: its device, the code it used up (null if none), and when. */
+/** What a pairing the worker asked for made: its device, the code it used up (null if none), and when (steady). */
 interface PairingMade {
   deviceId: string;
   offer: PairingOffer | null;
@@ -598,8 +600,10 @@ export class NetworkService implements EngineTransport {
   private readonly audioChanges: RateLimiter;
   private readonly slideSaves: RateLimiter;
   private savingSlide = false;
+  private readonly steady: () => number;
 
   constructor(private readonly deps: NetworkDeps) {
+    this.steady = deps.steady ?? steadyNow;
     this.audioChanges = new RateLimiter(5, 30, () => deps.now());
     this.slideSaves = new RateLimiter(5, 30, () => deps.now());
     this.chatJoins = new RateLimiter(CHAT_JOIN_RATE.perSecond, CHAT_JOIN_RATE.burst, () => this.chatNow());
@@ -687,13 +691,14 @@ export class NetworkService implements EngineTransport {
     // that address, with the panel's secure lines already there, so nothing moves under it.
     const opening = this.serverState === 'listening' && (this.secureState === 'starting' || this.offerHeld);
     const pairing =
-      this.pairing && this.pairing.expiresAt > this.deps.now() && !opening
+      this.pairing && this.pairing.endsAt > this.steady() && !opening
         ? {
             code: this.pairing.code,
             kind: this.pairing.kind,
             name: this.pairing.name,
             url: `${pairAt}/pair#c=${this.pairing.code}`,
-            expiresAt: this.pairing.expiresAt,
+            // By the computer's clock, which the window counts it down by.
+            expiresAt: this.deps.now() + this.pairing.endsAt - this.steady(),
           }
         : null;
     const invite = this.chatInvite && this.chatInvite.expiresAt > this.chatNow() ? this.chatInvite : null;
@@ -801,7 +806,7 @@ export class NetworkService implements EngineTransport {
         }, MOVED_SAID_MS);
       }
       this.lastFirst = first;
-      if (this.pairing && this.pairing.expiresAt > this.deps.now()) this.readySecure();
+      if (this.pairing && this.pairing.endsAt > this.steady()) this.readySecure();
     }
     this.serverChanged();
   }
@@ -1351,7 +1356,7 @@ export class NetworkService implements EngineTransport {
       code,
       kind: kind.data,
       name,
-      expiresAt: this.deps.now() + PAIRING_CODE_TTL_MS,
+      endsAt: this.steady() + PAIRING_CODE_TTL_MS,
       wrong: 0,
     };
     if (this.pairingTimer) clearTimeout(this.pairingTimer);
@@ -1392,7 +1397,7 @@ export class NetworkService implements EngineTransport {
       this.pairedFor.set(id, {
         deviceId: paired.device.id,
         offer: this.pairing === null ? offer : null,
-        at: this.deps.now(),
+        at: this.steady(),
       });
     return paired;
   }
@@ -1406,7 +1411,7 @@ export class NetworkService implements EngineTransport {
   private undoPairing(id: number): void {
     const made = this.pairedFor.get(id);
     this.pairedFor.delete(id);
-    if (!made || this.deps.now() - made.at > PAIRED_UNDO_MS) return;
+    if (!made || this.steady() - made.at > PAIRED_UNDO_MS) return;
     if (made.offer && this.pairing === null) this.pairing = made.offer;
     this.revokeDevice(made.deviceId);
     this.deps.log('info', 'Network: a pairing answered too late was undone');
@@ -1416,8 +1421,7 @@ export class NetworkService implements EngineTransport {
   /** The device typed (or its QR code carried) this code: a new device, and its token, once. */
   pair(code: string, address: string): PairAnswer {
     if (!this.letIn()) return { ok: false, status: 503, message: STOPPED_REFUSAL };
-    const now = this.deps.now();
-    const offer = this.pairing && this.pairing.expiresAt > now ? this.pairing : null;
+    const offer = this.pairing && this.pairing.endsAt > this.steady() ? this.pairing : null;
     if (this.chatInvite && this.chatInvite.expiresAt <= this.chatNow()) this.endChatCode();
     const invite = this.chatInvite;
     const wrong = {

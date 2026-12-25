@@ -58,6 +58,26 @@ function attached(hub: CameraSignalingHub, cameraId: string) {
 }
 
 describe('camera-only authenticated signaling', () => {
+  it('ends an invitation when its time has gone by, whatever the computer’s clock is set to meanwhile (alpha.31)', () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 5, 17, 9) });
+    try {
+      const hub = new CameraSignalingHub(vi.fn());
+      const late = hub.invite('Placeholder late');
+      if (!late) throw new Error('Expected an invitation');
+      expect(late.expiresAt).toBe(Date.now() + CAMERA_INVITATION_MS);
+      vi.setSystemTime(Date.now() - 3_600_000);
+      vi.advanceTimersByTime(CAMERA_INVITATION_MS);
+      expect(hub.admit(wire({ type: 'join', invitation: late.secret }), connection())).toBeNull();
+      // Main takes one only with its end ahead by its own clock (camera-service.ts).
+      const next = hub.invite('Placeholder next');
+      if (!next) throw new Error('Expected an invitation');
+      expect(next.expiresAt).toBe(Date.now() + CAMERA_INVITATION_MS);
+      expect(hub.admit(wire({ type: 'join', invitation: next.secret }), connection())).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('requires a fresh one-use invitation, camera permission readiness and bounded unique names', () => {
     let now = 100;
     const hub = new CameraSignalingHub(vi.fn(), () => now);
