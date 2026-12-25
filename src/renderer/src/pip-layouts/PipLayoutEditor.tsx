@@ -74,6 +74,7 @@ function LayoutPicture({ layout }: { layout: PipLayout }) {
   return (
     <div
       aria-hidden="true"
+      data-own-colours=""
       className="relative"
       style={{ width: PIP_CANVAS.width, height: PIP_CANVAS.height, background: layout.background }}
     >
@@ -441,6 +442,7 @@ export function PipLayoutEditor({ platform = '' }: { platform?: string }) {
                   >
                     <span
                       aria-hidden="true"
+                      data-own-colours=""
                       className="h-3 w-3 rounded-sm"
                       style={{ background: PIP_MINI_COLOURS[b.kind] }}
                     />

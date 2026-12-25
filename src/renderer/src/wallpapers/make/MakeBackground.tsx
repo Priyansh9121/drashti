@@ -302,7 +302,7 @@ export function MakeBackground({
             {samples.map(({ id, bitmap }) => (
               <Painted key={id} bitmap={bitmap} className="made-arrives" />
             ))}
-            <p className="made-words" data-words={words} style={{ color: WORDS[words] }}>
+            <p className="made-words" data-own-colours="" data-words={words} style={{ color: WORDS[words] }}>
               Words stand here
               <span>and are easy to read from the last row</span>
             </p>
@@ -353,7 +353,7 @@ export function MakeBackground({
                     change({ colours: c });
                   }}
                 >
-                  <span style={groundOf(c)} />
+                  <span data-own-colours="" style={groundOf(c)} />
                 </button>
               ))}
             </div>

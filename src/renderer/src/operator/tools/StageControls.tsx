@@ -281,6 +281,7 @@ function StageColoursChoice({
       <span
         aria-hidden="true"
         data-a11y-picture
+        data-own-colours=""
         data-testid="stage-colours-sample"
         className="rounded-sm px-2 py-0.5 text-xs font-bold"
         style={{ background: value.box, color: value.text }}

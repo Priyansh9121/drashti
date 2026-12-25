@@ -65,6 +65,11 @@
   }
 }
 @media (forced-colors: active) {
+  /* Every day has an edge there: today is underlined, as a chosen tab is (styles/app.css). */
+  [data-day][aria-current='date'] {
+    text-decoration: underline 2px;
+    text-underline-offset: 3px;
+  }
   [data-day][aria-pressed='true'] {
     forced-color-adjust: none;
     background: Highlight;

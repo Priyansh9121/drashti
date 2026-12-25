@@ -425,6 +425,7 @@ export function SlidePanel({ doc, slide }: { doc: EditDoc; slide: EditSlide }) {
                 }
                 data-testid="group-color-choice"
                 data-key31=""
+                data-own-colours={c === null ? undefined : ''}
                 onClick={() => {
                   change((d) => changeGroup(d, group.id, { color: c }));
                 }}
