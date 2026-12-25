@@ -50,9 +50,15 @@ const rgb = (hex: string) =>
  * Black's colours and its shadows' tints, as app.css's body.web must set them. A live look's touch colours
  * (--look-*, Session 60) are the operator window's own: the phones draw no touch, and body.web leaves them out.
  */
-const BLACK_VARS = Object.fromEntries(
-  Object.entries(appearanceVars(BLACK)).filter(([name]) => !name.startsWith('--look-')),
-);
+const BLACK_VARS: Record<string, string> = {
+  ...Object.fromEntries(
+    Object.entries(appearanceVars(BLACK)).filter(([name]) => !name.startsWith('--look-')),
+  ),
+  // What worked is said in the page's own blue on its own panel, never in Black's green (alpha.31, app.css's body.web).
+  '--color-success': BLACK.colours.accent,
+  '--color-success-bg': BLACK.colours.panel,
+  '--color-success-fg': BLACK.colours.fg,
+};
 
 /**
  * A colour set's own tokens (set-words.ts: each column's danger words, accents, LIVE marks, presses and the like): Black
