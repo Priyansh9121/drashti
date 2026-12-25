@@ -121,7 +121,7 @@ function setup(options: { db?: Db; maxBytes?: number; air?: { on: boolean }; sim
     settings: { get: (k) => settings.get(k), set: (k, v) => settings.set(k, v) },
     dataDir: join(root, 'Drashti data'),
     importFiles,
-    report: (runId) => ({ items: reports.get(runId) ?? [] }),
+    report: (runId) => ({ status: 'done', items: reports.get(runId) ?? [] }),
     importNotice,
     onAir: () => air.on,
     simpleMode: () => options.simple ?? false,

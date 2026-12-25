@@ -8,7 +8,7 @@ import { tell, useNotice } from './notice-store';
  * press of Next took it down, read or not. What a press was told goes with the next one that works, as ever.
  */
 // Seen by the window already, so no press waits for it.
-const DONE: CommandResult = { ok: true, rev: -1 };
+const DONE: CommandResult = { ok: true, changed: true, rev: -1 };
 let result: CommandResult = DONE;
 const press = (answer: CommandResult) => {
   result = answer;
