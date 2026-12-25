@@ -167,6 +167,25 @@ describe('a painted background', () => {
     expect(parts[0]).toBeGreaterThanOrEqual(0);
   });
 
+  it.each([
+    ['a slide of 4 by 3', 640, 480],
+    ['a wide wall', 960, 270],
+    ['a screen on its side', 270, 480],
+  ] as const)('hills: the sun is round on %s', (_, width, height) => {
+    const pixels = paint(ask('hills', { width, height }));
+    const bright = (x: number, y: number) => pixels[(y * width + x) * 4] ?? 0;
+    const top = pixels.reduce((most, v, i) => (i % 4 === 0 && v > most ? v : most), 0);
+    const [across, down] = [new Set<number>(), new Set<number>()];
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++)
+        if (bright(x, y) > top * 0.7) {
+          across.add(x);
+          down.add(y);
+        }
+    expect(across.size).toBeGreaterThan(12);
+    expect(Math.abs(across.size - down.size)).toBeLessThanOrEqual(2);
+  });
+
   it('fits a wall twice as wide and a screen on its side', () => {
     for (const [width, height] of [
       [960, 270],
