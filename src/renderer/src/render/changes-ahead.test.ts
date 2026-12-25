@@ -4,8 +4,10 @@ import {
   type ChipChange,
   PHASE2_TRANSITIONS,
 } from '../../../shared/phase2-transition-registry';
+import { isHallMove } from '../../../shared/hall-moves';
+import { HALL_MOVE_SHADERS } from './hall-move-shaders';
 import type { OutputEffectBackend } from './output-effect-session';
-import type * as Whirlwind from './whirlwind31';
+import { WHIRLWIND_PROGRAMS31 } from './whirlwind31';
 
 /*
  * A graphics chip makes a change's drawing at its first time, 90 to 200 ms for one, and the hall stood for as long. So
@@ -15,18 +17,15 @@ import type * as Whirlwind from './whirlwind31';
 const seen = vi.hoisted(() => ({
   drawn: [] as string[],
   held: 0,
-  most: 0,
   fails: '',
   /** How often a drawing is asked for before it is there. */
   slow: 3,
   layers: {} as object,
   timers: [] as object[],
   now: 0,
-  scenes: [] as number[][],
 }));
 const backend = vi.hoisted(() => (): OutputEffectBackend => {
   seen.held++;
-  seen.most = Math.max(seen.most, seen.held);
   return {
     draw: (shader) => {
       if (shader === seen.fails) throw new Error('not here');
@@ -36,36 +35,35 @@ const backend = vi.hoisted(() => (): OutputEffectBackend => {
     dispose: () => seen.held--,
   };
 });
-// Only the scene that stands alone: asked for the backend, whose surface the hall's changes share, this would fail.
-vi.mock('./hall-moves', () => ({
-  createHallMoveScene: (doc: Document, width: number, height: number) => {
-    seen.scenes.push([width, height]);
-    return backend();
-  },
-}));
-vi.mock('./whirlwind31', async (original) => ({
-  ...(await original<typeof Whirlwind>()),
-  createWhirlwindBackend31: () => backend(),
-}));
 vi.mock('../engine/engine-store', () => ({
   getCurrentEngineState: () => ({ layers: seen.layers, timers: seen.timers }),
 }));
 vi.mock('./clock', () => ({ engineNow: () => seen.now }));
 const { changesAhead } = await import('./changes-ahead');
 
+/** The eight that a program each draws. */
+const WATER = CHIP_CHANGES.filter(isHallMove);
+/** The drawing of the eight and of Whirlwind, which is there with the last of its three. */
+const DRAWS = new Map<string, string>([
+  ...WATER.map((kind) => [HALL_MOVE_SHADERS[kind], kind] as const),
+  [WHIRLWIND_PROGRAMS31.spark[1], 'whirlwind'],
+]);
+
 /** A page whose chip makes each drawing beside it: what is asked of it, and whether one was asked for too soon. */
 function page() {
   const calls = { programs: 0, early: 0, let: 0, most: 0 };
   let polls = 0;
+  let fragment = '';
+  const nothing = () => undefined;
   const gl = {
     getExtension: (name: string) =>
       name === 'WEBGL_lose_context' ? { loseContext: () => calls.let++ } : { COMPLETION_STATUS_KHR: 'there' },
     createProgram: () => ({}),
     createShader: () => ({}),
-    shaderSource: () => undefined,
-    compileShader: () => undefined,
-    attachShader: () => undefined,
-    deleteShader: () => undefined,
+    createTexture: () => ({}),
+    shaderSource: (_shader: object, source: string) => {
+      fragment = source;
+    },
     linkProgram: () => {
       calls.programs++;
       polls = 0;
@@ -74,8 +72,20 @@ function page() {
     getProgramParameter: (_program: object, what: string) => {
       if (what === 'there') return ++polls >= seen.slow;
       if (polls < seen.slow) calls.early++;
-      return true;
+      return DRAWS.get(fragment) !== seen.fails;
     },
+    drawArrays: () => {
+      const its = DRAWS.get(fragment);
+      if (its) seen.drawn.push(its);
+    },
+    compileShader: nothing,
+    attachShader: nothing,
+    deleteShader: nothing,
+    bindTexture: nothing,
+    texImage2D: nothing,
+    generateMipmap: nothing,
+    useProgram: nothing,
+    deleteProgram: nothing,
   };
   const doc = {
     createElement: () => {
@@ -90,19 +100,16 @@ function page() {
   } as unknown as Document;
   return { calls, doc };
 }
-const WATER = CHIP_CHANGES.filter((kind) => !kind.startsWith('gl-') && kind !== 'whirlwind');
 
 beforeEach(() => {
   Object.assign(seen, {
     drawn: [],
     held: 0,
-    most: 0,
     fails: '',
     slow: 3,
     layers: {},
     timers: [],
     now: 0,
-    scenes: [],
   });
 });
 afterEach(() => {
@@ -129,7 +136,6 @@ it('draws each once, a program at a time and none before it is there, first thos
   } while (left === 'more');
   expect(seen.drawn.slice(0, 2)).toEqual(['dawn', 'page']);
   expect([...seen.drawn].sort()).toEqual(CHIP_CHANGES.map((kind) => kind.replace('gl-', '')).sort());
-  expect(seen.scenes).toEqual([[480, 270]]);
   // One for each of the eight, three for Whirlwind; the seven "gl-" ones are three.js's own.
   expect(calls).toMatchObject({ programs: WATER.length + 3, early: 0, most: 480 });
   ahead.rest?.();

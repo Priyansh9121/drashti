@@ -9,16 +9,9 @@ import { getCurrentEngineState } from '../engine/engine-store';
 import { engineNow } from './clock';
 import { sizeCanvas } from './gpu-release';
 import { HALL_MOVE_SHADERS, HALL_MOVE_VERTEX } from './hall-move-shaders';
-import { createHallMoveScene } from './hall-moves';
 import type { OutputEffectBackend } from './output-effect-session';
 import type { Ahead, Left } from './when-still';
-import {
-  askProgram,
-  createWhirlwindBackend31,
-  type Parts,
-  WHIRLWIND_PROGRAMS31,
-  whirlwindPiecesFor31,
-} from './whirlwind31';
+import { askProgram, type Parts, WHIRLWIND_PROGRAMS31, whirlwindPiecesFor31 } from './whirlwind31';
 
 /*
  * Each slide change that a graphics chip draws, drawn once for nobody to see while the show stands still (when-still.ts).
@@ -58,19 +51,6 @@ function standingSecond(now: number): number | Left | null {
 }
 
 type Make = (canvas: HTMLCanvasElement) => OutputEffectBackend;
-/**
- * The eight on a surface of their own, not the one that the hall's changes share: a Next pressed meanwhile would find
- * that one small, and its first frame would wait for a new size.
- */
-const hallMovesApart: Make = ({ ownerDocument, width, height }) => {
-  const scene = createHallMoveScene(ownerDocument, width, height);
-  return {
-    draw: (kind, { incoming, outgoing }) =>
-      isHallMove(kind) &&
-      Boolean(incoming && outgoing && scene.draw(kind, 1, outgoing, incoming, width, height)),
-    dispose: scene.dispose,
-  };
-};
 
 /** `aspect`: the show's shape. `used`: what the slides now open come on with. `makeGl`: what draws the "gl-" ones. */
 export function changesAhead(
@@ -82,70 +62,72 @@ export function changesAhead(
   const size: Size = { width: Math.max(1, Math.round(HEIGHT * aspect)), height: HEIGHT };
   const left = new Set<ChipChange>(CHIP_CHANGES);
   let gl: WebGL2RenderingContext | null = null;
-  const backends = new Map<Make, OutputEffectBackend>();
+  let three: OutputEffectBackend | null = null;
   const canvas = () => {
     const made = doc.createElement('canvas');
     sizeCanvas(made, size.width, size.height);
     return made;
   };
 
-  /** These programs, made beside the page. */
-  function* programs(all: readonly (readonly [vertex: string, fragment: string])[]): Parts<void> {
+  /**
+   * This program, made beside the page and drawn once, on the one surface that it was asked for on: asked for again on
+   * another, the page may wait for it again.
+   */
+  function* program(vertex: string, fragment: string): Parts<void> {
     if (!gl) {
-      gl = canvas().getContext('webgl2', { powerPreference: MAX_EFFECT_POWER_PREFERENCE });
+      gl = canvas().getContext('webgl2', {
+        alpha: true,
+        antialias: false,
+        depth: false,
+        powerPreference: MAX_EFFECT_POWER_PREFERENCE,
+      });
       if (!gl) throw new Error('No surface for the slide changes');
+      // A picture of one point stands for the slides.
+      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+      gl.generateMipmap(gl.TEXTURE_2D);
       yield;
     }
     const beside = gl.getExtension('KHR_parallel_shader_compile');
-    for (const [vertex, fragment] of all) {
-      const program = askProgram(gl, vertex, fragment);
-      for (let turn = 0; beside && turn < TURNS; turn++) {
-        yield;
-        if (gl.getProgramParameter(program, beside.COMPLETION_STATUS_KHR) === true) break;
-      }
-      // Asked how it went, the browser keeps it.
-      gl.getProgramParameter(program, gl.LINK_STATUS);
+    const made = askProgram(gl, vertex, fragment);
+    for (let turn = 0; beside && turn < TURNS; turn++) {
+      yield;
+      if (gl.getProgramParameter(made, beside.COMPLETION_STATUS_KHR) === true) break;
     }
+    // Asked how it went, the browser keeps it.
+    if (gl.getProgramParameter(made, gl.LINK_STATUS) !== true)
+      throw new Error('Slide change drawing unavailable');
+    gl.useProgram(made);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.deleteProgram(made);
     yield;
   }
 
-  function* drawn(kind: ChipChange): Parts<void> {
-    let make = makeGl;
-    if (isHallMove(kind)) {
-      make = hallMovesApart;
-      yield* programs([[HALL_MOVE_VERTEX, HALL_MOVE_SHADERS[kind]]]);
-    } else if (kind === 'whirlwind') {
-      make = createWhirlwindBackend31;
-      yield* whirlwindPiecesFor31(size.width / size.height);
-      yield* programs(Object.values(WHIRLWIND_PROGRAMS31));
-    }
-    let backend = backends.get(make);
-    if (!backend) {
+  /** What three.js draws, on a surface of its own as well. */
+  function* byThree(shader: string): Parts<void> {
+    if (!three) {
       const on = canvas();
-      if (make === makeGl) {
-        // Its surface in a turn of its own: three.js draws on the one that is there.
-        on.getContext('webgl2', {
-          alpha: true,
-          antialias: false,
-          powerPreference: MAX_EFFECT_POWER_PREFERENCE,
-        });
-        yield;
-      }
-      backend = make(on);
-      backends.set(make, backend);
+      // Its surface in a turn of its own: three.js draws on the one that is there.
+      on.getContext('webgl2', {
+        alpha: true,
+        antialias: false,
+        powerPreference: MAX_EFFECT_POWER_PREFERENCE,
+      });
+      yield;
+      three = makeGl(on);
       yield;
     }
-    const shader = kind.replace('gl-', '');
-    for (let turn = 0; turn < TURNS && backend.ready?.(shader) === false; turn++) yield;
+    for (let turn = 0; turn < TURNS && three.ready?.(shader) === false; turn++) yield;
     const slide = canvas();
-    backend.draw(shader, {
-      progress: 0.5,
-      size,
-      outgoing: slide,
-      incoming: slide,
-      outgoingBackground: slide,
-      incomingBackground: slide,
-    });
+    three.draw(shader, { progress: 0.5, size, outgoing: slide, incoming: slide });
+  }
+
+  function* drawn(kind: ChipChange): Parts<void> {
+    if (isHallMove(kind)) yield* program(HALL_MOVE_VERTEX, HALL_MOVE_SHADERS[kind]);
+    else if (kind === 'whirlwind') {
+      yield* whirlwindPiecesFor31(size.width / size.height);
+      for (const [vertex, fragment] of Object.values(WHIRLWIND_PROGRAMS31)) yield* program(vertex, fragment);
+    } else yield* byThree(kind.replace('gl-', ''));
   }
 
   let kind: ChipChange | undefined;
@@ -178,8 +160,8 @@ export function changesAhead(
     // The show moves again: another time from the change it had come to, most of which goes by at once then.
     rest() {
       work = inTurn();
-      for (const backend of backends.values()) backend.dispose();
-      backends.clear();
+      three?.dispose();
+      three = null;
       gl?.getExtension('WEBGL_lose_context')?.loseContext();
       gl = null;
     },
