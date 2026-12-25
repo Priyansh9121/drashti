@@ -351,7 +351,10 @@ test('volunteers read words: at 1440 the pill makes way for what is live before 
     const pill = bar.getByTestId('day-switch');
     const round = bar.getByTestId('day-key');
     const LONG = 'Specimen_Demo_Paper 2';
-    const WORDS = ['Stream', 'Phones', 'Picture in Picture', 'Audience', 'Stage'];
+    // Audience and Stage with their On or Off, unseen, after them.
+    const WORDS = ['Stream', 'Phones', 'Picture in Picture', 'Audience', 'Stage'].map(
+      (word) => expect.stringMatching(`^${word}`) as unknown,
+    );
     await win.evaluate(
       async (names) => {
         const { library } = (globalThis as PageGlobals).drashti;
@@ -363,7 +366,7 @@ test('volunteers read words: at 1440 the pill makes way for what is live before 
       },
       [
         [LONG, 2],
-        ['Placeholder', 12],
+        ['Placeholder A', 12],
       ] as [string, number][],
     );
     const goLive = async (name: string) => {
@@ -417,7 +420,7 @@ test('volunteers read words: at 1440 the pill makes way for what is live before 
     await expectLiveWords(win, `${LONG} · slide 2 of 2`);
     await says(round, 'the next slide');
     // It stays so for a shorter name too, slide after slide.
-    await goLive('Placeholder');
+    await goLive('Placeholder A');
     await says(round, 'a shorter name');
     await dispatch(win, { type: 'clearAll' });
     await says(pill, 'nothing live again');
@@ -426,7 +429,7 @@ test('volunteers read words: at 1440 the pill makes way for what is live before 
     await win.getByTestId('slide-thumb').first().click();
     for (let slide = 2; slide <= 12; slide++) {
       await win.keyboard.press('ArrowRight');
-      await expectLiveWords(win, `Placeholder · slide ${String(slide)} of 12`);
+      await expectLiveWords(win, `Placeholder A · slide ${String(slide)} of 12`);
       await says(pill, `slide ${String(slide)}`);
     }
     const seen = await win.evaluate(
@@ -440,6 +443,11 @@ test('volunteers read words: at 1440 the pill makes way for what is live before 
     // A colour on its way as a long name goes live: the light is gone, the colour is there, and the round key.
     await goLive(LONG);
     await dispatch(win, { type: 'clearAll' });
+    // What was cleared is cut before the keys lose a word, and pointing at it says the whole.
+    await says(pill, 'a long name cleared');
+    const line = win.getByTestId('live-text');
+    expect(await line.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    await expect(line).toHaveAttribute('title', `Cleared: ${LONG} · slide 1 of 2`);
     await rests(win, pill, 'Day');
     await quiet(win);
     await stop(pill, 'Night').click();
@@ -494,14 +502,14 @@ test('under its copy the window is held for a moment: never the show’s own, an
     await win.evaluate(async () => {
       const { library, playlists } = (globalThis as PageGlobals).drashti;
       const made = await library.newFromWords(
-        'Placeholder',
+        'Placeholder A',
         Array.from({ length: 48 }, (_, i) => `Placeholder ${String(i + 1)}`).join('\n\n'),
       );
       if (!made.ok) throw new Error(made.message);
       for (let i = 1; i <= 40; i++) await playlists.create(`Placeholder list ${String(i)}`, null, false);
     });
     await openLibrary(win);
-    await win.getByTestId('presentation-row').filter({ hasText: 'Placeholder' }).click();
+    await win.getByTestId('presentation-row').filter({ hasText: 'Placeholder A' }).click();
     await expect(win.getByTestId('slide-list').getByTestId('slide-thumb')).toHaveCount(48);
 
     // A list scrolled down, and a field with words and a place in them, as a hand leaves them for the switch.
