@@ -62,6 +62,16 @@ export function SlideChangesInLibrary({
     else useNotice.setState({ text: saved.message });
   };
   return (
-    doc && <SlideChanges doc={doc} onChange={(change, said) => void save(change, said)} onClose={onClose} />
+    doc && (
+      <SlideChanges
+        doc={doc}
+        onChange={(change, said) => {
+          save(change, said).catch(() => {
+            useNotice.setState({ text: 'The slide changes could not be saved. Try again.' });
+          });
+        }}
+        onClose={onClose}
+      />
+    )
   );
 }

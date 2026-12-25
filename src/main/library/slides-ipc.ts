@@ -204,8 +204,8 @@ export function registerSlidesIpc({
     return row ? { name: row.name, stamp: `${row.updated_at}#${String(row.content_rev)}` } : null;
   };
 
-  /** The presentation the slide editor's window asked for last. */
-  let inEditor: string | null = null;
+  /** The presentation the slide editor's window asked for last, and its page: what is prepared of it is that page's. */
+  let inEditor: { id: string; page: IpcMainInvokeEvent['sender'] } | null = null;
 
   handle(
     IPC.library.slidesForEdit,
@@ -223,9 +223,12 @@ export function registerSlidesIpc({
         unreadable,
       };
       if (editStoredRequest.safeParse(rawRequest).success)
-        return { ...stored, ...(inEditor === doc.presentationId && editorOpen() ? { inEditor: true } : {}) };
+        return {
+          ...stored,
+          ...(inEditor?.id === doc.presentationId && editorOpen() ? { inEditor: true } : {}),
+        };
       const request = editSourceRequest.safeParse(rawRequest);
-      if (request.success) inEditor = doc.presentationId;
+      if (request.success) inEditor = { id: doc.presentationId, page: e.sender };
       const source = db
         .prepare('SELECT source_kind FROM presentations WHERE id = ?')
         .pluck()
@@ -630,8 +633,9 @@ export function registerSlidesIpc({
     };
     const stay = new Set(after.slides.map((slide) => slide.id));
     const left = new Set(before.slides.flatMap((slide) => (stay.has(slide.id) ? [] : [slide.id])));
-    // The mark the window opened with: after Save anyway it is not the library's.
-    imported.saved(asSent, before, left, String(stamp), now);
+    // The mark the window opened with: after Save anyway it is not the library's. Another window's save leaves the open
+    // editor what was prepared for it, or its own work could not be saved any more.
+    if (inEditor?.page === e.sender) imported.saved(asSent, before, left, String(stamp), now);
     // The pages still being read behind go on being read, for the slides as they are now.
     reading?.(now.stamp);
     const revisionId = revisions.keep([before]);

@@ -1030,12 +1030,10 @@ export class ImportedSlides {
         same &&
         !ownPrepared &&
         slide.sourceOccurrenceId === same.id &&
-        sameSource(slide.documentPage, same.documentPage) &&
+        sameData(slide.documentPage, same.documentPage) &&
         sameData(contentOf(slide), contentOf(same))
-      ) {
-        slide.documentPage = same.documentPage;
+      )
         continue;
-      }
       const original =
         ownPrepared ?? (!old && slide.sourceOccurrenceId ? native.get(slide.sourceOccurrenceId) : undefined);
       const originalRef = original?.documentPage;

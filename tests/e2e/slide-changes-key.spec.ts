@@ -101,12 +101,25 @@ const settled = async (win: Page, hall: Page) => {
   await changeOver(win);
   await expect(hall.locator('[data-layer="slide"]')).not.toHaveAttribute('data-fading', 'true');
 };
-/** Next, as a volunteer presses it, brings the next slide in through the universes in the hall. */
+/**
+ * Next, as a volunteer presses it, brings the next slide in through the universes in the hall. Pressed in the moment of
+ * the choice it may be the Fade the hall keeps for worlds not made yet (a30-big-moments), on a busy computer: it is asked
+ * for there and then, and the same step taken again is the change itself.
+ */
 async function nextComesThroughTheUniverses(win: Page, hall: Page, index: number): Promise<void> {
-  await win.getByRole('button', { name: /^Next/u }).first().click();
-  await expect.poll(async () => (await engineState(win)).live.slideIndex).toBe(index);
+  const layer = hall.locator('[data-layer="slide"]');
+  const step = async (name: RegExp, to: number) => {
+    await win.getByRole('button', { name }).first().click();
+    await expect.poll(async () => (await engineState(win)).live.slideIndex).toBe(to);
+  };
+  await step(/^Next/u, index);
   expect((await engineState(win)).layers.slide?.transition?.kind).toBe('universes');
-  await expect(hall.locator('[data-layer="slide"]')).toHaveAttribute('data-transition', 'universes');
+  await expect(layer).toHaveAttribute('data-transition-requested', 'universes');
+  await settled(win, hall);
+  await step(/^Back/u, index - 1);
+  await settled(win, hall);
+  await step(/^Next/u, index);
+  await expect(layer).toHaveAttribute('data-transition', 'universes');
 }
 /** Nothing in the row with this key is cut off, and the key is whole in it. */
 async function wholeInItsRow(key: Locator, row: Locator): Promise<void> {
@@ -334,6 +347,48 @@ test('open in the slide editor with work not saved, the main window’s key send
     // The work there is still there, and is saved with nothing asked.
     await editor.getByTestId('save-slides').click();
     await expect.poll(async () => kinds(await stored(win, id))[0]).toBe('dissolve');
+  } finally {
+    await app.close();
+  }
+});
+
+test('a New Timer Slide from the main window leaves the open editor’s work: Save asks, and Save mine keeps it', async () => {
+  test.setTimeout(240_000);
+  const { app, win } = await start();
+  try {
+    const id = await programme(win);
+    await win.evaluate(async () => {
+      const made = await (globalThis as PageGlobals).drashti.timers.create({
+        name: 'Placeholder countdown',
+        kind: 'countdown',
+        durationMs: 60_000,
+        targetTime: null,
+        allowsOverrun: false,
+      });
+      if (!made.ok) throw new Error(made.message);
+    });
+    const slides = await openHere(win, 'Placeholder programme');
+    await slides.getByRole('button', { name: 'Edit slides' }).click();
+    const { ed, editor } = await slideEditorWindow(app, { simple: true });
+    await editor.getByRole('button', { name: 'Slide changes…' }).click();
+    await tile(ed, 'dissolve').click();
+    await expect(editor.getByTestId('save-slides')).toBeEnabled();
+
+    await slides.getByTestId('slide-thumb').first().click({ button: 'right' });
+    await win.getByRole('menuitem', { name: 'New Timer Slide…' }).click();
+    await win
+      .getByTestId('new-timer-slide-timer')
+      .selectOption({ label: 'Placeholder countdown (Countdown)' });
+    await win.getByTestId('new-timer-slide-add').click();
+    await expect.poll(async () => kinds(await stored(win, id)).length).toBe(PAGES + 1);
+
+    await editor.getByTestId('save-slides').click();
+    const question = ed.getByTestId('conflict-confirm');
+    await expect(question).toContainText('Save over the other change?');
+    await question.getByRole('button', { name: 'Save mine' }).click();
+    await expect.poll(async () => kinds(await stored(win, id))[0]).toBe('dissolve');
+    await expect(question).toHaveCount(0);
+    await expect(editor.getByTestId('save-slides')).toBeDisabled();
   } finally {
     await app.close();
   }
