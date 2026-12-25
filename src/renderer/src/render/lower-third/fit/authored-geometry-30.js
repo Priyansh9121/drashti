@@ -2110,6 +2110,13 @@ export const buildAuthored30 = (s, names) => {
         'position:absolute;top:0;bottom:0;left:0;width:32%;background:linear-gradient(100deg,transparent,rgba(255,246,220,.32),transparent);transform:translateX(-120%);' +
           a('sweep', 1.1, t, 'soft'),
       );
+    // Turned over to the next name, a slab's lower edge is its upper one: it takes that one's light as it comes up.
+    const turnedOver = ({ faces, upper, fd = 0.7, ft = 0 }) => {
+      if (ph !== 'next' || !upper) return faces;
+      const [lower, ...others] = faces;
+      const light = `position:absolute;inset:0;background:${upper};` + a('fade', fd / 2, ft + fd / 2, 'lin');
+      return [{ ...lower, i: light, t: ' ' }, ...others];
+    };
     // one piece through the three movements
     const piece = (p) => {
       let from = TP0,
@@ -2150,7 +2157,7 @@ export const buildAuthored30 = (s, names) => {
           'transform-style:preserve-3d;' +
           `left:${p.x}cqw;bottom:${p.b}cqw;width:${p.w}cqw;height:${p.h}cqw;transform-origin:${org};--from:${from};--mid:${mid || end};--end:${end};transform:${end};` +
           an,
-        faces: p.faces,
+        faces: turnedOver(p),
         fit: p.fit,
       };
     };
@@ -2212,6 +2219,7 @@ export const buildAuthored30 = (s, names) => {
         b: 3.9,
         w: sliceWidth - 4,
         h: 3.1,
+        upper: P.strip.top,
         faces: slab2(sliceWidth - 4, 3.1, 0.8, P.strip, stc(cur), stc(nxt), 'padding:0 2.6cqw 0 4.6cqw;'),
         ...R0.strip,
         flip: tp(0, 0, 0, 180),
@@ -2235,6 +2243,7 @@ export const buildAuthored30 = (s, names) => {
             w: sliceWidth,
             fit: { key: 'RP-05', width: sliceWidth, max: 77.8 },
             h: h3,
+            upper: k === 0 ? P.plate.top : P.plate.right,
             faces: slab2(
               sliceWidth,
               h3,
@@ -2261,6 +2270,7 @@ export const buildAuthored30 = (s, names) => {
           b: 8,
           w: 34,
           h: 8,
+          upper: P.plate.top,
           faces: [
             ...slab2(
               34,
@@ -2307,13 +2317,20 @@ export const buildAuthored30 = (s, names) => {
     const n = 3,
       t0 = st.t || 0,
       D = spec.D;
+    const cardOf = (bg) => {
+      const g = fitG(bg, 0.1, 0.12),
+        tc = pick([W, K], g[0], g[1]);
+      return {
+        tc,
+        rc: pick([mixc(M, W, 0.45), mixc(tc, bg, 0.22), tc], g[0], g[1]),
+        front: `background:linear-gradient(180deg,${g[0]},${g[1]});box-shadow:inset 0 0 0 .16cqw ${M},.12cqw .25cqw 0 ${mixc(bg, K, 0.45)}`,
+        back: `background:repeating-linear-gradient(135deg,${bg} 0 1cqw,${mixc(bg, M, 0.4)} 1cqw 1.3cqw);box-shadow:inset 0 0 0 .16cqw ${M};`,
+      };
+    };
     return cards.map((bg, i) => {
       const pos = (((i - t0) % n) + n) % n,
         P0 = PS[pos];
       const who = pos === 1 ? nxt : cur;
-      const g = fitG(bg, 0.1, 0.12);
-      const tc = pick([W, K], g[0], g[1]);
-      const rc = pick([mixc(M, W, 0.45), mixc(tc, bg, 0.22), tc], g[0], g[1]);
       // only the front card carries words; the next one fades its words in as it comes forward
       const tx =
         pos === 0
@@ -2348,17 +2365,30 @@ export const buildAuthored30 = (s, names) => {
         an = a('t3x', 0.5, pos * 0.09, 'soft');
         o += 'opacity:0;' + a('fadeOut', 0.3, pos * 0.09 + 0.2);
       }
+      const size = 'left:0;top:0;width:36cqw;height:10cqw;border-radius:.5cqw;';
+      const words = (card) => [NAMEc(card.tc, tx), who.n, { i2: ROLEc(card.rc, tx), t2: who.r }];
+      const own = cardOf(bg);
+      const comes = pos === 1 && ph === 'next';
       const faces = [
         F(
-          `left:0;top:0;width:36cqw;height:10cqw;border-radius:.5cqw;background:linear-gradient(180deg,${g[0]},${g[1]});box-shadow:inset 0 0 0 .16cqw ${M},.12cqw .25cqw 0 ${mixc(bg, K, 0.45)},.54cqw 1.2cqw 2.6cqw rgba(0,0,0,.45);${COL}padding:0 3cqw;`,
-          NAMEc(tc, tx),
-          who.n,
-          { i2: ROLEc(rc, tx), t2: who.r },
+          `${size}${own.front},.54cqw 1.2cqw 2.6cqw rgba(0,0,0,.45);${COL}padding:0 3cqw;`,
+          ...(comes ? [] : words(own)),
         ),
-        F(
-          `left:0;top:0;width:36cqw;height:10cqw;border-radius:.5cqw;transform:rotateY(180deg);background:repeating-linear-gradient(135deg,${bg} 0 1cqw,${mixc(bg, M, 0.4)} 1cqw 1.3cqw);box-shadow:inset 0 0 0 .16cqw ${M};`,
-        ),
+        F(`${size}transform:rotateY(180deg);${own.back}`),
       ];
+      if (ph === 'next') {
+        // The deck rests in its own order of colours after every name: each card takes the colour of the place it goes
+        // to, the one that comes forward while it is still covered, the front one on its way round the back.
+        const rests = cardOf(cards[(pos + n - 1 + t0) % n]),
+          light = pos ? a('fade', 0.1, 0, 'lin') : a('fade', 0.2, 0.6, 'lin');
+        faces.push(
+          F(
+            `${size}transform:translateZ(.02cqw);${rests.front};${COL}padding:0 3cqw;${light}`,
+            ...(comes ? words(rests) : []),
+          ),
+          F(`${size}transform:rotateY(180deg) translateZ(.02cqw);${rests.back}${light}`),
+        );
+      }
       if (on && ph === 'in' && pos === 0) faces.push(sweep(36, 10, 0.05, D.sw));
       return {
         o,
