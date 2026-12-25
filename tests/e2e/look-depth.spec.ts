@@ -406,7 +406,7 @@ async function lineOf(win: Page, px: number): Promise<string> {
  *   are centred in it (its key out of the flow, its padding 6 px each side: arrangement-live.css), as before.
  * - the Audio and Video levels are in the Sound desk under the open tool (the grid's `desk` slot, SoundDesk.tsx), each a
  *   row of its own since alpha.31, Audio's over Video's (sound-desk.css `[data-testid='sound-levels']`): both from the
- *   desk's left edge to its right, 8 px in at each (`levelsRow`), touching where the window is under 780 px tall
+ *   desk's left edge to its right, 8 px in at each (`levelsRow`), touching where the window is under 860 px tall
  *   (`levelsApart`), and their rails under each other, as long as each other (`levelsLine`, 0 and 0).
  * - the tools are down the rail at the window's right since alpha.30's approved Console (`tools`; the top bar's chips
  *   before): every one of its toolbar's buttons in from the rail's edges by the same at both sides, which no button

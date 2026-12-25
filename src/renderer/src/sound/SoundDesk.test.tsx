@@ -36,7 +36,10 @@ describe('Sound desk is a layout for the original alpha.28 controls', () => {
     const html = renderToStaticMarkup(createElement(SoundDesk, props));
     const desk = /\.sound-desk \{([^}]*)\}/u.exec(css)?.[1] ?? '';
     expect(desk).toContain('height: 100%;');
-    expect(desk).toContain('grid-template-rows: 68px minmax(0, 1fr);');
+    // What plays: its line and its time bar, 28 px each, 4 px over each, and 4 px under them where there is the height.
+    expect(desk).toContain('--sound-desk-playing: 64px;');
+    expect(desk).toContain('grid-template-rows: var(--sound-desk-playing) minmax(0, 1fr);');
+    expect(css).toMatch(/@media \(height >= 860px\) \{\s*--sound-desk-playing: 68px;/u);
     expect(desk).toContain('min-width: 250px;');
     expect(html).toContain('data-zone="desk"');
     expect(html.match(/data-testid="placeholder-original-audio-row"/gu)).toHaveLength(1);

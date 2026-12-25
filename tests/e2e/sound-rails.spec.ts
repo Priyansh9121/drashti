@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { neverMoves } from './every-frame';
-import { holdStill, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { holdStill, launchApp, letTimePass, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -95,26 +95,24 @@ for (const [width, height] of [
       // The wheel, once the pointer rests on the row: two in a hundred a step, and nothing else scrolls.
       const before = await scrolled(win);
       await win.mouse.move(at(20), y);
-      await expect
-        .poll(async () => {
-          await win.mouse.wheel(0, -100);
-          return audio(win);
-        })
-        .toBeGreaterThan(60);
-      const up = await audio(win);
-      expect(up % 2).toBe(0);
-      await win.mouse.wheel(0, 100);
-      await expect.poll(() => audio(win)).toBe(up - 2);
+      await letTimePass(win, 300, 'the pointer rests on the row');
+      for (const [turn, now] of [
+        [-100, 62],
+        [-100, 64],
+        [100, 62],
+      ] as const) {
+        await win.mouse.wheel(0, turn);
+        await expect.poll(() => audio(win)).toBe(now);
+      }
       expect(await scrolled(win), 'the wheel over a level scrolls nothing').toBe(before);
 
-      const level = `${String(up - 2)}%`;
       await mute.click();
       await expect(said).toHaveText('Muted');
-      expect((await levels(win))?.audio).toEqual({ level: (up - 2) / 100, muted: true });
-      await expect(slider).toHaveValue(String(up - 2));
+      expect((await levels(win))?.audio).toEqual({ level: 0.62, muted: true });
+      await expect(slider).toHaveValue('62');
       await mute.click();
-      await expect(said).toHaveText(level);
-      expect((await levels(win))?.audio).toEqual({ level: (up - 2) / 100, muted: false });
+      await expect(said).toHaveText('62%');
+      expect((await levels(win))?.audio).toEqual({ level: 0.62, muted: false });
       expect((await levels(win))?.video).toEqual({ level: 1, muted: false });
       await expectNoSeriousA11yIssues(win, 'the sound’s levels', '[data-testid="sound-levels"]');
     } finally {

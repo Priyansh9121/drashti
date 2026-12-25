@@ -211,7 +211,7 @@ const readGrown = (win: Page, id: string) =>
         presses,
         room,
         desk,
-        tall: matchMedia('(height >= 780px)').matches,
+        tall: matchMedia('(height >= 860px)').matches,
       };
     },
     { id, controls: CONTROLS },

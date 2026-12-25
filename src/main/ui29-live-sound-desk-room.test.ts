@@ -28,13 +28,13 @@ const SLOT =
   ".arrangement-grid:not([data-arrangement-side='true']) > .arrangement-right > .arrangement-slot[data-arrangement-slot='live']";
 
 describe('the Sound desk whole at the foot of LIVE’s column (FIT-SOUND-STRIP)', () => {
-  it('keeps the desk 134 px tall, never shrunk, and its column’s side part never shorter than it', () => {
-    // alpha.31: 116 px until each level had a row of its own; 10 px more in a window of 780 px and over, by it alone.
+  it('keeps the desk 130 px tall, never shrunk, and its column’s side part never shorter than it', () => {
+    // alpha.31: 116 px until each level had a row of its own; 14 px more in a window of 860 px and over, by it alone.
     expect(css.match(/--sound-desk-tall: \d+px;/gu)).toEqual([
-      '--sound-desk-tall: 134px;',
+      '--sound-desk-tall: 130px;',
       '--sound-desk-tall: 144px;',
     ]);
-    expect(css).toMatch(/@media \(height >= 780px\) \{\s*--sound-desk-tall: 144px;/u);
+    expect(css).toMatch(/@media \(height >= 860px\) \{\s*--sound-desk-tall: 144px;/u);
     const desk = rule(".arrangement-slot[data-arrangement-slot='desk']");
     expect(desk).toContain('flex-basis: var(--sound-desk-tall);');
     expect(desk).toContain('height: var(--sound-desk-tall);');

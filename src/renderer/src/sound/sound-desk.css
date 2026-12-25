@@ -1,13 +1,17 @@
 .sound-desk {
   box-sizing: border-box;
   display: grid;
-  grid-template-rows: 68px minmax(0, 1fr);
+  --sound-desk-playing: 64px;
+  grid-template-rows: var(--sound-desk-playing) minmax(0, 1fr);
   height: 100%;
   min-width: 250px;
   border-top: 1px solid var(--window-line);
   background: var(--window-panel);
   color: var(--window-words);
   container: sound-desk / inline-size;
+  @media (height >= 860px) {
+    --sound-desk-playing: 68px;
+  }
 }
 
 .sound-desk__playback {
@@ -22,8 +26,10 @@
   min-height: 0;
 }
 
-/* Keep the native fixed row's 68px room, aligning its existing head and seek row to the approved 4px grid. */
+/* What plays, on the approved 4 px grid: its line of 28 px and its time bar's; the 4 px under them only where the window
+   has the height, so that the open tool keeps a key's height beside every bar and a notice. */
 .sound-desk__row [data-testid='time-bar-row'] {
+  height: var(--sound-desk-playing);
   gap: 4px;
   padding-top: 4px;
 }
@@ -41,7 +47,7 @@
   gap: 0;
   align-content: end;
   padding: 0 8px 1px;
-  @media (height >= 780px) {
+  @media (height >= 860px) {
     gap: 5px;
     padding-bottom: 4px;
   }
@@ -80,7 +86,7 @@
   width: 32px;
   height: 28px;
   padding: 0;
-  @media (height >= 780px) {
+  @media (height >= 860px) {
     height: 32px;
   }
 }
