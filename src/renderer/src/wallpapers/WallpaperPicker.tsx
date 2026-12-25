@@ -85,6 +85,10 @@ export function WallpaperPicker(props: WallpaperPickerProps) {
       const asked = document.querySelector('[aria-modal="true"]') !== null;
       if (!(target instanceof Element) || pickerKeeps(target, ref.current, opener?.() ?? null, asked)) return;
       onClose();
+      // A press on what takes no keyboard (an empty place, a heading) leaves it nowhere: then the key has it back.
+      setTimeout(() => {
+        if (document.activeElement === document.body) returnFocus?.();
+      });
     });
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
@@ -99,6 +103,6 @@ export function WallpaperPicker(props: WallpaperPickerProps) {
       stopHearing();
       window.removeEventListener('keydown', escape);
     };
-  }, [onClose, opener]);
+  }, [onClose, opener, returnFocus]);
   return createPortal(<WallpaperPickerView {...props} onClose={onClose} panelRef={ref} />, document.body);
 }
