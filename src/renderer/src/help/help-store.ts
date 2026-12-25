@@ -98,15 +98,18 @@ export function connectKeyHints(win: Window, now: () => number = () => performan
   const root = win.document.documentElement;
   // When Alt began to be held on its own (null while it is not).
   let since: number | null = null;
+  // Another key came while Alt was held (Alt+1): the page took that key, so Electron never saw it, and Alt let go before
+  // it was Alt alone to Electron: the menu bar opened, and had the show's next Space (alpha.31). Taken as a look's is.
+  let withKey = false;
   const follow = (e: Event) => {
     // A key's or a pointer's parts (a KeyboardEvent or a PointerEvent).
     const parts: AltEvent = e;
     const was = useHelp.getState().alt;
     const alt = altAfter(was, parts);
     if (alt && since === null) since = now();
-    const look =
-      was && parts.type === 'keyup' && parts.key === 'Alt' && since !== null && now() - since >= LOOK_MS;
-    if (look) e.preventDefault();
+    if (parts.type === 'keydown') withKey = parts.altKey === true && parts.key !== 'Alt';
+    const look = was && since !== null && now() - since >= LOOK_MS;
+    if (parts.type === 'keyup' && parts.key === 'Alt' && (look || withKey)) e.preventDefault();
     if (!alt) since = null;
     if (alt !== was) useHelp.setState({ alt });
   };
@@ -120,7 +123,8 @@ export function connectKeyHints(win: Window, now: () => number = () => performan
     else root.dataset['keysHidden'] = '';
   };
   const stop = new AbortController();
-  // Before anything else sees them (a dialog's own keys stop there); only a look's letting go of Alt is taken.
+  // Before anything else sees them (a dialog's own keys stop there); only Alt's letting go is taken, after a look or a
+  // key with it.
   for (const kind of ['keydown', 'keyup', 'pointerdown', 'pointermove'])
     win.addEventListener(kind, follow, { capture: true, signal: stop.signal });
   win.addEventListener('blur', letGo, { signal: stop.signal });
