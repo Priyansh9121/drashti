@@ -11295,6 +11295,20 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     quitConfirmed = true;
     app.quit();
   };
+  // Drashti pressed again while this one is still quitting, its windows gone (alpha.31): on a slow computer that press
+  // opened nothing, and nothing said why. It starts once this one has gone. Not with an update to install at this quit:
+  // Drashti open would stand in its installer's way.
+  app.on('second-instance', () => {
+    const window = operatorWindow !== null && !operatorWindow.isDestroyed();
+    if (!quitStarted || window || restarting || updates.view().installOnQuit) return;
+    log.info('Pressed again while quitting: Drashti starts again once this one has gone');
+    restarting = {
+      sure: () => {
+        if (!noRelaunch) app.relaunch();
+      },
+      refused: () => undefined,
+    };
+  });
   const watchQuitRefusal = (window: BrowserWindow) => {
     window.on('close', (event) =>
       onQuitRefused(event, resumeAfterQuitRefused, false, () => editsBeforeQuit === 'waits'),
