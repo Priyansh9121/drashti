@@ -84,7 +84,10 @@ function setup(
     if (held.gate) await held.gate;
     const items: ImportItemReport[] = [];
     for (const path of paths) {
-      const bytes = await readFile(path).catch(() => null);
+      // A Keynote deck saved as a package is a folder: its own file inside.
+      const bytes = await readFile(path)
+        .catch(() => readFile(join(path, 'Index.zip')))
+        .catch(() => null);
       const name = basename(path);
       const base = { id: randomUUID(), sourcePath: path, counts: NO_COUNTS, message: null, issues: [] };
       if (!bytes || bytes.toString() === 'broken') {
@@ -464,6 +467,27 @@ describe('a smart playlist following a folder', () => {
     await put('Bad.jpg', 'mended now');
     await settle(id);
     expect(shown(id)).toEqual(['Good.jpg', 'Bad.jpg']);
+  });
+
+  it('takes a Keynote deck saved as a package as the deck it is, never the pictures inside it (alpha.31)', async () => {
+    await put('Clip.mp4', 'video one');
+    await put('Talk.key/Index.zip', 'deck one');
+    await put('Talk.key/preview.jpg', 'inside one');
+    await put('Talk.key/Data/one.jpg', 'inside two');
+    const { service, settle, shown, imports, playlists } = setup();
+    const made = await service.create(folder());
+    const id = made.ok ? made.id : '';
+    await settle(id);
+    expect(shown(id)).toEqual(['Clip.mp4', 'Talk']);
+    const items = playlists.itemsOf(id);
+    // Changed inside: the deck again, in its place.
+    await put('Talk.key/Data/one.jpg', 'inside two, changed');
+    await settle(id);
+    expect(imports.map((i) => i.paths.map((path) => basename(path)))).toEqual([
+      ['Clip.mp4', 'Talk.key'],
+      ['Talk.key'],
+    ]);
+    expect(playlists.itemsOf(id).map((i) => i.id)).toEqual(items.map((i) => i.id));
   });
 
   it('refuses a folder of more than the most files, and stops adding when one grows past it', async () => {

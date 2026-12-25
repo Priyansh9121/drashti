@@ -8,7 +8,7 @@ import { SMART_MAX_FILES } from '../../shared/playlists/playlists';
 import type { Db } from '../db/base/database';
 import type { PlaylistRepo } from '../db/playlists/playlists';
 import { folderEntries } from '../files/folder-entries';
-import { formatOf } from '../import/files/scan';
+import { extOf, formatOf } from '../import/files/scan';
 import type { CutSeen } from '../import/files/whole-file';
 import { UNFINISHED_MS, wholeNow } from '../import/files/whole-file';
 import { addToFolderParts, folderItems, freeName, madeFrom, type FolderFile } from './folder-playlist';
@@ -146,9 +146,24 @@ const SAVE_SMART_FILE = `INSERT INTO smart_files (playlist_id, relative, size, m
 const within = (root: string, path: string) =>
   path === root || path.startsWith(root.endsWith(sep) ? root : root + sep);
 
+/** A Keynote deck saved as a package, a folder: what is in all its files, and when the last of them changed. */
+async function packageAt(dir: string): Promise<Found> {
+  const all: Found = { size: 0, mtimeMs: 0 };
+  for (const e of await folderEntries(dir).catch(() => [])) {
+    const full = join(dir, e.name);
+    const s = e.isDirectory() ? await packageAt(full) : await stat(full).catch(() => null);
+    if (s) {
+      all.size += s.size;
+      all.mtimeMs = Math.max(all.mtimeMs, s.mtimeMs);
+    }
+  }
+  return all;
+}
+
 /**
  * The files in a folder and its subfolders that a smart playlist takes, by "/"-separated path inside it;
- * null when the folder is not there. `tooMany` when there are more than `max`.
+ * null when the folder is not there. `tooMany` when there are more than `max`. A Keynote deck saved as a
+ * package is one of them, never the pictures inside it, as for the import (scan.ts).
  */
 export async function filesIn(
   folder: string,
@@ -165,13 +180,14 @@ export async function filesIn(
       if (e.name.startsWith('.')) continue;
       const full = join(dir, e.name);
       const relative = prefix === '' ? e.name : `${prefix}/${e.name}`;
-      if (e.isDirectory()) {
+      const deck = e.isDirectory() && extOf(e.name) === 'key';
+      if (e.isDirectory() && !deck) {
         if (!SKIPPED_DIRS.has(e.name.toLowerCase())) await walk(full, relative);
         continue;
       }
-      const format = e.isFile() ? formatOf(e.name) : 'unknown';
+      const format = deck || e.isFile() ? formatOf(e.name) : 'unknown';
       if (format !== 'media' && format !== 'pictures') continue;
-      const s = await stat(full).catch(() => null);
+      const s = await (deck ? packageAt(full) : stat(full).catch(() => null));
       if (!s) continue;
       if (files.size >= max) {
         tooMany = true;
@@ -197,6 +213,7 @@ export async function folderHolds(folder: string): Promise<'follows' | 'imports'
     if (e.name.startsWith('.')) continue;
     if (e.isDirectory()) {
       if (SKIPPED_DIRS.has(e.name.toLowerCase())) continue;
+      if (extOf(e.name) === 'key') return 'follows';
       const inside = await folderHolds(join(folder, e.name));
       if (inside === 'follows') return 'follows';
       if (inside === 'imports') holds = 'imports';
