@@ -31,13 +31,16 @@ const HEIC_TILES = `  Duration: N/A, start: 0.000000, bitrate: N/A
 const TIFF_ALPHA = `  Duration: N/A, bitrate: N/A
   Stream #0:0: Video: tiff, rgba, 64x48 [SAR 1:1 DAR 4:3], 25 fps, 25 tbr, 25 tbn`;
 
+/** A small film that says nothing of its colours: SD's. */
+const SMALL = { width: 320, height: 180, still: false, coloursTaken: 'smpte170m', fps: 25 };
+
 describe('what FFmpeg says a file holds', () => {
   it('reads the duration, the picture and the sound', () => {
     // These texts start at the duration: no Input line, so no container (Session 50 reads it).
     expect(parseFfmpegInfo(PRORES)).toEqual({
       container: null,
       durationMs: 2000,
-      video: { codec: 'prores', pixFmt: 'yuv422p10le', width: 320, height: 180, still: false, fps: 25 },
+      video: { ...SMALL, codec: 'prores', pixFmt: 'yuv422p10le' },
       audio: { codec: 'pcm_s16le' },
     });
     expect(parseFfmpegInfo(AVI).video).toMatchObject({ codec: 'mpeg4', pixFmt: 'yuv420p', width: 320 });
@@ -88,7 +91,7 @@ describe('a title that poses as FFmpeg’s own words', () => {
     expect(parseFfmpegInfo(POSING)).toEqual({
       container: 'mov,mp4,m4a,3gp,3g2,mj2',
       durationMs: 4000,
-      video: { codec: 'h264', pixFmt: 'yuv420p', width: 320, height: 180, still: false, fps: 25 },
+      video: { ...SMALL, codec: 'h264', pixFmt: 'yuv420p' },
       audio: { codec: 'aac' },
     });
     expect(streamLines(POSING)).toHaveLength(2);
@@ -111,6 +114,7 @@ describe('a video whose cover picture comes first', () => {
       width: 640,
       height: 360,
       still: false,
+      coloursTaken: 'bt709',
       fps: 25,
     });
     // Its copy is made of its moving picture (FFmpeg's V: never a cover), as its keyframes are listed from it.
