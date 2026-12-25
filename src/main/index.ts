@@ -11921,6 +11921,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       warmedBefore.drewWhole('live');
       return true;
     }
+    if (word !== 'asks') return false;
     if (await warmedBefore.answer('live')) return true;
     await outputsWarmed.settled();
     warmedBefore.begins('live');
