@@ -11,11 +11,11 @@ import { useEngine } from '../engine/engine-store';
 import { useNotice } from '../operator/actions';
 import { cx } from '../ui/cx';
 import { ConsoleIcon30 } from '../ui/ConsoleButtonPaint30';
-import { AlertTriangle, Volume2, VolumeX } from '../ui/icons';
+import { AlertTriangle, Speaker, Volume2, VolumeX } from '../ui/icons';
 import { Tooltip } from '../ui/Tooltip';
 import { connectSound, useSound } from '../screens/sound-store';
 import { latestSender } from './latest-sender';
-import { LevelKnob, useKnob } from './LevelKnob';
+import { StepKey, useLevelHands } from './LevelHands';
 // The sliders' quiet rail and thumb (the LIVE column audit's L6), wherever the levels are drawn.
 import '../ui/level.css';
 import '../operator/layout-live.css';
@@ -29,9 +29,6 @@ import '../operator/layout-live.css';
  */
 
 const NAMES: Readonly<Record<SoundKind, string>> = { audio: 'Audio', video: 'Video' };
-
-/** How a round level is turned, said beside it as the window says all such things. */
-const KNOB_WORDS = 'Drag up for louder. Or click it, type a number and press Enter.';
 
 /** How long a level just moved shows where the hand left it, before the engine's word on it (ms). */
 const SETTLE_MS = 600;
@@ -55,11 +52,11 @@ async function setMuted(kind: SoundKind, muted: boolean): Promise<void> {
 export function SoundLevels({
   onOpenSound = null,
   showOutput = true,
-  knobs = false,
+  long = false,
 }: {
   onOpenSound?: (() => void) | null;
-  /** Round knobs in place of the lines: the Sound desk's, which has the room (alpha.31, LevelKnob.tsx). */
-  knobs?: boolean;
+  /** The Sound desk's: each level a row of its own, the column wide, with − and + at its rail's ends (alpha.31). */
+  long?: boolean;
   /** The arranged desk relocates the same native SoundStatus once, at the music row's right end. */
   showOutput?: boolean;
 }) {
@@ -86,7 +83,7 @@ export function SoundLevels({
           key={kind}
           kind={kind}
           level={levels[kind]}
-          round={knobs}
+          long={long}
           // Where the sound goes, before Audio's name (alpha.28.1: in the status bar until then); Video keeps the same
           // room, so both sliders start on one line. Below 700 px tall, the rows side by side, Video needs none, and
           // each half is as its row needs at least (Audio 124 px: Sound, its name, a 24 px slider and its mute, 4 px
@@ -117,12 +114,12 @@ function LevelLine({
   kind,
   level,
   lead,
-  round,
+  long,
 }: {
   kind: SoundKind;
   level: SoundLevel;
   lead: ReactNode;
-  round: boolean;
+  long: boolean;
 }) {
   const id = useId();
   const said = Math.round(level.level * 100);
@@ -145,10 +142,21 @@ function LevelLine({
       setMoving(null);
     }, SETTLE_MS);
   };
-  const knob = useKnob(shown, turn);
+  const hands = useLevelHands(shown, turn);
+  const name = (
+    <span id={`${id}-name`} className="w-10 shrink-0 text-sm font-medium text-fg">
+      {NAMES[kind]}
+    </span>
+  );
+  const mute = <MuteSwitch kind={kind} muted={level.muted} nameId={`${id}-name`} />;
+  // Drawn as quietly as the time bars (the LIVE column audit's L6): its own track a 4 px rail with the level filled in
+  // the accent up to the thumb's centre, and the look's own 14 px thumb (ui/level.css, from --live-level); the native bar
+  // went, which at 100 % was a heavy bar louder than Next. Muted, the fill takes the muted colour, so the row reads muted
+  // beside its red switch (O7). The input keeps its 24 px target (targets-24.spec.ts). The Sound desk's is larger, and
+  // its rail empty while muted (sound-desk.css).
   const slider = (
     <input
-      {...(round ? knob.slider : {})}
+      {...(long ? hands.rail : {})}
       id={`${id}-level`}
       type="range"
       min={0}
@@ -172,38 +180,36 @@ function LevelLine({
       style={{ '--live-level': shown / 100 } as CSSProperties}
     />
   );
+  if (long)
+    return (
+      <div ref={hands.row} data-testid={`sound-level-${kind}`}>
+        {mute}
+        {name}
+        {lead}
+        <StepKey kind={kind} name={`${NAMES[kind]} quieter`} way={-1} by={hands.by} />
+        {slider}
+        <StepKey kind={kind} name={`${NAMES[kind]} louder`} way={1} by={hands.by} />
+        {/* While it is moved its number is said, muted or not: that is the level it comes back to. */}
+        <output htmlFor={`${id}-level`}>
+          {level.muted && moving === null ? 'Muted' : `${String(shown)}%`}
+        </output>
+      </div>
+    );
   return (
     <div
       className="flex min-w-0 items-center gap-2 [@media(max-height:699px)]:gap-1"
       data-testid={`sound-level-${kind}`}
-      data-round-level={round ? '' : undefined}
     >
       {lead}
-      <span id={`${id}-name`} className="w-10 shrink-0 text-sm font-medium text-fg">
-        {NAMES[kind]}
-      </span>
-      {/* Drawn as quietly as the time bars (the LIVE column audit's L6): its own track a 4 px rail with the level filled
-          in the accent up to the thumb's centre, and the look's own 14 px thumb (ui/level.css, from --live-level); the
-          native bar went, which at 100 % was a heavy bar louder than Next. Muted, the fill takes the muted colour, so the
-          row reads muted beside its red switch (O7). The input keeps its 24 px target (targets-24.spec.ts). */}
-      {round ? (
-        <>
-          <LevelKnob level={shown} muted={level.muted} give={knob.give} picture={knob.picture} />
-          <Tooltip content={KNOB_WORDS} onlyWhen={knob.drawn} className="level-turn">
-            {slider}
-          </Tooltip>
-        </>
-      ) : (
-        slider
-      )}
+      {name}
+      {slider}
       <output
         htmlFor={`${id}-level`}
-        data-typed={knob.typed === null ? undefined : ''}
         className="w-10 shrink-0 text-right text-xs text-muted tabular-nums [@media(max-height:699px)]:sr-only"
       >
-        {`${knob.typed === null || knob.typed === '' ? String(shown) : knob.typed}%`}
+        {`${String(shown)}%`}
       </output>
-      <MuteSwitch kind={kind} muted={level.muted} nameId={`${id}-name`} />
+      {mute}
     </div>
   );
 }
@@ -271,8 +277,8 @@ export function MutedStatus() {
 
 /**
  * Where the sound goes (alpha.28.1, the owner's "also remove this line from bottom": the status bar went): the LIVE
- * column's Audio row's own button, before its name (SoundLevels.tsx), its icon alone: a speaker, or yellow with a
- * warning while the chosen output is not connected. Its words and both levels are its name, description and tooltip,
+ * column's Audio row's own button, by its name (SoundLevels.tsx), its icon alone: a loudspeaker's box, where the sound
+ * comes out (the speaker with its waves is Mute's), or yellow with a warning while the chosen output is not connected. Its words and both levels are its name, description and tooltip,
  * as they were in the bar; in Pro Mode it opens Screens to choose the output.
  */
 export function SoundStatus({ onOpen }: { onOpen: (() => void) | null }) {
@@ -288,7 +294,7 @@ export function SoundStatus({ onOpen }: { onOpen: (() => void) | null }) {
     connectSound();
   }, []);
   if (!status) return <span aria-hidden="true" className="h-6 w-6 shrink-0" />;
-  const IconShape = missing ? AlertTriangle : Volume2;
+  const IconShape = missing ? AlertTriangle : Speaker;
   const levels = `Audio: ${audio}%, Video: ${video}%`;
   const choose = onOpen ? ' · Choose the sound output in Screens' : '';
   return (
@@ -300,6 +306,7 @@ export function SoundStatus({ onOpen }: { onOpen: (() => void) | null }) {
         aria-label={words}
         aria-description={`${levels}${onOpen ? ' · Choose the sound output in Screens' : ''}`}
         data-bar-answer={missing ? 'warning' : 'quiet'}
+        data-key31={onOpen && !missing ? '' : undefined}
         className={cx(
           'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm',
           missing ? 'bg-warning-bg text-warning-fg' : 'text-muted',

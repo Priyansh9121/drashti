@@ -204,7 +204,15 @@ const readGrown = (win: Page, id: string) =>
       }
       // Whose it is: Pro Mode's Sound desk (alpha.29), or alpha.28's place (Simple Mode's LIVE column, Audio's switch).
       const desk = el.closest('[data-testid="sound-desk"]') !== null;
-      return { width: r.width, height: r.height, over, presses, room, desk };
+      return {
+        width: r.width,
+        height: r.height,
+        over,
+        presses,
+        room,
+        desk,
+        tall: matchMedia('(height >= 860px)').matches,
+      };
     },
     { id, controls: CONTROLS },
   );
@@ -413,8 +421,8 @@ test('the Music steps aside switch and the two sound sliders are targets of at l
       ).toEqual({ width: true, height: true });
       expect(got.over, `${where}: ${id} over another target`).toEqual([]);
       expect(got.presses, `${where}: a press anywhere on ${id} is its`).toEqual([]);
-      // The sliders: Pro Mode's in the Sound desk, its 24 × 24 px icon Mute switches giving each row 24 px
-      // (sound-desk.css; 6f5cf2461), Simple Mode's in alpha.28's 28 px row (SoundLevels.tsx MuteSwitch h-7).
+      // The sliders: Pro Mode's in the Sound desk, each in a row of its own as tall as the hand's 32 px (sound-desk.css),
+      // Simple Mode's in alpha.28's 28 px row (SoundLevels.tsx MuteSwitch h-7).
       if (id !== 'music-steps-aside-switch') {
         const place = mode === 'pro' ? "Pro Mode's Sound desk" : 'its LIVE column';
         expect(got.desk, `${where}: ${id} in ${place}`).toBe(mode === 'pro');
@@ -423,7 +431,7 @@ test('the Music steps aside switch and the two sound sliders are targets of at l
         id === 'music-steps-aside-switch'
           ? "the words under it start 24.0 px below the block's padding"
           : mode === 'pro'
-            ? 'its row 24.0 px tall, its Mute switch 24.0 px'
+            ? `its row 32.0 px tall, its Mute switch ${got.tall ? '32.0' : '28.0'} px`
             : 'its row 28.0 px tall, its Mute switch 28.0 px',
       );
     }

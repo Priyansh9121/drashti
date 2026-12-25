@@ -358,8 +358,8 @@ const CONSOLE_EDGES = {
   liveWord: 0,
   levels: null,
   levelsRow: [12, 12],
-  levelsApart: 20,
-  levelsLine: 0,
+  levelsApart: 0,
+  levelsLine: [0, 0],
   tools: { count: 10, left: [4], right: [4] },
   sideways: 0,
   liveSideways: 0,
@@ -375,7 +375,6 @@ const SHORT_EDGES = {
   oops: [-32, 0],
   upNextCard: -32,
   nextUp: -26,
-  levelsApart: 8,
 };
 const SHORT_PICTURE = 216;
 
@@ -405,11 +404,10 @@ async function lineOf(win: Page, px: number): Promise<string> {
  *   Oops, last in the row, ends at its right (0) and its middle is Back's (0: the row's 32 px buttons, arrangement-live
  *   .css), Next ends 6 px before Oops (`next`, the row's gap) and starts 6 px after Back (`backToNext`); Oops's words
  *   are centred in it (its key out of the flow, its padding 6 px each side: arrangement-live.css), as before.
- * - the Audio and Video levels are in the Sound desk under the open tool (the grid's `desk` slot, SoundDesk.tsx), one row
- *   at every height (sound-desk.css `[data-testid='sound-levels']`: two equal columns, 20 px between them where the
- *   column is 340 px wide or more and 8 px where it is narrower, padding 4px 8px): the
- *   row from the desk's left edge (Audio's line) to its right (Video's switch), 8 px in at each (`levelsRow`), Audio's
- *   switch ending 20 px before Video's line (`levelsApart`), both on one line (`levelsLine`, 0).
+ * - the Audio and Video levels are in the Sound desk under the open tool (the grid's `desk` slot, SoundDesk.tsx), each a
+ *   row of its own since alpha.31, Audio's over Video's (sound-desk.css `[data-testid='sound-levels']`): both from the
+ *   desk's left edge to its right, 8 px in at each (`levelsRow`), touching where the window is under 860 px tall
+ *   (`levelsApart`), and their rails under each other, as long as each other (`levelsLine`, 0 and 0).
  * - the tools are down the rail at the window's right since alpha.30's approved Console (`tools`; the top bar's chips
  *   before): every one of its toolbar's buttons in from the rail's edges by the same at both sides, which no button
  *   leaves, and nothing reaches past the rail's room (`sideways`, 0). LIVE's own slot never reaches past its room either
@@ -512,12 +510,15 @@ function liveEdges(win: Page) {
       // Below 700 px tall the levels share one row (alpha.28, ui29 P4e, the owner's "Compact LIVE block"), Simple Mode's
       // Record first in it: the row from the picture's left edge (Record's, else Audio's line) to its right (Video's
       // switch), and Audio's line ending before Video's begins (px between them, more than nothing). Pro Mode
-      // (alpha.29): the Sound desk's one row at every height, from the desk's left edge (Audio's line) to its right
-      // (Video's switch).
+      // (alpha.31): the Sound desk's two rows at every height, from the desk's left edge (Audio's switch) to its right
+      // (how loud Video is).
       levelsRow: pro
         ? [
-            step(level('sound-level-audio')?.left, desk?.left),
-            step(desk?.right, level('sound-mute-video')?.right),
+            step(level('sound-mute-audio')?.left, desk?.left),
+            step(
+              desk?.right,
+              rect('[data-arrangement-slot="desk"] [data-testid="sound-level-video"] output')?.right,
+            ),
           ]
         : [
             step(
@@ -526,9 +527,15 @@ function liveEdges(win: Page) {
             ),
             step(picture?.right, box('sound-mute-video')?.right),
           ],
-      levelsApart: step(level('sound-level-video')?.left, level('sound-mute-audio')?.right),
-      // Pro Mode (alpha.29): Audio's and Video's lines on one line in the desk.
-      levelsLine: pro ? step(level('sound-level-video')?.top, level('sound-level-audio')?.top) : null,
+      levelsApart: pro
+        ? step(level('sound-level-video')?.top, level('sound-level-audio')?.bottom)
+        : step(level('sound-level-video')?.left, level('sound-mute-audio')?.right),
+      // Pro Mode (alpha.31): Audio's rail and Video's under each other in the desk, from end to end.
+      levelsLine: pro
+        ? (['left', 'right'] as const).map((end) =>
+            step(level('sound-level-video-slider')?.[end], level('sound-level-audio-slider')?.[end]),
+          )
+        : null,
       // Pro Mode: the rail's buttons, the furthest in and out on each side against the rail's own edges: the same number
       // twice on a side only where all ten stand in one line.
       tools: pro
@@ -826,15 +833,16 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     pictures.push(edges.picture);
     // At CI's short size the LIVE block is compact and stands (alpha.28, ui29 P4e; until then the whole column scrolled
     // there): its rows at the picture's edges there too, the levels as one row across them, nothing scrolling sideways.
-    // alpha.31, Pro Mode: SHORT_EDGES, the Sound desk's levels one row at every height.
+    // alpha.31, Pro Mode: SHORT_EDGES, the Sound desk's levels a row each at every height.
     await win.setViewportSize({ width: 1024, height: 645 });
     await expect
       .poll(() => liveEdges(win), { message: `${a.name}: the standing Console LIVE at 1024 × 645` })
       .toMatchObject(SHORT_EDGES);
     expect((await liveEdges(win)).picture?.[1], `${a.name}: its picture at 1024 × 645`).toBe(SHORT_PICTURE);
-    expect((await liveEdges(win)).levelsApart, `${a.name}: Audio's line ends before Video's`).toBeGreaterThan(
-      0,
-    );
+    expect(
+      (await liveEdges(win)).levelsApart,
+      `${a.name}: Audio's line ends before Video's`,
+    ).toBeGreaterThanOrEqual(0);
     expect(await overCorners(win), `${a.name}: the columns' corners at 1024 × 645`).toEqual([]);
     await win.setViewportSize({ width: 1280, height: 720 });
     await win.evaluate(() =>

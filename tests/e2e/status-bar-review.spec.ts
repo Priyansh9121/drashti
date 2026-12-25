@@ -223,44 +223,41 @@ async function fits(win: Page, where: string) {
         if (!sound || !row) faults.push('no Sound on the Audio row');
         else {
           const r = sound.getBoundingClientRect();
-          if (r.width !== 24 || r.height !== 24)
+          // In the Sound desk it is a key as tall as those beside it, 24 px wide still where the desk is narrow (alpha.31).
+          const desk = sound.closest('.sound-desk')?.getBoundingClientRect();
+          const [wide, high] = !desk ? [24, 24] : [desk.width < 330 ? 24 : 28, 28];
+          if (r.width !== wide || r.height !== high)
             faults.push(`Sound ${r.width.toFixed(2)} × ${r.height.toFixed(2)}`);
           if (outside(r, row.getBoundingClientRect())) faults.push('Sound: outside its row');
+          const mute = row.querySelector('[data-testid="sound-mute-audio"]')?.getBoundingClientRect();
+          if (desk && (!mute || r.left - mute.right < 8)) faults.push('Sound: not 8 px clear of Mute');
           // Each part's own box, one after the other within the row (alpha.31: its press area, 4 px round it, is not
-          // drawn). As a round knob (alpha.31, the owner's recording of 25 Dec) the level's slider lies on its own
-          // picture and its value stands under its name: those two are read each with what they belong to.
+          // drawn). In a narrow column the name stands over its number (alpha.31): over nothing else, and in its row.
           const parts = [...row.children].filter(drawn);
-          const picture = parts.find((part) => part.matches('.level-knob'));
-          const beside = parts.filter((part) => !picture || (part !== picture && !part.matches('output')));
+          const placed = parts.filter((part) => getComputedStyle(part).position === 'absolute');
+          for (const part of placed) {
+            const box = part.getBoundingClientRect();
+            if (outside(box, row.getBoundingClientRect())) faults.push(`${name(part)}: outside its row`);
+            for (const other of parts) {
+              const its = other.getBoundingClientRect();
+              if (
+                other !== part &&
+                box.left < its.right - 0.01 &&
+                box.right > its.left + 0.01 &&
+                box.top < its.bottom - 0.01 &&
+                box.bottom > its.top + 0.01
+              )
+                faults.push(`the Audio row: ${name(part)} lies over ${name(other)}`);
+            }
+          }
           let from = row.getBoundingClientRect().left;
-          for (const part of beside) {
+          for (const part of parts.filter((one) => !placed.includes(one))) {
             const box = part.getBoundingClientRect();
             if (box.left < from - 0.01)
               faults.push(
                 `the Audio row: ${name(part)} ${(from - box.left).toFixed(2)} px over what is before it`,
               );
             from = box.right;
-          }
-          if (picture) {
-            const drawnAt = picture.getBoundingClientRect();
-            const slider = row.querySelector('input')?.getBoundingClientRect();
-            if (!slider || outside(slider, drawnAt) || outside(drawnAt, slider))
-              faults.push('the Audio knob: its slider is not on its picture');
-            const value = row.querySelector('output')?.getBoundingClientRect();
-            if (!value) faults.push('the Audio knob: no value');
-            else
-              for (const part of beside) {
-                const box = part.getBoundingClientRect();
-                if (
-                  value.left < box.right - 0.01 &&
-                  value.right > box.left + 0.01 &&
-                  value.top < box.bottom - 0.01 &&
-                  value.bottom > box.top + 0.01
-                )
-                  faults.push(
-                    `the Audio knob: its value (${value.top.toFixed(2)}) lies over ${name(part)} (${box.top.toFixed(2)} to ${box.bottom.toFixed(2)})`,
-                  );
-              }
           }
           const over = from - row.getBoundingClientRect().right;
           if (over > 0.01) faults.push(`the Audio row needs ${over.toFixed(2)} px more`);

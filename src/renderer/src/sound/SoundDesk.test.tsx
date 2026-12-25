@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { SoundDesk, SOUND_DESK_HEIGHT_PX, type SoundDeskProps } from './SoundDesk';
+import { SoundDesk, type SoundDeskProps } from './SoundDesk';
+
+const css = readFileSync(new URL('./sound-desk.css', import.meta.url), 'utf8');
 
 const props: SoundDeskProps = {
   playback: createElement(
@@ -29,11 +32,12 @@ describe('Sound desk is a layout for the original alpha.28 controls', () => {
     expect(html).not.toContain('sound-desk__actions');
   });
 
-  it('reserves116px/min250 and preserves the supplied canonical row as its own child', () => {
+  it('fills its slot, 250 px wide at the least, and preserves the supplied canonical row as its own child', () => {
     const html = renderToStaticMarkup(createElement(SoundDesk, props));
-    expect(SOUND_DESK_HEIGHT_PX).toBe(116);
-    expect(html).toContain('height:116px');
-    expect(html).toContain('min-width:250px');
+    const desk = /\.sound-desk \{([^}]*)\}/u.exec(css)?.[1] ?? '';
+    expect(desk).toContain('height: 100%;');
+    expect(desk).toContain('grid-template-rows: var(--sound-desk-playing) minmax(0, 1fr);');
+    expect(desk).toContain('min-width: 250px;');
     expect(html).toContain('data-zone="desk"');
     expect(html.match(/data-testid="placeholder-original-audio-row"/gu)).toHaveLength(1);
     expect(html).toContain('Placeholder original row');
@@ -53,6 +57,28 @@ describe('Sound desk is a layout for the original alpha.28 controls', () => {
     expect(html).toContain('Audio');
     expect(html).toContain('Video');
     expect(html).toContain('Sound on');
+  });
+
+  it('gives each level a row, in the order it is read: Mute, its name, −, its rail, + and how loud it is', () => {
+    const html = renderToStaticMarkup(createElement(SoundDesk, props));
+    for (const [kind, name] of [
+      ['audio', 'Audio'],
+      ['video', 'Video'],
+    ] as const) {
+      const row = html.slice(html.indexOf(`data-testid="sound-level-${kind}"`));
+      const at = [
+        `data-testid="sound-mute-${kind}"`,
+        `>${name}</span>`,
+        `data-testid="sound-less-${kind}"`,
+        `data-testid="sound-level-${kind}-slider"`,
+        `data-testid="sound-more-${kind}"`,
+        '>100%</output>',
+      ].map((part) => row.indexOf(part));
+      expect(at[0], kind).toBeGreaterThan(-1);
+      expect(at, kind).toEqual([...at].sort((a, b) => a - b));
+      expect(html).toContain(`aria-label="${name} quieter"`);
+      expect(html).toContain(`aria-label="${name} louder"`);
+    }
   });
 
   it('keeps the original level controls when no audio is playing, with no new empty-state words', () => {
