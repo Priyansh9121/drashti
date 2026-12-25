@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { basename, join, resolve } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
 import { makeZip } from '../testing/zip-writer';
 import {
   entryPath,
@@ -52,6 +52,21 @@ describe('ZIP archives', () => {
     ).toEqual(['Song.pro6', 'Media/loop one.mov', 'Media/નમૂનો.png']);
     expect(readFileSync(join(out, 'Media', 'loop one.mov'), 'utf8')).toBe('x'.repeat(5000));
     expect(readdirSync(out).sort()).toEqual(['Media', 'Song.pro6']);
+  });
+
+  it('numbers entries of one name on from the last, never from 2 each time (alpha.31)', async () => {
+    const dir = tmp();
+    const zip = join(dir, 'same.zip');
+    const names = Array.from({ length: 200 }, (_, i) => (i % 2 ? 'Song.txt' : 'song.txt'));
+    writeFileSync(zip, makeZip(names.map((name) => ({ name, data: 'x' }))));
+    const looked = vi.spyOn(Set.prototype, 'has');
+    const result = await extractZip(zip, join(dir, 'out'));
+    const looks = looked.mock.calls.length;
+    looked.mockRestore();
+    expect(result.files.map((f) => basename(f).toLowerCase())).toEqual(
+      names.map((_, i) => (i === 0 ? 'song.txt' : `song (${String(i + 1)}).txt`)),
+    );
+    expect(looks).toBeLessThan(2000);
   });
 
   it('refuses entries that would land outside the folder', async () => {

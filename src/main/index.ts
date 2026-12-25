@@ -2611,6 +2611,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   let syncAudios = (): void => undefined;
   /** Today's calendar entry (made further down): told when an import loads a calendar. */
   let calendarService: CalendarService | null = null;
+  /** The quote of the day (made further down, beside it). */
+  let quoteService: QuoteOfTheDay | null = null;
   /** This computer's video inputs (Session 50; made just below, with the engine). */
   let videoInputs: VideoInputsService | null = null;
   let wirelessCameras: WirelessCamerasService | null = null;
@@ -2832,7 +2834,12 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       videoShape: (mediaId) => shapeOverride(playbackOfFile(mediaId).shape),
     },
   );
-  const clockLook = setInterval(() => engine.lookAtClock(), CLOCK_LOOK_MS);
+  const clockLook = setInterval(() => {
+    engine.lookAtClock();
+    // The date with it: a clock put right, or a computer that slept past midnight.
+    calendarService?.look();
+    quoteService?.look();
+  }, CLOCK_LOOK_MS);
   clockLook.unref();
   const clockWord = setInterval(() => {
     if (process.platform === 'win32' || nodeService?.linked) engine.sayClock();
@@ -7971,6 +7978,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     engine: { setQuote: (quote) => engine.setQuote(quote) },
     now: Date.now,
   });
+  quoteService = quoteOfTheDay;
   stops.add('quote of the day', () => {
     quoteOfTheDay.dispose();
   });
@@ -11927,6 +11935,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       warmedBefore.drewWhole('live');
       return true;
     }
+    if (word !== 'asks') return false;
     if (await warmedBefore.answer('live')) return true;
     await outputsWarmed.settled();
     warmedBefore.begins('live');

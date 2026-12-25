@@ -410,7 +410,9 @@ const SceneBody = memo(function SceneBody({
   // A swap held for its new pictures on this screen (pip10): the box and the main picture's dissolve wait together.
   const [run, refreshRun, holder] = usePipRun(layers.pip, state.pipOff, look.movement, canvas);
   const up = boxHere(layers.pip) ? layers.pip : null;
-  // A box of the slides has a slide layer of its own, which tells nothing here; any other lies over the main picture's.
+  // A box of the slides comes with its first one, never black and empty; what the hall saw stays until then. A cover
+  // does not wait for it.
+  const boxComing = up?.source.kind === 'slides' && !up.swapped && drawnSlide === null;
   const slideComing = slideKey !== null && up?.source.kind !== 'slides' && drawnSlide !== slideKey;
   const heldUntil = covers.held?.until;
   const heldCover =
@@ -451,7 +453,8 @@ const SceneBody = memo(function SceneBody({
   // Nothing on the main picture: no background drawn (none, or its first frame not come) and no slide (none, or its
   // pictures not come with no slide before it).
   const mainEmpty =
-    (background === null || nothingDrawnYet) && (slideKey === null || (slideComing && drawnSlide === null));
+    (background === null || nothingDrawnYet) &&
+    (slideKey === null || boxComing || (slideComing && drawnSlide === null));
   // Nothing up on these screens (the box counts), as the scene says it (data-nothing-up): what shows then (Session 55,
   // render/wallpaper/NothingUp.tsx: Part 6's chosen wallpaper; black with none chosen).
   // Q60-51 (the owner's "never black", x52's A11): with the box up over a background whose first frame has not come,
@@ -609,6 +612,7 @@ const SceneBody = memo(function SceneBody({
           // The stream's page and the hall's screens draw a slide only once its pictures can be drawn (X19).
           picturesFirst={picturesFirst}
           covered={hidden}
+          onDrawn={setDrawnSlide}
         />
       );
     const box = boxRun?.layer;
@@ -747,6 +751,7 @@ const SceneBody = memo(function SceneBody({
                       onRun={refreshRun}
                       canvas={canvas}
                       draw={inBox}
+                      unseen={boxComing}
                       holder={holder}
                       // In a corner along the band of standard messages, clear of it, keeping its margin (alpha.28).
                       band={{ at: bandAt, height: standardBand }}

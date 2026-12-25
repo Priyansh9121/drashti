@@ -9,8 +9,8 @@ import type {
 import {
   backupScheduleSchema,
   keptBackupSchedule,
-  leftOutText,
   SCHEDULED_FOLDER,
+  withoutText,
 } from '../../shared/library/backups';
 import { nextScheduleTime, scheduleTimes } from '../../shared/calendar/schedule';
 import type { BackupWorker } from './spawn-backup-worker';
@@ -246,11 +246,9 @@ export class ScheduledBackups {
         this.progress = { done: message.done, total: message.total };
         this.changed();
       } else if (message.type === 'done') {
-        const leftOut = message.originalsLeftOut ?? [];
-        const told = [
-          ...(leftOut.length ? [leftOutText(leftOut)] : []),
-          ...(message.mediaUnread ? [message.mediaUnread] : []),
-        ];
+        const { originalsLeftOut = [], mediaUnread = [], mediaKept = [], mediaGone = [] } = message;
+        const ours = mediaKept.length + mediaGone.length;
+        const leftOut = withoutText(message);
         this.finish(
           at,
           'done',
@@ -258,14 +256,14 @@ export class ScheduledBackups {
           {
             copied: message.copied,
             files: message.files,
-            ...(told.length ? { leftOut: told.join(' ') } : {}),
+            ...(leftOut ? { leftOut } : {}),
           },
-          leftOut.length,
+          originalsLeftOut.length,
         );
-        if (message.mediaUnread)
+        if (mediaUnread.length + ours)
           this.deps.log(
             'warn',
-            `Scheduled backup for ${hhmm(at)}: media that could not be read was left out`,
+            `Scheduled backup for ${hhmm(at)}: ${String(mediaUnread.length)} media file(s) not read, left out; ${String(ours)} damaged, missing or not read here, the backup’s own kept`,
           );
         // Done, and older ones not all removed (gatekeeper27 L10): the log only, by its code; the next one removes them.
         if (message.pruneError)

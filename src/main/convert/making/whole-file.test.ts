@@ -22,7 +22,7 @@ vi.mock('node:child_process', async (importOriginal) => {
       if (args.includes('-progress')) asked.push(args);
       const child = real.spawn(file, args, options);
       const [, words] = Object.entries(says).find(([name]) => args.at(-1)?.endsWith(name)) ?? [];
-      if (words) queueMicrotask(() => child.stderr?.emit('data', Buffer.from(words)));
+      if (words) queueMicrotask(() => child.stderr.emit('data', Buffer.from(words)));
       return child;
     },
   };

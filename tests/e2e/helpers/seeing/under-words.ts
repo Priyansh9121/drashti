@@ -50,7 +50,7 @@ export async function onWhatIsDrawn(
       boxes.push(...[...range.getClientRects()].map(plain));
     }
     if (boxes.length === 0) throw new Error('No words in sight');
-    const dot = mark === undefined ? null : el.querySelector(mark);
+    const dot = mark ? el.querySelector(mark) : null;
     const said = {
       words: { ink: hex(getComputedStyle(el).color), boxes },
       mark: dot

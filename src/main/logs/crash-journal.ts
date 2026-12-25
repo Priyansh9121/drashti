@@ -1,5 +1,6 @@
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { cutText } from '../../shared/words/text';
+import { renameThroughLock } from '../files/state-file';
 import { scrub } from './log';
 import type { WatchdogEvent } from '../app/selftest/watchdog';
 import { whyText } from '../app/selftest/watchdog';
@@ -119,7 +120,8 @@ export class CrashJournal {
     try {
       // On the disk before the move: a power cut leaves the old file or the whole new one (pairsafe27 S5b).
       writeFileSync(`${this.file}.writing`, JSON.stringify(this.state), { flush: true });
-      renameSync(`${this.file}.writing`, this.file);
+      // Once more for a scanner that holds it on Windows, and no longer: this may run while something goes wrong in a show.
+      renameThroughLock(`${this.file}.writing`, this.file, [25]);
     } catch (error) {
       this.warn(`The crash journal could not be written: ${String(error)}`);
     }

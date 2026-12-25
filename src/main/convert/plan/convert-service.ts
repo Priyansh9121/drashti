@@ -1046,7 +1046,7 @@ export class ConvertService {
       },
     );
     child.stderr.on('data', (d: Buffer) => {
-      reader.push(d.toString());
+      reader.push(d);
     });
     const code = await new Promise<number | null>((resolve) => {
       child.on('error', () => {
@@ -1517,7 +1517,7 @@ export class ConvertService {
       },
     );
     child.stderr.on('data', (d: Buffer) => {
-      reader.push(d.toString());
+      reader.push(d);
     });
     const ended = new Promise<number | null>((resolve) => {
       child.on('error', () => {

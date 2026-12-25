@@ -252,7 +252,7 @@ describe('the owner’s colours: nineteen of glass, 53 shiny ones and two simple
     expect(inWords).toEqual(['s53']);
     expect(approvedConsoleVars30()['--console-rail-ring']).toBe('initial');
   });
-  it('keeps live and on-air words at 4.5:1 in all 55 without changing state fills', () => {
+  it('keeps live and on-air words at 4.5:1 in every colour without changing state fills', () => {
     for (const { t } of APPROVED_COLOURS_30) {
       const vars = approvedConsoleVars30(t);
       for (const [key, ground] of [
@@ -268,7 +268,29 @@ describe('the owner’s colours: nineteen of glass, 53 shiny ones and two simple
     expect(approvedConsoleVars30()['--console-live-words']).toBe('initial');
     expect(approvedConsoleVars30()['--console-onair-words']).toBe('initial');
   });
-  it('keeps active divider paint at 3:1 on every adjacent surface in all 55 palettes', () => {
+  // The retired sets' rules (tests/rules/look: zone-words-, middle-words- and set-marks-contrast, zone-status-words,
+  // chosen-row-ring) measure what no window draws any more: these are the same words and marks, in the owner's colours.
+  it('finds LIVE’s mark, a warning’s, a success’s and the ring on every ground at 3:1, and reads their words at 7:1', () => {
+    APPROVED_APPEARANCES_30.forEach(({ id, colours }, index) => {
+      const t = APPROVED_COLOURS_30[index]?.t;
+      if (!t) throw new Error('Missing source palette.');
+      const chosen = approvedConsoleVars30(t)['--console-selected'] ?? '';
+      const grounds = [t.bg, t.s1, t.s2, t.s3, t.w1, t.wbg, chosen];
+      for (const ground of grounds) {
+        for (const mark of ['live-edge', 'warning', 'success', 'accent'] as const)
+          expect(contrastRatio(colours[mark], ground), `${id}: ${mark} on ${ground}`).toBeGreaterThanOrEqual(
+            3,
+          );
+      }
+      for (const kind of ['warning', 'danger', 'success'] as const)
+        for (const ground of [...grounds, colours[`${kind}-bg`]])
+          expect(
+            contrastRatio(colours[`${kind}-fg`], ground),
+            `${id}: ${kind}'s words on ${ground}`,
+          ).toBeGreaterThanOrEqual(7);
+    });
+  });
+  it('keeps active divider paint at 3:1 on every adjacent surface in every colour', () => {
     for (const { t } of APPROVED_COLOURS_30) {
       const vars = approvedConsoleVars30(t);
       const paint = vars['--console-divider-active'] ?? '';

@@ -155,6 +155,8 @@ function setup(
   };
   const commands: EngineCommand[] = [];
   let now = 1_000_000;
+  /** How far the computer's clock was set in all. */
+  let set = 0;
   const statuses: NetworkStatus[] = [];
   const state = initialEngineState();
   /** Main's Audience and Stage (Session 50), as the test turns them. */
@@ -284,6 +286,7 @@ function setup(
       options.logs?.push(line);
     },
     now: () => now,
+    steady: () => now - set,
     ...(options.letIn ? { letIn: () => options.letIn?.now ?? false } : {}),
   });
   const fromWorker = (m: FromNetworkWorker) => toMain?.(m);
@@ -304,6 +307,11 @@ function setup(
     spawns: () => spawns,
     tick: (ms: number) => {
       now += ms;
+    },
+    /** The computer's clock set on (or back, below 0) by so much: no time goes by. */
+    setClock: (by: number) => {
+      now += by;
+      set += by;
     },
   };
 }
@@ -723,6 +731,22 @@ describe('the network in the main process', () => {
     expect(again.status.pairing.name).toBe('Stage 1');
     tick(PAIRING_CODE_TTL_MS + 1);
     expect(service.pair(again.status.pairing.code, '192.168.1.50')).toMatchObject({ ok: false });
+    expect(service.status().pairing).toBeNull();
+  });
+
+  it('a code ends when its two minutes have gone by, whatever the computer’s clock is set to meanwhile (alpha.31)', () => {
+    const { service, tick, setClock } = setup();
+    const offered = service.startPairing('remote', 'Placeholder phone');
+    if (!offered.ok || !offered.status.pairing) throw new Error('no code');
+    const { code, expiresAt } = offered.status.pairing;
+    setClock(-3_600_000);
+    expect(service.status().pairing?.expiresAt).toBe(expiresAt - 3_600_000);
+    tick(PAIRING_CODE_TTL_MS);
+    expect(service.status().pairing).toBeNull();
+    expect(service.pair(code, '192.168.1.50')).toMatchObject({ ok: false, status: 403 });
+    // Set on, or asleep with the steady clock standing: over by the computer's own.
+    expect(service.startPairing('remote', 'Placeholder phone')).toMatchObject({ ok: true });
+    setClock(PAIRING_CODE_TTL_MS);
     expect(service.status().pairing).toBeNull();
   });
 
@@ -1904,6 +1928,20 @@ describe('a pairing the network worker gave up on is undone (pairsafe27 858-B)',
     fromWorker({ type: 'started', result: { ok: true, port: 8740 } });
     fromWorker({ type: 'gave-up', id: 1 });
     expect(devices.list().map((d) => d.name)).toEqual(['Placeholder phone']);
+  });
+
+  it('is undone too where the computer’s clock was set on in those seconds (alpha.31)', () => {
+    const { service, devices, fromWorker, setClock } = setup();
+    service.setOn(true);
+    fromWorker({ type: 'started', result: { ok: true, port: 8740 } });
+    const code = offer(service, 'Placeholder phone');
+    fromWorker({ type: 'ask', id: 81, question: { kind: 'pair', code, address: '192.168.1.50' } });
+    expect(devices.list()).toHaveLength(1);
+    setClock(3_600_000);
+    fromWorker({ type: 'gave-up', id: 81 });
+    expect(devices.list()).toEqual([]);
+    // Its code is over by then, by the computer's own clock.
+    expect(service.status().pairing).toBeNull();
   });
 
   it('a give-up that comes over a minute after the pairing undoes nothing', async () => {
