@@ -305,6 +305,33 @@ export function PanelWarmUp() {
  */
 export const KIND_KEEP_MS = 5_000;
 
+/**
+ * The Program box's picture as the compositor draws it (PreviewPicture), kept too: a canvas the graphics chip draws,
+ * under rounded corners, clear all through, so nothing of it is seen. It moves a device pixel under them, and the
+ * compositor draws it again. Only the start drew this kind, one of the first of some 565 a start makes now, so it was
+ * the first dropped, and made new as the panel opened (stream-panel-warm.spec.ts's trace, 26 Dec 2026).
+ */
+function KeptPicture({ move }: { move: CSSProperties }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => {
+    const c = canvas.current?.getContext('2d');
+    if (!c) return;
+    c.fillRect(0, 0, 320, 180);
+    c.clearRect(0, 0, 320, 180);
+  }, []);
+  return (
+    <span
+      aria-hidden="true"
+      inert
+      data-testid="panel-kind-keeper"
+      data-chip-warm-up=""
+      className="pointer-events-none absolute top-1 left-16 block h-4 w-8 overflow-hidden rounded-sm"
+    >
+      <canvas ref={canvas} width={320} height={180} className="h-full w-full" style={move} />
+    </span>
+  );
+}
+
 /** A gradient of more stops than eight, as a key's or a strip's of alpha.31 (which colours does not change its kind). */
 const MANY_STOPS = `linear-gradient(${Array.from({ length: 10 }, (_, n) => (n % 2 ? '#3c4a5a' : '#3d4a5a')).join(', ')})`;
 
@@ -347,7 +374,7 @@ export function keeperShift(
  *
  * Beside it (alpha.31), in a layer of its own with no icon, so drawn once a pixel: a gradient of many stops on whole
  * pixels and the soft shade of a box that is itself out of sight, two more the Stream panel's opening made again; both
- * wholly under its cover, moved or not.
+ * wholly under its cover, moved or not. And the picture the compositor draws under rounded corners (KeptPicture).
  */
 export function PanelKindKeeper() {
   const root = useRef<HTMLSpanElement>(null);
@@ -413,6 +440,7 @@ export function PanelKindKeeper() {
         </span>
         <span className="absolute inset-px bg-panel" />
       </span>
+      <KeptPicture move={move} />
     </>
   );
 }

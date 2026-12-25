@@ -163,6 +163,17 @@ describe('the primary button’s kind, kept in use', () => {
     expect(keeper()).not.toContain('class="absolute inset-0 bg-panel"');
   });
 
+  it('keeps the compositor’s kind too: a picture of the chip’s own size under rounded corners, under no cover', () => {
+    const kept =
+      /<span[^>]*overflow-hidden rounded-sm[^>]*><canvas width="(\d+)" height="(\d+)"[^>]*><\/canvas><\/span>$/u.exec(
+        keeper(),
+      );
+    // Chromium has the chip draw no canvas smaller than 128 by 129 pixels.
+    expect(Number(kept?.[1]) * Number(kept?.[2])).toBeGreaterThan(128 * 129);
+    expect(kept?.[0]).toContain('data-chip-warm-up');
+    expect(kept?.[0]).not.toContain('bg-');
+  });
+
   it('starts on a whole device pixel, wherever the heading falls', () => {
     // Measured with the shift it has, so a second look keeps a whole pixel.
     expect(keeperShift({ left: 720.5, top: 63.25 }, { dx: 0, dy: 0 }, 1)).toEqual({ dx: 0.5, dy: -0.25 });
