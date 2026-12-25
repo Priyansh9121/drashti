@@ -24,14 +24,17 @@ export function DropCover({
   over,
   children,
   className,
+  'data-testid': testId,
 }: {
   over: FilesOver | null;
   children: ReactNode;
   className?: string;
+  'data-testid'?: string;
 }) {
   if (!over) return null;
   return (
     <div
+      data-testid={testId}
       data-drop-cover={over.still ? 'still' : over.taken ? 'taken' : 'over'}
       className={cx('text-center text-sm font-medium text-fg', DROP_AREA, className)}
     >

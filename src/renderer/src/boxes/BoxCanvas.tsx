@@ -351,6 +351,9 @@ export function BoxCanvas({
                       color: '#ffffff',
                       border: 'none',
                       borderRadius: 4 * px,
+                      // The keyboard's ring as wide as elsewhere, however small the canvas is drawn.
+                      outlineWidth: 2 * px,
+                      outlineOffset: 2 * px,
                       cursor: 'pointer',
                       pointerEvents: 'auto',
                     }}
