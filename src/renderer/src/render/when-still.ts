@@ -21,7 +21,7 @@ import {
  * never while a slide's video plays in it, something of the show moves or has just changed, or nobody sees the page.
  *
  * A film behind the words may play from the first second to the last, as in many mandirs, and the show never stands
- * still. What the graphics chip makes for the first time waits all the same, for as long as a film moves on any screen:
+ * still. What the graphics chip makes for the first time waits all the same, for as long as a film of the show moves:
  * the chip is one, and as the stream's page had it begin a drawing, the hall's film stood for three frames. One shown
  * before it is made comes a moment late, and whole (films/late.ts). What needs no chip goes on beside a film that has
  * kept it waiting for twenty seconds, in turns far apart. And the one that the operator has come to in the lists
@@ -62,7 +62,10 @@ export const hidden = (): boolean =>
 let stoodAt = 0;
 const waitedLong = (): boolean => Math.abs(engineNow() - stoodAt) >= FILM_MS;
 
-/** Whether a film or a camera moves on this page, or, as the show has it, on any: the stream may have none, the hall one. */
+/**
+ * Whether a film or a camera moves on this page, or, as the show has it, on another: the stream may have none, the hall
+ * one. The Stage screen's own background or camera is not meant.
+ */
 const filmMoves = (): boolean =>
   videoPlays(document) || playingHolds(getCurrentEngineState(), engineNow()) === 'video';
 /** When one was last seen to (the engine's clock). */
