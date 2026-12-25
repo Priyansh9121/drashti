@@ -3522,13 +3522,16 @@ export class ShowEngine {
       const kept = this.inputWas;
       this.inputWas = null;
       const was = kept?.inputId === inputId && kept.startedAt === bg.startedAt ? kept.was : null;
-      if (!was) return { ok: true, actions: [{ type: 'layer/clear', layer: 'background' }] };
-      const at = this.now();
-      const back: BackgroundLayer =
-        was.kind === 'media' || was.kind === 'input'
-          ? { ...was, fade: { at, durationMs: INPUT_FADE_MS } }
-          : was;
-      return { ok: true, actions: [{ type: 'background/set', background: back }] };
+      // As Oops puts it back (alpha.31): a video over by now goes on from where it was, never on to the next row at once.
+      const back =
+        was &&
+        this.goesOn(this.withLengths({ ...this.state.layers, background: was }), bg.startedAt).background;
+      if (!back) return { ok: true, actions: [{ type: 'layer/clear', layer: 'background' }] };
+      const fade = { at: this.now(), durationMs: INPUT_FADE_MS };
+      return {
+        ok: true,
+        actions: [{ type: 'background/set', background: back.kind === 'color' ? back : { ...back, fade } }],
+      };
     }
     const input = this.options.videoInput?.(inputId) ?? null;
     if (!input)

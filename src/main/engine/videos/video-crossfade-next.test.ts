@@ -40,6 +40,7 @@ function setup(crossfadeMs = 2000, primed = true) {
       mediaLength: () => 10_000,
       mediaMarkers: () => ({ startMs: 500, endMs: 8000, markers: [] }),
       videoCueParticipants: () => PARTICIPANTS,
+      videoInput: (id) => ({ id, name: 'Placeholder camera', device: 'Placeholder', fit: 'fit' }),
       schedule: (ms, run) => {
         const job = { at: now + ms, run, canceled: false };
         waits.push(job);
@@ -328,6 +329,26 @@ describe('Next while the playlist’s next video is not ready, or cannot load (a
     expect(x.engine.dispatch({ type: 'next' }).ok).toBe(true);
     expect(x.engine.current.live).toMatchObject({ presentationId: 'p1', slideIndex: 0 });
   });
+});
+
+it('LIVE’s camera on for longer than the video had left, and off again: it goes on, and crossfades at its own end', () => {
+  const x = setup();
+  const camera = { type: 'toggleInput', inputId: 'cam' } as const;
+  x.advance(12_500);
+  x.engine.dispatch(camera);
+  x.advance(60_000);
+  x.engine.dispatch(camera);
+  x.advance(60_500);
+  expect(x.live()).toBe('a');
+  // 2.5 s in as the camera went up, 5 s of it were left.
+  expect(x.engine.current.layers.background).toMatchObject({
+    mediaId: 'first',
+    seek: { at: 60_000, toMs: 3_000 },
+  });
+  x.ready();
+  x.advance(63_100);
+  expect(x.engine.current.videoCrossfade).toMatchObject({ at: 63_000, durationMs: 2000 });
+  expect(x.shown(), 'a, a again after the camera, b').toEqual(['first', 'first', 'second']);
 });
 
 describe('Oops of a Pause and of a Play in the middle of a crossfade (alpha.31)', () => {
