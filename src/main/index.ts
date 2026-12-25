@@ -1209,7 +1209,7 @@ const appearance = createConsoleAppearanceService({
     log.info(line);
   },
 });
-/** Eclipse Night, on every computer: behind the access page's card it is space (renderer access/LockCard.tsx). */
+/** Pearl Night, on every computer: behind the access page's card it is space (renderer access/LockCard.tsx). */
 const ACCESS_PAGE_COLOUR = 's83';
 handleSync(IPC.appearance.now, (event) => {
   const url = event.senderFrame?.url ?? '';

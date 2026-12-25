@@ -54,7 +54,7 @@ async function standsWhole(lock: Page, what: string): Promise<void> {
   if (own) await lock.setViewportSize(own);
 }
 
-test('the access page is in Eclipse Night whatever is chosen; Drashti opens in the colour chosen', async () => {
+test('the access page is in Pearl Night whatever is chosen; Drashti opens in the colour chosen', async () => {
   const { app, access: list } = await launchApp({ DRASHTI_TEST_APPEARANCE: 's82' }, undefined, {
     as: 'locked',
   });
