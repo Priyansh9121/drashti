@@ -1,4 +1,4 @@
-import { act, createElement } from 'react';
+import { act } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Panel } from '../../ui/panels/Panel';
 import { ToolDock } from './ToolDock';
@@ -164,18 +164,16 @@ it('is measured with what it holds in the page, and never before that', async ()
   const root = createRoot(box);
   await act(async () => {
     root.render(
-      createElement(ToolDock, {
-        controller,
-        modalBoundary: { hasModal: () => false, afterModalFocusReturn: () => () => undefined },
-        layout: ({ body }) => body,
-        renderTool: (id) =>
-          createElement(Panel, {
-            title: 'Placeholder',
-            collapsible: true,
-            remember: id,
-            children: 'Placeholder',
-          }),
-      }),
+      <ToolDock
+        controller={controller}
+        modalBoundary={{ hasModal: () => false, afterModalFocusReturn: () => () => undefined }}
+        layout={({ body }) => body}
+        renderTool={(id) => (
+          <Panel title="Placeholder" collapsible remember={id}>
+            Placeholder
+          </Panel>
+        )}
+      />,
     );
     await Promise.resolve();
   });

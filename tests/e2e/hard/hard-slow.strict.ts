@@ -1416,7 +1416,8 @@ test('first: an animated timer put up as soon as it is made has its time in ever
     await judgeInk(`${digits} in another colour`);
     for (const [what, own] of [
       ['font', { color: PINK, font: 'Oswald' }],
-      ['size', { color: PINK, font: 'Oswald', size: -3 }],
+      // Larger: a smaller one has less of it whole.
+      ['size', { color: PINK, font: 'Oswald', size: 4 }],
     ] as const) {
       await chosen(own);
       await inkPictures(`${digits}-${what}`);
