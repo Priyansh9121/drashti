@@ -119,11 +119,21 @@ export function manyThreads(
   );
 }
 
+/** FFmpeg's words, at its error level, for a chip that cannot read a video (-hwaccel auto), nothing of it lost. */
+const NO_CHIP =
+  /Failed setup for format \S+: hwaccel initialisation returned error|Device creation failed: |Cannot load nvcu\w+\.dll|Could not dynamically load CUDA|^\s*Last message repeated/u;
+
 /**
  * Which of a piece's videos FFmpeg complained of: it names each by its place among the files it opened ("[in#1/mov…]",
- * "[vist#1:0/h264…]"), which is their place in `from`; a piece of one video can only mean that one.
+ * "[vist#1:0/h264…]"), which is their place in `from`; a piece of one video can only mean that one. That a video chip
+ * cannot read a video is no complaint of it: the processor reads it whole then.
  */
-function complained({ from }: Piece, said: string): readonly number[] {
+function complained({ from }: Piece, words: string): readonly number[] {
+  const said = words
+    .split('\n')
+    .filter((line) => !NO_CHIP.test(line))
+    .join('\n')
+    .trim();
   if (said === '' || from.length === 1) return said === '' ? [] : from;
   return [...said.matchAll(/\[(?:in|[av]ist)#(\d+)/gu)].flatMap(([, at]) => from[Number(at)] ?? []);
 }
