@@ -133,6 +133,7 @@ import type {
   EditSlidesOpen,
   EditSlidesResult,
   EditSourceRequest,
+  EditStoredRequest,
   EditSourceUpdate,
   SaveSlidesResult,
   SentDoc,
@@ -588,7 +589,10 @@ export interface DrashtiBridge {
     legacyPresentations(): Promise<{ id: string; name: string }[]>;
     getPresentation(id: string): Promise<PresentationDoc | null>;
     /** A presentation's slides, everything on them, and how new text looks, for the slide editor. */
-    slidesForEdit(presentationId: string, source?: EditSourceRequest): Promise<EditSlidesResult>;
+    slidesForEdit(
+      presentationId: string,
+      source?: EditSourceRequest | EditStoredRequest,
+    ): Promise<EditSlidesResult>;
     /** Save a separate PDF from the current editor document; never saves or closes the presentation. */
     linkPdfPage(
       presentationId: string,

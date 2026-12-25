@@ -4,10 +4,12 @@ import { LEGACY_TRANSITION_KINDS, ADDED_TRANSITION_KINDS } from '../../../shared
 import { fitted } from '../playlists/RepeatBar';
 import repeatSource from '../playlists/RepeatBar.tsx?raw';
 import deckSource from '../editor/DeckTransitions.tsx?raw';
-import slideSource from '../editor/SlideTransition.tsx?raw';
+import slideSource from '../editor/slide-changes.ts?raw';
 import panelSource from '../editor/SlidePanel.tsx?raw';
 import ribbonSource from '../editor/Ribbon.tsx?raw';
 import quickSource from '../editor/QuickTools.tsx?raw';
+import pdfSource from '../editor/PdfTools.tsx?raw';
+import listSource from '../editor/SlideChanges.tsx?raw';
 import { PHASE2_TRANSITIONS, phase2DurationOnSelection } from '../../../shared/phase2-transition-registry';
 
 describe('reviewed defaults through the existing transition controls', () => {
@@ -40,8 +42,10 @@ describe('reviewed defaults through the existing transition controls', () => {
   it('uses the current reviewed defaults on a new selection in every place that has one', () => {
     for (const source of [repeatSource, deckSource, slideSource])
       expect(source.includes('phase2DurationOnSelection(')).toBe(true);
-    // A slide's own is chosen through SlideTransition alone, wherever it stands (alpha.31).
-    for (const source of [ribbonSource, quickSource]) expect(source).toContain('<SlideTransition ');
+    // A slide's own is chosen through SlideTransition's box and its key alone, wherever they stand (alpha.31).
+    expect(ribbonSource).toContain('<SlideTransition ');
+    for (const source of [quickSource, pdfSource]) expect(source).toContain('<SlideChangesKey ');
+    expect(listSource).toContain('chosenTransition(');
     expect(panelSource).toContain('chosenTransition(');
     expect(repeatSource).toContain('REPEAT_TRANSITION_MS.min / 1000');
     expect(repeatSource).not.toContain('repeatTransitionMinimum');

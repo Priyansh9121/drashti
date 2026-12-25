@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import type { ReactNode } from 'react';
 import { PaceField } from './TransitionPace';
-import { chosenTransition } from './SlideTransition';
+import { chosenTransition } from './slide-changes';
 import { CUT, TRANSITION_NAMES, type Transition } from '../../../shared/model';
 import type { EditDoc, EditSlide } from '../../../shared/slide-edit';
 import { DARKEN_STRENGTHS } from '../../../shared/model';

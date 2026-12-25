@@ -20,7 +20,7 @@ import { chooseSlide, chooseSlides, setChosenSlides } from './chosen-slides';
 import { HIDE_WHEN_SHORT, ONE_ROW_WHEN_SHORT } from './editor-fold';
 import { useEditor } from './editor-store';
 import { pictureOf, SmallSlide } from './SmallSlide';
-import { canJoinSlides, findSlide, moveSlidesTo } from './ops';
+import { canJoinSlides, findSlide, moveSlidesTo, slideWord } from './ops';
 import {
   actOnSlides,
   addNewSlide,
@@ -30,7 +30,6 @@ import {
   joinTheseSlides,
   movedSlides,
   moveChosenSlides,
-  slideWord,
 } from './slide-actions';
 import { finishTextEditing } from './TextBoxEditor';
 

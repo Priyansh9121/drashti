@@ -95,7 +95,7 @@ describe('Undo of a kept change that the library refuses (pairsafe27 PS7)', () =
 });
 
 describe('the steps that Undo a kept change (pairsafe27 PS7)', () => {
-  it('every one is marked to be tried again: words, slides, a timer slide', () => {
+  it('every one is marked to be tried again: words, slides, a timer slide, how slides come in', () => {
     // The renderer's own code, tests left out, as text.
     const files = import.meta.glob<string>(
       ['../**/*.ts', '../**/*.tsx', '!../**/*.test.ts', '!../**/*.test.tsx'],
@@ -123,6 +123,7 @@ describe('the steps that Undo a kept change (pairsafe27 PS7)', () => {
     }
     expect(marked.map((f) => f.split(/[/\\]/u).at(-1)).sort()).toEqual([
       'NewTimerSlide.tsx',
+      'SlideChangesInLibrary.tsx',
       'open-editor.ts',
     ]);
   });

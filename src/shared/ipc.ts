@@ -137,6 +137,7 @@ import type {
   EditSlidesOpen,
   EditSlidesResult,
   EditSourceRequest,
+  EditStoredRequest,
   EditSourceUpdate,
   SaveSlidesResult,
   SentDoc,
@@ -1854,7 +1855,7 @@ export interface InvokeContract {
   [IPC.playlists.setRepeat]: { args: [playlistId: string, settings: RepeatSettings]; result: PlaylistResult };
   [IPC.library.getPresentation]: { args: [id: string]; result: PresentationDoc | null };
   [IPC.library.slidesForEdit]: {
-    args: [presentationId: string, source?: EditSourceRequest];
+    args: [presentationId: string, source?: EditSourceRequest | EditStoredRequest];
     result: EditSlidesResult;
   };
   [IPC.library.linkPdfPage]: {
