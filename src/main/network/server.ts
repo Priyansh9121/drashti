@@ -534,8 +534,8 @@ export class NetworkServer {
   }
   /**
    * Whether Drashti is let in (Session 54, access by Gmail), as the main process says: until it says so, and once it
-   * has stopped, every request is refused here, those this process answers itself (a picture, an original, a link,
-   * an upload) as much as those it asks the main process.
+   * has stopped, every request is refused here, those this process answers itself (a picture, an original, a link)
+   * as much as those it asks the main process.
    */
   private letIn = false;
   /** Answers still being sent (a <video> reading a file's original as it plays), each with the device it is for. */
@@ -1174,7 +1174,7 @@ export class NetworkServer {
       const found = matchRoute(req.method ?? 'GET', segments);
       // A phone (alpha.23, QA23-PHONE-1, shared/phone-rule.ts): what it never asks for, refused here before its body is
       // read (what it still sends is dropped unread, as for a request too large) or this process answers it itself (a
-      // file's original, an upload), and before its allowance is spent: a page still asking for what it may not never
+      // file's original), and before its allowance is spent: a page still asking for what it may not never
       // makes its own Next wait (a23-review-phonetests). Pro Mode's own, and Simple Mode, the main process weighs.
       const never =
         found.found && device.kind === 'remote' && deviceMay(device.kind, found.route.op)

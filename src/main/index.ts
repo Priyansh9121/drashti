@@ -7019,8 +7019,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   });
   handle(IPC.library.listPresentations, () => presentations.list());
   handle(IPC.library.listMedia, () => media.list());
-  // The words editor and themes: edited words and applied themes go back into the slides; Undo
-  // writes the kept copy back.
+  // Edited slides and applied themes go into the library; Undo writes the kept copy back.
   const revisions = new Revisions();
   const contentChanged = (ids: string[]) => {
     for (const id of ids) {
