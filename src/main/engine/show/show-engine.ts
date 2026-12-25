@@ -4379,7 +4379,12 @@ export class ShowEngine {
    * changes the layers or the position forgets them (black-out, the Wallpaper,
    * timers and the stage message do not).
    */
-  private keepUndo(prev: EngineState, next: EngineState, cause: EngineCommandType | null): EngineState {
+  private keepUndo(
+    prev: EngineState,
+    next: EngineState,
+    cause: EngineCommandType | null,
+    putUp: boolean,
+  ): EngineState {
     if (this.bookkeeping) {
       // What Back and Put it back would undo to stays, now as the layers are.
       if (this.cleared?.to === prev.layers) this.cleared = { ...this.cleared, to: next.layers };
@@ -4416,7 +4421,9 @@ export class ShowEngine {
     const translationChanged =
       cause === 'setTranslationHidden' &&
       (prev.translationHidden ?? false) !== (next.translationHidden ?? false);
-    if ((moved || translationChanged) && cause !== null && cause !== 'oops')
+    // The row or slide up already, pressed under Black-out or the Wallpaper, only took that off (alpha.31).
+    const uncovered = putUp && !sameData(coversOf(prev), coversOf(next));
+    if ((moved || translationChanged || uncovered) && cause !== null && cause !== 'oops')
       this.keepOops(prev, next, {
         ...(translationChanged ? { translationHidden: prev.translationHidden ?? false } : {}),
         ...tookOff(prev.layers, next.layers, this.now()),
@@ -4624,7 +4631,7 @@ export class ShowEngine {
     // Sound and picture…'s Shape (alpha.20, x55): the videos up and coming next carry their shapes too.
     if (next.layers !== prev.layers || next.next !== prev.next || next.pipOff !== prev.pipOff)
       next = this.videoShapesSet(next).reduce(reduce, next);
-    next = this.keepUndo(prev, next, cause);
+    next = this.keepUndo(prev, next, cause, putUp);
     next = this.withAutoAdvance(prev, next);
     if (next === prev) return this.unchanged();
     const ops = diffState(prev, next);

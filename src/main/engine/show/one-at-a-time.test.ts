@@ -282,6 +282,33 @@ describe('LIVE shows one thing at a time (Session 56): a video going up takes th
       expect(covers(engine.current)).toEqual(covered);
     });
 
+  // Until alpha.31 the press left Oops no step: it went to the slide before, uncovered.
+  for (const [name, on, covered] of [
+    ['Black-out', { type: 'setBlackout', on: true }, BLACKOUT],
+    ['the Wallpaper', { type: 'setWallpaper', on: true }, WALLPAPER],
+  ] as const)
+    it(`${name} taken off by a press on what is under it already: Oops puts it back, then goes on to the step before`, () => {
+      for (const again of [
+        { type: 'goLive', presentationId: 'p1', slideIndex: 1 },
+        { type: 'playItem', playlistId: 'sunday', itemId: 'i-pic' },
+      ] as const) {
+        const { engine } = setup();
+        engine.dispatch({ type: 'goLive', presentationId: 'p1', slideIndex: 0 });
+        engine.dispatch(again);
+        engine.dispatch(on);
+        const under = engine.current.layers;
+        engine.dispatch(again);
+        expect(covers(engine.current), 'seen again').toEqual(OFF);
+        expect(engine.dispatch({ type: 'oops' })).toMatchObject({ ok: true, changed: true });
+        expect(covers(engine.current)).toEqual(covered);
+        expect(engine.current.layers.slide?.slide.id).toBe(under.slide?.slide.id);
+        expect(engine.current.layers.background).toEqual(under.background);
+        // Once more: what was up before it, as ever.
+        engine.dispatch({ type: 'oops' });
+        expect(engine.current.layers.slide?.slide.id).toBe('p1s1');
+      }
+    });
+
   // QA24-OOPS-COVERS (the owner: "Restore covers"), the oopsfix review's SHOULD-1: Black-out put back by Oops counted as
   // a cover going on, and dropped a video cued under it ("No video is cued" at Go).
   it('Oops that puts Black-out back keeps a video cued under it, held for Go', () => {
