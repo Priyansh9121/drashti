@@ -72,6 +72,9 @@ export function fileProblem(error: unknown, use: FileUse = 'write'): string {
     case 'ENODEV':
     case 'ESTALE':
       return 'The drive stopped answering (was it taken out?): check the drive, then try again.';
+    // Windows, for all it has no code for here: a drive that has gone, or a cloud folder's file not on this computer.
+    case 'UNKNOWN':
+      return 'The drive or folder stopped answering. If the drive was taken out, put it back in; if the file is only online (OneDrive, say), choose “Always keep on this device” for it. Then try again.';
     case 'ELOOP':
       return 'It is a link that leads nowhere: choose the file itself.';
     case 'ENAMETOOLONG':
