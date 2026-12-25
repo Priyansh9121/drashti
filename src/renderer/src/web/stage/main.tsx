@@ -1,9 +1,9 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '../../render/fonts.css';
+import '../../render/letters/fonts.css';
 import '../../styles/app.css';
 import { StageDisplay } from './StageDisplay';
-import { reportRenderError } from '../../ui/render-errors';
+import { reportRenderError } from '../../ui/panels/render-errors';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');

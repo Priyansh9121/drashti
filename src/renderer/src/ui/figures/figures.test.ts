@@ -1,10 +1,10 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { APPROVED_COLOURS_30, litLine } from '../../../../shared/appearance/approved-look30';
-import { contrastRatio } from '../../../../shared/contrast';
-import { LineFigure } from '../LineFigure';
-import { EmptyState } from '../States';
+import { APPROVED_COLOURS_30, litLine } from '../../../../shared/appearance/colours/approved-look';
+import { contrastRatio } from '../../../../shared/words/contrast';
+import { LineFigure } from '../drawing/LineFigure';
+import { EmptyState } from '../panels/States';
 import type { Figure } from './iso';
 import { viewOf } from './iso';
 

@@ -11,11 +11,11 @@ import {
   CAMERA_SESSION_PROTOCOL,
   CAMERA_SIGNAL_MAX_BYTES,
   type CameraServerMessage,
-} from '../../shared/wireless-camera';
-import { isLocalAddress, isLoopback, plainAddress } from '../network/addresses';
-import { RateLimiter } from '../network/limits';
-import { connectionSeats, HELLO_WITHIN_MS, PairedSeats, socketSeat } from '../network/paired-seats';
-import { listWebFiles, type WebFile } from '../network/web-files';
+} from '../../shared/phones/wireless-camera';
+import { isLocalAddress, isLoopback, plainAddress } from '../network/server/addresses';
+import { RateLimiter } from '../network/server/limits';
+import { connectionSeats, HELLO_WITHIN_MS, PairedSeats, socketSeat } from '../network/phones/paired-seats';
+import { listWebFiles, type WebFile } from '../network/server/web-files';
 import type { CameraSignalingHub, CameraInvitation, CameraPhoneLease } from './signaling-hub';
 
 export interface CameraSecureServerOptions {

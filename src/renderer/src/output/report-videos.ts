@@ -3,8 +3,8 @@ import {
   type ReportedDeckClip,
   REPORTED_VIDEOS_MAX,
   type ReportedVideo,
-} from '../../../shared/screens';
-import { decodedFrames } from '../render/no-picture';
+} from '../../../shared/screens/screens';
+import { decodedFrames } from '../render/video/no-picture';
 
 /**
  * The videos on an output's page for its report (a-heartlog, measuring only; macp9: on CI's late Mac an output's
@@ -22,7 +22,7 @@ export function reportedVideos(videos: Iterable<HTMLVideoElement>): ReportedVide
 }
 
 /**
- * A deck step's playing clip on the page (render/DeckStep.tsx marks it so, its file's id with it): not the next click's
+ * A deck step's playing clip on the page (render/deck/DeckStep.tsx marks it so, its file's id with it): not the next click's
  * clip waiting out of sight ("preparing"), the step's hold, or one the Preloader loaded ahead.
  */
 export const DECK_CLIP_SELECTOR = 'video[data-deck-video="clip"][data-media-id]';

@@ -1,4 +1,4 @@
-import { asSaved } from '../../../shared/as-saved';
+import { asSaved } from '../../../shared/decks/as-saved';
 import {
   canBeSaved,
   type EditDoc,
@@ -6,11 +6,11 @@ import {
   onlyChanged,
   type SlidesNow,
   slidesOf,
-} from '../../../shared/slide-edit';
+} from '../../../shared/decks/slide-edit';
 import { closeSlideEditor, type EditStep, isDirty, useEditor } from './editor-store';
 import { findSlide, mapSlide } from './ops';
 import { named } from './slide-actions';
-import { pauseTyping } from './TextBoxEditor';
+import { pauseTyping } from './words/TextBoxEditor';
 
 export interface Saving {
   /** Over a change made somewhere else since the slides were opened. */

@@ -24,13 +24,13 @@ import { unitTempEnv } from './scripts/temp-root.mjs';
 // stayed over it through every pass (reh1 win-R03, Xeon 8370C), where the same tree passed on 20 other runners, the
 // slower ones only after its later passes. Its bound and every frame it times stay the same.
 const SERIAL_TESTS = [
-  'src/main/db/library-list.test.ts',
-  'src/main/db/search-budget.test.ts',
-  'src/main/log-scrub-speed.test.ts',
-  'src/main/release-checks/fetch-download.test.ts',
-  'src/main/testing/work-time.test.ts',
-  'src/shared/appearance/derive.test.ts',
-  'src/shared/lt-motion-29/frame-cost.test.ts',
+  'src/main/db/library/library-list.test.ts',
+  'src/main/db/library/search-budget.test.ts',
+  'src/main/logs/log-scrub-speed.test.ts',
+  'tests/rules/releasing/fetch-download.test.ts',
+  'src/main/testing/processes/work-time.test.ts',
+  'src/shared/appearance/colours/derive.test.ts',
+  'src/shared/lower-thirds/motion/kit/frame-cost.test.ts',
 ];
 
 /**
@@ -39,14 +39,14 @@ const SERIAL_TESTS = [
  * reaches the old art of flowers and lamps. Until alpha.31 someone had to start them by hand.
  */
 const BESIDE_THE_WINDOW_TESTS = [
-  'tests/e2e/ui29-lt-art-source.test.ts',
-  'tests/e2e/ui29-lt-lifecycle-source.test.ts',
-  'tests/e2e/ui29-lt-phone-source.test.ts',
-  'tests/e2e/ui29-lt-readability-source.test.ts',
-  'tests/e2e/ui29-lt-takeover-steps.test.ts',
-  'tests/e2e/ui29-operator-budget.test.ts',
-  'tests/e2e/ui29-operator-motion-guards.test.ts',
-  'tests/e2e/ui29-operator-motion-press.test.ts',
+  'tests/e2e/lower-thirds/drawn/lt-art-source.test.ts',
+  'tests/e2e/lower-thirds/drawn/lt-lifecycle-source.test.ts',
+  'tests/e2e/lower-thirds/lt-phone-source.test.ts',
+  'tests/e2e/lower-thirds/lt-readability-source.test.ts',
+  'tests/e2e/lower-thirds/drawn/lt-takeover-steps.test.ts',
+  'tests/e2e/top-bar-and-tools/operator-budget.test.ts',
+  'tests/e2e/top-bar-and-tools/operator-motion-guards.test.ts',
+  'tests/e2e/top-bar-and-tools/operator-motion-press.test.ts',
 ];
 
 /**
@@ -56,10 +56,10 @@ const BESIDE_THE_WINDOW_TESTS = [
  * tests import the real ones.
  */
 const PIECES = {
-  'LowerThirdView.tsx': 'lower-third-drawing-load',
-  'HallMessages.tsx': 'message-motion-load',
+  'lower-third/LowerThirdView.tsx': 'lower-third-drawing-load',
+  'slide/HallMessages.tsx': 'message-motion-load',
 };
-const PIECES_NOW = resolve('src/renderer/src/render/lower-third-drawing-now.ts');
+const PIECES_NOW = resolve('src/renderer/src/render/lower-third/lower-third-drawing-now.ts');
 const piecesNow = {
   name: 'drashti-pieces-now',
   enforce: 'pre' as const,
@@ -87,14 +87,14 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'unit',
-          include: ['src/**/*.test.{ts,tsx}', ...BESIDE_THE_WINDOW_TESTS],
+          include: ['src/**/*.test.{ts,tsx}', 'tests/rules/**/*.test.{ts,tsx}', ...BESIDE_THE_WINDOW_TESTS],
           exclude: SERIAL_TESTS,
           // Its temporary files in /dev/shm when the run found a tmpfs with room there (Linux only;
           // scripts/vitest-electron.mjs says which in its log). The speed project stays on disk.
           env: unitTempEnv(),
           // F9's folder sync, recorded and never on the disk (a full disk flush on a Mac, after each flushed save):
           // no unit row can see its effect. folder-sync.test.ts takes the real one (the lead's 20:57 ruling).
-          setupFiles: ['src/main/testing/unit-folder-sync.ts'],
+          setupFiles: ['src/main/testing/processes/unit-folder-sync.ts'],
           sequence: { groupOrder: 0 },
         },
       },

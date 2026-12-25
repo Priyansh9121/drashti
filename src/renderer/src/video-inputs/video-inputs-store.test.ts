@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { VideoInput, VideoInputsView } from '../../../shared/video-inputs';
+import type { VideoInput, VideoInputsView } from '../../../shared/video-and-sound/video-inputs';
 import { connectVideoInputs, useVideoInputs } from './video-inputs-store';
 import { inputOfName } from './words';
 

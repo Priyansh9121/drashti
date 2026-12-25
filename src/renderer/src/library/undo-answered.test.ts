@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RevisionResult } from '../../../shared/library';
+import type { RevisionResult } from '../../../shared/library/library';
 
 /*
  * Undo of a kept change that main answers with nothing put back (gatekeeper27 P8): main says "There is nothing to undo
@@ -40,8 +40,8 @@ beforeEach(() => {
 });
 
 async function loaded() {
-  const undo = await import('./undo');
-  const { useMode } = await import('../operator/mode-store');
+  const undo = await import('./undo/undo');
+  const { useMode } = await import('../operator/top-bar/mode-store');
   const { useNotice } = await import('../operator/actions');
   useMode.setState({ mode: 'pro' });
   useNotice.setState({ text: null });

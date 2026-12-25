@@ -1,5 +1,5 @@
 import type { IpcMainInvokeEvent } from 'electron';
-import { IPC } from '../../shared/ipc';
+import { IPC } from '../../shared/bridge/ipc';
 import { handle } from '../ipc/handle';
 
 /**

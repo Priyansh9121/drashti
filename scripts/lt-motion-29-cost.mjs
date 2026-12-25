@@ -1,5 +1,5 @@
 // The lower-third motions' cost probe (SC-PERF): times scene() and frame() of every alpha.29 lower-third motion
-// (src/shared/lt-motion-29/frame-cost.run.ts) in Vitest inside Electron's own Node, as the unit suite runs, on its
+// (src/shared/lower-thirds/motion/kit/frame-cost.run.ts) in Vitest inside Electron's own Node, as the unit suite runs, on its
 // own config (never the unit suite's). Prints the table; with --out <file>, also writes the table there.
 //   node scripts/lt-motion-29-cost.mjs [--out <file.md>]
 import { spawnSync } from 'node:child_process';

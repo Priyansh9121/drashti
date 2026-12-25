@@ -15,7 +15,7 @@ import {
   windowMayStart,
   windowWarms,
 } from './opening-order';
-import { OPENING_UNSEEN_HOLD_MS } from '../../../shared/opening';
+import { OPENING_UNSEEN_HOLD_MS } from '../../../shared/wallpapers/opening';
 
 /*
  * The order of Drashti's start under the opening (Session 57, item 6). On CI's Mac the window starting underneath took

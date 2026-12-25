@@ -1,28 +1,28 @@
-import { useConsolePage30 } from '../ui/use-console-page30';
+import { useConsolePage30 } from '../ui/buttons/use-console-page';
 import { type DragEvent, useEffect, useId, useRef, useState } from 'react';
-import { droppedPaths, hasFiles } from '../playlists/drag';
-import { panelTakes } from '../../../shared/sabha-flow-drop';
-import { NO_FLOW } from '../../../shared/sabha-flow-lines';
+import { droppedPaths, hasFiles } from '../playlists/rows/drag';
+import { panelTakes } from '../../../shared/sabha-flow/sabha-flow-drop';
+import { NO_FLOW } from '../../../shared/sabha-flow/sabha-flow-lines';
 import { useWhatIsThis } from '../help/WhatIsThis';
 import { useOperateOnly } from '../simple/simple-features-store';
-import { SPACE_PILL } from '../operator/space-pill';
-import { Button, IconButton } from '../ui/Button';
-import { ConfirmDialog } from '../ui/Dialog';
-import { cx } from '../ui/cx';
-import { DropCover } from '../ui/DropCover';
-import { kindsOf, useFilesOver } from '../ui/files-over';
-import { FileText, ListOrdered, RefreshCw, Trash2, X } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { LineFigure } from '../ui/LineFigure';
-import { EmptyState, Loading } from '../ui/States';
-import { TabPanel, Tabs } from '../ui/Tabs';
+import { SPACE_PILL } from '../operator/keys/space-pill';
+import { Button, IconButton } from '../ui/buttons/Button';
+import { ConfirmDialog } from '../ui/dialogs/Dialog';
+import { cx } from '../ui/drawing/cx';
+import { DropCover } from '../ui/lists/DropCover';
+import { kindsOf, useFilesOver } from '../ui/lists/files-over';
+import { FileText, ListOrdered, RefreshCw, Trash2, X } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { LineFigure } from '../ui/drawing/LineFigure';
+import { EmptyState, Loading } from '../ui/panels/States';
+import { TabPanel, Tabs } from '../ui/panels/Tabs';
 import { FlowNowNext } from './FlowNowNext';
 import type { FlowView } from './FlowViews';
 import { FlowReadList, FlowStatusNotice, flowViews } from './FlowViews';
 import { FlowPage } from './FlowPage';
-import { TodayCalendar } from '../operator/StatusBar';
-import { backToSpaceKey } from '../operator/left-fold';
-import { useLibraryTab } from '../library/library-store';
+import { TodayCalendar } from '../operator/notices/StatusBar';
+import { backToSpaceKey } from '../operator/layout/columns/left-fold';
+import { useLibraryTab } from '../library/list/library-store';
 import { FlowItemDialog, type FlowItemTarget } from './FlowItemDialog';
 import {
   canAddItem,
@@ -55,7 +55,7 @@ import {
  * flowedit10): a row's Edit, Add item below and Remove, its right-click menu's Add item above… too, and Add item;
  * the PDF and its page stay as they are (FlowViews.tsx, FlowItemDialog.tsx). A PDF dropped on it, or on its button, in
  * Pro Mode is the running order (alpha.24, QA24-FLOWDROP-1); any other drop, and every drop in Simple Mode, goes by to
- * the window's import of files dropped anywhere (shared/sabha-flow-drop.ts panelTakes).
+ * the window's import of files dropped anywhere (shared/sabha-flow/sabha-flow-drop.ts panelTakes).
  */
 
 const TABS: { id: FlowView; label: string }[] = [
@@ -83,7 +83,7 @@ const takeDrop = (e: DragEvent, setup: boolean): boolean => {
 
 /**
  * The Sabha flow button (flowspace27), beside Library at the top of the left column while both spaces are shut
- * (operator/LibrarySheet.tsx SpaceButtons): it opens the Sabha flow's space. A PDF dropped on it in Pro Mode opens the
+ * (operator/layout/LibrarySheet.tsx SpaceButtons): it opens the Sabha flow's space. A PDF dropped on it in Pro Mode opens the
  * space and is the running order, as a drop on the folded heading was; anything else goes by, untouched.
  */
 export function SabhaFlowButton() {
@@ -110,7 +110,7 @@ export function SabhaFlowButton() {
       data-dragging={over ? 'true' : undefined}
       aria-expanded={false}
       aria-controls="sabha-flow-space"
-      // A target of its own, as a row is: the one row drop (ui/row-drop.css: warmed by colour, a field line drawn out
+      // A target of its own, as a row is: the one row drop (ui/lists/row-drop.css: warmed by colour, a field line drawn out
       // from its centre; alpha.28 UI P2, left audit B4; a heading ring before).
       className={cx(
         'min-w-max flex-1 justify-start',

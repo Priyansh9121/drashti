@@ -5,7 +5,7 @@ import { defineConfig } from 'electron-vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { type Plugin, transformWithEsbuild } from 'vite';
-import { busyAsDisabled, groupHasAsSubject } from './src/main/css-group-has';
+import { busyAsDisabled, groupHasAsSubject } from './src/main/styles-build/css-group-has';
 
 /**
  * React Fast Refresh injects an inline script in development only. Allow it
@@ -49,9 +49,9 @@ function pdfjsData(): Plugin {
  * the built bundle (scripts/check-launch-first.mjs); only index.ts reaches these modules, no worker.
  */
 const LAUNCH_GUARD_FILES = [
-  '/src/main/launch-guard.ts',
-  '/src/main/launch-policy.ts',
-  '/src/main/switches.ts',
+  '/src/main/app/launch-guard.ts',
+  '/src/main/app/launch-policy.ts',
+  '/src/main/app/switches.ts',
 ];
 
 /** The chunk a main-process module goes in: the launch guard's own, or Rollup's choice (undefined). */
@@ -112,7 +112,7 @@ const LATER_PIECE =
 
 /**
  * The built stylesheets with Tailwind's group-has selectors written with their class last: the same selectors, so the
- * page's :has() invalidation is never "the whole subtree" (src/main/css-group-has.ts; sc-panim, alpha.29); and each
+ * page's :has() invalidation is never "the whole subtree" (src/main/styles-build/css-group-has.ts; sc-panim, alpha.29); and each
  * rule for a disabled key is for a busy one too (there as well).
  */
 function groupHasSubject(): Plugin {
@@ -135,7 +135,7 @@ export default defineConfig({
         // The workers are bundles of their own, started as utility processes.
         input: {
           index: resolve('src/main/index.ts'),
-          'import-worker': resolve('src/main/import/worker.ts'),
+          'import-worker': resolve('src/main/import/work/worker.ts'),
           'pptx-reader-worker': resolve('src/main/documents/pptx-reader-worker.ts'),
           'pdf-geometry-worker': resolve('src/main/documents/pdf-geometry-worker.ts'),
           // The stream worker: encoding, sending and recording (src/main/stream/worker/worker.ts).
@@ -154,8 +154,8 @@ export default defineConfig({
           // The events process: events out, at the lowest priority (src/main/events/worker.ts).
           'events-worker': resolve('src/main/events/worker.ts'),
           // The QR worker (Q60-28): a QR code's pictures, drawn and read back off Main's thread, one code at a time
-          // (src/main/library/qr-worker.ts).
-          'qr-worker': resolve('src/main/library/qr-worker.ts'),
+          // (src/main/library/qr/qr-worker.ts).
+          'qr-worker': resolve('src/main/library/qr/qr-worker.ts'),
           // The report worker (x49, Help › Report a Problem…): a report's files, made off Main's thread, below normal
           // priority (src/main/report/report-worker.ts).
           'report-worker': resolve('src/main/report/report-worker.ts'),
@@ -193,7 +193,7 @@ export default defineConfig({
     esbuild: { keepNames: true },
     build: {
       // Minified (alpha.28, perf28): each window starts with about half the JavaScript to read, and phones fetch less
-      // over the mandir's Wi-Fi (tests/e2e/page-weight.spec.ts). electron-vite leaves the renderer unminified.
+      // over the mandir's Wi-Fi (tests/e2e/start-and-quit/page-weight.spec.ts). electron-vite leaves the renderer unminified.
       minify: 'esbuild',
       // The network's pages run in phones' browsers too: Safari 16.4 on an iPhone is the oldest
       // (Tailwind's styles need it), so the code is built for that as well as Electron's Chromium.
@@ -211,7 +211,7 @@ export default defineConfig({
           node: resolve('src/renderer/node.html'),
           // The component gallery, for development (Diagnostics > Component Gallery).
           gallery: resolve('src/renderer/gallery.html'),
-          // Pages for phones, tablets and browsers on the local network (src/main/network/web-files.ts).
+          // Pages for phones, tablets and browsers on the local network (src/main/network/server/web-files.ts).
           pair: resolve('src/renderer/pair.html'),
           remote: resolve('src/renderer/remote.html'),
           camera: resolve('src/renderer/camera.html'),

@@ -1,6 +1,6 @@
-import type { OnSlide } from '../../../shared/picture-on-slide';
-import type { MenuEntry } from '../ui/Menu';
-import { Bookmark, FolderOpen, Pencil, SlidersHorizontal, SquarePen, Trash2 } from '../ui/icons';
+import type { OnSlide } from '../../../shared/slides/picture-on-slide';
+import type { MenuEntry } from '../ui/dialogs/Menu';
+import { Bookmark, FolderOpen, Pencil, SlidersHorizontal, SquarePen, Trash2 } from '../ui/drawing/icons';
 
 /*
  * The one right-click menu (Session 55, Part 14): every file, folder, video, sound and picture, wherever it shows

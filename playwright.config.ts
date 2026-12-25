@@ -43,11 +43,11 @@ export const FIRST_ON_MAC = [
  * one of the two lists.
  */
 export const WEBKIT_ON_MAC = [
-  'a30-auto-pair',
-  'a30-phone-sheet-drag',
-  'a30-phone-viewport',
-  'a31-code-boxes',
-  'a31-late-pieces',
+  'auto-pair',
+  'phone-sheet-drag',
+  'phone-viewport',
+  'code-boxes',
+  'late-pieces',
   'access-devices',
   'audience-pixels',
   'chat-remote-keyboard',
@@ -108,16 +108,14 @@ const suite = defineConfig({
       ? []
       : ['**/caption-ai-chain.spec.ts', '**/caption-ai-real.spec.ts']),
     // Every lower third from before alpha.29 saved, shown and found again: a long sweep, run with its input.
-    ...(process.env['UI29_LT_SAVED'] ? [] : ['**/ui29-lt-saved-app.spec.ts']),
+    ...(process.env['UI29_LT_SAVED'] ? [] : ['**/lt-saved-app.spec.ts']),
     // The flash check of all 108 templates saved before alpha.29 (about 17 min on a Mac): a long sweep, so it is run
     // with its input, UI29_FLASH_SAVED=1, and kept out of the gate's parts (the lead, 16 Dec 2026). The default suite
     // keeps a saved template of each tier (flash-29-bright, -screens, -studio, -reduced).
-    ...(process.env['UI29_FLASH_SAVED'] ? [] : ['**/flash-29-saved.spec.ts']),
-    // alpha.30's "never blank" frame checks (tests/e2e/never-blank.ts: every frame of every screen, 100 ms waits between
+    ...(process.env['UI29_FLASH_SAVED'] ? [] : ['**/flash-saved.spec.ts']),
+    // alpha.30's "never blank" frame checks (tests/e2e/helpers/seeing/never-blank.ts: every frame of every screen, 100 ms waits between
     // a page's own frames a fault): strict local runs, with their input, A30_NEVER_BLANK=1 (CI's VMs draw slower).
-    ...(process.env['A30_NEVER_BLANK']
-      ? []
-      : ['**/a30-mode-switch.spec.ts', '**/a30-never-blank-oracle.spec.ts']),
+    ...(process.env['A30_NEVER_BLANK'] ? [] : ['**/mode-switch.spec.ts', '**/never-blank-oracle.spec.ts']),
   ],
   // One temporary folder for the run, removed at the end (tests/global-setup.ts).
   globalSetup: './tests/global-setup.ts',
@@ -134,10 +132,10 @@ const suite = defineConfig({
   forbidOnly: Boolean(process.env['CI']),
   failOnFlakyTests: Boolean(process.env['CI']),
   retries: process.env['CI'] ? 1 : 0,
-  // On CI each failed attempt is also said as it ends (FAIL_TEXT, tests/e2e/fail-text-reporter.ts): a run cancelled
+  // On CI each failed attempt is also said as it ends (FAIL_TEXT, tests/e2e/helpers/fail-text-reporter.ts): a run cancelled
   // before the list reporter's end block (GA29i, 17 Dec) still says what failed and why.
   reporter: process.env['CI']
-    ? [['list'], ['./tests/e2e/fail-text-reporter.ts'], ['html', { open: 'never' }]]
+    ? [['list'], ['./tests/e2e/helpers/fail-text-reporter.ts'], ['html', { open: 'never' }]]
     : 'list',
   use: { trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   // A test's own folder (its crash files, Session 39, among them) is kept only when it fails, so a failed

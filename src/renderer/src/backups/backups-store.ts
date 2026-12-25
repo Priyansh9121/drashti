@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { ScheduledBackupsView } from '../../../shared/backups';
+import type { ScheduledBackupsView } from '../../../shared/library/backups';
 
 /* Scheduled backups in the operator window (Session 14): how they stand, and the dialog. */
 

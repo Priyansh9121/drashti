@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { OPENING_MS, openingSoundCurve, openingSoundUrl } from '../../../shared/opening';
+import { OPENING_MS, openingSoundCurve, openingSoundUrl } from '../../../shared/wallpapers/opening';
 import { openingSound } from './opening-sound';
 
 /*

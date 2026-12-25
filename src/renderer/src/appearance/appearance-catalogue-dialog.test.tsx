@@ -1,18 +1,18 @@
-import { APPROVED_APPEARANCES_30 } from '../../../shared/appearance/approved-appearance30';
-import { familyOf } from '../../../shared/appearance/appearances';
+import { APPROVED_APPEARANCES_30 } from '../../../shared/appearance/colours/approved-appearance';
+import { familyOf } from '../../../shared/appearance/colours/appearances';
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import type { Appearance, AppearanceView } from '../../../shared/appearance/appearances';
-import { CORE_COMBINATIONS } from '../../../shared/appearance/combination-manifest';
-import { combinationAppearance } from '../../../shared/appearance/combination-appearance.fixture';
-import { parseDraftCatalogue } from '../../../shared/appearance/draft-combination-schema';
+import type { Appearance, AppearanceView } from '../../../shared/appearance/colours/appearances';
+import { CORE_COMBINATIONS } from '../../../shared/appearance/combinations/combination-manifest';
+import { combinationAppearance } from '../../../shared/appearance/combinations/combination-appearance.fixture';
+import { parseDraftCatalogue } from '../../../shared/appearance/combinations/draft-combination-schema';
 import mirror from '../../../shared/appearance/catalogues/mirror.json';
 import { AppearancePreview } from './AppearancePreview';
 import { AppearanceDialog, FollowPreview } from './AppearanceDialog';
 import type * as AppearanceStoreModule from './appearance-store';
-import type * as DialogModule from '../ui/Dialog';
-import { COLOUR_COUNT, COLOUR_GROUPS } from '../../../shared/appearance/colour-count.fixture';
+import type * as DialogModule from '../ui/dialogs/Dialog';
+import { COLOUR_COUNT, COLOUR_GROUPS } from '../../../shared/appearance/colours/colour-count.fixture';
 
 const state = vi.hoisted(() => ({ view: null as AppearanceView | null }));
 vi.mock('./appearance-store', async (original) => ({
@@ -22,7 +22,7 @@ vi.mock('./appearance-store', async (original) => ({
   ) => select({ open: true, view: state.view, problem: null }),
   useArrangementSelection: () => ({ arrangement: 'mirror', chooseArrangement: () => Promise.resolve() }),
 }));
-vi.mock('../ui/Dialog', async (original) => ({
+vi.mock('../ui/dialogs/Dialog', async (original) => ({
   ...(await original<typeof DialogModule>()),
   Dialog: ({ children }: { children: ReactNode }) => <section>{children}</section>,
 }));

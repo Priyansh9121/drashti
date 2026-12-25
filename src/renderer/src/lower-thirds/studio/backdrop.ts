@@ -1,7 +1,11 @@
-import type { PictureLook } from '../../../../shared/picture-look';
-import type { LiveUnseen, StudioLiveMessage, StudioLivePicture } from '../../../../shared/studio-live';
-import type { ChosenWallpaper } from '../../../../shared/wallpapers';
-import { readPersisted, writePersisted } from '../../ui/persist';
+import type { PictureLook } from '../../../../shared/slides/picture-look';
+import type {
+  LiveUnseen,
+  StudioLiveMessage,
+  StudioLivePicture,
+} from '../../../../shared/lower-thirds/studio-live';
+import type { ChosenWallpaper } from '../../../../shared/wallpapers/wallpapers';
+import { readPersisted, writePersisted } from '../../ui/panels/persist';
 
 /*
  * What is behind the Lower Thirds studio's preview (Session 55, Part 16: Dark, Light or Picture; alpha.22, the owner:
@@ -16,7 +20,7 @@ import { readPersisted, writePersisted } from '../../ui/persist';
  *   window, and says so then (main/lower-thirds/live-copy.ts).
  * - Dark and Light, plain, as before.
  *
- * The choice is remembered on this computer, as the template picker's favourites are (ui/persist.ts).
+ * The choice is remembered on this computer, as the template picker's favourites are (ui/panels/persist.ts).
  */
 
 export type Backdrop = 'wallpaper' | 'live' | 'dark' | 'light';
@@ -28,7 +32,7 @@ export const BACKDROP_NAMES: Record<Backdrop, string> = {
   light: 'Light',
 };
 export const DEFAULT_BACKDROP: Backdrop = 'wallpaper';
-/** Where it is remembered (ui/persist.ts). */
+/** Where it is remembered (ui/panels/persist.ts). */
 export const BACKDROP_KEY = 'lower-third-studio-backdrop';
 export const NO_WALLPAPER = 'No wallpaper chosen';
 export const NO_LIVE = 'No live picture to show';

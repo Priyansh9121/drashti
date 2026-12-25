@@ -1,4 +1,4 @@
-import type { Db } from './database';
+import type { Db } from './base/database';
 
 /**
  * Where a removed row stood in its list (these list by rowid), so that Undo puts it back there (alpha.31). Kept until

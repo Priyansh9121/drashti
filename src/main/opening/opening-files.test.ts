@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { OPENING_COPY_MAX_BYTES, OPENING_SOUND_MAX_BYTES } from '../../shared/opening';
+import { OPENING_COPY_MAX_BYTES, OPENING_SOUND_MAX_BYTES } from '../../shared/wallpapers/opening';
 import {
   dropSoundCopy,
   keepSoundCopy,

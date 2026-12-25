@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { StreamProfile, StreamStatus } from '../../shared/stream';
+import type { StreamProfile, StreamStatus } from '../../shared/stream/stream';
 import { type SecureStorage, StreamKeyStore } from './key-store';
 import { StreamService, type StreamServiceDeps } from './stream-service';
 import type { FromStreamWorker, WorkerLive, WorkerStatus } from './worker/protocol';

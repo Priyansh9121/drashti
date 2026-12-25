@@ -5,7 +5,7 @@ import type {
   StreamDestination,
   StreamProfile,
   StreamProfileInput,
-} from '../../../shared/stream';
+} from '../../../shared/stream/stream';
 import {
   MAX_PLACES,
   placeName,
@@ -14,21 +14,21 @@ import {
   STREAM_PRESETS,
   uploadNeededMbps,
   YOUTUBE_RTMPS_URL,
-} from '../../../shared/stream';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { Field, Select, Slider, TextInput } from '../ui/Field';
-import { HoldButton } from '../ui/HoldButton';
-import { KeyRound, Plus, Trash2 } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { SectionTitle } from '../ui/Panel';
-import { Loading } from '../ui/States';
-import { Toggle } from '../ui/Toggle';
+} from '../../../shared/stream/stream';
+import { Button } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { Field, Select, Slider, TextInput } from '../ui/panels/Field';
+import { HoldButton } from '../ui/buttons/HoldButton';
+import { KeyRound, Plus, Trash2 } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { SectionTitle } from '../ui/panels/Panel';
+import { Loading } from '../ui/panels/States';
+import { Toggle } from '../ui/buttons/Toggle';
 import { loadProfiles, streamAction, useStream, watchProgram } from './stream-store';
 import { STREAM_FAILED } from './stream-failed-words';
 import { saveTypedKey } from './key-form';
-import { keyInAddress } from '../../../shared/stream-schema';
-import { cutText } from '../../../shared/text';
+import { keyInAddress } from '../../../shared/stream/stream-schema';
+import { cutText } from '../../../shared/words/text';
 import { RecordingFolder } from './RecordButton';
 import { VideoOutSettings } from './VideoOutSettings';
 import { YouTubeSettings } from './YouTubeSettings';

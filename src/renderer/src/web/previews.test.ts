@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { drawnWidth } from '../render/previews';
+import { drawnWidth } from '../render/slide/previews';
 import { devicePictures, type PictureFetch } from './previews';
 
 /*

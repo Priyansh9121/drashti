@@ -16,7 +16,7 @@
     visibility: hidden;
   }
 }
-/* On Chat's key it is a lamp in the corner, as every running tool's is (styles/shine31.css). */
+/* On Chat's key it is a lamp in the corner, as every running tool's is (styles/shine.css). */
 [data-tool-status] [data-envelope] {
   fill: #1b1519;
   stroke-width: 1.5;
@@ -32,9 +32,9 @@
     transform: translateY(-4px);
   }
 }
-html[data-console-motion30='on'] body:not([data-by-key]) [data-envelope] :is([data-flap], [data-letter]) {
+html[data-console-motion='on'] body:not([data-by-key]) [data-envelope] :is([data-flap], [data-letter]) {
   transition: transform var(--a30-move) var(--a30-out);
 }
-html[data-console-motion30='on'] body:not([data-by-key]) [data-envelope] [data-letter] {
+html[data-console-motion='on'] body:not([data-by-key]) [data-envelope] [data-letter] {
   transition-delay: calc(var(--a30-move) / 2);
 }

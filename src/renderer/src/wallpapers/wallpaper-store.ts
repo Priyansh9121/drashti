@@ -1,13 +1,13 @@
-import { importSucceeded30, runWork30 } from '../operator/operator-work30';
+import { importSucceeded30, runWork30 } from '../operator/start/operator-work';
 import { create } from 'zustand';
-import type { Wallpaper, WallpaperResult, WallpapersView } from '../../../shared/wallpapers';
-import { refusedWords } from '../../../shared/wallpapers';
+import type { Wallpaper, WallpaperResult, WallpapersView } from '../../../shared/wallpapers/wallpapers';
+import { refusedWords } from '../../../shared/wallpapers/wallpapers';
 import { askRenameWithUndo } from '../files/rename-in-window';
-import { useConvert } from '../library/convert-store';
-import { copyFor } from '../library/converting';
-import { importPaths } from '../library/import-store';
-import { showImportNotice } from '../library/import-notices';
-import { inParts, pushRemoval } from '../library/undo';
+import { useConvert } from '../library/videos/convert-store';
+import { copyFor } from '../library/videos/converting';
+import { importPaths } from '../library/import/import-store';
+import { showImportNotice } from '../library/import/import-notices';
+import { inParts, pushRemoval } from '../library/undo/undo';
 import { useNotice } from '../operator/actions';
 import { drawQuotes } from './quote-pictures';
 

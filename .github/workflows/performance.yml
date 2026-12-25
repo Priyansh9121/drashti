@@ -1,6 +1,6 @@
 name: Performance
 
-# The performance check (README, "Performance check"), started by hand only:
+# The performance check (docs/reference/performance.md), started by hand only:
 # CI machines are virtual and stall now and then, so their timings say
 # little about the mandir's computers. Useful to compare one change with
 # another on the same kind of runner; the real answer comes from running the
@@ -153,11 +153,11 @@ jobs:
       - name: Performance self-test (headless)
         if: inputs.video_cases_packaged == ''
         env:
-          # The local network on (this computer only) with this many devices on the feed (README, "Performance check").
+          # The local network on (this computer only) with this many devices on the feed (docs/reference/performance.md).
           DRASHTI_PERF_DEVICES: ${{ inputs.devices }}
-          # Output nodes on this computer following the show and copying media (README, "Performance check").
+          # Output nodes on this computer following the show and copying media (docs/reference/performance.md).
           DRASHTI_PERF_NODES: ${{ inputs.nodes }}
-          # An audio playlist playing meanwhile (README, "Performance check"): further down, with the scenarios.
+          # An audio playlist playing meanwhile (docs/reference/performance.md): further down, with the scenarios.
           # Or one long sound on the audio layer; and slide changes with no import (Session 15).
           DRASHTI_PERF_SOUND_CUE: ${{ inputs.sound_cue && '1' || '0' }}
           DRASHTI_PERF_NO_IMPORT: ${{ inputs.no_import && '1' || '0' }}
@@ -182,7 +182,7 @@ jobs:
           # The operator window's appearance (Session 43; tests only, never packaged): empty follows the computer.
           DRASHTI_TEST_APPEARANCE: ${{ inputs.appearance }}
           # Item 6 (Session 57): the animations scenario's motion probe on the screens and the operator window (tests
-          # only, never packaged; render/motion-probe.ts).
+          # only, never packaged; render/transition/big-moments/motion-probe.ts).
           DRASHTI_TEST_MOTION_PROBE: ${{ inputs.scenario == 'animations' && '1' || '' }}
         run: pnpm test:perf
       - name: Keep each slide change's raw times (90 days)

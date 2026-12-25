@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { NEW_LOWER_THIRD } from '../../../../shared/lower-thirds';
+import { NEW_LOWER_THIRD } from '../../../../shared/lower-thirds/lower-thirds';
 import {
   askedToClose,
   askWords,

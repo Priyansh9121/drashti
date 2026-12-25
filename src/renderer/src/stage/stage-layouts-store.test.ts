@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { MAX_STAGE_BOXES, newStageBox } from '../../../shared/stage-layouts';
-import type { StageLayout } from '../../../shared/stage-layouts';
+import { MAX_STAGE_BOXES, newStageBox } from '../../../shared/stage/stage-layouts';
+import type { StageLayout } from '../../../shared/stage/stage-layouts';
 import {
   addBox,
   bindStageTimerToBox,

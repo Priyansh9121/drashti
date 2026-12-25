@@ -1,6 +1,6 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { setPriority } from 'node:os';
-import { cutText } from '../../shared/text';
+import { cutText } from '../../shared/words/text';
 import { letGo } from '../system/let-go';
 import type { RawFormat, RawFrame, Sender } from './frames';
 

@@ -19,7 +19,7 @@ import {
   framesFrom,
   median,
   type Sound,
-} from '../e2e/av-sync';
+} from '../e2e/video/av-sync';
 import {
   importAndGetIds,
   launchApp,
@@ -29,9 +29,9 @@ import {
   outputReady,
   type PageGlobals,
   setUpScreen,
-} from '../e2e/helpers';
-import { freePort, streamPage, streamSoundPage, TEST_KEY } from '../e2e/stream-helpers';
-import { audioPage } from '../e2e/time-bar-helpers';
+} from '../e2e/helpers/helpers';
+import { freePort, streamPage, streamSoundPage, TEST_KEY } from '../e2e/helpers/shows/stream-helpers';
+import { audioPage } from '../e2e/helpers/seeing/time-bar-helpers';
 import { fitted, type Judged, judged, type Point, warmed } from './growth';
 import { youtube } from './long-evening';
 import {

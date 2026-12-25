@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
  * shows the keys while it is. Unit tests run without a page: the window's storage and its events are stand-ins.
  */
 
-/** The window's own storage, as ui/persist.ts reads it. */
+/** The window's own storage, as ui/panels/persist.ts reads it. */
 function storage(): Storage {
   const items = new Map<string, string>();
   return {

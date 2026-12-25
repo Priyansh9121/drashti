@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { readPptxDeck } from '../pictures';
+import { readPptxDeck } from '../pictures/pictures';
 import { powerPointPlan } from '../deck/plan';
 import { placeholderDeckMedia } from './make-deck';
 import { jpegSize, kindOf, placeholderDeck, placeholderPdf } from './timing-placeholders';

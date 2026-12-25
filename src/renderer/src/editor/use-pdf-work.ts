@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { slidesOf, type EditDoc, type EditSlide } from '../../../shared/slide-edit';
-import { PDF_CUT_WAIT, PDF_PAGES_WAIT, pdfAcknowledged, pdfOffAir } from '../../../shared/pdf-work';
-import { plural } from '../ui/text';
+import { slidesOf, type EditDoc, type EditSlide } from '../../../shared/decks/slide-edit';
+import { PDF_CUT_WAIT, PDF_PAGES_WAIT, pdfAcknowledged, pdfOffAir } from '../../../shared/pdf/pdf-work';
+import { plural } from '../ui/drawing/text';
 import {
   allowSourceContent,
   commit,
@@ -15,13 +15,13 @@ import {
 } from './editor-store';
 import type { MakeSlideBase } from './MakeSlideDialog';
 import { addSlideAfter, changeSlide, moveSlidesBy, slideWord } from './ops';
-import { isPdfPage, visibleEditorGroup } from './pdf-context';
-import type { PdfCanvasTool } from './pdf-marks';
-import type { PdfPagesPlace } from './PdfInsertDialog';
-import { turnPdfPageRight } from './pdf-page-ops';
-import { replacePdfPage, splitPdfPages } from './pdf-pages';
+import { isPdfPage, visibleEditorGroup } from './pdf/pdf-context';
+import type { PdfCanvasTool } from './pdf/pdf-marks';
+import type { PdfPagesPlace } from './pdf/PdfInsertDialog';
+import { turnPdfPageRight } from './pdf/pdf-page-ops';
+import { replacePdfPage, splitPdfPages } from './pdf/pdf-pages';
 import { actOnSlides } from './slide-actions';
-import { finishTextEditing } from './TextBoxEditor';
+import { finishTextEditing } from './words/TextBoxEditor';
 
 /*
  * What the editor does with a PDF's pages: which job is on, what is asked before it starts, and the jobs that need no

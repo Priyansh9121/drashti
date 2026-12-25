@@ -12,7 +12,7 @@ import {
   type ErrorReportConfig,
   type Incident,
 } from './protocol';
-import { writePrivateState } from '../state-file';
+import { writePrivateState } from '../files/state-file';
 export type { Incident } from './protocol';
 
 const stateSchema = z

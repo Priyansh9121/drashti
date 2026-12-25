@@ -1,18 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { contrastRatio, luminance, over } from '../../shared/contrast';
+import { contrastRatio, luminance, over } from '../../shared/words/contrast';
 import {
   APPROVED_COLOURS_30,
   approvedConsoleVars30,
   type ApprovedColour30,
-} from '../../shared/appearance/approved-look30';
-import { oklabMix } from '../../shared/appearance/oklab';
+} from '../../shared/appearance/colours/approved-look';
+import { oklabMix } from '../../shared/appearance/colours/oklab';
 
 /*
  * Made for a purpose (the owner, 25 Dec 2026: "60/30/10, use multiple premium colours to create some useful colour
  * combinations"). Each says on its card what it is for; here each has to earn it, and be better at it than the colours of
- * Day and night. The rules every colour keeps are in a31-approved-colours.test.ts and approved-look30.test.ts.
+ * Day and night. The rules every colour keeps are in approved-colours.test.ts and approved-look.test.ts.
  */
 const eight = APPROVED_COLOURS_30.filter((colour) => colour.group === 'Made for a purpose');
 const dayAndNight = APPROVED_COLOURS_30.filter((colour) => colour.group === 'Day and night');
@@ -212,7 +212,7 @@ describe('the eight made for a purpose', () => {
       ];
       // Half of a warm light on a cool pane came out beige in Clear Noon and brown in Denim and Copper.
       if (cool(t.s1) && !cool(chosen)) expect(ground, name).not.toBe('initial');
-      /** How much of it lies on a pane at most (ui/follow-light.css), and flat on a row, resting and pressed (glass-material.css). */
+      /** How much of it lies on a pane at most (ui/lists/follow-light.css), and flat on a row, resting and pressed (glass-material.css). */
       for (const [light = '', shares, on] of [
         [pane, [0.28], [t.s1, t.s2]],
         [ground, [0.24, 0.36], [t.bg, t.s1, t.s2]],
@@ -240,7 +240,7 @@ describe('the eight made for a purpose', () => {
       /:is\( ?(\.d-row[^)]*?) ?\):not\( ?:disabled, \[aria-disabled='true'\], \[aria-current='true'\], \[aria-selected='true'\] ?\):is\( ?:hover, :active ?\) \{([^}]*)\}/u.exec(
         css.replace(/\s+/gu, ' '),
       );
-    for (const row of ['.d-row', 'data-follow-row31', 'slide-thumb', 'menuitem', "role='option'", 'label'])
+    for (const row of ['.d-row', 'data-follow-row', 'slide-thumb', 'menuitem', "role='option'", 'label'])
       expect(rule?.[1]).toContain(row);
     for (const words of ['--color-muted', '--color-faint'])
       expect(rule?.[2]).toContain(`${words}: var(--console-tx);`);
@@ -251,7 +251,7 @@ describe('the eight made for a purpose', () => {
         vars['--console-hv'],
         vars['--console-hg'],
       ];
-      // The light that goes with the mouse, where it is strongest (ui/follow-light.css).
+      // The light that goes with the mouse, where it is strongest (ui/lists/follow-light.css).
       const own = t.kt !== t.tx;
       const follow =
         pane !== 'initial'

@@ -1,13 +1,13 @@
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { familyOf, type AppearanceView } from '../../../shared/appearance/appearances';
-import { combinationAppearance } from '../../../shared/appearance/combination-appearance.fixture';
-import { parseDraftCatalogue } from '../../../shared/appearance/draft-combination-schema';
+import { familyOf, type AppearanceView } from '../../../shared/appearance/colours/appearances';
+import { combinationAppearance } from '../../../shared/appearance/combinations/combination-appearance.fixture';
+import { parseDraftCatalogue } from '../../../shared/appearance/combinations/draft-combination-schema';
 import night from '../../../shared/appearance/catalogues/night.json';
 import { AppearanceDialog } from './AppearanceDialog';
 import type * as AppearanceStoreModule from './appearance-store';
-import type * as DialogModule from '../ui/Dialog';
+import type * as DialogModule from '../ui/dialogs/Dialog';
 
 /*
  * D092 (A29-OPEN-ITEMS-SWEEP; SC-DOCS-REPORT.md "Open issues"): the Appearance window's words as alpha.29's catalogues
@@ -33,7 +33,7 @@ vi.mock('./appearance-store', async (original) => ({
   ) => select({ open: true, view: state.view, problem: null }),
   useArrangementSelection: () => ({ arrangement: 'night', chooseArrangement: () => Promise.resolve() }),
 }));
-vi.mock('../ui/Dialog', async (original) => ({
+vi.mock('../ui/dialogs/Dialog', async (original) => ({
   ...(await original<typeof DialogModule>()),
   Dialog: ({ children }: { children: ReactNode }) => <section>{children}</section>,
 }));

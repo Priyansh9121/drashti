@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { type AccessView, LOCK_REASON_TEXT } from '../../../shared/access';
-import { type AppInfo, describeAppInfo } from '../../../shared/app-info';
-import { Button } from '../ui/Button';
+import { type AccessView, LOCK_REASON_TEXT } from '../../../shared/access/access';
+import { type AppInfo, describeAppInfo } from '../../../shared/help/app-info';
+import { Button } from '../ui/buttons/Button';
 import { LockCard } from './LockCard';
 import { LOCK_REASON_TITLE } from './lock-titles';
 

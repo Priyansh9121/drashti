@@ -9,7 +9,7 @@ import {
   ElectronSegmenter,
   OldEngineSegmenter,
   swapSegmenter,
-} from '../../../shared/old-grapheme-engine-fixture';
+} from '../../../shared/words/old-grapheme-engine-fixture';
 import { CHAT_POP_CHARS, popText } from './chat-pop';
 
 /** Where Electron's letters end in `text` (0 and the end included). */

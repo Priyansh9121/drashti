@@ -10,8 +10,8 @@ import {
 } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { AccessErrorCode } from '../../shared/access-protocol';
-import { REPORT_LIMITS, type ReportCallReport } from '../../shared/report';
+import type { AccessErrorCode } from '../../shared/access/access-protocol';
+import { REPORT_LIMITS, type ReportCallReport } from '../../shared/help/report';
 
 /*
  * Help › Report a Problem…'s outbox (x49, the owner's Q60-38 and his "Yes, all A" to Q60-42): each report in a folder of

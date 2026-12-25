@@ -1,8 +1,8 @@
 import { rm } from 'node:fs/promises';
-import { formatBytes } from '../../../shared/format';
+import { formatBytes } from '../../../shared/words/format';
 import { noRoomTo } from '../../plain-errors';
-import { diskFreeBytes } from '../media-store';
-import { KEEP_FREE_BYTES } from './bake';
+import { diskFreeBytes } from '../media/media-store';
+import { KEEP_FREE_BYTES } from './keynote/bake';
 
 /*
  * Room on the disk for a deck's videos and sounds as they are taken out of it (the security audit's PATH-5, X06).

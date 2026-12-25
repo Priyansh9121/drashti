@@ -3,8 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { EngineState } from '../../../shared/engine/state';
 import { initialEngineState } from '../../../shared/engine/state';
-import type { LiveGroupLook, Movement } from '../../../shared/looks';
-import { DEFAULT_LOWER_THIRD_LOOK } from '../../../shared/lower-thirds';
+import type { LiveGroupLook, Movement } from '../../../shared/controls/looks';
+import { DEFAULT_LOWER_THIRD_LOOK } from '../../../shared/lower-thirds/lower-thirds';
 import { ProgramView } from './ProgramView';
 
 /*
@@ -13,7 +13,7 @@ import { ProgramView } from './ProgramView';
  * Lower Thirds panel's own, and before, gave it no Movement, so it played Bold (LowerThirdView's default) in a Calm room.
  * The views are stand-ins that show what they were given.
  */
-vi.mock('../render/LowerThirdView', () => ({
+vi.mock('../render/lower-third/LowerThirdView', () => ({
   LowerThirdView: (props: { place: string; movement?: Movement }) =>
     createElement('i', {
       'data-stand-in': 'lower-third-view',
@@ -30,8 +30,8 @@ vi.mock('../render/Scene', () => ({
     }),
   MessageBanner: () => null,
 }));
-vi.mock('../render/LowerThird', () => ({ MovingLowerThird: () => null }));
-vi.mock('../render/CaptionsView', () => ({ CaptionsView: () => null }));
+vi.mock('../render/lower-third/LowerThird', () => ({ MovingLowerThird: () => null }));
+vi.mock('../render/captions-line/CaptionsView', () => ({ CaptionsView: () => null }));
 
 const CANVAS = { width: 1920, height: 1080 };
 

@@ -1,22 +1,22 @@
 import { create } from 'zustand';
-import type { TaskProgress } from '../../../shared/app-info';
+import type { TaskProgress } from '../../../shared/help/app-info';
 import type { CommandResult, EngineCommand } from '../../../shared/engine/commands';
 import type { LiveCursor, PlaylistCursor } from '../../../shared/engine/state';
 import { getCurrentEngineState } from '../engine/engine-store';
 import { seen, within } from '../engine/in-turn';
-import { requestRemoval } from '../library/import-store';
-import { undoRemoval } from '../library/undo';
-import { openLibrary, selectPresentation, useLibrary } from '../library/library-store';
-import { playOrder } from '../../../shared/order';
-import type { OperatorAction } from '../../../shared/keymap';
-import { SIMPLE_IDLE } from '../../../shared/keymap';
-import { videoCueReady } from '../../../shared/video-cue';
+import { requestRemoval } from '../library/import/import-store';
+import { undoRemoval } from '../library/undo/undo';
+import { openLibrary, selectPresentation, useLibrary } from '../library/list/library-store';
+import { playOrder } from '../../../shared/playlists/order';
+import type { OperatorAction } from '../../../shared/controls/keymap';
+import { SIMPLE_IDLE } from '../../../shared/controls/keymap';
+import { videoCueReady } from '../../../shared/video-and-sound/video-cue';
 import { usePractice } from '../practice/practice-store';
-import { useMode } from './mode-store';
-import { showKeysSheet } from './keys-sheet-store';
-import { useNotice } from './notice-store';
+import { useMode } from './top-bar/mode-store';
+import { showKeysSheet } from './keys/keys-sheet-store';
+import { useNotice } from './notices/notice-store';
 // logo-store uses dispatch from here; both only call each other when an action runs.
-import { toggleSwitch, turnOnIfOff } from './screen-switches-store';
+import { toggleSwitch, turnOnIfOff } from './top-bar/screen-switches-store';
 
 export { useNotice };
 
@@ -40,7 +40,7 @@ type Asked = Pick<LiveCursor, 'presentationId' | 'playlist'>;
 /**
  * The last go this window sent, until it is answered: what it asked for, and what the middle showed as it was sent. A
  * click on another row opens it at once, before the engine has it live, and for that moment Up next holds what it
- * showed (next-puts31.ts), never flashing the row's first slide.
+ * showed (next-puts.ts), never flashing the row's first slide.
  */
 export const useGoing31 = create<{ going: { asked: Asked; open: OpenView } | null }>(() => ({ going: null }));
 
@@ -164,7 +164,7 @@ export function nextStarts({ selectedId, doc, item }: OpenView): 'item' | 'prese
 
 /**
  * What Next starts now: what is open in the middle (nextStarts), unless that is what is live, which Next goes along; null
- * where it goes on from what is live, or does nothing. Up next asks the same (next-puts31.ts), so that what it shows is
+ * where it goes on from what is live, or does nothing. Up next asks the same (next-puts.ts), so that what it shows is
  * what Next puts up.
  */
 export function nextOpens(

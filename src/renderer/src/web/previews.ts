@@ -1,5 +1,5 @@
-import { PICTURE_WIDTHS, pictureStep } from '../../../shared/device-pictures';
-import type { PreviewLoader } from '../render/previews';
+import { PICTURE_WIDTHS, pictureStep } from '../../../shared/phones/device-pictures';
+import type { PreviewLoader } from '../render/slide/previews';
 import { current } from './device';
 
 /*

@@ -1,5 +1,5 @@
 // Check that Drashti finds and runs its own FFmpeg: DRASHTI_SELFTEST=ffmpeg
-// (src/main/stream/ffmpeg-selftest.ts) prints its version, whether it speaks
+// (src/main/stream/ffmpeg/ffmpeg-selftest.ts) prints its version, whether it speaks
 // RTMPS, and which H.264 encoders work here. And YouTube's two programs
 // (Session 25c, src/main/links/youtube-selftest.ts): yt-dlp and Deno run
 // (--version only), and Deno, started as yt-dlp starts it, cannot read a
@@ -8,10 +8,10 @@
 // The tests' seams (alpha.23, cap-realc): each packaged app is started asking for Chromium's fake camera and
 // microphone and for the fake microphone to play a placeholder WAV file (DRASHTI_TEST_FAKE_DEVICES,
 // DRASHTI_TEST_FAKE_SOUND_FILE) and for the stream-clock seam's clip (DRASHTI_TEST_STREAM_SOUND_FILE), and must turn on
-// none of Chromium's fake media switches and have no clip for its stream's page (src/main/fake-sound.ts).
+// none of Chromium's fake media switches and have no clip for its stream's page (src/main/sound/fake-sound.ts).
 // Unsafe switches (alpha.27, ELEC-3): each packaged app started with --remote-debugging-port=0 and
 // --ignore-certificate-errors must refuse before it starts anything: exit 78, name both switches (names only) and
-// never open the debugging port (src/main/launch-policy.ts). Again with -name, and on Windows /Name: every form
+// never open the debugging port (src/main/app/launch-policy.ts). Again with -name, and on Windows /Name: every form
 // Chromium's own parser reads, so the packaged app shows its matching and the guard's agree.
 //
 //   node scripts/check-ffmpeg.mjs             the built app in out/ (pnpm build first)

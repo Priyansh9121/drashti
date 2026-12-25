@@ -24,7 +24,7 @@ import crossDeskCatalogue from '../../shared/appearance/catalogues/cross-desk.js
 import innerSpineCatalogue from '../../shared/appearance/catalogues/inner-spine.json';
 import broadcastBridgeCatalogue from '../../shared/appearance/catalogues/broadcast-bridge.json';
 import pairedBaysCatalogue from '../../shared/appearance/catalogues/paired-bays.json';
-import type { DraftArrangement } from '../../shared/appearance/combination-manifest';
+import type { DraftArrangement } from '../../shared/appearance/combinations/combination-manifest';
 
 export const BUNDLED_CATALOGUES: Readonly<Record<DraftArrangement, unknown>> = Object.freeze({
   console: consoleCatalogue,

@@ -1,27 +1,27 @@
 import { useEffect, useState } from 'react';
 import type { EngineState } from '../../../shared/engine/state';
-import { playbackLeftMs } from '../../../shared/media';
-import type { WhenEnds } from '../../../shared/wallpapers';
+import { playbackLeftMs } from '../../../shared/video-and-sound/media';
+import type { WhenEnds } from '../../../shared/wallpapers/wallpapers';
 import {
   DEFAULT_WHEN_ENDS,
   inLastSeconds,
   LAST_SECONDS_MS,
   WHEN_ENDS,
   WHEN_ENDS_NAMES,
-} from '../../../shared/wallpapers';
+} from '../../../shared/wallpapers/wallpapers';
 import { useEngine } from '../engine/engine-store';
 import type { FileTarget } from '../files/file-menu';
 import { addFileMenuItems } from '../files/file-menu';
-import { pushRemoval } from '../library/undo';
+import { pushRemoval } from '../library/undo/undo';
 import { useNotice } from '../operator/actions';
-import { usePlaylists } from '../playlists/playlist-store';
-import { engineNow } from '../render/clock';
-import type { MenuEntry } from '../ui/Menu';
+import { usePlaylists } from '../playlists/panel/playlist-store';
+import { engineNow } from '../render/timer/clock';
+import type { MenuEntry } from '../ui/dialogs/Menu';
 
 /*
  * When a video ends (Session 55, Part 6, A): in each video's row's menu (the one right-click menu, Part 14), Wallpaper
  * (the default), Next item, Loop or Freeze, ticked as the row has it, kept per row with Undo. And a video's last 10
- * seconds (E): its row and the time under LIVE turn amber (the stage shows the time left: render/StageEndsIn.tsx).
+ * seconds (E): its row and the time under LIVE turn amber (the stage shows the time left: render/stage-screen/StageEndsIn.tsx).
  */
 
 /** A row's When it ends, as the open playlist has it. */

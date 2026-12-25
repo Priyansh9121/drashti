@@ -1,4 +1,4 @@
-import { STREAM_SOUND_QUIET_MS } from '../../../shared/stream';
+import { STREAM_SOUND_QUIET_MS } from '../../../shared/stream/stream';
 
 /**
  * How many of Chromium's 10 ms sound chunks the capture holds for its worker when the worker is held up. Chromium's

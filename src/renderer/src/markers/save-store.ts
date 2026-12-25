@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { SaveJob } from '../../../shared/trim';
+import type { SaveJob } from '../../../shared/video-and-sound/trim';
 
 /*
  * Save as MP4… (Session 26e): the saves going and ended, for the status bar

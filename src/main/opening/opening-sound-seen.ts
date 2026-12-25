@@ -1,8 +1,8 @@
-import { MEDIA_SCHEME } from '../../shared/media';
+import { MEDIA_SCHEME } from '../../shared/video-and-sound/media';
 
 /*
  * Tests only (P_EVIDENCE_V1, macp9, 9 Dec 2026): the opening sound's requests (drashti-media://opening-sound/…) as
- * Main's media scheme saw them, for P10's evidence line (tests/e2e/p-evidence.ts pOpeningSoundRead). As Drashti
+ * Main's media scheme saw them, for P10's evidence line (tests/e2e/helpers/p-evidence.ts pOpeningSoundRead). As Drashti
  * started late in a CI Mac run, the opening's <audio> read no data and no error for 10 s. This says whether Chromium
  * asked Main for the file at all, when, and how Main answered. Since alpha.28 the window asks for the sound's bytes
  * through the bridge (opening:sound, for Web Audio) instead: those asks are counted the same way (answer). Main keeps it only under a test switch (index.ts),

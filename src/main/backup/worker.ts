@@ -1,10 +1,10 @@
 import Database from 'better-sqlite3';
 import { constants, setPriority } from 'node:os';
-import { RateGate } from '../rate-gate';
-import { diskFreeBytes } from '../disk-free';
-import { indexesAnew } from '../db/background-rebuild';
-import { restoreInTurn } from '../library/backup';
-import { mendLibrary, readPages } from '../library/pages';
+import { RateGate } from '../app/rate-gate';
+import { diskFreeBytes } from '../logs/disk-free';
+import { indexesAnew } from '../db/library/background-rebuild';
+import { restoreInTurn } from '../library/backup/backup';
+import { mendLibrary, readPages } from '../library/pdf/pages';
 import { driveFull, errorCode, isFull } from '../plain-errors';
 import { BackupStopped, pooledBackup } from './pooled';
 import { type FromBackupWorker, HURRY, type ToBackupWorker } from './protocol';

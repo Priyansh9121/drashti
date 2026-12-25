@@ -1,8 +1,8 @@
 import type { BrowserWindow, IpcMainInvokeEvent } from 'electron';
 import { dialog } from 'electron';
-import type { OldIdleRotation } from '../../shared/idle';
-import { IPC } from '../../shared/ipc';
-import type { ChosenWallpaper, WallpaperResult, WallpapersView } from '../../shared/wallpapers';
+import type { OldIdleRotation } from '../../shared/wallpapers/idle';
+import { IPC } from '../../shared/bridge/ipc';
+import type { ChosenWallpaper, WallpaperResult, WallpapersView } from '../../shared/wallpapers/wallpapers';
 import {
   quotePictureSchema,
   wallpaperIdSchema,
@@ -10,11 +10,11 @@ import {
   wallpaperPathsSchema,
   wallpaperPicturesSchema,
   wallpaperTimingSchema,
-} from '../../shared/wallpapers';
-import type { Db } from '../db/database';
-import { WallpaperRepo } from '../db/wallpapers';
+} from '../../shared/wallpapers/wallpapers';
+import type { Db } from '../db/base/database';
+import { WallpaperRepo } from '../db/show/wallpapers';
 import { handle } from '../ipc/handle';
-import type { KeptPicture } from '../library/library-pictures';
+import type { KeptPicture } from '../library/media/library-pictures';
 import { sortWallpaperFiles } from './wallpaper-files';
 import { WallpaperService } from './wallpaper-service';
 

@@ -1,12 +1,12 @@
 import { Fragment, type ReactNode } from 'react';
-import type { SimpleFeature } from '../../../shared/simple-features';
-import { SIMPLE_FEATURES } from '../../../shared/simple-features';
+import type { SimpleFeature } from '../../../shared/controls/simple-features';
+import { SIMPLE_FEATURES } from '../../../shared/controls/simple-features';
 import { ChatSection } from '../chat/ChatSection';
 import { LowerThirdsPanel } from '../lower-thirds/LowerThirdsPanel';
-import { MessagesPanel } from '../operator/MessagesSection';
-import { VideoInputsSection } from '../operator/SetupTools';
-import { StageMessageControl } from '../operator/StageControls';
-import { TimersPanel } from '../operator/TimersPanel';
+import { MessagesPanel } from '../operator/messages/MessagesSection';
+import { VideoInputsSection } from '../operator/start/SetupTools';
+import { StageMessageControl } from '../operator/tools/StageControls';
+import { TimersPanel } from '../operator/timers/TimersPanel';
 import { OperateOnly, useSimpleFeatures } from './simple-features-store';
 
 /*

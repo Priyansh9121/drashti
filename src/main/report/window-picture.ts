@@ -1,6 +1,6 @@
 import { nativeImage, type WebContents } from 'electron';
-import type { CapturedPicture } from '../../shared/pdf-copy';
-import { capturedPixelOrder } from '../library/pixel-order';
+import type { CapturedPicture } from '../../shared/pdf/pdf-copy';
+import { capturedPixelOrder } from '../library/qr/pixel-order';
 import {
   blankPrivateParts,
   blankPrivatePartsInBlocks,

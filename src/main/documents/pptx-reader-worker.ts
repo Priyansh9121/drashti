@@ -2,8 +2,8 @@ import { lstat } from 'node:fs/promises';
 import { constants, setPriority } from 'node:os';
 import { isAbsolute, join, relative } from 'node:path';
 import { z } from 'zod';
-import { EDITABLE_SOURCE_LIMITS, pptxAssetTokens } from '../../shared/editable-source';
-import { MEDIA_REF } from '../import/model';
+import { EDITABLE_SOURCE_LIMITS, pptxAssetTokens } from '../../shared/decks/editable-source';
+import { MEDIA_REF } from '../import/work/model';
 import {
   pptxFramesWithinLimit,
   pptxPageSchema,

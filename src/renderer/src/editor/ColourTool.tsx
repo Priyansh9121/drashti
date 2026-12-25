@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
-import { Palette } from '../ui/icons';
-import type { Icon } from '../ui/icons';
-import type { MenuEntry, MenuPlace } from '../ui/Menu';
-import { Menu, menuBelow } from '../ui/Menu';
-import { Tool } from './RibbonParts';
+import { Palette } from '../ui/drawing/icons';
+import type { Icon } from '../ui/drawing/icons';
+import type { MenuEntry, MenuPlace } from '../ui/dialogs/Menu';
+import { Menu, menuBelow } from '../ui/dialogs/Menu';
+import { Tool } from './tools/RibbonParts';
 
 /** The colours a slide's words, shapes and background are mostly wanted in, by the names people have for them. */
 const COLOURS = [

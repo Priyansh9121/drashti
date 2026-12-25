@@ -1,12 +1,12 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import type { EngineState } from '../../../shared/engine/state';
-import { FADE_SOUND_LIMITS, SOUND_LIMITS, STREAM_SOUND_LIMITS } from '../../../shared/media';
-import type { VideoCrossfade } from '../../../shared/video-cue';
+import { FADE_SOUND_LIMITS, SOUND_LIMITS, STREAM_SOUND_LIMITS } from '../../../shared/video-and-sound/media';
+import type { VideoCrossfade } from '../../../shared/video-and-sound/video-cue';
 import type { Sound } from '../audio/sounds';
 
 /*
  * QA22-FADE-1 (alpha.23, the owner: "Correct by speed"; "±8%, jump past 0.5 s"): the stream's own sound in a crossfade
- * is brought back by speed, not a jump. StreamSound asks its players to ease (render/playback.ts's `ease`) exactly while
+ * is brought back by speed, not a jump. StreamSound asks its players to ease (render/video/playback.ts's `ease`) exactly while
  * a sound carries its crossfade envelope: from the crossfade's state until the engine takes the pair away at its end.
  */
 
@@ -33,7 +33,7 @@ vi.mock('../audio/sounds', () => ({
   soundMoved: (was: Sound, now: Sound) => was.seek?.at !== now.seek?.at,
   videoSoundGain: () => 1,
 }));
-vi.mock('../render/playback', () => ({
+vi.mock('../render/video/playback', () => ({
   startPlayback: (
     el: { dataset: Record<string, string> },
     options: (typeof h.started)[number]['options'],

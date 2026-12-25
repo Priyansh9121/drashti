@@ -1,6 +1,6 @@
-import type { ChatMessage } from '../../../shared/chat';
-import { cutText } from '../../../shared/text';
-import { LINE_AFTER_HOLD_MS } from '../library/undo';
+import type { ChatMessage } from '../../../shared/phones/chat';
+import { cutText } from '../../../shared/words/text';
+import { LINE_AFTER_HOLD_MS } from '../library/undo/undo';
 
 export const CHAT_POP_MS = 10_000;
 /** Its fade uses the operator transient exit token, read by ChatPop.tsx and its CSS. */

@@ -1,6 +1,6 @@
-import { LOWER_THIRD_LINE_MAX, LOWER_THIRD_WHERE } from '../../../../shared/lower-thirds';
-import { WHERE_NAMES } from '../../../../shared/lower-third-words';
-import { Field, TextInput } from '../../ui/Field';
+import { LOWER_THIRD_LINE_MAX, LOWER_THIRD_WHERE } from '../../../../shared/lower-thirds/lower-thirds';
+import { WHERE_NAMES } from '../../../../shared/lower-thirds/lower-third-words';
+import { Field, TextInput } from '../../ui/panels/Field';
 import { Choices } from './Choices';
 import { change, useStudio } from './studio-store';
 

@@ -73,7 +73,7 @@ beforeEach(() => {
   vi.resetModules();
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
   vi.stubGlobal('window', { addEventListener: () => undefined, removeEventListener: () => undefined });
-  // ui/motion.ts (under ui/fold.ts's whenArrived) waits for the window's load as it loads.
+  // ui/movement/motion.ts (under ui/panels/fold.ts's whenArrived) waits for the window's load as it loads.
   vi.stubGlobal('document', { readyState: 'loading' });
 });
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { VideoAnalysisResult } from '../../../shared/video-analysis';
+import type { VideoAnalysisResult } from '../../../shared/video-and-sound/video-analysis';
 
 /** Only an open editor, the one hovered/focused Media row and the music's player (its song and the next) ask for it. */
 export function useAnalysis(mediaId: string, audioStream: number | null = 0, active = true) {

@@ -4,8 +4,8 @@ import { loadPage } from '../windows/renderer';
 import { secureWebPreferences } from '../windows/web-preferences';
 
 /**
- * The hidden window that makes pictures' sharpened copies (Session 26f, src/main/media/sharpened.ts), or with
- * `display` their display copies (alpha.22, src/main/media/display-copies.ts, in its private Session `pages`, on a
+ * The hidden window that makes pictures' sharpened copies (Session 26f, src/main/media/pictures/sharpened.ts), or with
+ * `display` their display copies (alpha.22, src/main/media/pictures/display-copies.ts, in its private Session `pages`, on a
  * page of its own: only that page connects to the local media scheme, QA22-L8-2): never shown, never focused, never
  * throttled, with the app's secure settings, its process at the lowest priority so the show's processes always come
  * first. `gone`: its process ended unexpectedly.

@@ -91,7 +91,7 @@ describe('a piece a page asks for later', () => {
 
   it('is built with none of its own scripts asked for beside it: they have no second address', () => {
     const config = /LATER_PIECE =\s+\/\(\?:([^)]+)\)/u.exec(buildSettings)?.[1];
-    const here = import.meta.glob<string>(['./*.ts', './*.tsx'], {
+    const here = import.meta.glob<string>(['./**/*.ts', './**/*.tsx'], {
       query: '?raw',
       import: 'default',
       eager: true,

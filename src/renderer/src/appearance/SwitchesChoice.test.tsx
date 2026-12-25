@@ -6,8 +6,8 @@ import {
   SWITCH_NAMES,
   SWITCH_STYLES,
   type ChosenSwitches,
-} from '../../../shared/appearance/switches';
-import { Toggle } from '../ui/Toggle';
+} from '../../../shared/appearance/switches/switches';
+import { Toggle } from '../ui/buttons/Toggle';
 import { firstSwitches, SwitchesChoice } from './SwitchesChoice';
 
 /* Switches in the Appearance window (alpha.31): a first row over the colours, and what a switch is stays as it was. */

@@ -1,9 +1,9 @@
-import type { CapturedPicture } from '../../shared/pdf-copy';
-import { REPORT_PRIVATE_ATTR } from '../../shared/report-private';
+import type { CapturedPicture } from '../../shared/pdf/pdf-copy';
+import { REPORT_PRIVATE_ATTR } from '../../shared/help/report-private';
 
 /*
  * Help › Report a Problem…'s picture of a window never shows what its page marks private (alpha.23, the chat's
- * Safety: its words and names, shared/report-private.ts). The marked boxes are read from the page just before the
+ * Safety: its words and names, shared/help/report-private.ts). The marked boxes are read from the page just before the
  * picture is taken and again just after (a section that moved meanwhile is blanked where it was and where it is), and
  * blanked in the pixels, with a margin, before the report holds them; the small copy beside the tick is made from the
  * blanked pixels. If the page cannot say where they are, there is no picture at all: never one that might show them.

@@ -1,6 +1,6 @@
 import { dispatch } from '../operator/actions';
-import { Button, IconButton } from '../ui/Button';
-import { type Icon, RotateCcw, RotateCw } from '../ui/icons';
+import { Button, IconButton } from '../ui/buttons/Button';
+import { type Icon, RotateCcw, RotateCw } from '../ui/drawing/icons';
 import type { SkipsShown } from './skips';
 
 /*

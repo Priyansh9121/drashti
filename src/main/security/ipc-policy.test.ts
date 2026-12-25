@@ -3,8 +3,13 @@ import { join } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { bridgeFor, PAGE_GROUPS } from '../../preload/page-groups';
-import { IPC, allChannels } from '../../shared/ipc';
-import { bridgeMethodAllowed, ipcChannelAllowed, PAGE_METHODS, type IpcPage } from '../../shared/ipc-policy';
+import { IPC, allChannels } from '../../shared/bridge/ipc';
+import {
+  bridgeMethodAllowed,
+  ipcChannelAllowed,
+  PAGE_METHODS,
+  type IpcPage,
+} from '../../shared/bridge/ipc-policy';
 
 describe('trusted browser-camera app authority', () => {
   it('gives setup only to the operator and receive methods only to Main-owned screen pages', () => {

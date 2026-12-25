@@ -1,16 +1,22 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent, webUtils } from 'electron';
-import type { DrashtiBridge } from '../shared/bridge';
-import type { EventChannel, EventContract, InvokeArgs, InvokeChannel, InvokeResult } from '../shared/ipc';
-import type { AppearanceNow } from '../shared/appearance/appearances';
-import { drawAppearance, type AppearanceRoot } from '../shared/appearance/draw';
-import { IPC } from '../shared/ipc';
-import { summariesOf } from '../shared/library';
+import type { DrashtiBridge } from '../shared/bridge/bridge';
+import type {
+  EventChannel,
+  EventContract,
+  InvokeArgs,
+  InvokeChannel,
+  InvokeResult,
+} from '../shared/bridge/ipc';
+import type { AppearanceNow } from '../shared/appearance/colours/appearances';
+import { drawAppearance, type AppearanceRoot } from '../shared/appearance/colours/draw';
+import { IPC } from '../shared/bridge/ipc';
+import { summariesOf } from '../shared/library/library';
 import { refuseCapturesAsDevices } from './capture-guard';
 import { bridgeFor, pageOf } from './page-groups';
 import { EngineViewStamp } from './engine-seen';
 import { markOpeningStart, type OpeningStartRoot } from './opening-start';
 import { markPerformanceMode } from './performance-mode';
-import { performanceModeFrom } from '../shared/capability-profile';
+import { performanceModeFrom } from '../shared/screens/capability-profile';
 
 /** Typed ipcRenderer.invoke over the shared contract. */
 function invoke<C extends InvokeChannel>(channel: C, ...args: InvokeArgs<C>): Promise<InvokeResult<C>> {

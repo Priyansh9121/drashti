@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent, WheelEvent } from 'react';
-import { mediaUrl } from '../../../shared/media';
-import type { CropShape, PictureLook, PixelSize } from '../../../shared/picture-look';
+import { mediaUrl } from '../../../shared/video-and-sound/media';
+import type { CropShape, PictureLook, PixelSize } from '../../../shared/slides/picture-look';
 import {
   autoLevels,
   editLayout,
@@ -17,22 +17,31 @@ import {
   turnClockwise,
   turnedSize,
   ZOOM,
-} from '../../../shared/picture-look';
-import { frameTransform, lookFilter, placed } from '../render/picture-looks';
-import { whileHeld } from '../ui/while-held';
-import { useElementSize } from '../render/useElementSize';
-import { Tooltip } from '../ui/Tooltip';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { Field, Slider } from '../ui/Field';
-import { Crop, FlipAcross, FlipDown, Maximize2, Minimize2, RotateCcw, RotateCw, Wand2 } from '../ui/icons';
-import { Toggle } from '../ui/Toggle';
+} from '../../../shared/slides/picture-look';
+import { frameTransform, lookFilter, placed } from '../render/slide/picture-looks';
+import { whileHeld } from '../ui/buttons/while-held';
+import { useElementSize } from '../render/slide/useElementSize';
+import { Tooltip } from '../ui/panels/Tooltip';
+import { Button } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { Field, Slider } from '../ui/panels/Field';
+import {
+  Crop,
+  FlipAcross,
+  FlipDown,
+  Maximize2,
+  Minimize2,
+  RotateCcw,
+  RotateCw,
+  Wand2,
+} from '../ui/drawing/icons';
+import { Toggle } from '../ui/buttons/Toggle';
 import { CropBox, cropForShape, CropShapes } from './CropBox';
 import { closePictureEditor } from './picture-editor';
-import { stillHeld } from '../ui/still-held';
+import { stillHeld } from '../ui/lists/still-held';
 
 /*
- * The Picture editor (Session 26e, shared/picture-look.ts): a picture
+ * The Picture editor (Session 26e, shared/slides/picture-look.ts): a picture
  * zoomed 100 to 400 % and moved by dragging (Fit, Fill, Reset), its
  * brightness, contrast, colour and sharpness, and Auto, which sets its
  * levels from the picture itself; Before shows it as it is. What is saved is

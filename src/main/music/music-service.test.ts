@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { EngineCommand } from '../../shared/engine/commands';
 import { initialEngineState, type EngineState } from '../../shared/engine/state';
-import { openDatabase } from '../db/database';
-import { AudioPlaylistRepo } from '../db/audio-playlists';
+import { openDatabase } from '../db/base/database';
+import { AudioPlaylistRepo } from '../db/media/audio-playlists';
 import { MusicService } from './music-service';
 
 /* Audio playlists in the library, and starting one (made-up sounds; the engine stood in for). */

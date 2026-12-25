@@ -3,10 +3,10 @@ import { drawEditablePdf } from './editable-main';
 import { pageTextOf } from './page-text';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import * as pdfWorker from 'pdfjs-dist/build/pdf.worker.mjs';
-import { partDrawing } from '../../../shared/page-part';
-import type { PictureAssetKind } from '../../../shared/pictures';
-import { fitPage, inShare, tidyNotes } from '../../../shared/pictures';
-import type { FlowTextPage } from '../../../shared/sabha-flow-text';
+import { partDrawing } from '../../../shared/pdf/page-part';
+import type { PictureAssetKind } from '../../../shared/slides/pictures';
+import { fitPage, inShare, tidyNotes } from '../../../shared/slides/pictures';
+import type { FlowTextPage } from '../../../shared/sabha-flow/sabha-flow-text';
 import { flowPageSafely, readFlowSafely } from './flow-reading';
 
 /*

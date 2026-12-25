@@ -1,7 +1,7 @@
 import { createElement, type ButtonHTMLAttributes, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Wallpaper, WallpapersView } from '../../../shared/wallpapers';
+import type { Wallpaper, WallpapersView } from '../../../shared/wallpapers/wallpapers';
 import type * as WallpaperStore from './wallpaper-store';
 import { WallpapersPanel, WallpaperTile, WallpaperTileView, wallpaperTarget } from './WallpapersPanel';
 import { WallpaperPickerView } from './WallpaperPicker';
@@ -80,7 +80,7 @@ describe('the approved wallpaper picker retains the real panel', () => {
     expect(html.match(/data-testid="wallpaper-tile"/gu)).toHaveLength(100);
     expect(html).not.toContain('<img');
     // One place for the list itself while it is read, and none for each picture.
-    expect(html.match(/data-operator-skeleton30/gu)).toHaveLength(1);
+    expect(html.match(/data-operator-skeleton/gu)).toHaveLength(1);
   });
   it('marks the chosen real wallpaper in words without changing the legacy tile', () => {
     const html = renderToStaticMarkup(

@@ -1,4 +1,4 @@
-import type { CameraState, DeviceChoice, SoundState } from '../../../shared/stream';
+import type { CameraState, DeviceChoice, SoundState } from '../../../shared/stream/stream';
 import { reportInputs, useProgram } from './program-store';
 
 /*

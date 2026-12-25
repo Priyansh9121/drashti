@@ -8,8 +8,8 @@ import {
   type AccessListView,
   type AccessSort,
   type StatusFilter,
-} from '../../../shared/access-list';
-import { gmailKey, type AccessLength, type AccessMode } from '../../../shared/access-protocol';
+} from '../../../shared/access/access-list';
+import { gmailKey, type AccessLength, type AccessMode } from '../../../shared/access/access-protocol';
 
 /*
  * The Access List's page (Session 54, E4): the list as the main process last had it from the owner's Google

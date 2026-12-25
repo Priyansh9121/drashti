@@ -1,17 +1,21 @@
 // Immutable A-H reference proof; runtime20 source equivalence is checked separately.
 import { describe, expect, it } from 'vitest';
-import { A_H_ARRANGEMENT_IDS as ARRANGEMENT_IDS } from './arrangements';
-import { COMBINATION_TOOL_IDS, NIGHT_BAND_STRIPE_TOKENS, colourVar } from './combination-contract';
+import { A_H_ARRANGEMENT_IDS as ARRANGEMENT_IDS } from './arrangements/arrangements';
+import {
+  COMBINATION_TOOL_IDS,
+  NIGHT_BAND_STRIPE_TOKENS,
+  colourVar,
+} from './combinations/combination-contract';
 import {
   COMBINATION_MANIFEST_REVISION,
   CORE_COMBINATIONS,
   combinationManifest,
   serializeCombinationManifests,
-} from './combination-manifest';
-import { coreSurfaceBasis } from './core-surface-basis';
-import previous from './combination-manifest.v3.json';
-import snapshot from './combination-manifest.v3-r11.json';
-import stripeSnapshot from './combination-manifest.v3-r2.json';
+} from './combinations/combination-manifest';
+import { coreSurfaceBasis } from './colours/core-surface-basis';
+import previous from './combinations/combination-manifest.v3.json';
+import snapshot from './combinations/combination-manifest.v3-r11.json';
+import stripeSnapshot from './combinations/combination-manifest.v3-r2.json';
 
 const bindings = [
   { id: 'library', foreground: '--zone-left-library-stripe', background: '--zone-left-band' },

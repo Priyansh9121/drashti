@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import type { SabhaFlow, SabhaFlowSnapshot } from '../../../../shared/sabha-flow';
-import { type FlowView, flowViews as viewsOf } from '../../../../shared/sabha-flow-lines';
+import type { SabhaFlow, SabhaFlowSnapshot } from '../../../../shared/sabha-flow/sabha-flow';
+import { type FlowView, flowViews as viewsOf } from '../../../../shared/sabha-flow/sabha-flow-lines';
 import { api, current } from '../device';
 import { onListsChanged, onOnline } from '../feed';
 import { oneAtATime } from '../one-at-a-time';

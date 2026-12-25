@@ -60,7 +60,7 @@ describe('a page’s copy of the show', () => {
     vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/152.0.0.0' });
     vi.resetModules();
     const { connectEngineSource, useEngine } = await import('./engine-store');
-    const { onClockJump, waitForClockWord } = await import('../render/clock');
+    const { onClockJump, waitForClockWord } = await import('../render/timer/clock');
     const { onShowChanged } = await import('./show-changed');
     waitForClockWord();
     let send: (message: EngineMessage) => void = () => undefined;
@@ -88,8 +88,8 @@ describe('a page’s copy of the show', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.resetModules();
     const { connectEngineSource, useEngine } = await import('./engine-store');
-    const { engineNow, onClockJump } = await import('../render/clock');
-    const { wallAhead } = await import('../../../shared/wall-clock');
+    const { engineNow, onClockJump } = await import('../render/timer/clock');
+    const { wallAhead } = await import('../../../shared/messages-and-timers/wall-clock');
     let send: (message: EngineMessage) => void = () => undefined;
     connectEngineSource({
       onMessage: (listener) => {

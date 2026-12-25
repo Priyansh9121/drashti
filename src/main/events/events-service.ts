@@ -10,9 +10,9 @@ import {
   eventAddressPatchSchema,
   eventAddressSchema,
   WORDY_KINDS,
-} from '../../shared/events-out';
-import { idSchema } from '../../shared/model-schema';
-import { parsePlain } from '../../shared/plain-parse';
+} from '../../shared/controls/events-out';
+import { idSchema } from '../../shared/slides/model-schema';
+import { parsePlain } from '../../shared/words/plain-parse';
 import type { StreamKeyStore } from '../stream/key-store';
 import type { OutEvent, Outcome, TryResult } from './delivery';
 import { checkTarget, type Resolve } from './policy';

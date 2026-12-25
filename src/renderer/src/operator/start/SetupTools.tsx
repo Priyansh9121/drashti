@@ -1,0 +1,183 @@
+import { ToolLine } from '../../ui/panels/ToolLauncherLine';
+import { useState } from 'react';
+import type { Icon } from '../../ui/drawing/icons';
+import { KeyboardMusic, QrCode, SlidersHorizontal, Video } from '../../ui/drawing/icons';
+import { LineFigure } from '../../ui/drawing/LineFigure';
+import { EmptyState } from '../../ui/panels/States';
+import { LIVE_SECTION, Panel } from '../../ui/panels/Panel';
+import { openQrSlide } from '../../library/import/QrSlideDialog';
+import { openAddInput } from '../../video-inputs/video-inputs-store';
+import { openReady } from '../tools/ready-store';
+import { openPip } from '../pip/pip-open';
+import { openStudio } from '../../lower-thirds/lower-thirds-store';
+import { openMidiDialog } from '../../midi/MidiTool';
+import { openOsc } from '../../osc/osc-store';
+import { useOperateOnly } from '../../simple/simple-features-store';
+import { useVideoInputs } from '../../video-inputs/video-inputs-store';
+import { Notice } from '../../ui/dialogs/Notice';
+import { InputOnAudience } from '../live/InputOnAudience';
+import { InputPicker } from '../tools/StageControls';
+import {
+  SETUP_TOOLS,
+  type SetupTool,
+  type SetupToolWords,
+  type ToolsMenuItem,
+} from '../../../../shared/help/setup-tools';
+
+/*
+ * The tools' own sections under LIVE (alpha.22; the owner, 24 Nov 2026: "remove more tools, bring out all the features
+ * with collapsable, like this. and by default it should be collapsed"): after Timers and Lower Thirds, Video inputs and
+ * QR code (in the Tools menu's order; Show a Window went in alpha.25, and Picture in Picture is the top bar's alone, in
+ * Simple Mode too since alpha.31), then the MIDI controller and OSC control, each a folding section of its own with its
+ * own "?", folded at each start as every section under LIVE is. Each holds a line saying what the tool does and the
+ * button that opens its window. Their buttons were in More tools from alpha.20 (Session 60, x36), and in the library's
+ * rows before. The menu bar's Tools menu opens the same windows (openTool, below).
+ */
+
+/** A setup tool with a section and a button here: Picture in Picture has neither (the top bar opens its window). */
+type SectionTool = Exclude<SetupTool, 'picture-in-picture'>;
+
+/** Each tool's button: its test id (the same as when it was in the library), its icon, and what it opens. */
+const TOOL_PARTS: Record<SectionTool, { testId: string; icon: Icon; open: () => void }> = {
+  'add-video-input': { testId: 'add-video-input', icon: Video, open: openAddInput },
+  'qr-code': { testId: 'qr-code-open', icon: QrCode, open: openQrSlide },
+};
+
+const WORDS = Object.fromEntries(SETUP_TOOLS.map((t) => [t.id, t])) as Record<SetupTool, SetupToolWords>;
+
+/** What an item of the Tools menu opens: a setup tool's window as its button does, or another tool's. */
+export function openTool(item: ToolsMenuItem): void {
+  // Ready? (alpha.27, item 10): its window, checking at once, as its top-bar button did until then.
+  if (item === 'ready') openReady();
+  else if (item === 'lower-thirds-studio') void openStudio(null);
+  else if (item === 'midi') openMidiDialog();
+  else if (item === 'osc') openOsc();
+  // Its own window (alpha.28 P8; its panel beside LIVE in alpha.27), not the dialog.
+  else if (item === 'picture-in-picture') openPip();
+  else TOOL_PARTS[item].open();
+}
+
+/** A setup tool's line and button, its words from shared/help/setup-tools.ts. */
+function SetupToolLine({ id }: { id: SectionTool }) {
+  const { line, label } = WORDS[id];
+  return <ToolLine {...TOOL_PARTS[id]} line={line} label={label} />;
+}
+
+/*
+ * Each tool's section, one component each, so another place (Simple Mode's chosen features) can show the same one.
+ * Each is a collapsible Panel with LIVE_SECTION's folding: folded at each start, kept while Drashti runs.
+ */
+
+/**
+ * In Simple Mode (alpha.22, Video inputs chosen for it in Edit › Simple Mode Features…): which input it is, and LIVE's
+ * one press that puts it up on the audience and takes it off again. Adding one, and the rest, stay Pro Mode's.
+ */
+function VideoInputsOperate() {
+  const inputs = useVideoInputs((s) => s.inputs);
+  const [problem, setProblem] = useState<string | null>(null);
+  // The tools' one empty state (ui29 audit TL6), not a bare line.
+  if (inputs !== null && inputs.length === 0)
+    return (
+      <EmptyState
+        figure={<LineFigure name="cable" />}
+        title="No video input on this computer yet"
+        first
+        compact
+        data-testid="video-inputs-none"
+      >
+        One is added in Pro Mode.
+      </EmptyState>
+    );
+  return (
+    <>
+      {inputs !== null && inputs.length > 1 && <InputPicker onProblem={setProblem} />}
+      <InputOnAudience className="" />
+      {problem && (
+        <Notice tone="danger" compact>
+          {problem}
+        </Notice>
+      )}
+    </>
+  );
+}
+
+/** Video inputs: Add a Video Input… names a camera or capture input for Media; in Simple Mode, its one press. */
+export function VideoInputsSection() {
+  const operateOnly = useOperateOnly();
+  return (
+    <Panel
+      {...LIVE_SECTION}
+      help="videoinputs"
+      title="Video inputs"
+      icon={Video}
+      remember="video-inputs"
+      bodyClassName="space-y-2 px-3 pb-3"
+      data-testid="section-video-inputs"
+    >
+      {operateOnly ? <VideoInputsOperate /> : <SetupToolLine id="add-video-input" />}
+    </Panel>
+  );
+}
+
+/** QR code: a slide with a large code, or the code saved as a picture. */
+export function QrCodeSection() {
+  return (
+    <Panel
+      {...LIVE_SECTION}
+      help="qrcode"
+      title="QR code"
+      icon={QrCode}
+      remember="qr-code"
+      bodyClassName="space-y-2 px-3 pb-3"
+      data-testid="section-qr-code"
+    >
+      <SetupToolLine id="qr-code" />
+    </Panel>
+  );
+}
+
+/** The MIDI controller: pads, keys or a foot switch mapped to the show's actions. */
+export function MidiSection() {
+  return (
+    <Panel
+      {...LIVE_SECTION}
+      help="midi"
+      title="MIDI controller"
+      icon={KeyboardMusic}
+      remember="midi"
+      bodyClassName="space-y-2 px-3 pb-3"
+      data-testid="section-midi"
+    >
+      <ToolLine
+        testId="open-midi"
+        line="A MIDI controller’s pads, keys or foot switch can work Next, Back, Clear all, Black-out and the Wallpaper."
+        label="MIDI controller…"
+        icon={KeyboardMusic}
+        open={openMidiDialog}
+      />
+    </Panel>
+  );
+}
+
+/** OSC control: a sound or lighting console on the network running the show. */
+export function OscSection() {
+  return (
+    <Panel
+      {...LIVE_SECTION}
+      help="osc"
+      title="OSC control"
+      icon={SlidersHorizontal}
+      remember="osc"
+      bodyClassName="space-y-2 px-3 pb-3"
+      data-testid="section-osc"
+    >
+      <ToolLine
+        testId="open-osc"
+        line="A sound or lighting console, or Companion, on this network can run the show. It is off until an admin turns it on."
+        label="OSC control…"
+        icon={SlidersHorizontal}
+        open={openOsc}
+      />
+    </Panel>
+  );
+}

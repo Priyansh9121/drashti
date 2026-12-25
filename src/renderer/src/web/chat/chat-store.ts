@@ -7,7 +7,7 @@ import {
   type ChatMessage,
   type ChatPhoneView,
   chatDeletePath,
-} from '../../../../shared/chat';
+} from '../../../../shared/phones/chat';
 import { api } from '../device';
 import { followChat, onChatEvent, onOnline } from '../feed';
 import { oneAtATime } from '../one-at-a-time';
@@ -17,7 +17,7 @@ import { chatNameProblem, chatTextProblem, newFromOthers, tidyChatName, unreadSt
 
 /*
  * The phone's chat (QA23-CHAT-1): the day's group chat of everyone paired with this Drashti computer, kept by Drashti
- * (Main checks who may read and post, the sizes and the rate: shared/chat.ts). The page reads the whole day's chat
+ * (Main checks who may read and post, the sizes and the rate: shared/phones/chat.ts). The page reads the whole day's chat
  * when it opens and again each time the feed is back online or the phone wakes, so it catches up on what came
  * meanwhile; in between the feed brings each message, the people and Clear chat as they happen. A message from
  * someone else that arrives while the page is shown buzzes or sounds (chat-alert.ts); one not seen yet (the chat not

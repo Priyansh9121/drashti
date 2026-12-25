@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { initialEngineState } from '../../../shared/engine/state';
-import type { MusicPlaylist } from '../../../shared/music';
+import type { MusicPlaylist } from '../../../shared/video-and-sound/music';
 import { useEngine } from '../engine/engine-store';
 import type * as EngineStore from '../engine/engine-store';
 import { MusicPlayer } from './MusicPlayer';

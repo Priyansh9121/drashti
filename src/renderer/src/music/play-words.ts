@@ -7,10 +7,10 @@
  * with the words, the words are kept for screen readers only and the button is its icon in a 40 px square, named by
  * its label and its tooltip, as previous, next and the skips beside it are. Where the row has the room, the button is
  * as it was, words and all. The row is the query's container (MUSIC_ROW), as NextBack's keys are kept only where its
- * row has room (operator/NextBack.tsx).
+ * row has room (operator/keys/NextBack.tsx).
  *
  * Each word's room is the row's own width with that word, from the window's font, Noto Sans Medium at 16 px since that key
- * is the largest of them (alpha.31; src/main/music-play-row.test.ts measures it): 305.9 px with "Pause", 291.7 px with
+ * is the largest of them (alpha.31; tests/rules/look/lists-and-live/music-play-row.test.ts measures it): 305.9 px with "Pause", 291.7 px with
  * "Play"; a step over each covers the font's rounding. Tailwind reads the classes from this file, so each is written out whole.
  */
 

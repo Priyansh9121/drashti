@@ -1,6 +1,6 @@
 /*
  * About Drashti: its three lamps on a round stand, in the light that falls on them from above, then its name. The lamps
- * and their shadows are a render; the stand is drawn as the line figures are (ui/line-figure.css): one line weight, the
+ * and their shadows are a render; the stand is drawn as the line figures are (ui/drawing/line-figure.css): one line weight, the
  * look's own words in two strengths, and the edge towards you lit in the look's gold. All of it still but for the once it
  * is lit, as it opens (AboutDialog.tsx).
  */
@@ -26,7 +26,7 @@
     transparent 100%
   );
 }
-/* On a light ground a strong one is a stain. The window's scheme is its colour's (ui/Art.tsx). */
+/* On a light ground a strong one is a stain. The window's scheme is its colour's (ui/drawing/Art.tsx). */
 @media (prefers-color-scheme: light) {
   [data-about-light] {
     --about-strength: 16%;

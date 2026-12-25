@@ -1,14 +1,14 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import type { UpdateView } from '../../../shared/updates';
-import { formatBytes } from '../../../shared/format';
-import { insetCard } from '../ui/cards';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { ComingIn } from '../ui/ComingIn';
-import { Dialog } from '../ui/Dialog';
-import { Download, FolderOpen, RefreshCw } from '../ui/icons';
-import { Notice } from '../ui/Notice';
+import type { UpdateView } from '../../../shared/help/updates';
+import { formatBytes } from '../../../shared/words/format';
+import { insetCard } from '../ui/lists/cards';
+import { Badge } from '../ui/drawing/Badge';
+import { Button } from '../ui/buttons/Button';
+import { ComingIn } from '../ui/numbers/ComingIn';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { Download, FolderOpen, RefreshCw } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
 import {
   beginWork30,
   progressWork30,
@@ -16,11 +16,11 @@ import {
   updatePhaseWork30,
   useWorkHold30,
   useWorkProps30,
-} from '../operator/operator-work30';
-import { Toggle } from '../ui/Toggle';
-import { useMode } from '../operator/mode-store';
-import { MoreAbout } from '../ui/MoreAbout';
-import { WaitWords } from '../ui/Waiting';
+} from '../operator/start/operator-work';
+import { Toggle } from '../ui/buttons/Toggle';
+import { useMode } from '../operator/top-bar/mode-store';
+import { MoreAbout } from '../ui/panels/MoreAbout';
+import { WaitWords } from '../ui/numbers/Waiting';
 
 /*
  * Help > Check for Updates… (Session 14, Pro Mode): which version this is,

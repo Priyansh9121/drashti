@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import type { FromLinkWorker, ToLinkWorker } from './worker/protocol';
-import { forkUtility } from '../utility-fork';
+import { forkUtility } from '../app/utility-fork';
 
 /** The built worker sits next to the main bundle (see electron.vite.config.ts). */
 export const linkWorkerPath = (): string => join(__dirname, 'link-worker.js');

@@ -1,6 +1,6 @@
-import type { EditSlidesOpen } from '../../../../shared/slide-edit';
+import type { EditSlidesOpen } from '../../../../shared/decks/slide-edit';
 import { askBeforeClosing, isDirty, switchTo, type EditorView } from '../editor-store';
-import { finishTextEditing } from '../TextBoxEditor';
+import { finishTextEditing } from '../words/TextBoxEditor';
 
 /**
  * Changes not saved, words still being typed too: what "Not saved yet" says, and what closing the window, opening other

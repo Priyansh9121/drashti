@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkTokenCombination, generateTokenCatalogue } from './layout-token-generator';
+import { checkTokenCombination, generateTokenCatalogue } from './arrangements/layout-token-generator';
 
 /*
  * sc-secrev (alpha.29): checkTokenCombination gives generateTokenCatalogue's exact refusal for any combination it is

@@ -8,7 +8,7 @@ const stand = vi.hoisted(() => ({ all: [] as object[], front: null as object | n
 vi.mock('electron', () => ({
   BrowserWindow: { getFocusedWindow: () => stand.front, getAllWindows: () => stand.all },
 }));
-import { RendererWatchdog } from '../watchdog';
+import { RendererWatchdog } from '../app/selftest/watchdog';
 import { keyboardStays } from './keyboard-stays';
 
 class Page extends EventEmitter {

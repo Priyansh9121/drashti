@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { compoundFile } from '../testing/compound-file';
 import { makeZip } from '../testing/zip-writer';
-import { readZipEntries } from '../zip';
+import { readZipEntries } from '../files/zip';
 import { deadLinks, isRemoteTarget, NO_FILE, withoutOutsideLinks, withoutRemoteLinks } from './links';
 
 /*

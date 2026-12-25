@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { initialEngineState } from '../../../shared/engine/state';
 import type { EngineState, Layers } from '../../../shared/engine/state';
-import type { MediaElement } from '../../../shared/model';
-import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
+import type { MediaElement } from '../../../shared/slides/model';
+import { DEFAULT_PIP_PLACE } from '../../../shared/pip/pip';
 import { barNow, playingRows } from './playing-rows';
 
 /*

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ScreensSnapshot } from '../../../shared/screens';
-import { useScreenSwitches } from '../operator/screen-switches-store';
+import type { ScreensSnapshot } from '../../../shared/screens/screens';
+import { useScreenSwitches } from '../operator/top-bar/screen-switches-store';
 import { useScreens } from '../screens/screens-store';
 import { hallPictureNow } from './hall-picture';
 

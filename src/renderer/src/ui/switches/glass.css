@@ -2,7 +2,7 @@
  * The glass switch (alpha.31): a groove seen through, with a hairline of light along its foot, and a bead of glass in it.
  * Off, the bead is smoked and lies at the left. On, it is clear and full of light at the right, and the groove is the
  * colour's one loud paint. One light from above on the left, no filter, and no way of drawing the windows did not have
- * before (tests/e2e/measured-ways.ts): the bead is drawn as a plain switch's ball is, in glass.
+ * before (tests/e2e/helpers/seeing/measured-ways.ts): the bead is drawn as a plain switch's ball is, in glass.
  */
 [data-switch-face='glass'] {
   --u: calc(var(--switch-h) / 24);
@@ -63,7 +63,7 @@
       inset 0 calc(-3 * var(--u)) calc(4 * var(--u)) calc(-2 * var(--u)) rgb(0 0 0 / 34%),
       0 0 0 1px light-dark(rgb(20 22 30 / 34%), rgb(0 0 0 / 60%));
   }
-  /* Its place is `translate`: `transform` is the movement's own (use-console-toggle30.ts). */
+  /* Its place is `translate`: `transform` is the movement's own (use-console-toggle.ts). */
   &[data-on] > span {
     translate: calc(20 * var(--u)) 0;
     background: radial-gradient(
@@ -83,7 +83,7 @@
       box-shadow var(--a30-move) var(--a30-out);
   }
 }
-/* Its bead widens under the finger and travels from that width, as a plain switch's knob does (smooth31.css). */
+/* Its bead widens under the finger and travels from that width, as a plain switch's knob does (smooth.css). */
 @container style(--a30-hand: yes) {
   [data-console-choice-toggle][data-hand31]:is([data-hand31='yes'], [data-hand31='down']):not(
       :disabled

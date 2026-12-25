@@ -18,7 +18,7 @@ vi.mock('electron', () => ({
     },
   },
 }));
-vi.mock('../switches', () => ({
+vi.mock('../app/switches', () => ({
   packaged: () => now.packaged,
   sw: (name: string) => now.switches[name],
 }));

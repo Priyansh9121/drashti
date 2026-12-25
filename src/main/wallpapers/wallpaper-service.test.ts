@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { Quote } from '../../shared/idle';
-import type { ChosenWallpaper, WallpapersView } from '../../shared/wallpapers';
-import { openDatabase } from '../db/database';
-import { MediaRepo } from '../db/media';
-import { SettingsRepo } from '../db/settings';
-import { WallpaperRepo } from '../db/wallpapers';
+import type { Quote } from '../../shared/wallpapers/idle';
+import type { ChosenWallpaper, WallpapersView } from '../../shared/wallpapers/wallpapers';
+import { openDatabase } from '../db/base/database';
+import { MediaRepo } from '../db/media/media';
+import { SettingsRepo } from '../db/base/settings';
+import { WallpaperRepo } from '../db/show/wallpapers';
 import { sortWallpaperFiles } from './wallpaper-files';
 import { quotePictureName, WallpaperService } from './wallpaper-service';
 

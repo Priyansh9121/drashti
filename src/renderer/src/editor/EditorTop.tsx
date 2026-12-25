@@ -1,6 +1,6 @@
 import { useMemo, type Ref } from 'react';
-import type { editorKeys } from '../../../shared/window-keys';
-import { Button } from '../ui/Button';
+import type { editorKeys } from '../../../shared/controls/window-keys';
+import { Button } from '../ui/buttons/Button';
 import {
   ArrowLeftRight,
   Download,
@@ -12,19 +12,19 @@ import {
   Sparkles,
   Type,
   Undo2,
-} from '../ui/icons';
-import { cx } from '../ui/cx';
-import type { TabItem } from '../ui/Tabs';
-import { Tabs } from '../ui/Tabs';
-import { Tooltip } from '../ui/Tooltip';
-import { Truncate } from '../ui/Truncate';
-import { CLOSE_WHEN_SHORT } from './editor-fold';
+} from '../ui/drawing/icons';
+import { cx } from '../ui/drawing/cx';
+import type { TabItem } from '../ui/panels/Tabs';
+import { Tabs } from '../ui/panels/Tabs';
+import { Tooltip } from '../ui/panels/Tooltip';
+import { Truncate } from '../ui/lists/Truncate';
+import { CLOSE_WHEN_SHORT } from './canvas/editor-fold';
 import type { EditorGroup } from './editor-store';
 import { requestClose, revokeSourceContent, useEditor } from './editor-store';
 import { slideWord } from './ops';
-import { pdfEditorTabs } from './pdf-context';
+import { pdfEditorTabs } from './pdf/pdf-context';
 import type { Saving } from './save-slides';
-import { finishTextEditing, redoAny, undoAny } from './TextBoxEditor';
+import { finishTextEditing, redoAny, undoAny } from './words/TextBoxEditor';
 import type { PdfWork } from './use-pdf-work';
 import { editorHasChanges } from './window/editor-events';
 

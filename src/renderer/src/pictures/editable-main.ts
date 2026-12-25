@@ -1,8 +1,8 @@
 import { getDocument, OPS } from 'pdfjs-dist';
 import type { PDFPageProxy } from 'pdfjs-dist';
-import type { EditablePdfJob } from '../../../shared/editable-source';
-import { editablePdfPage } from '../../../shared/pdf-edit-page';
-import type { PictureAssetKind } from '../../../shared/pictures';
+import type { EditablePdfJob } from '../../../shared/decks/editable-source';
+import { editablePdfPage } from '../../../shared/pdf/pdf-edit-page';
+import type { PictureAssetKind } from '../../../shared/slides/pictures';
 
 type BinaryDataFactory = new () => {
   fetch(input: { kind: PictureAssetKind; filename: string }): Promise<Uint8Array>;

@@ -4,7 +4,7 @@
  * search_docs holds, per presentation, its searchable lines as written
  * (to show where a search matched) and how many runs of its text are in
  * legacy fonts (not searchable yet). search_fts is the full-text index of
- * its title and text, folded by the app (src/shared/search.ts): the ascii
+ * its title and text, folded by the app (src/shared/library/search.ts): the ascii
  * tokenizer then only splits at spaces and ASCII punctuation, so Gujarati
  * and Devanagari words stay whole. The index is filled by the app, and
  * rebuilt when its version changes.

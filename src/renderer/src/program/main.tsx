@@ -1,27 +1,27 @@
 import { startLiveHealth } from '../engine/start-live-health';
 import { StrictMode, useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import '../render/fonts.css';
+import '../render/letters/fonts.css';
 import '../styles/app.css';
-import { groupLookIn } from '../../../shared/looks';
-import { programPicture } from '../../../shared/program';
-import type { ProgramContext } from '../../../shared/stream';
+import { groupLookIn } from '../../../shared/controls/looks';
+import { programPicture } from '../../../shared/screens/program';
+import type { ProgramContext } from '../../../shared/stream/stream';
 import { connectEngine, useEngine } from '../engine/engine-store';
-import { holdClock } from '../render/clock';
-import { hallGoesFirst } from '../render/pointed';
-import { StreamPictureClock } from '../render/cue-clock';
-import { setPictureClock } from '../render/playback';
-import { watchGpuRestarts } from '../render/media-attempts';
-import { preloadFonts } from '../render/fonts';
-import { preloadStudioFontsOnceDrawn } from '../render/studio-fonts';
-import { preloadTemplateDesignsOnceDrawn29 } from '../render/template-designs-29';
-import { onceDrawnAndIdle } from '../render/once-drawn-idle';
-import { loadThreeBackends } from '../render/three-effects';
-import { readyAuthored, readyFilms } from '../render/films-load';
-import { PlacedInParent } from '../render/Placed';
+import { holdClock } from '../render/timer/clock';
+import { hallGoesFirst } from '../render/warm-up/pointed';
+import { StreamPictureClock } from '../render/video/start/cue-clock';
+import { setPictureClock } from '../render/video/playback';
+import { watchGpuRestarts } from '../render/video/media-attempts';
+import { preloadFonts } from '../render/letters/fonts';
+import { preloadStudioFontsOnceDrawn } from '../render/letters/studio-fonts';
+import { preloadTemplateDesignsOnceDrawn29 } from '../render/lower-third/template/template-designs';
+import { onceDrawnAndIdle } from '../render/warm-up/once-drawn-idle';
+import { loadThreeBackends } from '../render/transition/big-moments/three-effects';
+import { readyAuthored, readyFilms } from '../render/lower-third/films-load';
+import { PlacedInParent } from '../render/slide/Placed';
 import { SceneBoundary } from '../render/SceneBoundary';
-import { WarmUp } from '../render/LazyWarmUp';
-import type { WarmUpEnd } from '../render/WarmUp';
+import { WarmUp } from '../render/warm-up/LazyWarmUp';
+import type { WarmUpEnd } from '../render/warm-up/WarmUp';
 import { Preloader } from '../output/Preloader';
 import { programInitialPictures } from '../output/initial-picture-preload';
 import { applyCameraChoice, listDevices } from './camera';
@@ -37,15 +37,15 @@ import {
 } from './capture';
 import { useProgram } from './program-store';
 import { ProgramView } from './ProgramView';
-import { type EarlyReady, streamCueWord } from '../render/warming-cue';
-import { reportRenderError } from '../ui/render-errors';
-import { HOLD_WARM_UP, NO_GPU_ENDS_HOLD, SKIP_WARM_UP } from '../render/warm-up-mode';
-import { setDrawsWithoutChip } from '../render/chipless';
-import { capabilityChipChanged, effectsChip, followCapability } from '../render/capability';
-import { ClockStyleContext } from '../render/clock-style';
-import { useStopFade } from '../render/StopFade';
-import { framesOnTime } from '../render/frames-on-time';
-import { reportVideoCue } from '../render/video-cue-report';
+import { type EarlyReady, streamCueWord } from '../render/video/start/warming-cue';
+import { reportRenderError } from '../ui/panels/render-errors';
+import { HOLD_WARM_UP, NO_GPU_ENDS_HOLD, SKIP_WARM_UP } from '../render/warm-up/warm-up-mode';
+import { setDrawsWithoutChip } from '../render/lower-third/chipless';
+import { capabilityChipChanged, effectsChip, followCapability } from '../render/warm-up/capability';
+import { ClockStyleContext } from '../render/timer/clock-style';
+import { useStopFade } from '../render/video/StopFade';
+import { framesOnTime } from '../render/video/start/frames-on-time';
+import { reportVideoCue } from '../render/video/start/video-cue-report';
 import { watchFrameGrid } from './frame-grid';
 
 /*
@@ -59,7 +59,7 @@ const CANVAS = { width: 1920, height: 1080 };
 const ON_SCREEN_MS = 2000;
 /** How many times it waits for its frames on time while a slide still waits for its pictures (at least 0.2 s each). */
 const WAITING_ROUNDS = 20;
-/** A slide of the show still waiting for its pictures (render/SlideLayerView.tsx: fading, its fade not begun). */
+/** A slide of the show still waiting for its pictures (render/slide/SlideLayerView.tsx: fading, its fade not begun). */
 const slideWaiting = (): boolean =>
   document.querySelector(
     '[data-testid="program-root"] [data-layer="slide"][data-fading="true"]:not([data-fade-start])',
@@ -109,7 +109,7 @@ function Program() {
   const state = useEngine((s) => s.state);
   const rev = useEngine((s) => s.rev);
   // While a cue waits, Main is told this page's frame grid, so a manual Go lands just before one of its frames and
-  // the stream starts the cued video within one frame of Go (S5, a21-s5; shared/video-cue.ts goOnStreamFrame).
+  // the stream starts the cued video within one frame of Go (S5, a21-s5; shared/video-and-sound/video-cue.ts goOnStreamFrame).
   const cueWaits = !!state?.videoCue && !state.videoCue.error;
   useEffect(
     () =>
@@ -152,12 +152,12 @@ function Program() {
     setWarmedHere(true);
     setWarmed(true);
   }
-  // A deck's own Wipe draws PowerPoint's band the way this page holds its frames (render/chipless.ts, Session 58):
+  // A deck's own Wipe draws PowerPoint's band the way this page holds its frames (render/lower-third/chipless.ts, Session 58):
   // told by the context itself, whatever a test does with the warm-up.
   const chipless = context?.noGpu === true;
   useEffect(() => {
     setDrawsWithoutChip(chipless);
-    // This page's capability profile follows its chip (render/capability.ts, sc-plow).
+    // This page's capability profile follows its chip (render/warm-up/capability.ts, sc-plow).
     capabilityChipChanged();
   }, [chipless]);
   const ready = fontsReady && (warmed || (toldNoGpu && (!began || stopped)));
@@ -172,7 +172,7 @@ function Program() {
     if (!ready) return;
     return preloadStudioFontsOnceDrawn();
   }, [ready]);
-  // The alpha.29 templates' designs too, at an idle moment then (template-designs-29.ts): never with this page's start.
+  // The alpha.29 templates' designs too, at an idle moment then (template-designs.ts): never with this page's start.
   useEffect(() => {
     if (!ready) return;
     return preloadTemplateDesignsOnceDrawn29();
@@ -221,7 +221,7 @@ function Program() {
     });
   }, []);
   // The stream starts from the first frame that shows the show (Session 58, h-black2): once the show is drawn here
-  // (Drashti stopped: its black), a slide that waits for its pictures (render/SlideLayerView.tsx, 3 s at most) among it,
+  // (Drashti stopped: its black), a slide that waits for its pictures (render/slide/SlideLayerView.tsx, 3 s at most) among it,
   // and this page's frames have come on time since (an unseen spot repainted at each, so each is a frame drawn:
   // frames-on-time.ts), it is on screen, and the encoder takes the page's frames from then (capture.ts showOnScreen).
   const showDrawn = Boolean(state && ready && context?.picture);
@@ -252,7 +252,7 @@ function Program() {
   }, [showDrawn]);
   // Drashti stopped (Session 54): the stream's picture fades to black with the screens.
   const stop = useStopFade(state?.stopped);
-  // A cue this page draws none of is said ready at once (render/warming-cue.ts streamCueWord): its warm-up drawn in
+  // A cue this page draws none of is said ready at once (render/video/start/warming-cue.ts streamCueWord): its warm-up drawn in
   // place of the show (audm, alpha.29), a Camera layout with nothing full frame (bh-video K19), or no picture wanted of it.
   // Drawing it (a Scene with the background in it, as below) before a Go, it takes that back (U4): its own first frame
   // says it. With a hall screen warmed up here there is no warm-up of its own: its first frame says it, as before.
@@ -324,7 +324,7 @@ function Program() {
       {stop.cover}
       {/* What Next shows, loaded ahead as the hall's screens load it, by the same Preloader (Session 58, Q57-35): a slide
           cut in on the stream is drawn with its pictures at once (it is drawn only once they can be:
-          render/SlideLayerView.tsx); with Next's slide's first deck clip and the pointed slide's (C3), so a deck slide
+          render/slide/SlideLayerView.tsx); with Next's slide's first deck clip and the pointed slide's (C3), so a deck slide
           comes in on the stream on time as on the hall's screens. Each loaded once. */}
       {state && context?.picture && (
         <Preloader
@@ -348,7 +348,7 @@ startCapture();
 // Before any picture plays: each is given to the stream's picture clock as its playback starts.
 setPictureClock((v) => pictures.take(v));
 hallGoesFirst();
-// How much this computer can draw, read once it is idle (render/capability.ts, sc-plow).
+// How much this computer can draw, read once it is idle (render/warm-up/capability.ts, sc-plow).
 followCapability();
 
 const root = document.getElementById('root');

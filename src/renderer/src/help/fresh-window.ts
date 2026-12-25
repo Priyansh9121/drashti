@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { OperatorMode } from '../../../shared/mode';
+import type { OperatorMode } from '../../../shared/controls/mode';
 
 /*
  * For the Help tests drawn to markup (what-is-this.test.ts, help-switch.test.ts): a new start of the operator window,
@@ -16,13 +16,13 @@ export function freshWindow(mode: OperatorMode, helpOn: boolean): void {
       kept.set(key, value);
     },
   };
-  // A page still loading (ui/motion.ts waits for it), its storage as above.
+  // A page still loading (ui/movement/motion.ts waits for it), its storage as above.
   vi.stubGlobal(
     'window',
     Object.assign(new EventTarget(), { localStorage: storage, sessionStorage: storage }),
   );
   vi.stubGlobal('document', { readyState: 'loading', documentElement: { dataset: {} } });
-  vi.doMock('../operator/mode-store', async (original) => {
+  vi.doMock('../operator/top-bar/mode-store', async (original) => {
     const { create } = await import('zustand');
     return { ...(await original<object>()), useMode: create(() => ({ mode })) };
   });
@@ -30,6 +30,6 @@ export function freshWindow(mode: OperatorMode, helpOn: boolean): void {
 
 /** Back to the modules as they are. */
 export function endWindow(): void {
-  vi.doUnmock('../operator/mode-store');
+  vi.doUnmock('../operator/top-bar/mode-store');
   vi.unstubAllGlobals();
 }

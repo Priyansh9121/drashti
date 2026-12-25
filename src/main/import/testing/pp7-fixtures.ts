@@ -1,6 +1,6 @@
 import { pathToFileURL } from 'node:url';
 import descriptorJson from '../formats/pp7-descriptor.json';
-import type { Descriptor, UnknownField } from '../protobuf';
+import type { Descriptor, UnknownField } from '../files/protobuf';
 import { encodeMessage } from './protobuf-writer';
 
 /*

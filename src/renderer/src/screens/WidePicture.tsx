@@ -1,14 +1,14 @@
 import { useState } from 'react';
-import type { ScreenGroupConfig } from '../../../shared/screens';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { TextInput } from '../ui/Field';
+import type { ScreenGroupConfig } from '../../../shared/screens/screens';
+import { Button } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { TextInput } from '../ui/panels/Field';
 import { screensAction } from './screens-store';
 
 /*
  * One wide picture… (x27, the owner's Q-x27-3 A: edge blend): an audience group's two to four screens side by side make
  * one picture, each overlapping the next by the pixels given; Drashti gives each screen the wide canvas, its part of it
- * and the ramps over its overlaps (main/outputs/screens-service.ts makeWidePicture). Each screen's own corners then
+ * and the ramps over its overlaps (main/outputs/setup/screens-service.ts makeWidePicture). Each screen's own corners then
  * line the overlaps up on the wall, in Adjust the picture…. Separate pictures undoes it.
  */
 

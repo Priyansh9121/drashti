@@ -1,17 +1,17 @@
-import { HumanDate30 } from '../ui/HumanDate30';
+import { HumanDate30 } from '../ui/numbers/HumanDate';
 import { useState } from 'react';
-import type { Lang } from '../../../shared/model';
-import { LANGS } from '../../../shared/model';
-import type { ShastraTextInfo } from '../../../shared/shastra';
-import { LANG_NAMES, LANG_SHORT } from '../../../shared/themes';
-import { importWithDialog } from '../library/import-store';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { ConfirmDialog, Dialog } from '../ui/Dialog';
-import { BookOpen, Import, Trash2 } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { EmptyState } from '../ui/States';
-import { plural } from '../ui/text';
+import type { Lang } from '../../../shared/slides/model';
+import { LANGS } from '../../../shared/slides/model';
+import type { ShastraTextInfo } from '../../../shared/library/shastra';
+import { LANG_NAMES, LANG_SHORT } from '../../../shared/slides/themes';
+import { importWithDialog } from '../library/import/import-store';
+import { Badge } from '../ui/drawing/Badge';
+import { Button } from '../ui/buttons/Button';
+import { ConfirmDialog, Dialog } from '../ui/dialogs/Dialog';
+import { BookOpen, Import, Trash2 } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { EmptyState } from '../ui/panels/States';
+import { plural } from '../ui/drawing/text';
 import { loadTexts, openTexts, useShastra } from './shastra-store';
 
 /*

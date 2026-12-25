@@ -3,37 +3,37 @@
  * they are Black, fixed (app.css body.web, Session 41), with no preload, and are not Drashti's own windows, so they
  * draw with the shared tokens as Saral draws them (P0's styles/layouts.css says them on body: --d-hover, --d-press,
  * --d-heading), never [data-layout]. What changes colour is said by the pages' own classes (web/press.ts,
- * web/PhoneStates.tsx); the colours body.web sets stay Black's exactly (src/main/contrast.test.ts,
- * tests/e2e/phone-pages.spec.ts).
+ * web/PhoneStates.tsx); the colours body.web sets stay Black's exactly (tests/rules/look/colours-and-movement/contrast.test.ts,
+ * tests/e2e/phones/phone-pages.spec.ts).
  */
 body.web {
   /* A phone browser's own grey tap flash would cover the pressed fill (web/press.ts). */
   -webkit-tap-highlight-color: transparent;
 }
 /* Only keyboard-entry pages opt in; the document itself never jumps under a software keyboard. */
-html[data-phone-viewport30] body.web {
+html[data-phone-viewport] body.web {
   overflow: hidden;
 }
-html[data-phone-viewport30] #root {
+html[data-phone-viewport] #root {
   position: fixed;
   left: env(safe-area-inset-left);
   right: env(safe-area-inset-right);
-  top: calc(var(--phone-top30, 0px) + env(safe-area-inset-top));
-  height: calc(var(--phone-height30, 100dvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  top: calc(var(--phone-top, 0px) + env(safe-area-inset-top));
+  height: calc(var(--phone-height, 100dvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   overflow: auto;
   overscroll-behavior: contain;
   scroll-behavior: auto;
 }
-html[data-phone-viewport30] :is([data-testid='remote'], [data-testid='chat-page']) {
+html[data-phone-viewport] :is([data-testid='remote'], [data-testid='chat-page']) {
   height: 100%;
 }
-html[data-phone-viewport30] [data-phone-sheet30] {
-  top: var(--phone-top30, 0px);
+html[data-phone-viewport] [data-phone-sheet] {
+  top: var(--phone-top, 0px);
   bottom: auto;
-  height: var(--phone-height30, 100dvh);
+  height: var(--phone-height, 100dvh);
 }
 
 /* Preserve enough internal form room under a keyboard; only the root pane scrolls. */
-html[data-phone-keyboard30] :is([data-testid='remote'], [data-testid='chat-page']) {
+html[data-phone-keyboard] :is([data-testid='remote'], [data-testid='chat-page']) {
   min-height: 560px;
 }

@@ -1,6 +1,6 @@
-import { Words31 } from '../ui/Answers31';
-import { GlideDetails30 } from '../ui/GlideDetails30';
-import { humanDate30 } from '../ui/human-date30';
+import { Words31 } from '../ui/movement/Answers31';
+import { GlideDetails30 } from '../ui/movement/GlideDetails';
+import { humanDate30 } from '../ui/numbers/human-date';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import {
   DEVICE_KIND_HELP,
@@ -10,29 +10,29 @@ import {
   type DeviceKind,
   type NetworkStatus,
   type SecureAddressView,
-} from '../../../shared/network';
+} from '../../../shared/phones/network';
 import { DialogAsk } from '../help/WhatIsThis';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { ConfirmDialog, Dialog } from '../ui/Dialog';
-import { Faces } from '../ui/Faces';
-import { Field, NumberInput, TextInput } from '../ui/Field';
-import { MessageSquare, Pencil, Smartphone, TabletSmartphone, Trash2 } from '../ui/icons';
-import type { Icon } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { SectionTitle } from '../ui/Panel';
-import { Toggle } from '../ui/Toggle';
-import { useTimeOfDay } from '../render/useNow';
+import { Badge } from '../ui/drawing/Badge';
+import { Button } from '../ui/buttons/Button';
+import { cx } from '../ui/drawing/cx';
+import { ConfirmDialog, Dialog } from '../ui/dialogs/Dialog';
+import { Faces } from '../ui/drawing/Faces';
+import { Field, NumberInput, TextInput } from '../ui/panels/Field';
+import { MessageSquare, Pencil, Smartphone, TabletSmartphone, Trash2 } from '../ui/drawing/icons';
+import type { Icon } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { SectionTitle } from '../ui/panels/Panel';
+import { Toggle } from '../ui/buttons/Toggle';
+import { useTimeOfDay } from '../render/timer/useNow';
 import { closeNetwork, networkAction, useNetwork } from './network-store';
 import { ChatInviteSection } from '../chat/ChatInvite';
-import { CodeShown } from '../ui/CodeBoxes';
+import { CodeShown } from '../ui/numbers/CodeBoxes';
 import { QR_CARD31, QrCode } from './QrCode';
 import { WifiJoinCard } from './WifiJoinCard';
 import { notUsed, notUsedDevices } from './not-used';
-import { useMode } from '../operator/mode-store';
-import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
-import { MoreAbout } from '../ui/MoreAbout';
+import { useMode } from '../operator/top-bar/mode-store';
+import { REPORT_PRIVATE_ATTR } from '../../../shared/help/report-private';
+import { MoreAbout } from '../ui/panels/MoreAbout';
 
 /*
  * The local network's panel (Pro Mode): on or off, the address a phone
@@ -267,7 +267,7 @@ function Pairing({ status }: { status: NetworkStatus }) {
               {DEVICE_KIND_LABEL[offer.kind]} device: {firstLower(DEVICE_KIND_HELP[offer.kind])}
             </p>
             <Button
-              data-tilt-still31=""
+              data-tilt-still=""
               onClick={() => void networkAction(() => window.drashti.network.cancelPairing())}
             >
               Cancel
@@ -348,9 +348,9 @@ function DeviceRow({ device, now }: { device: DeviceInfo; now: number }) {
       className="flex items-center gap-2 rounded-md border border-line bg-panel-2 px-2.5 py-2"
       data-testid="device-row"
     >
-      <KindIcon data-lift-face31="" size={16} aria-hidden="true" className="shrink-0 text-muted" />
+      <KindIcon data-lift-face="" size={16} aria-hidden="true" className="shrink-0 text-muted" />
       {/* Its words, not the form that renames it: what is typed in and pressed keeps its place. */}
-      <div data-lift-face31={renaming ? undefined : ''} className="min-w-0 flex-1">
+      <div data-lift-face={renaming ? undefined : ''} className="min-w-0 flex-1">
         {renaming ? (
           <form
             className="flex items-center gap-1"
@@ -458,7 +458,7 @@ export function Devices({ status }: { status: NetworkStatus }) {
       {status.devices.length === 0 ? (
         <p className="text-sm text-muted">No phone or tablet is paired yet.</p>
       ) : (
-        <ul className="space-y-1.5" data-testid="device-list" data-group-lift31="">
+        <ul className="space-y-1.5" data-testid="device-list" data-group-lift="">
           {status.devices.map((d) => (
             <DeviceRow key={d.id} device={d} now={now} />
           ))}

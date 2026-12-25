@@ -1,6 +1,6 @@
 import { existsSync, rmSync } from 'node:fs';
 import { z } from 'zod';
-import { readJsonText, writePrivateState } from '../state-file';
+import { readJsonText, writePrivateState } from '../files/state-file';
 
 /*
  * Stream keys, kept with the system's secure storage (Electron safeStorage:

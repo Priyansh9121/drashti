@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
-import { onPagePress } from '../ui/page-press';
+import { onPagePress } from '../ui/buttons/page-press';
 import type { WallpaperPickerBox } from './wallpaper-picker';
 import {
   dismissWallpaperPicker,

@@ -17,7 +17,7 @@ import { rename, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { once } from 'node:events';
 import { driveFull, isFull } from '../plain-errors';
-import type { RateGate } from '../rate-gate';
+import type { RateGate } from '../app/rate-gate';
 
 /*
  * Downloading an update (Session 14): by range, so a download cut off (or

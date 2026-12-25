@@ -1,4 +1,4 @@
-import type { StreamHealth, StreamPreset } from '../../../shared/stream';
+import type { StreamHealth, StreamPreset } from '../../../shared/stream/stream';
 
 /*
  * The main process and the stream worker (a utility process) talk in these

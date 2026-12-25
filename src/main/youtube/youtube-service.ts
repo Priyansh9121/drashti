@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import { formatClock, type ClockStyle } from '../../shared/format';
-import { parsePlain } from '../../shared/plain-parse';
-import type { StreamProfiles, StreamProfilesResult, StreamStatus } from '../../shared/stream';
+import { formatClock, type ClockStyle } from '../../shared/words/format';
+import { parsePlain } from '../../shared/words/plain-parse';
+import type { StreamProfiles, StreamProfilesResult, StreamStatus } from '../../shared/stream/stream';
 import {
   pacificMidnightAfter,
   quotaWords,
@@ -19,12 +19,12 @@ import {
   type YouTubeListResult,
   type YouTubeResult,
   type YouTubeStatus,
-} from '../../shared/youtube';
+} from '../../shared/stream/youtube';
 import {
   googleClientIdSchema,
   googleClientSecretSchema,
   youtubeScheduleSchema,
-} from '../../shared/youtube-schema';
+} from '../../shared/stream/youtube-schema';
 import type { StreamKeyStore } from '../stream/key-store';
 import {
   exchangeCode,

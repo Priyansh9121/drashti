@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Button } from '../ui/Button';
-import { Notice } from '../ui/Notice';
+import { Button } from '../ui/buttons/Button';
+import { Notice } from '../ui/dialogs/Notice';
 import { useStream } from './stream-store';
 
 /*

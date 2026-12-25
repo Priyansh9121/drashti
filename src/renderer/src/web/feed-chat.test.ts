@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ChatEvent } from '../../../shared/chat';
-import type { ToDevice } from '../../../shared/network';
+import type { ChatEvent } from '../../../shared/phones/chat';
+import type { ToDevice } from '../../../shared/phones/network';
 import type * as Feed from './feed';
 
 /** The browser's WebSocket as the feed uses it: each one made, what it sent, and a way to hear from Drashti. */
@@ -204,7 +204,7 @@ describe('the feed brings the chat to its pages (QA23-CHAT-1)', () => {
 
   it('asks the time again at once when a change of the show says another one (a clock set, alpha.31)', async () => {
     const { ENGINE_STATE_VERSION, initialEngineState } = await import('../../../shared/engine/state');
-    const { engineNow } = await import('../render/clock');
+    const { engineNow } = await import('../render/timer/clock');
     feed.startFeed();
     const socket = FakeSocket.made[0];
     socket?.onopen?.();

@@ -2,7 +2,7 @@ import type { MenuItemConstructorOptions } from 'electron';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { installMenu, installNodeMenu, type MenuActions, type NodeMenuActions } from '../menu';
+import { installMenu, installNodeMenu, type MenuActions, type NodeMenuActions } from '../menu/menu';
 import { secureWebPreferences } from './web-preferences';
 
 /*
@@ -13,7 +13,7 @@ import { secureWebPreferences } from './web-preferences';
  */
 
 let packagedNow = false;
-vi.mock('../switches', async (importOriginal) => ({
+vi.mock('../app/switches', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   packaged: () => packagedNow,
 }));
@@ -151,7 +151,7 @@ describe('every window’s page: devTools off when packaged (ELEC1-A’s guard)'
       expect(own || f.text.includes('new BrowserWindow(liveCopyOptions())'), f.name).toBe(true);
     }
     const all = files.flatMap((f) => preferencesIn(f.text).map((p) => ({ name: f.name, p })));
-    expect(all.map((x) => x.name)).toContain('manual-print.ts');
+    expect(all.map((x) => x.name)).toContain('guides/manual-print.ts');
     for (const { name, p } of all) {
       const secure =
         p.startsWith('secureWebPreferences()') || /^\{\s*\.\.\.secureWebPreferences\(\)/u.test(p);

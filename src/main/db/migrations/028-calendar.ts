@@ -1,7 +1,7 @@
 /**
  * Migration 28: Samvat and tithi (Session 12).
  *
- * Calendars an admin loads from files (src/shared/calendar.ts): each known
+ * Calendars an admin loads from files (src/shared/calendar/calendar.ts): each known
  * by its name (folded, so loading it again updates it), with its days, each
  * day's names kept as JSON. Where two calendars give the same date, the one
  * loaded last is used. Drashti computes no tithi.

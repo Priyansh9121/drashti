@@ -6,7 +6,7 @@ import {
   ACCESS_LIST_URL_SHAPE,
   accessConfigReal,
   accessKeyShaped,
-} from '../../shared/access-config';
+} from '../../shared/access/access-config';
 import {
   ACCESS_CHECK_STATUSES,
   ACCESS_ERRORS,
@@ -27,9 +27,9 @@ import {
   type AccessOp,
   type AccessPerson,
   type AccessRequestStatus,
-} from '../../shared/access-protocol';
-import type { ReportCallReport } from '../../shared/report';
-import { sw, type SwitchName, type Switches } from '../switches';
+} from '../../shared/access/access-protocol';
+import type { ReportCallReport } from '../../shared/help/report';
+import { sw, type SwitchName, type Switches } from '../app/switches';
 
 /*
  * Drashti's side of the access list (Session 54, E1): every call the list in the owner's Google account takes
@@ -39,7 +39,7 @@ import { sw, type SwitchName, type Switches } from '../switches';
  * - HTTPS to the list's own address (script.google.com) only, following Apps Script's redirect only to
  *   Google's hosts (script.google.com, script.googleusercontent.com). Tests only: the stand-in list on
  *   http://127.0.0.1 (tests/access-standin.ts), from DRASHTI_TEST_ACCESS_URL and DRASHTI_TEST_ACCESS_KEY,
- *   which a packaged Drashti never reads (accessTarget, and src/main/switches.ts).
+ *   which a packaged Drashti never reads (accessTarget, and src/main/app/switches.ts).
  * - A time limit on every call (its redirect and answer included); a new nonce each call; the signed calls
  *   (check, and the owner's) carry their mac.
  * - An answer is believed only when its signature is the list's (the public key built in) and it echoes the
@@ -674,7 +674,7 @@ export function accessSwitches(name: SwitchName): string | undefined {
 }
 
 /**
- * The list Drashti asks. A packaged Drashti asks only the one built in (src/shared/access-config.ts); in
+ * The list Drashti asks. A packaged Drashti asks only the one built in (src/shared/access/access-config.ts); in
  * development and the tests, DRASHTI_TEST_ACCESS_URL (an address on 127.0.0.1) and DRASHTI_TEST_ACCESS_KEY
  * (its public key) point it at the stand-in list instead. Null when there is none to ask: placeholders built
  * in (a release refuses them), or a test switch that is not 127.0.0.1's.

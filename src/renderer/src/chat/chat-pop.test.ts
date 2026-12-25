@@ -1,9 +1,9 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { ChatMessage } from '../../../shared/chat';
-import { CHAT_OPERATOR_ID, CHAT_OPERATOR_NAME } from '../../../shared/chat';
-import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
+import type { ChatMessage } from '../../../shared/phones/chat';
+import { CHAT_OPERATOR_ID, CHAT_OPERATOR_NAME } from '../../../shared/phones/chat';
+import { REPORT_PRIVATE_ATTR } from '../../../shared/help/report-private';
 import {
   arrivals,
   CHAT_POP_CHARS,

@@ -21,9 +21,9 @@ import {
   judgePlayback,
   readPlaybackGpu,
 } from '../../scripts/playback-check.mjs';
-import type { PageGlobals } from '../e2e/helpers';
-import { importAndGetIds, launchApp, letTimePass, operatorPage, operatorReady } from '../e2e/helpers';
-import type { Seen } from '../e2e/hall-looks';
+import type { PageGlobals } from '../e2e/helpers/helpers';
+import { importAndGetIds, launchApp, letTimePass, operatorPage, operatorReady } from '../e2e/helpers/helpers';
+import type { Seen } from '../e2e/helpers/seeing/hall-looks';
 import {
   audienceScreen,
   backgroundUp,
@@ -37,10 +37,10 @@ import {
   SCREENS,
   stopAll,
   wallpaperAndPicture,
-} from '../e2e/hall-looks';
-import { logLines } from '../e2e/log-lines';
-import { decodePng } from '../e2e/png-decode';
-import { testFfmpeg } from '../e2e/stream-helpers';
+} from '../e2e/helpers/seeing/hall-looks';
+import { logLines } from '../e2e/helpers/log-lines';
+import { decodePng } from '../e2e/helpers/seeing/png-decode';
+import { testFfmpeg } from '../e2e/helpers/shows/stream-helpers';
 
 /*
  * The hall's video playback on an Intel Mac (alpha.23, a22-intelplay; the owner's QA23-INTELPLAY-1, "Yes, add it

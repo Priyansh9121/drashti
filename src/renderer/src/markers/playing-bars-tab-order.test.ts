@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type EngineState, initialEngineState } from '../../../shared/engine/state';
 import { useEngine } from '../engine/engine-store';
 import type * as EngineStore from '../engine/engine-store';
-import { useMode } from '../operator/mode-store';
-import type * as ModeStore from '../operator/mode-store';
-import { holdClock } from '../render/clock';
+import { useMode } from '../operator/top-bar/mode-store';
+import type * as ModeStore from '../operator/top-bar/mode-store';
+import { holdClock } from '../render/timer/clock';
 import { PlayingBars } from './PlayingBars';
 
 // Read the stores' current state in server rendering, where Zustand normally uses its initial snapshot.
@@ -21,7 +21,7 @@ vi.mock('../engine/engine-store', async (importOriginal) => {
     ),
   };
 });
-vi.mock('../operator/mode-store', async (importOriginal) => {
+vi.mock('../operator/top-bar/mode-store', async (importOriginal) => {
   const actual = await importOriginal<typeof ModeStore>();
   return {
     ...actual,
@@ -204,7 +204,7 @@ describe('Tab through the time bars', () => {
         'col-start-5 row-start-1',
       ],
     ]);
-    // Its tooltip's wrapper says the words the pointer is shown, its label (ui/Tooltip.tsx data-tip-words, for the fit
+    // Its tooltip's wrapper says the words the pointer is shown, its label (ui/panels/Tooltip.tsx data-tip-words, for the fit
     // sweep: alpha.28 UI pass, P1, review #9); the first row's ⋯ is the background's.
     expect(html).toMatch(
       /<div class="flex col-start-5 row-start-1"><span class="inline-flex" data-tip-words="More for Background"><button[^>]*data-testid="time-bar-more"/,

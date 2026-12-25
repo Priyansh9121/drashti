@@ -1,9 +1,9 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { constants, setPriority } from 'node:os';
-import type { Loudness } from '../../shared/sound';
-import { parseFfmpegInfo } from '../convert/plan';
-import { libraryInput } from '../media/ffmpeg-input';
-import { filterLines } from '../media/ffmpeg-words';
+import type { Loudness } from '../../shared/video-and-sound/sound';
+import { parseFfmpegInfo } from '../convert/plan/plan';
+import { libraryInput } from '../media/playing/ffmpeg-input';
+import { filterLines } from '../media/playing/ffmpeg-words';
 import { ffmpegEnv } from '../stream/worker/ffmpeg-env';
 
 /*

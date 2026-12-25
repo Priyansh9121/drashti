@@ -1,22 +1,27 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Words31 } from '../ui/Answers31';
-import { mediaUrl } from '../../../shared/media';
-import { type OpeningPlan, openingPhotoUrl, openingPlanOf, type OpeningView } from '../../../shared/opening';
-import { MediaPicker } from '../editor/MediaPicker';
-import { ImportFilesButton } from '../library/MediaList';
-import { MediaStill } from '../render/MediaStill';
-import { SectionTitle } from '../ui/SectionTitle';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { FolderOpen, ImagePlus, Play, X } from '../ui/icons';
-import { motionOff } from '../ui/motion';
-import { Notice } from '../ui/Notice';
-import { Toggle } from '../ui/Toggle';
+import { Words31 } from '../ui/movement/Answers31';
+import { mediaUrl } from '../../../shared/video-and-sound/media';
+import {
+  type OpeningPlan,
+  openingPhotoUrl,
+  openingPlanOf,
+  type OpeningView,
+} from '../../../shared/wallpapers/opening';
+import { MediaPicker } from '../editor/tools/MediaPicker';
+import { ImportFilesButton } from '../library/list/MediaList';
+import { MediaStill } from '../render/video/MediaStill';
+import { SectionTitle } from '../ui/panels/SectionTitle';
+import { Button } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { FolderOpen, ImagePlus, Play, X } from '../ui/drawing/icons';
+import { motionOff } from '../ui/movement/motion';
+import { Notice } from '../ui/dialogs/Notice';
+import { Toggle } from '../ui/buttons/Toggle';
 import { copyFailed } from './copies';
 import { closeOpening, connectOpening, loadPack, take, useOpening } from './opening-store';
 import { OpeningPlayer } from './OpeningPlayer';
-import { MoreAbout } from '../ui/MoreAbout';
-import { Waiting } from '../ui/Waiting';
+import { MoreAbout } from '../ui/panels/MoreAbout';
+import { Waiting } from '../ui/numbers/Waiting';
 
 /*
  * File › Opening… (Session 55, Pro Mode; alpha.16, the owner's words of 11 Nov 2026): whether Drashti opens with its

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import type { MediaSummary, PlaylistItemInfo } from '../../../shared/playlists';
-import type { RowTrimView, TrimMediaKind } from '../../../shared/trim';
+import type { MediaSummary, PlaylistItemInfo } from '../../../shared/playlists/playlists';
+import type { RowTrimView, TrimMediaKind } from '../../../shared/video-and-sound/trim';
 import { useNotice } from '../operator/actions';
 
 /* What opens a file's start, end and markers, or a row's Trim: the dialog itself comes late (operator/LazyDialogs.tsx). */

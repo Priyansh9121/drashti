@@ -1,22 +1,22 @@
 /*
- * The tools under LIVE (alpha.28, ui29 package P5; reports/ui29/build/ART-DIRECTION.md, P0-contract.md). Imported by the tools' dock (operator/ToolDock.tsx).
+ * The tools under LIVE (alpha.28, ui29 package P5; reports/ui29/build/ART-DIRECTION.md, P0-contract.md). Imported by the tools' dock (operator/tools/ToolDock.tsx).
  *
  * Only colours, edges and corners: never a box's size or place, so the grid, the drawer under its tool's row and the
  * live column keep every pixel. Nothing here moves or fades: no transition, no animation, no duration
- * (src/main/motion.test.ts). Each rule is written at :root[data-layout], so it is never matched before it is
+ * (tests/rules/look/colours-and-movement/motion.test.ts). Each rule is written at :root[data-layout], so it is never matched before it is
  * set, and it is unlayered, so it wins over the Tailwind utilities it redraws. Contrast themes (forced colours) keep
  * today's drawing: every rule is inside `not (forced-colors: active)`, as look-depth.css's are.
  *
- * What P0 draws for every package (ui/motion.css and styles/layouts.css) is not said again: the secondary buttons' Sutra
+ * What P0 draws for every package (ui/movement/motion.css and styles/layouts.css) is not said again: the secondary buttons' Sutra
  * hover and press (the launcher card is one, data-variant), a d-row's pointed-at fill, lit edge and rails (the audio
  * tracks, chat's people, MIDI's mappings), and the section titles (data-section-title).
  */
 
 @media not (forced-colors: active) {
   /*
-   * A panel's own heading (ui/Panel.tsx's data-panel-heading: a tool's, a group's such as Audio's, a live section's)
+   * A panel's own heading (ui/panels/Panel.tsx's data-panel-heading: a tool's, a group's such as Audio's, a live section's)
    * stays in the appearance's heading colour as it drew before alpha.28: dhaja's gold,
-   * tiranga's navy, Black's and White's muted (tests/e2e/appearance-decoration.spec.ts). It carries data-section-title
+   * tiranga's navy, Black's and White's muted (tests/e2e/appearance/appearance-decoration.spec.ts). It carries data-section-title
    * for its letters (ui29 audit X3, art direction R8), but the section titles' colour, --d-heading
    * (styles/layouts.css), is for the small titles inside a panel (the lead, GA28: the pinned heading colours stand).
    * Loaded with ToolDock, which both apps import at once, so it is there wherever a panel is.

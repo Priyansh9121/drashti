@@ -3,8 +3,8 @@ import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { APPROVED_ARRANGEMENT_IDS } from '../../shared/appearance/arrangement-registration';
-import { ARRANGEMENT_IDS } from '../../shared/appearance/arrangements';
+import { APPROVED_ARRANGEMENT_IDS } from '../../shared/appearance/arrangements/arrangement-registration';
+import { ARRANGEMENT_IDS } from '../../shared/appearance/arrangements/arrangements';
 import { APPEARANCE_FILE, readAppearance, writeAppearance } from './appearance-file';
 import { type ComputerTheme, createConsoleAppearanceService } from './appearance-service';
 

@@ -1,4 +1,4 @@
-import { writePng } from '../qr-raster';
+import { writePng } from '../qr/qr-raster';
 
 /*
  * A generated placeholder logo for the QR code's tests (Q60-28): never the mandir's (the real logo reaches a mandir's

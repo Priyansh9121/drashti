@@ -6,8 +6,8 @@ import {
   type LowerThirdLayer,
   type PipLayer,
 } from '../../../shared/engine/state';
-import { NEW_LOWER_THIRD } from '../../../shared/lower-thirds';
-import { programPicture } from '../../../shared/program';
+import { NEW_LOWER_THIRD } from '../../../shared/lower-thirds/lower-thirds';
+import { programPicture } from '../../../shared/screens/program';
 import { FULL_FRAME_LAYERS, fullFrameState } from './full-frame';
 
 /*

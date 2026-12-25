@@ -5,12 +5,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer as createTlsServer, type Server as TlsServer } from 'node:tls';
 import { afterEach, describe, expect, it } from 'vitest';
-import { STREAM_PRESETS } from '../../../shared/stream';
+import { STREAM_PRESETS } from '../../../shared/stream/stream';
 import { makeAuthority } from '../testing/made-up-ca';
 import { StreamPipeline } from './pipeline';
 import type { WorkerStatus } from './protocol';
-import { ffmpegHere, testFfmpeg } from '../../testing/ffmpeg-here';
-import { killAndWait } from '../../testing/killed-children';
+import { ffmpegHere, testFfmpeg } from '../../testing/processes/ffmpeg-here';
+import { killAndWait } from '../../testing/processes/killed-children';
 
 /*
  * Going live over RTMPS (Session 23), with the bundled FFmpeg, against a
@@ -46,7 +46,7 @@ let dir = '';
 const children: ChildProcess[] = [];
 const servers: TlsServer[] = [];
 afterEach(async () => {
-  // Each FFmpeg killed and gone before its folder goes, as in pipeline.test.ts (testing/killed-children.ts: at most
+  // Each FFmpeg killed and gone before its folder goes, as in pipeline.test.ts (testing/processes/killed-children.ts: at most
   // 10 s): Windows lets a file go only once the process that had it open has exited. The folder is this test's, taken
   // before the wait, so a late hook never removes the next test's. The retries cover StreamPipeline.stop()'s own
   // encoder (recording.mkv), which is not in `children` and is killed only 3 s after its input ends. The hook's own

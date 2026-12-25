@@ -1,7 +1,7 @@
-import type { ImportIssue } from '../../../shared/import';
-import { legacyFontOf } from '../legacy-fonts';
-import { parseXml, XmlError } from '../xml';
-import { iterateZipEntries } from '../zip';
+import type { ImportIssue } from '../../../shared/library/import';
+import { legacyFontOf } from '../decks/legacy-fonts';
+import { parseXml, XmlError } from '../files/xml';
+import { iterateZipEntries } from '../files/zip';
 
 /** Themes, inherited text properties, and text runs on slides and in their drawings. */
 const FONT_PART =

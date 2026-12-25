@@ -1,6 +1,6 @@
 import { BrowserWindow, type Session, type WebContents, type WebFrameMain } from 'electron';
-import { packaged } from '../switches';
-import { streamSoundPermissionAllowed } from './stream-sound-window';
+import { packaged } from '../app/switches';
+import { streamSoundPermissionAllowed } from './sound/stream-sound-window';
 import { STREAM_PARTITION } from './stream-session';
 export { STREAM_PARTITION } from './stream-session';
 import { devServerUrl, loadPage, rendererDir } from '../windows/renderer';

@@ -7,7 +7,7 @@ import { MUSIC_ROW, PLAY_WORDS, wordsHidden } from './play-words';
  * of the player's keys), named by its label and its tooltip. Unit tests run without a page, so this holds the classes
  * and the tooltip's test; what the window draws at each width is CI's (skips.spec.ts:286, targets-24.spec.ts,
  * a11y-keyboard.spec.ts). The rooms against the font, and the buttons in MusicPanel.tsx, are
- * src/main/music-play-row.test.ts.
+ * tests/rules/look/lists-and-live/music-play-row.test.ts.
  */
 
 describe('Play’s and Pause’s words in Audio’s row (play-words.ts)', () => {

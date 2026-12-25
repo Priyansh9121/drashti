@@ -1,8 +1,8 @@
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { DrawnPicturePage, DrawPdf, PicturesResult } from '../../shared/pictures';
-import { quickLookPage, quickLookPreview } from '../import/deck/quicklook';
-import { quickLookSlideSize } from '../import/deck/quicklook-slides';
+import type { DrawnPicturePage, DrawPdf, PicturesResult } from '../../shared/slides/pictures';
+import { quickLookPage, quickLookPreview } from '../import/deck/keynote/quicklook';
+import { quickLookSlideSize } from '../import/deck/keynote/quicklook-slides';
 import type { drawQuickLookSlides } from './quicklook-window';
 
 /*

@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { copyZipReplacing } from '../deck/zip-copy';
-import { readZipEntries } from '../zip';
+import { copyZipReplacing } from '../deck/powerpoint/zip-copy';
+import { readZipEntries } from '../files/zip';
 import { makeTestDeck, placeholderDeckMedia } from './make-deck';
 
 /*

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { decodePng } from '../../../tests/e2e/png-decode';
+import { decodePng } from '../../../tests/e2e/helpers/seeing/png-decode';
 
 /*
  * The operator window's art (alpha.28, P13; the owner, 10 Dec 2026: "we use blender to create the best UI AS WELL"):

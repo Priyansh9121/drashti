@@ -1,5 +1,5 @@
-import type { ImportIssue } from '../../../shared/import';
-import { keepMarkers, pp6Markers } from '../markers';
+import type { ImportIssue } from '../../../shared/library/import';
+import { keepMarkers, pp6Markers } from '../media/markers';
 import type {
   MediaElement,
   Outline,
@@ -11,10 +11,10 @@ import type {
   TextElement,
   Transition,
   VerticalAlign,
-} from '../../../shared/model';
-import { CUT, MAX_AUTO_ADVANCE_MS, MAX_TRANSITION_MS } from '../../../shared/model';
-import { mainLang, withDetectedLangs } from '../../../shared/text-runs';
-import { fileNameOf, pathFromReference } from '../media-resolver';
+} from '../../../shared/slides/model';
+import { CUT, MAX_AUTO_ADVANCE_MS, MAX_TRANSITION_MS } from '../../../shared/slides/model';
+import { mainLang, withDetectedLangs } from '../../../shared/words/text-runs';
+import { fileNameOf, pathFromReference } from '../media/media-resolver';
 import type {
   ParsedArrangement,
   ParsedCue,
@@ -25,12 +25,12 @@ import type {
   ParsedPlaylistItem,
   ParsedPresentation,
   ParsedSlide,
-} from '../model';
-import { mediaRef } from '../model';
-import { LegacyFontUse } from '../legacy-fonts';
+} from '../work/model';
+import { mediaRef } from '../work/model';
+import { LegacyFontUse } from '../decks/legacy-fonts';
 import { readRtf } from '../rtf/rtf';
-import { mediaKindOf } from '../scan';
-import { arrayField, field, parseXml, type XmlNode } from '../xml';
+import { mediaKindOf } from '../files/scan';
+import { arrayField, field, parseXml, type XmlNode } from '../files/xml';
 import { nameFromFile } from './text';
 
 /*

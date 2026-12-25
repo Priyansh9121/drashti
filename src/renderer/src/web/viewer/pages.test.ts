@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { DeckSlide } from '../../../../shared/deck';
+import type { DeckSlide } from '../../../../shared/decks/deck';
 import { type EngineState, initialEngineState } from '../../../../shared/engine/state';
-import type { OrderedSlide } from '../../../../shared/order';
-import { PLAIN } from '../../../../shared/picture-look';
-import { lookOnSlide } from '../../../../shared/picture-on-slide';
-import { renderEditedSlide } from '../../../../shared/slide-design';
-import type { EditDoc, EditSlide } from '../../../../shared/slide-edit';
+import type { OrderedSlide } from '../../../../shared/playlists/order';
+import { PLAIN } from '../../../../shared/slides/picture-look';
+import { lookOnSlide } from '../../../../shared/slides/picture-on-slide';
+import { renderEditedSlide } from '../../../../shared/slides/slide-design';
+import type { EditDoc, EditSlide } from '../../../../shared/decks/slide-edit';
 import { findSlide, newSlide } from '../../editor/ops';
-import { turnPdfPageRight } from '../../editor/pdf-page-ops';
+import { turnPdfPageRight } from '../../editor/pdf/pdf-page-ops';
 import { picturePage, presentationPages, screensPage, slidePage, slidePages, slideTitle } from './pages';
 
 /*

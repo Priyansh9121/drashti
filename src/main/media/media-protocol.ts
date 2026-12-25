@@ -2,8 +2,8 @@ import { createReadStream } from 'node:fs';
 import { lstat, readFile, stat } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { Readable } from 'node:stream';
-import { DISPLAY_KEY_PATTERN, MEDIA_ID_PATTERN, MEDIA_SCHEME } from '../../shared/media';
-import { extOf } from '../import/scan';
+import { DISPLAY_KEY_PATTERN, MEDIA_ID_PATTERN, MEDIA_SCHEME } from '../../shared/video-and-sound/media';
+import { extOf } from '../import/files/scan';
 import { realPlaceAsync } from './contained';
 
 /*
@@ -15,7 +15,7 @@ import { realPlaceAsync } from './contained';
  * is streamed with byte ranges, so video can seek. Whatever the library
  * says, nothing outside the media folder is served: every refusal is a 404.
  * A library item's still not made yet is no refusal (alpha.24, a25 item 31):
- * 204 No Content, and the window that asked makes it (render/stills.ts).
+ * 204 No Content, and the window that asked makes it (render/video/stills.ts).
  * Two are not the library's, each served only from its own folder: a picture
  * one of the guides shows (drashti-media://guide/<name>), and Drashti's
  * default opening photo (drashti-media://opening-default/photo, the owner's
@@ -288,7 +288,7 @@ function notMadeYet(): Response {
 /**
  * Whether a still asked for is one not made yet (alpha.24, a25 item 31): a library item, not missing, with a real
  * sha256, and nothing at all where its still would be. A window asks to learn just that, then makes it (a thumbnail's
- * load fails, render/stills.ts); as a 404 it was one "Failed to load resource" in its console for every new video.
+ * load fails, render/video/stills.ts); as a 404 it was one "Failed to load resource" in its console for every new video.
  * Anything else there (a folder, a link) stays refused.
  */
 async function stillNotMadeYet(mediaId: string, deps: MediaProtocolDeps): Promise<boolean> {

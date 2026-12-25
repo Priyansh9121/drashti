@@ -1,8 +1,8 @@
 import { type ReactNode, useEffect, useId, useState } from 'react';
-import type { PendingScreens } from '../../../shared/keep-screens';
-import { shortcutText } from '../../../shared/keymap';
-import { plural } from '../../../shared/text';
-import type { DataAttributes } from '../ui/cx';
+import type { PendingScreens } from '../../../shared/screens/keep-screens';
+import { shortcutText } from '../../../shared/controls/keymap';
+import { plural } from '../../../shared/words/text';
+import type { DataAttributes } from '../ui/drawing/cx';
 import { useOutput } from './output-store';
 
 /*

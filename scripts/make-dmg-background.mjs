@@ -12,7 +12,7 @@
 //
 // The words are drawn in Noto Sans, the font the app bundles (@fontsource/noto-sans, LICENSES/fonts/), and
 // each must fit its box. Each PNG carries the source's SHA-256 in a text chunk ("Source"), so the unit test
-// (src/main/release-checks/dmg-background.test.ts) can tell they were made from the current source. The
+// (tests/rules/releasing/dmg-background.test.ts) can tell they were made from the current source. The
 // pictures are drawn by Electron's Chromium in a window that never shows
 // (scripts/make-dmg-background-render.mjs), as scripts/make-icons.mjs draws the icon.
 import { spawnSync } from 'node:child_process';

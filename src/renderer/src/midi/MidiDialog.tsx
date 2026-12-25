@@ -1,14 +1,14 @@
 import { useEffect } from 'react';
-import type { MidiAction } from '../../../shared/midi';
-import { inputName, MIDI_ACTION_NAMES, sameInput } from '../../../shared/midi';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { listCard } from '../ui/cards';
-import { cx } from '../ui/cx';
-import { Dialog } from '../ui/Dialog';
-import { Field, Select } from '../ui/Field';
-import { Notice } from '../ui/Notice';
-import { SectionTitle } from '../ui/Panel';
+import type { MidiAction } from '../../../shared/controls/midi';
+import { inputName, MIDI_ACTION_NAMES, sameInput } from '../../../shared/controls/midi';
+import { Badge } from '../ui/drawing/Badge';
+import { Button } from '../ui/buttons/Button';
+import { listCard } from '../ui/lists/cards';
+import { cx } from '../ui/drawing/cx';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { Field, Select } from '../ui/panels/Field';
+import { Notice } from '../ui/dialogs/Notice';
+import { SectionTitle } from '../ui/panels/Panel';
 import { learn, openMidi, saveMidi, useMidi } from './midi-store';
 
 /*

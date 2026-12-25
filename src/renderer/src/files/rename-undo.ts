@@ -1,8 +1,8 @@
-import { cleanRenameName, type RenameAnswer } from '../../../shared/rename-name';
+import { cleanRenameName, type RenameAnswer } from '../../../shared/words/rename-name';
 
 /*
  * Rename… kept, and its Undo, the operator window's and a phone's alike (Session 58, X3). Drashti keeps a name cleaned
- * (shared/rename-name.ts), so Undo says the name as it was kept; a rename that keeps the old name again changed nothing
+ * (shared/words/rename-name.ts), so Undo says the name as it was kept; a rename that keeps the old name again changed nothing
  * and offers no Undo; and Undo, a rename back to the old name (cleaned again as it is kept, as any name given), gives on
  * why when Drashti refuses it.
  */

@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
+import { REPORT_PRIVATE_ATTR } from '../../../shared/help/report-private';
 import { QrCode } from './QrCode';
 
 /*

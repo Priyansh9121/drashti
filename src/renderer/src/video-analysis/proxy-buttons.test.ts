@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { VideoProxy } from '../../../shared/video-copies';
+import type { VideoProxy } from '../../../shared/video-and-sound/video-copies';
 import { proxyButtons } from './proxy-buttons';
 
 /*

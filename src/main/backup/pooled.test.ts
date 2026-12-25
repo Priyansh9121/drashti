@@ -15,12 +15,12 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { SCHEDULED_FOLDER } from '../../shared/backups';
-import { indexesAnewAtStart } from '../db/background-rebuild';
-import { openDatabase } from '../db/database';
-import { PresentationRepo } from '../db/presentations';
-import { SearchIndex } from '../db/search';
-import { applyPendingRestore, checkBackup, requestRestore } from '../library/backup';
+import { SCHEDULED_FOLDER } from '../../shared/library/backups';
+import { indexesAnewAtStart } from '../db/library/background-rebuild';
+import { openDatabase } from '../db/base/database';
+import { PresentationRepo } from '../db/library/presentations';
+import { SearchIndex } from '../db/library/search';
+import { applyPendingRestore, checkBackup, requestRestore } from '../library/backup/backup';
 import type { PooledHooks } from './pooled';
 import { MARKER, pooledBackup } from './pooled';
 

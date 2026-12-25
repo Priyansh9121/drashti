@@ -7,22 +7,22 @@ import {
   type EventsOutResult,
   type EventsOutView,
   WORDY_KINDS,
-} from '../../../shared/events-out';
-import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
-import { insetCard } from '../ui/cards';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { Field, TextInput } from '../ui/Field';
-import { HoldButton } from '../ui/HoldButton';
-import { Check, Copy, Lock } from '../ui/icons';
-import { emptyOnceKept } from '../ui/kept-draft';
-import { Notice } from '../ui/Notice';
-import { useSavedSetting } from '../ui/saved-setting';
-import { SendButton, useSending } from '../ui/SendButton';
-import { Checkbox } from '../ui/Toggle';
+} from '../../../shared/controls/events-out';
+import { REPORT_PRIVATE_ATTR } from '../../../shared/help/report-private';
+import { insetCard } from '../ui/lists/cards';
+import { Badge } from '../ui/drawing/Badge';
+import { Button } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { Field, TextInput } from '../ui/panels/Field';
+import { HoldButton } from '../ui/buttons/HoldButton';
+import { Check, Copy, Lock } from '../ui/drawing/icons';
+import { emptyOnceKept } from '../ui/dialogs/kept-draft';
+import { Notice } from '../ui/dialogs/Notice';
+import { useSavedSetting } from '../ui/dialogs/saved-setting';
+import { SendButton, useSending } from '../ui/buttons/SendButton';
+import { Checkbox } from '../ui/buttons/Toggle';
 import { closeEventsOut, connectEventsOut, useEventsOut } from './events-store';
-import { MoreAbout } from '../ui/MoreAbout';
+import { MoreAbout } from '../ui/panels/MoreAbout';
 
 /*
  * File › Events Out… (Session 28, decision 20): the addresses Drashti tells what happens in the show, what

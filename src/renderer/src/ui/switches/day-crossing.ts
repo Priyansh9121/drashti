@@ -1,6 +1,6 @@
-import { MORPH31 } from '../../motion/answers31';
-import { CONSOLE_LINEAR30 } from '../../motion/console-motion30';
-import { lay31 } from '../../motion/window-change31';
+import { MORPH31 } from '../../motion/answers/answers';
+import { CONSOLE_LINEAR30 } from '../../motion/console/console-motion';
+import { lay31 } from '../../motion/showpieces/window-change';
 import {
   between,
   dayLook,
@@ -129,7 +129,7 @@ const SPREADS = 620;
 const FIRST_FAR = 90;
 const FIRST_MS = 480;
 const firstAt = (ms: number): number => FIRST_FAR * (1 - (1 - Math.min(1, ms / FIRST_MS)) ** 3);
-/** Its bright edge, as a part of its own picture (window-change31.css). */
+/** Its bright edge, as a part of its own picture (window-change.css). */
 const EDGE = 0.9 * 256;
 /** What a crossing asks for: the look to go to, and how one is chosen. */
 interface Asked {
@@ -172,7 +172,7 @@ function spread(from: DOMRect, own: Light, choose: Asked['choose']): Promise<voi
   const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 40;
   return new Promise((ends) => {
     const run = async () => {
-      const over = document.querySelector("[data-showpiece31='day']");
+      const over = document.querySelector("[data-showpiece='day']");
       const edge = document.createElement('i');
       edge.dataset['part'] = 'edge';
       over?.append(edge);

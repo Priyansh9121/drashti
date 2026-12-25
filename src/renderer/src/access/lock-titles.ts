@@ -1,4 +1,4 @@
-import type { AccessReason } from '../../../shared/access';
+import type { AccessReason } from '../../../shared/access/access';
 
 /** The lock's title, and a shorter word for the reasons that have one (alpha.31): here, so no other page loads them. */
 export const LOCK_TITLE = 'Let this computer in';

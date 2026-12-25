@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { LOWER_THIRD_TEMPLATES } from '../../../../shared/lower-third-templates';
+import { LOWER_THIRD_TEMPLATES } from '../../../../shared/lower-thirds/templates/lower-third-templates';
 import { TemplateTile } from './TemplatePicker';
 
 const found = LOWER_THIRD_TEMPLATES.find((t) => t.id === 'glint-plate');

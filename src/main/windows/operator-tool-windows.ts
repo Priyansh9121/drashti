@@ -1,12 +1,12 @@
 import { BrowserWindow, type Rectangle, type WebContents } from 'electron';
-import { IPC, type EventChannel, type EventContract } from '../../shared/ipc';
+import { IPC, type EventChannel, type EventContract } from '../../shared/bridge/ipc';
 import { windowIcon } from './app-icon';
 import { loadPage } from './renderer';
 import { pageAlive, sendToPage, stillOpen } from './send';
 import { secureWebPreferences } from './web-preferences';
 import { ownWindowKey } from '../access/access-list-window';
-import type { RendererWatchdog } from '../watchdog';
-import { toolCommandAllowed, type ToolWindowKind, toolWindowPage } from '../../shared/tool-windows';
+import type { RendererWatchdog } from '../app/selftest/watchdog';
+import { toolCommandAllowed, type ToolWindowKind, toolWindowPage } from '../../shared/controls/tool-windows';
 
 /**
  * Each window's size (Picture in Picture's, alpha.28 P8: about the mockup's 600 × 640; Messages' and Timers', alpha.28

@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { asSaved } from '../../../shared/as-saved';
-import type { EditDoc, EditSlide, SaveSlidesResult, SentDoc, SlidesNow } from '../../../shared/slide-edit';
-import { canBeSaved, isWhole, slidesOf } from '../../../shared/slide-edit';
+import { asSaved } from '../../../shared/decks/as-saved';
+import type {
+  EditDoc,
+  EditSlide,
+  SaveSlidesResult,
+  SentDoc,
+  SlidesNow,
+} from '../../../shared/decks/slide-edit';
+import { canBeSaved, isWhole, slidesOf } from '../../../shared/decks/slide-edit';
 import { commit, isDirty, redo, undo, useEditor } from './editor-store';
 import { changeSlide, newShape, newSlide } from './ops';
 import { saveSlides } from './save-slides';

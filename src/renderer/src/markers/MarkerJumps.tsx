@@ -1,8 +1,8 @@
 import type { PlaybackMarker } from '../../../shared/markers';
 import { useEngine } from '../engine/engine-store';
 import { useNotice } from '../operator/actions';
-import { Button } from '../ui/Button';
-import { Bookmark } from '../ui/icons';
+import { Button } from '../ui/buttons/Button';
+import { Bookmark } from '../ui/drawing/icons';
 import { SkipButtons } from './SkipButtons';
 import { type SkipsShown, skipsOf } from './skips';
 

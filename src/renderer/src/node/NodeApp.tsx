@@ -1,20 +1,25 @@
 import { useEffect, useState } from 'react';
 import { ReportDialog } from '../help/ReportDialog';
 import { showReport } from '../help/report-store';
-import { formatBytes } from '../../../shared/format';
-import { DEFAULT_NODE_PORT, type LinkState, type NodeView, shortFingerprint } from '../../../shared/nodes';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { asFigure, readTyped } from '../ui/code-figures';
-import { CodeBoxes } from '../ui/CodeBoxes';
-import { ComingIn } from '../ui/ComingIn';
-import { ConfirmDialog } from '../ui/Dialog';
-import { Field, TextInput } from '../ui/Field';
-import { Monitor, ScanEye, Tv } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { SectionTitle } from '../ui/Panel';
-import { Progress } from '../ui/Progress';
-import { Loading } from '../ui/States';
+import { formatBytes } from '../../../shared/words/format';
+import {
+  DEFAULT_NODE_PORT,
+  type LinkState,
+  type NodeView,
+  shortFingerprint,
+} from '../../../shared/nodes/nodes';
+import { Badge } from '../ui/drawing/Badge';
+import { Button } from '../ui/buttons/Button';
+import { asFigure, readTyped } from '../ui/numbers/code-figures';
+import { CodeBoxes } from '../ui/numbers/CodeBoxes';
+import { ComingIn } from '../ui/numbers/ComingIn';
+import { ConfirmDialog } from '../ui/dialogs/Dialog';
+import { Field, TextInput } from '../ui/panels/Field';
+import { Monitor, ScanEye, Tv } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { SectionTitle } from '../ui/panels/Panel';
+import { Progress } from '../ui/numbers/Progress';
+import { Loading } from '../ui/panels/States';
 import { ControllerView } from './ControllerView';
 
 /*

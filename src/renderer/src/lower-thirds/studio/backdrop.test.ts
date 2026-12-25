@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { StudioLivePicture } from '../../../../shared/studio-live';
-import type { ChosenWallpaper } from '../../../../shared/wallpapers';
+import type { StudioLivePicture } from '../../../../shared/lower-thirds/studio-live';
+import type { ChosenWallpaper } from '../../../../shared/wallpapers/wallpapers';
 import {
   BACKDROP_KEY,
   BACKDROP_NAMES,

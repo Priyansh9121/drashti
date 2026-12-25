@@ -1,17 +1,17 @@
 import { create } from 'zustand';
 import type { CommandResult, EngineCommand } from '../../../shared/engine/commands';
 import type { PipPlace } from '../../../shared/engine/state';
-import type { MediaSummary } from '../../../shared/playlists';
-import type { VideoInput } from '../../../shared/video-inputs';
+import type { MediaSummary } from '../../../shared/playlists/playlists';
+import type { VideoInput } from '../../../shared/video-and-sound/video-inputs';
 import type { PipLayoutsView } from './pip-layouts-seam';
 import { CLASSIC_ONLY, layoutsBridge, layoutsView } from './pip-layouts-seam';
 
 /*
  * What Picture in Picture's own window (alpha.28 P8) reads, and its one way of sending. Its bridge is its own
- * (preload/page-groups.ts `pip`, shared/ipc-policy.ts): the cameras' list and Media's (read only, to choose from), the
+ * (preload/page-groups.ts `pip`, shared/bridge/ipc-policy.ts): the cameras' list and Media's (read only, to choose from), the
  * place the next box goes (read only), the mode (read only), and the box's four commands through tools.command, which
- * the main process checks are the box's (shared/tool-windows.ts). Nothing here reaches the operator window's stores: those reach much more
- * of the bridge than this window is given (release-checks/page-groups.test.ts walks what each page's code reaches).
+ * the main process checks are the box's (shared/controls/tool-windows.ts). Nothing here reaches the operator window's stores: those reach much more
+ * of the bridge than this window is given (tests/rules/releasing/page-groups.test.ts walks what each page's code reaches).
  */
 
 export interface PipWindowView {
@@ -52,7 +52,7 @@ async function readPlace(): Promise<void> {
   try {
     usePipWindow.setState({ remembered: await window.drashti.pip.place() });
   } catch {
-    // The window's own default stands (shared/pip.ts DEFAULT_PIP_PLACE).
+    // The window's own default stands (shared/pip/pip.ts DEFAULT_PIP_PLACE).
   }
 }
 

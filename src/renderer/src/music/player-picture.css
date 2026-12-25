@@ -238,7 +238,7 @@
       color-mix(in oklab, var(--console-s2), #000000 42%)
     );
     border-color: light-dark(var(--console-tx), rgb(255 255 255 / 14%));
-    /* The bead of the time line, the song's own colour through it (buttons31.css, 10). */
+    /* The bead of the time line, the song's own colour through it (buttons.css, 10). */
     --live-level-fill: var(--mp-loud);
     background: linear-gradient(
       color-mix(in oklab, var(--mp-shell), #ffffff 12%) 0%,
@@ -271,7 +271,7 @@
   }
 }
 /* Flat, from <html> on: whether a leaving copy could start it is read rule by rule (copy-look-styles.test.ts). */
-:root[data-console-motion30='on'][data-interface-motion='lively']:not(
+:root[data-console-motion='on'][data-interface-motion='lively']:not(
     [data-perf='light'],
     [data-perf='minimal']
   )
@@ -280,7 +280,7 @@
   animation: music-turn var(--mp-turn, 3600ms) steps(72) infinite paused;
 }
 /* The tape runs from the left to the right, so both hubs go the one way round, against the clock. */
-:root[data-console-motion30='on'][data-interface-motion='lively']:not(
+:root[data-console-motion='on'][data-interface-motion='lively']:not(
     [data-perf='light'],
     [data-perf='minimal']
   )
@@ -288,7 +288,7 @@
   .music-hub[data-turns] {
   animation-direction: reverse;
 }
-:root[data-console-motion30='on'][data-interface-motion='lively']:not(
+:root[data-console-motion='on'][data-interface-motion='lively']:not(
     [data-perf='light'],
     [data-perf='minimal']
   )

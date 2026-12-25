@@ -1,14 +1,14 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '../render/fonts.css';
+import '../render/letters/fonts.css';
 import '../styles/app.css';
-import '../styles/windows31.css';
-import { tellShow31 } from '../motion/show-asked31';
+import '../styles/windows.css';
+import { tellShow31 } from '../motion/showpieces/show-asked';
 import { LockApp } from './LockApp';
 import { Opening, openingWords } from './Opening';
-import { subscribe as followConsoleMotion30 } from '../ui/use-console-motion30';
-import { WindowBoundary } from '../ui/WindowBoundary';
-import { reportRenderError } from '../ui/render-errors';
+import { subscribe as followConsoleMotion30 } from '../ui/buttons/use-console-motion';
+import { WindowBoundary } from '../ui/dialogs/WindowBoundary';
+import { reportRenderError } from '../ui/panels/render-errors';
 
 // Nothing is on any screen before Drashti opens: what may move only while nothing is live may move here.
 tellShow31(

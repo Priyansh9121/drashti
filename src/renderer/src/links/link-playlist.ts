@@ -1,10 +1,10 @@
 import { useLayoutEffect, type RefObject } from 'react';
 import { create } from 'zustand';
-import { playlistFolders } from '../../../shared/playlist-folders';
-import type { NewItem } from '../../../shared/playlists';
-import type { AddTarget } from '../playlists/add-made';
-import { addMadeInto } from '../playlists/add-made';
-import { openPlaylist, showsFolders, usePlaylists } from '../playlists/playlist-store';
+import { playlistFolders } from '../../../shared/playlists/playlist-folders';
+import type { NewItem } from '../../../shared/playlists/playlists';
+import type { AddTarget } from '../playlists/add/add-made';
+import { addMadeInto } from '../playlists/add/add-made';
+import { openPlaylist, showsFolders, usePlaylists } from '../playlists/panel/playlist-store';
 
 /** The playlist open at the paste. Templates and folders do not take downloads. */
 export function linkPlaylistId(): string | null {

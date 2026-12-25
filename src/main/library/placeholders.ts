@@ -1,8 +1,8 @@
 import { isDeepStrictEqual } from 'node:util';
-import { GROUP_COLOURS } from '../../shared/group-colors';
-import { readContent } from '../db/content';
-import { type Db, openDatabase } from '../db/database';
-import { PresentationRepo } from '../db/presentations';
+import { GROUP_COLOURS } from '../../shared/slides/group-colors';
+import { readContent } from '../db/library/content';
+import { type Db, openDatabase } from '../db/base/database';
+import { PresentationRepo } from '../db/library/presentations';
 import {
   KIRTAN_PRESENTATION_NAME,
   KIRTAN_PRESENTATION_REF,
@@ -10,14 +10,14 @@ import {
   seedPlaceholders,
   TEST_PRESENTATION_NAME,
   TEST_PRESENTATION_REF,
-} from '../db/seed';
+} from '../db/base/seed';
 
 /*
  * The placeholder presentations an earlier Drashti put in every new library ("Language test slides" and "Sample
- * kirtan (placeholder)", db/seed.ts), taken away at a library's first start on Session 50's Drashti: once per
+ * kirtan (placeholder)", db/base/seed.ts), taken away at a library's first start on Session 50's Drashti: once per
  * library (PLACEHOLDERS_CHECKED_KEY), before anything is seeded. Each goes only when it is exactly as Drashti
  * made it (its words, slides, groups, arrangements, kirtan details and settings equal to a fresh make of
- * db/seed.ts's, and never saved since) and no row in the library names it (an item of a playlist or a template,
+ * db/base/seed.ts's, and never saved since) and no row in the library names it (an item of a playlist or a template,
  * one taken out or deleted too, an arti schedule: any). One changed, saved again or used stays. It goes as the
  * library's trash takes a presentation (PresentationRepo.remove): kept 30 days before it is purged. The log
  * says what was done with each, by the name Drashti gave it (never words the operator wrote).
@@ -33,7 +33,7 @@ const PLACEHOLDERS: ReadonlyMap<string, string> = new Map([
 const EARLIER_CHORUS = ['#e5484d', '#12a594'];
 
 /**
- * The presentation's own rows (its content, and its place in search, a rebuild's too: db/search.ts): any other row
+ * The presentation's own rows (its content, and its place in search, a rebuild's too: db/library/search.ts): any other row
  * that names it is a use.
  */
 const OWN = new Set(['slide_groups', 'arrangements', 'kirtans', 'search_docs', 'search_docs_next']);
@@ -144,7 +144,7 @@ function whyKept(
 
 /**
  * How Drashti makes each placeholder, and how an earlier Drashti made it where that differs, by ref: made afresh
- * by db/seed.ts in a library of their own, which is thrown away.
+ * by db/base/seed.ts in a library of their own, which is thrown away.
  */
 function freshMakes(): Map<string, Made[]> {
   const scratch = openDatabase(':memory:');
@@ -175,7 +175,7 @@ function earlierMakes(ref: string, made: Made): Made[] {
 }
 
 /**
- * A presentation as stored (db/content.ts reads it), every id left out and each row inside what holds it, in
+ * A presentation as stored (db/library/content.ts reads it), every id left out and each row inside what holds it, in
  * order: its settings, its groups with their slides and each slide's elements, cues and the lines Drashti made,
  * its arrangements (by their groups' places) and its kirtan details. Null when it is gone.
  */

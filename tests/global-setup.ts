@@ -1,7 +1,7 @@
 import { dirname, join } from 'node:path';
 import { diskNote } from '../scripts/disk-note.mjs';
 import { makeTempRoot, removeTempRoot, tempEnv } from '../scripts/temp-root.mjs';
-import { writePlaceholderOpeningPhoto } from './e2e/opening-photo';
+import { writePlaceholderOpeningPhoto } from './e2e/pictures/opening-photo';
 
 /**
  * One temporary folder for the whole Playwright run: the tests' own temporary
@@ -15,7 +15,7 @@ export default function globalSetup(): () => void {
   // anywhere but 127.0.0.1, so no test can reach Dropbox or YouTube (PLAN §6).
   process.env['DRASHTI_TEST_LINK_GUARD'] = '1';
   // The default opening photo (the owner's decision of 5 Nov 2026) is never shown by a test: every app a test starts
-  // shows this generated placeholder instead (tests/e2e/opening-photo.ts), unless a test gives a picture of its own.
+  // shows this generated placeholder instead (tests/e2e/pictures/opening-photo.ts), unless a test gives a picture of its own.
   process.env['DRASHTI_TEST_OPENING_PHOTO'] = writePlaceholderOpeningPhoto(
     join(root, 'placeholder-opening-photo.png'),
   );

@@ -1,4 +1,4 @@
-import { leaveOperatorPaint } from '../motion/operator-owner';
+import { leaveOperatorPaint } from '../motion/operator/operator-owner';
 import { chooseWallpaper } from './wallpaper-store';
 
 export interface WallpaperPickerBox {

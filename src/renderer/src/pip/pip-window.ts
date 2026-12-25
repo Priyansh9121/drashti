@@ -1,9 +1,9 @@
 import type { EngineCommand } from '../../../shared/engine/commands';
 import type { PipLayer, PipPlace, PipSource } from '../../../shared/engine/state';
-import type { MediaSummary } from '../../../shared/playlists';
-import type { VideoInput } from '../../../shared/video-inputs';
-import { boxLine, PANEL_KINDS, type PanelKind } from '../operator/pip-panel';
-import { pipName } from '../render/pip';
+import type { MediaSummary } from '../../../shared/playlists/playlists';
+import type { VideoInput } from '../../../shared/video-and-sound/video-inputs';
+import { boxLine, PANEL_KINDS, type PanelKind } from '../operator/pip/pip-panel';
+import { pipName } from '../render/pip-box/pip';
 
 /*
  * Picture in Picture's own window (alpha.28 P8; the owner, 10 Dec 2026: "a simpler window. not on right side, only on
@@ -11,7 +11,7 @@ import { pipName } from '../render/pip';
  * pure functions: the state line at its top, what is chosen to go in the box, and its two big buttons, Go live in
  * Picture in Picture and Go off. PipWindow.tsx draws them.
  *
- * The rule is the panel's (operator/pip-panel.ts): WHAT is in the box waits for the big button (Go live, or Put this in
+ * The rule is the panel's (operator/pip/pip-panel.ts): WHAT is in the box waits for the big button (Go live, or Put this in
  * instead while a box is up), so a stray click on a choice never changes the hall; WHERE and HOW BIG move a box that is
  * up at once, and with none up are where the next one goes.
  *

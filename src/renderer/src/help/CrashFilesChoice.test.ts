@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { formatBytes } from '../../../shared/format';
+import { formatBytes } from '../../../shared/words/format';
 import { CrashFilesChoice, type KeptCrashFiles } from './CrashFilesChoice';
 
 /*

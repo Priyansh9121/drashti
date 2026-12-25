@@ -1,16 +1,16 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { BLACK, WHITE, BUILT_IN } from '../../../shared/appearance/appearances';
+import { BLACK, WHITE, BUILT_IN } from '../../../shared/appearance/colours/appearances';
 import { FollowPreview } from './AppearanceDialog';
 import { AppearancePreview } from './AppearancePreview';
 import { DepthPreview } from './DepthPreview';
-import type { Appearance } from '../../../shared/appearance/appearances';
-import { APPROVED_APPEARANCES_30 } from '../../../shared/appearance/approved-appearance30';
-import { OWN_SAMPLES } from '../../../shared/appearance/own-samples.fixture';
-import { plainZones } from '../../../shared/appearance/zones';
-import { deriveAppearance } from '../../../shared/appearance/derive';
-import { contrastRatio, over } from '../../../shared/contrast';
+import type { Appearance } from '../../../shared/appearance/colours/appearances';
+import { APPROVED_APPEARANCES_30 } from '../../../shared/appearance/colours/approved-appearance';
+import { OWN_SAMPLES } from '../../../shared/appearance/colours/own-samples.fixture';
+import { plainZones } from '../../../shared/appearance/colours/zones';
+import { deriveAppearance } from '../../../shared/appearance/colours/derive';
+import { contrastRatio, over } from '../../../shared/words/contrast';
 
 /*
  * The Appearance window's real Follow picture uses Black and White's native palettes in the same rounded Depth

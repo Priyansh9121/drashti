@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { ChatMessage, ChatPhoneView } from '../../../../shared/chat';
+import type { ChatMessage, ChatPhoneView } from '../../../../shared/phones/chat';
 import {
   ChatBannerView,
   ChatList,

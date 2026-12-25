@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { initialEngineState, type PipLayer } from '../../shared/engine/state';
-import { DEFAULT_PIP_PLACE } from '../../shared/pip';
+import { DEFAULT_PIP_PLACE } from '../../shared/pip/pip';
 import {
   BUILT_IN_PIP_LAYOUTS,
   builtInPipLayout,
@@ -9,7 +9,7 @@ import {
   PIP_SIDE_BY_SIDE,
   PIP_SLIDES_BIG,
   type PipLayout,
-} from '../../shared/pip-layouts';
+} from '../../shared/pip/pip-layouts';
 import { PIP_LAYOUT_SETTING, PIP_LAYOUTS_SETTING, PipLayoutsLibrary } from './pip-layouts';
 
 /*

@@ -1,6 +1,6 @@
-import type { EditDoc } from '../../../shared/slide-edit';
-import { slidesOf } from '../../../shared/slide-edit';
-import { plural } from '../ui/text';
+import type { EditDoc } from '../../../shared/decks/slide-edit';
+import { slidesOf } from '../../../shared/decks/slide-edit';
+import { plural } from '../ui/drawing/text';
 import { chooseSlides, setChosenSlides, slidesToActOn } from './chosen-slides';
 import { commit, currentLook, sayDone, showSlide, tell, useEditor } from './editor-store';
 import {
@@ -14,7 +14,7 @@ import {
   slideWord,
   takeOutSlides,
 } from './ops';
-import { finishTextEditing } from './TextBoxEditor';
+import { finishTextEditing } from './words/TextBoxEditor';
 
 /*
  * What is done to slides (alpha.31), the same from the slide list's buttons, its menu, its keys and the Slides tools: to

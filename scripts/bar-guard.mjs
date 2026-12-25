@@ -11,15 +11,15 @@ import { fileURLToPath } from 'node:url';
 /** Where bars live. */
 export const WATCHED = ['src', 'tests', 'scripts', 'eslint.config.mjs', 'playwright.config.ts', '.github'];
 /** The guard's own files, which name what it looks for: never read as lowering a bar. */
-const ITSELF = [':(exclude)scripts/bar-guard.mjs', ':(exclude)src/main/release-checks/bar-guard.test.ts'];
+const ITSELF = [':(exclude)scripts/bar-guard.mjs', ':(exclude)tests/rules/releasing/bar-guard.test.ts'];
 
 /** Files whose numbers are budgets: any number changed in them is said. */
 export const BUDGETS = [
-  'tests/e2e/operator.spec.ts',
-  'tests/e2e/nodes-show.spec.ts',
-  'tests/e2e/keyfill.spec.ts',
-  'src/main/perftest.ts',
-  'tests/e2e/a11y.ts',
+  'tests/e2e/operator-window/operator.spec.ts',
+  'tests/e2e/nodes/nodes-show.spec.ts',
+  'tests/e2e/video/keyfill.spec.ts',
+  'src/main/performance/perftest.ts',
+  'tests/e2e/helpers/a11y.ts',
 ];
 
 /** What only ever goes down, counted in the whole tree: [name, pattern for git grep -E, paths]. */

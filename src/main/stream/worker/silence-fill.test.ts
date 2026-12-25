@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STREAM_SOUND_QUIET_MS } from '../../../shared/stream';
+import { STREAM_SOUND_QUIET_MS } from '../../../shared/stream/stream';
 import { SilenceFill, STALLED_MS } from './silence-fill';
 
 /** What the encoder's process runs, in the order it runs it: its silence tick, or sound taken from its port. */

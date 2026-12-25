@@ -10,11 +10,11 @@ import {
 import type { IncomingMessage } from 'node:http';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import { formatBytes } from '../../shared/format';
-import { MEDIA_ID_PATTERN } from '../../shared/media';
-import { MEDIA_EXT_PATTERN, type MediaWant, type NodeMediaStatus } from '../../shared/nodes';
-import { diskFreeBytes, sha256File } from '../import/media-store';
-import { readJsonText } from '../state-file';
+import { formatBytes } from '../../shared/words/format';
+import { MEDIA_ID_PATTERN } from '../../shared/video-and-sound/media';
+import { MEDIA_EXT_PATTERN, type MediaWant, type NodeMediaStatus } from '../../shared/nodes/nodes';
+import { diskFreeBytes, sha256File } from '../import/media/media-store';
+import { readJsonText } from '../files/state-file';
 
 /*
  * A node's copies of Main's media (Session 13): files by their content hash

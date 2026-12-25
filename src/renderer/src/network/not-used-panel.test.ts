@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { DeviceInfo, NetworkStatus } from '../../../shared/network';
+import type { DeviceInfo, NetworkStatus } from '../../../shared/phones/network';
 import { Devices } from './NetworkPanel';
 
 /*

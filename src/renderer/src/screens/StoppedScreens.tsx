@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Button } from '../ui/Button';
-import { Notice } from '../ui/Notice';
-import type { DisplayInfo } from '../../../shared/screens';
-import { screenLabels } from '../../../shared/screen-labels';
-import { HALL_MAY_BE_ON, hallMayBeOn, stoppedSentence } from '../../../shared/screens-summary';
-import { useMode } from '../operator/mode-store';
+import { Button } from '../ui/buttons/Button';
+import { Notice } from '../ui/dialogs/Notice';
+import type { DisplayInfo } from '../../../shared/screens/screens';
+import { screenLabels } from '../../../shared/screens/screen-labels';
+import { HALL_MAY_BE_ON, hallMayBeOn, stoppedSentence } from '../../../shared/screens/screens-summary';
+import { useMode } from '../operator/top-bar/mode-store';
 import { useControlsDisplay } from './controls-display';
 import { connectScreens, screensAction, useScreens } from './screens-store';
 

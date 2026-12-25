@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { app } from 'electron';
-import { packaged } from '../switches';
+import { packaged } from '../app/switches';
 
 /*
  * Drashti's icon on its own windows (Session 19). On Windows the taskbar and Alt+Tab show each window's

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { DeviceKind } from '../../../../shared/network';
+import type { DeviceKind } from '../../../../shared/phones/network';
 import type { ApiAnswer, Paired } from '../device';
 import { type ChatPageDeps, startChatPage } from './chat-page-start';
 

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { ffmpegHere, testFfmpeg } from '../testing/ffmpeg-here';
+import { ffmpegHere, testFfmpeg } from '../testing/processes/ffmpeg-here';
 import { edgePoints, findEdges, parseEdges, parseLength, parseLoudness, readSound } from './read-sound';
 
 /*

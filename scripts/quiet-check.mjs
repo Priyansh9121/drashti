@@ -6,7 +6,7 @@
 // (com.github.Electron) comes to the front. The owner's installed Drashti
 // (org.drashti.app) can stay in use and does not count as a test takeover.
 //
-//   node scripts/quiet-check.mjs tests/e2e/network.spec.ts    one spec, quietly (pnpm build first)
+//   node scripts/quiet-check.mjs tests/e2e/network/network.spec.ts    one spec, quietly (pnpm build first)
 //   node scripts/quiet-check.mjs --expect-front <spec>       the control run, with DRASHTI_E2E_LOUD=1:
 //                                                           Drashti must be seen in front, or the
 //                                                           check could not see it at all

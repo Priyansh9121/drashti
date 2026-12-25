@@ -3,10 +3,10 @@ import { EngineMirror } from '../../../shared/engine/mirror';
 import { PageTime } from '../../../shared/engine/moments';
 import type { EngineMessage } from '../../../shared/engine/protocol';
 import type { EngineState } from '../../../shared/engine/state';
-import { clockHeard, engineNow, hearClock, waitForClockWord } from '../render/clock';
-import { whenCueStarted } from '../render/cue-started';
+import { clockHeard, engineNow, hearClock, waitForClockWord } from '../render/timer/clock';
+import { whenCueStarted } from '../render/video/start/cue-started';
 import { noteShowChange } from './show-changed';
-import { noteCover31 } from './cover-took31';
+import { noteCover31 } from './cover-took';
 import { somethingLive } from './something-live';
 
 interface EngineView {

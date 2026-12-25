@@ -5,7 +5,7 @@ import {
   type LinkCaptionTrack,
   type VideoDetails,
   type YouTubeChoice,
-} from '../../shared/links';
+} from '../../shared/library/links';
 
 /*
  * YouTube in Import from a Link (Session 25c): what Drashti asks of yt-dlp

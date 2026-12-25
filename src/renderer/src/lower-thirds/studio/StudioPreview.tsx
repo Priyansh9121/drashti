@@ -1,17 +1,17 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import type { LowerThirdLayer } from '../../../../shared/engine/state';
-import { animationById } from '../../../../shared/lower-third-animations';
-import { resolveLowerThirdTier } from '../../../../shared/lower-third-tier-29';
-import type { Movement } from '../../../../shared/looks';
-import type { LowerThirdInput } from '../../../../shared/lower-thirds';
-import { engineNow } from '../../render/clock';
-import { liveLength29, LowerThirdView, useLowerThirdDrawn } from '../../render/LowerThirdView';
-import { outAnimationOf, unitCount } from '../../render/lower-third-units';
-import { useReviewedEnvironment } from '../../render/lower-third-29-environment';
-import { ScreenPictures } from '../../render/picture-looks';
-import { useElementSize } from '../../render/useElementSize';
-import { WallpaperView } from '../../render/WallpaperView';
-import { cx } from '../../ui/cx';
+import { animationById } from '../../../../shared/lower-thirds/designs/lower-third-animations';
+import { resolveLowerThirdTier } from '../../../../shared/lower-thirds/lifecycle/lower-third-tier';
+import type { Movement } from '../../../../shared/controls/looks';
+import type { LowerThirdInput } from '../../../../shared/lower-thirds/lower-thirds';
+import { engineNow } from '../../render/timer/clock';
+import { liveLength29, LowerThirdView, useLowerThirdDrawn } from '../../render/lower-third/LowerThirdView';
+import { outAnimationOf, unitCount } from '../../render/lower-third/lower-third-units';
+import { useReviewedEnvironment } from '../../render/lower-third/lower-third-environment';
+import { ScreenPictures } from '../../render/slide/picture-looks';
+import { useElementSize } from '../../render/slide/useElementSize';
+import { WallpaperView } from '../../render/wallpaper/WallpaperView';
+import { cx } from '../../ui/drawing/cx';
 import type { Backdrop, BackdropDraw } from './backdrop';
 
 /*
@@ -51,7 +51,7 @@ export function previewPhaseLength(input: LowerThirdInput, phase: 'in' | 'out', 
   );
 }
 
-/** The hall's wallpaper, with its pictures' looks as the screens have them (render/NothingUp.tsx draws it so). */
+/** The hall's wallpaper, with its pictures' looks as the screens have them (render/wallpaper/NothingUp.tsx draws it so). */
 function WallpaperBehind({ draw }: { draw: Extract<BackdropDraw, { kind: 'wallpaper' }> }) {
   const looks = useMemo(() => ({ pictures: draw.pictures, liveZoom: null }), [draw.pictures]);
   return (

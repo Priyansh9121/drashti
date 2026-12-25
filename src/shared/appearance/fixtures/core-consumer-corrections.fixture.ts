@@ -1,8 +1,8 @@
 import qrApproved from './qr-authorised-r11.fixture.json';
 import stApproved from './st-authorised-r10.fixture.json';
 import before from './core-basis-r7-before-consumer-bindings.json';
-import type { DraftArrangement } from '../combination-manifest';
-import type { CoreCombinationId } from '../core-surface-basis';
+import type { DraftArrangement } from '../combinations/combination-manifest';
+import type { CoreCombinationId } from '../colours/core-surface-basis';
 
 // Independent approved producer inputs, not imports from the runtime policy being tested.
 // JKL387a17a17:10 bindings +L White one-unit tint; MOPd4e6c2304:16 bindings +P Ash tint.

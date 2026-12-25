@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
-import type { QuickWord } from '../../../../shared/lower-third-search';
-import { Button } from '../../ui/Button';
-import { Field, TextInput } from '../../ui/Field';
+import type { QuickWord } from '../../../../shared/lower-thirds/templates/lower-third-search';
+import { Button } from '../../ui/buttons/Button';
+import { Field, TextInput } from '../../ui/panels/Field';
 import { QuickWords } from './QuickWords';
 
 /*

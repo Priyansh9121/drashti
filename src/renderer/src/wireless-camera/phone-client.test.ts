@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CAMERA_SESSION_PROTOCOL } from '../../../shared/wireless-camera';
+import { CAMERA_SESSION_PROTOCOL } from '../../../shared/phones/wireless-camera';
 import { CameraPhoneClient, type CameraResume } from './phone-client';
 import { WirelessCameraSender } from './sender';
 import { WirelessCameraCapture } from './capture';

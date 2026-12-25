@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { PreparedSource } from '../../shared/editable-source';
-import { StopList } from '../lifecycle';
+import type { PreparedSource } from '../../shared/decks/editable-source';
+import { StopList } from '../app/lifecycle';
 import { SourceReaderQueue } from './source-reader-queue';
 import { SourceQuitGate } from './source-quit-gate';
 

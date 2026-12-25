@@ -1,6 +1,6 @@
-import { PHONE_STOPPED_TEXT, PHONE_STOPPED_TITLE } from '../../../shared/access';
+import { PHONE_STOPPED_TEXT, PHONE_STOPPED_TITLE } from '../../../shared/access/access';
 import { useEngine } from '../engine/engine-store';
-import { Mark } from '../ui/Mark';
+import { Mark } from '../ui/drawing/Mark';
 import { useStopped } from './stopped-store';
 
 /*

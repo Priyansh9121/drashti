@@ -8,7 +8,7 @@ import {
   openingWaitsToBeSeen,
   operatorShownByTest,
 } from './opening-start';
-import { switchesFor } from '../switches';
+import { switchesFor } from '../app/switches';
 
 /*
  * Whether the opening plays as Drashti starts (Session 55, the owner's brief of 3 Nov 2026): once, when a person
@@ -56,7 +56,7 @@ describe('whether it plays', () => {
   });
 
   it('after an unexpected stop more than three hours before, it plays: that start is as after a quit on purpose', () => {
-    // The owner's answer of 4 Nov 2026: the same rule by which Drashti then starts afresh (shared/recovery.ts).
+    // The owner's answer of 4 Nov 2026: the same rule by which Drashti then starts afresh (shared/library/recovery.ts).
     expect(openingAtStart({ ...usual, cleanQuit: false, recentStop: false })).toEqual({ play: true });
   });
 

@@ -1,0 +1,73 @@
+/* Marks only. The inherited combination supplies every hue; no motion or palette choice here. */
+[data-tool-icon] {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+
+[data-playlist-identity] {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+}
+
+[data-clear-identity-dot] {
+  position: absolute;
+  left: 2px;
+  top: calc(50% - 2px);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+@media not (forced-colors: active) {
+  [data-tool-icon] {
+    background-color: var(--identity-chip);
+    color: var(--identity-glyph);
+  }
+
+  /* The top-bar PiP keeps its 16 px room and separate LIVE status, with or without its paint wrapper. */
+  [data-tool-icon-owner]:not([data-live]) > :is(svg, [data-console-icon]):first-child {
+    box-sizing: border-box;
+    padding: 2px;
+    border-radius: 50%;
+    background-color: var(--identity-chip);
+    color: var(--identity-glyph);
+  }
+
+  [data-tool-icon-owner]:not([data-live]) > [data-console-icon]:first-child > span {
+    width: 100% !important;
+    height: 100% !important;
+  }
+  [data-tool-icon-owner]:not([data-live]) > [data-console-icon]:first-child > span > svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  [data-playlist-identity] {
+    background-color: var(--identity-list-dot);
+  }
+
+  [data-clear-identity] {
+    border-color: var(--identity-clear-edge);
+  }
+
+  [data-clear-identity-dot] {
+    background-color: var(--identity-clear-edge);
+  }
+}
+
+/* The dots say nothing but a colour, and a contrast theme takes it: a ring before each row read as "off", as the rings
+   of "On screen" do, and the clears' dots were grey spots. So they are not drawn there. */
+@media (forced-colors: active) {
+  [data-tool-icon] {
+    outline: 1px solid CanvasText;
+  }
+}

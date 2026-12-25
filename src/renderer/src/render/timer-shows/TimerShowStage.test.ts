@@ -2,9 +2,13 @@ import { act, createElement, type FunctionComponent } from 'react';
 import type { createRoot as CreateRoot, Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initialEngineState } from '../../../../shared/engine/state';
-import { type AudienceTimerLook, DEFAULT_TIMER_LOOK, type TimerShow } from '../../../../shared/timer-look';
-import type { TimerState } from '../../../../shared/timers';
-import { fontFamilyFor } from '../fonts';
+import {
+  type AudienceTimerLook,
+  DEFAULT_TIMER_LOOK,
+  type TimerShow,
+} from '../../../../shared/messages-and-timers/timer-look';
+import type { TimerState } from '../../../../shared/messages-and-timers/timers';
+import { fontFamilyFor } from '../letters/fonts';
 import type { ShowFrame } from './frame';
 import type * as MomentModule from './moment';
 import type { SHOWS as Shows } from './shows';
@@ -19,7 +23,7 @@ import type * as StageModule from './TimerShowStage';
  */
 
 const askAgain = vi.hoisted(() => vi.fn());
-vi.mock('../font-again', () => ({ askAgainForFonts: askAgain, askAgainOnFailure: () => undefined }));
+vi.mock('../letters/font-again', () => ({ askAgainForFonts: askAgain, askAgainOnFailure: () => undefined }));
 
 const T0 = new Date(2026, 11, 23, 19, 30, 0, 0).getTime();
 const TIMER: TimerState = {
@@ -588,7 +592,7 @@ describe('an animated timer put up before its pictures are made', () => {
   });
 
   it('without a graphics chip an audience’s screen whose frames are long never makes pictures and draws in one of them', async () => {
-    (await import('../chipless')).setDrawsWithoutChip(true);
+    (await import('../lower-third/chipless')).setDrawsWithoutChip(true);
     slowly('volcano');
     for (const color of [undefined, '#ff0000']) {
       await up('volcano', { color });
@@ -612,7 +616,7 @@ describe('an animated timer put up before its pictures are made', () => {
   ])(
     'without a graphics chip %s has every second frame free while pictures are made',
     async (_, screen, ms) => {
-      (await import('../chipless')).setDrawsWithoutChip(true);
+      (await import('../lower-third/chipless')).setDrawsWithoutChip(true);
       audience = screen;
       slowly('volcano');
       await up('volcano');
@@ -629,7 +633,7 @@ describe('an animated timer put up before its pictures are made', () => {
   );
 
   it('without a graphics chip rests while a press in its window is answered, and goes on after that', async () => {
-    (await import('../chipless')).setDrawsWithoutChip(true);
+    (await import('../lower-third/chipless')).setDrawsWithoutChip(true);
     let press: ((event: { timeStamp: number }) => void) | undefined;
     vi.stubGlobal('addEventListener', (kind: string, told: typeof press) => {
       if (kind === 'pointerdown') press = told;
@@ -649,7 +653,7 @@ describe('an animated timer put up before its pictures are made', () => {
   });
 
   it('without a graphics chip has the pictures of a later second made before it comes, a few at a time', async () => {
-    (await import('../chipless')).setDrawsWithoutChip(true);
+    (await import('../lower-third/chipless')).setDrawsWithoutChip(true);
     // From 4:55 on it is drawn from 40 pictures more, 10 ms each: as the lotus with one more petal open.
     const all = new Set<number>();
     let ran = 0;
@@ -690,7 +694,7 @@ describe('the words of a timer on a page that gets its fonts over the network (w
   };
   async function words(now: typeof look, protocol = 'https:'): Promise<string[]> {
     vi.stubGlobal('location', { protocol });
-    const { useWordsFont } = await import('../words-font');
+    const { useWordsFont } = await import('../timer/words-font');
     await act(async () => {
       root.render(
         createElement(() => {

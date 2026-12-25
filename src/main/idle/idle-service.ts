@@ -1,4 +1,4 @@
-import { localDateOf, nextMidnight } from '../../shared/calendar';
+import { localDateOf, nextMidnight } from '../../shared/calendar/calendar';
 import type { CommandResult } from '../../shared/engine/commands';
 import {
   DEFAULT_IDLE_SETTINGS,
@@ -7,7 +7,7 @@ import {
   type OldIdleRotation,
   type Quote,
   quoteOfTheDay,
-} from '../../shared/idle';
+} from '../../shared/wallpapers/idle';
 
 /*
  * What is left of the idle rotation (Session 55, Part 12: taken out of the window, the phone, the API and the
@@ -32,7 +32,7 @@ export function idleSettings(settings: IdleSettingsStore): IdleSettings {
 }
 
 /**
- * What the idle rotation was set to show (shared/idle.ts OldIdleRotation), read from the library: its pictures in
+ * What the idle rotation was set to show (shared/wallpapers/idle.ts OldIdleRotation), read from the library: its pictures in
  * order, each with its name in the media library (`picture`: null once it is gone), the seconds each, whether the
  * quote of the day came after them, and the quotes. Part 6 turns this into a wallpaper set.
  */

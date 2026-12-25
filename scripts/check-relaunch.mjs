@@ -1,5 +1,5 @@
 // The restart after Restore Library…, for real, on this OS. Starts Drashti with
-// DRASHTI_SELFTEST=restore-relaunch (src/main/relaunch-selftest.ts) in a throwaway data
+// DRASHTI_SELFTEST=restore-relaunch (src/main/app/relaunch-selftest.ts) in a throwaway data
 // folder: it backs up, asks for a restore and restarts with app.relaunch(); this script
 // waits for the copy that starts again to write its result. Playwright cannot do this
 // (a relaunched copy waits for Playwright forever).

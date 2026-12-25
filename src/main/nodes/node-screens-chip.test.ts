@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { NodeHealth } from '../../shared/nodes';
+import type { NodeHealth } from '../../shared/nodes/nodes';
 import { controllerTest } from './controller-testing';
 
 /*

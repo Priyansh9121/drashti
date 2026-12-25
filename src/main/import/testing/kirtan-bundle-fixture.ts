@@ -3,11 +3,11 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach } from 'vitest';
-import { openDatabase, type Db } from '../../db/database';
-import { PresentationRepo } from '../../db/presentations';
+import { openDatabase, type Db } from '../../db/base/database';
+import { PresentationRepo } from '../../db/library/presentations';
 import { LYRICS_STYLE } from '../formats/text';
-import { MediaStore } from '../media-store';
-import { exportKirtanBundle } from '../kirtan-bundle';
+import { MediaStore } from '../media/media-store';
+import { exportKirtanBundle } from '../kirtans/kirtan-bundle';
 
 export function must<T>(value: T | null | undefined): T {
   if (value === null || value === undefined) throw new Error('Missing placeholder fixture value');

@@ -1,10 +1,10 @@
 import { useId } from 'react';
-import type { Lang } from '../../../shared/model';
-import { LANG_NAMES } from '../../../shared/themes';
-import { USUAL_ORDER } from '../../../shared/tracks';
-import { IconButton } from '../ui/Button';
-import { ArrowDown, ArrowUp } from '../ui/icons';
-import { Checkbox } from '../ui/Toggle';
+import type { Lang } from '../../../shared/slides/model';
+import { LANG_NAMES } from '../../../shared/slides/themes';
+import { USUAL_ORDER } from '../../../shared/words/tracks';
+import { IconButton } from '../ui/buttons/Button';
+import { ArrowDown, ArrowUp } from '../ui/drawing/icons';
+import { Checkbox } from '../ui/buttons/Toggle';
 
 /**
  * Which languages a screen group shows of a kirtan's slides, and in what
@@ -38,7 +38,7 @@ export function LanguagePicker({
     <fieldset className="space-y-1.5" disabled={disabled} data-testid="language-picker">
       <legend className="mb-1 d-label">{label}</legend>
       <div className="flex flex-wrap gap-x-4 gap-y-3 text-sm">
-        <label data-tick31="" className="inline-flex items-center gap-2">
+        <label data-tick="" className="inline-flex items-center gap-2">
           <input
             type="radio"
             name={name}
@@ -51,7 +51,7 @@ export function LanguagePicker({
           />
           All, in each slide’s order
         </label>
-        <label data-tick31="" className="inline-flex items-center gap-2">
+        <label data-tick="" className="inline-flex items-center gap-2">
           <input
             type="radio"
             name={name}

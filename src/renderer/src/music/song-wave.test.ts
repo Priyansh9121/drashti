@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { TimeBar } from '../ui/TimeBar';
+import { TimeBar } from '../ui/numbers/TimeBar';
 import { WAVE_BARS, waveBars, wavePath } from './song-wave';
 
 const song = (loud: (at: number) => number): [number, number][] =>

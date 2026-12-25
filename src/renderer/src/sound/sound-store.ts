@@ -1,14 +1,14 @@
 import { create } from 'zustand';
-import type { SoundView } from '../../../shared/sound';
+import type { SoundView } from '../../../shared/video-and-sound/sound';
 import { addFileMenuItems, type FileTarget } from '../files/file-menu';
-import { pushRemoval } from '../library/undo';
+import { pushRemoval } from '../library/undo/undo';
 import { useNotice } from '../operator/actions';
-import type { MenuEntry } from '../ui/Menu';
-import { useMode } from '../operator/mode-store';
+import type { MenuEntry } from '../ui/dialogs/Menu';
+import { useMode } from '../operator/top-bar/mode-store';
 import { evenWords, soundMenuEntries, trimmedWords } from './sound-words';
 
 /*
- * Drashti's own sound with everything else, in the operator window (Session 55, Part 7; shared/sound.ts):
+ * Drashti's own sound with everything else, in the operator window (Session 55, Part 7; shared/video-and-sound/sound.ts):
  *
  * - Audio's switch, Music steps aside (K): the music fades down under a video with sound, and back after it.
  * - A video's or sound's Even loudness (L), a tick in its right-click menu (the one menu: files/file-menu.ts): ticked,

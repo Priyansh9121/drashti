@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
 import type { EngineCommand } from '../../../shared/engine/commands';
 import type { EngineState } from '../../../shared/engine/state';
-import type { NodeView } from '../../../shared/nodes';
+import type { NodeView } from '../../../shared/nodes/nodes';
 import { playingNow } from '../../../shared/engine/playing';
 import { useEngine } from '../engine/engine-store';
-import { Button } from '../ui/Button';
+import { Button } from '../ui/buttons/Button';
 
 type SharedView = NonNullable<NodeView['controller']>;
 

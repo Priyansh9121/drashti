@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { compareVersions, updateManifestSchema, type UpdateManifest } from '../../shared/updates';
+import { compareVersions, updateManifestSchema, type UpdateManifest } from '../../shared/help/updates';
 import type { Installer } from './installer';
 import { UpdateService } from './update-service';
 

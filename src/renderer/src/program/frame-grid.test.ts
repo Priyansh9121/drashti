@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { pauseClock } from '../render/clock';
+import { pauseClock } from '../render/timer/clock';
 import { fitGrid, frameSpacing, watchFrameGrid } from './frame-grid';
 
 describe("the stream page's frame grid", () => {
@@ -78,7 +78,7 @@ describe("the stream page's frame grid", () => {
         callbacks.shift()?.(began);
       }
     };
-    // Its groups (render/warm-groups.ts): part-way, a moment on, and at rest, 10 s on.
+    // Its groups (render/warm-up/warm-groups.ts): part-way, a moment on, and at rest, 10 s on.
     draw(0, 60, (i) => 1_005_000 + ([0, 50, 10_000][i % 3] ?? 0));
     expect(told).toEqual([]);
     draw(60, 15, () => null);

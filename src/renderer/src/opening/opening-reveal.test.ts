@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { OPENING_TIMES } from '../../../shared/opening';
-import { OPENING_REVEAL } from '../../../shared/opening-light';
+import { OPENING_TIMES } from '../../../shared/wallpapers/opening';
+import { OPENING_REVEAL } from '../../../shared/wallpapers/opening-light';
 import { glowAtRest, glowFrames, glowGradient } from './opening-reveal';
 
 /** The window's easing tokens, as the player reads them (app.css). */

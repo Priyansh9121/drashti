@@ -1,8 +1,13 @@
 import { useEffect, useState, type ReactElement } from 'react';
-import { OFFLINE_SHORT_TEXT, offlineLine, offlineShortLeft, type AccessView } from '../../../shared/access';
-import { cx } from '../ui/cx';
-import { AlertTriangle } from '../ui/icons';
-import { Tooltip } from '../ui/Tooltip';
+import {
+  OFFLINE_SHORT_TEXT,
+  offlineLine,
+  offlineShortLeft,
+  type AccessView,
+} from '../../../shared/access/access';
+import { cx } from '../ui/drawing/cx';
+import { AlertTriangle } from '../ui/drawing/icons';
+import { Tooltip } from '../ui/panels/Tooltip';
 import { useAccess } from './access-store';
 
 /*

@@ -7,7 +7,7 @@ import {
   pptxAssetTokens,
   type PreparedSource,
   type PreparedSourcePage,
-} from '../../shared/editable-source';
+} from '../../shared/decks/editable-source';
 import { sourceCheckpoint, sourceTimeLeft, type SourceReader } from './source-reader';
 import { pptxPageSchema, type PptxReaderChild } from './pptx-reader-protocol';
 import { isInside } from '../media/contained';

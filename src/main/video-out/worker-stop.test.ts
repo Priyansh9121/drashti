@@ -1,7 +1,7 @@
 import type * as ChildProcesses from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { termDeafChild, type TermDeafChild } from '../testing/term-deaf-child';
+import { termDeafChild, type TermDeafChild } from '../testing/processes/term-deaf-child';
 import { PROGRAM_END_MS, type ToVideoOutWorker } from './protocol';
 import { STOP_KILL_MS } from './video-out-service';
 
@@ -11,7 +11,7 @@ import { STOP_KILL_MS } from './video-out-service';
  * (tools/video-out/). The process waits for that, a moment (300 ms) at the least and PROGRAM_END_MS (1.5 s) at
  * most, before main's STOP_KILL_MS (2 s): its exit kills a program still there (system/let-go.ts), so a program
  * stuck in a write never outlives it, and one ending as it should is never cut short. The program is a stand-in
- * (testing/term-deaf-child.ts: it ignores SIGTERM; nothing is started); the process's exit is the test's, which kills
+ * (testing/processes/term-deaf-child.ts: it ignores SIGTERM; nothing is started); the process's exit is the test's, which kills
  * what let-go.ts still keeps, as the real exit does.
  */
 

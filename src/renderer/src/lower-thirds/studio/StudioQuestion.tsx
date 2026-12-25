@@ -1,8 +1,8 @@
-import { lowerThirdName } from '../../../../shared/lower-third-words';
-import { KeepChangesDialog, settingsChanged } from '../../ui/KeepChanges';
+import { lowerThirdName } from '../../../../shared/lower-thirds/lower-third-words';
+import { KeepChangesDialog, settingsChanged } from '../../ui/dialogs/KeepChanges';
 import { askWords, keepEditing, saveThenGo, throwAway, useStudio } from './studio-store';
 
-/** The studio's question about changes not saved, a chunk of its own (ui/chunk31.ts): `up`, it is on the screens. */
+/** The studio's question about changes not saved, a chunk of its own (ui/chunk.ts): `up`, it is on the screens. */
 export function StudioQuestion({ up }: { up: boolean }) {
   const asking = useStudio((s) => s.asking);
   const id = useStudio((s) => s.id);

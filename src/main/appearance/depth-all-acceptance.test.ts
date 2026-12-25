@@ -2,9 +2,9 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { FOLLOW } from '../../shared/appearance/appearances';
-import { APPROVED_APPEARANCES_30 } from '../../shared/appearance/approved-appearance30';
-import { drawAppearance, type AppearanceRoot } from '../../shared/appearance/draw';
+import { FOLLOW } from '../../shared/appearance/colours/appearances';
+import { APPROVED_APPEARANCES_30 } from '../../shared/appearance/colours/approved-appearance';
+import { drawAppearance, type AppearanceRoot } from '../../shared/appearance/colours/draw';
 import { createConsoleAppearanceService } from './appearance-service';
 
 const fresh = () => mkdtempSync(join(tmpdir(), 'drashti-depth-all-'));

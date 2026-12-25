@@ -1,9 +1,9 @@
 import { EventEmitter } from 'node:events';
 import { BrowserWindow } from 'electron';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { IPC } from '../../shared/ipc';
-import type { StudioClosing } from '../../shared/lower-thirds';
-import { STUDIO_CLOSED_SIMPLE } from '../../shared/lower-third-words';
+import { IPC } from '../../shared/bridge/ipc';
+import type { StudioClosing } from '../../shared/lower-thirds/lower-thirds';
+import { STUDIO_CLOSED_SIMPLE } from '../../shared/lower-thirds/lower-third-words';
 import { LowerThirdsStudio, studioLetsSimpleMode } from './studio-window';
 
 vi.mock('electron', () => ({ BrowserWindow: vi.fn() }));

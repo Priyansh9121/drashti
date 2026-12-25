@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { DECK_HEIGHT, DECK_WIDTH, type DeckMediaFiles, makeTestDeck, type TestDeckSlide } from './make-deck';
 
 /*
- * Tests only (Session 56): the timing check's placeholders, made by code (tests/e2e/import-timing.spec.ts). Decks of
+ * Tests only (Session 56): the timing check's placeholders, made by code (tests/e2e/import/import-timing.spec.ts). Decks of
  * 6, 30 and 60 slides, each six slides alike: one with a transition and three bullets one click at a time, two
  * plain, one with two bullets one click at a time and no transition, two plain (a third with animations, half that
  * nothing ever moves on). And PDFs of 10 and 100 pages, each page a generated picture (FFmpeg's test pattern, ten

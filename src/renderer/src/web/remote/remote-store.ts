@@ -1,8 +1,8 @@
 import { create } from 'zustand';
-import type { PresentationDoc } from '../../../../shared/library';
-import type { RemoteSimple } from '../../../../shared/network-phone';
-import type { ItemOrder, PlaylistItemInfo, PlaylistNode } from '../../../../shared/playlists';
-import { ALL_ON, type ScreenSwitches } from '../../../../shared/screen-switches';
+import type { PresentationDoc } from '../../../../shared/library/library';
+import type { RemoteSimple } from '../../../../shared/phones/network-phone';
+import type { ItemOrder, PlaylistItemInfo, PlaylistNode } from '../../../../shared/playlists/playlists';
+import { ALL_ON, type ScreenSwitches } from '../../../../shared/screens/screen-switches';
 import { useEngine } from '../../engine/engine-store';
 import { api } from '../device';
 import { oneAtATime } from '../one-at-a-time';

@@ -3,7 +3,7 @@ import Database from 'better-sqlite3';
 import { appendFileSync, existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readRole } from '../../src/main/role';
+import { readRole } from '../../src/main/app/role';
 import {
   chooseMenuItem,
   killApp,
@@ -12,9 +12,9 @@ import {
   operatorReady,
   type PageGlobals,
   relaunchApp,
-} from './helpers';
-import { setUpPlaceholderShow } from './placeholder-show';
-import { alive } from './processes';
+} from './helpers/helpers';
+import { setUpPlaceholderShow } from './helpers/shows/placeholder-show';
+import { alive } from './helpers/processes';
 
 /*
  * alpha.31, sudden death: Use This Computer as a Node… and Restore Library… wrote what they do at the next start before

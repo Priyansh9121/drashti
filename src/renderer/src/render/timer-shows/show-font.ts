@@ -1,4 +1,4 @@
-import { askAgainForFonts } from '../font-again';
+import { askAgainForFonts } from '../letters/font-again';
 
 /*
  * The font of an animated timer's numbers (alpha.31). A show keeps pictures of its digits by the name of their font, so

@@ -6,12 +6,12 @@ import {
   SWITCH_STYLES,
   type ChosenSwitches,
   type SwitchStyle,
-} from '../../../shared/appearance/switches';
-import { ChosenMark, choiceCard } from '../ui/choice';
-import { Button } from '../ui/Button';
-import { onePress, radioKeys, radioTabIndex } from '../ui/radio';
-import { SectionTitle } from '../ui/SectionTitle';
-import { Track } from '../ui/Toggle';
+} from '../../../shared/appearance/switches/switches';
+import { ChosenMark, choiceCard } from '../ui/buttons/choice';
+import { Button } from '../ui/buttons/Button';
+import { onePress, radioKeys, radioTabIndex } from '../ui/buttons/radio';
+import { SectionTitle } from '../ui/panels/SectionTitle';
+import { Track } from '../ui/buttons/Toggle';
 import { GlassTrack } from '../ui/switches/GlassTrack';
 import { bringSwitches, switchesNow, useSwitchesShown } from '../ui/switches/styles-shown';
 import { chooseSwitches } from './appearance-store';

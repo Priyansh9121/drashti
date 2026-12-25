@@ -1,8 +1,12 @@
-import '../../ui/hit-areas30';
+import '../../ui/buttons/hit-areas';
 import { useState } from 'react';
-import { hasQuickWord, type QuickWord, toggleQuickWord } from '../../../../shared/lower-third-search';
-import { choiceCard } from '../../ui/choice';
-import { cx } from '../../ui/cx';
+import {
+  hasQuickWord,
+  type QuickWord,
+  toggleQuickWord,
+} from '../../../../shared/lower-thirds/templates/lower-third-search';
+import { choiceCard } from '../../ui/buttons/choice';
+import { cx } from '../../ui/drawing/cx';
 
 /**
  * Quick words under a search box (Session 58): one press puts its word in the box (taking the place of another of
@@ -26,7 +30,7 @@ export function QuickWords({
       role="toolbar"
       aria-label="Quick words"
       data-testid={testId}
-      data-targets31=""
+      data-targets=""
       className="flex flex-wrap gap-1"
       onKeyDown={(e) => {
         const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button')];

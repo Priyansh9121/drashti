@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { Words31 } from '../ui/Answers31';
+import { Words31 } from '../ui/movement/Answers31';
 import {
   EDIT_WORDS,
   editsFor,
@@ -13,19 +13,19 @@ import {
   updatedWords,
   type AccessEdit,
   type StatusFilter,
-} from '../../../shared/access-list';
-import { gmailKey, type AccessPerson } from '../../../shared/access-protocol';
-import { plural } from '../../../shared/text';
-import { shortcutKey } from '../operator/useKeymap';
-import { Button } from '../ui/Button';
-import { chunk31 } from '../ui/chunk31';
-import { cx } from '../ui/cx';
+} from '../../../shared/access/access-list';
+import { gmailKey, type AccessPerson } from '../../../shared/access/access-protocol';
+import { plural } from '../../../shared/words/text';
+import { shortcutKey } from '../operator/keys/useKeymap';
+import { Button } from '../ui/buttons/Button';
+import { chunk31 } from '../ui/chunk';
+import { cx } from '../ui/drawing/cx';
 import { useDeviceNow } from '../ui/device-now';
-import { TextInput } from '../ui/Field';
-import { ListFilter, Search, Upload, UserPlus, Users } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { radioKeys, radioTabIndex } from '../ui/radio';
-import { EmptyState, ErrorState, Loading } from '../ui/States';
+import { TextInput } from '../ui/panels/Field';
+import { ListFilter, Search, Upload, UserPlus, Users } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { radioKeys, radioTabIndex } from '../ui/buttons/radio';
+import { EmptyState, ErrorState, Loading } from '../ui/panels/States';
 import { AccessTable } from './AccessTable';
 import {
   choose,

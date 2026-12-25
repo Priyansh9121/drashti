@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { aboveTheUsual, linkQualities, qualityChoice, type YouTubeChoice } from '../../shared/links';
+import { aboveTheUsual, linkQualities, qualityChoice, type YouTubeChoice } from '../../shared/library/links';
 import {
   choiceWords,
   downloadArgs,

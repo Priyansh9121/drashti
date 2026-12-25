@@ -3,9 +3,9 @@ import { basename, join } from 'node:path';
 import { z } from 'zod';
 import type { EngineSnapshotMessage } from '../../shared/engine/protocol';
 import { ENGINE_STATE_VERSION, readsEngineVersion } from '../../shared/engine/state';
-import type { NodeScreen } from '../../shared/nodes';
-import { nodeScreenListSchema } from '../../shared/nodes-schema';
-import { readState, readStateTwice, setAside, writePrivateState } from '../state-file';
+import type { NodeScreen } from '../../shared/nodes/nodes';
+import { nodeScreenListSchema } from '../../shared/nodes/nodes-schema';
+import { readState, readStateTwice, setAside, writePrivateState } from '../files/state-file';
 import type { PinnedMain } from './link-client';
 
 /*

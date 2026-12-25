@@ -1,7 +1,7 @@
 import { type PointerEvent, useEffect, useEffectEvent, useRef } from 'react';
-import type { SoundKind } from '../../../shared/sound';
-import { IconButton } from '../ui/Button';
-import { Minus, Plus } from '../ui/icons';
+import type { SoundKind } from '../../../shared/video-and-sound/sound';
+import { IconButton } from '../ui/buttons/Button';
+import { Minus, Plus } from '../ui/drawing/icons';
 import { FINE_STEP, gripAt, KEY_STEP, levelAt, type Wheel, wheeled } from './level-steps';
 
 /*
@@ -79,7 +79,9 @@ export function useLevelHands(level: number, turn: (level: number) => void) {
     by,
     rail: {
       onPointerDown: (e: PointerEvent<HTMLInputElement>) => {
-        if (e.button !== 0 || window.matchMedia('(forced-colors: active)').matches) return;
+        // A finger's pull is the browser's own: it follows a touch by itself, and two hands on one thumb would tremble.
+        if (e.button !== 0 || e.pointerType === 'touch') return;
+        if (window.matchMedia('(forced-colors: active)').matches) return;
         e.currentTarget.setPointerCapture(e.pointerId);
         held.current = gripAt(...along(e), asked.current);
         to(levelAt(...along(e)) - held.current);

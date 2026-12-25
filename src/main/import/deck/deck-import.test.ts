@@ -5,22 +5,22 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { type DeckSlide, stepCount } from '../../../shared/deck';
-import type { ConflictChoice } from '../../../shared/import';
-import type { PicturesResult } from '../../../shared/pictures';
-import { readInfo } from '../../convert/read-info';
-import { openDatabase } from '../../db/database';
-import { ImportRepo } from '../../db/imports';
-import { MediaRepo } from '../../db/media';
-import { PresentationRepo } from '../../db/presentations';
-import { ffmpegHere, testFfmpeg } from '../../testing/ffmpeg-here';
-import { MediaStore, UPLOADS_DIR } from '../media-store';
-import { runImport } from '../pipeline';
-import * as bake from './bake';
+import { type DeckSlide, stepCount } from '../../../shared/decks/deck';
+import type { ConflictChoice } from '../../../shared/library/import';
+import type { PicturesResult } from '../../../shared/slides/pictures';
+import { readInfo } from '../../convert/plan/read-info';
+import { openDatabase } from '../../db/base/database';
+import { ImportRepo } from '../../db/media/imports';
+import { MediaRepo } from '../../db/media/media';
+import { PresentationRepo } from '../../db/library/presentations';
+import { ffmpegHere, testFfmpeg } from '../../testing/processes/ffmpeg-here';
+import { MediaStore, UPLOADS_DIR } from '../media/media-store';
+import { runImport } from '../work/pipeline';
+import * as bake from './keynote/bake';
 import { makeDeckMedia, makeTestDeck, type TestDeckSlide, TRIAL_SLIDES } from '../testing/make-deck';
 import { placeholderSlides } from '../testing/timing-placeholders';
-import { readZipEntries } from '../zip';
-import { copyZipReplacing } from './zip-copy';
+import { readZipEntries } from '../files/zip';
+import { copyZipReplacing } from './powerpoint/zip-copy';
 
 /*
  * A deck imported "with its animations" (Session 54, C2), end to end in the import: C1's trial deck, its media made
@@ -583,7 +583,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))(
       const summary = await t.run({ baker: 'stand-in', converters: 'stand-in' }, [file]);
       const item = t.report(summary.id)?.items[0];
       const [auto, click] = t.slidesOf(item?.target?.id ?? '');
-      // The deck's own, with its slide and at its click, each across its three slides (main/engine/across-slides.ts):
+      // The deck's own, with its slide and at its click, each across its three slides (main/engine/videos/across-slides.ts):
       // never a slide's sound cue.
       expect([auto?.cues, click?.cues]).toEqual([[], []]);
       const mediaOf = (s: typeof auto) =>

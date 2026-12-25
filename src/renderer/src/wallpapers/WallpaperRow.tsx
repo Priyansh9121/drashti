@@ -1,15 +1,15 @@
 import { useEffect } from 'react';
-import type { OperatorAction } from '../../../shared/keymap';
-import { shortcutText } from '../../../shared/keymap';
-import { wallpaperMissing, type WallpaperMissing } from '../../../shared/wallpaper-missing';
-import type { WallpapersView } from '../../../shared/wallpapers';
+import type { OperatorAction } from '../../../shared/controls/keymap';
+import { shortcutText } from '../../../shared/controls/keymap';
+import { wallpaperMissing, type WallpaperMissing } from '../../../shared/wallpapers/wallpaper-missing';
+import type { WallpapersView } from '../../../shared/wallpapers/wallpapers';
 import { useShowState } from '../practice/practice-store';
-import { Button } from '../ui/Button';
-import { FileQuestion, Wallpaper as WallpaperIcon } from '../ui/icons';
-import { TurningChevron } from '../ui/TurningChevron';
-import { MediaStill } from '../render/MediaStill';
-import { ariaKeys } from '../operator/layer-clears';
-import { useKeymapNow } from '../operator/single-keys-store';
+import { Button } from '../ui/buttons/Button';
+import { FileQuestion, Wallpaper as WallpaperIcon } from '../ui/drawing/icons';
+import { TurningChevron } from '../ui/panels/TurningChevron';
+import { MediaStill } from '../render/video/MediaStill';
+import { ariaKeys } from '../operator/live/layer-clears';
+import { useKeymapNow } from '../operator/keys/single-keys-store';
 import { useWallpapers, watchWallpapers } from './wallpaper-store';
 import { wallpaperRowModel, type WallpaperRowModel } from './wallpaper-row';
 import { addWhenEndsToMenu } from './when-ends';
@@ -148,7 +148,7 @@ export function WallpaperRowView({
             )
           ) : (
             // In a face of its own: what is straight in a button gives with its press, and this turns as well.
-            <span data-console-motion-paint30="" className="inline-flex">
+            <span data-console-motion-paint="" className="inline-flex">
               <TurningChevron open={pickerExpanded} from="down" />
             </span>
           )}

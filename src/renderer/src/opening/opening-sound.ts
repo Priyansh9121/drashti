@@ -1,8 +1,8 @@
-import { MEDIA_SCHEME } from '../../../shared/media';
-import { OPENING_MS, openingSoundCurve } from '../../../shared/opening';
+import { MEDIA_SCHEME } from '../../../shared/video-and-sound/media';
+import { OPENING_MS, openingSoundCurve } from '../../../shared/wallpapers/opening';
 
 /*
- * The opening pack's sound as the opening plays (alpha.16, the owner's words of 11 Nov 2026; shared/opening.ts): in the
+ * The opening pack's sound as the opening plays (alpha.16, the owner's words of 11 Nov 2026; shared/wallpapers/opening.ts): in the
  * operator window only, through Web Audio to this computer's own sound as the system has it, never the show's chosen
  * sound output, the stream, a node or a phone. Its loudness for the whole two seconds is given to the audio thread as
  * it starts (in from silence, gently, out to silence: openingSoundCurve), so the window's busy start never makes it

@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { describeDisplay } from '../../../shared/display-match';
-import type { DisplayInfo, DisplayUse, ScreenGroupConfig } from '../../../shared/screens';
-import { DISPLAY_JOB_WORDS, DISPLAY_JOBS, jobOf } from '../../../shared/screens';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { Select } from '../ui/Field';
-import { Monitor } from '../ui/icons';
-import { Truncate } from '../ui/Truncate';
+import { describeDisplay } from '../../../shared/screens/display-match';
+import type { DisplayInfo, DisplayUse, ScreenGroupConfig } from '../../../shared/screens/screens';
+import { DISPLAY_JOB_WORDS, DISPLAY_JOBS, jobOf } from '../../../shared/screens/screens';
+import { Badge } from '../ui/drawing/Badge';
+import { Button } from '../ui/buttons/Button';
+import { cx } from '../ui/drawing/cx';
+import { Select } from '../ui/panels/Field';
+import { Monitor } from '../ui/drawing/icons';
+import { Truncate } from '../ui/lists/Truncate';
 import { screensAction } from './screens-store';
 
 /** Where a display is offered, the one the controls are on says so (Session 50; Set Up Screens… too). */
@@ -97,8 +97,8 @@ export function DisplayRow({
       data-display-id={display.id}
     >
       <div className="flex flex-wrap items-center gap-3">
-        <Monitor data-lift-face31="" size={18} aria-hidden="true" className="shrink-0 text-muted" />
-        <div data-lift-face31="" className="min-w-0 flex-1">
+        <Monitor data-lift-face="" size={18} aria-hidden="true" className="shrink-0 text-muted" />
+        <div data-lift-face="" className="min-w-0 flex-1">
           <Truncate text={describeDisplay(display)} className="text-sm font-medium" />
           <div className="text-xs text-muted">
             scale {display.scaleFactor}x{display.primary ? ' · main display' : ''}

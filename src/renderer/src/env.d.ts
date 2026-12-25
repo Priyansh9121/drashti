@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import type { DrashtiBridge } from '../../shared/bridge';
+import type { DrashtiBridge } from '../../shared/bridge/bridge';
 
 declare global {
   /** One painted revision in an output's paint log (the engine's clock unless said). */

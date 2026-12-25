@@ -2,8 +2,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { readPptxDeck } from '../pictures';
-import { readZipEntries } from '../zip';
+import { readPptxDeck } from '../pictures/pictures';
+import { readZipEntries } from '../files/zip';
 import { COMPARISON_RUN7_DECK13, writeComparisonDeck } from './powerpoint-comparison-deck';
 
 /*

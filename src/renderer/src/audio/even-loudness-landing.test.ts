@@ -43,7 +43,7 @@ vi.mock('../engine/engine-store', () => ({
     getState: () => h.view,
   },
 }));
-vi.mock('../render/playback', () => ({
+vi.mock('../render/video/playback', () => ({
   startPlayback: () => Object.assign(() => undefined, { resync: () => undefined }),
 }));
 vi.mock('./tone-chain', () => ({ toneThrough: () => null, bandsText: () => '' }));

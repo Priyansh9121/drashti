@@ -5,9 +5,9 @@ import {
   readCameraServerMessage,
   type CameraPhoneMessage,
   type CameraCaptureOptions,
-} from '../../../shared/wireless-camera';
+} from '../../../shared/phones/wireless-camera';
 import { WirelessCameraSender, type CameraSenderView } from './sender';
-import { CameraSignalQueue } from '../render/camera-signal-queue';
+import { CameraSignalQueue } from '../render/camera/camera-signal-queue';
 
 export interface CameraResume {
   cameraId: string;

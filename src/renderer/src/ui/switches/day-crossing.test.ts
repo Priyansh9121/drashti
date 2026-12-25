@@ -1,16 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SWITCH_STOPS } from '../../../../shared/appearance/switch-stops';
-import { MORPH31 } from '../../motion/answers31';
+import { SWITCH_STOPS } from '../../../../shared/appearance/switches/switch-stops';
+import { MORPH31 } from '../../motion/answers/answers';
 import { crossDay, glideDay, knobWay } from './day-crossing';
 import { beadStand, paintDay, standAt, standing } from './day-look';
 
 /*
  * The sun switch's crossing: the window as it was lies over the new look from the first frame it is drawn in, and is cut
  * away by the light; the colours are chosen once; a second press turns it round; and what goes live finds everything done.
- * How it looks is seen in tests/e2e/sun-switch.spec.ts.
+ * How it looks is seen in tests/e2e/appearance/sun-switch.spec.ts.
  */
 let may = true;
-vi.mock('../../motion/showpiece31', () => ({ showpiece31: () => may }));
+vi.mock('../../motion/showpieces/showpiece', () => ({ showpiece31: () => may }));
 /** The window as it was (day-was.ts has its own tests): the colours the window had as it was laid, and whether it is there. */
 interface Laid {
   was: Part;
@@ -154,7 +154,7 @@ beforeEach(() => {
     documentElement: html,
     getElementsByTagName: () => ({ length: elements }),
     createElement: () => new Part(),
-    querySelector: (what: string) => (what.includes('showpiece31') ? over.at(-1) : null),
+    querySelector: (what: string) => (what.includes('showpiece') ? over.at(-1) : null),
     querySelectorAll: (what: string) => (what.includes('[data-day-switch]') ? [pill] : []),
     body: { append: (part: Part) => over.push(part) },
   });
@@ -316,7 +316,7 @@ describe('the knob by itself, while something is live', () => {
       paintDay(pill as unknown as Element, standAt(1));
       const way = knob()?.moved.length ?? 0;
       const glided = glideDay(pill as unknown as Element, stop);
-      // Out of the hand at once and softly to rest, as every answer to it (motion/answers31.ts).
+      // Out of the hand at once and softly to rest, as every answer to it (motion/answers/answers.ts).
       expect(knob()?.took.at(-1)).toEqual([260, MORPH31]);
       const at = places(way);
       const steps = at.slice(1).map((x, i) => (x - (at[i] ?? 0)) * Math.sign(stop - 1));

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import type { ChatOperatorView, ChatResult } from '../../../shared/chat';
-import { CHAT_OPERATOR_ID } from '../../../shared/chat';
-import type { DrashtiBridge } from '../../../shared/bridge';
+import type { ChatOperatorView, ChatResult } from '../../../shared/phones/chat';
+import { CHAT_OPERATOR_ID } from '../../../shared/phones/chat';
+import type { DrashtiBridge } from '../../../shared/bridge/bridge';
 import { stillSeen, unreadCount } from './chat-view';
 
 /*

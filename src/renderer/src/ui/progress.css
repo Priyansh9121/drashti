@@ -1,7 +1,0 @@
-/* The light that runs along what is done as it grows (ui/Progress.tsx): out of sight before and after. */
-[data-progress-light] {
-  position: absolute;
-  inset: 0;
-  transform: translateX(100%);
-  background: linear-gradient(110deg, transparent 38%, rgb(255 255 255 / 75%) 50%, transparent 62%);
-}

@@ -1,10 +1,10 @@
 import type { IncomingMessage } from 'node:http';
-import type { NodeReportAnswer } from '../../shared/report';
+import type { NodeReportAnswer } from '../../shared/help/report';
 import { request } from 'node:https';
 import { connect, type PeerCertificate } from 'node:tls';
 import WebSocket from 'ws';
 import { ENGINE_STATE_VERSION } from '../../shared/engine/state';
-import { CLOCK_DOUBT_MS, CLOCK_EVERY_MS, clockOffset, SILENT_MS } from '../../shared/network';
+import { CLOCK_DOUBT_MS, CLOCK_EVERY_MS, clockOffset, SILENT_MS } from '../../shared/phones/network';
 import {
   DEFAULT_NODE_PORT,
   type FromNode,
@@ -19,7 +19,7 @@ import {
   type PairStartAnswer,
   type ToNode,
   versionMismatch,
-} from '../../shared/nodes';
+} from '../../shared/nodes/nodes';
 import { certificateFingerprint, toPem } from '../nodes/certificate';
 import { confirmation, pakeKey, sameConfirmation, startPake } from '../nodes/pake';
 
@@ -229,7 +229,7 @@ export async function pairWithMain(input: {
       },
       tls,
     )) as { status: number; json: PairStartAnswer };
-    // Main's phones answered (network/server.ts): their secure address can have the usual port (alpha.31).
+    // Main's phones answered (network/server/server.ts): their secure address can have the usual port (alpha.31).
     if (started.status === 405)
       return {
         ok: false,

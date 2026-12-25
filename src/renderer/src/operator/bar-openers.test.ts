@@ -1,9 +1,9 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { ArrowUpRight, PictureInPicture2 } from '../ui/icons';
-import * as layerBarModule from './LayerBar';
-import { LayerBar } from './LayerBar';
+import { ArrowUpRight, PictureInPicture2 } from '../ui/drawing/icons';
+import * as layerBarModule from './live/LayerBar';
+import { LayerBar } from './live/LayerBar';
 
 /*
  * The bar along the bottom keeps only what clears the screens, plus Lower Thirds as a marked opener (alpha.28, P7 of
@@ -121,7 +121,7 @@ describe('Lower Thirds in the bar along the bottom, and no Picture in Picture th
     expect(own).not.toContain('sr-only');
     // Its words in sight at every width: small type, a line each, below 1280 px; read and copied as one line.
     expect(own).toMatch(
-      /<span data-console-label30="" data-console-motion-paint30="" class="[^"]*max-\[1280px\]:text-xs[^"]*max-\[1280px\]:leading-3\.5/u,
+      /<span data-console-label="" data-console-motion-paint="" class="[^"]*max-\[1280px\]:text-xs[^"]*max-\[1280px\]:leading-3\.5/u,
     );
     expect(linesOf(own)).toEqual(['Lower', ' Thirds']);
     expect(textOf(own)).toBe(`Lower Thirds${shortOf(own) ?? ''}`);
@@ -149,19 +149,22 @@ describe('Lower Thirds in the bar along the bottom, and no Picture in Picture th
 });
 
 // The operator window's own files, as text (a renderer test reads no files: Vite hands them over).
-const operatorSources = import.meta.glob<string>(['./*.tsx', './*.ts', '!./*.test.ts', '!./*.test.tsx'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-});
+const operatorSources = import.meta.glob<string>(
+  ['./**/*.tsx', './**/*.ts', '!./**/*.test.ts', '!./**/*.test.tsx'],
+  {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  },
+);
 
 describe('one Take off Picture in Picture in the operator window (rc1 join of rev8-layout and rev8-pip-library)', () => {
   it('only pip-store sends hidePip; the bar along the bottom neither takes the box off nor reads it any more', () => {
     const senders = Object.entries(operatorSources)
       .filter(([, text]) => /type:\s*'hidePip'/u.test(text))
       .map(([file]) => file);
-    expect(senders).toEqual(['./pip-store.ts']);
-    const layerBar = operatorSources['./LayerBar.tsx'] ?? '';
+    expect(senders).toEqual(['./pip/pip-store.ts']);
+    const layerBar = operatorSources['./live/LayerBar.tsx'] ?? '';
     expect(layerBar).not.toMatch(/takeOffPip|usePipBox|openPip|PictureInPicture2/u);
   });
 });

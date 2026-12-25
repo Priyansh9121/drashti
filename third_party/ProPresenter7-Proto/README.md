@@ -10,6 +10,6 @@ Unofficial, reverse-engineered Protocol Buffers definitions for the ProPresenter
 
 ## How Drashti uses them
 
-The app does not load these files at run time. `scripts/gen-pp7-descriptor.mjs` reads them (with `protobufjs`, a development dependency) and writes the field numbers and types the importer needs to `src/main/import/formats/pp7-descriptor.json`, which is committed. A small decoder in `src/main/import/protobuf.ts` reads files with that table and keeps every field it does not know, so a file from a newer version loses nothing silently.
+The app does not load these files at run time. `scripts/gen-pp7-descriptor.mjs` reads them (with `protobufjs`, a development dependency) and writes the field numbers and types the importer needs to `src/main/import/formats/pp7-descriptor.json`, which is committed. A small decoder in `src/main/import/files/protobuf.ts` reads files with that table and keeps every field it does not know, so a file from a newer version loses nothing silently.
 
 To update: replace `proto/` with the same files from a newer commit, update the commit above, and run `node scripts/gen-pp7-descriptor.mjs`.

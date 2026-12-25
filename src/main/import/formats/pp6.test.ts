@@ -1,8 +1,8 @@
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import type { MediaElement, ShapeElement, TextElement } from '../../../shared/model';
+import type { MediaElement, ShapeElement, TextElement } from '../../../shared/slides/model';
 import { cocoaRtf, pp6Playlist, pp6Presentation, pp6Template } from '../testing/pp6-fixtures';
-import { XmlError } from '../xml';
+import { XmlError } from '../files/xml';
 import { parsePp6, pp6Color, pp6Rect, pp6Shadow, TEMPLATES_LIBRARY } from './pp6';
 
 const bytes = (xml: string) => Buffer.from(xml, 'utf8');

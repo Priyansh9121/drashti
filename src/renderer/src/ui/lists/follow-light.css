@@ -1,0 +1,91 @@
+/*
+ * A row pointed at in a list of choices (follow-light.ts): a pane of glass, painted once. The light from above on its top
+ * edge, a fine line round it and its foot in shade; the colour's own wash of what is pointed at (--console-h2) goes
+ * through it, and so do the row's words. The pane on its way there has the same paints, so nobody sees one become the
+ * other. A chosen row keeps the mark it has, and a row that is a key of its own keeps its ground (--follow-ground).
+ */
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  html[data-arrangement='console'][data-window-look='depth'][data-appearance]
+    body:is(.operator, .editor, [data-console-private]):not(#k3) {
+    /* Half the colour's wash and half its words': seen on the blackest ground, whose own wash is all but black. */
+    --follow-wash: var(--console-hv, color-mix(in oklab, var(--console-h2), var(--console-tx) 50%));
+    --follow: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--follow-wash) 28%, transparent),
+      color-mix(in srgb, var(--follow-wash) 16%, transparent)
+    );
+    --follow-edge:
+      inset 0 1px 0 light-dark(rgb(255 255 255 / 90%), rgb(255 255 255 / 18%)),
+      inset 0 -1px 0 light-dark(rgb(24 28 38 / 14%), rgb(0 0 0 / 40%)),
+      inset 0 0 0 1px light-dark(rgb(24 28 38 / 8%), rgb(255 255 255 / 7%));
+
+    /* Dark keys in a light window: that wash is the keys' and a muddy grey here, so the light has the colour's own glow. */
+    &:is([data-base='light'][data-key-tone='own'] *) {
+      --follow-wash: var(--console-hv, color-mix(in oklab, var(--console-acb), var(--console-ac) 30%));
+    }
+    /* And pale keys in a dark window: all but white, it would take the row's white words with it. */
+    &:is([data-base='dark'][data-key-tone='own'] *) {
+      --follow-wash: var(--console-hv, color-mix(in oklab, var(--console-s3), var(--console-tx) 50%));
+    }
+
+    & > [data-answer-layer='follow'] {
+      background-image: var(--follow);
+      box-shadow: var(--follow-edge);
+    }
+
+    @media (hover: hover) {
+      & [data-follow] {
+        /* One mark for what is pointed at, not the pane and a line at its edge as well. */
+        --d-rail-hover: transparent;
+      }
+      &
+        [data-follow]:not([data-follow='keys'], [data-following])
+        :is(.d-row, [role^='menuitem'], [data-help-text-link], [data-follow-row]):not(
+          :disabled,
+          :active,
+          [aria-disabled='true'],
+          [aria-current='true'],
+          [aria-selected='true'],
+          [data-chosen],
+          [data-live],
+          [data-show-control],
+          .text-danger,
+          .list-row-selected,
+          .list-row-marked,
+          .list-row-drop
+        ):hover {
+        background-color: var(--follow-ground, transparent);
+        background-image: var(--follow);
+        box-shadow: var(--follow-edge);
+      }
+      /* On its way there: the row it left and the one it is going to have no ground of their own meanwhile. */
+      &
+        [data-following]:not([data-follow='keys'])
+        :is(.d-row, [role^='menuitem'], [data-help-text-link], [data-follow-row]):not(
+          :active,
+          [aria-current='true'],
+          [aria-selected='true'],
+          [data-chosen],
+          [data-live],
+          .list-row-selected,
+          .list-row-marked,
+          .list-row-drop
+        ) {
+        background-color: var(--follow-ground, transparent);
+        transition: none;
+      }
+    }
+  }
+}
+
+/* Its icon comes forward a touch, and goes back as the light leaves. In its place: nothing beside it moves. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  html[data-console-motion='on'] [data-follow]:not([data-follow='keys']) {
+    & :is(.d-row, [role^='menuitem'], [data-follow-row]) > :is(svg, .motionui-visual:first-child) {
+      transition: scale var(--a30-hover) var(--a30-out);
+    }
+    & [data-followed] > :is(svg, .motionui-visual:first-child) {
+      scale: 1.14;
+    }
+  }
+}

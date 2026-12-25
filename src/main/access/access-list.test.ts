@@ -8,13 +8,13 @@ import {
   formatDay,
   NO_ANSWER_TEXT,
   ownerErrorText,
-} from '../../shared/access-list';
+} from '../../shared/access/access-list';
 import {
   ACCESS_ERROR_TEXT,
   type AccessLength,
   type AccessMode,
   type AccessPerson,
-} from '../../shared/access-protocol';
+} from '../../shared/access/access-protocol';
 import {
   AccessList,
   ownerCalls,

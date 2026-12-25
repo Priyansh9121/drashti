@@ -1,15 +1,15 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { create } from 'zustand';
-import { chooseNothing } from '../library/library-store';
+import { chooseNothing } from '../library/list/library-store';
 import { startPractice } from '../practice/practice-store';
-import { Art } from '../ui/Art';
-import { Button } from '../ui/Button';
-import { useFocusTrap } from '../ui/Dialog';
-import { Monitor, Play } from '../ui/icons';
-import { LitLamp } from '../ui/Mark';
-import { Dim31 } from '../ui/Dim31';
-import { useLeaving } from '../ui/motion';
+import { Art } from '../ui/drawing/Art';
+import { Button } from '../ui/buttons/Button';
+import { useFocusTrap } from '../ui/dialogs/Dialog';
+import { Monitor, Play } from '../ui/drawing/icons';
+import { LitLamp } from '../ui/drawing/Mark';
+import { Dim31 } from '../ui/drawing/Dim';
+import { useLeaving } from '../ui/movement/motion';
 import { openSetup } from './setup-store';
 
 /*

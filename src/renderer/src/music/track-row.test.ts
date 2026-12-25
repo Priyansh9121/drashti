@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rowClass } from '../ui/ListRow';
+import { rowClass } from '../ui/lists/ListRow';
 import { trackRowClass } from './track-row';
 
 /*
@@ -8,7 +8,7 @@ import { trackRowClass } from './track-row';
  * list-row-drop), and list-row-forced-colors.css frames a row in one of those states. The track rows drew theirs in
  * the appearance's colours alone, so in a contrast theme a marked track looked like every other track. That rowClass
  * names a marked row list-row-marked, and that the sheet frames it in forced colours alone, is pinned by
- * src/main/forced-colors.test.ts (F2); here, that a marked track is named the same.
+ * tests/rules/look/colours-and-movement/forced-colors.test.ts (F2); here, that a marked track is named the same.
  */
 // alpha.28 UI pass (ui29 audit TL5): every track is a d-row (P0's pointed-at fill and rail) easing its colours, and one
 // at rest lights its edge under the pointer (REST's hover).

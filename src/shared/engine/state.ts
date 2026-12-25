@@ -1,24 +1,24 @@
-import type { VideoCue, VideoCrossfade, VideoStart } from '../video-cue';
-import type { CalendarDay, CalendarLang } from '../calendar';
-import type { Quote } from '../idle';
-import type { LiveLook } from '../looks';
-import { NO_LOOK } from '../looks';
-import type { RenderSlide, Transition } from '../model';
-import type { ChangeAhead } from '../phase2-transition-registry';
-import type { TimerState } from '../timers';
-import type { PlaybackClip, PlaybackSeek } from '../media';
+import type { VideoCue, VideoCrossfade, VideoStart } from '../video-and-sound/video-cue';
+import type { CalendarDay, CalendarLang } from '../calendar/calendar';
+import type { Quote } from '../wallpapers/idle';
+import type { LiveLook } from '../controls/looks';
+import { NO_LOOK } from '../controls/looks';
+import type { RenderSlide, Transition } from '../slides/model';
+import type { ChangeAhead } from '../decks/phase2-transition-registry';
+import type { TimerState } from '../messages-and-timers/timers';
+import type { PlaybackClip, PlaybackSeek } from '../video-and-sound/media';
 import type { PlaybackMarker } from '../markers';
-import type { LiveZoom, PictureLook } from '../picture-look';
-import type { LowerThird } from '../lower-thirds';
-import { NO_STAGE, type StageState } from '../stage-layouts';
-import type { SoundState } from '../sound';
-import type { ChosenWallpaper } from '../wallpapers';
-import type { MessageLook } from '../message-look';
-import type { StageCall } from '../stage-message';
-import type { CaptionsShown } from '../captions';
-import type { VideoCaptionsShown } from '../video-captions';
-import type { ShapeOverride } from '../video-shape';
-import type { PipLayout } from '../pip-layouts';
+import type { LiveZoom, PictureLook } from '../slides/picture-look';
+import type { LowerThird } from '../lower-thirds/lower-thirds';
+import { NO_STAGE, type StageState } from '../stage/stage-layouts';
+import type { SoundState } from '../video-and-sound/sound';
+import type { ChosenWallpaper } from '../wallpapers/wallpapers';
+import type { MessageLook } from '../messages-and-timers/message-look';
+import type { StageCall } from '../stage/stage-message';
+import type { CaptionsShown } from '../captions/captions';
+import type { VideoCaptionsShown } from '../captions/video-captions';
+import type { ShapeOverride } from '../video-and-sound/video-shape';
+import type { PipLayout } from '../pip/pip-layouts';
 
 /**
  * Show engine state. The main process owns it; every renderer (and, later,
@@ -213,7 +213,7 @@ export interface SlideLayer {
   /** Where the time bar moved or paused its videos (Session 54): see VideoSeeks. Left out when it has not. */
   seeks?: VideoSeeks;
   /**
-   * A deck's slide shown as it was (Session 54, C2, shared/deck.ts): the step showing, 0 as it comes in, then one per
+   * A deck's slide shown as it was (Session 54, C2, shared/decks/deck.ts): the step showing, 0 as it comes in, then one per
    * click. Every screen plays that step's clip from `stepAt`, then holds its last frame or loops its hold. Left out
    * for any other slide.
    */
@@ -275,7 +275,7 @@ export interface TimerShow {
 }
 
 /**
- * A Repeat Slides playlist going round by itself (Session 26d, shared/repeat.ts): its slides are those of
+ * A Repeat Slides playlist going round by itself (Session 26d, shared/playlists/repeat.ts): its slides are those of
  * `repeat:<playlistId>`, each up for its seconds (autoAdvance counts them), the last back to the first.
  * Anything else going up, Clear all, the slide cleared, Stop or Esc ends it, and the slide stays up;
  * black-out and the Wallpaper cover it while it carries on underneath.
@@ -344,7 +344,7 @@ export interface AudioLayer extends AudioChoice {
   /** Going round from A to B (alpha.20): its own points and loop, kept aside until Stop. */
   ab?: AbRepeat;
   /**
-   * A sound set to play across slides (Session 54, main/engine/across-slides.ts): a deck's (PowerPoint's Play Across
+   * A sound set to play across slides (Session 54, main/engine/videos/across-slides.ts): a deck's (PowerPoint's Play Across
    * Slides or "stop after N slides", Keynote's soundtrack), or a slide's sound cue that came in as one. It plays on as
    * the slides and their clicks change and stops after its last slide, or as anything else goes live. Left out for
    * any other sound.
@@ -360,7 +360,7 @@ export interface AudioLayer extends AudioChoice {
   /**
    * A slide's own sound, or a deck's own soundtrack, playing over the operator's sound (Session 55, Part 7: the owner's
    * answer of 30 Oct): an audio playlist's track, or a sound the operator started, plays on under it, never stopped for
-   * it, stepping aside as it does under a video (shared/sound.ts) until this one ends. It stays as a slide's sound
+   * it, stepping aside as it does under a video (shared/video-and-sound/sound.ts) until this one ends. It stays as a slide's sound
    * does, over the operator's sound's next track, Pause and Play, until another slide's own sound takes its place,
    * Clear audio or Clear all, or (a deck's, with its `across`) its deck's end. Left out when there is none.
    */
@@ -401,7 +401,7 @@ export type LiveFit = 'fit' | 'fill';
  */
 export interface InputBackground {
   kind: 'input';
-  /** The video input's id in this computer's list (shared/video-inputs.ts). */
+  /** The video input's id in this computer's list (shared/video-and-sound/video-inputs.ts). */
   inputId: string;
   /** Its name as the operator gave it ("Input 1"), for LIVE, a stage screen, a phone and the notices. */
   name: string;
@@ -524,7 +524,7 @@ export interface MessageItem {
    */
   shownAt?: number;
   /**
-   * Its own look (Session 55, Part 15, shared/message-look.ts): where it sits, how it comes and goes, its font, size,
+   * Its own look (Session 55, Part 15, shared/messages-and-timers/message-look.ts): where it sits, how it comes and goes, its font, size,
    * colour, weight and what is behind it. Left out: the band along the bottom every message had before, shared with
    * the others like it.
    */
@@ -536,7 +536,7 @@ export interface MessageItem {
 }
 
 /**
- * A lower third on the screens (Session 44, shared/lower-thirds.ts): the library's, as it was when shown, so
+ * A lower third on the screens (Session 44, shared/lower-thirds/lower-thirds.ts): the library's, as it was when shown, so
  * every screen, node and phone draws it without the library; and when it went up, by the engine's clock, so
  * its in plays from then, the same frame everywhere. One at a time: another shown takes its place.
  */
@@ -614,7 +614,7 @@ export interface PipLayer {
    */
   changed?: { at: number; place: PipPlace; swapped: boolean; layout?: PipLayout };
   /**
-   * Its layout (alpha.28, P10, shared/pip-layouts.ts): where the slides and the box's own picture sit, whole, so every
+   * Its layout (alpha.28, P10, shared/pip/pip-layouts.ts): where the slides and the box's own picture sit, whole, so every
    * screen draws it without the library; its id is the engine's layoutId. Left out: Slides big, the box as it always
    * was, at its `place`.
    */
@@ -629,7 +629,7 @@ export interface PipLayer {
 }
 
 /**
- * A timer for the audience up (Session 55, Part 15, shared/audience-timer.ts): which of the library's timers, drawn
+ * A timer for the audience up (Session 55, Part 15, shared/messages-and-timers/audience-timer.ts): which of the library's timers, drawn
  * in its look (the state's `timers` carry each one's), and when it went up, by the engine's clock (it fades in from
  * then, the same on every screen). One at a time.
  */
@@ -694,12 +694,12 @@ export type UpNext =
       step?: number;
       /**
        * It comes on with Through the universes itself (alpha.31): the hall's screens make its worlds ready at once, as
-       * its pictures (render/big-moment-ahead.ts). Left out with any other change.
+       * its pictures (render/transition/big-moments/big-moment-ahead.ts). Left out with any other change.
        */
       universes?: true;
       /**
        * The changes of its presentation that a graphics chip draws (alpha.31), its own first: the hall's screens have
-       * those made before they are wanted (render/big-moment-ahead.ts). Left out with none.
+       * those made before they are wanted (render/transition/big-moments/big-moment-ahead.ts). Left out with none.
        */
       chipChanges?: readonly ChangeAhead[];
       /** The playlist item it starts, when it is in the next item. */
@@ -742,14 +742,14 @@ export interface EngineState {
   layers: Layers;
   /**
    * Output-wide black-out. It covers the layers without clearing them, so turning it off brings back the slide and the
-   * picture as they were. But LIVE shows one thing at a time (Session 56, main/engine/one-at-a-time.ts): no video plays
+   * picture as they were. But LIVE shows one thing at a time (Session 56, main/engine/show/one-at-a-time.ts): no video plays
    * under it. Going on, it takes the background's video or video input off, and a video on the slide or in the
    * picture-in-picture box waits there, paused; a video the operator puts up takes it off.
    */
   blackout: boolean;
   /**
    * The Wallpaper (Session 55, Part 13, in the Logo's place): the chosen wallpaper on the audience screens instead of
-   * the picture (render/NothingUp.tsx: `chosenWallpaper`, black with none chosen). Like black-out it covers the layers
+   * the picture (render/wallpaper/NothingUp.tsx: `chosenWallpaper`, black with none chosen). Like black-out it covers the layers
    * without clearing them, so taking it off brings back the slide and the picture as they were, and like black-out
    * (Session 56) it stops a video going on and a video put up takes it off; black-out covers it in turn. Stage screens
    * ignore it.
@@ -781,7 +781,7 @@ export interface EngineState {
   /** A message for the performers on stage screens; the audience never sees it. */
   stageMessage: string | null;
   /**
-   * How the stage message up was shown (Session 55, Part 15, shared/stage-message.ts): its size, its flash and when.
+   * How the stage message up was shown (Session 55, Part 15, shared/stage/stage-message.ts): its size, its flash and when.
    * Left out (a state saved before 17) or null: the standard size, no flash.
    */
   stageCall?: StageCall | null;
@@ -810,7 +810,7 @@ export interface EngineState {
   /** A Repeat Slides playlist going round (Session 26d), or null. */
   repeat: RepeatRun | null;
   /**
-   * The looks of the pictures on the screens and coming next (Session 26e, shared/picture-look.ts), by media
+   * The looks of the pictures on the screens and coming next (Session 26e, shared/slides/picture-look.ts), by media
    * id: every screen, node, phone and the stream draw them alike. A picture without one is left out.
    */
   pictures: Record<string, PictureLook>;
@@ -818,13 +818,13 @@ export interface EngineState {
    * The pictures on the screens and coming next whose files can draw no see-through pixel (X11; main/media/
    * see-through.ts: a JPEG, a still PNG with no transparency), by media id, once read; left out with none. Without a
    * graphics chip a deck's own move backs a moving slide whose own full-slide picture is one of them, so the compositor
-   * draws nothing under it (render/slide-backing.ts).
+   * draws nothing under it (render/slide/slide-backing.ts).
    */
   opaquePictures?: readonly string[];
   /** The picture on the screens zoomed and moved from LIVE, for this showing only (Session 26e), or null. */
   liveZoom: LiveZoom | null;
   /**
-   * Each screen group's settings, as its screens draw them (shared/looks.ts): its languages, set in Screens, and the
+   * Each screen group's settings, as its screens draw them (shared/controls/looks.ts): its languages, set in Screens, and the
    * layers and slide style its role gives it (Session 55, Part 12: Looks are gone from the window).
    */
   look: LiveLook;
@@ -845,7 +845,7 @@ export interface EngineState {
    * The Takes into the lower third up, or into the one just hidden, most recent first: kept only while one before the
    * current Take could still be handing over (LOWER_THIRD_TAKEOVER_CHAIN_MS, at most LOWER_THIRD_TAKEOVER_CHAIN_MAX);
    * the first is lowerThirdTakeover. Each screen reads them with its own takeover length
-   * (render/lower-third-takeover-chain-29.ts): a Take while a handover runs carries that handover on from where its
+   * (render/lower-third/lower-third-takeover-chain.ts): a Take while a handover runs carries that handover on from where its
    * outgoing one is, and a hide while one runs takes both out together. Kept through a hide (lowerThirdTakeover is
    * not), so the leaving pair is known; null or left out otherwise. A page still running older code is sent neither.
    */
@@ -869,13 +869,13 @@ export interface EngineState {
    */
   stopped?: { at: number } | null;
   /**
-   * The stage screens (Session 55, shared/stage-layouts.ts): the one layout chosen for all of them, Stage off (they
+   * The stage screens (Session 55, shared/stage/stage-layouts.ts): the one layout chosen for all of them, Stage off (they
    * then show exactly the audience picture) and the chosen video input. Only the main process sets it; nothing on
    * the audience screens reads it. Left out (a state saved before 15): the Standard stage screen, Stage on.
    */
   stage?: StageState;
   /**
-   * How Drashti's own sound plays now (Session 55, Part 7, shared/sound.ts): whether the music steps aside under a video
+   * How Drashti's own sound plays now (Session 55, Part 7, shared/video-and-sound/sound.ts): whether the music steps aside under a video
    * with sound, the gain each file sounding now plays with (even loudness), and the videos up with no sound of their
    * own. Only the main process sets it, from the library; the audio player and the stream's page play by it. Left out
    * (an older state, or an engine with no library): the music steps aside, and every file plays as it is. An optional
@@ -883,13 +883,13 @@ export interface EngineState {
    */
   sound?: SoundState;
   /**
-   * The chosen wallpaper (Session 55, Part 6, shared/wallpapers.ts): what every audience screen, node and phone shows
+   * The chosen wallpaper (Session 55, Part 6, shared/wallpapers/wallpapers.ts): what every audience screen, node and phone shows
    * whenever nothing is up there, and under the Wallpaper (`wallpaper`); its pictures go round from `since`. Only the
    * main process sets it, from the library. Left out (a state saved before 18) or null: none chosen, black.
    */
   chosenWallpaper?: ChosenWallpaper | null;
   /**
-   * Live captions (Session 55, Part 10, shared/captions.ts): the last one or two lines heard from the stream's sound
+   * Live captions (Session 55, Part 10, shared/captions/captions.ts): the last one or two lines heard from the stream's sound
    * input, which the stream and the stage draw, and the audience screens only when `audience` is set. Only the main
    * process sets it (as bookkeeping: never a change to the show); a phone or a node is never sent it, and the recovery
    * file never keeps it. Left out (a state saved before 26) or null: no captions.
@@ -898,7 +898,7 @@ export interface EngineState {
   /** The chosen library track for the first captioned video up, shared with output nodes. Off under covers. */
   videoCaptions?: Record<string, VideoCaptionsShown>;
   /**
-   * Sound and picture…'s Shape (alpha.20, x55; shared/video-shape.ts): the shapes of the videos on the screens and
+   * Sound and picture…'s Shape (alpha.20, x55; shared/video-and-sound/video-shape.ts): the shapes of the videos on the screens and
    * coming next (and the box's going out) that are not drawn as their files say, by media id, as the pictures carry
    * their looks: every screen, node and the stream draw such a video in a box of that shape. Left out until one has.
    */
@@ -961,8 +961,8 @@ export function nothingUpButMusic(layers: Layers): boolean {
 /**
  * Whether what the screens show with nothing up stays behind the picture-in-picture box (QA24-WALLBLACK-2, the owner's
  * A): with no box, or one not swapped; a swapped box's own picture fills the main picture instead. The one rule of the
- * screens (render/Scene.tsx's nothing-up), the PiP preview (operator/pip-preview.ts) and LIVE's line for a missing
- * wallpaper (shared/wallpaper-missing.ts, by nothingUpButTheBox), so they never disagree.
+ * screens (render/Scene.tsx's nothing-up), the PiP preview (operator/pip/pip-preview.ts) and LIVE's line for a missing
+ * wallpaper (shared/wallpapers/wallpaper-missing.ts, by nothingUpButTheBox), so they never disagree.
  */
 export function nothingUpBehindBox(box: Pick<PipLayer, 'swapped'> | null): boolean {
   return !box?.swapped;

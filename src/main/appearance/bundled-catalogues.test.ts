@@ -1,11 +1,11 @@
-import { APPROVED_APPEARANCES_30 } from '../../shared/appearance/approved-appearance30';
-import { createCombinationProvider } from '../../shared/appearance/combination-provider.fixture';
+import { APPROVED_APPEARANCES_30 } from '../../shared/appearance/colours/approved-appearance';
+import { createCombinationProvider } from '../../shared/appearance/combinations/combination-provider.fixture';
 import { EventEmitter } from 'node:events';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DRAFT_ARRANGEMENTS } from '../../shared/appearance/combination-manifest';
+import { DRAFT_ARRANGEMENTS } from '../../shared/appearance/combinations/combination-manifest';
 import { APPEARANCE_FILE } from './appearance-file';
 import type { ComputerTheme } from './appearance-service';
 import { createMountedAppearanceService } from './combination-mount.fixture';

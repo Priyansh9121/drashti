@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { StreamProfiles, StreamProfilesResult } from '../../../shared/stream';
+import type { StreamProfiles, StreamProfilesResult } from '../../../shared/stream/stream';
 import { saveTypedKey } from './key-form';
 
 /*

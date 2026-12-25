@@ -10,9 +10,9 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { PicturesResult } from '../../shared/pictures';
-import type { SabhaFlowSnapshot } from '../../shared/sabha-flow';
-import type { FlowReading } from '../../shared/sabha-flow-reader';
+import type { PicturesResult } from '../../shared/slides/pictures';
+import type { SabhaFlowSnapshot } from '../../shared/sabha-flow/sabha-flow';
+import type { FlowReading } from '../../shared/sabha-flow/sabha-flow-reader';
 import { SabhaFlowStore } from './sabha-flow-store';
 
 /*

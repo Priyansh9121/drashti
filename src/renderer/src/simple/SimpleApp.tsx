@@ -1,11 +1,11 @@
-import { ConsoleBrandTile, ConsoleModeGroup } from '../ui/ConsoleHeaderParts';
-import { LivePreviewSlot } from '../operator/PersistentLive';
+import { ConsoleBrandTile, ConsoleModeGroup } from '../ui/buttons/ConsoleHeaderParts';
+import { LivePreviewSlot } from '../operator/live/PersistentLive';
 import { ChatPopup } from '../chat/ChatPop';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AppInfo } from '../../../shared/app-info';
-import type { OperatorAction } from '../../../shared/keymap';
-import { shortcutText, SIMPLE_KEYMAP } from '../../../shared/keymap';
-import type { PlaylistItemInfo } from '../../../shared/playlists';
+import type { AppInfo } from '../../../shared/help/app-info';
+import type { OperatorAction } from '../../../shared/controls/keymap';
+import { shortcutText, SIMPLE_KEYMAP } from '../../../shared/controls/keymap';
+import type { PlaylistItemInfo } from '../../../shared/playlists/playlists';
 import { AccessEndsNotice } from '../access/AccessEndsNotice';
 import { useAccess } from '../access/access-store';
 import { FileMenu } from '../files/FileMenu';
@@ -13,12 +13,12 @@ import { GuidesDialog } from '../help/GuidesDialog';
 import { ManualDialog } from '../help/ManualDialog';
 import { AboutDialog } from '../help/AboutDialog';
 import { ReportDialog } from '../help/LazyReportDialog';
-import { askWhereFilesGo, DropNewDialog } from '../playlists/DropNewDialog';
-import { useLibrary } from '../library/library-store';
-import { RemoveItemsConfirm, RemovePlaylistConfirm } from '../library/RemoveConfirm';
-import { UndoBar } from '../library/UndoBar';
+import { askWhereFilesGo, DropNewDialog } from '../playlists/add/DropNewDialog';
+import { useLibrary } from '../library/list/library-store';
+import { RemoveItemsConfirm, RemovePlaylistConfirm } from '../library/list/RemoveConfirm';
+import { UndoBar } from '../library/undo/UndoBar';
 import { LinkDialog } from '../links/LinkDialog';
-import { MediaInfoDialog } from '../library/MediaInfoDialog';
+import { MediaInfoDialog } from '../library/list/MediaInfoDialog';
 import { ResumeOffers } from '../markers/ResumeOffers';
 import { PlayingBars } from '../markers/PlayingBars';
 import { setMidiHandler } from '../midi/midi-store';
@@ -28,29 +28,29 @@ import { NetworkBadge } from '../network/NetworkBadge';
 import { OscBadge } from '../osc/OscControl';
 import { useNodes } from '../nodes/nodes-store';
 import { playItem, runSimpleAction, useNotice } from '../operator/actions';
-import { EngineUnread } from '../operator/EngineUnread';
-import { JumpBox } from '../operator/JumpBox';
-import { LayerBar } from '../operator/LayerBar';
+import { EngineUnread } from '../operator/start/EngineUnread';
+import { JumpBox } from '../operator/keys/JumpBox';
+import { LayerBar } from '../operator/live/LayerBar';
 import { KeysSheet, MarkersDialog, ScreensDashboard } from '../operator/LazyDialogs';
-import { Columns, LeftColumn } from '../operator/Layout';
-import { SpaceButtons } from '../operator/LibrarySheet';
-import { LiveColumn } from '../operator/LiveColumn';
-import { ToolDock } from '../operator/ToolDock';
-import { LiveLines } from '../operator/LivePreview';
-import { leaveSimpleMode } from '../operator/mode-store';
-import { useDoubleClickSwitch } from '../operator/mode-switch';
-import { NextBack } from '../operator/NextBack';
-import { RecoveryBanner } from '../operator/RecoveryBanner';
-import { AppInfoMark, NoticeArea, TodayCalendar } from '../operator/StatusBar';
+import { Columns, LeftColumn } from '../operator/layout/Layout';
+import { SpaceButtons } from '../operator/layout/LibrarySheet';
+import { LiveColumn } from '../operator/live/LiveColumn';
+import { ToolDock } from '../operator/tools/ToolDock';
+import { LiveLines } from '../operator/live/LivePreview';
+import { leaveSimpleMode } from '../operator/top-bar/mode-store';
+import { useDoubleClickSwitch } from '../operator/top-bar/mode-switch';
+import { NextBack } from '../operator/keys/NextBack';
+import { RecoveryBanner } from '../operator/start/RecoveryBanner';
+import { AppInfoMark, NoticeArea, TodayCalendar } from '../operator/notices/StatusBar';
 import { AccessOfflineNotice } from '../access/AccessOfflineNotice';
 import { openDashboard } from '../nodes/nodes-store';
-import { TopPip } from '../operator/Header';
-import { ScreensSummary } from '../operator/StatusLine';
-import { LiveStatus } from '../operator/StatusLine';
-import { useKeymap } from '../operator/useKeymap';
-import { OpenPlaylist } from '../playlists/OpenPlaylist';
-import { PlaylistFolders, usePlaylistFolders } from '../playlists/PlaylistFolders';
-import { PlaylistPanel } from '../playlists/PlaylistPanel';
+import { TopPip } from '../operator/top-bar/Header';
+import { ScreensSummary } from '../operator/notices/StatusLine';
+import { LiveStatus } from '../operator/notices/StatusLine';
+import { useKeymap } from '../operator/keys/useKeymap';
+import { OpenPlaylist } from '../playlists/panel/OpenPlaylist';
+import { PlaylistFolders, usePlaylistFolders } from '../playlists/panel/PlaylistFolders';
+import { PlaylistPanel } from '../playlists/panel/PlaylistPanel';
 import {
   closePlaylist,
   dropFolders,
@@ -59,24 +59,24 @@ import {
   openPlaylist,
   playlistsUnread,
   usePlaylists,
-} from '../playlists/playlist-store';
-import { PlaylistsUnread } from '../playlists/PlaylistsUnread';
-import { startRepeat } from '../playlists/repeat-actions';
+} from '../playlists/panel/playlist-store';
+import { PlaylistsUnread } from '../playlists/panel/PlaylistsUnread';
+import { startRepeat } from '../playlists/rows/repeat-actions';
 import { StoppedScreens } from '../screens/StoppedScreens';
 import { NoSoundNotice } from '../stream/NoSoundNotice';
 import { OnAirBadges } from '../stream/OnAirBadges';
 import { RecordButton } from '../stream/RecordButton';
 import { StreamPageStopped } from '../stream/StreamPageStopped';
-import { SoundPlayerStopped } from '../operator/SoundPlayerStopped';
-import { Button } from '../ui/Button';
+import { SoundPlayerStopped } from '../operator/notices/SoundPlayerStopped';
+import { Button } from '../ui/buttons/Button';
 import { LookMotion } from '../appearance/LookMotion';
-import { MovingLight31 } from '../appearance/MovingLight31';
-import { HeaderStates } from '../ui/Decoration';
-import { LineFigure } from '../ui/LineFigure';
-import { CentredPlace, EmptyState, Loading } from '../ui/States';
-import { Tooltip } from '../ui/Tooltip';
-import { GujaratiName } from '../ui/Mark';
-import { wordmarkClass } from '../operator/top-bar';
+import { MovingLight31 } from '../appearance/MovingLight';
+import { HeaderStates } from '../ui/drawing/Decoration';
+import { LineFigure } from '../ui/drawing/LineFigure';
+import { CentredPlace, EmptyState, Loading } from '../ui/panels/States';
+import { Tooltip } from '../ui/panels/Tooltip';
+import { GujaratiName } from '../ui/drawing/Mark';
+import { wordmarkClass } from '../operator/top-bar/top-bar';
 import { VideoInputNotice } from '../video-inputs/VideoInputNotice';
 import { WallpapersPanel } from '../wallpapers/WallpapersPanel';
 import { SimpleFirstRun } from './SimpleFirstRun';
@@ -90,7 +90,7 @@ import { useFlowPanel } from '../sabha-flow/flow-store';
  * Pro Mode's window with everything taken out but what such a sabha needs, so a volunteer who has seen Pro Mode finds
  * everything where it was.
  * - The middle: the open playlist (as it comes, the one open when Drashti switched to Simple Mode, or the day's new
- *   one when there was none: the main process says which, main/simple-playlist.ts), as Pro Mode's middle shows it:
+ *   one when there was none: the main process says which, main/playlists/simple-playlist.ts), as Pro Mode's middle shows it:
  *   PDFs and decks as rows, pictures, videos and sounds; one click puts a row up; rows dragged about, with Undo; Add
  *   files… and From a Link… above it, and files dropped on it (or anywhere on the window: at its end) bring things
  *   in; a folder dropped becomes a smart playlist (Session 56); a row's right-click menu has Rename and Delete, and
@@ -105,7 +105,7 @@ import { useFlowPanel } from '../sabha-flow/flow-store';
  * - Along the bottom: Clear all (and Put it back after it), Slide, Background and Audio (Session 56), the Wallpaper
  *   and Black-out.
  * - Nothing else: no stream, no stage controls, no messages, timers or lower thirds, no screen setup (the screens set
- *   themselves, Part 1). The main process refuses the rest too (main/simple-mode.ts): of the playlists, Simple Mode
+ *   themselves, Part 1). The main process refuses the rest too (main/modes/simple-mode.ts): of the playlists, Simple Mode
  *   changes what Pro Mode's left column and a row's menu do, never a template, a slot or a share.
  * - Since alpha.22 (Pro Mode's Edit › Simple Mode Features…, the owner's "only 1-2 and max 3"): up to three of Pro
  *   Mode's tools under LIVE, each Pro Mode's own section under Audio, folded to begin with, with only what runs the
@@ -133,7 +133,7 @@ const useSimpleAccess = (): boolean => useAccess((s) => s.view?.mode === 'simple
 
 /**
  * The playlist Simple Mode opens as it comes (Session 56, the owner's item 14): what Pro Mode had open, else the day's
- * "Sabha, <date>" playlist, as the main process says (main/simple-playlist.ts), opened in the middle once. After that
+ * "Sabha, <date>" playlist, as the main process says (main/playlists/simple-playlist.ts), opened in the middle once. After that
  * the volunteer opens any playlist on the left, as in Pro Mode, and none is forced back (until Session 56 the one
  * playlist was kept open there). True while that first answer is still to come.
  */
@@ -308,7 +308,7 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
     <div
       className="relative flex h-full min-h-[540px] min-w-[960px] flex-col bg-ink [@media(min-height:480px)]:min-h-[480px]"
       data-testid="simple-mode"
-      data-light-ground31=""
+      data-light-ground=""
     >
       <MovingLight31 />
       <header
@@ -448,7 +448,7 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
                 {/* The time bar for what plays (Session 54), under Next and Back: Play while paused (question 14).
                 One wrapped bar's room is kept while bars are up (alpha.25, liverows2), so an extra bar moves nothing;
                 with none up, no room is. The live zoom's buttons were under it, and kept that room open with no bar in
-                it, until alpha.31 (operator/PersistentLive.tsx). */}
+                it, until alpha.31 (operator/live/PersistentLive.tsx). */}
                 <PlayingBars className="px-3 pt-2" under={null} />
                 {/* LIVE's own rows and lines (alpha.24, liverows), as in Pro Mode: under Next, Back and the bars. */}
                 <LiveLines />
@@ -459,15 +459,15 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
                 Pro Mode: the block's last, 6 px over its line (alpha.27, item 1). Below 700 px tall the two share one row
                 under the line, Record its icon alone (alpha.28, ui29 P4e, the owner's "Compact LIVE block", as the mutes
                 are): LIVE's whole picture still leaves the sections their room in Windows' 1008 × 681 and stands in CI's
-                1024 × 645 (video-cue-still.spec.ts, a28-ui-live-size.spec.ts). Record's cell keeps no room after it there
+                1024 × 645 (video-cue-still.spec.ts, ui-live-size.spec.ts). Record's cell keeps no room after it there
                 (pr-0, in the Depth look too: look-depth.css), and the strip is the container its levels measure
                 ("strip"): where a scrollbar's room leaves it less than they need side by side, they go one under the
-                other (SoundLevels.tsx; ui29-simple-sound-strip.spec.ts). */}
+                other (SoundLevels.tsx; simple-sound-strip.spec.ts). */}
                 <div className="[@media(max-height:699px)]:mt-1.5 [@media(max-height:699px)]:flex [@media(max-height:699px)]:items-center [@media(max-height:699px)]:border-t [@media(max-height:699px)]:border-line">
                   <div
                     className="px-3 pt-[calc(0.5rem_-_var(--live-give-row,0px))] [@media(max-height:699px)]:shrink-0 [@media(max-height:699px)]:empty:hidden [@media(max-height:699px)]:pt-0 [@media(max-height:699px)]:pr-0"
                     data-live-give="row"
-                    data-simple-record30=""
+                    data-simple-record=""
                   >
                     <RecordButton compact />
                   </div>
@@ -499,7 +499,7 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
       <ChatPopup />
       <LayerBar platform={platform} run={run} simple />
       {/* No status bar since alpha.28.1 (the owner: "also remove this line from bottom"): its parts are in the top bar,
-          LIVE's Audio row, the left column and the notices' cards (operator/StatusBar.tsx). */}
+          LIVE's Audio row, the left column and the notices' cards (operator/notices/StatusBar.tsx). */}
       <AppInfoMark info={info} />
       {/* A row's right-click menu, its Delete's question when it is up, and From a Link…. */}
       <FileMenu platform={platform} />

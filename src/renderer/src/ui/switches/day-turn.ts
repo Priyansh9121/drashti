@@ -1,8 +1,8 @@
-import { FOLLOW, type AppearanceView } from '../../../../shared/appearance/appearances';
-import { SWITCH_STOPS } from '../../../../shared/appearance/switch-stops';
-import { answering31 } from '../../motion/answers31';
-import { showpiece31 } from '../../motion/showpiece31';
-import { useNotice } from '../../operator/notice-store';
+import { FOLLOW, type AppearanceView } from '../../../../shared/appearance/colours/appearances';
+import { SWITCH_STOPS } from '../../../../shared/appearance/switches/switch-stops';
+import { answering31 } from '../../motion/answers/answers';
+import { showpiece31 } from '../../motion/showpieces/showpiece';
+import { useNotice } from '../../operator/notices/notice-store';
 import { chooseAppearance, useAppearance } from '../../appearance/appearance-store';
 import { paintDay, standAt } from './day-look';
 

@@ -22,8 +22,8 @@ extraResources:
       - default.jpg
       - default-motion.webm
   # The guides inside Drashti (Sessions 31–36) and the Drashti Manual's chapters (x37, Session 60, in manual/): the
-  # four guides, the chapters and only the pictures they show, read by the main process (src/main/guides.ts) and never
-  # served to phones. src/main/guides.test.ts keeps this list the same as what the guides and the chapters show.
+  # four guides, the chapters and only the pictures they show, read by the main process (src/main/guides/guides.ts) and never
+  # served to phones. src/main/guides/guides.test.ts keeps this list the same as what the guides and the chapters show.
   - from: docs
     to: guides
     filter:
@@ -262,7 +262,7 @@ mac:
       to: video-out
       filter: [drashti-video-out]
   # macOS asks the operator before Drashti may use a camera (for the stream, and Session 50's video inputs on the
-  # screens) or a sound input (for the stream, and live captions).
+  # screens) or a sound input (for the stream).
   extendInfo:
     NSCameraUsageDescription: Drashti uses the camera or capture card you choose for the stream to YouTube, and to show a video input on the screens.
     NSMicrophoneUsageDescription: Drashti uses the sound input you choose (the mixer’s line in) for the stream to YouTube.
@@ -275,7 +275,7 @@ dmg:
   # Open Anyway. Made from build/background.svg, drawn at the window's size in points, with its Retina
   # background@2x.png beside it (scripts/make-dmg-background.mjs); electron-builder joins the two and sizes
   # the window by the picture. The app and the Applications link sit at the two ends of its arrow, x and y
-  # each icon's centre in points from the top left (src/main/release-checks/dmg-background.test.ts).
+  # each icon's centre in points from the top left (dmg-background.test.ts).
   background: build/background.png
   window:
     width: 660

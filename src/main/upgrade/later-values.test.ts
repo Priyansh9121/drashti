@@ -2,15 +2,15 @@ import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { keptBackupSchedule } from '../../shared/backups';
-import { deckFromJson } from '../../shared/deck-schema';
-import { midiSettingsNow, NO_MIDI } from '../../shared/midi';
-import { DEFAULT_REPEAT, repeatSettingsOf } from '../../shared/repeat';
-import { DEFAULT_TIMER_LOOK } from '../../shared/timer-look';
+import { keptBackupSchedule } from '../../shared/library/backups';
+import { deckFromJson } from '../../shared/decks/deck-schema';
+import { midiSettingsNow, NO_MIDI } from '../../shared/controls/midi';
+import { DEFAULT_REPEAT, repeatSettingsOf } from '../../shared/playlists/repeat';
+import { DEFAULT_TIMER_LOOK } from '../../shared/messages-and-timers/timer-look';
 import { APPEARANCE_FILE, readAppearance } from '../appearance/appearance-file';
-import { openDatabase } from '../db/database';
-import { SettingsRepo } from '../db/settings';
-import { TimerRepo } from '../db/timers';
+import { openDatabase } from '../db/base/database';
+import { SettingsRepo } from '../db/base/settings';
+import { TimerRepo } from '../db/show/timers';
 
 /*
  * Going back to an older Drashti (alpha.31's hard testing): a value only a later one knows is this one's default, and

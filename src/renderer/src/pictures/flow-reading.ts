@@ -1,11 +1,16 @@
-import type { SabhaFlowReading } from '../../../shared/sabha-flow';
-import { readSabhaFlow } from '../../../shared/sabha-flow-reader';
-import { flowRulesOf, flowTextsOf, type FlowOps, type FlowTextPage } from '../../../shared/sabha-flow-text';
+import type { SabhaFlowReading } from '../../../shared/sabha-flow/sabha-flow';
+import { readSabhaFlow } from '../../../shared/sabha-flow/sabha-flow-reader';
+import {
+  flowRulesOf,
+  flowTextsOf,
+  type FlowOps,
+  type FlowTextPage,
+} from '../../../shared/sabha-flow/sabha-flow-text';
 
 /*
  * Sabha flow (alpha.23): the hidden pictures window's part (review M1). Each page's text layer and borders are taken
  * from pdf.js after its picture is made, and once every page is drawn the flow is read from them here, never in Main
- * (Main only checks what comes, shared/sabha-flow.ts sabhaFlowReadingSchema). This window's process runs at the lowest
+ * (Main only checks what comes, shared/sabha-flow/sabha-flow.ts sabhaFlowReadingSchema). This window's process runs at the lowest
  * priority, so the show never waits for the reading. Neither step can cost a page its picture, and neither ends in
  * anything but a plain status.
  */

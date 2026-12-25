@@ -1,13 +1,13 @@
 import { StrictMode, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../styles/app.css';
-import type { ZoomProgram } from '../../../shared/zoom';
-import { reportRenderError } from '../ui/render-errors';
+import type { ZoomProgram } from '../../../shared/screens/zoom';
+import { reportRenderError } from '../ui/panels/render-errors';
 
 /*
  * The window for Zoom's page (Session 48): the stream's picture, exactly, and nothing else: no buttons and no
  * words of Drashti's own to be seen, black until the picture comes, and no sound. The picture is the Program's own page
- * (src/main/stream/zoom-window.ts gives this page's request for a screen's picture that page, and nothing
+ * (src/main/stream/zoom/zoom-window.ts gives this page's request for a screen's picture that page, and nothing
  * else), captured afresh whenever the Program is (re)opened or resized.
  */
 

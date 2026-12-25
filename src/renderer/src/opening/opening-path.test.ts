@@ -3,7 +3,7 @@ import {
   OPENING_DEFAULT_MOTION_URL,
   OPENING_DEFAULT_PHOTO_URL,
   type OpeningPlan,
-} from '../../../shared/opening';
+} from '../../../shared/wallpapers/opening';
 import { openingPath, wantsMotion } from './opening-path';
 
 /*

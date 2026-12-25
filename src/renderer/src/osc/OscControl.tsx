@@ -1,18 +1,18 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Words31 } from '../ui/Answers31';
-import type { OscStatus } from '../../../shared/osc';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { Field, Textarea, TextInput } from '../ui/Field';
-import { Notice } from '../ui/Notice';
-import { Loading } from '../ui/States';
-import { Toggle } from '../ui/Toggle';
-import { Tooltip } from '../ui/Tooltip';
-import { cx } from '../ui/cx';
-import { useMode } from '../operator/mode-store';
+import { Words31 } from '../ui/movement/Answers31';
+import type { OscStatus } from '../../../shared/controls/osc';
+import { Button } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { Field, Textarea, TextInput } from '../ui/panels/Field';
+import { Notice } from '../ui/dialogs/Notice';
+import { Loading } from '../ui/panels/States';
+import { Toggle } from '../ui/buttons/Toggle';
+import { Tooltip } from '../ui/panels/Tooltip';
+import { cx } from '../ui/drawing/cx';
+import { useMode } from '../operator/top-bar/mode-store';
 import { closeOsc, openOsc, saveOsc, useOsc } from './osc-store';
-import { MoreAbout } from '../ui/MoreAbout';
-import { Waiting } from '../ui/Waiting';
+import { MoreAbout } from '../ui/panels/MoreAbout';
+import { Waiting } from '../ui/numbers/Waiting';
 
 /**
  * Keep the enabled door visible even with OSC control's section folded away, in either mode. Drawn as the states
@@ -29,7 +29,7 @@ export function OscBadge() {
       <button
         type="button"
         data-testid="osc-badge"
-        // It answers the pointer and a press on its badge (operator/layout-topbar.css).
+        // It answers the pointer and a press on its badge (operator/top-bar/layout-topbar.css).
         data-bar-answer={listening ? 'badge' : 'badge-warning'}
         onClick={openOsc}
         className="inline-flex min-h-6 shrink-0 items-center rounded-sm"

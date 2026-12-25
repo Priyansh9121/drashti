@@ -1,5 +1,5 @@
 import { availableParallelism, freemem, homedir, loadavg, totalmem, userInfo } from 'node:os';
-import { cutText } from '../../../shared/text';
+import { cutText } from '../../../shared/words/text';
 import { redact } from '../redact';
 import type { Progress } from './progress';
 
@@ -31,7 +31,7 @@ import type { Progress } from './progress';
  * a path or a user name. As a safety net every line also goes through safeLine (any address or user@ goes, every
  * known key, the home folder and the user's name), then the pipeline's log, which hides the keys again, and the main
  * process's log (scrub). It writes no file: its lines go the way of the stream's log (worker, main process,
- * drashti.log), whose parts, days and total size bound them (src/main/log.ts). And it says at most LINES_PER_WINDOW
+ * drashti.log), whose parts, days and total size bound them (src/main/logs/log.ts). And it says at most LINES_PER_WINDOW
  * lines in WINDOW_MS, each at most LINE_MAX characters; the next line after a pause says how many were held back.
  * It keeps a fixed amount: one record per place's latest try, the encoder's, and the last LAG_SAMPLES ticks.
  *

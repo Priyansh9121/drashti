@@ -1,5 +1,5 @@
-import { CHAT_DEVICE_KINDS } from '../../../../shared/chat';
-import type { DeviceKind } from '../../../../shared/network';
+import { CHAT_DEVICE_KINDS } from '../../../../shared/phones/chat';
+import type { DeviceKind } from '../../../../shared/phones/network';
 import { type ApiAnswer, type Paired, PAGE_OF } from '../device';
 
 /*

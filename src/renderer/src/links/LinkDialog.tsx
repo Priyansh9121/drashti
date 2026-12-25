@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Words31 } from '../ui/Answers31';
-import { formatBytes } from '../../../shared/format';
-import type { LinkQuality, LinkView, YouTubeType } from '../../../shared/links';
+import { Words31 } from '../ui/movement/Answers31';
+import { formatBytes } from '../../../shared/words/format';
+import type { LinkQuality, LinkView, YouTubeType } from '../../../shared/library/links';
 import {
   aboveTheUsual,
   checkLink,
@@ -9,14 +9,14 @@ import {
   linkKind,
   linkQualities,
   qualityWords,
-} from '../../../shared/links';
-import { Button } from '../ui/Button';
-import { ComingIn } from '../ui/ComingIn';
-import { Dialog } from '../ui/Dialog';
-import { Field, Select, TextInput } from '../ui/Field';
-import { Waiting } from '../ui/Waiting';
-import { Checkbox } from '../ui/Toggle';
-import { FolderOpen } from '../ui/icons';
+} from '../../../shared/library/links';
+import { Button } from '../ui/buttons/Button';
+import { ComingIn } from '../ui/numbers/ComingIn';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { Field, Select, TextInput } from '../ui/panels/Field';
+import { Waiting } from '../ui/numbers/Waiting';
+import { Checkbox } from '../ui/buttons/Toggle';
+import { FolderOpen } from '../ui/drawing/icons';
 import { closeLinkDialog, connectLinks, importLink, lookLink, stopDownload, useLinks } from './link-store';
 
 /** Metadata is checked on paste; only Download starts a download. */
@@ -105,7 +105,7 @@ function LinkWindow({ audio }: { audio: boolean }) {
           </Button>
           <Button
             variant="primary"
-            data-console-magnetic30=""
+            data-console-magnetic=""
             type="submit"
             form="link-download-form"
             data-testid="link-download"

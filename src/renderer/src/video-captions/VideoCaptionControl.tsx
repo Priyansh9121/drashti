@@ -1,4 +1,4 @@
-import { useMode } from '../operator/mode-store';
+import { useMode } from '../operator/top-bar/mode-store';
 import { openCaptionClean } from './caption-clean-store';
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
@@ -6,10 +6,10 @@ import {
   captionTrackLabel,
   type VideoCaptionChoice,
   type VideoCaptionResult,
-} from '../../../shared/video-captions';
+} from '../../../shared/captions/video-captions';
 import { useNotice } from '../operator/actions';
-import { Button } from '../ui/Button';
-import { Menu, menuBelow, type MenuEntry, type MenuPlace } from '../ui/Menu';
+import { Button } from '../ui/buttons/Button';
+import { Menu, menuBelow, type MenuEntry, type MenuPlace } from '../ui/dialogs/Menu';
 
 const useChoices = create<{ views: Record<string, VideoCaptionChoice> }>(() => ({ views: {} }));
 const keep = (mediaId: string, view: VideoCaptionChoice) =>

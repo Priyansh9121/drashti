@@ -2,9 +2,9 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initialEngineState, type PipLayer } from '../../../shared/engine/state';
-import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
-import { PIP_SIDE_BY_SIDE } from '../../../shared/pip-layouts';
-import type { VideoInput } from '../../../shared/video-inputs';
+import { DEFAULT_PIP_PLACE } from '../../../shared/pip/pip';
+import { PIP_SIDE_BY_SIDE } from '../../../shared/pip/pip-layouts';
+import type { VideoInput } from '../../../shared/video-and-sound/video-inputs';
 import type * as EngineStore from '../engine/engine-store';
 import { useEngine } from '../engine/engine-store';
 import type * as WindowStore from './pip-window-store';
@@ -15,9 +15,9 @@ import { layoutsView } from './pip-layouts-seam';
 /*
  * Picture in Picture's window is steady as the box goes live or off (a28-live-steady, the LIVE column audit's L2 and
  * L3). Go live, Go off and Swap change the screens at once, so they are show controls, as the same Swap and Take off
- * are in LIVE's strip: no colour fade, and no lift, edge or dim from the interface motion (ui/motion.css leaves out
+ * are in LIVE's strip: no colour fade, and no lift, edge or dim from the interface motion (ui/movement/motion.css leaves out
  * data-show-control). The header's edge keeps its width and the state's chip keeps its width, so nothing under or
- * beside them moves as the box goes live (tests/e2e/a28-ui-pip-window.spec.ts measures it in the window).
+ * beside them moves as the box goes live (tests/e2e/pip/ui-pip-window.spec.ts measures it in the window).
  */
 
 const { now } = vi.hoisted(() => ({

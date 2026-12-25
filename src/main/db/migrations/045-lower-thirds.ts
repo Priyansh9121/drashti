@@ -1,5 +1,5 @@
 /**
- * Migration 45: Lower Thirds (Session 44, shared/lower-thirds.ts), in Macros' place. Each is up to three lines
+ * Migration 45: Lower Thirds (Session 44, shared/lower-thirds/lower-thirds.ts), in Macros' place. Each is up to three lines
  * (JSON, an array of strings), its look (JSON), where it shows (the hall's screens, the stream or both) and its
  * animation's id, in a list's order. Deleting one only marks it (`deleted_at`), so Undo can bring it back;
  * marked ones go for good when Drashti next starts. The macros' tables (migrations 24 and 32) stay as they were.

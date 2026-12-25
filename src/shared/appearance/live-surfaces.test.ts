@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { type Appearance, WHITE } from './appearances';
-import { OWN_SAMPLES } from './own-samples.fixture';
-import { contrastRatio, over } from '../contrast';
-import { appearanceProblems, inZone, measureContrast } from './rules';
-import { headerImage, stripImage } from './vars';
-import { type Zone, ZONES } from './zones';
+import { type Appearance, WHITE } from './colours/appearances';
+import { OWN_SAMPLES } from './colours/own-samples.fixture';
+import { contrastRatio, over } from '../words/contrast';
+import { appearanceProblems, inZone, measureContrast } from './colours/rules';
+import { headerImage, stripImage } from './colours/vars';
+import { type Zone, ZONES } from './colours/zones';
 
 describe('the owner’s exact white appearance', () => {
   // One ground: a light cream since alpha.28 (12 Dec, the owner on the warm white #fbf8f1: “this is tooo white”;
@@ -76,7 +76,7 @@ describe('and in Depth, on the lifted columns’ surfaces', () => {
     (_name, a) => {
       const lacks = (['left', 'middle'] as const).flatMap((zone) => {
         const native = inZone(a, zone).colours;
-        // These mappings are the actual CSS elevation, held independently by main/look-depth.test.ts.
+        // These mappings are the actual CSS elevation, held independently by tests/rules/look/colours-and-movement/look-depth.test.ts.
         const ink = zone === 'middle' || a.base === 'dark' ? native.panel : native.ink;
         const panel2 =
           zone === 'middle' ? native['panel-2'] : a.base === 'dark' ? native['panel-3'] : native.panel;

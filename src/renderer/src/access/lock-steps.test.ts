@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AccessReason, AccessView } from '../../../shared/access';
+import type { AccessReason, AccessView } from '../../../shared/access/access';
 import { lockMood, lockStep, lockTitle, tokenTaken } from './lock-steps';
 import { LOCK_REASON_TITLE, LOCK_TITLE } from './lock-titles';
 

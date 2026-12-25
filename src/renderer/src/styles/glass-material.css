@@ -47,7 +47,7 @@
 }
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   html[data-material='glass'][data-arrangement='console'][data-window-look='depth'][data-appearance]
-    body:is(.operator, .editor, [data-console-private30]):not(#k3) {
+    body:is(.operator, .editor, [data-console-private]):not(#k3) {
     --glass-pane: color-mix(in srgb, var(--console-s1) var(--console-pa), transparent);
     --glass-words: color-mix(in srgb, var(--console-bg) var(--console-hp, 0%), transparent);
     /* A hairline round a key and a pane, and the light along its top. Solid, so two laid over each other are one. */
@@ -83,7 +83,7 @@
     &
       :is(
         .d-row,
-        [data-follow-row31],
+        [data-follow-row],
         [data-testid='slide-thumb'],
         [role^='menuitem'],
         [role='option'],
@@ -113,7 +113,7 @@
       color-mix(in oklab, var(--console-ch) 24%, var(--console-selected))
     );
     --glass-cast: light-dark(color-mix(in srgb, var(--console-set-side) 58%, transparent), rgb(0 0 0 / 70%));
-    & :where([data-variant], [data-console-button30], .today-tile, [data-key31], [data-console-choice-pill]) {
+    & :where([data-variant], [data-console-button], .today-tile, [data-key31], [data-console-choice-pill]) {
       --k3-words: var(--console-kt);
       --glass-foot: var(--k3-foot);
       --k3-face:
@@ -139,7 +139,7 @@
       --k3-ring-top: var(--console-ch);
     }
     /* One that rests is no key now, but where it is can still be seen: 3:1, through the thinning of one that is thinned. */
-    & :is([data-variant], [data-key31], [data-console-button30]):not([data-header] *) {
+    & :is([data-variant], [data-key31], [data-console-button]):not([data-header] *) {
       &:is(:disabled, [aria-disabled='true']) {
         --console-ln: light-dark(
           color-mix(in srgb, var(--console-mu) 60%, transparent),
@@ -155,7 +155,7 @@
     }
     /* Down: the top lies over its foot, and its own well shows above it. */
     &
-      :is([data-variant], [data-console-button30], .today-tile, [data-key31]):not(
+      :is([data-variant], [data-console-button], .today-tile, [data-key31]):not(
         :disabled,
         [aria-disabled='true'],
         [data-header] *
@@ -167,20 +167,13 @@
       --k3-cast: transparent;
     }
     &:is([data-base='light'][data-key-tone='window'] *) {
-      &
-        :where(
-          [data-variant],
-          [data-console-button30],
-          .today-tile,
-          [data-key31],
-          [data-console-choice-pill]
-        ) {
+      & :where([data-variant], [data-console-button], .today-tile, [data-key31], [data-console-choice-pill]) {
         --k3-stand: -1px -1px 0 0 var(--k3-ring-top), 0 0 0 1px var(--k3-ring), 1px 2px 0 0 var(--glass-foot);
         --glass-foot: color-mix(in srgb, var(--console-k3), var(--console-set-side) 24%);
       }
       /* Not what is on the screens: Black-out that is on stays red under the hand that lifts it. */
       &
-        :is([data-variant], [data-console-button30], .today-tile, [data-key31]):not(
+        :is([data-variant], [data-console-button], .today-tile, [data-key31]):not(
           :disabled,
           [aria-disabled='true'],
           [data-variant='primary'],
@@ -238,7 +231,7 @@
           [data-variant='danger'],
           [data-key31],
           .today-tile,
-          [data-console-button30]:not([data-variant])
+          [data-console-button]:not([data-variant])
         ):not(
           :is(:disabled, [aria-disabled='true']):not([aria-checked='true'], [aria-pressed='true']),
           [data-lit='true'],
@@ -316,12 +309,12 @@
           0 2px 0 0 oklch(from var(--console-hdt) 1 0 0 / calc(0.44 - 0.36 * var(--bar-dark)));
       }
       &[data-top-keys] {
-        --follow31: linear-gradient(
+        --follow: linear-gradient(
           180deg,
           oklch(from var(--console-hdt) 1 0 0 / calc(0.95 - 0.83 * var(--bar-dark))),
           oklch(from var(--console-hdt) 1 0 0 / calc(0.62 - 0.56 * var(--bar-dark)))
         );
-        --follow31-edge:
+        --follow-edge:
           inset 0 1px 0 0 var(--bar-top), inset 0 0 0 1px var(--bar-line), 0 1px 0 0 var(--bar-foot);
       }
     }
@@ -367,7 +360,7 @@
     }
 
     /* 3. The ground: one sheet of silk; the bar and the panels are panes over it. */
-    & [data-light-ground31] {
+    & [data-light-ground] {
       background: var(--console-bg) var(--console-rib) 50% 0 / 100% 100% no-repeat;
     }
     &
@@ -388,12 +381,12 @@
       background-color: transparent;
     }
     /* Six parts of the window are the ground's: the middle and the list; three are the panels' and the bars'. */
-    & [data-light-ground31] [data-zone='left']:not([data-zone] *) {
+    & [data-light-ground] [data-zone='left']:not([data-zone] *) {
       background-color: color-mix(in srgb, var(--console-bg) var(--console-pa), transparent);
     }
     /* The Library or the Sabha flow lies over the list in the panels' own shade: so does the strip under it, with Wallpaper. */
     &
-      [data-light-ground31]
+      [data-light-ground]
       [data-zone='left']:has(
         :is([data-testid='library-sheet'], [data-testid='sabha-flow']):not([data-aside='true'])
       )
@@ -402,7 +395,7 @@
     }
     /* While something is open the silk in the middle is a third quieter than in an empty place, so that no light in the window
        is stronger than Next. */
-    & [data-light-ground31] [data-zone='middle']:has(> main > [data-today-under]:not(.hidden)) {
+    & [data-light-ground] [data-zone='middle']:has(> main > [data-today-under]:not(.hidden)) {
       background-color: color-mix(
         in srgb,
         var(--console-bg) max(0%, 34% - var(--console-hp, 0%)),
@@ -411,7 +404,7 @@
     }
     /* Where panes stand, each thing in an open playlist or the slides of one from the Library, it runs on between them as
        one soft light, a little clearer than under them: at its full strength it stood in the gaps as short bright bars, up to
-       ten times as light as the pane beside it. Now 1.25 to 1 at the most, in all nineteen (tests/e2e/a31-silk-words.strict.ts). The
+       ten times as light as the pane beside it. Now 1.25 to 1 at the most, in all nineteen (tests/e2e/every-colour/silk-words.strict.ts). The
        ground takes the veil, and a pane is as much thinner, so what lies under its words is what it was. */
     --glass-veil: 88%;
     --glass-tile-solid: 67%;
@@ -427,7 +420,7 @@
       --glass-tile-solid: 34%;
     }
     &
-      [data-light-ground31]
+      [data-light-ground]
       [data-zone='middle']:has(
         > main
           > :is([data-today-under]:not(.hidden), [data-testid='centre-playlist'])
@@ -437,7 +430,7 @@
       background-color: color-mix(in srgb, var(--console-bg) var(--glass-veil), transparent);
     }
     /* So does the one pixel of a divider in Simple Mode, which has its own room between the columns. */
-    & [data-light-ground31][data-testid='simple-mode'] [data-zone='middle'] {
+    & [data-light-ground][data-testid='simple-mode'] [data-zone='middle'] {
       --between: color-mix(in srgb, var(--console-bg) var(--glass-veil), transparent);
       box-shadow:
         1px 0 0 0 var(--between),
@@ -445,7 +438,7 @@
     }
     /* A ground too light for words as it is (`hp`) has a pane under those that stand on it: the name of what is open, and all
        of Today. */
-    & [data-light-ground31] [data-zone='middle'] [data-strip],
+    & [data-light-ground] [data-zone='middle'] [data-strip],
     & [data-testid='open-playlist'] > [data-strip] + div {
       border-radius: 10px 10px 0 0;
       background-color: var(--glass-words);
@@ -454,14 +447,14 @@
     & [data-testid='open-playlist'] > [data-strip] + div {
       border-radius: 0 0 10px 10px;
     }
-    & [data-light-ground31] [data-today] {
+    & [data-light-ground] [data-today] {
       border-radius: 14px;
       background-color: var(--glass-words);
     }
     /* Words that stand on the silk itself have a plate under them in its own quiet shade (`ribq`): nothing to see where the
        silk is quiet, and a light of it that passes there, in a small window or scrolled, never takes them. */
     &
-      [data-light-ground31]
+      [data-light-ground]
       [data-zone='middle']
       :is(
         .today-head,
@@ -493,7 +486,7 @@
       }
     }
     & [data-testid='playlist-items'] > [data-item-index],
-    & [data-light-ground31] [data-testid='slide-grid'] {
+    & [data-light-ground] [data-testid='slide-grid'] {
       background-color: color-mix(
         in srgb,
         light-dark(color-mix(in srgb, var(--console-bg), #ffffff var(--glass-tile-white)), var(--console-bg))
@@ -503,7 +496,7 @@
     }
     /* A whole pane, 8 px from LIVE as from the list and the bars: it lies over the divider's empty room too, and gives
        that room back inside, so the slides, their scroll bar and the divider's target are where they were. */
-    & [data-light-ground31] [data-testid='slide-grid'] {
+    & [data-light-ground] [data-testid='slide-grid'] {
       border-radius: 14px;
       box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--glass-line) 46%, transparent);
     }
@@ -537,7 +530,7 @@
     & [data-testid='up-next']:not([data-nothing-next]) {
       background-color: var(--console-selected);
     }
-    & [data-light-ground31] [data-header] {
+    & [data-light-ground] [data-header] {
       background-color: transparent;
     }
     /* What empties a search is a cross in the quiet words' colour: the browser's own is blue. Two strokes painted on the

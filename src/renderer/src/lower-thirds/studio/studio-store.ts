@@ -5,10 +5,10 @@ import type {
   LowerThirdLook,
   StudioCloseReason,
   StudioOpen,
-} from '../../../../shared/lower-thirds';
-import { NEW_LOWER_THIRD } from '../../../../shared/lower-thirds';
-import { lowerThirdName } from '../../../../shared/lower-third-words';
-import type { StudioLiveMessage } from '../../../../shared/studio-live';
+} from '../../../../shared/lower-thirds/lower-thirds';
+import { NEW_LOWER_THIRD } from '../../../../shared/lower-thirds/lower-thirds';
+import { lowerThirdName } from '../../../../shared/lower-thirds/lower-third-words';
+import type { StudioLiveMessage } from '../../../../shared/lower-thirds/studio-live';
 import { nowOpen } from '../../ui/now-open';
 
 /*

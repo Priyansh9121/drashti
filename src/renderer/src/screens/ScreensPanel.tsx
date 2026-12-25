@@ -6,32 +6,32 @@ import type {
   ScreenGroupConfig,
   ScreenState,
   ScalingMode,
-} from '../../../shared/screens';
-import { shortcutText } from '../../../shared/keymap';
+} from '../../../shared/screens/screens';
+import { shortcutText } from '../../../shared/controls/keymap';
 import {
   CANVAS_PRESETS,
   GROUP_ROLE_WORDS,
   SCALING_MODES,
   SCALING_WORDS,
   SCREEN_STATE_WORDS,
-} from '../../../shared/screens';
-import { SWITCH_NAMES, switchFor } from '../../../shared/screen-switches';
-import { screenLabels } from '../../../shared/screen-labels';
-import { insetCard } from '../ui/cards';
-import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { ConfirmDialog, Dialog } from '../ui/Dialog';
-import { Field, Select, TextInput } from '../ui/Field';
-import { Blend, Crop, Plus, ScanEye, Wand2 } from '../ui/icons';
+} from '../../../shared/screens/screens';
+import { SWITCH_NAMES, switchFor } from '../../../shared/screens/screen-switches';
+import { screenLabels } from '../../../shared/screens/screen-labels';
+import { insetCard } from '../ui/lists/cards';
+import { Button } from '../ui/buttons/Button';
+import { cx } from '../ui/drawing/cx';
+import { ConfirmDialog, Dialog } from '../ui/dialogs/Dialog';
+import { Field, Select, TextInput } from '../ui/panels/Field';
+import { Blend, Crop, Plus, ScanEye, Wand2 } from '../ui/drawing/icons';
 import { openSetup } from '../setup/setup-store';
-import { Kbd } from '../ui/Kbd';
-import { Notice } from '../ui/Notice';
-import { SectionTitle } from '../ui/Panel';
-import { LineFigure } from '../ui/LineFigure';
-import { EmptyState, Loading } from '../ui/States';
-import { Checkbox } from '../ui/Toggle';
+import { Kbd } from '../ui/drawing/Kbd';
+import { Notice } from '../ui/dialogs/Notice';
+import { SectionTitle } from '../ui/panels/Panel';
+import { LineFigure } from '../ui/drawing/LineFigure';
+import { EmptyState, Loading } from '../ui/panels/States';
+import { Checkbox } from '../ui/buttons/Toggle';
 import { nodesAction } from '../nodes/nodes-store';
-import { useScreenLight31 } from './screen-light31';
+import { useScreenLight31 } from './screen-light';
 import { cancelCover, connectScreens, screensAction, useScreens } from './screens-store';
 import { GroupLanguages } from './GroupLanguages';
 import { connectStageLayouts } from '../stage/stage-layouts-store';
@@ -47,9 +47,9 @@ import {
   RESTARTING_WORDS,
   restartingSentence,
   stoppedSentence,
-} from '../../../shared/screens-summary';
+} from '../../../shared/screens/screens-summary';
 import { WidePicture } from './WidePicture';
-import { MoreAbout } from '../ui/MoreAbout';
+import { MoreAbout } from '../ui/panels/MoreAbout';
 
 // The words are a phone's too (Session 54, the phone as a full Drashti).
 const stateText = SCREEN_STATE_WORDS;
@@ -530,7 +530,7 @@ export function ScreensPanel({ onClose, platform }: { onClose: () => void; platf
         {!snapshot ? (
           <Loading label="Looking for displays…" />
         ) : (
-          <ul className="space-y-2" data-group-lift31="">
+          <ul className="space-y-2" data-group-lift="">
             {snapshot.displays.map((d) => (
               <DisplayRow
                 key={d.id}

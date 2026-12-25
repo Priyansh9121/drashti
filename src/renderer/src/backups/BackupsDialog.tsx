@@ -1,23 +1,23 @@
-import { HumanDate30 } from '../ui/HumanDate30';
+import { HumanDate30 } from '../ui/numbers/HumanDate';
 import { useState } from 'react';
-import type { BackupSchedule, ScheduledBackupsView } from '../../../shared/backups';
-import { BACKUP_KEEP_MAX, SCHEDULED_FOLDER } from '../../../shared/backups';
-import { formatBytes } from '../../../shared/format';
-import { useTimeOfDay } from '../render/useNow';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { DaysPicker } from '../ui/DaysPicker';
-import { Dialog } from '../ui/Dialog';
-import { Field, NumberInput, TextInput } from '../ui/Field';
-import { AlertTriangle, FolderOpen } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { Progress } from '../ui/Progress';
-import { TimeLeft } from '../ui/TimeLeft';
-import { Waiting } from '../ui/Waiting';
-import { Checkbox, Toggle } from '../ui/Toggle';
+import type { BackupSchedule, ScheduledBackupsView } from '../../../shared/library/backups';
+import { BACKUP_KEEP_MAX, SCHEDULED_FOLDER } from '../../../shared/library/backups';
+import { formatBytes } from '../../../shared/words/format';
+import { useTimeOfDay } from '../render/timer/useNow';
+import { Badge } from '../ui/drawing/Badge';
+import { Button } from '../ui/buttons/Button';
+import { DaysPicker } from '../ui/dialogs/DaysPicker';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { Field, NumberInput, TextInput } from '../ui/panels/Field';
+import { AlertTriangle, FolderOpen } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { Progress } from '../ui/numbers/Progress';
+import { TimeLeft } from '../ui/numbers/TimeLeft';
+import { Waiting } from '../ui/numbers/Waiting';
+import { Checkbox, Toggle } from '../ui/buttons/Toggle';
 import { closeBackups } from './backups-store';
-import { MoreAbout } from '../ui/MoreAbout';
-import { TimeInput } from '../ui/TimeInput';
+import { MoreAbout } from '../ui/panels/MoreAbout';
+import { TimeInput } from '../ui/numbers/TimeInput';
 
 /*
  * File > Scheduled Backups… (Session 14): where they go, on which days and

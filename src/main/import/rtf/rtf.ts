@@ -1,5 +1,5 @@
-import type { Outline, Shadow, TextAlign, TextRun } from '../../../shared/model';
-import { mergeRuns } from '../../../shared/text-runs';
+import type { Outline, Shadow, TextAlign, TextRun } from '../../../shared/slides/model';
+import { mergeRuns } from '../../../shared/words/text-runs';
 import { codePageForCharset, decoderFor } from './codepages';
 
 /*

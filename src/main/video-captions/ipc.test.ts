@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { registerVideoCaptionIpc } from './ipc';
-import type { VideoCaptionChoice, VideoCaptionTrack } from '../../shared/video-captions';
+import type { VideoCaptionChoice, VideoCaptionTrack } from '../../shared/captions/video-captions';
 
 const handlers = new Map<string, (...args: unknown[]) => unknown>();
 vi.mock('../ipc/handle', () => ({

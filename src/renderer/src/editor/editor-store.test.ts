@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { ShapeElement } from '../../../shared/model';
-import type { EditDoc } from '../../../shared/slide-edit';
+import type { ShapeElement } from '../../../shared/slides/model';
+import type { EditDoc } from '../../../shared/decks/slide-edit';
 import { commit, noteOutside, redo, select, showSlide, undo, useEditor } from './editor-store';
 import { changeSlide, mapSlide, setShapeFill } from './ops';
 import { addNewSlide, copyChosenSlides, deleteChosenSlides } from './slide-actions';

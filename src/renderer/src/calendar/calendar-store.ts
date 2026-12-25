@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { CalendarView } from '../../../shared/calendar';
+import type { CalendarView } from '../../../shared/calendar/calendar';
 
 /*
  * The loaded calendars and today's entry, in the operator window (kept

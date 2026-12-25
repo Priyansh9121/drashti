@@ -1,8 +1,8 @@
-import { stepOf } from '../../../../shared/deck-show';
-import type { OrderedSlide } from '../../../../shared/order';
+import { stepOf } from '../../../../shared/decks/deck-show';
+import type { OrderedSlide } from '../../../../shared/playlists/order';
 import { useEngine } from '../../engine/engine-store';
-import { Button } from '../../ui/Button';
-import { GalleryHorizontalEnd, ZoomIn } from '../../ui/icons';
+import { Button } from '../../ui/buttons/Button';
+import { GalleryHorizontalEnd, ZoomIn } from '../../ui/drawing/icons';
 import { presentationPages, screensPage } from './pages';
 import { openViewer } from './viewer-store';
 

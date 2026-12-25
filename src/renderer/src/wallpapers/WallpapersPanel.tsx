@@ -1,20 +1,20 @@
-import { RollNumber30 } from '../ui/RollNumber30';
-import { useWorkProps30 } from '../operator/operator-work30';
-import { OperatorSkeleton30 } from '../operator/OperatorSkeleton30';
+import { RollNumber30 } from '../ui/numbers/RollNumber';
+import { useWorkProps30 } from '../operator/start/operator-work';
+import { OperatorSkeleton30 } from '../operator/start/OperatorSkeleton';
 import { useEffect, useId, useState } from 'react';
 import type { DragEvent } from 'react';
-import type { Wallpaper } from '../../../shared/wallpapers';
-import { wallpaperMissing } from '../../../shared/wallpaper-missing';
+import type { Wallpaper } from '../../../shared/wallpapers/wallpapers';
+import { wallpaperMissing } from '../../../shared/wallpapers/wallpaper-missing';
 import type { FileTarget } from '../files/file-menu';
 import { fileMenuProps } from '../files/FileMenu';
 import { useWhatIsThis } from '../help/WhatIsThis';
-import { relinkMedia } from '../library/import-store';
-import { dragKind, droppedIds, droppedPaths, dragsOver, hasFiles } from '../playlists/drag';
-import { MediaStill } from '../render/MediaStill';
-import { Button, IconButton } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { DROP_AREA } from '../ui/drop-area';
-import { ConfirmDialog } from '../ui/Dialog';
+import { relinkMedia } from '../library/import/import-store';
+import { dragKind, droppedIds, droppedPaths, dragsOver, hasFiles } from '../playlists/rows/drag';
+import { MediaStill } from '../render/video/MediaStill';
+import { Button, IconButton } from '../ui/buttons/Button';
+import { cx } from '../ui/drawing/cx';
+import { DROP_AREA } from '../ui/lists/drop-area';
+import { ConfirmDialog } from '../ui/dialogs/Dialog';
 import {
   AlertTriangle,
   Check,
@@ -26,14 +26,14 @@ import {
   Repeat2,
   Wallpaper as WallpaperIcon,
   X,
-} from '../ui/icons';
-import { nearing31 } from '../ui/in-sight31';
-import { Near31 } from '../ui/Near31';
-import { useScrolls } from '../ui/scrolls';
-import { LineFigure } from '../ui/LineFigure';
-import { EmptyState, Loading } from '../ui/States';
-import { Truncate } from '../ui/Truncate';
-import { MakeBackground } from '../backgrounds/LazyMakeBackground';
+} from '../ui/drawing/icons';
+import { nearing31 } from '../ui/lists/in-sight';
+import { Near31 } from '../ui/Near';
+import { useScrolls } from '../ui/lists/scrolls';
+import { LineFigure } from '../ui/drawing/LineFigure';
+import { EmptyState, Loading } from '../ui/panels/States';
+import { Truncate } from '../ui/lists/Truncate';
+import { MakeBackground } from './make/LazyMakeBackground';
 import { WallpaperEditor } from './WallpaperEditor';
 import {
   addWallpaperFiles,
@@ -48,7 +48,7 @@ import {
   watchWallpapers,
 } from './wallpaper-store';
 import { addWhenEndsToMenu } from './when-ends';
-import { GOLD_EDGE, GOLD_SIGN } from '../ui/signature';
+import { GOLD_EDGE, GOLD_SIGN } from '../ui/drawing/signature';
 import { chooseWallpaperFromPicker } from './wallpaper-picker';
 import './wallpaper-panel.css';
 
@@ -144,7 +144,7 @@ export function WallpaperTileView({
       <button
         type="button"
         data-testid="wallpaper-tile"
-        data-tilt31=""
+        data-tilt=""
         data-wallpaper-id={wallpaper.id}
         data-wallpaper-choice={picker ? '' : undefined}
         data-missing={missing ? missing.kind : undefined}
@@ -159,7 +159,7 @@ export function WallpaperTileView({
           'group flex w-full min-w-0 items-center gap-1 rounded-md border p-0.5 text-left transition-colors',
           '@[15rem]/wallpaper-list:flex-col @[15rem]/wallpaper-list:items-stretch @[15rem]/wallpaper-list:gap-0 @[15rem]/wallpaper-list:p-1',
           over
-            ? // The one row drop (ui/row-drop.css): warmed by colour, a field line drawn out from its centre.
+            ? // The one row drop (ui/lists/row-drop.css): warmed by colour, a field line drawn out from its centre.
               'list-row-drop border-transparent bg-[var(--d-hover,var(--color-panel-2))]'
             : chosen
               ? // Its edge in the brand's gold (alpha.28, P12 Signature 3: brand.ts), its ✓ on gold below.
@@ -442,7 +442,7 @@ export function WallpapersPanel({
       <div
         className={cx(
           'relative flex min-h-0 flex-1 flex-col',
-          picker ? '[--skeleton-tile31:9rem]' : '[--skeleton-tile31:4.5rem]',
+          picker ? '[--skeleton-tile:9rem]' : '[--skeleton-tile:4.5rem]',
         )}
       >
         {view === null && !initialReadSettled ? (

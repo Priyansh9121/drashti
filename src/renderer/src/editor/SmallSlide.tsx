@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import type { RenderSlide } from '../../../shared/model';
-import type { EditDoc, EditSlide } from '../../../shared/slide-edit';
-import { renderEditedSlide } from '../../../shared/slide-design';
-import { OversetWatch } from '../render/measure';
-import { PlacedInParent } from '../render/Placed';
-import { SlideView } from '../render/SlideView';
-import type { Nearing31 } from '../ui/in-sight31';
+import type { RenderSlide } from '../../../shared/slides/model';
+import type { EditDoc, EditSlide } from '../../../shared/decks/slide-edit';
+import { renderEditedSlide } from '../../../shared/slides/slide-design';
+import { OversetWatch } from '../render/letters/measure';
+import { PlacedInParent } from '../render/slide/Placed';
+import { SlideView } from '../render/slide/SlideView';
+import type { Nearing31 } from '../ui/lists/in-sight';
 
 const drawn = new WeakMap<EditSlide, { doc: EditDoc; at: number; picture: RenderSlide }>();
 
@@ -26,7 +26,7 @@ export function pictureOf(doc: EditDoc, slide: EditSlide, at: number): RenderSli
 
 /**
  * A slide drawn small, as wide as what it is in, and only once it is near what is in sight of its list (`nearing`, one
- * for the list: ui/in-sight31.ts), or at once: two hundred of them drawn as a list opened held the window up.
+ * for the list: ui/lists/in-sight.ts), or at once: two hundred of them drawn as a list opened held the window up.
  */
 export function SmallSlide({
   picture,

@@ -2,7 +2,7 @@
 // ProPresenter 7 protobuf definitions (third_party/ProPresenter7-Proto, MIT):
 // for every message reachable from the documents Drashti imports, its field
 // numbers, names, types and whether they repeat. The app decodes files with
-// this table (src/main/import/protobuf.ts) and never loads .proto files itself.
+// this table (src/main/import/files/protobuf.ts) and never loads .proto files itself.
 //
 //   node scripts/gen-pp7-descriptor.mjs
 import { writeFileSync } from 'node:fs';

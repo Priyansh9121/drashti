@@ -2,9 +2,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CaptionWord } from '../../shared/caption-words';
+import type { CaptionWord } from '../../shared/captions/caption-words';
 import { cleanPhraseKey } from '../../shared/caption-clean/key';
-import type { VideoCaptionTrack } from '../../shared/video-captions';
+import type { VideoCaptionTrack } from '../../shared/captions/video-captions';
 import { captionCleanHash, CaptionCleanService, type CaptionCleanList } from './caption-clean-service';
 
 /*

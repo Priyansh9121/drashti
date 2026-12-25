@@ -1,8 +1,8 @@
 import { homedir } from 'node:os';
 import type { MediaMarkers } from '../../../shared/markers';
-import { keepMarkers, markersFrom } from '../markers';
+import { keepMarkers, markersFrom } from '../media/markers';
 import { basename, dirname, join } from 'node:path';
-import type { ImportIssue } from '../../../shared/import';
+import type { ImportIssue } from '../../../shared/library/import';
 import type {
   MediaElement,
   Outline,
@@ -14,9 +14,9 @@ import type {
   TextElement,
   Transition,
   VerticalAlign,
-} from '../../../shared/model';
-import { CUT, MAX_AUTO_ADVANCE_MS, MAX_TRANSITION_MS } from '../../../shared/model';
-import { mainLang, withDetectedLangs } from '../../../shared/text-runs';
+} from '../../../shared/slides/model';
+import { CUT, MAX_AUTO_ADVANCE_MS, MAX_TRANSITION_MS } from '../../../shared/slides/model';
+import { mainLang, withDetectedLangs } from '../../../shared/words/text-runs';
 import type {
   ParsedArrangement,
   ParsedCue,
@@ -28,12 +28,12 @@ import type {
   ParsedPresentation,
   ParsedProps,
   ParsedSlide,
-} from '../model';
-import { mediaRef } from '../model';
-import { type Descriptor, decodeMessage, type Message } from '../protobuf';
-import { LegacyFontUse } from '../legacy-fonts';
+} from '../work/model';
+import { mediaRef } from '../work/model';
+import { type Descriptor, decodeMessage, type Message } from '../files/protobuf';
+import { LegacyFontUse } from '../decks/legacy-fonts';
 import { readRtf } from '../rtf/rtf';
-import { mediaKindOf } from '../scan';
+import { mediaKindOf } from '../files/scan';
 import descriptorJson from './pp7-descriptor.json';
 import { TEMPLATES_LIBRARY } from './pp6';
 import { nameFromFile } from './text';
@@ -219,7 +219,7 @@ function addMedia(ctx: Context, media: Message | undefined, fallback: ParsedMedi
   return ctx.media.length - 1;
 }
 
-/** A media cue's markers and its file's in and out points (seconds), unconfirmed (import/markers.ts). */
+/** A media cue's markers and its file's in and out points (seconds), unconfirmed (import/media/markers.ts). */
 function pp7Markers(
   action: Message,
   element: Message | undefined,

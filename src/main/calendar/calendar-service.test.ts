@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { CalendarDay, CalendarView } from '../../shared/calendar';
-import { readCalendarFile } from '../../shared/calendar';
-import { CalendarRepo } from '../db/calendar';
-import { openDatabase } from '../db/database';
+import type { CalendarDay, CalendarView } from '../../shared/calendar/calendar';
+import { readCalendarFile } from '../../shared/calendar/calendar';
+import { CalendarRepo } from '../db/show/calendar';
+import { openDatabase } from '../db/base/database';
 import { CalendarService } from './calendar-service';
 
 /* Today's entry from the loaded calendars, on a fake clock (placeholder names only). */

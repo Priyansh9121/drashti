@@ -1,5 +1,5 @@
 import type { OutputManager } from '../outputs/output-manager';
-import { onQuitRefused } from '../outputs/quit-refused';
+import { onQuitRefused } from '../outputs/watch/quit-refused';
 
 /** An Electron event as the quit's listeners see it. */
 interface QuitEvent {

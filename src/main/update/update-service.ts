@@ -2,20 +2,20 @@ import { checkedUpdateFetch, type UpdateFetch } from './checked-fetch';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { z } from 'zod';
-import type { UpdateFile, UpdateManifest, UpdateResult, UpdateView } from '../../shared/updates';
+import type { UpdateFile, UpdateManifest, UpdateResult, UpdateView } from '../../shared/help/updates';
 import {
   compareVersions,
   fileUrlAllowed,
   MANIFEST_MAX_BYTES,
   manifestUrl,
   updateManifestSchema,
-} from '../../shared/updates';
-import { RateGate } from '../rate-gate';
+} from '../../shared/help/updates';
+import { RateGate } from '../app/rate-gate';
 import { downloadFile, DownloadStopped, sha512Of } from './download';
 import { FILE_CHANGED, type Installer } from './installer';
 
 /*
- * Updates as the main process (or a node) runs them (shared/updates.ts).
+ * Updates as the main process (or a node) runs them (shared/help/updates.ts).
  * Nothing happens by itself but a look once a day, when an admin allowed
  * it: an admin checks, downloads (at a limited speed, waiting while the
  * stream is on air or recording) and says to install when Drashti quits.

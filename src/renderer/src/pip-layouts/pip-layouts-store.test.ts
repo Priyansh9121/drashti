@@ -8,7 +8,7 @@ import {
   type PipLayout,
   type PipLayoutsResult,
   type PipLayoutsState,
-} from '../../../shared/pip-layouts';
+} from '../../../shared/pip/pip-layouts';
 import {
   changePipLayout,
   closePipLayouts,

@@ -1,4 +1,4 @@
-import type { TimerShow } from '../../../../shared/timer-look';
+import type { TimerShow } from '../../../../shared/messages-and-timers/timer-look';
 
 /*
  * The pictures some animated timers are drawn from (alpha.31): our own, rendered in Blender, as WebP files beside the

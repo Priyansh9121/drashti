@@ -1,12 +1,12 @@
-import { installPhoneViewport30 } from '../phone-viewport30';
+import { installPhoneViewport30 } from '../phone-viewport';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '../../render/fonts.css';
+import '../../render/letters/fonts.css';
 import '../../styles/app.css';
 import '../layout-phone.css';
 import { RemoteApp } from './RemoteApp';
-import { installHeldPress } from '../../ui/held-press';
-import { reportRenderError } from '../../ui/render-errors';
+import { installHeldPress } from '../../ui/buttons/held-press';
+import { reportRenderError } from '../../ui/panels/render-errors';
 
 installHeldPress(window);
 const stopPhoneViewport30 = installPhoneViewport30(document);

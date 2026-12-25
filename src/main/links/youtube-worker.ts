@@ -1,7 +1,7 @@
 import { lstatSync, mkdirSync, statSync } from 'node:fs';
 import type { BigIntStats } from 'node:fs';
 import { join } from 'node:path';
-import type { LinkCaptionTrack, YouTubeType } from '../../shared/links';
+import type { LinkCaptionTrack, YouTubeType } from '../../shared/library/links';
 import type { FromWorker, ToWorker } from './protocol';
 import {
   captionArgs,

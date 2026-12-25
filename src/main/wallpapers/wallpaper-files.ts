@@ -1,10 +1,10 @@
 import { stat } from 'node:fs/promises';
-import type { WallpaperFiles } from '../../shared/wallpapers';
-import { extOf, formatOf, mediaKindOf } from '../import/scan';
+import type { WallpaperFiles } from '../../shared/wallpapers/wallpapers';
+import { extOf, formatOf, mediaKindOf } from '../import/files/scan';
 
 /*
  * Files offered as wallpapers (Session 55, Part 6: dropped from the Finder or Explorer, or picked with Import…):
- * pictures only, of any type Drashti imports as a picture (the import's own list, import/scan.ts, so a type Part 5
+ * pictures only, of any type Drashti imports as a picture (the import's own list, import/files/scan.ts, so a type Part 5
  * adds there is a wallpaper's too); anything else is refused, each with why, never silently.
  */
 

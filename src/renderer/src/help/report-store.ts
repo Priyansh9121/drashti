@@ -6,9 +6,9 @@ import {
   type ReportPrepared,
   type ReportRow,
   type ReportStateView,
-} from '../../../shared/report';
-import { guessFeatures, reportFeatures, type ReportFeature } from '../../../shared/report-features';
-import { type LogPeriod, periodChoices } from '../../../shared/log-period';
+} from '../../../shared/help/report';
+import { guessFeatures, reportFeatures, type ReportFeature } from '../../../shared/help/report-features';
+import { type LogPeriod, periodChoices } from '../../../shared/help/log-period';
 import { readManual } from './manual-store';
 
 /*

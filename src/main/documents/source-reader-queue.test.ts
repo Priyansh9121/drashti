@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PreparedSource } from '../../shared/editable-source';
+import type { PreparedSource } from '../../shared/decks/editable-source';
 import type { SourceRead } from './source-reader';
 import { SourceReaderQueue } from './source-reader-queue';
 

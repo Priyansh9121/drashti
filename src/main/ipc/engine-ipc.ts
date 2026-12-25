@@ -1,6 +1,6 @@
-import { engineSeenSchema } from '../../shared/controller-actions';
+import { engineSeenSchema } from '../../shared/controls/controller-actions';
 import { type CommandResult, parseEngineCommand } from '../../shared/engine/commands';
-import type { ShowEngine } from '../engine/show-engine';
+import type { ShowEngine } from '../engine/show/show-engine';
 
 /**
  * Validates and runs one engine command that arrived over IPC.

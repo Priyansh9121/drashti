@@ -1,7 +1,7 @@
-import type { OnSlide } from '../../../shared/picture-on-slide';
+import type { OnSlide } from '../../../shared/slides/picture-on-slide';
 import type { FileTarget } from '../files/file-menu';
-import type { MenuEntry } from '../ui/Menu';
-import { ImageDown } from '../ui/icons';
+import type { MenuEntry } from '../ui/dialogs/Menu';
+import { ImageDown } from '../ui/drawing/icons';
 
 /*
  * Save picture… (Session 55, Part 5), in the one right-click menu (Part 14's addFileMenuItems): any picture, or a

@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { type EngineState, initialEngineState } from '../../../../shared/engine/state';
-import type { MediaElement } from '../../../../shared/model';
-import { cropRenderedPage } from '../../../../shared/pdf-page-crop';
-import { backgroundShowing, type CropRect, PLAIN, slideShowing } from '../../../../shared/picture-look';
-import { renderEditedSlide } from '../../../../shared/slide-design';
-import type { EditDoc, EditSlide } from '../../../../shared/slide-edit';
+import type { MediaElement } from '../../../../shared/slides/model';
+import { cropRenderedPage } from '../../../../shared/pdf/pdf-page-crop';
+import {
+  backgroundShowing,
+  type CropRect,
+  PLAIN,
+  slideShowing,
+} from '../../../../shared/slides/picture-look';
+import { renderEditedSlide } from '../../../../shared/slides/slide-design';
+import type { EditDoc, EditSlide } from '../../../../shared/decks/slide-edit';
 import { findSlide, newSlide } from '../../editor/ops';
-import { turnPdfPageRight } from '../../editor/pdf-page-ops';
+import { turnPdfPageRight } from '../../editor/pdf/pdf-page-ops';
 import {
   type Framing,
   frameInCanvas,
@@ -238,8 +243,8 @@ describe('a phone’s zoom put on the screens (Session 54, D2)', () => {
 /*
  * A picture turned or flipped in its slide (a22-zoomturn, after a22-review-x95's follow-up): Turn page right turns a
  * PDF page's picture a quarter turn about its box's middle each time, and the screens zoom and move a picture in its
- * own box, unturned, the box then turned and flipped as the slide places it (render/SlideView.tsx frameStyle,
- * render/picture-looks.tsx Looked). A made-up 480 x 320 page whose picture is the whole page; where a point of the
+ * own box, unturned, the box then turned and flipped as the slide places it (render/slide/SlideView.tsx frameStyle,
+ * render/slide/picture-looks.tsx Looked). A made-up 480 x 320 page whose picture is the whole page; where a point of the
  * turned page is on the page before its turns is worked out by hand: one turn right puts the page's top left at its
  * top right, so a point (x, y) of the turned page, in its fractions, is (y, 1 - x) of the page before that turn.
  */
@@ -445,7 +450,7 @@ describe('a phone’s zoom on a turned PDF page (Turn page right, a22-zoomturn)'
  * A page cropped with Crop page… (a22-zoomcropfix, after a22-review-zoomturn's MUST 1): its picture keeps the whole
  * page's box, moved by where the crop starts, and the screens show only the crop. So the middle of what they show is
  * the crop's middle, not the box's, and a phone's zoom must bring the point in the phone's own middle there. Checked
- * against how the screens draw a zoomed picture (render/picture-looks.tsx Looked: `translate(x, y) scale(zoom)` about
+ * against how the screens draw a zoomed picture (render/slide/picture-looks.tsx Looked: `translate(x, y) scale(zoom)` about
  * the box's middle, x and y in the box's widths and heights). A made-up 1920 x 1080 page whose picture is all of it.
  */
 
@@ -627,7 +632,7 @@ describe('a phone’s zoom on a turned page’s own small picture inside the cro
 });
 
 /*
- * An editable PDF page's first picture is one of its own painted pictures, at its own frame (shared/pdf-edit-page.ts),
+ * An editable PDF page's first picture is one of its own painted pictures, at its own frame (shared/pdf/pdf-edit-page.ts),
  * and Crop page… crops such a page too (a22-review-zoomturn's re-review, MUST 1). The screens show that picture
  * where it is inside the crop: all of it when it lies inside (its own middle, as alpha.22 had it), else the part the
  * crop keeps. A made-up page 1920 x 1080 cropped to its left half (960 x 1080 from 0, 0).
@@ -715,7 +720,7 @@ describe('a phone’s zoom on a cropped page’s own small picture (a22-zoomcrop
 /*
  * A slide's picture with its own crop (the slide editor's crop, a deck's cropped picture, a native PDF page's
  * picture; a22-zoomcrop): the screens draw the whole picture the crop is cut from, placed so the crop fills the
- * picture's frame, and zoom and move it in that whole picture's box (render/SlideView.tsx SlidePicture); the frame
+ * picture's frame, and zoom and move it in that whole picture's box (render/slide/SlideView.tsx SlidePicture); the frame
  * clips it, and is turned and flipped about its own middle. So what the screens show of it is its frame, and the
  * point in the phone's middle must come to the frame's middle: where the crop's own middle is drawn unzoomed
  * (bringingTo; a22-review-zoomturn's side note). Made up: the frame in the middle of the slide (960 x 540 from 480,

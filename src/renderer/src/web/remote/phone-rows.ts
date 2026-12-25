@@ -1,12 +1,12 @@
-import type { PresentationDoc } from '../../../../shared/library';
-import type { PlaylistItemInfo } from '../../../../shared/playlists';
-import { pinKey, type QuickPin, type QuickRowKind } from '../../../../shared/quick-bar';
-import { WHEN_ENDS, type WhenEnds } from '../../../../shared/wallpapers';
-import { groupName, type MiddleRow, playlistRows } from '../../playlists/rows';
+import type { PresentationDoc } from '../../../../shared/library/library';
+import type { PlaylistItemInfo } from '../../../../shared/playlists/playlists';
+import { pinKey, type QuickPin, type QuickRowKind } from '../../../../shared/controls/quick-bar';
+import { WHEN_ENDS, type WhenEnds } from '../../../../shared/wallpapers/wallpapers';
+import { groupName, type MiddleRow, playlistRows } from '../../playlists/rows/rows';
 
 /*
  * The playlist on a phone or tablet (Session 55, Part 9), as Part 4 made the operator window's: its rows, from the
- * window's own rows (playlists/rows.ts): a presentation's (a PDF's, a deck's, a Shastra passage's) name, which folds,
+ * window's own rows (playlists/rows/rows.ts): a presentation's (a PDF's, a deck's, a Shastra passage's) name, which folds,
  * and a row a slide under it, "<name>_N" with a text slide's first line; a picture, a video, a sound and a video input a
  * row each; a header and a slot rows that never go up. One tap puts a row up, as one click on the window's does (the
  * same requests a phone has always sent: a slide from its row, so Next goes on from it; an item; Repeat Slides going
@@ -36,7 +36,7 @@ export type RowTap =
   | { kind: 'fold'; itemId: string }
   | { kind: 'none' };
 
-/** One tap on a row, as one click on the window's row (playlists/one-click.ts). */
+/** One tap on a row, as one click on the window's row (playlists/rows/one-click.ts). */
 export function rowTap(row: MiddleRow, playlistId: string, repeat: boolean): RowTap {
   if (repeat) {
     if (row.kind === 'slide') return { kind: 'none' };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LiveCursor } from '../../shared/engine/state';
-import type { ContinueAt } from '../../shared/today';
+import type { ContinueAt } from '../../shared/calendar/today';
 import { ContinueKeeper } from './continue-keeper';
 
 /*

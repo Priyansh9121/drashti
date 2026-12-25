@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { IPC } from '../../shared/ipc';
-import { ipcChannelAllowed, PAGE_METHODS } from '../../shared/ipc-policy';
+import { IPC } from '../../shared/bridge/ipc';
+import { ipcChannelAllowed, PAGE_METHODS } from '../../shared/bridge/ipc-policy';
 
 /*
  * alpha.28 security review (P11): Messages and Timers moved to the side, and the Tools page is now only the small

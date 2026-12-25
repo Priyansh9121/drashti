@@ -1,5 +1,5 @@
-import type { AudioPlaylistRepo } from '../db/audio-playlists';
-import type { PlaylistRepo } from '../db/playlists';
+import type { AudioPlaylistRepo } from '../db/media/audio-playlists';
+import type { PlaylistRepo } from '../db/playlists/playlists';
 
 /*
  * A folder's sounds in Audio too (Session 44; the owner: "all audios if imported via smart playlist should also

@@ -108,7 +108,7 @@ jobs:
         if: always()
         run: node scripts/mac-sign-keychain.mjs --delete-key
         timeout-minutes: 5
-      - name: Each packaged app finds and runs its FFmpeg, yt-dlp, Deno, Whisper and video out
+      - name: Each packaged app finds and runs its FFmpeg, yt-dlp, Deno and video out
         run: node scripts/check-ffmpeg.mjs --packaged
       - name: Restart after a restore (packaged app)
         run: node scripts/check-relaunch.mjs --packaged
@@ -181,7 +181,7 @@ jobs:
         run: node scripts/package-release.mjs
       - name: Check the signatures (when signed)
         run: node scripts/verify-signing.mjs
-      - name: Each packaged app finds and runs its FFmpeg, yt-dlp, Deno, Whisper and video out
+      - name: Each packaged app finds and runs its FFmpeg, yt-dlp, Deno and video out
         run: node scripts/check-ffmpeg.mjs --packaged
       - name: Restart after a restore (packaged app)
         run: node scripts/check-relaunch.mjs --packaged

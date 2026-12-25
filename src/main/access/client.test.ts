@@ -2,9 +2,9 @@ import { generateKeyPairSync, sign } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PLACEHOLDER_APPROVER, placeholderComputer, TestList } from '../../../tests/access-core';
 import { accessStandIn, type AccessStandIn } from '../../../tests/access-standin';
-import { ACCESS_LIST_PUBLIC_KEY, ACCESS_LIST_URL, accessConfigReal } from '../../shared/access-config';
-import { NO_ACTIVITY } from '../../shared/access-protocol';
-import { switchesFor } from '../switches';
+import { ACCESS_LIST_PUBLIC_KEY, ACCESS_LIST_URL, accessConfigReal } from '../../shared/access/access-config';
+import { NO_ACTIVITY } from '../../shared/access/access-protocol';
+import { switchesFor } from '../app/switches';
 import {
   AccessClient,
   accessTarget,

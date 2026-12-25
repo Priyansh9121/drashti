@@ -1,16 +1,16 @@
-import type { DrashtiBridge } from '../../../shared/bridge';
+import type { DrashtiBridge } from '../../../shared/bridge/bridge';
 import {
   BUILT_IN_PIP_LAYOUTS,
   DEFAULT_PIP_LAYOUT_ID,
   type PipLayout,
   pipLayoutSchema,
-} from '../../../shared/pip-layouts';
+} from '../../../shared/pip/pip-layouts';
 
 /*
  * The Picture in Picture window's ONE seam to P10's layouts (alpha.28). a28-ui-pipl owns the model
- * (shared/pip-layouts.ts), the engine's layoutId and the editor; its API is at the top of
+ * (shared/pip/pip-layouts.ts), the engine's layoutId and the editor; its API is at the top of
  * reports/ui29/HANDOVER-pipl.md. Joined (the pip/pipl join): the built-ins are P10's, and this page's bridge has P10's
- * four methods (window.drashti.pip: layouts, chooseLayout, openLayoutEditor, onLayoutsChanged; shared/ipc-policy.ts
+ * four methods (window.drashti.pip: layouts, chooseLayout, openLayoutEditor, onLayoutsChanged; shared/bridge/ipc-policy.ts
  * PAGE_METHODS.pip, answered by main/pip/pip-layouts-ipc.ts). With them absent the window offers the classic box alone
  * and nothing to edit.
  */

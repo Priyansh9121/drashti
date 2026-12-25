@@ -1,0 +1,31 @@
+/* A number's figures as they change (ui/numbers/RollNumber.tsx): drawn over the real number, which keeps its place. */
+[data-roll-number][data-rolling] > :first-child {
+  opacity: 0;
+}
+[data-roll-figures] {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+  white-space: pre;
+}
+[data-roll-figures] > span {
+  position: relative;
+  display: block;
+}
+[data-roll-figures] i {
+  display: block;
+  font-style: inherit;
+}
+[data-roll-figures] [data-roll-old] {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+[data-roll-new]::before {
+  content: attr(data-roll-new);
+}
+[data-roll-old]::before {
+  content: attr(data-roll-old);
+}

@@ -1,29 +1,29 @@
-import { CountWords31 } from '../ui/CountWords31';
-import { useUnreadSource30 } from '../ui/UnreadBadge30';
+import { CountWords31 } from '../ui/numbers/CountWords';
+import { useUnreadSource30 } from '../ui/drawing/UnreadBadge';
 import { useChatOpen } from './ChatPop';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { TOOL_ROW } from '../operator/tool-row';
-import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { ConfirmDialog } from '../ui/Dialog';
-import { Textarea } from '../ui/Field';
-import { FolderOpen, MessagesSquare, Trash2 } from '../ui/icons';
-import { LIVE_SECTION, Panel } from '../ui/Panel';
-import { Faces } from '../ui/Faces';
-import { useScrolls } from '../ui/scrolls';
-import { SendButton, useSending } from '../ui/SendButton';
-import { TurningChevron } from '../ui/TurningChevron';
-import { LineFigure } from '../ui/LineFigure';
-import { EmptyState, Loading } from '../ui/States';
+import { TOOL_ROW } from '../operator/tools/tool-row';
+import { Button } from '../ui/buttons/Button';
+import { cx } from '../ui/drawing/cx';
+import { ConfirmDialog } from '../ui/dialogs/Dialog';
+import { Textarea } from '../ui/panels/Field';
+import { FolderOpen, MessagesSquare, Trash2 } from '../ui/drawing/icons';
+import { LIVE_SECTION, Panel } from '../ui/panels/Panel';
+import { Faces } from '../ui/drawing/Faces';
+import { useScrolls } from '../ui/lists/scrolls';
+import { SendButton, useSending } from '../ui/buttons/SendButton';
+import { TurningChevron } from '../ui/panels/TurningChevron';
+import { LineFigure } from '../ui/drawing/LineFigure';
+import { EmptyState, Loading } from '../ui/panels/States';
 import { openNetwork, useNetwork } from '../network/network-store';
-import { useTimeOfDay } from '../render/useNow';
-import { useDrawerGutter } from '../operator/drawer-gutter';
+import { useTimeOfDay } from '../render/timer/useNow';
+import { useDrawerGutter } from '../operator/layout/columns/drawer-gutter';
 import { useOperateOnly } from '../simple/simple-features-store';
 import { ChatList } from './ChatList';
 import { UnreadEnvelope, useUnreadMark } from './UnreadEnvelope';
-import type { ChatInvite, ChatMember, ChatOperatorView } from '../../../shared/chat';
-import { CHAT_OPERATOR_ID } from '../../../shared/chat';
-import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
+import type { ChatInvite, ChatMember, ChatOperatorView } from '../../../shared/phones/chat';
+import { CHAT_OPERATOR_ID } from '../../../shared/phones/chat';
+import { REPORT_PRIVATE_ATTR } from '../../../shared/help/report-private';
 import {
   chatAction,
   clearChatError,
@@ -56,7 +56,7 @@ import {
  * deleting a message only: Clear chat, the chat logs and removing a person stay Pro Mode's (OperateOnly), as the main
  * process's lock keeps them.
  *
- * The whole section is a box the page marks private (shared/report-private.ts), and so is its open part and the
+ * The whole section is a box the page marks private (shared/help/report-private.ts), and so is its open part and the
  * Remove dialog's name: Report a Problem's picture of this window blanks them (main/report/private-parts.ts).
  */
 
@@ -153,7 +153,7 @@ export function ChatPeople({
           <ul
             ref={list}
             aria-label="People in the chat"
-            data-group-lift31=""
+            data-group-lift=""
             // Reached by the keyboard while it scrolls (Simple Mode's has no button in it).
             tabIndex={scrolls ? 0 : undefined}
             className={`h-28 space-y-1 overflow-y-auto pr-1 ${WHOLE_IN_ROOM}`}
@@ -162,11 +162,11 @@ export function ChatPeople({
             {members.map((m) => (
               <li
                 key={m.id}
-                // A tool's row (ui/cards.ts) that answers the pointer as every list's row does (d-row, P0's).
+                // A tool's row (ui/lists/cards.ts) that answers the pointer as every list's row does (d-row, P0's).
                 className={cx(TOOL_ROW, 'd-row flex items-center gap-2 px-2 py-1')}
                 data-testid="chat-person"
               >
-                <span data-lift-face31="" className="min-w-0 flex-1">
+                <span data-lift-face="" className="min-w-0 flex-1">
                   <span
                     className={cx(
                       'block text-sm break-words [overflow-wrap:anywhere]',
@@ -334,7 +334,7 @@ function Composer({ draft, onDraft }: { draft: string; onDraft: (text: string) =
 function Messages({ view, onDelete }: { view: ChatOperatorView; onDelete: (row: ChatRow) => void }) {
   const list = useRef<HTMLDivElement | null>(null);
   const atEnd = useRef(true);
-  // Whether it scrolls now (ui/scrolls.ts): reached by the keyboard only while it does.
+  // Whether it scrolls now (ui/lists/scrolls.ts): reached by the keyboard only while it does.
   const [watch, scrolls] = useScrolls();
   const ref = useCallback(
     (el: HTMLDivElement | null) => {
@@ -429,7 +429,7 @@ export function ChatContentsView({
               and the tools under the section while the operator's pointer is on them. */}
           <div
             className={MESSAGES_BOX}
-            // Seen whole or not at all under a still LIVE block in a short window (operator/live-stand.ts).
+            // Seen whole or not at all under a still LIVE block in a short window (operator/live/live-stand.ts).
             data-live-whole=""
             data-testid="chat-messages-box"
           >
@@ -568,7 +568,7 @@ export function ChatSection() {
   const operateOnly = useOperateOnly();
   const unreadCount = useChatUnread();
   useUnreadSource30(unreadCount);
-  // Where the tools have keys, it is the one on Chat's key that opens (operator/ToolDockStatus.tsx).
+  // Where the tools have keys, it is the one on Chat's key that opens (operator/tools/ToolDockStatus.tsx).
   const mark = useUnreadMark(unreadCount, operateOnly);
   const empty = useChat((s) => (s.view?.messages.length ?? 0) === 0);
   const [clearing, setClearing] = useState(false);

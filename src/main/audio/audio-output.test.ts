@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { AudioDevice, AudioOutputStatus } from '../../shared/audio';
-import { resolveOutput } from '../../shared/audio';
-import { openDatabase } from '../db/database';
-import { SettingsRepo } from '../db/settings';
+import type { AudioDevice, AudioOutputStatus } from '../../shared/video-and-sound/audio';
+import { resolveOutput } from '../../shared/video-and-sound/audio';
+import { openDatabase } from '../db/base/database';
+import { SettingsRepo } from '../db/base/settings';
 import { AudioOutput } from './audio-output';
 
 const mixer: AudioDevice = { id: 'mixer-id', label: 'Placeholder Mixer (USB)' };

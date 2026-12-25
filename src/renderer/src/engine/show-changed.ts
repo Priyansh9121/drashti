@@ -1,8 +1,8 @@
-import { stopInterfaceFade } from '../../../shared/interface-fade';
+import { stopInterfaceFade } from '../../../shared/words/interface-fade';
 
 /*
  * When the show last changed in this window (Session 40): the engine store notes each change it applies, and
- * Lively's motion (ui/motion.ts) starts nothing just after one. A module of its own, with nothing of the bridge,
+ * Lively's motion (ui/movement/motion.ts) starts nothing just after one. A module of its own, with nothing of the bridge,
  * so a page that only moves (the component gallery, a node's window) never takes the engine's part of it.
  */
 

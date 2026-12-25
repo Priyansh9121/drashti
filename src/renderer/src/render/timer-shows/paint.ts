@@ -1,12 +1,12 @@
-import type { TimerShow } from '../../../../shared/timer-look';
-import { reportAnimation } from '../../ui/render-errors';
+import type { TimerShow } from '../../../../shared/messages-and-timers/timer-look';
+import { reportAnimation } from '../../ui/panels/render-errors';
 import { artHere, layNext, loadArt } from './art';
 import type { ShowFrame } from './frame';
 import { type Cell, cells, fontOf, metalFill, metalFor, newBenches, put } from './kit';
 import { drawnNow } from './let-go';
 import { SHOWS, TIMES } from './shows';
 import { fontHere, showFont } from './show-font';
-import { drawsWithoutChip } from '../chipless';
+import { drawsWithoutChip } from '../lower-third/chipless';
 import { drawnBy, drawnWithin, isLater } from './store';
 
 /** The canvas as new: cleared, and nothing left set by what drew on it before. */

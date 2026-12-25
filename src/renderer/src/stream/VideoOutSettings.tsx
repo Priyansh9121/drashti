@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import type { VideoOutStatus, VideoOutWay } from '../../../shared/video-out';
-import { VIDEO_OUT_NAME_MAX } from '../../../shared/video-out';
-import { Field, TextInput } from '../ui/Field';
-import { Notice } from '../ui/Notice';
-import { SectionTitle } from '../ui/Panel';
-import { Toggle } from '../ui/Toggle';
+import type { VideoOutStatus, VideoOutWay } from '../../../shared/screens/video-out';
+import { VIDEO_OUT_NAME_MAX } from '../../../shared/screens/video-out';
+import { Field, TextInput } from '../ui/panels/Field';
+import { Notice } from '../ui/dialogs/Notice';
+import { SectionTitle } from '../ui/panels/Panel';
+import { Toggle } from '../ui/buttons/Toggle';
 
 /*
  * Stream settings › Send to other software (x30): the stream's picture to other software, off until someone turns

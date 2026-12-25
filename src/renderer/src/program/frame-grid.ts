@@ -1,5 +1,5 @@
-import type { FrameGrid } from '../../../shared/video-cue';
-import { clockHeld, engineNow } from '../render/clock';
+import type { FrameGrid } from '../../../shared/video-and-sound/video-cue';
+import { clockHeld, engineNow } from '../render/timer/clock';
 
 /**
  * How often the stream's page tells Main its frame grid while a cue waits (ms): a Go is placed from the newest grid,
@@ -55,7 +55,7 @@ export function fitGrid(begins: readonly number[]): FrameGrid | null {
 /**
  * The stream's page (S5, a21-s5): while a cue waits, it tells Main when its frames begin (each animation frame's own
  * begin time, which is the off-screen frame's, on the engine's clock) and how far apart they are, fitted over its last
- * two seconds and told four times a second (a22-cue), so a manual Go can be placed on them (shared/video-cue.ts
+ * two seconds and told four times a second (a22-cue), so a manual Go can be placed on them (shared/video-and-sound/video-cue.ts
  * goOnStreamFrame). Returns its stop.
  */
 export function watchFrameGrid(tell: (grid: FrameGrid) => void): () => void {
@@ -64,7 +64,7 @@ export function watchFrameGrid(tell: (grid: FrameGrid) => void): () => void {
   let frame = 0;
   const tick = (began: DOMHighResTimeStamp) => {
     frame = requestAnimationFrame(tick);
-    // The page's clock stands still or ahead while it warms up (render/WarmUp.tsx): no frame begins at what it says.
+    // The page's clock stands still or ahead while it warms up (render/warm-up/WarmUp.tsx): no frame begins at what it says.
     if (clockHeld()) {
       begins.length = 0;
       return;

@@ -1,15 +1,15 @@
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { STOPPED_REFUSAL } from '../../shared/access';
-import type { AudioOutputStatus } from '../../shared/audio';
-import { IPC, type InvokeChannel } from '../../shared/ipc';
-import { SIMPLE_MODE_REFUSAL } from '../../shared/mode';
-import { DEFAULT_PIP_PLACE } from '../../shared/pip';
-import type { SimpleFeature } from '../../shared/simple-features';
-import type { SimpleScope } from '../simple-mode';
-import { simpleModeBounds, simpleModeRefusals } from '../simple-mode';
+import { STOPPED_REFUSAL } from '../../shared/access/access';
+import type { AudioOutputStatus } from '../../shared/video-and-sound/audio';
+import { IPC, type InvokeChannel } from '../../shared/bridge/ipc';
+import { SIMPLE_MODE_REFUSAL } from '../../shared/controls/mode';
+import { DEFAULT_PIP_PLACE } from '../../shared/pip/pip';
+import type { SimpleFeature } from '../../shared/controls/simple-features';
+import type { SimpleScope } from '../modes/simple-mode';
+import { simpleModeBounds, simpleModeRefusals } from '../modes/simple-mode';
 import { assignIpcPage } from '../security/ipc-authority';
-import type { IpcPage } from '../../shared/ipc-policy';
+import type { IpcPage } from '../../shared/bridge/ipc-policy';
 import {
   gateChannels,
   handle,
@@ -228,7 +228,7 @@ describe('a change the library refused', () => {
       expect(await handlers.get(IPC.library.saveSlides)?.(page, 'p-1')).toEqual({
         ok: false,
         message: 'Placeholder: the drive is full.',
-        // Only for now: an Undo keeps its step for this one (library/undo.ts), not for one refused for good.
+        // Only for now: an Undo keeps its step for this one (library/undo/undo.ts), not for one refused for good.
         again: true,
       });
     }

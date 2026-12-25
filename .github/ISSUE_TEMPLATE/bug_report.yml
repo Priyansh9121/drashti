@@ -15,7 +15,7 @@ body:
     id: version
     attributes:
       label: Drashti version
-      description: The line along the very bottom of Drashti's window says it.
+      description: Help, then About Drashti, says it (on Windows press Alt first to show the menu bar).
       placeholder: As Help › About Drashti shows it
     validations:
       required: true

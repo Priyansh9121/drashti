@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FULL_LEVELS } from '../../shared/sound';
+import { FULL_LEVELS } from '../../shared/video-and-sound/sound';
 import { SOUND_LEVELS_SETTING, SoundLevelsKeeper } from './levels';
 
 /*

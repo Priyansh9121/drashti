@@ -1,36 +1,36 @@
 // First, before any other module's own code: a packaged Drashti refuses unsafe Chromium switches.
-import './launch-guard';
+import './app/launch-guard';
 import { LiveHealth } from './system/live-health';
-import { parseLiveHealthReport } from '../shared/live-health-report';
-import { pageOf } from '../shared/bridge-page';
+import { parseLiveHealthReport } from '../shared/stream/live-health-report';
+import { pageOf } from '../shared/bridge/bridge-page';
 import { keyboardStays } from './windows/keyboard-stays';
 import { OperatorToolWindows } from './windows/operator-tool-windows';
 import { OwnWindowWords } from './windows/own-window-words';
 import { handleToolWindowsClose } from './windows/tool-windows-close';
-import { isToolWindowKind } from '../shared/tool-windows';
+import { isToolWindowKind } from '../shared/controls/tool-windows';
 import { droppedPdf } from './sabha-flow/dropped-pdf';
-import { ONLY_A_PDF } from '../shared/sabha-flow-drop';
-import { editPlan } from './convert/edit-plan';
-import { editedClipSource } from './convert/clip-edited-source';
-import { withSceneMarkers } from './convert/scene-marker-save';
-import { VideoEditsRepo } from './db/video-edits';
-import { prepareVideoEdits } from './engine/video-edit-ready';
-import { prepareVideoProxies } from './convert/proxy-showing';
-import { registerEditVideoIpc } from './convert/edit-video-ipc';
+import { ONLY_A_PDF } from '../shared/sabha-flow/sabha-flow-drop';
+import { editPlan } from './convert/edit/edit-plan';
+import { editedClipSource } from './convert/clips/clip-edited-source';
+import { withSceneMarkers } from './convert/edit/scene-marker-save';
+import { VideoEditsRepo } from './db/media/video-edits';
+import { prepareVideoEdits } from './engine/videos/video-edit-ready';
+import { prepareVideoProxies } from './convert/lighter-copies/proxy-showing';
+import { registerEditVideoIpc } from './convert/edit/edit-video-ipc';
 
-import { copiesTestComputer, registerVideoCopies } from './convert/video-copies-ipc';
-import { VideoAnalysisService } from './convert/video-analysis';
-import { EditService } from './convert/edit-service';
-import { registerEditedFile } from './convert/edit-files';
-import { videoEditTimes } from '../shared/video-edit-time';
-import { soundForEditedVideo } from '../shared/video-edit-sound';
-import { type PlaybackSettings, playbackSettingsSchema, toneOf } from '../shared/playback-settings';
-import { shapeOverride } from '../shared/video-shape';
+import { copiesTestComputer, registerVideoCopies } from './convert/edit/video-copies-ipc';
+import { VideoAnalysisService } from './convert/edit/video-analysis';
+import { EditService } from './convert/edit/edit-service';
+import { registerEditedFile } from './convert/edit/edit-files';
+import { videoEditTimes } from '../shared/video-and-sound/video-edit-time';
+import { soundForEditedVideo } from '../shared/video-and-sound/video-edit-sound';
+import { type PlaybackSettings, playbackSettingsSchema, toneOf } from '../shared/playlists/playback-settings';
+import { shapeOverride } from '../shared/video-and-sound/video-shape';
 import { driveFull, fileProblem, isFull } from './plain-errors';
 import { importM3u, M3uError, writeM3u, type M3uExportRow } from './playlists/m3u';
-import { playlistPlayOptionsSchema } from '../shared/playlist-playback';
-import type { M3uResult, M3uNotTaken } from '../shared/m3u';
-import { itemsMadeBy } from '../shared/import-items';
+import { playlistPlayOptionsSchema } from '../shared/playlists/playlist-playback';
+import type { M3uResult, M3uNotTaken } from '../shared/playlists/m3u';
+import { itemsMadeBy } from '../shared/playlists/import-items';
 import { isInside } from './media/contained';
 import type { IpcMainInvokeEvent, Rectangle } from 'electron';
 import {
@@ -66,15 +66,15 @@ import { release as osRelease, tmpdir } from 'node:os';
 import { isDeepStrictEqual } from 'node:util';
 import { type ELDHistogram, monitorEventLoopDelay, PerformanceObserver } from 'node:perf_hooks';
 import { basename, dirname, isAbsolute, join } from 'node:path';
-import type { AppInfo, TaskProgress } from '../shared/app-info';
+import type { AppInfo, TaskProgress } from '../shared/help/app-info';
 
-import { formatBytes, formatClock } from '../shared/format';
-import type { ImportOptions, ImportResult } from '../shared/import';
-import { loadedBooks } from '../shared/import';
-import { type LibraryChange, listedKirtan, type NewFromWordsResult } from '../shared/library';
-import { importOptionsSchema, importPathsSchema, runIdSchema } from '../shared/import-schema';
-import { type EventChannel, type EventContract, IPC } from '../shared/ipc';
-import { acceleratorFor, SINGLE_KEYS_TEXT } from '../shared/keymap';
+import { formatBytes, formatClock } from '../shared/words/format';
+import type { ImportOptions, ImportResult } from '../shared/library/import';
+import { loadedBooks } from '../shared/library/import';
+import { type LibraryChange, listedKirtan, type NewFromWordsResult } from '../shared/library/library';
+import { importOptionsSchema, importPathsSchema, runIdSchema } from '../shared/library/import-schema';
+import { type EventChannel, type EventContract, IPC } from '../shared/bridge/ipc';
+import { acceleratorFor, SINGLE_KEYS_TEXT } from '../shared/controls/keymap';
 import {
   blurMediaId,
   blurOfId,
@@ -87,124 +87,139 @@ import {
   MEDIA_SCHEME,
   unreadPictureWords,
   VIDEO_EXTENSIONS,
-} from '../shared/media';
-import { NOT_USED } from '../shared/media-removal';
-import { mediaUpNow } from '../shared/node-media';
-import { MediaRemoval, sweepQuiet, trashedTrimsNotice, TrimCleanup } from './library/media-removal';
-import { hashOffMain } from './library/hash-off-main';
-import { FileActions } from './library/file-actions';
-import { extOf, importableExtensions, mediaKindOf, SOUND_EXTENSIONS } from './import/scan';
-import { importPickerOptions } from './import/import-picker';
+} from '../shared/video-and-sound/media';
+import { NOT_USED } from '../shared/video-and-sound/media-removal';
+import { mediaUpNow } from '../shared/nodes/node-media';
+import { MediaRemoval, sweepQuiet, trashedTrimsNotice, TrimCleanup } from './library/media/media-removal';
+import { hashOffMain } from './library/media/hash-off-main';
+import { FileActions } from './library/media/file-actions';
+import { extOf, importableExtensions, mediaKindOf, SOUND_EXTENSIONS } from './import/files/scan';
+import { importPickerOptions } from './import/files/import-picker';
 import { addToFolderParts, freeName, makeFolderPlaylist } from './playlists/folder-playlist';
 import { syncFolderAudios } from './music/folder-audios';
-import { idSchema } from '../shared/model-schema';
+import { idSchema } from '../shared/slides/model-schema';
 import { z } from 'zod';
-import type { OutputContext, ScreenRole, ScreensSaid } from '../shared/screens';
-import { missingFontsIn } from '../shared/screens';
-import { saidWith } from '../shared/screens-said';
-import { drawnGeometry } from '../shared/screen-geometry';
-import { NO_STAGE_SCREEN, type ScreenSwitch, stageDevicesPaired, switchFor } from '../shared/screen-switches';
-import type { MessageResult } from '../shared/messages';
-import { keptTemplateSchema, messageTemplateSchema } from '../shared/message-checks';
-import type { TimerResult } from '../shared/timers';
-import { keptTimerSchema, timerFieldsSchema } from '../shared/timers';
-import { startCountdownFields, startTimeGone } from '../shared/audience-timer';
-import { START_COUNTDOWN_NAME, startTimeSchema } from '../shared/timer-look';
-import type { RecoveryNotice } from '../shared/recovery';
-import { audioDeviceSchema } from '../shared/audio';
-import type { SetupResult } from '../shared/setup';
-import { setupPlanSchema } from '../shared/setup';
-import type { ModeResult, OperatorMode } from '../shared/mode';
-import { isOperatorMode, simpleModeRefuses, simplePhoneRefusalText, simpleRefusalText } from '../shared/mode';
-import { ModeKeeper } from './mode-keeper';
-import { SimpleFeaturesKeeper } from './simple-features';
-import type { SimpleFeature } from '../shared/simple-features';
-import { SimplePlaylist, simplePlaylistName } from './simple-playlist';
-import type { SimplePhoneScope } from './simple-mode-phones';
-import { groupLookIn, type Movement, NO_LOOK } from '../shared/looks';
-import { hallPicture, type StageLayout } from '../shared/stage-layouts';
-import { DEFAULT_THEME } from '../shared/themes';
-import { CLOCK_LOOK_MS, CLOCK_WORD_MS, ClockSteps } from './engine/clock-step';
-import type { SlideSource } from './engine/slide-source';
-import type { Db } from './db/database';
-import { LATEST_VERSION, leaveCopyingToImports, openDatabase } from './db/database';
-import { ImportRepo } from './db/imports';
-import { carryInputName } from './db/input-renames';
+import type { OutputContext, ScreenRole, ScreensSaid } from '../shared/screens/screens';
+import { missingFontsIn } from '../shared/screens/screens';
+import { saidWith } from '../shared/screens/screens-said';
+import { drawnGeometry } from '../shared/screens/screen-geometry';
+import {
+  NO_STAGE_SCREEN,
+  type ScreenSwitch,
+  stageDevicesPaired,
+  switchFor,
+} from '../shared/screens/screen-switches';
+import type { MessageResult } from '../shared/messages-and-timers/messages';
+import { keptTemplateSchema, messageTemplateSchema } from '../shared/messages-and-timers/message-checks';
+import type { TimerResult } from '../shared/messages-and-timers/timers';
+import { keptTimerSchema, timerFieldsSchema } from '../shared/messages-and-timers/timers';
+import { startCountdownFields, startTimeGone } from '../shared/messages-and-timers/audience-timer';
+import { START_COUNTDOWN_NAME, startTimeSchema } from '../shared/messages-and-timers/timer-look';
+import type { RecoveryNotice } from '../shared/library/recovery';
+import { audioDeviceSchema } from '../shared/video-and-sound/audio';
+import type { SetupResult } from '../shared/help/setup';
+import { setupPlanSchema } from '../shared/help/setup';
+import type { ModeResult, OperatorMode } from '../shared/controls/mode';
+import {
+  isOperatorMode,
+  simpleModeRefuses,
+  simplePhoneRefusalText,
+  simpleRefusalText,
+} from '../shared/controls/mode';
+import { ModeKeeper } from './modes/mode-keeper';
+import { SimpleFeaturesKeeper } from './modes/simple-features';
+import type { SimpleFeature } from '../shared/controls/simple-features';
+import { SimplePlaylist, simplePlaylistName } from './playlists/simple-playlist';
+import type { SimplePhoneScope } from './modes/simple-mode-phones';
+import { groupLookIn, type Movement, NO_LOOK } from '../shared/controls/looks';
+import { hallPicture, type StageLayout } from '../shared/stage/stage-layouts';
+import { DEFAULT_THEME } from '../shared/slides/themes';
+import { CLOCK_LOOK_MS, CLOCK_WORD_MS, ClockSteps } from './engine/timers/clock-step';
+import type { SlideSource } from './engine/show/slide-source';
+import type { Db } from './db/base/database';
+import { LATEST_VERSION, leaveCopyingToImports, openDatabase } from './db/base/database';
+import { ImportRepo } from './db/media/imports';
+import { carryInputName } from './db/show/input-renames';
 import { whenInputRenamed } from './video-inputs/input-renamed';
-import { MediaRepo } from './db/media';
-import { PlaylistRepo } from './db/playlists';
-import { indexesAnew, indexesAnewAtStart } from './db/background-rebuild';
-import { SearchIndex } from './db/search';
-import { TimerRepo } from './db/timers';
-import { ThemeRepo } from './db/themes';
-import { ShastraRepo } from './db/shastra';
+import { MediaRepo } from './db/media/media';
+import { PlaylistRepo } from './db/playlists/playlists';
+import { indexesAnew, indexesAnewAtStart } from './db/library/background-rebuild';
+import { SearchIndex } from './db/library/search';
+import { TimerRepo } from './db/show/timers';
+import { ThemeRepo } from './db/library/themes';
+import { ShastraRepo } from './db/library/shastra';
 import { ShastraService } from './shastra/shastra-service';
-import { isPassageId, passageIdSchema, referenceInputSchema, shastraSearchSchema } from '../shared/shastra';
-import { FIT_EVERYWHERE, type FitTargets, fitTargets } from '../shared/shastra-slides';
-import { MessageRepo } from './db/messages';
-import { SettingsRepo } from './db/settings';
-import { DbSlideSource, PresentationRepo } from './db/presentations';
-import { ScreenRepo } from './db/screens';
-import { LookRepo } from './db/looks';
+import {
+  isPassageId,
+  passageIdSchema,
+  referenceInputSchema,
+  shastraSearchSchema,
+} from '../shared/library/shastra';
+import { FIT_EVERYWHERE, type FitTargets, fitTargets } from '../shared/library/shastra-slides';
+import { MessageRepo } from './db/show/messages';
+import { SettingsRepo } from './db/base/settings';
+import { DbSlideSource, PresentationRepo } from './db/library/presentations';
+import { ScreenRepo } from './db/show/screens';
+import { LookRepo } from './db/show/looks';
 import { LookService } from './looks/look-service';
-import { StageLayoutRepo } from './db/stage-layouts';
+import { StageLayoutRepo } from './db/show/stage-layouts';
 import { StageLayoutService } from './stage/stage-layout-service';
-import { givenSwitches, keyLogNote, startedWith } from './launch-policy';
-import { anyTestSwitch, packaged, sw, swMs, swOn } from './switches';
-import { readTestWav, streamTestSoundFile } from './stream-test-sound';
-import { scheduleClock } from './schedule-clock';
+import { givenSwitches, keyLogNote, startedWith } from './app/launch-policy';
+import { anyTestSwitch, packaged, sw, swMs, swOn } from './app/switches';
+import { readTestWav, streamTestSoundFile } from './sound/stream-test-sound';
+import { scheduleClock } from './engine/schedule-clock';
 import {
   CHROMIUM_FAKE_DEVICES,
   CHROMIUM_FAKE_SOUND_FILE,
   fakeMediaSelfTest,
   fakeSoundFeatures,
   fakeSoundSwitch,
-} from './fake-sound';
-import { CalendarRepo } from './db/calendar';
+} from './sound/fake-sound';
+import { CalendarRepo } from './db/show/calendar';
 import { CalendarService } from './calendar/calendar-service';
-import { QuoteRepo } from './db/quotes';
+import { QuoteRepo } from './db/library/quotes';
 import { oldIdleRotation, QuoteOfTheDay } from './idle/idle-service';
 import { registerWallpapers } from './wallpapers/wallpaper-ipc';
 import type { WallpaperService } from './wallpapers/wallpaper-service';
-import { calendarIdSchema } from '../shared/calendar';
-import { AudioPlaylistRepo } from './db/audio-playlists';
-import { LowerThirdRepo } from './db/lower-thirds';
+import { calendarIdSchema } from '../shared/calendar/calendar';
+import { AudioPlaylistRepo } from './db/media/audio-playlists';
+import { LowerThirdRepo } from './db/show/lower-thirds';
 import { handleStudio, LowerThirdsStudio, studioLetsSimpleMode } from './lower-thirds/studio-window';
 import { hallScreenOf, livePictureOf, StudioLive } from './lower-thirds/studio-live';
 import { LiveCopy, liveCopyContext, stoppedHallHere, unseenInCopy, WAITING } from './lower-thirds/live-copy';
 import { createLiveCopyWindow } from './lower-thirds/live-copy-window';
-import { handleSlideEditor, SlideEditorWindow } from './library/slide-editor-window';
+import { handleSlideEditor, SlideEditorWindow } from './library/slides/slide-editor-window';
 import { MusicService } from './music/music-service';
 import { startPerfMusic, startPerfSoundCue } from './music/perf-music';
-import { musicPlaySchema } from '../shared/music';
+import { musicPlaySchema } from '../shared/video-and-sound/music';
 import type { MediaMarkers } from '../shared/markers';
 import { mediaMarkersInputSchema, NO_MARKERS } from '../shared/markers';
-import { evenGainDb, type SoundLevelsResult } from '../shared/sound';
+import { evenGainDb, type SoundLevelsResult } from '../shared/video-and-sound/sound';
 import {
   QUIT_DEADLINE_MS,
   type QuitDeadline,
   quitDeadline,
   UPDATE_DEADLINE_MS,
   watchQuit,
-} from './quit-deadline';
-import { SHOW_FAULT, UncaughtErrors } from './uncaught';
+} from './app/quit-deadline';
+import { SHOW_FAULT, UncaughtErrors } from './app/uncaught';
 import { UpdateService } from './update/update-service';
 import { electronUpdateFetch } from './update/electron-fetch';
 import { defaultInstaller } from './update/installer';
-import { UPDATE_BASE } from '../shared/updates';
-import { lowerThirdInputSchema } from '../shared/lower-thirds';
-import { STUDIO_CLOSED_SIMPLE, STUDIO_KEPT_SIMPLE } from '../shared/lower-third-words';
+import { UPDATE_BASE } from '../shared/help/updates';
+import { lowerThirdInputSchema } from '../shared/lower-thirds/lower-thirds';
+import { STUDIO_CLOSED_SIMPLE, STUDIO_KEPT_SIMPLE } from '../shared/lower-thirds/lower-third-words';
 import {
   type MidiLearnable,
   type MidiSeen,
   midiSeenSchema,
   midiSettingsNow,
   midiSettingsSchema,
-} from '../shared/midi';
-import { seedLibrary, seedOptions } from './db/seed';
+} from '../shared/controls/midi';
+import { seedLibrary, seedOptions } from './db/base/seed';
 import { removeUntouchedPlaceholders } from './library/placeholders';
-import { removeUpgradeCopies } from './library/upgrade-copies';
-import { ShowEngine } from './engine/show-engine';
+import { removeUpgradeCopies } from './library/backup/upgrade-copies';
+import { ShowEngine } from './engine/show/show-engine';
 import {
   CueAcks,
   cuePagesChanged,
@@ -213,8 +228,8 @@ import {
   nodeScreenCueWord,
   type CuePage,
   pageCueWord,
-} from './engine/cue-participants';
-import { cueReadyWord } from './engine/cue-ready-word';
+} from './engine/videos/cue-participants';
+import { cueReadyWord } from './engine/videos/cue-ready-word';
 import { runEngineCommand } from './ipc/engine-ipc';
 import {
   handle,
@@ -230,16 +245,16 @@ import {
   tellRequests,
 } from './ipc/handle';
 import { readOrDefault } from './ipc/read-or-default';
-import { MainWatch, PerfProfile, watchedMedia } from './perf-watch';
-import { LockWatch } from './perf-lock';
-import { isPerfScenario, scenarioFor } from './perf-scenarios';
-import { isBusy, LaterWrites } from './db/later-writes';
-import { SoundRepo } from './db/sound';
+import { MainWatch, PerfProfile, watchedMedia } from './performance/perf-watch';
+import { LockWatch } from './performance/perf-lock';
+import { isPerfScenario, scenarioFor } from './performance/perf-scenarios';
+import { isBusy, LaterWrites } from './db/base/later-writes';
+import { SoundRepo } from './db/media/sound';
 import { SoundLevelsKeeper } from './sound/levels';
 import { SoundPass } from './sound/sound-pass';
-import { automaticImportNotices, loadsOperatorPageAgain } from './import/automatic-notices';
-import { ImportService } from './import/import-service';
-import { spawnImportWorker } from './import/spawn-worker';
+import { automaticImportNotices, loadsOperatorPageAgain } from './import/work/automatic-notices';
+import { ImportService } from './import/work/import-service';
+import { spawnImportWorker } from './import/work/spawn-worker';
 import { clearDeckLeftovers, OfficeCopies, officeCopiesFile } from './import/deck/leftovers';
 import { deckAppsOf, readDeckAnimations, writeDeckAnimations } from './import/deck/deck-setting';
 import { LinkService } from './links/link-service';
@@ -252,23 +267,34 @@ import {
   libraryProblem,
   otherDrive,
   unsavedWords,
-} from './library-problem';
-import { ChangedPresentations, wroteNames } from './library-changes';
-import { parsePlain } from '../shared/plain-parse';
-import { DEFAULT_LINK_MAX_HEIGHT, isLinkHeight } from '../shared/links';
+} from './library/library-problem';
+import { ChangedPresentations, wroteNames } from './library/library-changes';
+import { parsePlain } from '../shared/words/plain-parse';
+import { DEFAULT_LINK_MAX_HEIGHT, isLinkHeight } from '../shared/library/links';
 import { spawnDownloadWorker } from './links/spawn-worker';
-import { AfterFirstWindow } from './after-first-window';
+import { AfterFirstWindow } from './app/after-first-window';
 import { AudioOutput } from './audio/audio-output';
-import { CrashJournal, childGoneWords, JOURNAL_FILE, journalNotice, watchdogJournal } from './crash-journal';
-import { GPU_STOPPED_TWICE, GpuStops } from './gpu-stops';
+import {
+  CrashJournal,
+  childGoneWords,
+  JOURNAL_FILE,
+  journalNotice,
+  watchdogJournal,
+} from './logs/crash-journal';
+import { GPU_STOPPED_TWICE, GpuStops } from './performance/gpu-stops';
 import {
   crashFiles,
   KEEP_CRASH_FILES,
   keepNewestCrashFiles,
   SAVE_DIAGNOSTICS_DETAIL,
   startCrashReporter,
-} from './crash-files';
-import { type CrashFilesChoice, type GraphicsInfo, libraryNames, writeDiagnosticsFile } from './diagnostics';
+} from './logs/crash-files';
+import {
+  type CrashFilesChoice,
+  type GraphicsInfo,
+  libraryNames,
+  writeDiagnosticsFile,
+} from './logs/diagnostics';
 import {
   flushLog,
   log,
@@ -278,14 +304,19 @@ import {
   setLogHeader,
   startLogCopy,
   startLogFile,
-} from './log';
-import { CommandLog, requestLogged } from './log-commands';
-import { logPower } from './power-log';
-import { ShowStill } from './show-still';
-import { type DiagnosticsWho, installId } from './log-who';
-import { type LogPeriod, periodDays, periodText } from '../shared/log-period';
+} from './logs/log';
+import { CommandLog, requestLogged } from './logs/log-commands';
+import { logPower } from './logs/power-log';
+import { ShowStill } from './engine/show-still';
+import { type DiagnosticsWho, installId } from './logs/log-who';
+import { type LogPeriod, periodDays, periodText } from '../shared/help/log-period';
 import { computerName } from './access/identity';
-import { cannotPlayNotice, NO_FIRST_FRAME, NO_START_IN_TIME, noPictureNotice } from '../shared/no-picture';
+import {
+  cannotPlayNotice,
+  NO_FIRST_FRAME,
+  NO_START_IN_TIME,
+  noPictureNotice,
+} from '../shared/screens/no-picture';
 import {
   CannotPlay,
   type CannotPlayWhere,
@@ -293,12 +324,12 @@ import {
   HallWords,
   NodeCannotPlay,
   whereWords,
-} from './media/cannot-play';
-import { stillUp } from '../shared/not-on-screens';
-import { LiveLinesFollow } from './media/not-on-screens-follow';
-import { phaseLine, windowStartLine } from './start-phases';
-import { parseStartMarks } from '../shared/start-marks';
-import { heapAfterCollection } from './heap-after-gc';
+} from './media/playing/cannot-play';
+import { stillUp } from '../shared/screens/not-on-screens';
+import { LiveLinesFollow } from './media/playing/not-on-screens-follow';
+import { phaseLine, windowStartLine } from './app/start-phases';
+import { parseStartMarks } from '../shared/controls/start-marks';
+import { heapAfterCollection } from './performance/heap-after-gc';
 import { LiveStateWriter, quitOnPurpose, startupRecovery, type StartupRecovery } from './recovery/live-state';
 import {
   handleMediaRequest,
@@ -311,28 +342,28 @@ import { openingMotionPlace, openingPhotoPlace, openingPhotoThere } from './open
 import { OpeningService } from './opening/opening-service';
 import { OpeningSoundSeen, type SoundAsksRead } from './opening/opening-sound-seen';
 import { OpeningKeys, openingKeysLimitMs, openingWaitsToBeSeen } from './opening/opening-start';
-import { MediaDetailsService } from './media/media-details';
-import { PlayHistory } from './media/play-history';
-import { editedPlayHistory } from './media/edit-play-history';
-import { editedSoundSettings } from './media/edit-sound-settings';
-import { takeSnapshot } from './media/snapshot';
+import { MediaDetailsService } from './media/playing/media-details';
+import { PlayHistory } from './media/playing/play-history';
+import { editedPlayHistory } from './media/playing/edit-play-history';
+import { editedSoundSettings } from './media/playing/edit-sound-settings';
+import { takeSnapshot } from './media/pictures/snapshot';
 import { playingSchema } from '../shared/engine/playing';
-import { saveStill } from './media/stills';
-import { SharpenedCopies } from './media/sharpened';
-import { DisplayCopies } from './media/display-copies';
+import { saveStill } from './media/pictures/stills';
+import { SharpenedCopies } from './media/pictures/sharpened';
+import { DisplayCopies } from './media/pictures/display-copies';
 import { DisplayBlobFiles } from './pictures/display-blob-file';
-import { handleDisplaySourceRequest } from './media/display-worker-source';
-import { DEFAULT_DISPLAY_SIZE } from '../shared/picture-display';
-import { BlurredCopies, ffmpegBlurRun } from './media/blurred';
-import { pictureCannotSeeThrough } from './media/see-through';
-import { savedName, savePicture, savesAsJpeg } from './media/save-picture';
-import { appearanceChoices, installLockedMenu, installMenu, installNodeMenu, menuFollows } from './menu';
-import { helpMenu } from './help-menu';
-import { choiceGuard, REPEAT_CHOICE_MS } from './shown-keys';
-import { runPerformanceTest, seedPerfLibrary } from './perftest';
+import { handleDisplaySourceRequest } from './media/pictures/display-worker-source';
+import { DEFAULT_DISPLAY_SIZE } from '../shared/slides/picture-display';
+import { BlurredCopies, ffmpegBlurRun } from './media/pictures/blurred';
+import { pictureCannotSeeThrough } from './media/pictures/see-through';
+import { savedName, savePicture, savesAsJpeg } from './media/pictures/save-picture';
+import { appearanceChoices, installLockedMenu, installMenu, installNodeMenu, menuFollows } from './menu/menu';
+import { helpMenu } from './menu/help-menu';
+import { choiceGuard, REPEAT_CHOICE_MS } from './menu/shown-keys';
+import { runPerformanceTest, seedPerfLibrary } from './performance/perftest';
 import { type PlaylistChanges, registerPlaylistIpc } from './playlists/playlist-ipc';
 import { ContinueKeeper } from './playlists/continue-keeper';
-import { CONTINUE_SETTING } from '../shared/today';
+import { CONTINUE_SETTING } from '../shared/calendar/today';
 import { startupReads } from './ipc/startup-reads';
 import { nodeWatch, SmartFolders } from './playlists/smart-folders';
 import { RepeatSlides } from './playlists/repeat-slides';
@@ -343,20 +374,20 @@ import {
   pictureLookSchema,
   type PixelSize,
   sharpenStep,
-} from '../shared/picture-look';
-import { lookOnSlide, onSlideSchema } from '../shared/picture-on-slide';
-import { audienceScreenSizes, type LocalOutput } from './media/copy-screen';
-import { TrimSaves } from './convert/trim-saves';
-import { rowTrimRequestSchema, saveRequestSchema, trimSavedNotice } from '../shared/trim';
-import { TrimmedVideos } from './db/trimmed';
-import { PlaylistTrims } from './convert/playlist-trims';
-import { conversionsLookAt, SaveWake } from './convert/save-wake';
-import { TRIM_RECORDS_FILE, TrimRecords } from './convert/trim-records';
-import { PIECES_FOLDER } from './convert/pieced-video';
-import { audioTrimEstimatedBytes, queueTrimCopy, readTrimInfo } from './convert/trim-copy';
-import { exportMediaFile } from './convert/export-file';
-import { frameAtOrBefore } from './convert/frame-at';
-import { isRepeatId, repeatPresentationId } from '../shared/repeat';
+} from '../shared/slides/picture-look';
+import { lookOnSlide, onSlideSchema } from '../shared/slides/picture-on-slide';
+import { audienceScreenSizes, type LocalOutput } from './media/pictures/copy-screen';
+import { TrimSaves } from './convert/trim/trim-saves';
+import { rowTrimRequestSchema, saveRequestSchema, trimSavedNotice } from '../shared/video-and-sound/trim';
+import { TrimmedVideos } from './db/media/trimmed';
+import { PlaylistTrims } from './convert/trim/playlist-trims';
+import { conversionsLookAt, SaveWake } from './convert/edit/save-wake';
+import { TRIM_RECORDS_FILE, TrimRecords } from './convert/trim/trim-records';
+import { PIECES_FOLDER } from './convert/making/pieced-video';
+import { audioTrimEstimatedBytes, queueTrimCopy, readTrimInfo } from './convert/trim/trim-copy';
+import { exportMediaFile } from './convert/edit/export-file';
+import { frameAtOrBefore } from './convert/edit/frame-at';
+import { isRepeatId, repeatPresentationId } from '../shared/playlists/repeat';
 import {
   applyPendingRestore,
   backupLibrary,
@@ -368,27 +399,27 @@ import {
   rollBackRestore,
   sameDisk,
   withdrawRestore,
-} from './library/backup';
-import { openInOrder } from './library/in-order';
-import { mendLibrary } from './library/pages';
-import { keepAccessAfterRestore } from './library/restore-access';
-import type { BackupUi } from './library/backup-ui';
-import { backUp, handBackupRunning, restore } from './library/backup-ui';
+} from './library/backup/backup';
+import { openInOrder } from './library/backup/in-order';
+import { mendLibrary } from './library/pdf/pages';
+import { keepAccessAfterRestore } from './library/backup/restore-access';
+import type { BackupUi } from './library/backup/backup-ui';
+import { backUp, handBackupRunning, restore } from './library/backup/backup-ui';
 import { ScheduledBackups } from './backup/scheduled-backups';
-import type { ScheduledBackupsView } from '../shared/backups';
+import type { ScheduledBackupsView } from '../shared/library/backups';
 import { readInWorker } from './backup/read-in-worker';
 import { spawnBackupWorker } from './backup/spawn-backup-worker';
-import { Revisions } from './library/revisions';
-import { styleNewText, themeLook } from './library/themes';
-import { defaultTransition, registerSlidesIpc } from './library/slides-ipc';
-import { registerWordsIpc } from './library/words-ipc';
+import { Revisions } from './library/slides/revisions';
+import { styleNewText, themeLook } from './library/slides/themes';
+import { defaultTransition, registerSlidesIpc } from './library/slides/slides-ipc';
+import { registerWordsIpc } from './library/words/words-ipc';
 
-import { KirtanBundleExporter } from './import/kirtan-bundle-export-service';
-import { registerKirtanBundleIpc } from './library/kirtan-bundle-ipc';
-import { registerKirtansIpc } from './library/kirtans-ipc';
+import { KirtanBundleExporter } from './import/kirtans/kirtan-bundle-export-service';
+import { registerKirtanBundleIpc } from './library/kirtans/kirtan-bundle-ipc';
+import { registerKirtansIpc } from './library/kirtans/kirtans-ipc';
 import { registerArrangementIpc } from './library/arrangement-ipc';
-import { runRelaunchSelfTest } from './relaunch-selftest';
-import { createdGroupId, runWatchdogSelfTest, type SelfTestResult } from './selftest';
+import { runRelaunchSelfTest } from './app/relaunch-selftest';
+import { createdGroupId, runWatchdogSelfTest, type SelfTestResult } from './app/selftest/selftest';
 import {
   ACCESS_LIST_EDITS,
   SIMPLE_MODE_BOUNDED,
@@ -397,10 +428,16 @@ import {
   aPlaylistsPresentation,
   simpleModeBounds,
   simpleModeRefusals,
-} from './simple-mode';
-import { applyPriority, describePriorities, describePriority, readPriority, writePriority } from './priority';
-import { LibraryTurns, writeLockFree } from './db/write-lock';
-import { writeOldLibrary } from './old-library-selftest';
+} from './modes/simple-mode';
+import {
+  applyPriority,
+  describePriorities,
+  describePriority,
+  readPriority,
+  writePriority,
+} from './app/priority';
+import { LibraryTurns, writeLockFree } from './db/base/write-lock';
+import { writeOldLibrary } from './app/selftest/old-library-selftest';
 import {
   createOutputWindow,
   createStagePreviewWindow,
@@ -413,29 +450,29 @@ import {
   changeExtraDisplays,
   showDisplayNumber,
   watchDisplays,
-} from './outputs/electron-outputs';
-import { DisplayIds, readAtOnce, standInReader, systemReader } from './outputs/display-ids';
-import { AutoScreens, NotUsedDisplays } from './outputs/auto-screens';
+} from './outputs/setup/electron-outputs';
+import { DisplayIds, readAtOnce, standInReader, systemReader } from './outputs/setup/display-ids';
+import { AutoScreens, NotUsedDisplays } from './outputs/setup/auto-screens';
 import {
   type ControlsPlace,
   controlsToPutBack,
   COULD_NOT_GO_BACK,
   coveringScreens,
   KeepScreens,
-} from './outputs/keep-screens';
-import { placeOperator } from './outputs/operator-guard';
+} from './outputs/setup/keep-screens';
+import { placeOperator } from './outputs/watch/operator-guard';
 import { DISPLAY_DROP_MS, OutputManager } from './outputs/output-manager';
-import { onQuitRefused, resumeAfterRefusal, type QuitResume } from './outputs/quit-refused';
-import { ScreensService } from './outputs/screens-service';
-import type { ScreensSetup } from './outputs/screens-setup';
-import { afterStop, WaitingFile } from './outputs/screens-setup';
-import { ScreenSwitchService, SwitchQuestion, switchOffBox } from './outputs/screen-switches';
-import { liveAnswer, revealPreview } from './outputs/stage-preview';
-import { keepStage, STAGE_SETTING, stageStartsOn } from './outputs/stage-switch-setting';
-import { coverBox } from './network/desktop-consent';
-import type { DesktopLibrary } from './network/desktop-answers';
-import { cameraNamesIn } from '../shared/network-desktop';
-import { SleepGuard } from './outputs/sleep-guard';
+import { onQuitRefused, resumeAfterRefusal, type QuitResume } from './outputs/watch/quit-refused';
+import { ScreensService } from './outputs/setup/screens-service';
+import type { ScreensSetup } from './outputs/setup/screens-setup';
+import { afterStop, WaitingFile } from './outputs/setup/screens-setup';
+import { ScreenSwitchService, SwitchQuestion, switchOffBox } from './outputs/setup/screen-switches';
+import { liveAnswer, revealPreview } from './outputs/setup/stage-preview';
+import { keepStage, STAGE_SETTING, stageStartsOn } from './outputs/setup/stage-switch-setting';
+import { coverBox } from './network/phones/desktop-consent';
+import type { DesktopLibrary } from './network/phones/desktop-answers';
+import { cameraNamesIn } from '../shared/phones/network-desktop';
+import { SleepGuard } from './outputs/watch/sleep-guard';
 import { IpcTransport } from './transport/ipc-transport';
 import { AUDIO_PARTITION, createAudioWindow } from './windows/audio-window';
 import { createPicturesWindow } from './pictures/pictures-window';
@@ -452,10 +489,10 @@ import { sourceWrite } from './documents/source-write';
 import { SourceQuitGate } from './documents/source-quit-gate';
 import { PdfPrintGeometry } from './documents/pdf-geometry-service';
 import { systemFontFamilies } from './documents/system-fonts';
-import { PdfCopySession } from './library/pdf-copy-session';
-import { capturedPixelOrder } from './library/pixel-order';
-import { PdfEditor } from './library/pdf-editor';
-import { createPdfCopyWindow } from './library/pdf-copy-window';
+import { PdfCopySession } from './library/pdf/pdf-copy-session';
+import { capturedPixelOrder } from './library/qr/pixel-order';
+import { PdfEditor } from './library/pdf/pdf-editor';
+import { createPdfCopyWindow } from './library/pdf/pdf-copy-window';
 import { openGalleryWindow } from './windows/gallery-window';
 import { createConsoleAppearanceService } from './appearance/appearance-service';
 import { isNewInstall, ownSchema } from './appearance/appearance-file';
@@ -463,9 +500,9 @@ import { createOperatorWindow } from './windows/operator-window';
 import { gpuInfoUpdated } from './windows/rendering-gpu';
 import { performanceMode, profileHere } from './windows/web-preferences';
 import { diagnosticsMarked, markedTitle } from './windows/diagnostics-mark';
-import { StopList, stopAtSessionEnd, stopTimes } from './lifecycle';
+import { StopList, stopAtSessionEnd, stopTimes } from './app/lifecycle';
 import { killAllLetGo } from './system/let-go';
-import { hearRenderErrors } from './render-errors-ipc';
+import { hearRenderErrors } from './logs/render-errors-ipc';
 import {
   CHECK_EVERY_MS,
   OPEN_GRACE_MS,
@@ -474,11 +511,11 @@ import {
   TEST_GRACES,
   hearReport,
   videosIn,
-} from './outputs/heartbeat';
-import { judgedOutputs } from './outputs/judged-outputs';
-import { deckClipsIn } from './outputs/deck-clip-starting';
-import { HEARTBEAT_KEEPS_A_PAGE } from '../shared/screens-summary';
-import { keepsRestartingLine, keptLine, restartsWords } from './outputs/heartbeat-words';
+} from './outputs/watch/heartbeat';
+import { judgedOutputs } from './outputs/watch/judged-outputs';
+import { deckClipsIn } from './outputs/warm-up/deck-clip-starting';
+import { HEARTBEAT_KEEPS_A_PAGE } from '../shared/screens/screens-summary';
+import { keepsRestartingLine, keptLine, restartsWords } from './outputs/watch/heartbeat-words';
 import {
   quitDetail,
   RendererWatchdog,
@@ -487,14 +524,14 @@ import {
   whyText,
   type WatchdogEvent,
   type WatchTarget,
-} from './watchdog';
-import { filesUp, KeepsFailing, keptFailingNotice, stillUpOn } from './keeps-failing';
+} from './app/selftest/watchdog';
+import { filesUp, KeepsFailing, keptFailingNotice, stillUpOn } from './app/keeps-failing';
 import { allowHangStacks, applySessionSecurity, secureWebContents } from './windows/security';
 import { installElectronHardening } from './windows/electron-hardening';
 import { openSafeExternal } from './windows/external-url';
-import { StreamProfileRepo } from './db/stream-profiles';
+import { StreamProfileRepo } from './db/show/stream-profiles';
 import { keptBy, NO_SECURE_STORAGE, StreamKeyStore } from './stream/key-store';
-import { YOUTUBE_WORDS } from '../shared/youtube';
+import { YOUTUBE_WORDS } from '../shared/stream/youtube';
 import { electronGoogleTransport } from './youtube/electron-google-transport';
 import { GOOGLE_ENDPOINTS, standInEndpoints } from './youtube/google-transport';
 import { YouTubeService } from './youtube/youtube-service';
@@ -502,21 +539,21 @@ import { lookup as dnsLookup } from 'node:dns/promises';
 import { EventsOut, NO_SECURE_STORAGE_EVENTS } from './events/events-service';
 import { backupEvents, engineEvents, type ScreenState, screenEvents, streamEvents } from './events/sources';
 import { spawnEventsWorker } from './events/spawn-worker';
-import { DropFolder } from './import/drop-folder';
-import { DROP_SETTLE_MS } from '../shared/drop-folder';
-import { SABHA_FLOW_LIMITS } from '../shared/sabha-flow';
-import { OPENING_SOUND_MAX_BYTES } from '../shared/opening';
-import { openingLightFor } from '../shared/opening-light';
+import { DropFolder } from './import/files/drop-folder';
+import { DROP_SETTLE_MS } from '../shared/playlists/drop-folder';
+import { SABHA_FLOW_LIMITS } from '../shared/sabha-flow/sabha-flow';
+import { OPENING_SOUND_MAX_BYTES } from '../shared/wallpapers/opening';
+import { openingLightFor } from '../shared/wallpapers/opening-light';
 import { applyStreamSessionSecurity, createProgramWindow, STREAM_PARTITION } from './stream/program-window';
-import { createStreamSoundWindow } from './stream/stream-sound-window';
+import { createStreamSoundWindow } from './stream/sound/stream-sound-window';
 import { StreamPageWarmUp } from './stream/stream-warm';
-import { OutputsWarmedHere } from './outputs/outputs-warm';
-import { chipOf, drawingCode, WarmedBefore } from './outputs/warmed-before';
+import { OutputsWarmedHere } from './outputs/warm-up/outputs-warm';
+import { chipOf, drawingCode, WarmedBefore } from './outputs/warm-up/warmed-before';
 import { applyCaptureRules } from './stream/capture-rules';
 import { PipPlaces } from './pip/pip-places';
 import { PipLayoutsLibrary } from './pip/pip-layouts';
 import { handlePipLayouts } from './pip/pip-layouts-ipc';
-import type { PipLayoutsState } from '../shared/pip-layouts';
+import type { PipLayoutsState } from '../shared/pip/pip-layouts';
 import { randomUUID } from 'node:crypto';
 import { VideoInputsService } from './video-inputs/video-inputs-service';
 import { electronCamera } from './video-inputs/electron-camera';
@@ -525,39 +562,39 @@ import { CameraTlsStore } from './wireless-camera/tls-config';
 import { pickCameraTls } from './wireless-camera/tls-picker';
 import { CameraReceiverOwners } from './wireless-camera/receiver-owners';
 import { registerCameraIpc } from './wireless-camera/ipc';
-import { ZoomWindow } from './stream/zoom-window';
+import { ZoomWindow } from './stream/zoom/zoom-window';
 import { videoOutSender } from './video-out/sender';
 import { spawnVideoOutWorker, videoOutChannel } from './video-out/spawn';
 import { VideoOutService } from './video-out/video-out-service';
 import { startAccessList } from './access/access-list-main';
 import { StreamService } from './stream/stream-service';
 import { endStream } from './stream/end-stream';
-import { onFat } from './stream/recording-drive';
+import { onFat } from './stream/recording/recording-drive';
 import { Leftovers, leftoversFile } from './system/leftovers';
 import { runPowerShell } from './system/powershell';
 import { type ReadyDeps, readyReport } from './ready/ready-facts';
-import type { ReadyOutput } from '../shared/ready';
+import type { ReadyOutput } from '../shared/help/ready';
 import {
   QUICK_BAR_MAX,
   type QuickBarResult,
   type QuickPin,
   quickPinsSchema,
   readQuickBar,
-} from '../shared/quick-bar';
-import { LibraryPictures } from './library/library-pictures';
-import { registerMadeBackgrounds } from './library/made-backgrounds';
-import { QR_TEXT_MAX, qrSlideName, qrSlidePresentation, qrWords } from './library/qr-slide';
-import { pageSlidePresentation } from './library/page-slide';
-import type { MadeSlidePlace, MakeSlideResult, SlidePlace } from '../shared/page-part';
-import { QrService } from './library/qr-service';
-import { runQrJob } from './library/qr-worker-run';
-import { nfc } from '../shared/nfc';
-import { GuideFiles, guidesDir } from './guides';
-import { ManualPrinter, readManual } from './manual-service';
-import { RunningOrderPrinter, runningOrderLines } from './running-order';
-import { printWaits } from '../shared/print-waits';
-import { WordsPrinter } from './words-print';
-import { isReportId, readReportDraft } from '../shared/report';
+} from '../shared/controls/quick-bar';
+import { LibraryPictures } from './library/media/library-pictures';
+import { registerMadeBackgrounds } from './library/media/made-backgrounds';
+import { QR_TEXT_MAX, qrSlideName, qrSlidePresentation, qrWords } from './library/qr/qr-slide';
+import { pageSlidePresentation } from './library/pdf/page-slide';
+import type { MadeSlidePlace, MakeSlideResult, SlidePlace } from '../shared/pdf/page-part';
+import { QrService } from './library/qr/qr-service';
+import { runQrJob } from './library/qr/qr-worker-run';
+import { nfc } from '../shared/words/nfc';
+import { GuideFiles, guidesDir } from './guides/guides';
+import { ManualPrinter, readManual } from './guides/manual-service';
+import { RunningOrderPrinter, runningOrderLines } from './playlists/running-order';
+import { printWaits } from '../shared/words/print-waits';
+import { WordsPrinter } from './guides/words-print';
+import { isReportId, readReportDraft } from '../shared/help/report';
 import { ReportService } from './report/report-service';
 import { takeWindow } from './report/window-picture';
 import { ErrorReports } from './error-reports/service';
@@ -568,10 +605,10 @@ import { sendErrorReport } from './error-reports/transport';
 import { electronTransport as errorReportTransport } from './access/electron-transport';
 import { AccessStore as ErrorReportAccessStore } from './access/store';
 import { runDiagnosticsText, runReportIntake, runReportJob } from './report/report-worker-run';
-import { GUIDES, guideIdSchema, type GuideRead } from '../shared/guides';
-import { watchLoadFailures } from './outputs/load-failures';
+import { GUIDES, guideIdSchema, type GuideRead } from '../shared/help/guides';
+import { watchLoadFailures } from './outputs/watch/load-failures';
 import { screenOfPage } from './outputs/output-of-page';
-import { screenLabels } from '../shared/screen-labels';
+import { screenLabels } from '../shared/screens/screen-labels';
 import {
   followOutputs,
   WarmUpChoices,
@@ -580,33 +617,33 @@ import {
   warmUpEndOf,
   warmUpFact,
   warmsUp,
-} from './outputs/warm-up-choice';
-import { findFfmpeg } from './stream/ffmpeg-path';
-import { ffmpegSelfTest } from './stream/ffmpeg-selftest';
+} from './outputs/warm-up/warm-up-choice';
+import { findFfmpeg } from './stream/ffmpeg/ffmpeg-path';
+import { ffmpegSelfTest } from './stream/ffmpeg/ffmpeg-selftest';
 import { youtubeSelfTest } from './links/youtube-selftest';
 import { findYoutubeTools, toolFolders, youtubeLaunch } from './links/youtube-tools';
 import { spawnStreamWorker } from './stream/stream-worker';
-import { AFTER_START_MS, ConvertService, readInfo } from './convert/convert-service';
-import { HevcAnswer, hevcKindsScript, playsHevcScript } from './convert/plays-hevc';
-import { askInOwnPage, type HevcPage } from './convert/hevc-page';
+import { AFTER_START_MS, ConvertService, readInfo } from './convert/plan/convert-service';
+import { HevcAnswer, hevcKindsScript, playsHevcScript } from './convert/plan/plays-hevc';
+import { askInOwnPage, type HevcPage } from './convert/plan/hevc-page';
 import { transitionsEndAt } from '../shared/engine/transitions-running';
-import { diskFreeBytes, UPLOADS_DIR } from './import/media-store';
-import { removeStoppedImports } from './import/stopped-imports';
+import { diskFreeBytes, UPLOADS_DIR } from './import/media/media-store';
+import { removeStoppedImports } from './import/work/stopped-imports';
 import { startPerfStream } from './stream/perf-stream';
 import { type StreamQuitEnd, streamQuitHold } from './stream/quit-hold';
-import { confirmedSchema } from '../shared/stream-schema';
-import type { StreamStatus } from '../shared/stream';
-import { CROSSFADE_HOLD_MS, type FrameGrid } from '../shared/video-cue';
+import { confirmedSchema } from '../shared/stream/stream-schema';
+import type { StreamStatus } from '../shared/stream/stream';
+import { CROSSFADE_HOLD_MS, type FrameGrid } from '../shared/video-and-sound/video-cue';
 import { FanoutTransport, type EngineTransport } from '../shared/engine/transport';
 import { stateWithoutCaptions, withoutCaptions } from '../shared/engine/captions-filter';
 
-import { CaptionSettingsRepo } from './db/captions';
+import { CaptionSettingsRepo } from './db/library/captions';
 
-import { CaptionCleanWordsRepo } from './db/caption-clean-words';
+import { CaptionCleanWordsRepo } from './db/library/caption-clean-words';
 import { registerCaptionCleanIpc } from './video-captions/caption-clean-ipc';
 import { CaptionCleanService } from './video-captions/caption-clean-service';
-import type { VideoCaptionTrack } from '../shared/video-captions';
-import { VideoCaptionsRepo } from './db/video-captions';
+import type { VideoCaptionTrack } from '../shared/captions/video-captions';
+import { VideoCaptionsRepo } from './db/media/video-captions';
 import { CaptionFileReader } from './video-captions/reader';
 import { registerVideoCaptionIpc } from './video-captions/ipc';
 
@@ -617,47 +654,47 @@ import {
   rowVideoLive,
   rowAudioLive,
 } from '../shared/engine/state';
-import { saveWaitEndsAt, saveWaitsFor, stageMediaHolds } from '../shared/save-waits';
-import { beginMediaRepointSession, resolveMediaRepoint } from './library/media-repoints';
-import { verifiedRecoveredMedia } from './media/recovered-media';
-import { DeviceRepo } from './db/devices';
+import { saveWaitEndsAt, saveWaitsFor, stageMediaHolds } from '../shared/library/save-waits';
+import { beginMediaRepointSession, resolveMediaRepoint } from './library/media/media-repoints';
+import { verifiedRecoveredMedia } from './media/playing/recovered-media';
+import { DeviceRepo } from './db/show/devices';
 import { NetworkService } from './network/network-service';
-import { WifiCredentialStore } from './network/wifi-credential-store';
-import { registerWifiJoinIpc } from './network/wifi-join';
+import { WifiCredentialStore } from './network/wifi/wifi-credential-store';
+import { registerWifiJoinIpc } from './network/wifi/wifi-join';
 import { OscService } from './osc/service';
-import { captureWithShowAbort } from './network/slide-picture';
-import { PhoneFiles } from './network/phone-files';
+import { captureWithShowAbort } from './network/pictures/slide-picture';
+import { PhoneFiles } from './network/phones/phone-files';
 import { ChatLogs } from './chat/chat-logs';
 import { ChatService } from './chat/chat-service';
 import { ChatStore } from './chat/chat-store';
 import { inProcessNetworkWorker, spawnNetworkWorker } from './network/network-worker';
 import { startPerfDevices } from './network/perf-devices';
-import { askLocalName, localName } from './network/local-name';
-import { addressesFromFile, localInterfaceAddresses } from './network/addresses';
-import { phoneNames, PhoneTlsStore } from './network/phone-tls';
-import { previewSource } from './network/preview-source';
-import { sharedSoundFile } from './network/shared-sound';
+import { askLocalName, localName } from './network/server/local-name';
+import { addressesFromFile, localInterfaceAddresses } from './network/server/addresses';
+import { phoneNames, PhoneTlsStore } from './network/phones/phone-tls';
+import { previewSource } from './network/pictures/preview-source';
+import { sharedSoundFile } from './network/sound/shared-sound';
 import { devServerUrl, pagesSkipWarmUp, rendererDir } from './windows/renderer';
 import { bringForward } from './windows/quit-question';
 import { pageAlive, sendToPage } from './windows/send';
 import { quietTests, startQuietTests } from './windows/quiet';
-import { readRole, startingRole, writeRole } from './role';
-import { removeOldRoles } from './old-roles';
+import { readRole, startingRole, writeRole } from './app/role';
+import { removeOldRoles } from './app/old-roles';
 import { startNode } from './node-mode/node-app';
-import { narrowPrivateFiles } from './private-files';
-import { NodeRepo } from './db/nodes';
+import { narrowPrivateFiles } from './files/private-files';
+import { NodeRepo } from './db/show/nodes';
 import { NodeService } from './nodes/node-service';
-import { PointAhead } from './point-ahead';
-import { NOTHING_POINTED, roomToLoadAhead } from '../shared/point-ahead';
+import { PointAhead } from './playlists/point-ahead';
+import { NOTHING_POINTED, roomToLoadAhead } from '../shared/playlists/point-ahead';
 import { spawnLinkWorker } from './nodes/link-worker';
 import { type IdentityLoad, loadIdentity, makeNewIdentity } from './nodes/identity';
 import { RECENT_DAYS, WantedMedia } from './nodes/wanted-media';
 import { startPerfNodes } from './nodes/perf-nodes';
-import type { NodeOutputStatus, ScreenThumb } from '../shared/nodes';
+import type { NodeOutputStatus, ScreenThumb } from '../shared/nodes/nodes';
 import { hostname } from 'node:os';
-import { cutText } from '../shared/text';
-import { mainClockStyle } from './clock-style';
-import { STOPPED_REFUSAL } from '../shared/access';
+import { cutText } from '../shared/words/text';
+import { mainClockStyle } from './engine/clock-style';
+import { STOPPED_REFUSAL } from '../shared/access/access';
 import { createOpeningWindow } from './access/access-ipc';
 import { askThisComputer, type BehindTheLock, prepareTheLock } from './access/behind-the-lock';
 import { followAccess, showCounter, streamCounter } from './access/effects';
@@ -855,17 +892,17 @@ app.on('child-process-gone', (_event, details) => {
 const gpuStops = new GpuStops();
 /**
  * A video whose element failed on a page that draws the show (Q60-31): taken off after a short wait, unless a GPU
- * process stopped then (its videos load again by themselves). main/media/cannot-play.ts.
+ * process stopped then (its videos load again by themselves). main/media/playing/cannot-play.ts.
  */
 /** A paired computer's screen that could not play a video (Q60-44): told once for each node and showing. */
 const nodeCannotPlay = new NodeCannotPlay();
 /**
  * What the operator was told of, and LIVE names, for each showing up that one of this computer's screens could not play
- * (alpha.23, a22-halldrop; media/cannot-play.ts): told again to the operator window as it changes.
+ * (alpha.23, a22-halldrop; media/playing/cannot-play.ts): told again to the operator window as it changes.
  */
 const hallWords = new HallWords();
 let hallWordsChanged: (() => void) | null = null;
-/** What Main does with LIVE's lines as things happen around them (media/not-on-screens-follow.ts). */
+/** What Main does with LIVE's lines as things happen around them (media/playing/not-on-screens-follow.ts). */
 const liveLines = new LiveLinesFollow(hallWords, () => {
   hallWordsChanged?.();
 });
@@ -884,7 +921,7 @@ app.on('child-process-gone', (_event, details) => {
   if (details.type !== 'GPU' || quitting) return;
   cannotPlay.gpuGone();
   liveLines.gpuStopped();
-  // What the outputs' warm-ups made went with it: an output opened from now warms up again (outputs/outputs-warm.ts).
+  // What the outputs' warm-ups made went with it: an output opened from now warms up again (outputs/warm-up/outputs-warm.ts).
   outputsWarmed.gpuGone();
   warmedBefore.gpuGone();
   log.warn(
@@ -898,7 +935,7 @@ app.on('child-process-gone', (_event, details) => {
 /** Tests only (never a packaged Drashti): Chromium's gpu_compositing as if it said this (warm-up.spec.ts). */
 const testCompositing = sw('DRASHTI_TEST_GPU_COMPOSITING');
 /**
- * Whether each output warms its graphics chip up (Session 57, outputs/warm-up-choice.ts): not where Chromium draws
+ * Whether each output warms its graphics chip up (Session 57, outputs/warm-up/warm-up-choice.ts): not where Chromium draws
  * without one. Its status means nothing until its GPU process has said how it draws, so it is read from then.
  */
 /** Chromium's feature status now (a test switch's in the tests): how it draws, once its GPU process has said. */
@@ -912,7 +949,7 @@ const warmUps = new WarmUpChoices({
 });
 /**
  * No warm-up of its own for an output once a hall screen here has drawn its warm-up whole since the GPU process last
- * started (bh-outputs, the lead's ruling of 16 Dec: X21 extended to the outputs, outputs/outputs-warm.ts): a projector
+ * started (bh-outputs, the lead's ruling of 16 Dec: X21 extended to the outputs, outputs/warm-up/outputs-warm.ts): a projector
  * turned on again, a screen moved, or a Stage screen given the Audience job draws the show at once, not black 3-7 s.
  */
 const outputsWarmed = new OutputsWarmedHere(
@@ -924,7 +961,7 @@ const outputsWarmed = new OutputsWarmedHere(
   () => !pagesSkipWarmUp(),
 );
 /**
- * No warm-up at a start whose drawing an earlier one already made (alpha.31, outputs/warmed-before.ts): the same Drashti,
+ * No warm-up at a start whose drawing an earlier one already made (alpha.31, outputs/warm-up/warmed-before.ts): the same Drashti,
  * Chromium, system, graphics chip and driver, drawn the same way on displays of the same colours.
  * Off for now: every start warms up, but in its own test (warmed-before.spec.ts, DRASHTI_TEST_WARMED_BEFORE=1). The
  * system's own store of what the chip made can be emptied with Chromium's kept (Windows disk clean-up), which only
@@ -1048,7 +1085,7 @@ if (windowedOutputs) setExtraDisplays(Number(sw('DRASHTI_EXTRA_DISPLAYS') ?? 0) 
 if (windowedOutputs && !packaged() && sw('DRASHTI_TEST_DISPLAY_CHANGES') === '1')
   (globalThis as { drashtiTestDisplays?: (n: number) => void }).drashtiTestDisplays = changeExtraDisplays;
 /**
- * Screens that set themselves (Session 55, outputs/auto-screens.ts): a display plugged in is used at once. Always in
+ * Screens that set themselves (Session 55, outputs/setup/auto-screens.ts): a display plugged in is used at once. Always in
  * a packaged Drashti but in a self-test (which sets no screen of the library's by itself); tests not about it start
  * without it (DRASHTI_TEST_AUTO_SCREENS: '0', launchApp's own), and then no display's own identity is read either
  * (no child process at every test's start).
@@ -1196,7 +1233,7 @@ const appearance = createConsoleAppearanceService({
   startIn: sw('DRASHTI_TEST_APPEARANCE'),
   // A new install starts in Lively and keeps it (alpha.24, appearance-file.ts); never a self-test (the Performance
   // check measures what it always has), and the e2e tests start as every start did before unless a spec asks
-  // (DRASHTI_TEST_MOTION_AT_START=calm, tests/e2e/helpers.ts).
+  // (DRASHTI_TEST_MOTION_AT_START=calm, tests/e2e/helpers/helpers.ts).
   newInstall:
     sw('DRASHTI_SELFTEST') === undefined &&
     !(!packaged() && sw('DRASHTI_TEST_MOTION_AT_START') === 'calm') &&
@@ -1298,7 +1335,7 @@ const priorityItem = (after: (text: string) => void) =>
 const fakeDevices = sw('DRASHTI_TEST_FAKE_DEVICES') === '1';
 if (fakeDevices) app.commandLine.appendSwitch(CHROMIUM_FAKE_DEVICES);
 // Tests only (alpha.23, cap-realc): the fake microphone plays a generated WAV file once instead of its beep, so caption
-// AI's real recogniser hears generated speech through the stream's own sound graph (src/main/fake-sound.ts).
+// AI's real recogniser hears generated speech through the stream's own sound graph (src/main/sound/fake-sound.ts).
 const fakeSound = fakeSoundSwitch({
   fakeDevices,
   file: sw('DRASHTI_TEST_FAKE_SOUND_FILE'),
@@ -1313,7 +1350,7 @@ const fakeSoundSandbox = fakeSoundFeatures({
 });
 if (fakeSoundSandbox) app.commandLine.appendSwitch('disable-features', fakeSoundSandbox);
 // Tests only (alpha.23, cap-realc): the stream-clock seam. The stream's page plays this generated WAV file on its own
-// audio clock in place of its sound input (src/main/stream-test-sound.ts), never through Chromium's fake microphone.
+// audio clock in place of its sound input (src/main/sound/stream-test-sound.ts), never through Chromium's fake microphone.
 const streamTestSound = streamTestSoundFile({
   fakeDevices,
   file: sw('DRASHTI_TEST_STREAM_SOUND_FILE'),
@@ -1548,12 +1585,12 @@ function appInfo(): AppInfo {
 
 const libraryFile = () => join(app.getPath('userData'), 'drashti.sqlite');
 
-/** This start's open upgraded the library: never the start that removes its copy (library/upgrade-copies.ts). */
+/** This start's open upgraded the library: never the start that removes its copy (library/backup/upgrade-copies.ts). */
 let libraryUpgraded = false;
 
 /** What the opening of the library has to tell the operator, in the start notice. */
 let libraryNote: string | null = null;
-/** A process of its own tried to put the library in order at this start and could not (library/in-order.ts). */
+/** A process of its own tried to put the library in order at this start and could not (library/backup/in-order.ts). */
 let mendTried = false;
 const noRoomToMend = () => {
   libraryNote = `The library needs mending. ${driveFull('then start Drashti again')}`;
@@ -1623,11 +1660,11 @@ function cannotOpenLibrary(error: unknown, before = ''): void {
   );
 }
 
-/** The small window that says what is done to the library before Drashti opens (library/in-order.ts). */
+/** The small window that says what is done to the library before Drashti opens (library/backup/in-order.ts). */
 let openingWindow: BrowserWindow | null = null;
 /**
  * Carry out a restore asked for before the restart, if there is one (ids and counts only in the log). `beforehand`: what
- * came of it in a process of its own (library/in-order.ts); without that, it is done here.
+ * came of it in a process of its own (library/backup/in-order.ts); without that, it is done here.
  */
 function pendingRestore(beforehand?: () => RestoreOutcome): RestoreOutcome {
   try {
@@ -2195,13 +2232,13 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     // A camera for a video input (Session 50), video alone: the operator window's page (its LIVE picture, Media's
     // small live pictures) and every output of this computer (audience, stage, key and fill), each known by its
     // window and its address (windows/security.ts cameraAllowed). Nothing else in this session ever gets one (the
-    // Stage preview neither: alpha.23, outputs/stage-preview.ts); the stream's page has its own session, which
+    // Stage preview neither: alpha.23, outputs/setup/stage-preview.ts); the stream's page has its own session, which
     // already may.
     cameraPage: (contents) => {
       if (contents === null) return null;
       if (contents.id === operatorWindow?.webContents.id) return 'operator';
       if (manager.screenIdFor(contents.id) !== undefined) return 'output';
-      // The Stage preview: none (alpha.23, QA23-STAGE8-1's C; outputs/stage-preview.ts liveAnswer).
+      // The Stage preview: none (alpha.23, QA23-STAGE8-1's C; outputs/setup/stage-preview.ts liveAnswer).
       return liveAnswer('camera', { preview: isStagePreview(contents.id), screen: false }) === 'yes'
         ? 'output'
         : null;
@@ -2601,10 +2638,10 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   const nodeCopies = new NodeCopies();
   /** The cue now, as the engine has it (set once it is made): a paired screen's copying is said for one cue. */
   let cueNowId: () => string | undefined = () => undefined;
-  /** A page as a cue's list sees it (engine/cue-participants.ts): none once its window is destroyed. */
+  /** A page as a cue's list sees it (engine/videos/cue-participants.ts): none once its window is destroyed. */
   const cuePage = (contents: Electron.WebContents | null | undefined): CuePage | null =>
     contents && !contents.isDestroyed() ? { contentsId: contents.id, crashed: contents.isCrashed() } : null;
-  // The computer's clock set to another time while the show runs (alpha.31, engine/clock-step.ts).
+  // The computer's clock set to another time while the show runs (alpha.31, engine/timers/clock-step.ts).
   const clockSteps = new ClockSteps();
   const engine = new ShowEngine(
     playable,
@@ -2629,7 +2666,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
           : simpleNow() && simpleModeRefuses(command, state, simpleChosen())
             ? simpleRefusalText(simpleAccess())
             : null,
-      // The pages a cue waits for (engine/cue-participants.ts): a page that can say nothing is not waited for, its
+      // The pages a cue waits for (engine/videos/cue-participants.ts): a page that can say nothing is not waited for, its
       // renderer gone, a hall screen Stopped, the sound player given up on (bh-cuemain F1, alpha.29).
       videoCueParticipants: () => {
         const groups = screenRepo.groups();
@@ -3224,7 +3261,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     );
   };
   pictureLook = (mediaId) => screenLook(mediaId);
-  // Which pictures can draw no see-through pixel (X11, media/see-through.ts), only where Chromium draws without a
+  // Which pictures can draw no see-through pixel (X11, media/pictures/see-through.ts), only where Chromium draws without a
   // graphics chip (only there do the screens back a moving slide; with one the state stays as it was): each file's first
   // bytes read once, by its contents, off the main thread's way; the screens hear of one as soon as it is read.
   const seeThrough = new Map<string, boolean | 'reading'>();
@@ -3484,7 +3521,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
    * (S1-1). Its window is found by its page (screenOfPage), never by this name.
    */
   const outputNames = new Map<string, string>();
-  // ---- each display's own identity (Session 55, outputs/display-ids.ts) --------------------------------------
+  // ---- each display's own identity (Session 55, outputs/setup/display-ids.ts) --------------------------------------
   // Read off the main thread (system_profiler on a Mac, PowerShell on Windows), at the start and after every change
   // of the displays, never waited for by the start: until it is read, displays are found as before.
   const noReading = () => Promise.resolve({ ids: new Map<number, string>(), mirroredOnto: [] });
@@ -3523,7 +3560,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   let adjustingScreen: (screenId: string) => boolean = () => false;
   /**
    * An output's warm-up facts: no warm-up where Chromium draws without a graphics chip (Session 57); else none of its
-   * own once a hall screen here has drawn its warm-up whole since the GPU process last started (outputs/outputs-warm.ts),
+   * own once a hall screen here has drawn its warm-up whole since the GPU process last started (outputs/warm-up/outputs-warm.ts),
    * decided once a page.
    */
   const outputWarmUpFact = (
@@ -3583,7 +3620,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       // Audience off (Session 51; the switch's reconcile sends every output its context again).
       hall: hallHere(),
       // No warm-up where Chromium draws without a graphics chip (Session 57); none of its own once a hall screen here
-      // has drawn its warm-up whole at this start (outputs/outputs-warm.ts).
+      // has drawn its warm-up whole at this start (outputs/warm-up/outputs-warm.ts).
       ...warmUp,
       // Its picture's geometry (x27): a key and fill pair's key draws its fill's. The grid while it is adjusted.
       geometry: drawnGeometry(
@@ -3713,7 +3750,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     const context = contextFor(screenId);
     if (context) sendToPage(win, IPC.output.context, context);
   });
-  // ---- hung, stale and given-up outputs (Session 23; outputs/heartbeat.ts, watchdog.ts) ----------
+  // ---- hung, stale and given-up outputs (Session 23; outputs/watch/heartbeat.ts, watchdog.ts) ----------
   // Each output's 2-second report is its heartbeat: one that stops, or stops painting the show, is
   // crashed into the watchdog's reload. One the watchdog gave up on is shown as Stopped.
   /** The outputs the log said keep restarting (a23-heartbeat): said once each time it starts. */
@@ -3735,7 +3772,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     // An output warms its GPU up as it opens with a graphics chip (sc-warm): judged as warming until it first reports.
     warmsUp: () => !warmUps.drawsWithoutChip(),
     // Showing, or stopped and tried again since (a retry that hangs is noticed too); never a page
-    // that has crashed and waits for the watchdog (outputs/judged-outputs.ts, a node's too).
+    // that has crashed and waits for the watchdog (outputs/watch/judged-outputs.ts, a node's too).
     judged: () => judgedOutputs(manager.status(), (id) => outputWindows.get(id)),
     ...(heartbeatFast ? { graces: TEST_GRACES } : {}),
     stuck: (screenId, reason, inARow) => {
@@ -3849,7 +3886,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
    * operator window) going down each time it loads it, the sound player going down each time it loads its sound. Failing
    * again within a minute with a video up that was up the time before, the newest such comes off as a video that fails
    * does (x46's take-off: its sound with it, on the slide paused, the box off), said by its name and where, and the page
-   * loads again at once without it (main/keeps-failing.ts). With nothing to blame, the watchdog gives up on it as before.
+   * loads again at once without it (main/app/keeps-failing.ts). With nothing to blame, the watchdog gives up on it as before.
    */
   const keepsFailing = new KeepsFailing();
   /** The engine's revision when each screen's picture last failed as it drew (x53): drawn past it, it draws again. */
@@ -4151,7 +4188,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     notUsed,
   );
   adjustingScreen = (screenId) => screens.adjusting(screenId);
-  // ---- Audience and Stage (Session 50; outputs/screen-switches.ts): this computer's screens off and on --------
+  // ---- Audience and Stage (Session 50; outputs/setup/screen-switches.ts): this computer's screens off and on --------
   // Audience is on at every start; Stage (alpha.22) as it was left, kept in the library's settings as it changes.
   // The devices paired as Stage, read from the library as Stage goes on (alpha.23).
   const stageTablets = new DeviceRepo(libraryDb);
@@ -4290,7 +4327,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   });
   if (afterStopSaid) startNotice = startNotice ? `${startNotice}\n\n${afterStopSaid}` : afterStopSaid;
 
-  // ---- screens that set themselves (Session 55, outputs/auto-screens.ts) -------------------------------------
+  // ---- screens that set themselves (Session 55, outputs/setup/auto-screens.ts) -------------------------------------
   // A display plugged in is used at once, asking nothing: the first not the controls' shows the audience picture,
   // the next the stage; what it did is said in one line, with Change… (and once, how to extend when the computer
   // mirrors). Kept for a window that opens after it was said.
@@ -4528,7 +4565,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       ? { cleanQuit: true, recentStop: false, putBack: null, tooOld: null }
       : startupRecovery(recoveryFiles);
   // The library's copy from before an upgrade goes once the upgraded library is known good (the owner's item 17,
-  // OLDBAK (B), D = 14 days; library/upgrade-copies.ts): never at the upgrading start, a restore's or a self-test's,
+  // OLDBAK (B), D = 14 days; library/backup/upgrade-copies.ts): never at the upgrading start, a restore's or a self-test's,
   // and only after a clean quit its files show, read before the library opened (lastRun, above; not
   // startup.cleanQuit, which a first start or an unreadable saved show also gives).
   removeUpgradeCopies({
@@ -5718,7 +5755,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       ? readManual(guideFiles)
       : { ok: false, message: 'Only Drashti’s own window can read the manual: open it from Help.' },
   );
-  // Every printer's one test (the Manual's, a running order's, a kirtan's words'; shared/print-waits.ts): never while
+  // Every printer's one test (the Manual's, a running order's, a kirtan's words'; shared/words/print-waits.ts): never while
   // the show is live (the lead's call of 20 Nov 2026): anything up, or the stream on air or recording, as Trim's and
   // the conversions' background work waits; since alpha.22 also while a video waits at Cue or goes out in a crossfade
   // (a22-review-print S1). A test can say the stream is on air.
@@ -6101,7 +6138,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     return turn.then(() => way.done);
   });
 
-  // What holds a save the operator asked for (alpha.22, the owner's "Trim on a row"; shared/save-waits.ts): a row's
+  // What holds a save the operator asked for (alpha.22, the owner's "Trim on a row"; shared/library/save-waits.ts): a row's
   // Trim, Edit Video's Save and Export clip… wait only while a video or a sound plays, the stream is on air (the tests'
   // hook too) or a recording goes on, never for a still slide, a picture or the Wallpaper up; in the operator's words.
   // A video or a sound that does not go round no longer holds them once it has played to its end (alpha.23), by the
@@ -6216,7 +6253,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     // Export clip… (and Also add the clip to Media) is a save the operator asked for (alpha.22).
     saveIdle,
     gpuStatus,
-    // Tests only (never a packaged Drashti; tests/e2e/video-copies.spec.ts): DRASHTI_TEST_DECODE_HARDWARE=none.
+    // Tests only (never a packaged Drashti; tests/e2e/video-edit/video-copies.spec.ts): DRASHTI_TEST_DECODE_HARDWARE=none.
     testComputer: copiesTestComputer(packaged(), sw),
     freeBytes: diskFreeBytes,
     pickDest: async (name, container) => {
@@ -6309,7 +6346,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     offConversionActivity();
     conversions.close();
   });
-  // ---- Drashti's own sound with everything else (Session 55, Part 7; main/sound/, shared/sound.ts) ----------------
+  // ---- Drashti's own sound with everything else (Session 55, Part 7; main/sound/, shared/video-and-sound/sound.ts) ----------------
   // Each video's and sound's loudness and length read once in the background (an import's first, the library's a
   // while after the start), and a From a Link… video's points set past its black and silence (never on air).
   /** The files a From a Link… download gave the import, by path, until the import has read them. */
@@ -6904,7 +6941,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       sendToOperator(IPC.app.notice, { text });
     else startNotice = startNotice ? `${startNotice}\n\n${text}` : text;
   };
-  // Chromium's own list of what was typed, in the page that asks (ui/edit-undo.ts).
+  // Chromium's own list of what was typed, in the page that asks (ui/panels/edit-undo.ts).
   handle(IPC.app.undoTyping, (e, how) => {
     if (how === 'redo') e.sender.redo();
     else e.sender.undo();
@@ -6990,7 +7027,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   );
   // The deck slide the operator points at (C3, Session 58: Q57-26): its first clip loaded ahead, where a click on its
   // row starts it, by every screen that loads what comes next (each output's Preloader, a node's too), never while
-  // this computer is short of memory (main/point-ahead.ts).
+  // this computer is short of memory (main/playlists/point-ahead.ts).
   const pointAhead = new PointAhead({
     deckAt: (t) => playable.order(t.presentationId, t.arrangementId)?.slides[t.slideIndex]?.slide.deck,
     styleOf: (id) => lowerThirds.get(id)?.look.style ?? null,
@@ -7302,7 +7339,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   drainSourceEdits = () => slideEdits.drainSourcePreparation();
   stops.add('editor source generations', cancelSourceEdits);
   // The QR code… window's logo and Download… (Q60-28): Choose a Picture… and Download… are the system's own dialogs,
-  // and every picture of a code is made, and read back, in the QR worker, off Main's thread (library/qr-service.ts).
+  // and every picture of a code is made, and read back, in the QR worker, off Main's thread (library/qr/qr-service.ts).
   const qr = new QrService({
     settings,
     mediaDir,
@@ -7952,7 +7989,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       log.info(line);
     },
   });
-  // ---- Lower Thirds (Session 44, shared/lower-thirds.ts): the library's, shown and hidden as engine commands --
+  // ---- Lower Thirds (Session 44, shared/lower-thirds/lower-thirds.ts): the library's, shown and hidden as engine commands --
   const lowerThirds = new LowerThirdRepo(db);
   // Those deleted before this start can no longer be undone.
   lowerThirds.purge();
@@ -8201,7 +8238,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   });
 
   // ---- the local network ----------------------------------------------------------
-  // Phones and tablets on the mandir's Wi-Fi, once paired (README "The local network"). Off until
+  // Phones and tablets on the mandir's Wi-Fi, once paired (docs/reference/phones.md). Off until
   // the operator turns it on (Pro Mode only); the server runs in a worker of its own.
   /** The playlist open in Pro Mode's window, as it says. */
   let openInPro: string | null = null;
@@ -8266,7 +8303,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       playlist: itemId !== null && playlist ? playlist.name : null,
     };
   };
-  // The playlists an earlier Drashti shared with its phones, and what its phones left half sent (network/phone-files.ts).
+  // The playlists an earlier Drashti shared with its phones, and what its phones left half sent (network/phones/phone-files.ts).
   const phoneFiles = new PhoneFiles({
     settings,
     playlists,
@@ -8809,7 +8846,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       sendToOperator(IPC.nodes.thumbs, thumbs);
     },
     // A paired computer's screen could not play a video (Q60-44, the owner's answer A): it keeps what it showed; the
-    // video plays on everywhere else, and the operator is told, once for each node and showing (media/cannot-play.ts).
+    // video plays on everywhere else, and the operator is told, once for each node and showing (media/playing/cannot-play.ts).
     videoCue: (nodeId, report) => {
       if (
         screenRepo.screen(report.screenId)?.nodeId !== nodeId ||
@@ -9011,11 +9048,11 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       log.info(warmUpEndLine(name, warmUpEnd));
       // Which path it took at its cap: the rest drawn at once (sc-warm), on a line of its own.
       if (warmUpEnd.atOnce) log.info(warmUpAtOnceLine(name));
-      // One drawn whole: an output opened from now on draws without a warm-up of its own (outputs/outputs-warm.ts), and
+      // One drawn whole: an output opened from now on draws without a warm-up of its own (outputs/warm-up/outputs-warm.ts), and
       // so does the stream's page (Session 60, X21), never by one begun before the GPU process stopped (alpha.31).
       const counted = outputsWarmed.ended(warmUpEnd, e.sender.id);
       if (counted) streamPageWarmUp.hallEnded(warmUpEnd);
-      // Every pass of it drawn: none at the next start (outputs/warmed-before.ts).
+      // Every pass of it drawn: none at the next start (outputs/warm-up/warmed-before.ts).
       if (warmUpEnd.whole) warmedBefore.drewWhole('hall');
     }
     // Its page's first painted frame, once per page: the start's last phase line (Sessions 31–36, PERF-1).
@@ -9056,7 +9093,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       if (missingFonts.join('|') !== before) nodes.localOutputsChanged();
       hearReport(heartbeat, screenId, r);
       // A deck's step clip with no first frame there yet (alpha.28, the owner's "Measure, then show"): LIVE says it is
-      // starting on that screen while its report says so, from 2 s after its step went up (outputs/deck-clip-starting.ts).
+      // starting on that screen while its report says so, from 2 s after its step went up (outputs/warm-up/deck-clip-starting.ts).
       const deckClipLog = liveLines.deckClipsHeard(
         screenId,
         deckClipsIn(r.deckClips),
@@ -9527,7 +9564,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       return playlistFileFailure(error instanceof M3uError ? error.message : fileProblem(error, 'write'));
     }
   });
-  // ---- a playlist's running order (alpha.22; main/running-order.ts) ----------------------------------
+  // ---- a playlist's running order (alpha.22; main/playlists/running-order.ts) ----------------------------------
   // For the sanchalak, the anchor and the sound desk before a sabha: one of the operator's playlists (never a folder,
   // a template or an audio playlist), read as it is now. Copy running order puts its plain lines on the clipboard, by
   // the main process (a page's own clipboard is refused: windows/security.ts).
@@ -9548,7 +9585,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       () => ({ ok: false, message: 'The running order could not be copied: try again.' }) as const,
     );
   });
-  // Print running order… and Save running order as PDF…: from a hidden window as the manual is (main/manual-print.ts),
+  // Print running order… and Save running order as PDF…: from a hidden window as the manual is (main/guides/manual-print.ts),
   // one page at a time across every printer, and never while the show is live (printingLive, the Manual's).
   const runningOrderPrinter = new RunningOrderPrinter({
     source: (playlistId) => runningOrderSource(playlistId),
@@ -9941,7 +9978,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       : null,
   );
   // Snapshot (alpha.20, the time bar's ⋯; the owner's "Yes, all A" to Q60-39 P6 (d) A): the frame on the screens, made
-  // from the video's own file (media/snapshot.ts), a PNG in Media through the import, never put up. Pro Mode's.
+  // from the video's own file (media/pictures/snapshot.ts), a PNG in Media through the import, never put up. Pro Mode's.
   handle(IPC.media.snapshot, (e, playing) => {
     const ref = playingSchema.safeParse(playing);
     if (!fromOperator(e) || !ref.success)
@@ -10063,7 +10100,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   };
   handle(IPC.media.notOnScreens, (e) => (fromOperator(e) ? notOnList() : []));
   // Play on a video a screen said it could not play is followed by the take-off (the owner's QA23-HALLDROP-1 (b),
-  // "Take it off at Play (Rec.)", as his Q60-31; media/not-on-screens-follow.ts).
+  // "Take it off at Play (Rec.)", as his Q60-31; media/playing/not-on-screens-follow.ts).
   liveLines.connectPlay({
     later: (run) => {
       setImmediate(run);
@@ -10132,7 +10169,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     const kind = errorKindWords(code);
     const detail = words === '' ? '' : `: ${cutText(words, 300, '…')}`;
     // No first frame within FIRST_FRAME_MS (Q60-44): heeded from Main's own screens, what the hall sees; LIVE's or the
-    // stream's page alone only logs it (shared/no-picture.ts).
+    // stream's page alone only logs it (shared/screens/no-picture.ts).
     if ((code === NO_FIRST_FRAME || code === NO_START_IN_TIME) && screenId === undefined) {
       log.info(
         `A video had ${kind} on ${whereWords([where])}: ${mediaId}; left up (only a screen’s takes it off)`,
@@ -10212,7 +10249,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     return screens.snapshot();
   });
   // The screens' changes, as the window's requests and a phone's make them alike (Session 54: the phone as a full
-  // Drashti, network/desktop-answers.ts). Only the window's own request ever says it agreed to cover the controls.
+  // Drashti, network/phones/desktop-answers.ts). Only the window's own request ever says it agreed to cover the controls.
   const screenChanges = {
     createGroup: (name: unknown) => screens.createGroup(name),
     setGroupRole: (id: unknown, role: unknown) => {
@@ -10492,7 +10529,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     return null;
   });
   // The stream's page drew its warm-up whole (K15): a hall screen decided from then draws the show at once, never
-  // holding the stream's frames with a warm-up of its own (outputs/outputs-warm.ts). From the stream's page only, its
+  // holding the stream's frames with a warm-up of its own (outputs/warm-up/outputs-warm.ts). From the stream's page only, its
   // one word only: anything else, and a hall screen warms itself up as before.
   handle(IPC.stream.pageWarmUp, (e, word: unknown) => {
     if (streaming.isProgram(e.sender)) outputsWarmed.streamSaid(word);
@@ -10585,7 +10622,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   // The screens' pages only: an output, the stream's page, and the operator window's pictures of them.
   const screenPage = (e: IpcMainInvokeEvent) =>
     fromOperator(e) || manager.screenIdFor(e.sender.id) !== undefined || streaming.isProgram(e.sender);
-  /** Who asks (outputs/stage-preview.ts liveAnswer): the Stage preview, or a screen's page. */
+  /** Who asks (outputs/setup/stage-preview.ts liveAnswer): the Stage preview, or a screen's page. */
   const livePage = (e: IpcMainInvokeEvent) => ({
     preview: isStagePreview(e.sender.id),
     screen: screenPage(e),
@@ -10719,7 +10756,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     }
     return null;
   });
-  // ---- the opening (Session 55, the owner's brief of 3 Nov 2026; alpha.16, his words of 11 Nov: shared/opening.ts) ---
+  // ---- the opening (Session 55, the owner's brief of 3 Nov 2026; alpha.16, his words of 11 Nov: shared/wallpapers/opening.ts) ---
   // Two seconds as Drashti starts, over the operator window only, decided once (opening/opening-start.ts); its photo
   // and the pack's sound kept with the library and changed in File › Opening… (Pro Mode). Never their names in the log.
   const opening = new OpeningService({
@@ -11243,7 +11280,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   app.on('browser-window-created', (_event, window) => watchQuitRefusal(window));
 
   // Playing the opening, it opens on the lamp-light reveal's warm field, never black (alpha.28, the owner's look of
-  // 11 Dec 2026: shared/opening-light.ts); its own colour again once the opening is over (openingOver).
+  // 11 Dec 2026: shared/wallpapers/opening-light.ts); its own colour again once the opening is over (openingOver).
   operatorOnField = opening.coming();
   operatorWindow = createOperatorWindow(
     appearance.background(),
@@ -11358,7 +11395,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   // Whether this computer plays HEVC video (Session 51), unless a test gave the answer: asked once the operator window
   // has loaded, and again at its next load while it could not be told. Never of the operator window itself (question
   // 36): Chromium holds the page that asks until the GPU process has said which video decoders it has (about 15 s on
-  // CI's Mac late in a run), so a page of its own asks (convert/hevc-page.ts), made before the audio player. The
+  // CI's Mac late in a run), so a page of its own asks (convert/plan/hevc-page.ts), made before the audio player. The
   // imports waiting for the answer go on then, and the operator window is told (Media offers to convert HEVC only once
   // it knows this computer cannot play it).
   let hevcPage: HevcPage | null = null;
@@ -11834,7 +11871,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       ? warmUpFact(warmUps, operatorWindow, 'the LIVE picture').noGpu === true
       : false,
   );
-  // Its warm-up from start to start (alpha.31, outputs/warmed-before.ts): drawn whole; or asked, whether it needs none,
+  // Its warm-up from start to start (alpha.31, outputs/warm-up/warmed-before.ts): drawn whole; or asked, whether it needs none,
   // answered no only once the hall's screens have warmed up, as it begins then.
   handle(IPC.app.liveWarmUp, async (e, word) => {
     if (!fromOperator(e)) return false;
@@ -12117,7 +12154,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     reloadOperator: () => {
       operatorWindow?.webContents.reload();
     },
-    // The window with the keyboard takes back its own: what is typed in its field, or its last change (ui/edit-undo.ts).
+    // The window with the keyboard takes back its own: what is typed in its field, or its last change (ui/panels/edit-undo.ts).
     undo: { accelerator: acceleratorFor('undo'), run: askEditing(IPC.app.undo) },
     redo: { run: askEditing(IPC.app.redo) },
     uncoverControls: { accelerator: uncoverAccelerator, run: uncover },

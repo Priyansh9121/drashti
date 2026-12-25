@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import type { TextElement } from '../../../shared/model';
-import { AudioPlaylistRepo } from '../audio-playlists';
-import type { Db } from '../database';
-import { MessageRepo } from '../messages';
-import { PresentationRepo } from '../presentations';
-import { TimerRepo } from '../timers';
+import type { TextElement } from '../../../shared/slides/model';
+import { AudioPlaylistRepo } from '../media/audio-playlists';
+import type { Db } from '../base/database';
+import { MessageRepo } from '../show/messages';
+import { PresentationRepo } from '../library/presentations';
+import { TimerRepo } from '../show/timers';
 
 /*
  * For tests only: a library larger than any mandir's, made of placeholder words written here. At 1 it has 3,000

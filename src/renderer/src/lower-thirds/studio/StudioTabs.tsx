@@ -1,34 +1,49 @@
-import { isLowerThirdStyle30 } from '../../../../shared/lower-third-identity-30';
+import { isLowerThirdStyle30 } from '../../../../shared/lower-thirds/templates/lower-third-identity';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
-import { animationById } from '../../../../shared/lower-third-animations';
-import { fontChoice, LOWER_THIRD_FONT_CHOICES, nearestWeight } from '../../../../shared/lower-third-fonts';
-import { ANIMATION_QUICK_WORDS, findAnimations } from '../../../../shared/lower-third-search';
+import { animationById } from '../../../../shared/lower-thirds/designs/lower-third-animations';
+import {
+  fontChoice,
+  LOWER_THIRD_FONT_CHOICES,
+  nearestWeight,
+} from '../../../../shared/lower-thirds/templates/lower-third-fonts';
+import {
+  ANIMATION_QUICK_WORDS,
+  findAnimations,
+} from '../../../../shared/lower-thirds/templates/lower-third-search';
 import {
   findReviewedPicks29,
   reviewedPickNote29,
   studioAnimationName,
-} from '../../../../shared/lower-third-picker-29';
+} from '../../../../shared/lower-thirds/templates/lower-third-picker';
 import {
   OFFERED_MOTIONS,
   outName,
   styleChoices,
   withTemplateOwn,
-} from '../../../../shared/lower-third-studio';
-import { DEFAULT_ACCENT, MOTION_NAMES, STYLE_NAMES } from '../../../../shared/lower-third-styles';
-import type { LowerThirdAlign, LowerThirdFont, LowerThirdWeight } from '../../../../shared/lower-thirds';
+} from '../../../../shared/lower-thirds/templates/lower-third-studio';
+import {
+  DEFAULT_ACCENT,
+  MOTION_NAMES,
+  STYLE_NAMES,
+} from '../../../../shared/lower-thirds/templates/lower-third-styles';
+import type {
+  LowerThirdAlign,
+  LowerThirdFont,
+  LowerThirdWeight,
+} from '../../../../shared/lower-thirds/lower-thirds';
 import {
   LOWER_THIRD_ALIGNS,
   LOWER_THIRD_BOTTOM,
   LOWER_THIRD_SECONDS,
   LOWER_THIRD_SIZE,
-} from '../../../../shared/lower-thirds';
-import { mediaUrl } from '../../../../shared/media';
+} from '../../../../shared/lower-thirds/lower-thirds';
+import { mediaUrl } from '../../../../shared/video-and-sound/media';
 import { systemPrefersReducedMotion } from '../../motion/policy';
-import { useReviewedEnvironment } from '../../render/lower-third-29-environment';
-import { Button } from '../../ui/Button';
-import { cx } from '../../ui/cx';
-import { ColorInput, Field, NumberInput, Select, Slider } from '../../ui/Field';
+import { useReviewedEnvironment } from '../../render/lower-third/lower-third-environment';
+import { Button } from '../../ui/buttons/Button';
+import { cx } from '../../ui/drawing/cx';
+import { ColorInput, Field, NumberInput, Select, Slider } from '../../ui/panels/Field';
 import { Choices } from './Choices';
 import { FindBox } from './FindBox';
 import { change, changeLook, leaveOut, playAgain, useStudio } from './studio-store';
@@ -368,7 +383,7 @@ function AnimationList({
 const ways = (n: number, way: 'in' | 'out') => `${String(n)} way${n === 1 ? '' : 's'} ${way}`;
 const designs = (n: number) => `${String(n)} design${n === 1 ? '' : 's'}`;
 
-/** What the preview can show here (render/lower-third-29-environment.ts decides from the same), for the note. */
+/** What the preview can show here (render/lower-third/lower-third-environment.ts decides from the same), for the note. */
 function previewFacts() {
   const root = typeof document === 'undefined' ? undefined : document.documentElement.dataset;
   return {

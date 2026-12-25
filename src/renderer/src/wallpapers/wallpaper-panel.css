@@ -3,7 +3,7 @@
 @container wallpapers (width < 14rem) {
   [data-testid='wallpapers']:not([data-wallpaper-picker-panel])
     [data-testid='wallpapers-import']
-    [data-console-work-label30] {
+    [data-console-work-label] {
     display: none;
   }
 }

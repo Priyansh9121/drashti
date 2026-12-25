@@ -56,7 +56,7 @@ type Follow = (run: () => void) => () => void;
 
 /**
  * Close `lock` as `operator` first shows. At the next turn, as it always was, with no operator window to wait for: the
- * library is put in order first (library/in-order.ts has a window of its own) or Drashti did not open. At once as
+ * library is put in order first (library/backup/in-order.ts has a window of its own) or Drashti did not open. At once as
  * Drashti quits, its access is taken away or the operator window is gone. LOCK_GOES_AFTER_MS from now it is gone for
  * sure: a page that hangs does not answer a close, and nothing on it needs keeping.
  */

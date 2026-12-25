@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Db } from '../db/database';
-import { AudioPlaylistRepo } from '../db/audio-playlists';
+import type { Db } from '../db/base/database';
+import { AudioPlaylistRepo } from '../db/media/audio-playlists';
 import type { CommandResult, EngineCommand } from '../../shared/engine/commands';
 import type { MusicService } from './music-service';
 

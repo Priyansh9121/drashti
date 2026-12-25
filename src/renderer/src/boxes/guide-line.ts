@@ -1,4 +1,4 @@
-import { LIGHT_STATES } from '../../../shared/appearance/appearances';
+import { LIGHT_STATES } from '../../../shared/appearance/colours/appearances';
 
 /*
  * What Drashti draws over a slide in its editors (alpha.31): a slide may be light, dark or a photograph, so every line

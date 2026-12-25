@@ -1,4 +1,4 @@
-import { type TimerState, zeroAt } from '../../../../shared/timers';
+import { type TimerState, zeroAt } from '../../../../shared/messages-and-timers/timers';
 import type { ShowFrame } from './frame';
 import { type Shown, showMoment } from './moment';
 

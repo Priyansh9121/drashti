@@ -1,4 +1,4 @@
-import type { CameraAccess } from '../../shared/video-inputs';
+import type { CameraAccess } from '../../shared/video-and-sound/video-inputs';
 
 /*
  * Whether Drashti may use this computer's cameras (Session 50), as the system says. A Mac asks the person at it

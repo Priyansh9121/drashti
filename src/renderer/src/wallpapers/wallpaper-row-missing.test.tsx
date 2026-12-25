@@ -1,8 +1,8 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { wallpaperMissing } from '../../../shared/wallpaper-missing';
-import type { Wallpaper, WallpapersView } from '../../../shared/wallpapers';
+import { wallpaperMissing } from '../../../shared/wallpapers/wallpaper-missing';
+import type { Wallpaper, WallpapersView } from '../../../shared/wallpapers/wallpapers';
 import { WALLPAPER_ROW_MISSING_NOTE, WallpaperRowView } from './WallpaperRow';
 
 /*

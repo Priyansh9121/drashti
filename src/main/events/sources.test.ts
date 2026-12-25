@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { DeckEffect, DeckSlide } from '../../shared/deck';
+import type { DeckEffect, DeckSlide } from '../../shared/decks/deck';
 import { initialEngineState, type EngineState, type SlideLayer } from '../../shared/engine/state';
-import type { RenderSlide, TextElement, TextRun } from '../../shared/model';
-import type { StreamStatus } from '../../shared/stream';
+import type { RenderSlide, TextElement, TextRun } from '../../shared/slides/model';
+import type { StreamStatus } from '../../shared/stream/stream';
 import { engineEvents, screenEvents, streamEvents } from './sources';
 
 /*
@@ -120,7 +120,7 @@ describe('events from the show', () => {
 
 /*
  * A PowerPoint deck's slide Drashti plays itself (W6's review L11): events out says what the screens show at the click
- * showing, as the stills and a phone draw it (shared/deck-show.ts's deckSlideAt), never a later click's words, nor the
+ * showing, as the stills and a phone draw it (shared/decks/deck-show.ts's deckSlideAt), never a later click's words, nor the
  * words of a shape that has gone; and says it again at each click, Back's too. A deck's slide shown as clips, and every
  * other slide, as before.
  */

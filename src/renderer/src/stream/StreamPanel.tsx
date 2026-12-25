@@ -1,17 +1,17 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import type { StreamStatus } from '../../../shared/stream';
-import { STREAM_PRESETS } from '../../../shared/stream';
+import type { StreamStatus } from '../../../shared/stream/stream';
+import { STREAM_PRESETS } from '../../../shared/stream/stream';
 import { DialogAsk } from '../help/WhatIsThis';
 import { GroupLanguages } from '../screens/GroupLanguages';
 import { connectScreens, useScreens } from '../screens/screens-store';
-import { Tooltip } from '../ui/Tooltip';
-import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { Dialog } from '../ui/Dialog';
-import { Camera, Mic, ScreenShare, Settings } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { SectionTitle } from '../ui/Panel';
-import { Loading } from '../ui/States';
+import { Tooltip } from '../ui/panels/Tooltip';
+import { Button } from '../ui/buttons/Button';
+import { cx } from '../ui/drawing/cx';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { Camera, Mic, ScreenShare, Settings } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { SectionTitle } from '../ui/panels/Panel';
+import { Loading } from '../ui/panels/States';
 import { LAYOUT_SHOWS, LayoutSwitch } from './LayoutSwitch';
 import { type LevelSource, usePreview } from './preview';
 import { OnAirControls, RecordingControls } from './StreamControls';
@@ -35,7 +35,7 @@ const PROGRAM_MAX_HEIGHT = 'max-h-[calc(100vh_-_17rem)]';
 /**
  * The level's fill in Windows' contrast themes (forced colours): a background alone, which the system paints in the
  * theme's Canvas, so the meter stood empty while its words said "Too loud" (alpha.27, ui-top11's A pass). Kept out of
- * that and filled with the theme's highlight, as a progress bar's is (ui/progress-forced-colors.css); its edge is
+ * that and filled with the theme's highlight, as a progress bar's is (ui/numbers/progress-forced-colors.css); its edge is
  * already the theme's (a border).
  */
 const FORCED_FILL = 'forced-colors:bg-[Highlight] forced-colors:forced-color-adjust-none';

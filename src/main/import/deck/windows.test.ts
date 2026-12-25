@@ -12,7 +12,7 @@ import {
   POWERPOINT_WINDOWS_SHOWN_SCRIPT,
   type PowerShellRunner,
   type Ran,
-} from '../deck-converters';
+} from '../decks/deck-converters';
 
 /*
  * PowerPoint on Windows making a deck's movie (Session 54, C2), from Microsoft's documentation: CI has no Office,

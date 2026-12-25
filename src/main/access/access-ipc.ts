@@ -1,7 +1,7 @@
 import { BrowserWindow, type BrowserWindowConstructorOptions, screen } from 'electron';
-import type { OpeningWork } from '../../shared/access';
-import { IPC } from '../../shared/ipc';
-import { cutText } from '../../shared/text';
+import type { OpeningWork } from '../../shared/access/access';
+import { IPC } from '../../shared/bridge/ipc';
+import { cutText } from '../../shared/words/text';
 import { handle } from '../ipc/handle';
 import { loadPage } from '../windows/renderer';
 import { sendToPage } from '../windows/send';
@@ -57,7 +57,7 @@ export function createLockWindow(background: string): BrowserWindow {
   });
 }
 
-/** The same page, small, with one line: what is done to the library before Drashti opens (library/in-order.ts). */
+/** The same page, small, with one line: what is done to the library before Drashti opens (library/backup/in-order.ts). */
 export function createOpeningWindow(background: string, doing: OpeningWork): BrowserWindow {
   return beforeDrashti(background, { width: 480, height: 200, resizable: false }, { doing });
 }

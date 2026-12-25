@@ -1,42 +1,42 @@
-import type { TimerShow } from '../../../../shared/timer-look';
-import { chicks } from './chicks';
-import { circle, circleTime } from './circle';
-import { crystal } from './crystal';
-import { crystalRow } from './crystal-plain';
-import { cubes, cubesTime } from './cubes';
-import { diyas, diyasTime } from './diyas';
-import { drums, drumsTime } from './drums';
-import { elephant, elephantTime } from './elephant';
-import { film, filmTime } from './film';
-import { flaps, flapsTime } from './flaps';
-import { flight } from './flight';
-import { flightTime } from './flight-way';
+import type { TimerShow } from '../../../../shared/messages-and-timers/timer-look';
+import { chicks } from './chicks/chicks';
+import { circle, circleTime } from './others/circle';
+import { crystal } from './crystal/crystal';
+import { crystalRow } from './crystal/crystal-plain';
+import { cubes, cubesTime } from './others/cubes';
+import { diyas, diyasTime } from './diyas/diyas';
+import { drums, drumsTime } from './others/drums';
+import { elephant, elephantTime } from './elephant/elephant';
+import { film, filmTime } from './others/film';
+import { flaps, flapsTime } from './others/flaps';
+import { flight } from './flight/flight';
+import { flightTime } from './flight/flight-way';
 import type { DrawShow, ShowFrame } from './frame';
-import { garland, garlandTime } from './garland';
-import { fuse } from './fuse';
-import { chicksTime } from './henhouse';
+import { garland, garlandTime } from './garland/garland';
+import { fuse } from './rocket/fuse';
+import { chicksTime } from './chicks/henhouse';
 import { type Cell, cells } from './kit';
-import { lion, lionTime } from './lion';
-import { liquid } from './liquid';
-import { lotus, lotusTime } from './lotus';
-import { mandir, mandirTime } from './mandir';
-import { mercury } from './mercury';
-import { neon, neonTime } from './neon';
-import { penguins } from './penguins';
-import { placeOf } from './penguins-snow';
-import { popcorn, popcornTime } from './popcorn';
-import { race } from './race';
-import { groundOf, numbersOn } from './race-toys';
-import { rangoli, rangoliTime } from './rangoli';
-import { ring, ringTime } from './ring';
-import { rocket, rocketTime } from './rocket';
-import { sand, sandTime } from './sand';
-import { sparks } from './sparks';
-import { universes, universesTime } from './universes';
-import { volcano, volcanoTime } from './volcano';
-import { GAP, watch, watchTime } from './watch';
+import { lion, lionTime } from './lion/lion';
+import { liquid } from './others/liquid';
+import { lotus, lotusTime } from './lotus/lotus';
+import { mandir, mandirTime } from './mandir/mandir';
+import { mercury } from './mercury/mercury';
+import { neon, neonTime } from './others/neon';
+import { penguins } from './penguins/penguins';
+import { placeOf } from './penguins/penguins-snow';
+import { popcorn, popcornTime } from './others/popcorn';
+import { race } from './race/race';
+import { groundOf, numbersOn } from './race/race-toys';
+import { rangoli, rangoliTime } from './rangoli/rangoli';
+import { ring, ringTime } from './others/ring';
+import { rocket, rocketTime } from './rocket/rocket';
+import { sand, sandTime } from './sand/sand';
+import { sparks } from './others/sparks';
+import { universes, universesTime } from './universes/universes';
+import { volcano, volcanoTime } from './volcano/volcano';
+import { GAP, watch, watchTime } from './watch/watch';
 
-/** Every animated timer (alpha.31), by its name in shared/timer-look.ts. */
+/** Every animated timer (alpha.31), by its name in shared/messages-and-timers/timer-look.ts. */
 export const SHOWS: Record<TimerShow, DrawShow> = {
   volcano,
   rocket,

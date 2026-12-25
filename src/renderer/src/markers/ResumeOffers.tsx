@@ -1,16 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import { type Playing, playingNow } from '../../../shared/engine/playing';
-import { dayWords, resumeOffered, type ResumePoint, resumeWords } from '../../../shared/play-history';
+import {
+  dayWords,
+  resumeOffered,
+  type ResumePoint,
+  resumeWords,
+} from '../../../shared/playlists/play-history';
 import { useEngine } from '../engine/engine-store';
 import { dispatch } from '../operator/actions';
-import { useNow } from '../render/useNow';
-import { Button } from '../ui/Button';
-import { RotateCcw } from '../ui/icons';
+import { useNow } from '../render/timer/useNow';
+import { Button } from '../ui/buttons/Button';
+import { RotateCcw } from '../ui/drawing/icons';
 
 /*
  * Resume where it stopped (alpha.20: the owner's Q60-34 item 3 and his "Yes, all A" to Q60-39, P1 A and P6 (j) A), under
  * the time bars in both modes: the background video or the sound, 10 minutes or longer, taken off part-way the last time
- * (main/media/play-history.ts keeps where), starts at its start as always, and for its first 30 seconds "Resume at 23:15"
+ * (main/media/playing/play-history.ts keeps where), starts at its start as always, and for its first 30 seconds "Resume at 23:15"
  * is offered. Pressed, it is the engine's own move (as a marker's jump), so every screen, the stream and the sound land
  * there together. Nothing moves by itself, and it is gone once pressed, after 30 seconds, or once it plays past there.
  */

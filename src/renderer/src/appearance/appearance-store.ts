@@ -3,11 +3,15 @@ import {
   arrangementOrDefault,
   type ArrangementId,
   type ArrangementSelection,
-} from '../../../shared/appearance/arrangements';
-import { arrangementChoiceCommand } from '../../../shared/appearance/combination-selection';
-import type { AppearanceView, InterfaceMotion, OwnAppearance } from '../../../shared/appearance/appearances';
-import type { ChosenSwitches } from '../../../shared/appearance/switches';
-import { revealColours31 } from '../motion/window-change31';
+} from '../../../shared/appearance/arrangements/arrangements';
+import { arrangementChoiceCommand } from '../../../shared/appearance/combinations/combination-selection';
+import type {
+  AppearanceView,
+  InterfaceMotion,
+  OwnAppearance,
+} from '../../../shared/appearance/colours/appearances';
+import type { ChosenSwitches } from '../../../shared/appearance/switches/switches';
+import { revealColours31 } from '../motion/showpieces/window-change';
 
 /*
  * The Appearance window (Sessions 39–40): open from View › Appearance…, what it shows (every appearance, the

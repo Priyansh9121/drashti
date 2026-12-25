@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { mediaUrl } from '../../shared/media';
+import { mediaUrl } from '../../shared/video-and-sound/media';
 import {
   openingChoiceSchema,
   type OpeningEnd,
@@ -15,13 +15,13 @@ import {
   openingSoundUrl,
   type OpeningView,
   readOpening,
-} from '../../shared/opening';
+} from '../../shared/wallpapers/opening';
 import { dropSoundCopy, keepSoundCopy, openingSoundPath, readPack, saveOpeningCopy } from './opening-files';
 import { openingAtStart } from './opening-start';
 
 /*
  * The opening in the main process (Session 55, the owner's brief of 3 Nov 2026; alpha.16, his words of 11 Nov 2026:
- * shared/opening.ts says what it is): kept with the library's settings ("opening", no migration: alpha.15's several
+ * shared/wallpapers/opening.ts says what it is): kept with the library's settings ("opening", no migration: alpha.15's several
  * photos and lines read as its first photo), decided once as the operator window opens (opening-start.ts), and changed
  * only from File › Opening… in Pro Mode. With no photo chosen, Drashti's default photo (opening-photo.ts; the lamp
  * should its file be missing), never with a sound. The log says whether it played and why not, never the name of its

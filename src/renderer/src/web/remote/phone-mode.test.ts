@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { type EngineState, initialEngineState } from '../../../../shared/engine/state';
-import type { PresentationDoc } from '../../../../shared/library';
-import type { RemoteSimple } from '../../../../shared/network-phone';
-import type { PlaylistItemInfo } from '../../../../shared/playlists';
+import type { PresentationDoc } from '../../../../shared/library/library';
+import type { RemoteSimple } from '../../../../shared/phones/network-phone';
+import type { PlaylistItemInfo } from '../../../../shared/playlists/playlists';
 import { deckLiveIn, focusesShow, focusWatch, phoneControls } from './phone-mode';
 
 /*

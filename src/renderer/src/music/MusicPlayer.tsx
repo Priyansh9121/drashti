@@ -1,18 +1,18 @@
 import { useMemo, useRef } from 'react';
-import { musicLeftMs } from '../../../shared/playlist-playback';
-import type { MusicPlaylist } from '../../../shared/music';
-import { wallAhead } from '../../../shared/wall-clock';
+import { musicLeftMs } from '../../../shared/playlists/playlist-playback';
+import type { MusicPlaylist } from '../../../shared/video-and-sound/music';
+import { wallAhead } from '../../../shared/messages-and-timers/wall-clock';
 import { useEngine } from '../engine/engine-store';
-import { useShowBesideMusic } from '../engine/show-on31';
+import { useShowBesideMusic } from '../engine/show-on';
 import { barNow, playingRows } from '../markers/playing-rows';
 import { SkipButtons } from '../markers/SkipButtons';
 import { skipsOf } from '../markers/skips';
 import { dispatch as dispatchCommand } from '../operator/actions';
-import { useMode } from '../operator/mode-store';
-import { useNow } from '../render/useNow';
-import { Button, IconButton } from '../ui/Button';
-import { chunk31 } from '../ui/chunk31';
-import { ConsoleIcon30 } from '../ui/ConsoleButtonPaint30';
+import { useMode } from '../operator/top-bar/mode-store';
+import { useNow } from '../render/timer/useNow';
+import { Button, IconButton } from '../ui/buttons/Button';
+import { chunk31 } from '../ui/chunk';
+import { ConsoleIcon30 } from '../ui/buttons/ConsoleButtonPaint';
 import {
   CassetteTape,
   Disc3,
@@ -23,10 +23,10 @@ import {
   Shuffle,
   SkipBack,
   SkipForward,
-} from '../ui/icons';
-import { usePersistentState } from '../ui/persist';
-import { Tooltip } from '../ui/Tooltip';
-import { Truncate } from '../ui/Truncate';
+} from '../ui/drawing/icons';
+import { usePersistentState } from '../ui/panels/persist';
+import { Tooltip } from '../ui/panels/Tooltip';
+import { Truncate } from '../ui/lists/Truncate';
 import { musicAction } from './music-store';
 import { MUSIC_ROW, PLAY_WORDS, wordsHidden } from './play-words';
 import { playedShare } from './tape';
@@ -40,7 +40,7 @@ import './music-player.css';
  * stands there with nothing playing too, as high as it is, so nothing under it moves as music starts. In a tool drawer too
  * short for the picture it is three lines: the name, the time and the keys (music-player.css).
  *
- * It turns only while the song truly sounds, and never beside anything the hall sees (show-on31.ts): in a sabha only its
+ * It turns only while the song truly sounds, and never beside anything the hall sees (show-on.ts): in a sabha only its
  * time counts.
  */
 

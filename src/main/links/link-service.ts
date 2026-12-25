@@ -11,8 +11,8 @@ import {
 } from 'node:fs';
 import { lstat, mkdir, realpath, rm, statfs, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative, sep } from 'node:path';
-import { cutText } from '../../shared/text';
-import { formatBytes } from '../../shared/format';
+import { cutText } from '../../shared/words/text';
+import { formatBytes } from '../../shared/words/format';
 import {
   aboveTheSetting,
   checkLink,
@@ -38,7 +38,7 @@ import {
   takenKind,
   waitingKind,
   type YouTubeChoice,
-} from '../../shared/links';
+} from '../../shared/library/links';
 import { fileProblem } from '../plain-errors';
 import { publishNamedFile, downloadName, safeName } from './names';
 import {
@@ -54,7 +54,7 @@ import type { YtDlpLaunch } from './youtube-run';
 import { killTree } from './youtube-tools';
 import { markFromInternet } from './zone';
 import type { FolderFile } from '../playlists/folder-playlist';
-import { kindRank, partsInFolderOrder } from '../../shared/folder-order';
+import { kindRank, partsInFolderOrder } from '../../shared/playlists/folder-order';
 
 /*
  * Import from a Link, the main process's side (Session 25b). One link at a

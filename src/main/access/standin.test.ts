@@ -9,7 +9,7 @@ import {
   type LinkPageAnswer,
 } from '../../../tests/access-core';
 import { accessStandIn, type AccessStandIn } from '../../../tests/access-standin';
-import { canonicalJson } from '../../shared/access-protocol';
+import { canonicalJson } from '../../shared/access/access-protocol';
 
 /*
  * The stand-in list on 127.0.0.1 that every end-to-end test lets Drashti in through (Session 54, E1,

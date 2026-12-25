@@ -3,12 +3,12 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { nearestApprovedColour30 } from '../../shared/appearance/approved-look30';
-import { DRAFT_ARRANGEMENTS } from '../../shared/appearance/combination-manifest';
+import { nearestApprovedColour30 } from '../../shared/appearance/colours/approved-look';
+import { DRAFT_ARRANGEMENTS } from '../../shared/appearance/combinations/combination-manifest';
 import {
   createCombinationProvider,
   type CombinationProvider,
-} from '../../shared/appearance/combination-provider.fixture';
+} from '../../shared/appearance/combinations/combination-provider.fixture';
 import { APPEARANCE_FILE } from './appearance-file';
 import {
   AppearanceService,

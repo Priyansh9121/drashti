@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type AudienceTimerLook, DEFAULT_TIMER_LOOK, TIMER_SHOWS } from '../../../../shared/timer-look';
-import type { TimerState } from '../../../../shared/timers';
+import {
+  type AudienceTimerLook,
+  DEFAULT_TIMER_LOOK,
+  TIMER_SHOWS,
+} from '../../../../shared/messages-and-timers/timer-look';
+import type { TimerState } from '../../../../shared/messages-and-timers/timers';
 import { type DrawShow, END_MS, type ShowFrame } from './frame';
 import type * as Kit from './kit';
 import { showMoment, standing } from './moment';
@@ -1067,8 +1071,8 @@ it(
 
 it('the volcano’s sky goes down to the picture’s foot, however high its crater stands: no black strip over the far ridges', async () => {
   await justOpened();
-  const { laySky } = await import('./volcano-fire');
-  const { stand } = await import('./mountain');
+  const { laySky } = await import('./volcano/volcano-fire');
+  const { stand } = await import('./volcano/mountain');
   for (const [w, h, lip] of [
     [1920, 1080, 0.55],
     [1920, 1080, 0.661],

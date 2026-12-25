@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import type { Wallpaper, WallpapersView } from '../../../shared/wallpapers';
-import { useUndo } from '../library/undo';
+import type { Wallpaper, WallpapersView } from '../../../shared/wallpapers/wallpapers';
+import { useUndo } from '../library/undo/undo';
 import { putUpAsWallpaper, useWallpapers } from './wallpaper-store';
 
 /** The main process's wallpapers, as much of them as these need. */

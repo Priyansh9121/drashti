@@ -4,22 +4,22 @@ import type * as FsPromises from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ConvertService } from '../convert/convert-service';
-import { frameAtOrBefore } from '../convert/frame-at';
-import { keyframeOf } from '../convert/trim-saves';
-import { openDatabase } from '../db/database';
-import { run } from '../import/deck-converters';
-import { writeFrame } from '../media/snapshot';
-import { PreviewMaker } from '../network/previews';
-import { RenditionMaker } from '../network/renditions';
-import { termDeafChild, type TermDeafChild } from '../testing/term-deaf-child';
+import { ConvertService } from '../convert/plan/convert-service';
+import { frameAtOrBefore } from '../convert/edit/frame-at';
+import { keyframeOf } from '../convert/trim/trim-saves';
+import { openDatabase } from '../db/base/database';
+import { run } from '../import/decks/deck-converters';
+import { writeFrame } from '../media/pictures/snapshot';
+import { PreviewMaker } from '../network/pictures/previews';
+import { RenditionMaker } from '../network/pictures/renditions';
+import { termDeafChild, type TermDeafChild } from '../testing/processes/term-deaf-child';
 import { ProgramSender } from '../video-out/program-sender';
 
 /*
  * robust27 R27-1, the native children outside the stream pipeline (encwatch2 has the pipeline's): a child Drashti asks
  * to end (SIGTERM) and that never reads it (a wedged FFmpeg, a recogniser deep in its model, a program stuck in a
  * write) is killed (SIGKILL) KILL_AFTER_TERM_MS (3 s) later, so it never outlives its work, and what waited on it
- * settles. Each row's child is a stand-in that ignores SIGTERM (testing/term-deaf-child.ts): nothing is started.
+ * settles. Each row's child is a stand-in that ignores SIGTERM (testing/processes/term-deaf-child.ts): nothing is started.
  * Then the files' own words: no ask to end (a bare kill()) is left anywhere in them, and quitting (the main
  * process's stops, the network worker's stop) kills every child still ending.
  */
@@ -29,7 +29,7 @@ vi.mock('node:child_process', async (original) => {
   const actual = await original<typeof ChildProcesses>();
   return { ...actual, spawn, default: { ...actual, spawn } };
 });
-vi.mock('../convert/read-info', () => ({
+vi.mock('../convert/plan/read-info', () => ({
   PROBE_MS: 30_000,
   readInfo: () => Promise.resolve({ durationMs: 1000, video: null, audio: { codec: 'wmav2' } }),
 }));
@@ -323,13 +323,13 @@ describe("robust27 R27-1: the files' own words", () => {
 
   it('no child in them is only asked to end (a bare kill(), SIGTERM, and nothing after)', () => {
     const files = [
-      'network/previews.ts',
-      'network/renditions.ts',
-      'media/snapshot.ts',
-      'convert/frame-at.ts',
-      'convert/trim-saves.ts',
-      'convert/convert-service.ts',
-      'import/deck-converters.ts',
+      'network/pictures/previews.ts',
+      'network/pictures/renditions.ts',
+      'media/pictures/snapshot.ts',
+      'convert/edit/frame-at.ts',
+      'convert/trim/trim-saves.ts',
+      'convert/plan/convert-service.ts',
+      'import/decks/deck-converters.ts',
       'video-out/program-sender.ts',
     ];
     const bare = files.flatMap((file) =>

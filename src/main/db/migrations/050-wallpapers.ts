@@ -1,5 +1,5 @@
 /**
- * Migration 50: wallpapers (Session 55, Part 6, shared/wallpapers.ts) and what a video's playlist row does when it
+ * Migration 50: wallpapers (Session 55, Part 6, shared/wallpapers/wallpapers.ts) and what a video's playlist row does when it
  * ends. A wallpaper is its name, how long each of its pictures is up and the fade into the next, in the list's order;
  * its pictures (media rows, in their order) are in wallpaper_pictures. Deleting one only marks it (`deleted_at`), so
  * Undo can bring it back; marked ones go for good when Drashti next starts. The chosen one is a setting

@@ -4,17 +4,17 @@ import {
   controllerRequestSchema,
   controllerReplySchema,
   type ControllerReply,
-} from '../../shared/controller-actions';
+} from '../../shared/controls/controller-actions';
 import type { Installer } from '../update/installer';
 import { UpdateService } from '../update/update-service';
 import { electronUpdateFetch } from '../update/electron-fetch';
-import { cueReadyWord, nodeCueWord } from '../engine/cue-ready-word';
+import { cueReadyWord, nodeCueWord } from '../engine/videos/cue-ready-word';
 import { basename, join } from 'node:path';
 import { EngineMirror } from '../../shared/engine/mirror';
 import { MainAccess } from './main-access';
 import type { EngineSnapshotMessage } from '../../shared/engine/protocol';
 import { ENGINE_STATE_VERSION, type EngineState, initialEngineState } from '../../shared/engine/state';
-import { IPC } from '../../shared/ipc';
+import { IPC } from '../../shared/bridge/ipc';
 import {
   blurMediaId,
   copyMediaId,
@@ -23,13 +23,13 @@ import {
   MEDIA_ID_PATTERN,
   MEDIA_SCHEME,
   mediaUrl,
-} from '../../shared/media';
-import { saveStill } from '../media/stills';
-import { sharpenStep } from '../../shared/picture-look';
-import { picturesWithLocalDisplayCopies } from '../../shared/picture-display';
-import { mediaInState } from '../../shared/node-media';
-import { NO_PICTURE } from '../../shared/no-picture';
-import { NOTHING_POINTED, type Pointed, samePointed } from '../../shared/point-ahead';
+} from '../../shared/video-and-sound/media';
+import { saveStill } from '../media/pictures/stills';
+import { sharpenStep } from '../../shared/slides/picture-look';
+import { picturesWithLocalDisplayCopies } from '../../shared/slides/picture-display';
+import { mediaInState } from '../../shared/nodes/node-media';
+import { NO_PICTURE } from '../../shared/screens/no-picture';
+import { NOTHING_POINTED, type Pointed, samePointed } from '../../shared/playlists/point-ahead';
 import {
   DEFAULT_NODE_PORT,
   type LinkState,
@@ -41,56 +41,56 @@ import {
   type NodeView,
   type NodeViewResult,
   type ToNode,
-} from '../../shared/nodes';
+} from '../../shared/nodes/nodes';
 import {
   mediaWantListSchema,
   nodeNameFrom,
   nodeScreenListSchema,
   nodeControllerContextSchema,
-} from '../../shared/nodes-schema';
-import type { DisplayInfo, OutputContext, OutputReport, ScreenConfig } from '../../shared/screens';
-import { missingFontsIn } from '../../shared/screens';
-import { hallPictureOfScreens } from '../../shared/stage-layouts';
-import type { CrashFile } from '../crash-files';
-import type { CrashFilesChoice, DiagnosticsInput, NodeDiagnosticsInput } from '../diagnostics';
-import { writeDiagnosticsFile } from '../diagnostics';
-import { blankQuoted } from '../log-commands';
-import { type LogPeriod, periodText } from '../../shared/log-period';
+} from '../../shared/nodes/nodes-schema';
+import type { DisplayInfo, OutputContext, OutputReport, ScreenConfig } from '../../shared/screens/screens';
+import { missingFontsIn } from '../../shared/screens/screens';
+import { hallPictureOfScreens } from '../../shared/stage/stage-layouts';
+import type { CrashFile } from '../logs/crash-files';
+import type { CrashFilesChoice, DiagnosticsInput, NodeDiagnosticsInput } from '../logs/diagnostics';
+import { writeDiagnosticsFile } from '../logs/diagnostics';
+import { blankQuoted } from '../logs/log-commands';
+import { type LogPeriod, periodText } from '../../shared/help/log-period';
 import { handle } from '../ipc/handle';
-import { hearRenderErrors } from '../render-errors-ipc';
-import { CHECK_EVERY_MS, OutputHeartbeat, TEST_GRACES, hearReport } from '../outputs/heartbeat';
-import { HEARTBEAT_KEEPS_A_PAGE } from '../../shared/screens-summary';
-import { judgedOutputs } from '../outputs/judged-outputs';
-import { keepsRestartingLine, keptLine, restartsWords } from '../outputs/heartbeat-words';
-import { log } from '../log';
+import { hearRenderErrors } from '../logs/render-errors-ipc';
+import { CHECK_EVERY_MS, OutputHeartbeat, TEST_GRACES, hearReport } from '../outputs/watch/heartbeat';
+import { HEARTBEAT_KEEPS_A_PAGE } from '../../shared/screens/screens-summary';
+import { judgedOutputs } from '../outputs/watch/judged-outputs';
+import { keepsRestartingLine, keptLine, restartsWords } from '../outputs/watch/heartbeat-words';
+import { log } from '../logs/log';
 import { handleMediaRequest, mediaRequestOf } from '../media/media-protocol';
 import {
   createOutputWindow,
   listDisplays,
   showDisplayNumber,
   watchDisplays,
-} from '../outputs/electron-outputs';
+} from '../outputs/setup/electron-outputs';
 import { OutputManager } from '../outputs/output-manager';
-import { onQuitRefused } from '../outputs/quit-refused';
+import { onQuitRefused } from '../outputs/watch/quit-refused';
 import { NodeQuit } from './node-quit';
-import type { SleepGuard } from '../outputs/sleep-guard';
-import type { SelfTestResult } from '../selftest';
-import { runNodeWatchdogSelfTest } from '../selftest';
+import type { SleepGuard } from '../outputs/watch/sleep-guard';
+import type { SelfTestResult } from '../app/selftest/selftest';
+import { runNodeWatchdogSelfTest } from '../app/selftest/selftest';
 import { IpcTransport } from '../transport/ipc-transport';
-import type { RendererWatchdog, WatchdogEvent, WatchTarget } from '../watchdog';
+import type { RendererWatchdog, WatchdogEvent, WatchTarget } from '../app/selftest/watchdog';
 import { windowIcon } from '../windows/app-icon';
 import { diagnosticsMarked, keepTitleMarked, markedTitle } from '../windows/diagnostics-mark';
 import { pageAlive, sendToPage } from '../windows/send';
 import { loadPage } from '../windows/renderer';
-import { watchLoadFailures } from '../outputs/load-failures';
+import { watchLoadFailures } from '../outputs/watch/load-failures';
 import { screenOfPage } from '../outputs/output-of-page';
-import { screenLabels } from '../../shared/screen-labels';
-import { followOutputs, type WarmUpChoices, warmUpFact } from '../outputs/warm-up-choice';
+import { screenLabels } from '../../shared/screens/screen-labels';
+import { followOutputs, type WarmUpChoices, warmUpFact } from '../outputs/warm-up/warm-up-choice';
 import { secureWebPreferences } from '../windows/web-preferences';
 import { LinkClient, openMediaFromMain, pairWithMain, postReportToMain } from './link-client';
-import { isReportId, readReportDraft } from '../../shared/report';
-import type { GuideFiles } from '../guides';
-import { readManual } from '../manual-service';
+import { isReportId, readReportDraft } from '../../shared/help/report';
+import type { GuideFiles } from '../guides/guides';
+import { readManual } from '../guides/manual-service';
 import type {
   DiagnosticsTextJob,
   DiagnosticsTextMade,
@@ -102,9 +102,9 @@ import { takeWindow } from '../report/window-picture';
 import { MediaCache } from './media-cache';
 import { NodeCueCopying, subscribedWord } from './node-cue-copying';
 import { NodeStore, PairingSaver, ShowSaver, type NodeFile } from './node-state';
-import { cutText, plural } from '../../shared/text';
-import { packaged, sw, swMs } from '../switches';
-import { type ClockStyle, validClockStyle } from '../../shared/format';
+import { cutText, plural } from '../../shared/words/text';
+import { packaged, sw, swMs } from '../app/switches';
+import { type ClockStyle, validClockStyle } from '../../shared/words/format';
 
 /*
  * Drashti as a Node (Session 13): no library, no show controls and no sound.
@@ -1189,7 +1189,7 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
   // The output page's own requests: the show, its screen, and how it draws.
   handle(IPC.engine.videoCueReady, (event, cueId, kind, ready) => {
     const cue = snapshot().state.videoCue;
-    // Read as Main reads its own pages' word, a ready taken back (U4) included (engine/cue-ready-word.ts).
+    // Read as Main reads its own pages' word, a ready taken back (U4) included (engine/videos/cue-ready-word.ts).
     const report = nodeCueWord({
       kind,
       cueId,
@@ -1290,8 +1290,8 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
   handle(IPC.media.reportLength, () => null);
   // A showing one of this node's screens could not play (Q60-44, the owner's answer A of 20 Nov 2026; ledger G-A14):
   // its element failed, its first frame never came, or its picture cannot be drawn here (x36's sound only). The screen
-  // keeps what it showed (its page's slots, render/background-slots.ts), never black; Main is told and tells its
-  // operator, while the video plays on everywhere else (main/media/cannot-play.ts). Not while this node's copy of the
+  // keeps what it showed (its page's slots, render/wallpaper/background-slots.ts), never black; Main is told and tells its
+  // operator, while the video plays on everywhere else (main/media/playing/cannot-play.ts). Not while this node's copy of the
   // file is still on its way: its landing tries it again.
   const tellMain = (sender: number, mediaId: unknown, startedAt: unknown, code: unknown, words: unknown) => {
     const screenId = manager.screenIdFor(sender);

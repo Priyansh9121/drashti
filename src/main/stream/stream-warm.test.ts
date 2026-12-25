@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OutputsWarmedHere } from '../outputs/outputs-warm';
+import { OutputsWarmedHere } from '../outputs/warm-up/outputs-warm';
 import { StreamPageWarmUp } from './stream-warm';
 
 /*

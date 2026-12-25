@@ -1,6 +1,10 @@
-import { LiquidHeart30 } from '../ui/LiquidHeart30';
+import { LiquidHeart30 } from '../ui/drawing/LiquidHeart';
 import { useId, useState } from 'react';
-import type { AppearanceView, InterfaceMotion, OwnAppearance } from '../../../shared/appearance/appearances';
+import type {
+  AppearanceView,
+  InterfaceMotion,
+  OwnAppearance,
+} from '../../../shared/appearance/colours/appearances';
 import {
   BLACK,
   familyOf,
@@ -8,21 +12,21 @@ import {
   OWN_FAMILY,
   WHITE,
   type Appearance,
-} from '../../../shared/appearance/appearances';
-import { AS_THE_COLOUR, switchStyleOf } from '../../../shared/appearance/switches';
+} from '../../../shared/appearance/colours/appearances';
+import { AS_THE_COLOUR, switchStyleOf } from '../../../shared/appearance/switches/switches';
 import { SwitchesChoice } from './SwitchesChoice';
-import { Button } from '../ui/Button';
-import { listCard } from '../ui/cards';
-import { ChosenMark, choiceCard } from '../ui/choice';
-import { cx } from '../ui/cx';
-import { ConfirmDialog, Dialog } from '../ui/Dialog';
-import { SectionTitle } from '../ui/SectionTitle';
-import { TextInput } from '../ui/Field';
-import { Copy, Search } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { onePress, radioKeys, radioTabIndex } from '../ui/radio';
-import { Toggle } from '../ui/Toggle';
-import { TrashButton } from '../ui/TrashButton';
+import { Button } from '../ui/buttons/Button';
+import { listCard } from '../ui/lists/cards';
+import { ChosenMark, choiceCard } from '../ui/buttons/choice';
+import { cx } from '../ui/drawing/cx';
+import { ConfirmDialog, Dialog } from '../ui/dialogs/Dialog';
+import { SectionTitle } from '../ui/panels/SectionTitle';
+import { TextInput } from '../ui/panels/Field';
+import { Copy, Search } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { onePress, radioKeys, radioTabIndex } from '../ui/buttons/radio';
+import { Toggle } from '../ui/buttons/Toggle';
+import { TrashButton } from '../ui/buttons/TrashButton';
 import { CardPreview, DepthPreview } from './DepthPreview';
 import { ArrangementChoice } from './ArrangementChoice';
 import { DayChoice } from '../ui/switches/DaySwitch';
@@ -37,11 +41,11 @@ import {
   useAppearance,
   useArrangementSelection,
 } from './appearance-store';
-import { usePageReducedMotion } from '../render/page-reduced-motion';
+import { usePageReducedMotion } from '../render/slide/page-reduced-motion';
 import { OwnAppearanceForm, type OwnStart } from './OwnAppearanceForm';
-import { APPROVED_COLOURS_30 } from '../../../shared/appearance/approved-look30';
-import { CORE_DISPLAY_GROUP } from '../../../shared/appearance/combination-manifest';
-import { burst31 } from '../motion/burst31';
+import { APPROVED_COLOURS_30 } from '../../../shared/appearance/colours/approved-look';
+import { CORE_DISPLAY_GROUP } from '../../../shared/appearance/combinations/combination-manifest';
+import { burst31 } from '../motion/showpieces/burst';
 
 /*
  * The Appearance window (Sessions 39–40; View › Appearance…, Pro Mode): every appearance drawn as a small
@@ -160,7 +164,7 @@ export function MotionChoice({ motion }: { motion: InterfaceMotion }) {
               aria-checked={checked}
               tabIndex={radioTabIndex(checked, i, true)}
               data-testid="appearance-motion-choice"
-              data-tilt31=""
+              data-tilt=""
               data-motion-choice={m.id}
               onClick={() => {
                 choose(m.id);
@@ -298,8 +302,8 @@ export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
         aria-checked={checked}
         tabIndex={radioTabIndex(checked, i, ids.includes(chosen))}
         data-testid="appearance-choice"
-        data-console-pointer-light30=""
-        data-tilt31=""
+        data-console-pointer-light=""
+        data-tilt=""
         data-choice={c.id}
         data-autofocus={checked ? '' : undefined}
         onClick={() => {

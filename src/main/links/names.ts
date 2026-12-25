@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import { cutText } from '../../shared/text';
+import { cutText } from '../../shared/words/text';
 import { publishDownload, type PublicationOptions, type PublishedDownload } from './link-publication';
 
 /*

@@ -1,7 +1,7 @@
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { DEFAULT_MESSAGE_LOOK } from '../../../shared/message-look';
-import { MessageLookFields } from '../operator/MessageLook';
+import { DEFAULT_MESSAGE_LOOK } from '../../../shared/messages-and-timers/message-look';
+import { MessageLookFields } from '../operator/messages/MessageLook';
 import { BoxCanvas } from './BoxCanvas';
 
 /*
@@ -19,7 +19,7 @@ vi.mock('react', async (original) => ({
   },
   useMemo: (made: () => unknown) => made(),
 }));
-vi.mock('../render/useElementSize', () => ({ useElementSize: () => ({ width: 1048, height: 588 }) }));
+vi.mock('../render/slide/useElementSize', () => ({ useElementSize: () => ({ width: 1048, height: 588 }) }));
 
 type View = ReactElement<Record<string, unknown>>;
 const elements = (node: ReactNode): View[] =>

@@ -1,6 +1,6 @@
-import { STOP_FADE_MS } from '../../shared/access';
+import { STOP_FADE_MS } from '../../shared/access/access';
 import type { EngineState } from '../../shared/engine/state';
-import type { StreamStatus } from '../../shared/stream';
+import type { StreamStatus } from '../../shared/stream/stream';
 import { accessState, isLetIn, onAccessChange } from './gate';
 import type { ActivityKind } from './service';
 

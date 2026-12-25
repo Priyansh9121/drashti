@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { STREAM_PRESETS } from '../../../shared/stream';
-import { type ExitFirstChild, exitFirstChild } from '../../testing/exit-first-child';
+import { STREAM_PRESETS } from '../../../shared/stream/stream';
+import { type ExitFirstChild, exitFirstChild } from '../../testing/processes/exit-first-child';
 import { MkvWriter } from './mkv';
 import { partFile, STOP_EXIT_MS, STOP_KILL_MS, STOP_TERM_MS, StreamPipeline } from './pipeline';
 import { DRAIN_MS, type WorkerStatus } from './protocol';
@@ -16,7 +16,7 @@ import { DRAIN_MS, type WorkerStatus } from './protocol';
  * option B as ruled): through the usual reconnect, its waits and its count, with a reason; an encoder started again
  * keeps the place's clock (B), a try counts as working only after 30 s on air (B1), and a place on air whose encoder
  * starts again says so until its new try is on air (B2). The other places, the recording and a try that cannot start
- * are as they were. Every FFmpeg is a stand-in (testing/exit-first-child.ts) on a made-up clock: nothing is started
+ * are as they were. Every FFmpeg is a stand-in (testing/processes/exit-first-child.ts) on a made-up clock: nothing is started
  * and nothing goes anywhere. The key and the addresses are put together from words when the test runs.
  */
 

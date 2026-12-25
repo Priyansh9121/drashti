@@ -4,8 +4,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
-import { ACCESS_LIST_URL } from '../src/shared/access-config';
-import type { AccessComputer, AccessGrant } from '../src/shared/access-protocol';
+import { ACCESS_LIST_URL } from '../src/shared/access/access-config';
+import type { AccessComputer, AccessGrant } from '../src/shared/access/access-protocol';
 import {
   ACCESS_LIST_DIR,
   callBody,

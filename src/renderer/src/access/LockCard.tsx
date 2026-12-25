@@ -9,10 +9,10 @@ import {
   useRef,
   useState,
 } from 'react';
-import { answering31, play31 } from '../motion/answers31';
-import { CONSOLE_OUT30 } from '../motion/console-motion30';
-import type { DataAttributes } from '../ui/cx';
-import { Mark } from '../ui/Mark';
+import { answering31, play31 } from '../motion/answers/answers';
+import { CONSOLE_OUT30 } from '../motion/console/console-motion';
+import type { DataAttributes } from '../ui/drawing/cx';
+import { Mark } from '../ui/drawing/Mark';
 import type { WorldMood } from './AccessWorld';
 import './lock-card.css';
 
@@ -86,8 +86,8 @@ export function LockCard({
     stood.current = now;
     if (!was || !answering31()) return;
     const other = was.step !== step;
-    // A field refused shakes (motion/answers-bindings31.ts): that is the one movement then.
-    if (!other && (was.height === now.height || node.querySelector('[data-field-error31]'))) return;
+    // A field refused shakes (motion/answers/answers-bindings.ts): that is the one movement then.
+    if (!other && (was.height === now.height || node.querySelector('[data-field-error]'))) return;
     /** From where it stood, `y` px away, to where it is. */
     const glide = (part: string, y: number, start: Keyframe = {}, end: Keyframe = {}) => {
       const at = node.querySelector(`[data-lock-${part}]`);

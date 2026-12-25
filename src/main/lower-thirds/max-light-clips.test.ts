@@ -1,12 +1,15 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { animationById, animationFrame } from '../../shared/lower-third-animations';
-import { CHOREOGRAPHIES, CHOREOGRAPHY_IDS } from '../../shared/lower-third-choreographies';
-import { ALPHA28_DESIGNS } from '../../shared/lower-third-designs-28';
-import { MAX_LIGHT_IDS, MAX_LIGHTS } from '../../shared/lower-third-max';
+import { animationById, animationFrame } from '../../shared/lower-thirds/designs/lower-third-animations';
+import {
+  CHOREOGRAPHIES,
+  CHOREOGRAPHY_IDS,
+} from '../../shared/lower-thirds/designs/lower-third-choreographies';
+import { ALPHA28_DESIGNS } from '../../shared/lower-thirds/designs/lower-third-designs-28';
+import { MAX_LIGHT_IDS, MAX_LIGHTS } from '../../shared/lower-thirds/designs/lower-third-max';
 
-// The clips ship with the renderer (render/max-light.ts imports them); read here, where tests may read files.
+// The clips ship with the renderer (render/lower-third/max/max-light.ts imports them); read here, where tests may read files.
 const CLIPS = join(__dirname, '../../renderer/src/render/max');
 const MB = 1024 * 1024;
 const sizeOf = (dir: string): number =>

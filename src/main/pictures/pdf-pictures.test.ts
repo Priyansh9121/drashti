@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { ScreenConfig } from '../../shared/screens';
+import type { ScreenConfig } from '../../shared/screens/screens';
 import { PdfPictures, type PdfPicturesDeps, pictureSize } from './pdf-pictures';
 
 /*

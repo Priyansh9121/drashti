@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * Caps the crash files a CI run uploads with its Playwright report (Session 39). Each end-to-end test's Drashti
- * writes its crash files into the test's own folder (tests/e2e/helpers.ts), which Playwright keeps only when
+ * writes its crash files into the test's own folder (tests/e2e/helpers/helpers.ts), which Playwright keeps only when
  * the test fails (playwright.config.ts). A run where every test failed on a broken machine could keep
  * hundreds; this keeps the earliest, up to the cap, and lists what it left out (names and sizes only) in
  * <folder>/crash-files-left-out.txt.

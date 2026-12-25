@@ -19,8 +19,8 @@ import {
   slideEditorWindow,
   windowShowing,
   type PageGlobals,
-} from './helpers';
-import { alive } from './processes';
+} from './helpers/helpers';
+import { alive } from './helpers/processes';
 
 /*
  * alpha.31, sudden death: "Quit Drashti?" is only asked while a screen shows or the stream is on, so with nothing on the

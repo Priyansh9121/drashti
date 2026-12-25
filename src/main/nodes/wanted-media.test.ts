@@ -3,11 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { initialEngineState } from '../../shared/engine/state';
-import { displayMediaId } from '../../shared/media';
-import type { SlideElement } from '../../shared/model';
-import { openDatabase } from '../db/database';
-import { PlaylistRepo } from '../db/playlists';
-import { PresentationRepo } from '../db/presentations';
+import { displayMediaId } from '../../shared/video-and-sound/media';
+import type { SlideElement } from '../../shared/slides/model';
+import { openDatabase } from '../db/base/database';
+import { PlaylistRepo } from '../db/playlists/playlists';
+import { PresentationRepo } from '../db/library/presentations';
 import { RateGate } from './link-server';
 import { WantedMedia } from './wanted-media';
 

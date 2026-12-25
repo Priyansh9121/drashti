@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { DisplayInfo, ScreenConfig, ScreenState } from '../../../shared/screens';
+import type { DisplayInfo, ScreenConfig, ScreenState } from '../../../shared/screens/screens';
 import { DisplayCard } from './ScreensDashboard';
 
 /* The screens dashboard's card for one display: what it says of the screen on it (a23-heartbeat, review M1). */

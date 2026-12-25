@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { AGAIN_MS, wait } from './font-again';
-import { loadOnceDrawnAndIdle, onceDrawnAndIdle } from './once-drawn-idle';
+import { AGAIN_MS, wait } from './letters/font-again';
+import { loadOnceDrawnAndIdle, onceDrawnAndIdle } from './warm-up/once-drawn-idle';
 
 /** The style sheets on their way again, for every piece that waits for them. */
 let sheets: Promise<unknown> | null = null;
@@ -54,7 +54,7 @@ async function askedAgain<M>(ask: () => Promise<M>, time: number): Promise<M> {
 
 /**
  * A piece of what the screens draw with that a page's start does without, a chunk of its own (sc-pstart, for the
- * owner's older Intel Macs; tests/e2e/page-weight.spec.ts). Each page asks for it once it has drawn and is idle (200 ms
+ * owner's older Intel Macs; tests/e2e/start-and-quit/page-weight.spec.ts). Each page asks for it once it has drawn and is idle (200 ms
  * at most: a film leaves no idle moment), so it is there before it is first wanted. One that could not load (a phone or
  * a stage tablet whose Wi-Fi was gone for a moment) is asked for again by itself, 2, 10 and 30 s after (font-again.ts),
  * and by the next that draws with it.

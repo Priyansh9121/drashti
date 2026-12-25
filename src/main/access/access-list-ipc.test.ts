@@ -1,8 +1,8 @@
 import type { IpcMainInvokeEvent } from 'electron';
 import { describe, expect, it, vi } from 'vitest';
-import { NO_VIEW } from '../../shared/access-list';
-import { ACCESS_ERROR_TEXT } from '../../shared/access-protocol';
-import { IPC } from '../../shared/ipc';
+import { NO_VIEW } from '../../shared/access/access-list';
+import { ACCESS_ERROR_TEXT } from '../../shared/access/access-protocol';
+import { IPC } from '../../shared/bridge/ipc';
 import type { AccessList } from './access-list';
 import { handleAccessList } from './access-list-ipc';
 

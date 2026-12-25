@@ -2,8 +2,8 @@ import type { EngineState } from './state';
 
 /*
  * Black-out and the Wallpaper as Oops and Put it back leave them (alpha.24 bug hunt S2-2; QA24-OOPS-COVERS, the owner's
- * "Restore covers": as they were before the mistake). One rule for the show's engine (main/engine/one-at-a-time.ts,
- * coversBack) and the practice show (shared/practice.ts), so the practice works them as a show does.
+ * "Restore covers": as they were before the mistake). One rule for the show's engine (main/engine/show/one-at-a-time.ts,
+ * coversBack) and the practice show (shared/slides/practice.ts), so the practice works them as a show does.
  */
 
 /** Black-out and the Wallpaper, each on or off. */

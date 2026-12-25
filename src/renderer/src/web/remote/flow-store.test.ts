@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { NetworkChange } from '../../../../shared/network';
-import type { SabhaFlow, SabhaFlowSnapshot } from '../../../../shared/sabha-flow';
+import type { NetworkChange } from '../../../../shared/phones/network';
+import type { SabhaFlow, SabhaFlowSnapshot } from '../../../../shared/sabha-flow/sabha-flow';
 import {
   closeFlow,
   flowViews,

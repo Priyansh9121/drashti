@@ -1,18 +1,18 @@
 import { useMemo } from 'react';
-import { nativeDeckMotion, stepCount } from '../../../../shared/deck';
-import { stepOf } from '../../../../shared/deck-show';
+import { nativeDeckMotion, stepCount } from '../../../../shared/decks/deck';
+import { stepOf } from '../../../../shared/decks/deck-show';
 import type { EngineState } from '../../../../shared/engine/state';
-import { backgroundCueOf } from '../../../../shared/library';
-import { groupLookIn } from '../../../../shared/looks';
-import { hasEdit, shownSize } from '../../../../shared/picture-look';
-import { onSlideOf } from '../../../../shared/picture-on-slide';
-import type { OrderedSlide } from '../../../../shared/order';
+import { backgroundCueOf } from '../../../../shared/library/library';
+import { groupLookIn } from '../../../../shared/controls/looks';
+import { hasEdit, shownSize } from '../../../../shared/slides/picture-look';
+import { onSlideOf } from '../../../../shared/slides/picture-on-slide';
+import type { OrderedSlide } from '../../../../shared/playlists/order';
 import { useEngine } from '../../engine/engine-store';
-import { OBJECT_FIT } from '../../render/media-style';
-import { Looked, ScreenPictures } from '../../render/picture-looks';
-import { PreviewPicture } from '../../render/previews';
+import { OBJECT_FIT } from '../../render/wallpaper/media-style';
+import { Looked, ScreenPictures } from '../../render/slide/picture-looks';
+import { PreviewPicture } from '../../render/slide/previews';
 import { Scene } from '../../render/Scene';
-import { SlideView } from '../../render/SlideView';
+import { SlideView } from '../../render/slide/SlideView';
 import { useRemote } from '../remote/remote-store';
 import { DeckStepDrawn } from './DeckStepPage';
 import { frameInCanvas, frameInSlide, frameOfBackground, keptFraming, phoneZoomTarget } from './live-zoom';
@@ -22,7 +22,7 @@ import { setPageSize, useViewer, type ViewerPage } from './viewer-store';
  * The pages a phone or tablet looks at (Session 54, D1): what the screens show now, a presentation's slides in
  * their order (a PDF's or a deck's pages among them), and a picture. Each says how it is drawn, and (D2) when it is
  * what the screens show and where the picture the live zoom zooms is in it. Pictures are drawn as the phones draw them
- * (render/previews.tsx): at the size they are drawn, sharper as they are zoomed.
+ * (render/slide/previews.tsx): at the size they are drawn, sharper as they are zoomed.
  */
 
 /** The hall's picture as the remote draws it (the screens' canvas). */

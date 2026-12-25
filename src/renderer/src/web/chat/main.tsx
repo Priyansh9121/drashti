@@ -1,11 +1,11 @@
-import { installPhoneViewport30 } from '../phone-viewport30';
+import { installPhoneViewport30 } from '../phone-viewport';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '../../render/fonts.css';
+import '../../render/letters/fonts.css';
 import '../../styles/app.css';
 import '../layout-phone.css';
 import { ChatApp } from './ChatApp';
-import { reportRenderError } from '../../ui/render-errors';
+import { reportRenderError } from '../../ui/panels/render-errors';
 
 const stopPhoneViewport30 = installPhoneViewport30(document);
 window.addEventListener('pagehide', (event) => {

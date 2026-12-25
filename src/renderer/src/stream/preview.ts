@@ -1,6 +1,6 @@
 import type { RefObject } from 'react';
 import { useEffect, useState } from 'react';
-import { whenArrived } from '../ui/fold';
+import { whenArrived } from '../ui/panels/fold';
 import { levelMeter } from './level-meter';
 import { watchProgram } from './stream-store';
 
@@ -52,7 +52,7 @@ function levelSource(): LevelSource & { set(db: number): void } {
 
 /**
  * The longest a preview waits for the panel it sits in to arrive before it opens the stream's page anyway: the Stream
- * panel slides in over 180 ms (ui/transient-motion.css).
+ * panel slides in over 180 ms (ui/movement/transient-motion.css).
  */
 const PREVIEW_WAITS_MS = 400;
 

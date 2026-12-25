@@ -2,8 +2,8 @@ import { useMemo } from 'react';
 import { useEngine } from '../engine/engine-store';
 import { barNow, moveCommand, playingRows } from '../markers/playing-rows';
 import { dispatch } from '../operator/actions';
-import { useNow } from '../render/useNow';
-import { TimeBar } from '../ui/TimeBar';
+import { useNow } from '../render/timer/useNow';
+import { TimeBar } from '../ui/numbers/TimeBar';
 import { useSongWave } from './song-wave';
 
 /**

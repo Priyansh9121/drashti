@@ -2,14 +2,14 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { SlideElement } from '../../../shared/model';
-import type { PicturesResult } from '../../../shared/pictures';
-import { MEDIA_REF, type ParsedPresentation } from '../model';
-import { type PptxDeck, readPptxDeck } from '../pictures';
+import type { SlideElement } from '../../../shared/slides/model';
+import type { PicturesResult } from '../../../shared/slides/pictures';
+import { MEDIA_REF, type ParsedPresentation } from '../work/model';
+import { type PptxDeck, readPptxDeck } from '../pictures/pictures';
 import { writeMixedDeck } from '../testing/mixed-deck-fixture';
 import { runDeck } from './deck-flow';
 import { mixedPresentation, slideRoutes } from './mixed-deck';
-import { type NativePptx, prepareNativePptx } from './native-deck-import';
+import { type NativePptx, prepareNativePptx } from './powerpoint/native-deck-import';
 
 /*
  * alpha.28 (#9): a .pptx no app makes the movie of comes in slide by slide. Each slide own reading draws whole is its

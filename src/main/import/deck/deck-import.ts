@@ -1,30 +1,30 @@
 import { mkdir, rename } from 'node:fs/promises';
 import { basename, dirname, extname, isAbsolute, join, resolve } from 'node:path';
-import type { DeckMedia, DeckSlide, DeckStep } from '../../../shared/deck';
-import type { ImportIssue } from '../../../shared/import';
-import type { MediaElement, SlideElement } from '../../../shared/model';
-import { tidyNotes } from '../../../shared/pictures';
-import { cutText, plural } from '../../../shared/text';
-import { formatBytes } from '../../../shared/format';
-import { readInfo } from '../../convert/read-info';
+import type { DeckMedia, DeckSlide, DeckStep } from '../../../shared/decks/deck';
+import type { ImportIssue } from '../../../shared/library/import';
+import type { MediaElement, SlideElement } from '../../../shared/slides/model';
+import { tidyNotes } from '../../../shared/slides/pictures';
+import { cutText, plural } from '../../../shared/words/text';
+import { formatBytes } from '../../../shared/words/format';
+import { readInfo } from '../../convert/plan/read-info';
 import { nameFromFile } from '../formats/text';
-import type { ParsedCue, ParsedMediaRef, ParsedPresentation } from '../model';
-import { mediaRef } from '../model';
-import type { PptxDeck, PptxSlide } from '../pictures';
-import { withZip, writeEntry } from '../zip';
-import { fileNameOf, isNetworkPath, mayLookAt, pathFromReference, shareOf } from '../media-resolver';
+import type { ParsedCue, ParsedMediaRef, ParsedPresentation } from '../work/model';
+import { mediaRef } from '../work/model';
+import type { PptxDeck, PptxSlide } from '../pictures/pictures';
+import { withZip, writeEntry } from '../files/zip';
+import { fileNameOf, isNetworkPath, mayLookAt, pathFromReference, shareOf } from '../media/media-resolver';
 import { realPlaceAsync } from '../../media/contained';
-import type { BakedDeck, BakeFailure } from './bake';
+import type { BakedDeck, BakeFailure } from './keynote/bake';
 import { MAX_OFFSET_MS } from './cut';
 import { type Baker, movieChoice } from './plan';
-import { type PptxMedia, stepOfGroup } from './pptx-deck';
+import { type PptxMedia, stepOfGroup } from './powerpoint/pptx-deck';
 import { type FreeBytes, removeTaken, roomFor } from './parts-room';
 
 /*
  * A deck shown as it was, as the import writes it (Session 54, C2): one slide per shown slide, holding ONE picture
  * (its last step's last frame, so every place that draws a slide today shows it whole), each of the deck's videos
  * as a video on the slide at its box (so the time bar and the play bar apply), and beside them the slide's `deck`
- * (shared/deck.ts): its steps' clips and last frames, its own transition and its sound, and its videos and sounds
+ * (shared/decks/deck.ts): its steps' clips and last frames, its own transition and its sound, and its videos and sounds
  * with how the deck plays them. Every file is a media item hidden from the Media list, as a deck's pages are.
  *
  * Without the steps (no PowerPoint or Keynote to make them, the stream on air, a movie off its plan) the deck comes
@@ -33,7 +33,7 @@ import { type FreeBytes, removeTaken, roomFor } from './parts-room';
  *
  * A sound set to play across slides (Session 54: PowerPoint's Play Across Slides and "stop after N slides", Keynote's
  * soundtrack in its own PowerPoint copy) keeps how many slides it plays across: the deck's own with its steps, which
- * plays on the audio layer from its slide or its click (main/engine/across-slides.ts), or, as pictures, its slide's
+ * plays on the audio layer from its slide or its click (main/engine/videos/across-slides.ts), or, as pictures, its slide's
  * sound cue saying so.
  */
 

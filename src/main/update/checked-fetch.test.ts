@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { checkedUpdateFetch, updateHopAllowed, type UpdateFetch } from './checked-fetch';
 import { downloadFile } from './download';
-import { RateGate } from '../rate-gate';
+import { RateGate } from '../app/rate-gate';
 
 const root = 'https://github.com/o/r/releases/download/v1/placeholder.exe';
 const asset = 'https://release-assets.githubusercontent.com/github-production-release-asset/1/placeholder';

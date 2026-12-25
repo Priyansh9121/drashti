@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isLowerThirdAnimation } from '../lower-third-animations';
+import { isLowerThirdAnimation } from '../lower-thirds/designs/lower-third-animations';
 
 // The strict lowerThirdSchema and its values from v1.0.0-alpha.17. The animation registry is unchanged.
 const LOWER_THIRD_FONTS = [

@@ -2,11 +2,11 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { readPptxDeck } from '../pictures';
+import { readPptxDeck } from '../pictures/pictures';
 import { makeTestDeck, placeholderDeckMedia } from '../testing/make-deck';
-import { readZipEntries } from '../zip';
-import { prepareNativePptx } from './native-deck-import';
-import { copyZipReplacing } from './zip-copy';
+import { readZipEntries } from '../files/zip';
+import { prepareNativePptx } from './powerpoint/native-deck-import';
+import { copyZipReplacing } from './powerpoint/zip-copy';
 
 /*
  * Q58-13: a slide whose picture fill Drashti can't copy (its placeholder bytes are no PNG, as a picture over 32 MB or in

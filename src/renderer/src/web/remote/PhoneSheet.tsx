@@ -1,9 +1,9 @@
-import { useSheetDrag30 } from './sheet-drag30';
+import { useSheetDrag30 } from './sheet-drag';
 import { type ReactNode, useEffect, useId, useRef } from 'react';
-import { Button } from '../../ui/Button';
-import { useFocusTrap } from '../../ui/Dialog';
-import { X } from '../../ui/icons';
-import { Notice } from '../../ui/Notice';
+import { Button } from '../../ui/buttons/Button';
+import { useFocusTrap } from '../../ui/dialogs/Dialog';
+import { X } from '../../ui/drawing/icons';
+import { Notice } from '../../ui/dialogs/Notice';
 import { useTapNotice } from '../taps';
 
 /*
@@ -63,7 +63,7 @@ export function PhoneSheet({
     <div
       ref={root}
       role="dialog"
-      data-phone-sheet30=""
+      data-phone-sheet=""
       aria-modal="true"
       aria-labelledby={titleId}
       tabIndex={-1}
@@ -72,7 +72,7 @@ export function PhoneSheet({
     >
       <header
         {...sheetDrag30}
-        data-phone-sheet-handle30=""
+        data-phone-sheet-handle=""
         style={{ touchAction: 'none' }}
         className="flex shrink-0 items-center gap-2 border-b border-line bg-panel pt-[max(0.5rem,env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-2 pl-[max(0.75rem,env(safe-area-inset-left))]"
       >

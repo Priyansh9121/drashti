@@ -1,8 +1,8 @@
 import type * as ChildProcesses from 'node:child_process';
 import { Writable } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { STREAM_PRESETS } from '../../../shared/stream';
-import { type ExitFirstChild, exitFirstChild } from '../../testing/exit-first-child';
+import { STREAM_PRESETS } from '../../../shared/stream/stream';
+import { type ExitFirstChild, exitFirstChild } from '../../testing/processes/exit-first-child';
 import { CAP_MS, EncoderWatch, monotonic, STUCK_MS } from './encoder-watch';
 import { MkvWriter } from './mkv';
 import { PLACE_BOUND_MS, StreamPipeline } from './pipeline';
@@ -14,7 +14,7 @@ import type { WorkerStatus } from './protocol';
  * not act on an encoder that is slow but whose frame count still rises, one given no pictures (the worker held up),
  * one waking from sleep, or one stopped or started again on purpose. It starts the encoder again at most twice in any
  * 2 minutes, and the Stall watch's line is in the log before it does. Every FFmpeg is a stand-in
- * (testing/exit-first-child.ts) on made-up clocks: nothing is started and nothing goes anywhere. The key and the
+ * (testing/processes/exit-first-child.ts) on made-up clocks: nothing is started and nothing goes anywhere. The key and the
  * addresses are put together from words when the test runs.
  */
 

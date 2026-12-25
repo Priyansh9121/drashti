@@ -1,9 +1,9 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
-import type { OperatorAction } from '../../../shared/keymap';
-import { useLeftFolded } from '../operator/left-fold';
-import { dragKind, droppedIds, droppedPaths, dragsOver, hasFiles } from '../playlists/drag';
-import { GlideTip } from '../ui/GlideTip';
+import type { OperatorAction } from '../../../shared/controls/keymap';
+import { useLeftFolded } from '../operator/layout/columns/left-fold';
+import { dragKind, droppedIds, droppedPaths, dragsOver, hasFiles } from '../playlists/rows/drag';
+import { GlideTip } from '../ui/panels/GlideTip';
 import { addWallpaperFiles, addWallpapers } from './wallpaper-store';
 import { WallpaperRow, WallpaperSwitch } from './WallpaperRow';
 import { WallpaperPicker } from './WallpaperPicker';

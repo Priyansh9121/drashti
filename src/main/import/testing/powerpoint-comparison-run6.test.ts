@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { powerPointPlan } from '../deck/plan';
-import { readEditablePptx } from '../deck/editable-pptx';
-import { readPptxDeck } from '../pictures';
-import { readZipEntries } from '../zip';
+import { readEditablePptx } from '../deck/powerpoint/editable-pptx';
+import { readPptxDeck } from '../pictures/pictures';
+import { readZipEntries } from '../files/zip';
 import { COMPARISON_RUN6_MOTION, writeComparisonDeck } from './powerpoint-comparison-deck';
 import {
   POWERPOINT_TABLE_STYLES,

@@ -1,10 +1,10 @@
 import { app, type BrowserWindow, type IpcMainInvokeEvent, net, powerMonitor } from 'electron';
-import { ClockSetInAll } from '../engine/clock-step';
+import { ClockSetInAll } from '../engine/timers/clock-step';
 import { gateChannels } from '../ipc/handle';
-import { log } from '../log';
-import { installLockedMenu } from '../menu';
-import { LOCK_REASON_TEXT } from '../../shared/access';
-import { packaged, sw, swMs } from '../switches';
+import { log } from '../logs/log';
+import { installLockedMenu } from '../menu/menu';
+import { LOCK_REASON_TEXT } from '../../shared/access/access';
+import { packaged, sw, swMs } from '../app/switches';
 import { createLockWindow, registerAccessIpc } from './access-ipc';
 import { AccessClient, accessSwitches, accessTarget } from './client';
 import { electronTransport } from './electron-transport';

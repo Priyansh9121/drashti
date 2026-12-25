@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initialEngineState } from '../../../../shared/engine/state';
-import type { NetworkChange } from '../../../../shared/network';
-import type { RemoteSimple } from '../../../../shared/network-phone';
-import type { PlaylistItemInfo, PlaylistNode } from '../../../../shared/playlists';
+import type { NetworkChange } from '../../../../shared/phones/network';
+import type { RemoteSimple } from '../../../../shared/phones/network-phone';
+import type { PlaylistItemInfo, PlaylistNode } from '../../../../shared/playlists/playlists';
 import type * as RemoteStore from './remote-store';
 
 const feed = vi.hoisted(() => ({

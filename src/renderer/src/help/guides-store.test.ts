@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import type { GuideId } from '../../../shared/guides';
+import type { GuideId } from '../../../shared/help/guides';
 import { readGuides, useGuides } from './guides-store';
 
 it('each guide is read from the files once, however often the guides are opened; one that failed is asked for again', async () => {

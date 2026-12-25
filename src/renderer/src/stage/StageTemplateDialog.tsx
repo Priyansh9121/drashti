@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import type { EngineState } from '../../../shared/engine/state';
-import type { StageLayout } from '../../../shared/stage-layouts';
-import type { StageTemplate, TemplateTimerKind } from '../../../shared/stage-templates';
+import type { StageLayout } from '../../../shared/stage/stage-layouts';
+import type { StageTemplate, TemplateTimerKind } from '../../../shared/stage/stage-templates';
 import {
   freshName,
   STAGE_TEMPLATE_NAMES,
@@ -14,29 +14,29 @@ import {
   templateBoxes,
   templateTimer,
   templateTimerKinds,
-} from '../../../shared/stage-templates';
-import { TIMER_WORDS } from '../../../shared/timer-slides';
-import type { TimerState } from '../../../shared/timers';
-import { parseDuration, TIMER_KIND_NAMES, timerDuration } from '../../../shared/timers';
+} from '../../../shared/stage/stage-templates';
+import { TIMER_WORDS } from '../../../shared/messages-and-timers/timer-slides';
+import type { TimerState } from '../../../shared/messages-and-timers/timers';
+import { parseDuration, TIMER_KIND_NAMES, timerDuration } from '../../../shared/messages-and-timers/timers';
 import { getCurrentEngineState, useEngine } from '../engine/engine-store';
-import { PlacedInParent } from '../render/Placed';
-import { StageLayoutView } from '../render/StageLayoutView';
+import { PlacedInParent } from '../render/slide/Placed';
+import { StageLayoutView } from '../render/stage-screen/StageLayoutView';
 import { connectScreens, useScreens } from '../screens/screens-store';
-import { Button } from '../ui/Button';
-import { choiceCard } from '../ui/choice';
-import { Dialog } from '../ui/Dialog';
-import { Field, Select, TextInput } from '../ui/Field';
-import { LayoutTemplate } from '../ui/icons';
-import { Notice } from '../ui/Notice';
-import { radioKeys, radioTabIndex } from '../ui/radio';
-import { TimeInput } from '../ui/TimeInput';
-import { Checkbox } from '../ui/Toggle';
+import { Button } from '../ui/buttons/Button';
+import { choiceCard } from '../ui/buttons/choice';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { Field, Select, TextInput } from '../ui/panels/Field';
+import { LayoutTemplate } from '../ui/drawing/icons';
+import { Notice } from '../ui/dialogs/Notice';
+import { radioKeys, radioTabIndex } from '../ui/buttons/radio';
+import { TimeInput } from '../ui/numbers/TimeInput';
+import { Checkbox } from '../ui/buttons/Toggle';
 import { useHallPicture } from './hall-picture';
 import { save, startLayout, templateMade, useStageLayouts } from './stage-layouts-store';
 
 /*
  * New from a Template… (Session 54), in the stage layout editor: the ready-made stage layouts
- * (shared/stage-templates.ts; since Session 55 six, pravachan and anchoring the sixth) as a list of choices, beside a
+ * (shared/stage/stage-templates.ts; since Session 55 six, pravachan and anchoring the sixth) as a list of choices, beside a
  * live picture of what the stage would show with the one chosen; and the timer it shows: a new one, with the length
  * or the time of day asked (5:00 and 7:30 pm until another is typed; placeholder names), or one already in Timers.
  * Make the layout makes the timer, then the layout, shows it in the editor, and chooses it at once for every stage
@@ -237,7 +237,7 @@ export function StageTemplateDialog({ onClose }: { onClose: () => void }) {
                   aria-describedby={`${id}-${t}`}
                   tabIndex={radioTabIndex(chosen, i, true)}
                   data-testid="stage-template"
-                  data-tilt31=""
+                  data-tilt=""
                   data-template={t}
                   onClick={() => {
                     setTemplate(t);
@@ -278,7 +278,7 @@ export function StageTemplateDialog({ onClose }: { onClose: () => void }) {
             <fieldset className="space-y-2" data-testid="stage-template-timer">
               <legend className="mb-1 text-sm font-medium">The timer it shows</legend>
               <div className="flex flex-wrap gap-x-4 gap-y-3 text-sm">
-                <label data-tick31="" className="inline-flex items-center gap-2">
+                <label data-tick="" className="inline-flex items-center gap-2">
                   <input
                     type="radio"
                     name={`${id}-use`}
@@ -291,7 +291,7 @@ export function StageTemplateDialog({ onClose }: { onClose: () => void }) {
                   />
                   A new timer
                 </label>
-                <label data-tick31="" className="inline-flex items-center gap-2">
+                <label data-tick="" className="inline-flex items-center gap-2">
                   <input
                     type="radio"
                     name={`${id}-use`}

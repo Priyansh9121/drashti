@@ -1,12 +1,12 @@
-import type { BridgePage } from '../shared/bridge-page';
-export { pageOf } from '../shared/bridge-page';
-export type { BridgePage } from '../shared/bridge-page';
-import type { DrashtiBridge } from '../shared/bridge';
-import { bridgeMethodAllowed } from '../shared/ipc-policy';
+import type { BridgePage } from '../shared/bridge/bridge-page';
+export { pageOf } from '../shared/bridge/bridge-page';
+export type { BridgePage } from '../shared/bridge/bridge-page';
+import type { DrashtiBridge } from '../shared/bridge/bridge';
+import { bridgeMethodAllowed } from '../shared/bridge/ipc-policy';
 
 /*
  * Which of the bridge's groups each window's page gets (Sessions 31–36, ARCH-7): only those its own code
- * uses. src/main/release-checks/page-groups.test.ts walks each page's code from its entry and checks this
+ * uses. tests/rules/releasing/page-groups.test.ts walks each page's code from its entry and checks this
  * table against what it uses, both ways. The main process still checks every request as before: this is
  * defence in depth, so a page that something got into reaches no more than its own.
  */
@@ -138,13 +138,13 @@ export const PAGE_GROUPS: Record<BridgePage, readonly BridgeGroup[]> = {
     'tools',
   ],
   // The Lower Thirds studio (Session 55, Part 16): the lower thirds, and what is up (the engine's state, read only).
-  // Since alpha.22 its preview draws the hall's wallpaper as the screens do (render/WallpaperView.tsx), whose pictures'
+  // Since alpha.22 its preview draws the hall's wallpaper as the screens do (render/wallpaper/WallpaperView.tsx), whose pictures'
   // code reaches the library's looks (media) and a picture's file arriving again (output), as the slide editor's
   // does; the main process refuses their changes from here (only the operator window's).
   'lower-thirds': ['app', 'engine', 'lowerThirds', 'media', 'output'],
   // Picture in Picture's own window (alpha.28 P8, from the top bar): the show (what is up), the cameras and Media's
   // pictures and videos to choose from (read only), the remembered place of the next box, and the box's four engine
-  // commands through tools.command (shared/tool-windows.ts). Nothing of Messages, Timers or the quick bar.
+  // commands through tools.command (shared/controls/tool-windows.ts). Nothing of Messages, Timers or the quick bar.
   pip: ['app', 'engine', 'library', 'pip', 'tools', 'videoInputs', 'health'],
   // The slide editor's window (Session 55, Part 17a): a presentation's slides read and saved, the library's pictures,
   // videos and sounds to put on them (and their looks), the screens (their safe areas), video inputs, timers, and what

@@ -6,21 +6,21 @@ import type {
   EditSlidesResult,
   EditSourceUpdate,
   SlideLook,
-} from '../../../shared/slide-edit';
-import { legacyFontOf, slidesOf } from '../../../shared/slide-edit';
+} from '../../../shared/decks/slide-edit';
+import { legacyFontOf, slidesOf } from '../../../shared/decks/slide-edit';
 import { findSlide, lookOn } from './ops';
-import type { Measured } from '../render/measure';
-import type { Zoom } from './zoom';
-import type { PdfCanvasTool } from './pdf-marks';
-import { isPdfPage } from './pdf-context';
-import type { Point } from './geometry';
-import { groupedSelection } from '../../../shared/element-groups';
-import { sizeLook } from '../../../shared/slide-size';
-import { slideCanvas } from '../../../shared/document-page';
-import { LINE_WRITTEN_ANEW, PAGE_WRITTEN_ANEW, writeChangedPages } from '../../../shared/page-picture';
-import { WORDS_AS_PRINTED, WORDS_STAY } from '../../../shared/pdf-word-font';
-import { widthOfWords } from '../render/words-width';
-import { convertSourceContent, SourceConversionGate, sourceContentChanges } from './source-conversion';
+import type { Measured } from '../render/letters/measure';
+import type { Zoom } from './canvas/zoom';
+import type { PdfCanvasTool } from './pdf/pdf-marks';
+import { isPdfPage } from './pdf/pdf-context';
+import type { Point } from './canvas/geometry';
+import { groupedSelection } from '../../../shared/decks/element-groups';
+import { sizeLook } from '../../../shared/slides/slide-size';
+import { slideCanvas } from '../../../shared/pdf/document-page';
+import { LINE_WRITTEN_ANEW, PAGE_WRITTEN_ANEW, writeChangedPages } from '../../../shared/pdf/page-picture';
+import { WORDS_AS_PRINTED, WORDS_STAY } from '../../../shared/pdf/pdf-word-font';
+import { widthOfWords } from '../render/letters/words-width';
+import { convertSourceContent, SourceConversionGate, sourceContentChanges } from './source/source-conversion';
 
 /*
  * The slide editor: the presentation being edited (a copy, changed freely

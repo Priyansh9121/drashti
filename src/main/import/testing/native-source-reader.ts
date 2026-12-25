@@ -6,12 +6,12 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { sourceTimingDeck } from '../../../shared/deck-source-timing';
-import { EDITABLE_SOURCE_LIMITS, type PreparedSourcePage } from '../../../shared/editable-source';
-import { editablePdfPage } from '../../../shared/pdf-edit-page';
+import { sourceTimingDeck } from '../../../shared/decks/deck-source-timing';
+import { EDITABLE_SOURCE_LIMITS, type PreparedSourcePage } from '../../../shared/decks/editable-source';
+import { editablePdfPage } from '../../../shared/pdf/pdf-edit-page';
 import type { SourceReader } from '../../documents/source-reader';
 import { readEditableWithTiming } from '../../documents/pptx-source-timing';
-import { MEDIA_REF } from '../model';
+import { MEDIA_REF } from '../work/model';
 
 const require = createRequire(import.meta.url);
 // PDF.js loads Node canvas (including its font discovery) once. Collection owns that cold work,

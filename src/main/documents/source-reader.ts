@@ -1,4 +1,4 @@
-import type { PreparedSource, PreparedSourcePage } from '../../shared/editable-source';
+import type { PreparedSource, PreparedSourcePage } from '../../shared/decks/editable-source';
 
 export interface SourceRead {
   ext: 'pdf' | 'pptx';

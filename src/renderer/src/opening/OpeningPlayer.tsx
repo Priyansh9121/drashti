@@ -1,17 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { type OpeningPlan, OPENING_TIMES, OPENING_ZOOM } from '../../../shared/opening';
-import { cx } from '../ui/cx';
-import { Art } from '../ui/Art';
-import { LitLamp } from '../ui/Mark';
+import { type OpeningPlan, OPENING_TIMES, OPENING_ZOOM } from '../../../shared/wallpapers/opening';
+import { cx } from '../ui/drawing/cx';
+import { Art } from '../ui/drawing/Art';
+import { LitLamp } from '../ui/drawing/Mark';
 import type { OpeningFrame } from './opening-figures';
 import { type OpeningClip, type OpeningPath, openingPath, wantsMotion } from './opening-path';
 import { photoWait } from './opening-order';
 import { openingSound, type OpeningSoundPlayer } from './opening-sound';
-import { OPENING_REVEAL } from '../../../shared/opening-light';
+import { OPENING_REVEAL } from '../../../shared/wallpapers/opening-light';
 import { glowAtRest, glowFrames, glowGradient, revealLight } from './opening-reveal';
 
 /*
- * The opening as it plays (Session 55; alpha.16, the owner's words of 11 Nov 2026: shared/opening.ts): one photo for
+ * The opening as it plays (Session 55; alpha.16, the owner's words of 11 Nov 2026: shared/wallpapers/opening.ts): one photo for
  * two seconds, the mandir's or Drashti's default photo, shown whole: it comes in from the dark while zooming gently,
  * settling on the whole photo, and the whole goes smoothly into the window at the end; no words, no light passing over
  * it, no sparkles. With no photo at all (the default photo's file missing), Drashti's own lamp lights, alone. Still
@@ -28,7 +28,7 @@ import { glowAtRest, glowFrames, glowGradient, revealLight } from './opening-rev
  * never asked for. It must be ready to play when the photo is, or it is today's still photo instead. Changing the
  * motion setting stops it on its first frame, the whole photo, as the zoom is cancelled.
  *
- * The lamp-light reveal (alpha.28, the owner's pick of 11 Dec 2026, shared/opening-light.ts; "a fade is not unique, i
+ * The lamp-light reveal (alpha.28, the owner's pick of 11 Dec 2026, shared/wallpapers/opening-light.ts; "a fade is not unique, i
  * dont want black at all"): never black. It stands on the reveal's warm field, with the glow's ember at its centre,
  * only until its photo is decoded. Then the photo (or its push-in) is up at once, and the glow blooms over it from the
  * centre and recedes, the photo zooming gently; the lamp alone comes up through it. As the two seconds end, the lamp's
@@ -418,7 +418,7 @@ export function OpeningPlayer({
       aria-hidden="true"
       className={cx('isolate overflow-hidden', coverWhilePreparing && 'will-change-[opacity]', className)}
       style={{
-        // The reveal's warm field, never black (shared/opening-light.ts): the window opened on it too, at start. With
+        // The reveal's warm field, never black (shared/wallpapers/opening-light.ts): the window opened on it too, at start. With
         // its photo behind it, whole and centred as the window painted it from its first frame (preload/opening-start.ts)
         // and as its own image shows it, so the photo never goes while that image decodes.
         backgroundColor: light.field,

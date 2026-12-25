@@ -21,7 +21,7 @@ export interface Box {
 export interface CardRoom {
   /** The ?'s box. */
   ask: Box;
-  /** The column the ? is in (operator/Layout.tsx's data-zone), or null: the top bar, the bottom bar, the status bar. */
+  /** The column the ? is in (operator/layout/Layout.tsx's data-zone), or null: the top bar, the bottom bar, the status bar. */
   zone: 'left' | 'middle' | 'right' | null;
   /** Where a card may be: the columns' area (the top bar's foot to the bottom bar's top), or the window without them. */
   area: Box;

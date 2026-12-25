@@ -1,5 +1,5 @@
 import type { IpcMainEvent, IpcMainInvokeEvent, WebContents } from 'electron';
-import { ipcChannelAllowed, type IpcPage } from '../../shared/ipc-policy';
+import { ipcChannelAllowed, type IpcPage } from '../../shared/bridge/ipc-policy';
 
 interface Assignment {
   page: IpcPage;

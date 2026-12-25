@@ -1,4 +1,4 @@
-import { StreamCompletion30 } from './stream-completion30';
+import { StreamCompletion30 } from './recording/stream-completion';
 import {
   type BrowserWindow,
   dialog,
@@ -9,8 +9,8 @@ import {
 } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { basename } from 'node:path';
-import type { EventChannel, EventContract } from '../../shared/ipc';
-import { IPC } from '../../shared/ipc';
+import type { EventChannel, EventContract } from '../../shared/bridge/ipc';
+import { IPC } from '../../shared/bridge/ipc';
 import type {
   CameraState,
   ProgramContext,
@@ -24,8 +24,8 @@ import type {
   StreamProfilesResult,
   StreamResult,
   StreamStatus,
-} from '../../shared/stream';
-import { placeName, STREAM_PRESETS } from '../../shared/stream';
+} from '../../shared/stream/stream';
+import { placeName, STREAM_PRESETS } from '../../shared/stream/stream';
 import {
   deviceChoiceSchema,
   keyInAddress,
@@ -33,29 +33,29 @@ import {
   streamLayoutSchema,
   streamProfileInputSchema,
   streamUrlSchema,
-} from '../../shared/stream-schema';
+} from '../../shared/stream/stream-schema';
 import { z } from 'zod';
-import type { ScreenRepo } from '../db/screens';
-import type { SettingsRepo } from '../db/settings';
-import type { StreamProfileRepo } from '../db/stream-profiles';
+import type { ScreenRepo } from '../db/show/screens';
+import type { SettingsRepo } from '../db/base/settings';
+import type { StreamProfileRepo } from '../db/show/stream-profiles';
 import { KEYS_KEPT_SETTING, NO_SECURE_STORAGE, type StreamKeyStore } from './key-store';
 import { safeAddress } from './redact';
 import type { StreamWorker } from './stream-worker';
 import { MAC_AUTHORITIES, streamAuthorities } from './tls';
 import { pageAlive } from '../windows/send';
 import { DRAIN_MS, type ToStreamWorker, type WorkerStatus } from './worker/protocol';
-import { NO_SOUND_MS, type NoSound, NoSoundWatch } from './no-sound';
-import { bytesPerHourAt, freeBytesOf, recordingWarning } from './recording-drive';
-import { type SoundQuit, SoundRecording } from './sound-recording';
-import { heardFrom, PictureWatch } from './picture-watch';
+import { NO_SOUND_MS, type NoSound, NoSoundWatch } from './sound/no-sound';
+import { bytesPerHourAt, freeBytesOf, recordingWarning } from './recording/recording-drive';
+import { type SoundQuit, SoundRecording } from './sound/sound-recording';
+import { heardFrom, PictureWatch } from './recording/picture-watch';
 import { RestartCap } from './restart-cap';
 import { QUIT_STREAM_MS, type StreamQuitEnd } from './quit-hold';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileStamp } from '../../shared/format';
-import { parsePlain } from '../../shared/plain-parse';
-import type { ClockStyle } from '../../shared/format';
-import { SPEECH_RATE } from '../../shared/speech';
+import { fileStamp } from '../../shared/words/format';
+import { parsePlain } from '../../shared/words/plain-parse';
+import type { ClockStyle } from '../../shared/words/format';
+import { SPEECH_RATE } from '../../shared/captions/speech';
 
 /*
  * The stream (PLAN.md 4.2), as the main process keeps it: the profiles and
@@ -72,7 +72,7 @@ export interface StreamServiceDeps {
   clockStyle?(): ClockStyle;
   /**
    * Whether the stream's page skips its warm-up (Session 58, WU-1): `{ noGpu: true }` where Chromium draws without a
-   * graphics chip, as Main decides for the outputs (outputs/warm-up-choice.ts); `{ warmedHere: true }` once a hall
+   * graphics chip, as Main decides for the outputs (outputs/warm-up/warm-up-choice.ts); `{ warmedHere: true }` once a hall
    * screen here has drawn its warm-up whole at this start, the opening over (Session 60, X21: stream/stream-warm.ts);
    * nothing otherwise, or left out. `picture`: whether the page draws a picture now (its warm-up begins only then).
    */

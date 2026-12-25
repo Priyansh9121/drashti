@@ -2,14 +2,14 @@
 
 The pictures below, in `src/renderer/src/render/`, are made from pictures by NASA, downloaded from assets.science.nasa.gov on 25 December 2026 with the owner's yes:
 
-| In Drashti                                                    | Made from                                                                                            | Credit                           |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------- |
-| `earth/day.webp`                                              | Blue Marble: Next Generation, November 2004, with topography and the sea's floor                     | NASA Earth Observatory           |
-| `earth/more.webp`, the upper half                             | Blue Marble, 2002: the clouds                                                                        | NASA Goddard Space Flight Center |
-| `earth/more.webp`, the lower half                             | Black Marble, 2016: the lights of the cities, without the ground's own faint light                   | NASA Earth Observatory           |
-| `timer-shows/pictures/universes/rest.webp`                    | Blue Marble: Next Generation, November 2004, and Black Marble, 2016: India and the Himalaya by night | NASA Earth Observatory           |
-| the same, its clouds                                          | Blue Marble, 2002: the clouds                                                                        | NASA Goddard Space Flight Center |
-| `timer-shows/pictures/universes/stills.webp`, the Earth in it | the pictures above, as Drashti draws them                                                            | both                             |
+| In Drashti                                                             | Made from                                                                                            | Credit                           |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `earth/day.webp`                                                       | Blue Marble: Next Generation, November 2004, with topography and the sea's floor                     | NASA Earth Observatory           |
+| `earth/more.webp`, the upper half                                      | Blue Marble, 2002: the clouds                                                                        | NASA Goddard Space Flight Center |
+| `earth/more.webp`, the lower half                                      | Black Marble, 2016: the lights of the cities, without the ground's own faint light                   | NASA Earth Observatory           |
+| `timer-shows/rendered-pictures/universes/rest.webp`                    | Blue Marble: Next Generation, November 2004, and Black Marble, 2016: India and the Himalaya by night | NASA Earth Observatory           |
+| the same, its clouds                                                   | Blue Marble, 2002: the clouds                                                                        | NASA Goddard Space Flight Center |
+| `timer-shows/rendered-pictures/universes/stills.webp`, the Earth in it | the pictures above, as Drashti draws them                                                            | both                             |
 
 They are the Earth in the slide change Through the universes and in the timer Journey through universes. The Earth behind the access page has four pictures of its own: `access-page.md`, beside this file. No other picture in Drashti is NASA's: its moons, stars and suns are drawn by Drashti.
 

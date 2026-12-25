@@ -4,8 +4,8 @@ import {
   readCameraSignal,
   type CameraCaptureOptions,
   type CameraPhoneMessage,
-} from '../../../shared/wireless-camera';
-import { CameraMediaPeer, type CameraPeerDeps } from '../render/camera-peer';
+} from '../../../shared/phones/wireless-camera';
+import { CameraMediaPeer, type CameraPeerDeps } from '../render/camera/camera-peer';
 import { WirelessCameraCapture } from './capture';
 
 export interface CameraSenderView {

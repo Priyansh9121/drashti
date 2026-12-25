@@ -1,8 +1,8 @@
-import { mediaUrl } from '../../../shared/media';
-import { OPENING_COPY_HEIGHT, OPENING_COPY_WIDTH } from '../../../shared/opening';
+import { mediaUrl } from '../../../shared/video-and-sound/media';
+import { OPENING_COPY_HEIGHT, OPENING_COPY_WIDTH } from '../../../shared/wallpapers/opening';
 
 /*
- * A photo's copy for the opening (Session 55): drawn here, once, at most the operator window's size (shared/opening.ts),
+ * A photo's copy for the opening (Session 55): drawn here, once, at most the operator window's size (shared/wallpapers/opening.ts),
  * and kept by the main process in the media folder (main/opening/opening-files.ts), so the opening never decodes a
  * photo's whole original as Drashti starts. Made as File › Opening… chooses a photo or loads the opening pack, one at
  * a time; Chromium draws the photo as the screens do (its turn, its colours).

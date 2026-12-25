@@ -1,5 +1,5 @@
-import type { TimerShow } from '../../../../shared/timer-look';
-import { drawsWithoutChip } from '../chipless';
+import type { TimerShow } from '../../../../shared/messages-and-timers/timer-look';
+import { drawsWithoutChip } from '../lower-third/chipless';
 
 /*
  * What the animated timers' drawings leave on a page (alpha.31): the stores of pictures they make once and keep, and

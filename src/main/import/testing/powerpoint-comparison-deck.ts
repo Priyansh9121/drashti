@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { copyZipReplacing } from '../deck/zip-copy';
+import { copyZipReplacing } from '../deck/powerpoint/zip-copy';
 import {
   attrOf,
   childOf,
@@ -10,8 +10,8 @@ import {
   setAttr,
   type TreeElement,
   writeTree,
-} from '../deck/xml-tree';
-import { readZipEntries } from '../zip';
+} from '../deck/powerpoint/xml-tree';
+import { readZipEntries } from '../files/zip';
 import { DECK_HEIGHT, DECK_WIDTH, makeTestDeck, placeholderDeckMedia } from './make-deck';
 
 /*

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Field, NumberInput } from '../ui/Field';
+import { Field, NumberInput } from '../ui/panels/Field';
 
 /**
  * A number to type: in the stage layout editor a box's place and size, its words' size, how many items it lists, its

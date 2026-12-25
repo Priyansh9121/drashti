@@ -3,8 +3,8 @@ import type * as ReactModule from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StateCreator } from 'zustand';
 import type * as ZustandModule from 'zustand';
-import type { LinkDownloadOptions, LinkView } from '../../../shared/links';
-import { usePlaylists } from '../playlists/playlist-store';
+import type { LinkDownloadOptions, LinkView } from '../../../shared/library/links';
+import { usePlaylists } from '../playlists/panel/playlist-store';
 import { LinkDialog } from './LinkDialog';
 import { useLinks } from './link-store';
 

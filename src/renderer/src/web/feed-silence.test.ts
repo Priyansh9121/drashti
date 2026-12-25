@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ToDevice } from '../../../shared/network';
+import type { ToDevice } from '../../../shared/phones/network';
 import type * as Feed from './feed';
 
 /*

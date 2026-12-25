@@ -2,8 +2,8 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { BackupSchedule, ScheduledBackupsView } from '../../shared/backups';
-import { SCHEDULED_FOLDER } from '../../shared/backups';
+import type { BackupSchedule, ScheduledBackupsView } from '../../shared/library/backups';
+import { SCHEDULED_FOLDER } from '../../shared/library/backups';
 import type { FromBackupWorker, ToBackupWorker } from './protocol';
 import { ScheduledBackups } from './scheduled-backups';
 

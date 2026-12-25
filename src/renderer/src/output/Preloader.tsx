@@ -2,15 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PreloadMedia } from '../../../shared/engine/preload';
 import { mediaToPreload } from '../../../shared/engine/preload';
 import type { UpNext } from '../../../shared/engine/state';
-import { mediaUrl, displayMediaId, displayUrl } from '../../../shared/media';
-import type { PictureLook } from '../../../shared/picture-look';
-import type { Size } from '../../../shared/scaling';
-import { useBigMomentsAhead } from '../render/big-moment-ahead';
-import { deckClip, pointedBeside, usePointedClip } from '../render/clips-ahead';
-import { DeckClipAhead } from '../render/DeckStep';
-import { useMediaAttempt } from '../render/media-attempts';
-import { useSharpCopy } from '../render/picture-looks';
-import { decodeSlideImage } from '../render/slide-image-decoding';
+import { mediaUrl, displayMediaId, displayUrl } from '../../../shared/video-and-sound/media';
+import type { PictureLook } from '../../../shared/slides/picture-look';
+import type { Size } from '../../../shared/screens/scaling';
+import { useBigMomentsAhead } from '../render/transition/big-moments/big-moment-ahead';
+import { deckClip, pointedBeside, usePointedClip } from '../render/video/start/clips-ahead';
+import { DeckClipAhead } from '../render/deck/DeckStep';
+import { useMediaAttempt } from '../render/video/media-attempts';
+import { useSharpCopy } from '../render/slide/picture-looks';
+import { decodeSlideImage } from '../render/slide/slide-image-decoding';
 import {
   initialPictureReadyToHandOver,
   keepInitialPicturePriority,

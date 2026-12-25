@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { EngineCommand } from '../../../shared/engine/commands';
-import type { LinkResult, LinkView } from '../../../shared/links';
-import type { NewItem, PlaylistItemInfo, PlaylistNode } from '../../../shared/playlists';
-import { useLibrary } from '../library/library-store';
-import { useImportNotices } from '../library/import-notices';
-import { useMode } from '../operator/mode-store';
-import { usePlaylists } from '../playlists/playlist-store';
+import type { LinkResult, LinkView } from '../../../shared/library/links';
+import type { NewItem, PlaylistItemInfo, PlaylistNode } from '../../../shared/playlists/playlists';
+import { useLibrary } from '../library/list/library-store';
+import { useImportNotices } from '../library/import/import-notices';
+import { useMode } from '../operator/top-bar/mode-store';
+import { usePlaylists } from '../playlists/panel/playlist-store';
 import { landInPlaylist, linkPlaylistId, useLanded } from './link-playlist';
 import { importLink, lookLink, newPlaylistName, useLinks } from './link-store';
 

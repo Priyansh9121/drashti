@@ -1,5 +1,5 @@
 /**
- * Migration 51: even loudness (Session 55, Part 7; shared/sound.ts, main/sound/). `media.loudness` is what FFmpeg's
+ * Migration 51: even loudness (Session 55, Part 7; shared/video-and-sound/sound.ts, main/sound/). `media.loudness` is what FFmpeg's
  * EBU R128 meter read in a video's or sound's bytes, as JSON: `{"sha": the sha256 of the bytes read, "lufs":
  * integrated loudness or null (no sound), "peak": true peak (dBTP) or null}`, or `{"sha": …, "failed": true}` when
  * the file could not be read; NULL before it is measured. Bytes that change (a file found again, its copy) are

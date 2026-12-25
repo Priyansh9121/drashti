@@ -1,27 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
-import type { MotionKind } from '../../../shared/appearance/appearances';
-import { MOTION_KINDS } from '../../../shared/appearance/appearances';
-import { movingNow, type MovingNow } from '../../../shared/appearance/moving';
+import type { MotionKind } from '../../../shared/appearance/colours/appearances';
+import { MOTION_KINDS } from '../../../shared/appearance/colours/appearances';
+import { movingNow, type MovingNow } from '../../../shared/appearance/drawing/moving';
 import { useStream } from '../stream/stream-store';
-import { usePageReducedMotion } from '../render/page-reduced-motion';
-import { easing } from '../ui/motion';
-import { useMediaQuery } from '../ui/use-media-query';
-import { followPace31 } from './light-pace31';
+import { usePageReducedMotion } from '../render/slide/page-reduced-motion';
+import { easing } from '../ui/movement/motion';
+import { useMediaQuery } from '../ui/panels/use-media-query';
+import { followPace31 } from './light-pace';
 
 /*
  * A live appearance's moving touch (Session 60, the owner's Q60-36 (3), his motion safety rule "Yes, A" and Q60-45),
  * with the browser’s Web Animations API (transform and opacity only, started when a touch first moves).
  * One layer, decoration only (aria-hidden, inert, no pointer events, gone in forced colours), behind everything in the
  * header (its words, its controls and LIVE's panel stay on top, still): a soft white light that passes over the bar, as
- * strong as the colour's own words allow (`shn`, a31-approved-colours.test.ts), so no word ever loses its contrast.
+ * strong as the colour's own words allow (`shn`, approved-colours.test.ts), so no word ever loses its contrast.
  * Nothing here is ever on the screens in the hall, the stream, nodes or phones: only the operator window (Pro Mode
  * and Simple Mode) draws it.
  *
- * It moves only when nothing holds it (shared/appearance/moving.ts): Moving: On, interface motion not Off and the
+ * It moves only when nothing holds it (shared/appearance/drawing/moving.ts): Moving: On, interface motion not Off and the
  * computer not set to reduce motion, a graphics chip known to be there, not streaming or recording on a slow
  * computer, the window opened settled and not hidden. Anything that holds it takes the layer away at once and the
  * header is as it always was; it comes back by itself. While anything is live, on air or
- * recorded, and for five minutes after, the light over a shiny bar rests where it is, its layer with it (light-pace31.ts).
+ * recorded, and for five minutes after, the light over a shiny bar rests where it is, its layer with it (light-pace.ts).
  */
 
 /**
@@ -36,7 +36,7 @@ interface RootFacts {
   chip: boolean;
   opened: boolean;
   visible: boolean;
-  /** A computer that draws slowly, known once the window is idle (render/capability.ts): the lights behind it rest. */
+  /** A computer that draws slowly, known once the window is idle (render/warm-up/capability.ts): the lights behind it rest. */
   weak: boolean;
 }
 
@@ -99,7 +99,7 @@ function useHidden(): boolean {
   return hidden;
 }
 
-/** Moving now, or what holds the touch still (shared/appearance/moving.ts), with the shown look's motions. */
+/** Moving now, or what holds the touch still (shared/appearance/drawing/moving.ts), with the shown look's motions. */
 export function useLookMoving(): { now: MovingNow; look: readonly MotionKind[]; weak: boolean } {
   const root = useRootFacts();
   const reduced = usePageReducedMotion();

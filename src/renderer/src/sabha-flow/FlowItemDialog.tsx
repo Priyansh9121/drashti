@@ -1,11 +1,11 @@
 import { type SyntheticEvent, useId, useState } from 'react';
-import type { SabhaFlow, SabhaFlowEdit, SabhaFlowItem } from '../../../shared/sabha-flow';
-import { SABHA_FLOW_LIMITS, sameItem } from '../../../shared/sabha-flow';
-import { cellHeader } from '../../../shared/sabha-flow-lines';
-import { pulsePressed31 } from '../motion/pulse31';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
-import { Field, TextInput } from '../ui/Field';
+import type { SabhaFlow, SabhaFlowEdit, SabhaFlowItem } from '../../../shared/sabha-flow/sabha-flow';
+import { SABHA_FLOW_LIMITS, sameItem } from '../../../shared/sabha-flow/sabha-flow';
+import { cellHeader } from '../../../shared/sabha-flow/sabha-flow-lines';
+import { pulsePressed31 } from '../motion/showpieces/pulse';
+import { Button } from '../ui/buttons/Button';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { Field, TextInput } from '../ui/panels/Field';
 import { editFlow, numberFor } from './flow-store';
 
 /*

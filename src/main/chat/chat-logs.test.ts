@@ -12,7 +12,12 @@ import type * as Fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CHAT_LOG_MAX, CHAT_OPERATOR_ID, CHAT_OPERATOR_NAME, type ChatMessage } from '../../shared/chat';
+import {
+  CHAT_LOG_MAX,
+  CHAT_OPERATOR_ID,
+  CHAT_OPERATOR_NAME,
+  type ChatMessage,
+} from '../../shared/phones/chat';
 import { ChatLogs } from './chat-logs';
 import { ChatService } from './chat-service';
 import { ChatStore } from './chat-store';

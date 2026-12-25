@@ -1,4 +1,4 @@
-import type { Descriptor, FieldDesc, UnknownField } from '../protobuf';
+import type { Descriptor, FieldDesc, UnknownField } from '../files/protobuf';
 
 /*
  * For tests only: encodes plain objects as Protocol Buffers with the same

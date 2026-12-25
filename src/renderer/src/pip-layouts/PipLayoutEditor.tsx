@@ -10,21 +10,21 @@ import {
   pipLayoutWithBox,
   pipLayoutWithFront,
   pipLayoutWithLook,
-} from '../../../shared/pip-layouts';
-import { shortcutText } from '../../../shared/keymap';
+} from '../../../shared/pip/pip-layouts';
+import { shortcutText } from '../../../shared/controls/keymap';
 import { BoxCanvas } from '../boxes/BoxCanvas';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { cx } from '../ui/cx';
-import { Dialog } from '../ui/Dialog';
-import { ownUndo } from '../ui/edit-undo';
-import { ColorInput, Field, TextInput } from '../ui/Field';
-import { HoldButton } from '../ui/HoldButton';
-import { CopyPlus, FilePlus, Undo2 } from '../ui/icons';
-import { KeepChangesDialog } from '../ui/KeepChanges';
-import { Notice } from '../ui/Notice';
-import { Checkbox } from '../ui/Toggle';
-import { Truncate } from '../ui/Truncate';
+import { Badge } from '../ui/drawing/Badge';
+import { Button } from '../ui/buttons/Button';
+import { cx } from '../ui/drawing/cx';
+import { Dialog } from '../ui/dialogs/Dialog';
+import { ownUndo } from '../ui/panels/edit-undo';
+import { ColorInput, Field, TextInput } from '../ui/panels/Field';
+import { HoldButton } from '../ui/buttons/HoldButton';
+import { CopyPlus, FilePlus, Undo2 } from '../ui/drawing/icons';
+import { KeepChangesDialog } from '../ui/dialogs/KeepChanges';
+import { Notice } from '../ui/dialogs/Notice';
+import { Checkbox } from '../ui/buttons/Toggle';
+import { Truncate } from '../ui/lists/Truncate';
 import { TypedNumberField } from '../stage/TypedNumberField';
 import { PIP_MINI_COLOURS, PipLayoutMini } from './PipLayoutMini';
 import {
@@ -216,7 +216,7 @@ export function PipLayoutEditor({ platform = '' }: { platform?: string }) {
           aria-current={on ? 'true' : undefined}
           aria-describedby={inUse ? 'pip-layout-in-use' : undefined}
           data-testid="pip-layout-item"
-          data-follow-row31=""
+          data-follow-row=""
           data-layout-id={l.id}
           disabled={s.saving}
           onClick={() => {
@@ -262,7 +262,7 @@ export function PipLayoutEditor({ platform = '' }: { platform?: string }) {
                   kbd={platform ? shortcutText('undo', platform) : undefined}
                   data-testid="pip-layout-undo"
                   onClick={(e) => {
-                    // Once for a double click, as the operator window's Undo line (library/undo.ts pressLineUndo).
+                    // Once for a double click, as the operator window's Undo line (library/undo/undo.ts pressLineUndo).
                     if (e.detail <= 1) undoPipLayout();
                   }}
                 >
@@ -288,8 +288,8 @@ export function PipLayoutEditor({ platform = '' }: { platform?: string }) {
     >
       <nav
         aria-label="Picture in Picture layouts"
-        data-follow31=""
-        className="ring-room31 flex w-60 shrink-0 flex-col gap-2 overflow-y-auto"
+        data-follow=""
+        className="ring-room flex w-60 shrink-0 flex-col gap-2 overflow-y-auto"
       >
         <h3 className="px-1 text-xs font-semibold text-muted">Built in</h3>
         <ul className="space-y-1" data-testid="pip-layout-built-in">

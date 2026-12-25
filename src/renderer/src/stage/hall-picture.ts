@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
-import type { ScreenSwitches } from '../../../shared/screen-switches';
-import type { ScreensSnapshot } from '../../../shared/screens';
-import type { HallGroup, HallPicture } from '../../../shared/stage-layouts';
-import { hallPicture } from '../../../shared/stage-layouts';
-import { useScreenSwitches } from '../operator/screen-switches-store';
+import type { ScreenSwitches } from '../../../shared/screens/screen-switches';
+import type { ScreensSnapshot } from '../../../shared/screens/screens';
+import type { HallGroup, HallPicture } from '../../../shared/stage/stage-layouts';
+import { hallPicture } from '../../../shared/stage/stage-layouts';
+import { useScreenSwitches } from '../operator/top-bar/screen-switches-store';
 import { useScreens } from '../screens/screens-store';
 
 /*

@@ -3,10 +3,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
-import { openDatabase } from '../../db/database';
-import { ImportRepo } from '../../db/imports';
-import { MediaStore } from '../media-store';
-import { type PipelineContext, runImport } from '../pipeline';
+import { openDatabase } from '../../db/base/database';
+import { ImportRepo } from '../../db/media/imports';
+import { MediaStore } from '../media/media-store';
+import { type PipelineContext, runImport } from '../work/pipeline';
 import { makeTestPdf } from './make-pdf';
 
 /* Generated source and page bytes only. No original-store production API is assumed by this fixture. */

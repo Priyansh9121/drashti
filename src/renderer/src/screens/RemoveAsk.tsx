@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { screenLabels } from '../../../shared/screen-labels';
-import type { ScreenConfig, ScreenGroupConfig } from '../../../shared/screens';
-import { Button } from '../ui/Button';
-import { ConfirmDialog } from '../ui/Dialog';
-import { Trash2 } from '../ui/icons';
+import { screenLabels } from '../../../shared/screens/screen-labels';
+import type { ScreenConfig, ScreenGroupConfig } from '../../../shared/screens/screens';
+import { Button } from '../ui/buttons/Button';
+import { ConfirmDialog } from '../ui/dialogs/Dialog';
+import { Trash2 } from '../ui/drawing/icons';
 import { screensAction, useScreens } from './screens-store';
 
 /*

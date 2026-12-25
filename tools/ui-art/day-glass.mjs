@@ -1,6 +1,6 @@
 // The glass of the sun switch (src/renderer/src/ui/switches), drawn once and kept as a picture: four pills, four knobs, four
 // round keys, and what has a soft edge in the knob's sign. Its soft edges are gradients, which the window itself does not
-// draw: each new one can hold a computer without a graphics chip the first time (tests/e2e/measured-ways.ts).
+// draw: each new one can hold a computer without a graphics chip the first time (tests/e2e/helpers/seeing/measured-ways.ts).
 //
 //   node_modules/.bin/electron tools/ui-art/day-glass.mjs
 //

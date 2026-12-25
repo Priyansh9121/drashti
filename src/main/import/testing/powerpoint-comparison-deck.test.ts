@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { powerPointPlan } from '../deck/plan';
-import { type PptxDeck, readPptxDeck } from '../pictures';
-import { readZipEntries } from '../zip';
+import { type PptxDeck, readPptxDeck } from '../pictures/pictures';
+import { readZipEntries } from '../files/zip';
 import {
   COMPARISON_SHAPES_STANDARD,
   COMPARISON_SHAPES_WIDE,

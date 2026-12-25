@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TIMER_SHOWS } from '../../../../shared/timer-look';
+import { TIMER_SHOWS } from '../../../../shared/messages-and-timers/timer-look';
 import type * as Art from './art';
 
 /** What was asked for, what was let go, and the files that do not come. */

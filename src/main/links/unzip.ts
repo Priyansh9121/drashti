@@ -1,9 +1,9 @@
 import { mkdir, mkdtemp, rename, rm, rmdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { entryPath, withZip, writeEntry, type ZipEntry } from '../import/zip';
-import { throughLockLater } from '../state-file';
-import { formatBytes } from '../../shared/format';
-import { savedKind } from '../../shared/links';
+import { entryPath, withZip, writeEntry, type ZipEntry } from '../import/files/zip';
+import { throughLockLater } from '../files/state-file';
+import { formatBytes } from '../../shared/words/format';
+import { savedKind } from '../../shared/library/links';
 import { claimFolder, safeName } from './names';
 import { markFromInternet } from './zone';
 

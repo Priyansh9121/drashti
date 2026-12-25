@@ -1,0 +1,110 @@
+/* The light under the mouse is the metal of the colour's own keys: a light colour's accent is its ink, a grey smudge.
+   On white, gold's own light is nearly white: there it is the metal in its shade (edge-light.css). */
+[data-console-pointer-light-paint],
+[data-card-edge] {
+  --pointer-metal: var(--console-set-ring, var(--color-accent));
+  :root[data-base='light'] & {
+    --pointer-metal: color-mix(
+      in oklab,
+      var(--console-set-ring, var(--color-accent)) 62%,
+      var(--console-set-side, var(--color-accent))
+    );
+  }
+}
+/* The clipping belongs to inert light alone; text, focus rings and hit targets remain uncut. */
+html[data-arrangement='console'][data-console-motion='on']
+  body:is(.operator, .editor, [data-console-private]):not(.output, .web, .program) {
+  :is([data-console-pointer-light], [data-today-tile], [data-today-card]) {
+    position: relative;
+  }
+  [data-console-pointer-light-paint] {
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  [data-console-pointer-light-paint] > i {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 180px;
+    height: 180px;
+    border-radius: 50%;
+    opacity: 0.34;
+    background: radial-gradient(circle, var(--pointer-metal), transparent 68%);
+    pointer-events: none;
+  }
+}
+
+html[data-console-motion='on'] [data-console-magnetic-active] {
+  position: relative;
+  isolation: isolate;
+}
+html[data-console-motion='on']
+  [data-console-magnetic-active]
+  > :is(
+    [data-console-label],
+    [data-console-icon],
+    [data-console-work-label],
+    [data-today-icon],
+    .today-tile-name
+  ) {
+  position: relative;
+  z-index: 1;
+}
+[data-console-magnetic-surface] {
+  z-index: 0;
+}
+/* A light that runs along the edge of the card pointed at (alpha.31): a disc under a frame two pixels wide, so that only
+   its place changes as the mouse moves. It is there while the mouse is on the card, and no longer. */
+[data-card-edged] {
+  position: relative;
+}
+[data-card-edge] {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  box-sizing: border-box;
+  padding: 2px;
+  overflow: clip;
+  border-radius: inherit;
+  pointer-events: none;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  & > i {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 240px;
+    height: 240px;
+    background: radial-gradient(
+      circle,
+      color-mix(in oklab, var(--pointer-metal) 60%, white) 0%,
+      var(--pointer-metal) 30%,
+      transparent 70%
+    );
+    will-change: transform;
+  }
+}
+@media (forced-colors: active) {
+  [data-card-edge] {
+    display: none;
+  }
+}
+/* The band of light that crosses a key pointed at (styles/buttons.css, 12), waiting out of sight beside it: over the
+   key's own paint, its edge included, and under its words. */
+[data-console-band] {
+  display: none;
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  & > i {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 250%;
+    transform: translateX(-78%);
+  }
+}

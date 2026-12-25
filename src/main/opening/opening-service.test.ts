@@ -3,13 +3,13 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { mediaUrl } from '../../shared/media';
+import { mediaUrl } from '../../shared/video-and-sound/media';
 import {
   OPENING_DEFAULT_MOTION_URL,
   OPENING_DEFAULT_PHOTO_URL,
   openingPhotoUrl,
   openingSoundUrl,
-} from '../../shared/opening';
+} from '../../shared/wallpapers/opening';
 import { openingCopyPath, openingSoundPath } from './opening-files';
 import { type OpeningServiceDeps, OpeningService } from './opening-service';
 

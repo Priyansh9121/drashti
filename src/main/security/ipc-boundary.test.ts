@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bridgeFor } from '../../preload/page-groups';
-import { IPC } from '../../shared/ipc';
+import { IPC } from '../../shared/bridge/ipc';
 import { gateChannels, handle, handleSync, lockChannels, setGiveWay, tellRequests } from '../ipc/handle';
 import { loadPage, rendererDir } from '../windows/renderer';
 
@@ -21,7 +21,7 @@ vi.mock('electron', () => ({
   },
   app: { runningUnderARM64Translation: false },
 }));
-vi.mock('../switches', () => ({ packaged: () => true, sw: () => undefined }));
+vi.mock('../app/switches', () => ({ packaged: () => true, sw: () => undefined }));
 
 let nextId = 100;
 /** Main assigns a role through its actual loadPage; a page cannot assign itself a role. */

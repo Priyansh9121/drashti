@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PicturesResult } from '../../shared/pictures';
-import type { QuickLookPreview } from '../import/deck/quicklook';
+import type { PicturesResult } from '../../shared/slides/pictures';
+import type { QuickLookPreview } from '../import/deck/keynote/quicklook';
 import { quickLookPictures } from './quicklook-pictures';
 
 /*

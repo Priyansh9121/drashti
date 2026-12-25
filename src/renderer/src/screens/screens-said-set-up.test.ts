@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { SET_UP_STAGE } from '../../../shared/screen-switches';
+import { SET_UP_STAGE } from '../../../shared/screens/screen-switches';
 import { SET_UP_STAGE_PARTS, SetUpStageWords } from './ScreensSaid';
 
 /*

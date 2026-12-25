@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
-import { Select } from '../ui/Field';
-import { Notice } from '../ui/Notice';
-import { SectionTitle } from '../ui/Panel';
-import { Loading } from '../ui/States';
-import { WaitWords } from '../ui/Waiting';
+import { Select } from '../ui/panels/Field';
+import { Notice } from '../ui/dialogs/Notice';
+import { SectionTitle } from '../ui/panels/Panel';
+import { Loading } from '../ui/panels/States';
+import { WaitWords } from '../ui/numbers/Waiting';
 import { chooseOutput, connectSound, useSound } from './sound-store';
 
 /**

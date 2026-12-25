@@ -1,7 +1,7 @@
 import type { Layers } from '../../shared/engine/state';
-import type { ClockStyle } from '../../shared/format';
-import type { OutputContext, ScreenGroupConfig } from '../../shared/screens';
-import type { LiveUnseen } from '../../shared/studio-live';
+import type { ClockStyle } from '../../shared/words/format';
+import type { OutputContext, ScreenGroupConfig } from '../../shared/screens/screens';
+import type { LiveUnseen } from '../../shared/lower-thirds/studio-live';
 import { secureWebPreferences } from '../windows/web-preferences';
 import type { CapturedImage } from './studio-live';
 
@@ -52,7 +52,7 @@ export interface LiveCopyDeps {
   /** A steady clock (ms): performance.now() unless a test gives one. */
   now?(): number;
   /**
-   * Whether this computer has the memory for it now (as Point Ahead asks, shared/point-ahead.ts): short of memory,
+   * Whether this computer has the memory for it now (as Point Ahead asks, shared/playlists/point-ahead.ts): short of memory,
    * no copy (a whole renderer and one more video decode), and none until there is room.
    */
   room?(): boolean;
@@ -151,7 +151,7 @@ export class LiveCopy {
 }
 
 /**
- * The copy's context, as an output's (shared/screens.ts): the first audience group's look, on its first screen's
+ * The copy's context, as an output's (shared/screens/screens.ts): the first audience group's look, on its first screen's
  * canvas and scaling (1920 x 1080, fitted, with none), drawn plainly (no screen's geometry or grid), on Main's own
  * clock, with no display; an id no screen has.
  */

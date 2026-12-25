@@ -5,7 +5,7 @@
  * (electron-google-transport.ts: the computer's proxy settings and certificate store); the unit tests Node's own.
  *
  * Google's real addresses are fixed here. The tests' stand-in for Google (tests/youtube-standin.ts, on 127.0.0.1) is
- * reached only through DRASHTI_TEST_GOOGLE_STANDIN, which a packaged Drashti never reads (src/main/switches.ts), and
+ * reached only through DRASHTI_TEST_GOOGLE_STANDIN, which a packaged Drashti never reads (src/main/app/switches.ts), and
  * under the guard every end-to-end run sets (DRASHTI_TEST_LINK_GUARD) any other address is refused before a byte is
  * sent, loudly: no test ever reaches Google or YouTube.
  */

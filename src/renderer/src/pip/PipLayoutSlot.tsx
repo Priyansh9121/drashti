@@ -1,8 +1,8 @@
 import { useId } from 'react';
 import type { PipCorner, PipPlace, PipSize } from '../../../shared/engine/state';
 import { PIP_CORNERS, PIP_SIZES } from '../../../shared/engine/state';
-import { PIP_CORNER_NAMES, PIP_SIZE_NAMES } from '../../../shared/pip';
-import { Button } from '../ui/Button';
+import { PIP_CORNER_NAMES, PIP_SIZE_NAMES } from '../../../shared/pip/pip';
+import { Button } from '../ui/buttons/Button';
 import { WINDOW_WORDS } from './pip-window';
 import type { PipLayoutsView } from './pip-layouts-seam';
 import { showsPlace } from './pip-layouts-seam';
@@ -18,7 +18,7 @@ import { Choices } from './Choices';
  * Nothing else of the window depends on what is drawn here.
  */
 
-/** The box's share of the screen's width by size (render/pip.ts PIP_WIDTHS: a quarter, a third, two fifths). */
+/** The box's share of the screen's width by size (render/pip-box/pip.ts PIP_WIDTHS: a quarter, a third, two fifths). */
 const SIZE_SHARE: Record<PipSize, number> = { small: 0.25, medium: 1 / 3, large: 0.4 };
 
 /** A small picture of the screen with the box in a corner at a size, in the words' colour (forced colours too). */

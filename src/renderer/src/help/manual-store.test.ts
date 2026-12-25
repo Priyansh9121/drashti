@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import type { ManualRead } from '../../../shared/manual';
+import type { ManualRead } from '../../../shared/help/manual';
 import { chapterIndex, readManual, useManual } from './manual-store';
 
 const read = vi.fn<() => Promise<ManualRead>>();

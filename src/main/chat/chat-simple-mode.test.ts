@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { IPC } from '../../shared/ipc';
-import { type SimpleScope, SIMPLE_MODE_BOUNDED, SIMPLE_MODE_LOCKED } from '../simple-mode';
+import { IPC } from '../../shared/bridge/ipc';
+import { type SimpleScope, SIMPLE_MODE_BOUNDED, SIMPLE_MODE_LOCKED } from '../modes/simple-mode';
 
 /*
  * The chat in Simple Mode (alpha.23, QA23-CHAT-1; round 1 of the review, S5): Clear chat and showing the Chat QR stay

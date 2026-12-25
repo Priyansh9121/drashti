@@ -5,7 +5,7 @@ import {
   captionWordsCsv,
   readCaptionWordsCsv,
   type CaptionWord,
-} from '../../shared/caption-words';
+} from '../../shared/captions/caption-words';
 import { cleanWords, type CleanLookup } from '../../shared/caption-clean/clean';
 import { CAPTION_CLEAN_HASH_PREFIX, cleanPhraseKey } from '../../shared/caption-clean/key';
 import {
@@ -20,9 +20,9 @@ import {
   type CaptionCleanResult,
   type CaptionCleanView,
 } from '../../shared/caption-clean/words';
-import type { SpeechLanguage } from '../../shared/speech';
-import type { VideoCaptionTrack } from '../../shared/video-captions';
-import { plural } from '../../shared/text';
+import type { SpeechLanguage } from '../../shared/captions/speech';
+import type { VideoCaptionTrack } from '../../shared/captions/video-captions';
+import { plural } from '../../shared/words/text';
 
 /*
  * Words left out of captions (alpha.24, QA24-CAPCLEAN-1; the owner: "sensor bad words accross all 4 languages. do

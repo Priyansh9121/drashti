@@ -2,7 +2,7 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 /*
- * What each window starts without (sc-pstart, for the owner's older Intel Macs; tests/e2e/page-weight.spec.ts weighs
+ * What each window starts without (sc-pstart, for the owner's older Intel Macs; tests/e2e/start-and-quit/page-weight.spec.ts weighs
  * the built pages): the lower third's drawing with every motion, the Big moments', the GPU warm-up, the 200 templates'
  * list and the operator's rare dialogs are chunks of their own, loaded once the window has drawn and is idle. Source
  * only, as operator/startup-loading.test.ts: value imports and re-exports, never type-only ones (they put no code in a
@@ -64,36 +64,39 @@ function eagerFiles(file: string, found = new Set<string>()): Set<string> {
 }
 
 const LOWER_THIRD_DRAWING = [
-  'renderer/src/render/LowerThirdDrawing.tsx',
-  'shared/lt-motion-29/index.ts',
-  'renderer/src/render/template-lower-third-29.tsx',
-  'renderer/src/render/lt-motion-volume-29.tsx',
+  'renderer/src/render/lower-third/LowerThirdDrawing.tsx',
+  'shared/lower-thirds/motion/kit/index.ts',
+  'renderer/src/render/lower-third/template/template-lower-third.tsx',
+  'renderer/src/render/lower-third/motion/lt-motion-volume.tsx',
 ];
 /** The lists of all 356 lower thirds and their movements, which a hall message moves with too. */
-const MOVEMENTS = ['shared/lower-third-animations.ts', 'shared/message-motion.ts'];
+const MOVEMENTS = [
+  'shared/lower-thirds/designs/lower-third-animations.ts',
+  'shared/messages-and-timers/message-motion.ts',
+];
 /** What draws each Big moment on the graphics chip. */
 const BIG_MOMENTS = [
-  'renderer/src/render/big-moment-backends.ts',
-  'renderer/src/render/gold-dust30.ts',
-  'renderer/src/render/whirlwind31.ts',
-  'renderer/src/render/through-universes.ts',
-  'renderer/src/render/timer-shows/universes-gl.ts',
+  'renderer/src/render/transition/big-moments/big-moment-backends.ts',
+  'renderer/src/render/transition/big-moments/gold-dust.ts',
+  'renderer/src/render/transition/big-moments/whirlwind.ts',
+  'renderer/src/render/transition/big-moments/through-universes.ts',
+  'renderer/src/render/timer-shows/universes/universes-gl.ts',
 ];
-const WARM_UP = ['renderer/src/render/WarmUp.tsx'];
-const TEMPLATES_LIST = ['shared/lower-third-template-catalogue-source-29.ts'];
+const WARM_UP = ['renderer/src/render/warm-up/WarmUp.tsx'];
+const TEMPLATES_LIST = ['shared/lower-thirds/templates/lower-third-template-catalogue-source.ts'];
 const OPERATOR_DIALOGS = [
   'renderer/src/appearance/AppearanceDialog.tsx',
   'renderer/src/stream/StreamSettings.tsx',
-  'renderer/src/library/EditVideoDialog.tsx',
+  'renderer/src/library/videos/EditVideoDialog.tsx',
   'renderer/src/stream/StreamPanel.tsx',
   'renderer/src/network/NetworkPanel.tsx',
   'renderer/src/video-inputs/VideoInputDialog.tsx',
-  'renderer/src/library/CombineVideosDialog.tsx',
+  'renderer/src/library/videos/CombineVideosDialog.tsx',
   'renderer/src/opening/OpeningDialog.tsx',
   'renderer/src/events/EventsOutDialog.tsx',
-  'renderer/src/library/SoundPictureDialog.tsx',
-  'renderer/src/playlists/TemplateDialogs.tsx',
-  'renderer/src/editor/NewTimerSlide.tsx',
+  'renderer/src/library/videos/SoundPictureDialog.tsx',
+  'renderer/src/playlists/add/TemplateDialogs.tsx',
+  'renderer/src/editor/tools/NewTimerSlide.tsx',
   'renderer/src/screens/ScreensPanel.tsx',
   'renderer/src/nodes/ScreensDashboard.tsx',
   'renderer/src/setup/SetupWizard.tsx',
@@ -132,7 +135,7 @@ const PAGES: Record<string, { entry: string; without: readonly string[] }> = {
       ...TEMPLATES_LIST,
       'renderer/src/lower-thirds/studio/TemplatePicker.tsx',
       // The 94 newest designs' own movements: its Style tab only asks whether a style is one of them.
-      'shared/lower-third-clock-30.ts',
+      'shared/lower-thirds/lifecycle/lower-third-clock.ts',
     ],
   },
 };
@@ -143,7 +146,7 @@ describe('what each window starts without (sc-pstart)', () => {
       expect(sources[entry], entry).toBeDefined();
       const files = eagerFiles(entry);
       // The view every page draws a lower third through is there, light; what draws it is not.
-      expect(files.has('renderer/src/render/LowerThirdView.tsx'), 'the view').toBe(true);
+      expect(files.has('renderer/src/render/lower-third/LowerThirdView.tsx'), 'the view').toBe(true);
       for (const file of without) expect(files.has(file), `${file} in the ${page}'s start`).toBe(false);
     });
 
@@ -153,9 +156,10 @@ describe('what each window starts without (sc-pstart)', () => {
   it('what draws an effect on the graphics chip: asked for once the hall’s and the stream’s pages have drawn', () => {
     for (const page of ['output', 'stream']) {
       const entry = PAGES[page]?.entry ?? '';
-      expect(eagerFiles(entry).has('renderer/src/render/three-backends.ts'), `in the ${page}'s start`).toBe(
-        false,
-      );
+      expect(
+        eagerFiles(entry).has('renderer/src/render/transition/big-moments/three-backends.ts'),
+        `in the ${page}'s start`,
+      ).toBe(false);
       expect(sources[entry], page).toMatch(
         /if \(!ready \|\| (?:stage|!drawsPicture) \|\| chipless\) return;\n\s+return onceDrawnAndIdle\(\(\) => \{\n\s+if \(effectsChip\(\)\) void loadThreeBackends\(\)\.catch\(\(\) => undefined\);\n\s+\}\);/u,
       );
@@ -165,7 +169,12 @@ describe('what each window starts without (sc-pstart)', () => {
   // Its preload runs before each window's page, and only reads and draws: with zod, which checks files, it was twice
   // its size (a31).
   it('its preload, without zod', () => {
-    for (const entry of ['appearance/draw', 'ipc', 'library', 'capability-profile'])
+    for (const entry of [
+      'appearance/colours/draw',
+      'bridge/ipc',
+      'library/library',
+      'screens/capability-profile',
+    ])
       for (const file of eagerFiles(`shared/${entry}.ts`))
         expect(sources[file], `${file}, by ${entry}`).not.toMatch(/from 'zod'/u);
   });
