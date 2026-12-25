@@ -33,11 +33,14 @@ interface Box {
   height: number;
 }
 
-/** A PDF that carries its own letters, Gujarati among them, as a printing program makes it. */
+/**
+ * A PDF that carries its own letters, Gujarati among them, as a printing program makes it. Its first line is ended by
+ * hand, on a round letter: dark to its edge in the letters of every computer, as the thin arm of an F is not.
+ */
 const ownLetters = (app: ElectronApplication) =>
   app.evaluate(async ({ BrowserWindow }) => {
     const page = new BrowserWindow({ show: false });
-    const html = `<body style="margin:60px;font-family:Didot,Georgia,serif;font-size:30px"><h1>Placeholder programme, page one</h1><p>A line of placeholder words that the PDF carries with its own letters, long enough to break once or twice across the page.</p><p style="font-family:'Gujarati MT','Gujarati Sangam MN','Nirmala UI'">નમૂના શબ્દો આ પાના પર છે, અને તે બીજી લીટી સુધી જાય છે, જેથી લીટી ક્યાં તૂટે છે તે દેખાય.</p><p style="font-family:'Snell Roundhand','Apple Chancery',cursive">A line in a hand's letters</p><div style="break-before:page"><h1>Placeholder second page</h1></div></body>`;
+    const html = `<body style="margin:60px;font-family:Didot,Georgia,serif;font-size:30px"><h1>Placeholder programme, page one</h1><p>A line of placeholder words, cut in two<br>by hand, that the PDF carries with its own letters, long enough to break twice.</p><p style="font-family:'Gujarati MT','Gujarati Sangam MN','Nirmala UI'">નમૂના શબ્દો આ પાના પર છે, અને તે બીજી લીટી સુધી જાય છે, જેથી લીટી ક્યાં તૂટે છે તે દેખાય.</p><p style="font-family:'Snell Roundhand','Apple Chancery',cursive">A line in a hand's letters</p><div style="break-before:page"><h1>Placeholder second page</h1></div></body>`;
     await page.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
     const pdf = await page.webContents.printToPDF({ pageSize: 'A4', printBackground: true });
     page.destroy();
