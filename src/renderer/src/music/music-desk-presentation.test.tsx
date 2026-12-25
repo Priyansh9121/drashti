@@ -7,7 +7,7 @@ import type * as EngineStore from '../engine/engine-store';
 import { useMusic } from './music-store';
 import type * as MusicStore from './music-store';
 import { MusicPanel } from './MusicPanel';
-import { SoundLevels } from '../sound/SoundLevels';
+import { AudioToolLevels } from '../sound/SoundLevels';
 import { AudioGroup } from './AudioGroup';
 import { useMode } from '../operator/mode-store';
 import type * as ModeStore from '../operator/mode-store';
@@ -118,7 +118,7 @@ describe('Audio body when Sounddesk supplies current playback', () => {
 
   it('uses both original level sliders and both original Sound on/Muted switches', () => {
     setup();
-    const html = renderToStaticMarkup(createElement(SoundLevels));
+    const html = renderToStaticMarkup(createElement(AudioToolLevels));
     for (const id of [
       'sound-level-audio-slider',
       'sound-level-video-slider',
