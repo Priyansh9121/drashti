@@ -62,7 +62,11 @@ it.each([
   for (const ph of ['in', 'rest', 'next', 'out']) {
     const normal = draw(id, {}, ph),
       grown = draw(id, { [id]: 70 }, ph);
-    const plates = normal.map((piece, i) => [piece, grown[i]!] as const);
+    expect(grown).toHaveLength(normal.length);
+    const plates = normal.flatMap((piece, i) => {
+      const long = grown[i];
+      return long ? [[piece, long] as const] : [];
+    });
     expect(plates.some(([a, b]) => width(a) === drawnWidth && width(b) === 70)).toBe(true);
     // the plate begins where it did, joined to its coin or its lamp; round things keep their size
     for (const [a, b] of plates)
@@ -84,7 +88,7 @@ it('NW-02 keeps its five cubes cubes for a long name, their fronts in the plane 
   expect(lined('rest')).toEqual(Array(5).fill(false));
   const [cube] = draw('NW-02', { 'NW-02': 70 }, 'next');
   const face = (turn: string) => cube?.faces.find(({ f }) => f.includes(turn))?.f ?? '';
-  expect(width(cube!)).toBe(14);
+  expect(cube && width(cube)).toBe(14);
   for (const turn of ['rotateY(90deg)', 'rotateY(-90deg)']) expect(face(turn)).toMatch(/width:14(\.0+)?cqw/);
   const [back = 0, front = 0] = [
     ...(cube?.faces.at(-1)?.f ?? '').matchAll(/translateZ\(([-\d.]+)cqw\)/g),
