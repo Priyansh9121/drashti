@@ -72,7 +72,8 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
   load.mockResolvedValue(code);
-  code.whenStill.mockImplementation(whenStill);
+  // The chip's other changes, as made up above, are only handed over.
+  code.whenStill.mockImplementation((ahead) => ('turn' in ahead ? whenStill(ahead) : cancelled));
   code.allStands.mockImplementation(allStands);
   changes = false;
   films = [];
@@ -180,7 +181,6 @@ it('makes none beside a film for a slide that is not next; at once as Next comes
 });
 
 it('has the changes of the chip drawn as the show stands still, and no more once the page is not to', async () => {
-  code.whenStill.mockReturnValue(cancelled);
   const used = () => ['dawn'] as const;
   const stop = chipChangesAhead(1.6, used);
   expect(load).not.toHaveBeenCalled();
