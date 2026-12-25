@@ -16,6 +16,8 @@ const observed = vi.hoisted(() => ({
   drawCount: 0,
   size: [0, 0],
   failShader: false,
+  made: false,
+  compiled: 0,
 }));
 
 vi.mock('three', () => {
@@ -46,6 +48,10 @@ vi.mock('three', () => {
   }
   class WebGLRenderer {
     debug = { checkShaderErrors: false, onShaderError: undefined as (() => void) | undefined };
+    info = { programs: [{ isReady: () => observed.made }] };
+    compile() {
+      observed.compiled++;
+    }
     constructor(options: unknown) {
       observed.rendererOptions.push(options);
     }
@@ -156,6 +162,21 @@ describe('the bundled three output adapter (resource contract, not a GPU/perform
     expect(material?.uniforms['p']?.value).toBe(0.25);
     expect(observed.textures.some((texture) => texture.image === a)).toBe(true);
     expect(observed.textures.some((texture) => texture.image === b)).toBe(true);
+    backend.dispose();
+  });
+
+  it('has a program made before it is wanted, asked for once, and draws nothing meanwhile', () => {
+    observed.made = false;
+    observed.compiled = 0;
+    const backend = createOutputEffectBackend(canvas);
+    expect([backend.ready?.('ripple'), backend.ready?.('ripple')]).toEqual([false, false]);
+    observed.made = true;
+    expect(backend.ready?.('ripple')).toBe(true);
+    expect([observed.compiled, observed.materials.length, observed.drawCount]).toEqual([1, 1, 0]);
+    // The one that was made is the one that draws.
+    expect(backend.draw('ripple', frame)).toBe(true);
+    expect(observed.materials).toHaveLength(1);
+    expect(backend.ready?.('no such drawing')).toBe(true);
     backend.dispose();
   });
 

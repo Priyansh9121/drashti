@@ -1,54 +1,78 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { UpNext } from '../../../shared/engine/state';
+import { type ChangeAhead, type ChipChange, isChipChange } from '../../../shared/phase2-transition-registry';
+import type { Size } from '../../../shared/scaling';
 import { bigMoments } from './big-moments-load';
 import { useEffectsChip } from './capability';
+import { usePointedChanges } from './clips-ahead';
 import { onceDrawnAndIdle } from './once-drawn-idle';
 import { usePageReducedMotion } from './page-reduced-motion';
+import { loadThreeBackends } from './three-effects';
+import type { Ahead } from './when-still';
 
 /*
  * Through the universes (alpha.31) is drawn with worlds that take a moment to make: a drawing surface, its programs and
- * its pictures (timer-shows/universes-gl.ts). A press never waits for them: a hall screen and the stream make them while
- * the slide that Next shows comes with it, as they load that slide's pictures, a little at a time.
+ * its pictures (timer-shows/universes-gl.ts). A press never waits for them: a hall screen and the stream make them ahead,
+ * a little at a time. While Next itself comes with it, at once, whatever plays; for a slide that is only in what is live
+ * or open, once nothing of the show moves on any screen, as all that a graphics chip makes for the first time.
  */
 
-/** A slide that is just coming on goes first: how soon it is looked at again. */
-const AGAIN_MS = 300;
-/** How long they stay once Next shows another change: the one just begun draws with them, and Back may come. */
+/** How long they stay once nothing has them any more: the change just begun draws with them, and Back may come. */
 const KEPT_MS = 20_000;
 
-/** Makes the worlds ready once this page has nothing better to do. What it gives back lets them go again, in a while. */
-export function worldsAhead(): () => void {
+export interface WorldsAhead {
+  /** Next has come to it: they are made at once, if they are not there. */
+  hurry: () => void;
+  /** Lets them go again, in a while. */
+  stop: () => void;
+}
+/** Makes the worlds ready, and keeps them until it is stopped. `soon`: whether what Next shows comes with them. */
+export function worldsAhead(soon: () => boolean): WorldsAhead {
   let gone = false;
   let letGo: (() => void) | null = null;
-  let stop = (): void => undefined;
-  const make = () => {
-    if (document.querySelector('[data-transition]')) {
-      // eslint-disable-next-line no-restricted-syntax -- when what nobody sees yet is made: it decides no frame
-      const again = setTimeout(make, AGAIN_MS);
-      stop = () => {
-        clearTimeout(again);
-      };
-      return;
-    }
+  let cancel = (): void => undefined;
+  let hurry = (): void => undefined;
+  const stop = onceDrawnAndIdle(() => {
     bigMoments.load().then(
-      ({ holdUniverses, letGoUniverses }) => {
+      ({ allStands, holdUniverses, letGoUniverses, whenStill }) => {
         if (gone) return;
-        letGo = letGoUniverses;
-        // Its page says when they are made: from then on Next brings the change itself, and no Fade in its place.
-        void holdUniverses().then((here) => {
-          if (here && !gone) document.documentElement.dataset['worlds'] = 'ready';
-        });
+        let there = false;
+        const ahead: Ahead = {
+          chip: true,
+          now: () => soon() || allStands(),
+          turn: () => {
+            if (!letGo) {
+              letGo = letGoUniverses;
+              void holdUniverses().then((here) => {
+                there = true;
+                // Its page says when they are made: from then on a press brings the change itself, and no Fade.
+                if (here && !gone) document.documentElement.dataset['worlds'] = 'ready';
+              });
+            }
+            // Nothing else is begun on the chip meanwhile.
+            return there ? 'none' : 'more';
+          },
+        };
+        hurry = () => {
+          if (!letGo) cancel = whenStill(ahead);
+        };
+        hurry();
       },
       () => undefined,
     );
-  };
-  stop = onceDrawnAndIdle(make);
-  return () => {
-    gone = true;
-    stop();
-    delete document.documentElement.dataset['worlds'];
-    // eslint-disable-next-line no-restricted-syntax -- when what nobody sees any more is let go: it decides no frame
-    if (letGo) setTimeout(letGo, KEPT_MS);
+  });
+  return {
+    hurry: () => {
+      hurry();
+    },
+    stop: () => {
+      gone = true;
+      stop();
+      cancel();
+      delete document.documentElement.dataset['worlds'];
+      // eslint-disable-next-line no-restricted-syntax -- when what nobody sees any more is let go: it decides no frame
+      if (letGo) setTimeout(letGo, KEPT_MS);
+    },
   };
 }
 
@@ -60,9 +84,56 @@ export function comesThroughUniverses(next: UpNext | null): boolean {
   return next.universes === true || own?.transition.kind === 'universes';
 }
 
-export function useWorldsAhead(next: UpNext | null): void {
+/** The changes that the chip draws, each drawn once while the show stands still (changes-ahead.ts). Its cancel. */
+export function chipChangesAhead(aspect: number, used: () => readonly ChipChange[]): () => void {
+  let gone = false;
+  let cancel = (): void => undefined;
+  const stop = onceDrawnAndIdle(() => {
+    Promise.all([bigMoments.load(), loadThreeBackends()]).then(
+      ([{ changesAhead, whenStill }, { createOutputEffectBackend }]) => {
+        if (!gone) cancel = whenStill(changesAhead(aspect, used, createOutputEffectBackend));
+      },
+      () => undefined,
+    );
+  });
+  return () => {
+    gone = true;
+    stop();
+    cancel();
+  };
+}
+
+const NONE: readonly ChangeAhead[] = [];
+
+/**
+ * What a page has ready before it is wanted: the changes that the chip draws, and the worlds, while the presentation
+ * that Next is in, or one that is open in the operator's window, has them.
+ */
+export function useBigMomentsAhead(next: UpNext | null, canvas: Size): void {
   const reduced = usePageReducedMotion();
-  const chip = useEffectsChip();
-  const wanted = comesThroughUniverses(next) && chip && !reduced;
-  useEffect(() => (wanted ? worldsAhead() : undefined), [wanted]);
+  const plays = useEffectsChip() && !reduced;
+  const inNext = (next?.kind === 'slide' ? next.chipChanges : undefined) ?? NONE;
+  const open = usePointedChanges();
+  const soon = plays && comesThroughUniverses(next);
+  const worlds = soon || (plays && (inNext.includes('universes') || open.includes('universes')));
+  const aspect = canvas.width / canvas.height;
+  const used = useRef<readonly ChipChange[]>([]);
+  useEffect(() => {
+    used.current = [...inNext, ...open].filter(isChipChange);
+  }, [inNext, open]);
+  useEffect(() => (plays ? chipChangesAhead(aspect, () => used.current) : undefined), [plays, aspect]);
+  const nextHasThem = useRef(false);
+  const ahead = useRef<WorldsAhead | null>(null);
+  useEffect(() => {
+    nextHasThem.current = soon;
+    if (soon) ahead.current?.hurry();
+  }, [soon]);
+  useEffect(() => {
+    if (!worlds) return;
+    const making = (ahead.current = worldsAhead(() => nextHasThem.current));
+    return () => {
+      ahead.current = null;
+      making.stop();
+    };
+  }, [worlds]);
 }

@@ -1002,6 +1002,38 @@ export class PresentationRepo {
     }
   }
 
+  /**
+   * The kinds of slide change stored in a presentation: its own, its slides' and its decks' steps'. One slide at each
+   * step, for its reader to let others go between two: a PowerPoint's may hold 100 KB, and 300 of those take a second.
+   */
+  *changeKinds(id: string): Generator<string | null> {
+    const own = this.db.prepare("SELECT transition ->> '$.kind' FROM presentations WHERE id = ?").pluck();
+    yield (own.get(id) ?? null) as string | null;
+    const slides = this.db
+      .prepare(
+        'SELECT s.id FROM slide_groups g JOIN slides s ON s.group_id = g.id WHERE g.presentation_id = ?',
+      )
+      .pluck()
+      .all(id);
+    // Both of a deck's in one: its JSON is gone through once.
+    const kinds = this.db.prepare(
+      `SELECT transition ->> '$.kind' AS own, json_extract(deck, '$.drashti.transition.kind', '$.stepTransitions') AS deck
+         FROM slides WHERE id = ?`,
+    );
+    for (const slide of slides) {
+      // None where it was deleted since the last step.
+      const its = kinds.get(slide) as { own: string | null; deck: string | null } | undefined;
+      yield its?.own ?? null;
+      if (!its?.deck) continue;
+      const [whole, steps] = JSON.parse(its.deck) as [
+        string | null,
+        Record<string, { transition?: { kind?: string } } | undefined> | null,
+      ];
+      yield whole;
+      for (const step of Object.values(steps ?? {})) yield step?.transition?.kind ?? null;
+    }
+  }
+
   /** Remove presentations; Undo (restore) can bring them back until they are purged. Returns those removed. */
   remove(ids: readonly string[]): string[] {
     const stmt = this.db.prepare(

@@ -1681,7 +1681,7 @@ const copyWords = async (event: IpcMainInvokeEvent, text: unknown): Promise<bool
   );
 };
 const idListSchema = z.array(idSchema).min(1).max(10_000);
-/** A slide's row the operator's pointer is on (C3, Session 58), a lower third's or a timer's it came to, or null. */
+/** A slide's row the operator's pointer is on (C3, Session 58), what else it came to (PointAtRow), or null. */
 const pointAtSchema = z
   .union([
     z.object({
@@ -1691,6 +1691,7 @@ const pointAtSchema = z
     }),
     z.object({ lowerThirdId: idSchema }).strict(),
     z.object({ timerId: idSchema }).strict(),
+    z.object({ presentationId: idSchema.nullable() }).strict(),
   ])
   .nullable();
 /** What the import's file dialog offers: everything Drashti imports (one list, the scanner's). */
@@ -4922,6 +4923,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   // File › Speaker's Language is built again when the language changes (alpha.22): set once the menu is made.
   let conversionActivityChanged: (() => void) | undefined;
   let airChanged: (() => void) | undefined = undefined;
+  /** A presentation, or Drashti's default, may come with another slide change now. */
+  let changesMayDiffer: (() => void) | undefined = undefined;
   // Trim's background work (Session 57: finished cuts checked, accepted cuts carried on, unused cuts swept), told
   // when the stream changes.
   let trimActivityChanged: (() => void) | undefined;
@@ -5506,6 +5509,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       if (musicService) sendToOperator(IPC.music.changed, musicService.view());
       // A wallpaper's picture may have been deleted, found or lost (Session 55, Part 6).
       wallpaperService?.mediaChanged();
+      changesMayDiffer?.();
     };
     if (now) {
       if (changedTimer) clearTimeout(changedTimer);
@@ -6990,6 +6994,13 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   const pointAhead = new PointAhead({
     deckAt: (t) => playable.order(t.presentationId, t.arrangementId)?.slides[t.slideIndex]?.slide.deck,
     styleOf: (id) => lowerThirds.get(id)?.look.style ?? null,
+    changesIn: function* ({ presentationId, playlistId }) {
+      // A slide without a change of its own comes with Drashti's default.
+      yield defaultTransition(settings).kind;
+      if (presentationId !== null) yield* presentations.changeKinds(presentationId);
+      if (playlistId !== null)
+        for (const id of playlists.presentationsIn(playlistId)) yield* presentations.changeKinds(id);
+    },
     onAir: () => displayOnAir(),
     room: (again) => roomToLoadAhead(process.getSystemMemoryInfo(), process.platform, again),
     tell: (pointed) => {
@@ -7000,6 +7011,9 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   });
   airChanged = () => {
     pointAhead.update();
+  };
+  changesMayDiffer = () => {
+    void pointAhead.read();
   };
   handle(IPC.output.getPointed, ({ sender }) =>
     manager.screenIdFor(sender.id) !== undefined || streaming.isProgram(sender)
@@ -7135,6 +7149,10 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     prepareDisplay: (candidate, signal) => displayCopies.prepare(candidate, signal),
     // Media a deck's source preparation or Insert PDF pages brought back (review3's S1 on F1): told unnamed.
     mediaShown: mediaRemovalChanged,
+    defaultChanged: () => {
+      engine.refreshNext();
+      changesMayDiffer?.();
+    },
     mayChangeTranslations: () => mode === 'pro',
     choosePdfFile: async (e) => {
       const parent = BrowserWindow.fromWebContents(e.sender);
@@ -9321,6 +9339,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       : { ok: false, message: 'Only the operator window or Timers window can do that.' },
   );
   const playlistsChanged = () => {
+    changesMayDiffer?.();
     // A live item's order may have changed, and what comes next may be different.
     engine.reorderLive();
     engine.refreshNext();
@@ -9728,6 +9747,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     },
     opened: (playlistId) => {
       continueKeeper.opened(playlistId);
+      pointAhead.opened({ playlistId });
       // The window says which it has open, or that it closed it: Simple Mode takes Pro Mode's as it comes (Session 55),
       // and since Session 56 follows what its own window opens; a phone then opens that one (it reads the hall again).
       if (simplePlaylist.opened(playlistId, mode)) network.hint('mode');

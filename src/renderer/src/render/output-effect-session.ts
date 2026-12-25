@@ -20,6 +20,8 @@ export interface OutputEffectFrame {
 }
 export interface OutputEffectBackend<F extends OutputEffectFrame = OutputEffectFrame> {
   draw: (shader: string, frame: F) => boolean;
+  /** Whether the chip has made this one's drawing: the first call asks for it, made beside the page (changes-ahead.ts). */
+  ready?: (shader: string) => boolean;
   dispose: () => void;
 }
 export interface OutputEffectOptions {

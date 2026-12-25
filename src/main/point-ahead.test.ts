@@ -24,6 +24,8 @@ function setUp() {
   let all: Pointed | null = null;
   let room: boolean | null = true;
   const asked: boolean[] = [];
+  const changes: Record<string, string[]> = { a: ['universes', 'dissolve'], b: ['cut', 'dawn'] };
+  const read: string[] = [];
   let onAir = false;
   let tick: (() => void) | null = null;
   const stopped = vi.fn();
@@ -40,6 +42,14 @@ function setUp() {
     styleOf: (id) => {
       if (id === 'unreadable') throw new Error('cannot read');
       return id === 'placeholder-name' ? 'lt30-CL-05' : null;
+    },
+    changesIn: function* ({ presentationId, playlistId }) {
+      for (const id of [presentationId, ...(playlistId?.split('+') ?? [])]) {
+        if (id === null) continue;
+        read.push(id);
+        if (id === 'unreadable') throw new Error('cannot read');
+        yield* changes[id] ?? [null];
+      }
     },
     onAir: () => onAir,
     tell: (pointed) => {
@@ -67,6 +77,8 @@ function setUp() {
     stopped,
     all: () => all,
     asked,
+    changes,
+    read,
     setRoom: (r: boolean | null) => {
       room = r;
     },
@@ -129,14 +141,14 @@ describe('PointAhead', () => {
     expect(s.told).toHaveLength(1);
     s.ahead.point({ timerId: 'placeholder-timer' });
     s.ahead.point(s.at(0));
-    const both = { style: 'lt30-CL-05', timerId: 'placeholder-timer', onAir: false };
+    const both = { style: 'lt30-CL-05', timerId: 'placeholder-timer', changes: [], onAir: false };
     expect(s.all()).toEqual({ ...both, clip: { mediaId: 'placeholder-clip-a', fromMs: 400 } });
     // The pointer off the slides' list lets the clip go, not these; memory running short does.
     s.ahead.point(null);
     expect(s.all()).toEqual({ ...both, clip: null });
     s.setRoom(false);
     s.tick();
-    expect(s.all()).toEqual({ clip: null, style: null, timerId: null, onAir: false });
+    expect(s.all()).toEqual({ clip: null, style: null, timerId: null, changes: [], onAir: false });
     s.setRoom(true);
     s.tick();
     expect(s.all()).toEqual({ ...both, clip: null });
@@ -153,7 +165,7 @@ describe('PointAhead', () => {
       s.ahead.point({ timerId: 'placeholder-timer' });
       s.ahead.update();
     }).not.toThrow();
-    expect(s.all()).toEqual({ clip: null, style: null, timerId: null, onAir: false });
+    expect(s.all()).toEqual({ clip: null, style: null, timerId: null, changes: [], onAir: false });
     s.setRoom(true);
     s.ahead.point({ lowerThirdId: 'unreadable' });
     expect(s.all()).toMatchObject({ style: null, timerId: 'placeholder-timer' });
@@ -169,6 +181,64 @@ describe('PointAhead', () => {
     s.tick();
     s.tick();
     expect(s.asked).toEqual([false, false, true, true, false]);
+  });
+
+  it('says the slide changes of the presentation that is open, and again as one is chosen', async () => {
+    const s = setUp();
+    s.ahead.point({ presentationId: 'a' });
+    expect(s.all()?.changes).toEqual(['universes']);
+    // The pointer on a slide of it, and off again, reads nothing anew.
+    s.ahead.point(s.at(0));
+    s.ahead.point(null);
+    expect(s.read).toEqual(['a']);
+    expect(s.told).toHaveLength(3);
+    s.changes['a'] = ['lens', 'universes'];
+    await s.ahead.read();
+    expect(s.all()?.changes).toEqual(['lens', 'universes']);
+    // The same again tells nobody; memory running short lets go of them.
+    await s.ahead.read();
+    expect(s.told).toHaveLength(4);
+    s.setRoom(false);
+    s.tick();
+    expect(s.all()?.changes).toEqual([]);
+    s.setRoom(true);
+    s.tick();
+    expect(s.all()?.changes).toEqual(['lens', 'universes']);
+    // One that cannot be read has none, and stops nothing.
+    s.ahead.point({ presentationId: 'unreadable' });
+    expect(s.all()?.changes).toEqual([]);
+    expect(s.watching()).toBe(false);
+  });
+
+  it('reads what is open in portions of a few milliseconds, and no more of it once another is open', async () => {
+    // Each look at the clock is a millisecond later: a portion ends after three steps.
+    let at = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => at++);
+    const s = setUp();
+    s.ahead.opened({ playlistId: 'c+c+a+b+c' });
+    expect(s.read, 'the first portion, in the turn that opened it').toEqual(['c', 'c', 'a']);
+    expect(s.told).toEqual([]);
+    await vi.waitFor(() => {
+      expect(s.all()?.changes).toEqual(['universes', 'dawn']);
+    });
+    // The presentation chosen in the window goes first, and counts beside the playlist; a later reading takes over.
+    s.read.length = 0;
+    s.ahead.point({ presentationId: 'b' });
+    s.ahead.opened({ playlistId: 'c' });
+    for (let turn = 0; turn < 4; turn++) await new Promise(setImmediate);
+    expect(s.read).toEqual(['b', 'c', 'b', 'c']);
+    expect(s.all()?.changes).toEqual(['dawn']);
+    // What cannot be read ends it there, with those found before.
+    s.ahead.opened({ playlistId: 'a+unreadable+c' });
+    for (let turn = 0; turn < 4; turn++) await new Promise(setImmediate);
+    expect(s.all()?.changes).toEqual(['dawn', 'universes']);
+    // At quit, what was still to be read is not.
+    s.ahead.opened({ playlistId: 'c+c+c+c+c+c' });
+    s.ahead.stop();
+    s.read.length = 0;
+    await new Promise(setImmediate);
+    expect(s.read).toEqual([]);
+    clock.mockRestore();
   });
 
   it('says whether the stream or a recording runs, as that changes', () => {

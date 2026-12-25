@@ -566,7 +566,8 @@ export const IPC = {
     message: 'engine:message',
     /**
      * The operator window's pointer on a slide's row, or null (C3, Session 58: Q57-26): the screens load that deck
-     * slide's first clip ahead (shared/point-ahead.ts); or come to a lower third's or a timer's. Operator window only.
+     * slide's first clip ahead (shared/point-ahead.ts); or come to a lower third's or a timer's; or which presentations
+     * are open. Operator window only.
      */
     pointAt: 'engine:point-at',
   },

@@ -2,6 +2,7 @@ import { expect, test, type ElectronApplication, type Locator, type Page } from 
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { nativeDeckFixture } from '../../src/main/import/deck/native-deck-fixture';
 import type { EditDoc } from '../../src/shared/slide-edit';
 import { ffmpeg, makeDeckFiles, standInDecks, writeDeck } from './deck-stand-in';
 import {
@@ -19,7 +20,7 @@ import {
   slideEditorWindow,
 } from './helpers';
 import { generatedPdf } from './pdf-tools-fixtures';
-import { changeOver, engineState, makeSlides } from './placeholder-slides';
+import { changeOver, engineState, goLive, holdClock, makeSlides } from './placeholder-slides';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -41,6 +42,7 @@ async function start(): Promise<{ app: ElectronApplication; win: Page; hall: Pag
     DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
     DRASHTI_WINDOWED_OUTPUTS: '1',
     DRASHTI_TEST_NO_CONVERTER: '1',
+    DRASHTI_TEST_CLOCK_HOLD: '1',
   });
   const win = await operatorPage(app);
   await operatorReady(win);
@@ -101,11 +103,11 @@ const settled = async (win: Page, hall: Page) => {
   await changeOver(win);
   await expect(hall.locator('[data-layer="slide"]')).not.toHaveAttribute('data-fading', 'true');
 };
-/** Next, as a volunteer presses it, puts up the slide at `index`, which comes through the universes. */
-async function next(win: Page, index: number): Promise<void> {
+/** Next, as a volunteer presses it, puts up the slide at `index`, which comes by `kind`. */
+async function next(win: Page, index: number, kind = 'universes'): Promise<void> {
   await win.getByRole('button', { name: /^Next/u }).first().click();
   await expect.poll(async () => (await engineState(win)).live.slideIndex).toBe(index);
-  expect((await engineState(win)).layers.slide?.transition?.kind).toBe('universes');
+  expect((await engineState(win)).layers.slide?.transition?.kind).toBe(kind);
 }
 /**
  * The first Next after the choice brings the slide in through the universes in the hall, once its worlds are made, as the
@@ -180,7 +182,53 @@ test('a PDF: Slide changes stands beside Edit slides, is for all its pages, and 
   }
 });
 
-test('a PowerPoint: its slides come in Drashti’s way instead of its own, and its own comes back', async () => {
+test('a PowerPoint as it comes in today: the change chosen for all plays on the first Next', async () => {
+  test.setTimeout(240_000);
+  const { app, win, hall } = await start();
+  try {
+    const name = 'Placeholder deck today';
+    const file = join(mkdtempSync(join(tmpdir(), 'drashti-changes-')), `${name}.pptx`);
+    writeFileSync(file, nativeDeckFixture());
+    const [id = ''] = await importAndGetIds(win, [file]);
+    const slides = await openHere(win, name);
+    /** Chosen in the list by the key; then the first slide, all its clicks done, so Next brings the second one. */
+    const choose = async (kind: string) => {
+      await slides.getByRole('button', { name: 'Slide changes', exact: true }).click();
+      await expect(gallery(win)).toContainText('For all 2 slides');
+      await tile(win, kind).click();
+      await expect.poll(async () => kinds(await stored(win, id))).toEqual([kind, kind]);
+      expect(await goLive(win, id, 0)).toMatchObject({ ok: true });
+      const clicks = (await engineState(win)).layers.slide?.slide.deck?.motion?.stepsMs.length ?? 0;
+      expect(clicks, 'drawn by Drashti itself, by its clicks').toBeGreaterThan(1);
+      for (let click = 1; click < clicks; click++) {
+        await win.getByRole('button', { name: /^Next/u }).first().click();
+        await expect.poll(async () => (await engineState(win)).layers.slide?.step).toBe(click);
+      }
+      await settled(win, hall);
+    };
+    await choose('universes');
+    await nextComesThroughTheUniverses(win, hall, 1);
+
+    for (const kind of ['barn-doors-v', 'liquid']) {
+      await settled(win, hall);
+      await choose(kind);
+      // The hall's clock is held: a busy computer is no reason for the Fade here, only a slide that cannot be drawn is.
+      await holdClock(app, Date.now());
+      await next(win, 1, kind);
+      const { shownAt = 0, transition } = (await engineState(win)).layers.slide ?? {};
+      for (const part of [0.01, 0.6]) {
+        await holdClock(app, shownAt + part * (transition?.durationMs ?? 0));
+        await expect(hall.locator(`[data-transition-shader="${kind}"]`)).toBeVisible();
+      }
+      await expect(hall.locator('[data-layer="slide"]')).toHaveAttribute('data-transition', kind);
+      await holdClock(app, null);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+test('a PowerPoint whose slides are clips: its slides come in Drashti’s way instead of its own, and its own comes back', async () => {
   test.skip(!ffmpeg, 'the stand-in deck needs the bundled FFmpeg');
   test.setTimeout(240_000);
   const { app, win, hall } = await start();
@@ -203,10 +251,11 @@ test('a PowerPoint: its slides come in Drashti’s way instead of its own, and i
     await tile(win, 'universes').click();
     await expect.poll(async () => kinds(await stored(win, id))).toEqual(['universes', 'universes']);
     await next(win, 1);
-    await expect(hall.locator('[data-layer="slide"]')).toHaveAttribute(
-      'data-transition-requested',
-      'universes',
-    );
+    // Brought in by an older Drashti, or played as PowerPoint's video on Windows: a clip is seen moving, so no picture of
+    // the slide is right, and the hall fades (operator-guide.md, "Transitions").
+    const layer = hall.locator('[data-layer="slide"]');
+    await expect(layer).toHaveAttribute('data-transition-requested', 'universes');
+    await expect(layer).toHaveAttribute('data-transition', 'dissolve');
 
     await key.click();
     await expect(tile(win, 'universes')).toHaveAttribute('aria-selected', 'true');

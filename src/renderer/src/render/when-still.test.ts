@@ -287,7 +287,7 @@ describe('what needs no chip, beside a film that goes round behind the words', (
 
   it('waits while the stream or a recording runs', async () => {
     let tell: (pointed: unknown) => void = () => undefined;
-    const nothing = { clip: null, style: null, timerId: null, onAir: false };
+    const nothing = { clip: null, style: null, timerId: null, changes: [], onAir: false };
     vi.stubGlobal('window', {
       drashti: {
         output: {
