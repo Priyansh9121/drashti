@@ -150,9 +150,11 @@ describe('Windows asks before it ends the session', () => {
     expect(held(true, ['close-app'])).toEqual({ waits: false, shown: 0 });
   });
 
-  it('Main has every operator window ask it', () => {
+  it('Main has every operator window ask it, never while the show is live', () => {
     const main = readFileSync(join(__dirname, '..', 'index.ts'), 'utf8');
     const start = main.indexOf('const watchOperatorWindow = (win: BrowserWindow) => {');
-    expect(main.slice(start, main.indexOf('\n  };', start))).toContain('holdSessionEnd(win, unsavedFirst);');
+    expect(main.slice(start, main.indexOf('\n  };', start))).toContain(
+      'holdSessionEnd(win, () => !printingLive() && unsavedFirst());',
+    );
   });
 });

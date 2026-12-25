@@ -11334,7 +11334,8 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   /** The operator window's own listeners: the first one's, and one made again after a refused quit (review S3). */
   const watchOperatorWindow = (win: BrowserWindow) => {
     watchdog.watch(win.webContents, 'operator');
-    holdSessionEnd(win, unsavedFirst);
+    // Never while the show is live: Windows' own page about it is full screen, and nothing new comes before the hall.
+    holdSessionEnd(win, () => !printingLive() && unsavedFirst());
     // Windows shut down, restarted or signed out with Drashti open (bh-review S3): no will-quit comes, only this, so
     // the quit is marked clean here and everything stops as at a quit (an update waits: Windows would end its
     // installer half-way); the next start puts no show back.
