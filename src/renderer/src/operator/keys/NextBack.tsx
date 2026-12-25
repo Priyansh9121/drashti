@@ -1,5 +1,5 @@
 import { consoleAnswerMotion30, consoleKeyboardEpoch30 } from '../../ui/buttons/use-console-motion';
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import { NextCaptionName30 } from '../live/NextCaptionName';
 import { ArrangementTransport } from '../layout/ArrangementTransport';
 import type { OperatorAction } from '../../../../shared/controls/keymap';

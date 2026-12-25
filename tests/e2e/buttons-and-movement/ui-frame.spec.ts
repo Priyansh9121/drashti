@@ -2,7 +2,7 @@ import { DEFAULT_DARK, DEFAULT_LIGHT } from '../helpers/seeing/approved-appearan
 import { expect, test } from '@playwright/test';
 import { launchApp, operatorPage, operatorReady } from '../helpers/helpers';
 import { inLayout, inLayoutTitle, withEachLayout } from '../helpers/seeing/layouts';
-import { columnsLaidOutFor, sizeOperatorWindow } from '../helpers/seeing/window-size';
+import { sizeOperatorWindow } from '../helpers/seeing/window-size';
 import { arrangementGrid } from '../../../src/renderer/src/operator/layout/arrangement-grid';
 import { arrangementColumns } from '../../../src/renderer/src/operator/layout/columns/arrangement-columns';
 
