@@ -4006,6 +4006,9 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     saveDisplayKey: (id, key) => {
       screenRepo.setDisplayKey(id, key);
     },
+    displayKeyNotSaved: (error) => {
+      log.warn('A screen’s display could not be saved; its output opens all the same', error);
+    },
     others: (key) => screens.others(key),
     openWindow: (config, display) => {
       log.info(
