@@ -20,7 +20,8 @@ import { SYSTEM_HELPERS, windowsRoot } from '../system/helper-paths';
  *   valid) by the same publisher, or it is refused: checked when an admin
  *   says to install, and again just before it runs. An unsigned Drashti
  *   takes the checked file as it is (its sha512 is from the release). It is
- *   refused while a drive has no room for it (roomToInstall).
+ *   refused while a drive has no room for it (noRoomOn), at the say-so and
+ *   again at the quit.
  * - A Mac signed with a Developer ID: the zip is handed to Squirrel.Mac
  *   (Electron's autoUpdater) through a feed on this computer only; Squirrel
  *   checks it is signed by the same developer as the app running, and
@@ -38,9 +39,10 @@ export interface Installer {
   ): Promise<{ ok: true } | { ok: false; message: string; /** For the log only. */ cause?: string }>;
   /**
    * Drashti is quitting, and an admin said to install: start it (Windows: the installer), unless refused. `sha512` is
-   * the SHA-512 its release names (base64): Windows hashes the file once more, last, just before it runs (D5).
+   * the SHA-512 its release names (base64): Windows hashes the file once more, last, just before it runs (D5). One that
+   * `waits` was refused for now only: the say-so stands for the next quit.
    */
-  atQuit(file: string, sha512: string): { ok: true } | { ok: false; message: string };
+  atQuit(file: string, sha512: string): { ok: true } | { ok: false; message: string; waits?: true };
 }
 
 /** A file's Authenticode signature as Windows sees it: valid or not, and who signed it. */
@@ -190,33 +192,33 @@ const UNPACKED = 3;
  * Room for Windows' installer (alpha.31). It takes the old Drashti away first, then unpacks the new one in the
  * temporary folder (its packed files and a whole copy) and copies that to where Drashti stands: a drive that fills
  * meanwhile would leave no Drashti at all. So each drive has its part free before it may install, all of it where both
- * are one. The old Drashti's own space is not counted on. A drive that cannot be asked refuses nothing.
+ * are one. The old Drashti's own space is not counted on. A drive that cannot be asked refuses nothing. The answer is
+ * the drive that is short, or null.
  */
-function roomToInstall(
+function noRoomOn(
   file: string,
   self: string,
   temp: string,
   freeBytes: (dir: string) => number,
-): { ok: true } | { ok: false; message: string; cause: string } {
+): { drive: string; free: string; needs: string } | null {
   const root = (dir: string) => win32.parse(dir).root.toUpperCase();
   const home = win32.dirname(self);
   const short = (dir: string, copies: number, packed: number) => {
     try {
       const needs = statSync(file).size * (copies * UNPACKED + packed);
       const free = freeBytes(dir);
-      return free < needs ? { dir, needs: formatBytes(needs), free: formatBytes(free) } : null;
+      if (free >= needs) return null;
+      const letter = /^[A-Z](?=:)/.exec(root(dir))?.[0];
+      return {
+        drive: letter ? `Drive ${letter}` : 'The drive',
+        free: formatBytes(free),
+        needs: formatBytes(needs),
+      };
     } catch {
       return null;
     }
   };
-  const no = root(temp) === root(home) ? short(temp, 2, 1) : (short(temp, 1, 1) ?? short(home, 1, 0));
-  if (!no) return { ok: true };
-  const letter = /^[A-Z](?=:)/.exec(root(no.dir))?.[0];
-  return {
-    ok: false,
-    message: `${letter ? `Drive ${letter}` : 'The drive'} has ${no.free} free, and this update needs ${no.needs} to install. Free up some space, then choose it again.`,
-    cause: `not enough free space: ${no.free}, ${no.needs} needed`,
-  };
+  return root(temp) === root(home) ? short(temp, 2, 1) : (short(temp, 1, 1) ?? short(home, 1, 0));
 }
 
 export function windowsInstaller(o: {
@@ -246,6 +248,8 @@ export function windowsInstaller(o: {
       return false;
     }
   };
+  const noRoom = (file: string) =>
+    o.self === null ? null : noRoomOn(file, o.self, o.temp ?? tmpdir(), o.freeBytes ?? diskFreeBytes);
   const run =
     o.run ??
     ((file: string) => {
@@ -267,8 +271,14 @@ export function windowsInstaller(o: {
       const allowed = own?.valid
         ? installerAllowed(own, await o.signatures.read(file))
         : { ok: true as const };
-      if (!allowed.ok || o.self === null) return allowed;
-      return roomToInstall(file, o.self, o.temp ?? tmpdir(), o.freeBytes ?? diskFreeBytes);
+      if (!allowed.ok) return allowed;
+      const no = noRoom(file);
+      if (!no) return allowed;
+      return {
+        ok: false,
+        message: `${no.drive} has ${no.free} free, and this update needs ${no.needs} to install. Free up some space, then choose it again.`,
+        cause: `not enough free space: ${no.free}, ${no.needs} needed`,
+      };
     },
     atQuit: (file, sha512) => {
       own ??= o.self === null ? null : o.signatures.readSync(o.self);
@@ -276,6 +286,14 @@ export function windowsInstaller(o: {
       if (refused) return refused;
       const allowed = own?.valid ? installerAllowed(own, o.signatures.readSync(file)) : { ok: true as const };
       if (!allowed.ok) return allowed;
+      // Asked again: a recording can have filled the drive since the say-so.
+      const no = noRoom(file);
+      if (no)
+        return {
+          ok: false,
+          waits: true,
+          message: `${no.drive} had ${no.free} free when Drashti quit, and this update needs ${no.needs} to install. Free up some space before the next quit.`,
+        };
       // Last, just before it runs, whoever signed it or not (D5, sec27c §5): the bytes its release names, whatever
       // happened to the file since it was checked by its path (the signature read takes a while). One that cannot be
       // read now is refused too.
