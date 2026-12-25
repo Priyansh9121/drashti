@@ -733,10 +733,15 @@ export class SmartFolders {
       () => this.followed.get(playlistId) === f && !(this.deps.onAir?.() ?? false),
     );
     if (wentOn) return;
-    // Cancelled: what it never came to does not begin again by itself either.
+    // Cancelled: what has not come in does not begin again by itself either, tried before the Cancel or not.
+    const saved = this.rows(playlistId);
     for (const relative of whole) {
       const s = found.files.get(relative);
-      if (s && f.pending.delete(relative)) f.later.set(relative, { ...s, room: null });
+      f.pending.delete(relative);
+      if (!s || f.stops.leaves(relative, s)) continue;
+      const [row, later] = [saved.get(relative), f.later.get(relative)];
+      const came = row?.size === s.size && row.mtime_ms === s.mtimeMs;
+      if (!came && later?.mtimeMs !== s.mtimeMs) f.later.set(relative, { ...s, room: null });
     }
   }
 

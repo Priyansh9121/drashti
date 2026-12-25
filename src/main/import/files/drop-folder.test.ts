@@ -537,6 +537,19 @@ describe('the drop folder', () => {
     expect(h.dropped()).toEqual(['B.png']);
   });
 
+  it('a Cancel after a file stopped the import for the third time: that one is listed once, as what it is (alpha.31)', async () => {
+    const h = setup();
+    h.stopsAt.add('B.png');
+    await h.service.setFolder(folder);
+    for (const name of ['A.png', 'B.png', 'C.png']) await put(name, `placeholder ${name}`);
+    // All three, then A and B, A, B: the Cancel comes as C's turn does.
+    Object.defineProperty(h.cancels, 'next', { get: () => h.imports.length === 4, set: () => undefined });
+    for (let i = 0; i < 3; i++) await h.settle();
+    expect(h.dropped()).toEqual(['A.png']);
+    const said = h.service.view().notTaken.map(({ name, reason }) => `${name}: ${reason.slice(0, 25)}`);
+    expect(said.toSorted()).toEqual(['B.png: Drashti could not read it', 'C.png: Its import was cancelled.']);
+  });
+
   it('a file another program still has open waits (Windows’ check), then is taken', async () => {
     const h = setup();
     await put('Held.png', 'picture');

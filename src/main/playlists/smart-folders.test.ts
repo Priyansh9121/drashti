@@ -557,6 +557,31 @@ describe('a smart playlist following a folder', () => {
     expect(now).not.toMatchObject({ mediaId: was?.kind === 'media' ? was.mediaId : '' });
   });
 
+  it('a Cancel after a file stopped the import holds for every file it had tried with it, too (alpha.31)', async () => {
+    await put('One.jpg', 'picture one');
+    const { service, settle, shown, how, imports, stopsAt } = setup();
+    const made = await service.create(folder());
+    const id = made.ok ? made.id : '';
+    await settle(id);
+    for (const name of ['A.jpg', 'B.jpg', 'C.jpg', 'D.jpg']) await put(name, `picture ${name}`);
+    stopsAt.add('A.jpg');
+    const from = imports.length;
+    how.first = () => {
+      how.cancel = imports.length === from + 2;
+      return Promise.resolve();
+    };
+    for (let i = 0; i < 4; i++) await settle(id);
+    expect(imports.slice(from).map((i) => i.paths.length)).toEqual([4, 2]);
+    expect(shown(id)).toEqual(['One.jpg']);
+    // A changed one is a new file, as ever.
+    await put('C.jpg', 'picture C, changed');
+    await settle(id);
+    expect(shown(id)).toEqual(['One.jpg', 'C.jpg']);
+    expect(warnings.splice(0), 'the one import that stopped').toEqual([
+      'Smart playlists: files from a followed folder could not be imported',
+    ]);
+  });
+
   it('a stick pulled out while its files are brought in: back in, they join (alpha.31)', async () => {
     await put('One.jpg', 'picture one');
     await put('Two.jpg', 'picture two');

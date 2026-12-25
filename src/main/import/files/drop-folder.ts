@@ -535,11 +535,15 @@ export class DropFolder {
     const known = this.deps.db.prepare(
       'SELECT 1 FROM drop_files WHERE folder = ? AND name = ? AND size = ? AND mtime_ms = ?',
     );
-    for (const name of ready) {
-      const found = files.get(name);
-      if (found && !known.get(folder, name, found.size, found.mtimeMs))
-        this.record(folder, name, found, 'failed', null, CANCELLED);
-    }
+    this.deps.db.transaction(() => {
+      for (const name of ready) {
+        const found = files.get(name);
+        // One that stopped the import too often is listed as that already.
+        if (!found || this.stops.leaves(name, found)) continue;
+        if (!known.get(folder, name, found.size, found.mtimeMs))
+          this.record(folder, name, found, 'failed', null, CANCELLED);
+      }
+    })();
     this.changed();
   }
 

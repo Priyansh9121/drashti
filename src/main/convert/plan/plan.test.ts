@@ -60,14 +60,24 @@ describe('what FFmpeg says a file holds', () => {
     });
   });
 
-  it('takes no colours by height of a VP9 or AV1 that says none, as the player does', () => {
-    const film = (codec: string, says: string) =>
-      parseFfmpegInfo(`  Stream #0:0: Video: ${codec}, yuv420p(${says}), 1920x1080, 25 fps, 25 tbr, 1k tbn`)
-        .video?.coloursTaken;
-    expect(film('h264 (High)', 'progressive')).toBe('bt709');
-    expect(film('vp9 (Profile 0)', 'tv, progressive')).toBeUndefined();
-    expect(film('av1 (Main)', 'tv')).toBeUndefined();
-    expect(film('vp9 (Profile 0)', 'tv, bt470bg/unknown/unknown, progressive')).toBe('smpte170m');
+  it('takes the colours the player takes of a film that says none: by its height, of a VP9 or AV1 always HD’s', () => {
+    const film = (codec: string, says: string, height: number) =>
+      parseFfmpegInfo(
+        `  Stream #0:0: Video: ${codec}, yuv420p(${says}), 1280x${String(height)}, 25 fps, 25 tbr, 1k tbn`,
+      ).video?.coloursTaken;
+    const both = (codec: string, says: string) => [360, 720].map((height) => film(codec, says, height));
+    expect(both('h264 (High)', 'progressive')).toEqual(['smpte170m', 'bt709']);
+    expect(both('vp8', 'tv, progressive')).toEqual(['smpte170m', 'bt709']);
+    expect(both('vp9 (Profile 0)', 'tv, progressive')).toEqual(['bt709', 'bt709']);
+    expect(both('av1 (Main)', 'tv')).toEqual(['bt709', 'bt709']);
+    // One of the three named: a VP9 is shown by it, an AV1 as if it said nothing.
+    expect(both('vp9 (Profile 0)', 'tv, bt470bg/unknown/unknown, progressive')).toEqual([
+      'smpte170m',
+      'smpte170m',
+    ]);
+    expect(both('av1 (Main)', 'tv, smpte170m/unknown/unknown, progressive')).toEqual(['bt709', 'bt709']);
+    // All three named: they go with it as they are.
+    expect(both('av1 (Main)', 'tv, smpte170m/smpte170m/bt709, progressive')).toEqual([undefined, undefined]);
   });
 
   it('knows transparency from the pixel format', () => {
