@@ -105,7 +105,7 @@ test('the pill in the top bar: a press, a second one half-way, the knob, the han
   test.setTimeout(90_000);
   const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
   try {
-    await sizeOperatorWindow(app, win, { width: 1470, height: 860 });
+    await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
     await choose(win, 's82');
     await dispatch(win, { type: 'clearAll' });
     const pill = win.getByTestId('day-switch');
@@ -279,7 +279,7 @@ test('out of another colour and back with Undo, the large one in Appearance, and
   test.setTimeout(90_000);
   const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
   try {
-    await sizeOperatorWindow(app, win, { width: 1470, height: 860 });
+    await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
     await choose(win, 's76');
     await dispatch(win, { type: 'clearAll' });
     await chooseMenuItem(app, 'appearance-window');
@@ -312,7 +312,7 @@ test('while anything is live, and with movement off, it is a plain change of col
   test.setTimeout(90_000);
   const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
   try {
-    await sizeOperatorWindow(app, win, { width: 1470, height: 860 });
+    await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
     await choose(win, 's82');
     const pill = win.getByTestId('day-switch');
     await dispatch(win, { type: 'showMessage', message: { id: 'placeholder', text: 'Placeholder message' } });
@@ -365,7 +365,7 @@ test('under its copy the window is held for a moment: never the show’s own, an
     DRASHTI_WINDOWED_OUTPUTS: '1',
   });
   try {
-    await sizeOperatorWindow(app, win, { width: 1470, height: 645 });
+    await sizeOperatorWindow(app, win, { width: 1440, height: 645 });
     await setUpScreen(win);
     const hall = await outputPage(app);
     await outputReady(hall);
@@ -401,6 +401,8 @@ test('under its copy the window is held for a moment: never the show’s own, an
     const field = sheet.getByRole('searchbox').first();
     await field.fill('placeholder');
     await field.evaluate((el: HTMLInputElement) => el.setSelectionRange(3, 7));
+    // What it found is there.
+    await expect(win.getByTestId('search-results').locator('li').first()).toBeVisible();
     await quiet(win);
     await win.evaluate(
       ({ own, held }) => {

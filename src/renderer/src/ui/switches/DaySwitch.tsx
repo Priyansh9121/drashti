@@ -157,7 +157,7 @@ export function HeaderDaySwitch({ wideFrom }: { wideFrom: number }) {
 }
 
 function RoundDaySwitch() {
-  const { rest, dark } = useDay();
+  const { rest } = useDay();
   const [open, setOpen] = useState(false);
   // Opened by the keyboard, it takes the keyboard; by the mouse, the arrows stay the show's.
   const byKey = useRef(false);
@@ -206,7 +206,7 @@ function RoundDaySwitch() {
             setOpen(!open);
           }}
         >
-          <DayKey key={rest} stop={rest} dark={dark} />
+          <DayKey key={rest} stop={rest} />
         </button>
       </Tooltip>
       {open && <DaySwitch size="small" onDone={close} />}
