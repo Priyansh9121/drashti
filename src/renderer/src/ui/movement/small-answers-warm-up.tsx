@@ -139,13 +139,15 @@ export function SmallAnswers() {
         }}
       />
       {/* The cut of a panel that pours out of its key (motion/showpieces/pour.ts), off whole pixels as on its way: a whole
-          tile of it is drawn in a way of its own. 60 device pixels, with the two it has on each side, are one (64). */}
+          tile of it is drawn in a way of its own. 60 device pixels, with the two it has on each side, are one (64). High
+          up: in a small window the LIVE picture leaves this drawing some 186 x 91 px, and cut off at its foot it is not
+          a whole one. */}
       <span
         style={{
           ...OWN,
           ...BETWEEN,
-          left: 96,
-          top: 76,
+          left: 116,
+          top: 28,
           width: `calc(${HALF} * 120)`,
           height: `calc(${HALF} * 120)`,
           maskImage: 'linear-gradient(transparent, #000)',

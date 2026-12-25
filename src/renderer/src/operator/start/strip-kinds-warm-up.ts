@@ -108,7 +108,7 @@ function drawPath(pen: StripPen): void {
   pen.fill();
 }
 
-/** Draws one pass into a fresh canvas's pen: the path, the tiled strip, then the strip. */
+/** Draws one pass into a fresh canvas's pen: the path, the tiled strip on whole pixels and between them, then the strip. */
 export function drawStripKinds(pen: StripPen, piece: CanvasImageSource, cleared: boolean): void {
   if (cleared) pen.clearRect(0, 0, STRIP_KIND_CANVAS.width, STRIP_KIND_CANVAS.height);
   drawPath(pen);
@@ -119,6 +119,10 @@ export function drawStripKinds(pen: StripPen, piece: CanvasImageSource, cleared:
     tiled.setTransform({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 1 });
     pen.fillStyle = tiled;
     pen.fillRect(4, 40, 64, 24);
+    // And between pixels, its edges softened: a row's picture not yet in the display's colours is turned into them as it is
+    // drawn, for its first frame alone ("…x4->1).rgba) + AnalyticRRectRenderStep + LocalMatrix[CoordNormalize[
+    // HardwareImage(0)]+PreAlpha+sRGB+Gamut+sRGB+PostAlpha] SrcOver": 4 ms on a busy Mac, 25 Dec 2026).
+    pen.fillRect(4.5, 76.5, 64, 24);
   }
   // The strip, on whole pixels: no edge to soften, drawn over what is there (Src: it is opaque), dithered.
   pen.fillStyle = stripGradient(pen, 64);

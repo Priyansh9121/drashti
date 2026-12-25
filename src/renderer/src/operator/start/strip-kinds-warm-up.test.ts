@@ -71,7 +71,7 @@ function pen(): { pen: StripPen; calls: Call[] } {
 const names = (calls: Call[]) => calls.map(([name]) => name);
 
 describe('a strip pass drawn in a canvas no one sees', () => {
-  it('draws a multisampled path, the strip tiled a pixel down, then the opaque two-stop strip on whole pixels', () => {
+  it('draws a multisampled path, the strip tiled a pixel down (also between pixels), then the opaque two-stop strip on whole pixels', () => {
     const { pen: p, calls } = pen();
     drawStripKinds(p, {} as CanvasImageSource, false);
     expect(names(calls)).toEqual([
@@ -82,6 +82,7 @@ describe('a strip pass drawn in a canvas no one sees', () => {
       'closePath',
       'fill',
       'pattern',
+      'fillRect',
       'fillRect',
       'gradient',
       'fillRect',
@@ -104,7 +105,14 @@ describe('a strip pass drawn in a canvas no one sees', () => {
       [1, STRIP_KIND_STOPS[1]],
     ]);
     const rects = calls.filter(([name]) => name === 'fillRect');
-    for (const [, , ...box] of rects) for (const n of box) expect(Number.isInteger(n)).toBe(true);
+    const [tiled, soft, strip] = rects;
+    for (const [, , ...box] of [tiled ?? [], strip ?? []])
+      for (const n of box) expect(Number.isInteger(n)).toBe(true);
+    // The tiled strip once more between them, inside the canvas and clear of the other two: a row's picture, softly edged.
+    expect(soft?.[1]).toBe(tiled?.[1]);
+    expect([Number(soft?.[2]) % 1, Number(soft?.[3]) % 1]).toEqual([0.5, 0.5]);
+    expect(Number(soft?.[3])).toBeGreaterThan(Number(tiled?.[3]) + Number(tiled?.[5]));
+    expect(Number(soft?.[3]) + Number(soft?.[5])).toBeLessThan(STRIP_KIND_CANVAS.height);
     // Tiled, moved one pixel down within its box, as a strip at background-position 0 1px.
     const [, pattern] = calls.find(([name]) => name === 'pattern') ?? [];
     expect(pattern).toMatchObject({ repeat: 'repeat', moved: { a: 1, b: 0, c: 0, d: 1, e: 0, f: 1 } });
