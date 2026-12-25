@@ -146,7 +146,11 @@ describe('every helper by its full path, and Windows’ own folder only when it 
   /** The same, from Windows' own folder `root`. */
   const from = (root: string) => ({
     reg: [win32.join(root, 'System32', 'reg.exe')],
-    machineGuid: [win32.join(root, 'System32', 'reg.exe')],
+    // No MachineGuid in the first's answer, so the second is asked too.
+    machineGuid: [
+      win32.join(root, 'System32', 'reg.exe'),
+      win32.join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+    ],
     taskkill: [join(root, 'System32', 'taskkill.exe'), join(root, 'System32', 'taskkill.exe')],
     powershell: [join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')],
     signature: [

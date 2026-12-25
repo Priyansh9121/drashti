@@ -10,7 +10,8 @@ import { windowsRoot } from '../system/helper-paths';
 /*
  * This computer as the access list knows it (Session 54, E1). Its computer id is the SHA-256 (hex) of
  * "drashti-access:" and the computer's own hardware id (a Mac's IOPlatformUUID, from ioreg; a Windows PC's
- * MachineGuid, from the registry), worked out at each start and never kept as the proof: a data folder copied
+ * MachineGuid, from the registry: asked of reg.exe, or, on a PC whose policy refuses that program, of Windows
+ * PowerShell, which reads the same one), worked out at each start and never kept as the proof: a data folder copied
  * to another computer gives another id there, so the list never lets that computer in by it. Tests only: a
  * pretend hardware id (DRASHTI_TEST_HARDWARE_ID), which a packaged Drashti never reads.
  */
@@ -49,6 +50,21 @@ export function windowsHardwareId(reg: string): string | null {
 
 export type ComputerIdResult = { ok: true; id: string } | { ok: false; reason: string };
 
+/** The two that read a Windows PC's MachineGuid, in turn: the second only where the first gave none. */
+const WINDOWS_ASKS: readonly (readonly [program: string, args: string[]])[] = [
+  // The 64-bit registry's, whichever Drashti asks (MachineGuid is only there).
+  ['reg.exe', ['query', 'HKLM\\SOFTWARE\\Microsoft\\Cryptography', '/v', 'MachineGuid', '/reg:64']],
+  [
+    'WindowsPowerShell\\v1.0\\powershell.exe',
+    [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      "'MachineGuid REG_SZ ' + [Microsoft.Win32.Registry]::GetValue('HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Cryptography', 'MachineGuid', '')",
+    ],
+  ],
+];
+
 /**
  * This computer's id: from its hardware id, or (development and the tests only) the pretend one. A computer
  * whose hardware id cannot be read has none, and cannot be let in (the lock says so).
@@ -70,19 +86,17 @@ export async function computerId(o: {
       return id ? { ok: true, id: computerIdOf(id) } : { ok: false, reason: 'ioreg gave no IOPlatformUUID' };
     }
     if (o.platform === 'win32') {
-      const reg = win32.join(windowsRoot(o.systemRoot), 'System32', 'reg.exe');
-      // The 64-bit registry's, whichever Drashti asks (MachineGuid is only there).
-      const out = await run(reg, [
-        'query',
-        'HKLM\\SOFTWARE\\Microsoft\\Cryptography',
-        '/v',
-        'MachineGuid',
-        '/reg:64',
-      ]);
-      const id = windowsHardwareId(out);
-      return id
-        ? { ok: true, id: computerIdOf(id) }
-        : { ok: false, reason: 'the registry gave no MachineGuid' };
+      let reason = 'the registry gave no MachineGuid';
+      for (const [program, args] of WINDOWS_ASKS)
+        try {
+          const id = windowsHardwareId(
+            await run(win32.join(windowsRoot(o.systemRoot), 'System32', program), args),
+          );
+          if (id) return { ok: true, id: computerIdOf(id) };
+        } catch (error) {
+          reason = error instanceof Error ? error.message : String(error);
+        }
+      return { ok: false, reason };
     }
     return { ok: false, reason: `no hardware id on ${o.platform}` };
   } catch (error) {
