@@ -155,7 +155,7 @@ beforeEach(() => {
   vi.stubGlobal('innerWidth', 1440);
   vi.stubGlobal('innerHeight', 900);
   vi.stubGlobal('addEventListener', (name: string, tell: () => void) => (told[name] = tell));
-  vi.stubGlobal('removeEventListener', (name: string) => delete told[name]);
+  vi.stubGlobal('removeEventListener', (name: string) => Reflect.deleteProperty(told, name));
   vi.stubGlobal('requestAnimationFrame', (next: () => void) => frames.push(next));
   vi.stubGlobal('getComputedStyle', (part: Part) => part.look);
   vi.stubGlobal(
