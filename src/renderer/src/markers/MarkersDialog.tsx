@@ -15,6 +15,7 @@ import { insetCard } from '../ui/lists/cards';
 import { Button, IconButton } from '../ui/buttons/Button';
 import { Dialog } from '../ui/dialogs/Dialog';
 import { KeepChangesDialog } from '../ui/dialogs/KeepChanges';
+import { useQuitAsks } from '../ui/dialogs/quit-asks';
 import { Field, TextInput } from '../ui/panels/Field';
 import { Bookmark, Download, Play, X } from '../ui/drawing/icons';
 import { plural } from '../ui/drawing/text';
@@ -197,6 +198,9 @@ function MarkersForm({
     ...(markersMoved > 0 ? [plural(markersMoved, 'marker')] : []),
     ...(name.trim() !== '' ? ['a new marker’s name'] : []),
   ];
+  useQuitAsks(trim ? 'trim' : 'markers', lostParts.length > 0, asking || submitting, () => {
+    setAsking(true);
+  });
   const requestClose = () => {
     if (submitting) return;
     if (lostParts.length > 0) setAsking(true);

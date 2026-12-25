@@ -73,6 +73,7 @@ import type { ImportOptions, ImportResult } from '../shared/library/import';
 import { loadedBooks } from '../shared/library/import';
 import { type LibraryChange, listedKirtan, type NewFromWordsResult } from '../shared/library/library';
 import { importOptionsSchema, importPathsOf, runIdSchema } from '../shared/library/import-schema';
+import { isDraftWindow } from '../shared/bridge/drafts';
 import { type EventChannel, type EventContract, IPC } from '../shared/bridge/ipc';
 import { acceleratorFor, SINGLE_KEYS_TEXT } from '../shared/controls/keymap';
 import {
@@ -413,7 +414,6 @@ import { Revisions } from './library/slides/revisions';
 import { styleNewText, themeLook } from './library/slides/themes';
 import { defaultTransition, registerSlidesIpc, stampOf } from './library/slides/slides-ipc';
 import { registerWordsIpc } from './library/words/words-ipc';
-import { UnmadeWords } from './library/words/unmade-words';
 
 import { KirtanBundleExporter } from './import/kirtans/kirtan-bundle-export-service';
 import { registerKirtanBundleIpc } from './library/kirtans/kirtan-bundle-ipc';
@@ -679,6 +679,7 @@ import { previewSource } from './network/pictures/preview-source';
 import { sharedSoundFile } from './network/sound/shared-sound';
 import { devServerUrl, pagesSkipWarmUp, rendererDir } from './windows/renderer';
 import { bringForward } from './windows/quit-question';
+import { UnsavedDrafts } from './windows/unsaved-drafts';
 import { pageAlive, sendToPage } from './windows/send';
 import { quietTests, startQuietTests } from './windows/quiet';
 import { keepRole, readRole, startingRole, writeRole } from './app/role';
@@ -7138,9 +7139,9 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       if (!shouldConfirmQuit(showingCount(), false, noQuitConfirm, streaming.inUse())) app.quit();
     });
   };
-  const unmadeWords = new UnmadeWords(quitAgain);
-  handle(IPC.words.dirty, (e, dirty) => {
-    if (fromOperator(e)) unmadeWords.setDirty(dirty === true);
+  const drafts = new UnsavedDrafts(quitAgain);
+  handle(IPC.drafts.dirty, (e, what, dirty) => {
+    if (fromOperator(e) && isDraftWindow(what)) drafts.setDirty(what, dirty === true);
     return null;
   });
   // The slide editor (Session 55, Part 17a): a window of its own, so the show goes on in the operator window meanwhile.
@@ -11157,7 +11158,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     [
       { name: 'slide editor', win: slideEditor?.unsaved() },
       { name: 'Lower Thirds studio', win: studio.unsaved() },
-      { name: 'New presentation window', win: unmadeWords.unsaved() },
+      ...drafts.unsaved(),
     ].flatMap(({ name, win }) => (win ? [{ name, win }] : []));
   /** Before a restart is asked about: gone to and said, when one has changes that the restart would throw away. */
   const unsavedFirst = (): boolean => {
@@ -11178,7 +11179,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       return (
         quitConfirmed ||
         noQuitConfirm ||
-        ![slideEditor, studio, unmadeWords].some((editor) => editor?.asksBeforeQuit())
+        ![slideEditor, studio, drafts].some((editor) => editor?.asksBeforeQuit())
       );
     // The question holds the main thread up for as long as it is open: no quit from before watches it.
     unwatchQuit();
@@ -11380,7 +11381,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   /** The operator window's own listeners: the first one's, and one made again after a refused quit (review S3). */
   const watchOperatorWindow = (win: BrowserWindow) => {
     watchdog.watch(win.webContents, 'operator');
-    unmadeWords.opened(win);
+    drafts.opened(win);
     // Never while the show is live: Windows' own page about it is full screen, and nothing new comes before the hall.
     holdSessionEnd(win, () => !printingLive() && unsavedFirst());
     // Windows shut down, restarted or signed out with Drashti open (bh-review S3): no will-quit comes, only this, so

@@ -188,6 +188,7 @@ import type { PipPlace } from '../engine/state';
 import type { SavePictureResult, SaveStillResult } from '../video-and-sound/media';
 import type { MediaDetailsResult } from '../video-and-sound/media-details';
 import type { ResumePoint } from '../playlists/play-history';
+import type { DraftWindow } from './drafts';
 import type { SnapshotResult } from './snapshot';
 import type { PlayingRef } from '../engine/playing';
 import type { DeviceKind, NetworkResult, NetworkStatus } from '../phones/network';
@@ -1344,11 +1345,11 @@ export interface DrashtiBridge {
      */
     pickLogo(): Promise<SlidePictureResult>;
   };
-  /** New presentation (the library's New…): whether it holds words not made into slides yet. */
-  words: {
-    dirty(dirty: boolean): Promise<null>;
-    /** Drashti is asked to quit, and waits: ask whether to keep them. */
-    onAskClose(listener: () => void): () => void;
+  /** The operator window's dialogs that hold changes until they are saved (drafts.ts): whether one does. */
+  drafts: {
+    dirty(what: DraftWindow, dirty: boolean): Promise<null>;
+    /** Drashti is asked to quit, and waits: ask whether to keep this one's. */
+    onAskClose(listener: (what: DraftWindow) => void): () => void;
   };
   /** OSC: explicitly allowed local UDP senders, independent of Phones. */
   osc: {
