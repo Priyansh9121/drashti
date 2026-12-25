@@ -16,7 +16,7 @@ import type { LtMotion29 } from './lt-motion-29/contract';
 
 /*
  * sc-picker (15 Dec 2026): an operator can choose each of the 48 reviewed lower thirds in the Studio, by a readable
- * name, with its tier said plainly. The 48 are LOWER_THIRD_29_IDS, every one an LtMotion29 (lt-motion-29/index.ts).
+ * name, with how it plays said plainly. The 48 are LOWER_THIRD_29_IDS, every one an LtMotion29 (lt-motion-29/index.ts).
  */
 
 const IDS = [...LOWER_THIRD_29_IDS];
@@ -37,9 +37,14 @@ describe('the 48 in the Studio: each can be chosen', () => {
   it('lists each heading once, all its designs together, in the reviewed order of their first', () => {
     const heads = REVIEWED_PICKS_29.map((p) => p.group).filter((g, i, all) => i === 0 || all[i - 1] !== g);
     expect(new Set(heads).size).toBe(heads.length);
-    expect(heads[0]).toBe('Hairline (Pro)');
-    for (const pick of REVIEWED_PICKS_29)
-      expect(pick.group, pick.animation.id).toMatch(/^[A-Z][a-z ]+ \((Pro|Max)\)$/u);
+    expect(heads[0]).toBe('Hairline');
+    // One family, one heading, whatever a chip draws of its designs (the owner, 25 Dec 2026: no Pro or Max on a screen).
+    expect(REVIEWED_PICKS_29.filter((p) => p.group === 'Ribbon').map((p) => p.tier)).toEqual([
+      'pro',
+      'pro',
+      'max',
+    ]);
+    for (const pick of REVIEWED_PICKS_29) expect(pick.group, pick.animation.id).toMatch(/^[A-Z][a-z ]+$/u);
   });
 
   it.each(IDS)(
@@ -94,14 +99,18 @@ describe('the 48 in the Studio: each by a readable name, never its id', () => {
   });
 });
 
-describe('the 48 in the Studio: each tier said plainly', () => {
-  it.each(IDS)('%s: its tier said plainly, and why the preview shows less, where it does', (id) => {
+describe('the 48 in the Studio: how each plays said plainly', () => {
+  it.each(IDS)('%s: how it plays said plainly, and why the preview shows less, where it does', (id) => {
     const tier = REVIEWED_LOWER_THIRD_TIERS_29[id];
     const lively = reviewedPickNote29(id, { motion: 'lively', chip: 'yes', reduced: false });
     expect(lively).toHaveLength(1);
-    expect(lively?.[0]).toMatch(tier === 'max' ? /^Max: .*graphics chip.*Pro version\.$/u : /^Pro: /u);
+    expect(lively?.[0]).toBe(
+      tier === 'max'
+        ? 'Drawn in 3D where the computer has a graphics chip; without one it plays flat.'
+        : 'It has its own way in, its own life while up, and its own way out.',
+    );
     // The preview's reason, in the Appearance window's words (Motion: Bold, Calm or Reduced; the lead's ruling, 16 Dec
-    // 2026), each said exactly and alone after the tier.
+    // 2026), each said exactly and alone after how it plays.
     const reason = (motion: string | undefined, chip: string, reduced: boolean) => {
       const note = reviewedPickNote29(id, { motion, chip, reduced });
       expect(note).toHaveLength(2);

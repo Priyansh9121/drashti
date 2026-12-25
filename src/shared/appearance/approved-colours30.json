@@ -1448,7 +1448,7 @@
     {
       "id": "s76",
       "name": "Black Royale",
-      "group": "Ultra Pro Max",
+      "group": "Signature",
       "pair": "s79",
       "dark": true,
       "t": {
@@ -1546,7 +1546,7 @@
     {
       "id": "s78",
       "name": "Black Ember",
-      "group": "Ultra Pro Max",
+      "group": "Signature",
       "dark": true,
       "t": {
         "bg": "#080605",
@@ -1643,7 +1643,7 @@
     {
       "id": "s79",
       "name": "White Royale",
-      "group": "Ultra Pro Max",
+      "group": "Signature",
       "pair": "s76",
       "dark": false,
       "t": {
@@ -1741,7 +1741,7 @@
     {
       "id": "s80",
       "name": "White Platinum",
-      "group": "Ultra Pro Max",
+      "group": "Signature",
       "dark": false,
       "t": {
         "bg": "#e9edf2",
@@ -1838,7 +1838,7 @@
     {
       "id": "s81",
       "name": "White Onyx",
-      "group": "Ultra Pro Max",
+      "group": "Signature",
       "dark": false,
       "t": {
         "bg": "#f1eee8",
@@ -1935,7 +1935,7 @@
     {
       "id": "s75",
       "name": "Palace Sunrise",
-      "group": "Ultra Pro Max",
+      "group": "Signature",
       "pair": "s62",
       "dark": false,
       "t": {
@@ -2034,7 +2034,7 @@
     {
       "id": "s51",
       "name": "Obsidian and molten amber",
-      "group": "Extreme master",
+      "group": "Jewels and metals",
       "dark": true,
       "t": {
         "bg": "#0b0a0d",
@@ -2131,7 +2131,7 @@
     {
       "id": "s52",
       "name": "Oxblood and smoked jade",
-      "group": "Extreme master",
+      "group": "Jewels and metals",
       "dark": true,
       "t": {
         "bg": "#120d0f",
@@ -2228,7 +2228,7 @@
     {
       "id": "s53",
       "name": "Midnight indigo and copper",
-      "group": "Extreme master",
+      "group": "Jewels and metals",
       "dark": true,
       "t": {
         "bg": "#090d1b",
@@ -2325,7 +2325,7 @@
     {
       "id": "s54",
       "name": "Velvet moss and antique rose",
-      "group": "Extreme master",
+      "group": "Jewels and metals",
       "dark": true,
       "t": {
         "bg": "#0d120e",
@@ -2422,7 +2422,7 @@
     {
       "id": "s55",
       "name": "Royal blue and liquid gold",
-      "group": "Extreme master",
+      "group": "Jewels and metals",
       "dark": true,
       "t": {
         "bg": "#071232",
@@ -2519,7 +2519,7 @@
     {
       "id": "s56",
       "name": "Sapphire and platinum",
-      "group": "Extreme master",
+      "group": "Jewels and metals",
       "dark": true,
       "t": {
         "bg": "#060b1c",
@@ -2616,7 +2616,7 @@
     {
       "id": "s57",
       "name": "Saffron fire",
-      "group": "Extreme master",
+      "group": "Jewels and metals",
       "dark": true,
       "t": {
         "bg": "#130a05",
@@ -2713,7 +2713,7 @@
     {
       "id": "s58",
       "name": "Black, gold and red eclipse",
-      "group": "Extreme master",
+      "group": "Jewels and metals",
       "dark": true,
       "t": {
         "bg": "#050506",
@@ -2810,7 +2810,7 @@
     {
       "id": "s59",
       "name": "Pearl and dawn gold",
-      "group": "Extreme master",
+      "group": "Jewels and metals",
       "dark": false,
       "t": {
         "bg": "#f5f5f4",
@@ -2907,7 +2907,7 @@
     {
       "id": "s60",
       "name": "Ruby and champagne",
-      "group": "Extreme master",
+      "group": "Jewels and metals",
       "dark": true,
       "t": {
         "bg": "#050506",
@@ -3004,7 +3004,7 @@
     {
       "id": "s61",
       "name": "Black diamond",
-      "group": "Extreme master",
+      "group": "Jewels and metals",
       "dark": true,
       "t": {
         "bg": "#0a0a0c",
@@ -3101,7 +3101,7 @@
     {
       "id": "s62",
       "name": "Royal sunrise",
-      "group": "Extreme master",
+      "group": "Jewels and metals",
       "pair": "s75",
       "dark": true,
       "t": {
@@ -3199,7 +3199,7 @@
     {
       "id": "s63",
       "name": "Titanium and molten orange",
-      "group": "Extreme master",
+      "group": "Jewels and metals",
       "dark": true,
       "t": {
         "bg": "#0a0a0c",
@@ -3296,7 +3296,7 @@
     {
       "id": "s31",
       "name": "Black, silver bar, gold",
-      "group": "Master",
+      "group": "Classic",
       "dark": true,
       "t": {
         "bg": "#050506",
@@ -3393,7 +3393,7 @@
     {
       "id": "s32",
       "name": "Black, gold bar, silver",
-      "group": "Master",
+      "group": "Classic",
       "dark": true,
       "t": {
         "bg": "#050506",
@@ -3490,7 +3490,7 @@
     {
       "id": "s33",
       "name": "Black, blue bar, gold",
-      "group": "Master",
+      "group": "Classic",
       "pair": "s36",
       "dark": true,
       "t": {
@@ -3588,7 +3588,7 @@
     {
       "id": "s34",
       "name": "Royal blue, gold bar, white",
-      "group": "Master",
+      "group": "Classic",
       "dark": true,
       "t": {
         "bg": "#060b1c",
@@ -3685,7 +3685,7 @@
     {
       "id": "s35",
       "name": "Royal blue, silver bar, orange",
-      "group": "Master",
+      "group": "Classic",
       "pair": "s38",
       "dark": true,
       "t": {
@@ -3783,7 +3783,7 @@
     {
       "id": "s36",
       "name": "White, blue bar, gold",
-      "group": "Master",
+      "group": "Classic",
       "pair": "s33",
       "dark": false,
       "t": {
@@ -3881,7 +3881,7 @@
     {
       "id": "s37",
       "name": "White, black bar, gold",
-      "group": "Master",
+      "group": "Classic",
       "dark": false,
       "t": {
         "bg": "#f5f5f4",
@@ -3978,7 +3978,7 @@
     {
       "id": "s38",
       "name": "Silver, blue bar, orange",
-      "group": "Master",
+      "group": "Classic",
       "pair": "s35",
       "dark": false,
       "t": {
@@ -4076,7 +4076,7 @@
     {
       "id": "s39",
       "name": "Black, orange bar, white",
-      "group": "Master",
+      "group": "Classic",
       "pair": "s40",
       "dark": true,
       "t": {
@@ -4174,7 +4174,7 @@
     {
       "id": "s40",
       "name": "White, orange bar, blue",
-      "group": "Master",
+      "group": "Classic",
       "pair": "s39",
       "dark": false,
       "t": {
@@ -4272,7 +4272,7 @@
     {
       "id": "s41",
       "name": "Black titanium, pure gold",
-      "group": "Master",
+      "group": "Classic",
       "dark": true,
       "t": {
         "bg": "#0a0a0c",
@@ -4369,7 +4369,7 @@
     {
       "id": "s42",
       "name": "Midnight navy, champagne bar",
-      "group": "Master",
+      "group": "Classic",
       "pair": "s47",
       "dark": true,
       "t": {
@@ -4467,7 +4467,7 @@
     {
       "id": "s43",
       "name": "Royal blue, platinum bar, gold",
-      "group": "Master",
+      "group": "Classic",
       "dark": true,
       "t": {
         "bg": "#071232",
@@ -4564,7 +4564,7 @@
     {
       "id": "s44",
       "name": "Black, ruby bar, gold",
-      "group": "Master",
+      "group": "Classic",
       "pair": "s45",
       "dark": true,
       "t": {
@@ -4662,7 +4662,7 @@
     {
       "id": "s45",
       "name": "White, ruby bar, champagne",
-      "group": "Master",
+      "group": "Classic",
       "pair": "s44",
       "dark": false,
       "t": {
@@ -4760,7 +4760,7 @@
     {
       "id": "s46",
       "name": "White, sapphire bar, saffron",
-      "group": "Master",
+      "group": "Classic",
       "dark": false,
       "t": {
         "bg": "#f5f5f4",
@@ -4857,7 +4857,7 @@
     {
       "id": "s47",
       "name": "Ivory, champagne bar, sapphire",
-      "group": "Master",
+      "group": "Classic",
       "pair": "s42",
       "dark": false,
       "t": {

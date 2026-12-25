@@ -8,9 +8,9 @@ export const GLASS_COUNT = 19;
 export const COLOUR_GROUPS = [
   'Day and night',
   'Made for a purpose',
-  'Ultra Pro Max',
-  'Extreme master',
-  'Master',
+  'Signature',
+  'Jewels and metals',
+  'Classic',
   'Shiny',
   'Simple',
 ] as const;

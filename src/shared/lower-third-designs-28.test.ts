@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { contrastRatio, over } from './contrast';
-import { CHOREOGRAPHIES, isChoreography } from './lower-third-choreographies';
+import { CHOREOGRAPHIES, isChoreography, type LowerThirdTier } from './lower-third-choreographies';
 import { ALPHA28_DESIGNS } from './lower-third-designs-28';
 import { OFFERED_MOTIONS, OFFERED_STYLES } from './lower-third-studio';
 import { styleDrawing } from './lower-third-styles';
-import { LOWER_THIRD_TEMPLATES, templatesOfTier } from './lower-third-templates';
+import { LOWER_THIRD_TEMPLATES } from './lower-third-templates';
 import { lowerThirdInputSchema } from './lower-thirds';
 import { shownLines } from './lower-third-words';
 
@@ -38,8 +38,7 @@ const PRO = [
 // The owner adds200 templates after the original108. Preserve every original exact-count/order/tier
 // assertion on its actual public-catalogue prefix; the new gallery606 cases assert the complete308.
 const originalGallery = () => LOWER_THIRD_TEMPLATES.slice(0, 86 + ALPHA28_DESIGNS.length);
-const originalTier = (tier: Parameters<typeof templatesOfTier>[0]) =>
-  templatesOfTier(tier).filter((template) => originalGallery().includes(template));
+const originalTier = (tier: LowerThirdTier) => originalGallery().filter((template) => template.tier === tier);
 const templateOf = (id: string) => LOWER_THIRD_TEMPLATES.find((t) => t.id === id);
 
 describe('alpha.28 templates', () => {

@@ -59,15 +59,12 @@ describe('the owner’s shiny colours move (23 Dec 2026: "rich movable colours")
   const kinds = (group: string) =>
     APPROVED_APPEARANCES_30.filter((a) => a.family === group).map((a) => a.moving?.kinds ?? []);
 
-  it('a passing light in every shiny one, soft light too in each Extreme master, five and a run along the metal in Palace Sunrise, and the two simple ones still', () => {
+  it('a passing light in every shiny one, soft light too in each of Jewels and metals, five and a run along the metal in Palace Sunrise, and the two simple ones still', () => {
     // The owner, 23 Dec 2026: "such design can cause issues while live sabha, distraction", so every light rests while
     // anything is live; then, that evening, "bring the button and shiny and other required animations in all appearances".
-    expect(kinds('Ultra Pro Max')).toEqual([
-      ...Array<string[]>(5).fill(['sweep']),
-      ['light', 'blaze', 'sweep'],
-    ]);
-    expect(kinds('Extreme master')).toEqual(Array(13).fill(['light', 'sweep']));
-    expect(kinds('Master')).toEqual(Array(17).fill(['sweep']));
+    expect(kinds('Signature')).toEqual([...Array<string[]>(5).fill(['sweep']), ['light', 'blaze', 'sweep']]);
+    expect(kinds('Jewels and metals')).toEqual(Array(13).fill(['light', 'sweep']));
+    expect(kinds('Classic')).toEqual(Array(17).fill(['sweep']));
     expect(kinds('Shiny')).toEqual(Array(17).fill(['sweep']));
     expect(kinds('Simple')).toEqual([[], []]);
     // And of glass every one is still (the owner, 25 Dec 2026).

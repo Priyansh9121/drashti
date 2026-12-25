@@ -7,7 +7,6 @@ import {
   LEGACY_LOWER_THIRD_TEMPLATES,
   RECOMMENDED_LOWER_THIRD_TEMPLATES,
   LOWER_THIRD_TEMPLATES,
-  templatesOfTier,
 } from './lower-third-templates';
 import { findTemplates } from './lower-third-search';
 import { lowerThirdInputSchema } from './lower-thirds';
@@ -59,10 +58,10 @@ describe('the reviewed200 in the actual native catalogue and gallery paths', () 
       expect(
         findTemplates(LOWER_THIRD_TEMPLATES, `${template.tier} ${template.name}`).map(({ id }) => id),
       ).toContain(template.id);
-      expect(templatesOfTier(template.tier).map(({ id }) => id)).toContain(template.id);
-      for (const other of ['standard', 'pro', 'max'] as const)
-        if (other !== template.tier)
-          expect(templatesOfTier(other).map(({ id }) => id)).not.toContain(template.id);
+      // Once in the gallery, and of this tier alone.
+      expect(LOWER_THIRD_TEMPLATES.filter(({ id }) => id === template.id).map(({ tier }) => tier)).toEqual([
+        template.tier,
+      ]);
     },
   );
 
@@ -83,13 +82,14 @@ describe('the reviewed200 in the actual native catalogue and gallery paths', () 
     },
   );
 
-  it('projects all308 effective tiers into the real tier collections', () => {
-    expect(templatesOfTier('standard').filter((t) => !t.id.startsWith('lt30-'))).toHaveLength(31);
-    expect(templatesOfTier('standard').filter((t) => t.id.startsWith('lt30-'))).toHaveLength(12);
-    expect(templatesOfTier('pro').filter((t) => !t.id.startsWith('lt30-'))).toHaveLength(191);
-    expect(templatesOfTier('pro').filter((t) => t.id.startsWith('lt30-'))).toHaveLength(12);
-    expect(templatesOfTier('max').filter((t) => !t.id.startsWith('lt30-'))).toHaveLength(86);
-    expect(templatesOfTier('max').filter((t) => t.id.startsWith('lt30-'))).toHaveLength(70 + FILMS);
+  it('keeps all308 effective tiers', () => {
+    const ofTier = (tier: string) => LOWER_THIRD_TEMPLATES.filter((t) => t.tier === tier);
+    expect(ofTier('standard').filter((t) => !t.id.startsWith('lt30-'))).toHaveLength(31);
+    expect(ofTier('standard').filter((t) => t.id.startsWith('lt30-'))).toHaveLength(12);
+    expect(ofTier('pro').filter((t) => !t.id.startsWith('lt30-'))).toHaveLength(191);
+    expect(ofTier('pro').filter((t) => t.id.startsWith('lt30-'))).toHaveLength(12);
+    expect(ofTier('max').filter((t) => !t.id.startsWith('lt30-'))).toHaveLength(86);
+    expect(ofTier('max').filter((t) => t.id.startsWith('lt30-'))).toHaveLength(70 + FILMS);
     expect(
       ['standard', 'pro', 'max'].flatMap((tier) =>
         LOWER_THIRD_TEMPLATES.filter((template) => template.tier === tier),

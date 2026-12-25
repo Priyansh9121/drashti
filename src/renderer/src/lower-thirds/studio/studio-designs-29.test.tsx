@@ -59,8 +59,9 @@ describe('the Animation tab lists the 48 reviewed designs', () => {
     }
     expect(text(html, 'lower-third-designs-count')).toBe('48');
     expect(html).toContain('aria-label="Designs with their own way in and out"');
-    expect(html).toContain('>Hairline (Pro)<');
-    expect(html).toContain('>Ornament (Max)<');
+    for (const family of ['Hairline', 'Ribbon', 'Glint', 'Ornament'])
+      expect(html.split(`>${family}<`), family).toHaveLength(2);
+    expect(html).not.toMatch(/\b(Pro|Max)\b/u);
     // The library's ways in and out, and what the box says, unchanged.
     expect(rows(html, 'lower-third-animation')).toHaveLength(OFFERED_LIST.length);
     expect(text(html, 'lower-third-search-status')).toBe(
@@ -71,7 +72,7 @@ describe('the Animation tab lists the 48 reviewed designs', () => {
   });
 
   it.each([...LOWER_THIRD_29_IDS])(
-    '%s chosen: pressed, named, going out its own way, its tier said plainly',
+    '%s chosen: pressed, named, going out its own way, how it plays said plainly',
     (id) => {
       const html = draw(id);
       const name = reviewedPickName29(id) ?? '';
@@ -83,7 +84,9 @@ describe('the Animation tab lists the 48 reviewed designs', () => {
       expect(text(html, 'lower-third-animation-chosen')).toBe(name);
       expect(text(html, 'lower-third-out-chosen')).toBe('Its own way out');
       const note = decode(/data-testid="lower-third-design-note"[^>]*>(.*?)<\/div>/u.exec(html)?.[1] ?? '');
-      expect(note).toMatch(/^<p>(Pro|Max): /u);
+      expect(note).toMatch(
+        /^<p>(It has its own way in, its own life|Drawn in 3D where the computer has a graphics chip)/u,
+      );
       // No document here: Appearance's Motion reads as Calm, as the preview's does; said in that window's words.
       expect(note).toContain(
         '<p>This preview shows only its calm fade: Motion is Calm. Choose Bold in Appearance to see it play.</p>',

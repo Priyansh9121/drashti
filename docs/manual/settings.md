@@ -27,9 +27,9 @@ The rail opens by itself for the **Library**, for **Sabha flow**, while you name
 
 - **Day and night**: eleven, of glass over still silk. Ten are pairs: one for the day and its own for the night.
 - **Made for a purpose**: eight, each with its use on its card. **Clear Noon** is for a hall full of daylight, **Candlelight** for a dark hall, **Festival Lamps** for a festival evening, **Sky and Sunflower** for a children’s sabha, **Denim and Copper** for a long day of work, **Graphite and Ice** for a projector or a pale screen, and **Sandstone and Cobalt** for anyone who sees red and green alike. **Sapphire and Pearl** is there for its beauty.
-- **Ultra Pro Max**: six. **Black Royale**, **Black Ember**, **White Royale**, **White Platinum** and **White Onyx** are made for a live sabha: plain black or white behind every word, a metal top bar, and red only for LIVE. **Palace Sunrise** has five lights that drift.
-- **Extreme master**: thirteen, with a softer moving light.
-- **Master**: seventeen, with a metal top bar in a colour of its own.
+- **Signature**: six. **Black Royale**, **Black Ember**, **White Royale**, **White Platinum** and **White Onyx** are made for a live sabha: plain black or white behind every word, a metal top bar, and red only for LIVE. **Palace Sunrise** has five lights that drift.
+- **Jewels and metals**: thirteen, with a softer moving light.
+- **Classic**: seventeen, with a metal top bar in a colour of its own.
 - **Shiny**: seventeen in one shiny colour each, on black or on white.
 - **Simple**: **Simple black** and **Simple white**, with plain black or white buttons, no shine and no moving light.
 
@@ -71,7 +71,7 @@ If the colour you had is no longer in the list, Drashti has opened in the new on
 
 ## Moving appearances
 
-**What it is.** A soft light passes over the top bar now and then, in every colour but **Day and night**, **Made for a purpose** and the two **Simple** ones, which are still. In **Palace Sunrise**, five lights also drift behind the panels, and one runs along the metal under the top bar. In **Extreme master**, a soft light also drifts behind the panels. The light is always behind the words and the buttons, and it rests while anything is live, on air or recorded, and for five minutes after. On a slow computer the lights behind the panels always stand still. LIVE, Next, Back, the clears and the slides never move, and nothing of this shows on the hall's screens.
+**What it is.** A soft light passes over the top bar now and then, in every colour but **Day and night**, **Made for a purpose** and the two **Simple** ones, which are still. In **Palace Sunrise**, five lights also drift behind the panels, and one runs along the metal under the top bar. In **Jewels and metals**, a soft light also drifts behind the panels. The light is always behind the words and the buttons, and it rests while anything is live, on air or recorded, and for five minutes after. On a slow computer the lights behind the panels always stand still. LIVE, Next, Back, the clears and the slides never move, and nothing of this shows on the hall's screens.
 
 **When you would use it.** Leave it on for the look. Turn it off if it draws your eye away from the show.
 

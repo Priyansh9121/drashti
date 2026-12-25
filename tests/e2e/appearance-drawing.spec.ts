@@ -65,8 +65,8 @@ async function plainHeader(header: Locator, name: string, a: Appearance) {
   await expect(heading.locator(PICTURES)).toHaveCount(0);
   await expect(header.locator('[data-art]')).toHaveCount(0);
   // No light across the header and no hairline, nothing drawn before it: the colour's own top bar, and since alpha.31
-  // (the owner's shiny colours, 23 Dec 2026) its still picture of brushed metal, one file for each metal, or a black and
-  // white Ultra Pro Max's soft shade; the two simple colours are plain.
+  // (the owner's shiny colours, 23 Dec 2026) its still picture of brushed metal, one file for each metal, or the soft
+  // shade of Signature's black and white; the two simple colours are plain.
   expect(await style(header, 'background-color')).toBe(barGround(a.id));
   expect(await style(header, 'background-image'), a.name).toMatch(barDrawn(a.id));
   expect(await style(header, 'content', '::before')).toBe('none');

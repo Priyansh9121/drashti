@@ -115,7 +115,7 @@ const WAYS: readonly (readonly [why: string, ways: readonly string[]])[] = [
   ],
   [
     // All at once with a song open, in s76, s79 and s81: the colour first shown, a slide first live, then Simple and Pro.
-    'the black and white Ultra Pro Max (calm31.css): the colour 33, 33, 18 / 34, 33, 33, live 19, 19, 19 / 19, 18, 18, Simple 32, 35, 35 / 34, 33, 33, Pro 50, 33, 31 / 32, 34, 50',
+    'the black and white of Signature (calm31.css): the colour 33, 33, 18 / 34, 33, 33, live 19, 19, 19 / 19, 18, 18, Simple 32, 35, 35 / 34, 33, 33, Pro 50, 33, 31 / 32, 34, 50',
     [
       // Next's satin face, and the knob's.
       'linear-gradient(C 0%, C 22%, C 50%, C 78%, C 100%)',
