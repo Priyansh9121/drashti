@@ -235,6 +235,19 @@ describe('changing one language on a slide', () => {
     valid(out);
   });
 
+  it('never changes words hidden on their slide, above or below the shown ones', () => {
+    for (const y of [0, 900]) {
+      const hidden = { ...plain('h', y, 'Hidden', 'en'), hidden: true };
+      const shown = box('s', 400, [
+        { text: 'one\n', lang: 'en' },
+        { text: 'two', lang: 'en' },
+      ]);
+      const out = setLangLines([hidden, shown], 'en', ['one', 'two mended'], ctx());
+      expect(out[0]).toBe(hidden);
+      expect(slideLines(out.slice(1)).lines.en).toEqual(['one', 'two mended']);
+    }
+  });
+
   it('never changes text typed in a legacy font', () => {
     const el = box('l', 0, [
       { text: 'nmUnO\n', font: 'Gopika', legacy: true, lang: null },

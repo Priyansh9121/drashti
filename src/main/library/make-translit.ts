@@ -73,7 +73,8 @@ export function planTransliteration(
   played.forEach((slide, i) => {
     const els = (elements.get(slide.id) ?? []).flatMap((row): SlideElement[] => {
       const el = elementFromRow(row);
-      return el ? [el] : [];
+      // Words hidden on their slide are in no track.
+      return el && el.hidden !== true ? [el] : [];
     });
     const { lines } = slideLines(els);
     const source = lines.gu ?? lines.hi;

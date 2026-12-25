@@ -34,6 +34,9 @@ function playedSlides(rows: ContentRows) {
   );
 }
 
+/** Words hidden on their slide are on no screen: in no track either. */
+const seen = (elements: readonly SlideElement[]) => elements.filter((el) => el.hidden !== true);
+
 const readable = (list: readonly ElementRow[] | undefined): SlideElement[] =>
   (list ?? []).flatMap((row) => {
     const el = elementFromRow(row);
@@ -45,8 +48,7 @@ export function trackSlidesOf(rows: ContentRows): { slides: TrackSlide[]; order:
   const elements = elementsBySlide(rows);
   const made = new Map(rows.autoLines.map((a) => [`${a.slide_id}:${a.lang}`, a.text]));
   const read = playedSlides(rows).map(({ s, g }, i) => {
-    // Words hidden on their slide are on no screen: in no track either.
-    const words = slideLines(readable(elements.get(s.id)).filter((el) => el.hidden !== true));
+    const words = slideLines(seen(readable(elements.get(s.id))));
     return {
       slide: {
         slideId: s.id,
@@ -116,7 +118,7 @@ export function applyTrackEdits(
 ): { rows: ContentRows; changed: number } {
   const elements = elementsBySlide(rows);
   const played = playedSlides(rows);
-  const allSlides = played.map(({ s }) => readable(elements.get(s.id)));
+  const allSlides = played.map(({ s }) => seen(readable(elements.get(s.id))));
   const order = trackOrder(allSlides.map((els) => slideLines(els).order));
   const looks = new Map<Lang, LineContext['look']>();
   const lookFor = (lang: Lang) => {
