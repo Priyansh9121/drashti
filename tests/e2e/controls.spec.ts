@@ -358,7 +358,11 @@ const listLate = (list: AccessStandIn, op: string): Late => {
 const pressedTwice = async (key: Locator, answer: Late) => {
   const page = key.page();
   await answer.hold();
+  // Come to with Tab, as the keyboard does: on a key a click came to, Space is the show's Next (focus-origin.ts).
   await key.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(key).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(key).toBeDisabled();
   // A `disabled` key loses it at the next frame: this is asked after two.
@@ -439,6 +443,9 @@ test('the access page, chat, the studio, Report a Problem and Combine videos: En
     await expect(chat.getByTestId('chat-message')).toHaveCount(1);
     await expect(chat.getByTestId('chat-text-box')).toHaveValue('');
     await keyboardKept(win, 'Send');
+    // With the keyboard nowhere, Space was the show's Next: it put a slide on the screens.
+    const live = win.getByTestId('live-status');
+    await expect(live, 'the show has not moved').not.toHaveAttribute('data-on-air');
 
     await openSection(win, 'lower-thirds');
     await win.getByTestId('lower-third-studio').click();
@@ -469,8 +476,10 @@ test('the access page, chat, the studio, Report a Problem and Combine videos: En
     await expect(report).toHaveCount(0);
 
     const dir = mkdtempSync(join(tmpdir(), 'drashti-controls-'));
+    // Two lengths: two files that are the same to the byte are one in the library.
     const videos = ['Placeholder one.mp4', 'Placeholder two.mp4'].map((name) => join(dir, name));
-    for (const video of videos) await makeTestVideo(win, video, { seconds: 1, h264: true });
+    for (const [i, video] of videos.entries())
+      await makeTestVideo(win, video, { seconds: 1 + i, h264: true });
     await importAndGetIds(win, videos);
     await win.evaluate(() =>
       (globalThis as PageGlobals).drashti.playlists.create('Placeholder playlist', null, false),
@@ -494,6 +503,7 @@ test('the access page, chat, the studio, Report a Problem and Combine videos: En
     );
     await expect(combine.getByTestId('combine-videos-job')).toHaveCount(1);
     await keyboardKept(win, 'Combine');
+    await expect(live, 'the show has not moved').not.toHaveAttribute('data-on-air');
   } finally {
     await app.close();
   }
