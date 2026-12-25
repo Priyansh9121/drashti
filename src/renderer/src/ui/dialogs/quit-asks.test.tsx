@@ -23,7 +23,7 @@ interface Asked {
   onSave: () => void;
   onThrowAway: () => void;
 }
-const drawn = vi.hoisted(() => ({ body: null }));
+const drawn = vi.hoisted((): { body: ReactNode } => ({ body: null }));
 vi.mock('./KeepChanges', () => ({ KeepChangesDialog: () => null, settingsChanged: () => 1 }));
 vi.mock('./Dialog', () => ({
   Dialog: ({ children }: { children: ReactNode }) => {
@@ -45,7 +45,7 @@ function drawnElement(
   return null;
 }
 const question = (): Asked | null =>
-  drawnElement(drawn.body as ReactNode, (el) => 'onThrowAway' in el.props) as Asked | null;
+  drawnElement(drawn.body, (el) => 'onThrowAway' in el.props) as Asked | null;
 
 const media: MediaSummary = {
   id: 'm1',
@@ -66,10 +66,9 @@ const trim: RowTrimView = {
   markers: { startMs: null, endMs: null, markers: [] },
 };
 const typeStart = () => {
-  const field = drawnElement(
-    drawn.body as ReactNode,
-    (el) => el.props['data-testid'] === 'markers-start',
-  ) as { onChange: (e: unknown) => void } | null;
+  const field = drawnElement(drawn.body, (el) => el.props['data-testid'] === 'markers-start') as {
+    onChange: (e: unknown) => void;
+  } | null;
   field?.onChange({ target: { value: '0:01.0' } });
 };
 /** The markers' dialog as the operator window has it (operator/LazyDialogs.tsx): there while a file is open in it. */
