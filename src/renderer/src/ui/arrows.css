@@ -1,6 +1,6 @@
 /*
  * How arrows move (the owner, 25 Dec 2026: "the arrow movements in app can be more premium"). Each kind has one
- * movement that says what its press does, on the window's one curve (what folds, on its rows'), 120, 200 or 320 ms long:
+ * movement that says what its press does, on the window's one curve (what folds, on its rows'), 120, 200 or 300 ms long:
  *
  *   leads on, up, down   it goes ahead and the next comes in from behind, both drawn out by a hair on the way
  *   goes back            it draws back by a hair first

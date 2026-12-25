@@ -58,6 +58,33 @@ async function seenDuring(win: Page, act: () => Promise<void>): Promise<string[]
 }
 
 const away = (win: Page) => win.mouse.move(700, 6);
+
+const LEADS = '[data-testid="bar-lower-thirds"]';
+/**
+ * What moves in Lower Thirds' ↗ (ui/arrows.css), and for how long: all of it now, or whatever begins in any frame until
+ * the mouse has been on its button for 400 ms.
+ */
+const arrowMoves = (win: Page, when: 'now' | 'pointed at') =>
+  win.locator(`${LEADS} [data-opens-window]`).evaluate(
+    (arrow, watched) =>
+      new Promise<string[]>((done) => {
+        const seen = new Map<Animation, string>();
+        let since = Infinity;
+        const look = () => {
+          for (const a of arrow.getAnimations({ subtree: true })) {
+            const effect = a.effect as KeyframeEffect;
+            const what = new Set(effect.getKeyframes().flatMap((frame) => Object.keys(frame)));
+            for (const about of ['offset', 'computedOffset', 'easing', 'composite']) what.delete(about);
+            seen.set(a, `${[...what].join()} ${String(effect.getTiming().duration)}`);
+          }
+          if (since === Infinity && arrow.matches(':hover *')) since = performance.now();
+          if (watched && performance.now() < since + 400) requestAnimationFrame(look);
+          else done([...seen.values()].sort());
+        };
+        look();
+      }),
+    when === 'pointed at',
+  );
 const over = async (win: Page, testId: string, x: number, y: number, nth = 0) => {
   const box = await win.getByTestId(testId).nth(nth).boundingBox();
   if (!box) throw new Error(`${testId} is not there`);
@@ -299,19 +326,12 @@ test('words, numbers, the plus menu, a group, a slow playlist and what leads on:
     await answersLate(app, 'playlists:items', 0);
     await nothingLeft(win, 'the skeleton is gone');
 
-    // 19: the arrow goes out and comes in again; what opens has its line drawn from the left.
+    // 19: ↗ lifts off its corner and its light goes out; what opens has its line drawn from the left.
     await away(win);
-    const leads = win.getByTestId('bar-lower-thirds');
-    const moved = catchAt(win, 100, '[data-testid="bar-lower-thirds"]');
-    await leads.hover();
+    const moved = catchAt(win, 100, `${LEADS} [data-opens-window]`);
+    await win.locator(LEADS).hover();
     await moved;
-    expect(
-      await leads.evaluate((node) =>
-        node
-          .getAnimations({ subtree: true })
-          .flatMap((a) => (a instanceof CSSAnimation ? [a.animationName] : [])),
-      ),
-    ).toContainEqual(expect.stringMatching(/^arrow-leads-(on|up)31$/u));
+    expect(await arrowMoves(win, 'now')).toEqual(['--arrow-run 300', '--arrow-turn 200']);
     await letGo(win);
     await today(win);
     await win.getByTestId('today-open').hover();
@@ -368,16 +388,9 @@ test('with reduced motion none of them plays; while a slide is live the showpiec
       }),
       'reduced motion',
     ).toEqual([]);
-    const leads = win.getByTestId('bar-lower-thirds');
-    await leads.hover();
-    expect(
-      await leads.evaluate(
-        (node) =>
-          node
-            .getAnimations({ subtree: true })
-            .filter((a) => a instanceof CSSAnimation && a.animationName.startsWith('arrow-leads')).length,
-      ),
-    ).toBe(0);
+    const arrow = arrowMoves(win, 'pointed at');
+    await win.locator(LEADS).hover();
+    expect(await arrow, 'reduced motion: ↗ stands').toEqual([]);
     await win.emulateMedia({ reducedMotion: 'no-preference' });
     await quiet(win);
 

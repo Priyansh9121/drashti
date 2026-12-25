@@ -7,8 +7,8 @@ import { flourish31 } from './showpiece31';
  * in which icon is all in styles/icon-moves.css; here is only when: the attribute that starts it is put on and taken off.
  */
 
-/** As long as the longest of them, with its delay (styles/icon-moves.css). */
-export const ICON_MOVES_MS = 320;
+/** As long as the longest of them, with its delay (styles/icon-moves.css): a press is answered in 300 ms at most. */
+export const ICON_MOVES_MS = 300;
 /** A pointer that only crosses a control on its way elsewhere sets nothing moving. */
 const RESTS_MS = 60;
 

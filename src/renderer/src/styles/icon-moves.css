@@ -1,13 +1,14 @@
 /*
  * Icons that say what they do (alpha.31): once when pointed at or pressed (motion/icon-moves.ts puts data-moves on
- * the icon for as long as the longest takes, and brings this sheet with the first), and then as Lucide draws them. No
- * icon goes away as it begins: a part that comes into its place is seen there from the start, faint. Which part of a
- * drawing is which is held by main/icon-moves.test.ts. Arrows of every kind are not here, and what is said for all weighs
- * nothing beside their sheet.
+ * the icon for as long as the longest takes, and brings this sheet with the first), and then as Lucide draws them. As
+ * every answer to a press they change place, size and turn alone, in 300 ms at most with their wait: nothing fades. What
+ * is not there at rest (a phone's call, a message's dots) grows out of nothing and goes back. Which part of a drawing is
+ * which is held by main/icon-moves.test.ts. Arrows of every kind are not here, and what is said for all weighs nothing
+ * beside their sheet.
  *
- * Four ways: `icon-from`, from somewhere else to its place; `icon-out`, out and back; `icon-round`, a hand that looks
- * about or writes; `icon-light`, a screen that lights. Each part says how far: --m its place, --s its size, --r its turn,
- * --o how much of it is seen. Lengths are on the icon's own grid of 24.
+ * Three ways: `icon-from`, from somewhere else to its place; `icon-out`, out and back; `icon-round`, a hand that looks
+ * about or writes. Each part says how far: --m its place, --s its size, --r its turn.
+ * Lengths are on the icon's own grid of 24.
  */
 :where([data-moves]) {
   overflow: visible;
@@ -23,7 +24,6 @@
     translate: var(--m, none);
     scale: var(--s, none);
     rotate: var(--r, none);
-    opacity: var(--o, 0.5);
   }
 }
 @keyframes icon-out {
@@ -31,12 +31,6 @@
     translate: var(--m, none);
     scale: var(--s, none);
     rotate: var(--r, none);
-    opacity: var(--o, 1);
-  }
-}
-@keyframes icon-light {
-  45% {
-    fill-opacity: 0.45;
   }
 }
 @keyframes icon-round {
@@ -74,7 +68,7 @@
 .lucide-keyboard-music[data-moves] > :nth-child(7),
 .lucide-palette[data-moves] > :nth-child(3),
 .lucide-hard-drive[data-moves] > :nth-child(1) {
-  animation-delay: 50ms;
+  animation-delay: 40ms;
 }
 :is(.lucide-qr-code, .lucide-layout-template, .lucide-layout-grid, .lucide-list-ordered)[data-moves]
   > :nth-child(3),
@@ -84,7 +78,7 @@
 .lucide-file-text[data-moves] > :nth-child(5),
 .lucide-keyboard-music[data-moves] > :nth-child(n + 8),
 .lucide-wand-sparkles[data-moves] > :is(:nth-child(5), :nth-child(8)) {
-  animation-delay: 100ms;
+  animation-delay: 80ms;
 }
 
 /* Time: the stopwatch is pressed and its hand goes round once; a clock's hands turn. */
@@ -96,9 +90,8 @@
 .lucide-clock[data-moves] > :nth-child(2),
 .lucide-folder-sync[data-moves] > :nth-child(n + 2) {
   --r: -360deg;
-  --o: 1;
   animation-name: icon-from;
-  animation-duration: 320ms;
+  animation-duration: 300ms;
 }
 .lucide-timer[data-moves] > :nth-child(2) {
   transform-origin: 12px 14px;
@@ -113,13 +106,13 @@
   --r: -14deg;
   transform-origin: 50% 10%;
   animation-name: icon-out;
-  animation-duration: 320ms;
+  animation-duration: 300ms;
 }
 .lucide-list-music[data-moves] > :nth-child(n + 4) {
   --r: 16deg;
   transform-origin: 21px 5px;
   animation-name: icon-out;
-  animation-duration: 320ms;
+  animation-duration: 300ms;
 }
 .lucide-keyboard-music[data-moves] > :nth-child(n + 6) {
   --m: 0 2.5px;
@@ -127,9 +120,8 @@
 }
 .lucide-sliders-horizontal[data-moves] > :is(:nth-child(3), :nth-child(4), :nth-child(8)) {
   --m: -7px 0;
-  --o: 1;
   animation-name: icon-from;
-  animation-duration: 320ms;
+  animation-duration: 300ms;
 }
 .lucide-sliders-horizontal[data-moves] > :nth-child(8) {
   --m: 9px 0;
@@ -139,29 +131,39 @@
 .lucide-radio[data-moves] > :not(circle),
 :is(.lucide-wifi, .lucide-volume-2)[data-moves] > :not(:first-child),
 .lucide-mic[data-moves] > :nth-child(2) {
-  --o: 0.35;
   --s: 0.8;
   animation-name: icon-from;
 }
 .lucide-wifi[data-moves] > * {
   transform-origin: 12px 20px;
 }
+/* Of no size at rest (ui/icons.ts); a call leaves from the phone's two sides, each dot from where it stands. */
 .lucide-smartphone[data-moves] > :nth-child(n + 3),
 :is(.lucide-message-circle, .lucide-message-square)[data-moves] > :nth-child(n + 2) {
-  --o: 1;
+  --s: 1;
+  transform: none;
+  scale: 0;
+  transform-origin: 5px 12px;
   animation-name: icon-out;
 }
-.lucide-smartphone[data-moves] > :nth-child(n + 3) {
-  scale: 0.8 1;
-  animation-duration: 320ms;
+.lucide-smartphone[data-moves] > :nth-child(4) {
+  transform-origin: 19px 12px;
+}
+:is(.lucide-message-circle, .lucide-message-square)[data-moves] > :nth-child(n + 2) {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
 }
 
-/* Screens light. */
+/* A screen opens: up from its stand, or down from its aerial. */
 :is(.lucide-monitor, .lucide-tv)[data-moves] > rect {
-  fill: currentColor;
-  fill-opacity: 0;
-  animation-name: icon-light;
-  animation-duration: 320ms;
+  --s: 1 0.35;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation-name: icon-from;
+  animation-duration: 300ms;
+}
+.lucide-tv[data-moves] > rect {
+  transform-origin: 50% 0;
 }
 
 /* What falls, rises or slides into its place. */
@@ -218,9 +220,8 @@
 }
 .lucide-film[data-moves] > :is(:nth-child(3), :nth-child(5), :nth-child(n + 7)) {
   --m: 0 -4.5px;
-  --o: 1;
   animation-name: icon-from;
-  animation-duration: 320ms;
+  animation-duration: 300ms;
 }
 
 /* A plus turns in. */
@@ -230,7 +231,6 @@
 .lucide-list-plus[data-moves] > :nth-child(n + 4),
 .lucide-user-plus[data-moves] > line {
   --r: -90deg;
-  --o: 1;
   transform-box: fill-box;
   transform-origin: 50% 50%;
   animation-name: icon-from;
@@ -247,13 +247,13 @@
 .lucide-book-open[data-moves] > :nth-child(2) {
   --s: 0.55 1;
   animation-name: icon-out;
-  animation-duration: 320ms;
+  animation-duration: 300ms;
 }
 .lucide-presentation[data-moves] > :nth-child(2) {
   --s: 1 0.45;
   transform-origin: 0 3px;
   animation-name: icon-out;
-  animation-duration: 320ms;
+  animation-duration: 300ms;
 }
 
 /* A lens closes and opens, an eye blinks, stars twinkle, a palette's colours and a drive's lights. */
@@ -271,7 +271,6 @@
 .lucide-palette[data-moves] > circle,
 .lucide-hard-drive[data-moves] > :is(:nth-child(1), :nth-child(4)) {
   --s: 0.3;
-  --o: 0.35;
   transform-box: fill-box;
   transform-origin: 50% 50%;
   animation-name: icon-out;
@@ -293,7 +292,7 @@
   --r: -40deg;
   transform-origin: 69% 31%;
   animation-name: icon-out;
-  animation-duration: 320ms;
+  animation-duration: 300ms;
 }
 .lucide-zoom-in[data-moves] {
   --s: 1.15;
@@ -331,5 +330,5 @@
 :is(.lucide-search, .lucide-pencil, .lucide-eraser)[data-moves],
 .lucide-square-pen[data-moves] > :nth-child(2) {
   animation-name: icon-round;
-  animation-duration: 320ms;
+  animation-duration: 300ms;
 }

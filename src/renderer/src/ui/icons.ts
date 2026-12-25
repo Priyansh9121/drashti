@@ -220,7 +220,7 @@ export const BlackOut = forwardRef<SVGSVGElement, LucideProps>(function BlackOut
 /** With lines more, seen only while the icon moves (styles/icon-moves.css): at rest it is Lucide's own drawing. */
 const withMore = (Shape: LucideIcon, ...lines: string[]): LucideIcon =>
   forwardRef<SVGSVGElement, LucideProps>(function Drawn(props, ref) {
-    const more = lines.map((d) => createElement('path', { key: d, d, opacity: 0 }));
+    const more = lines.map((d) => createElement('path', { key: d, d, transform: 'scale(0)' }));
     return createElement(Shape, { 'aria-hidden': true, ...props, ref }, more);
   }) as LucideIcon;
 /** A phone, and its call going out on both sides. */

@@ -456,13 +456,23 @@ async function seenMotion(page: Page): Promise<Seen> {
 /** alpha.29's paint that Console kept (an opening picker's face, a list's rows): ui29-operator-motion-items has it. */
 const KEPT_PAINT = { 'operator paint': '[data-operator-motion-paint], [data-operator-motion-paint] *' };
 
+interface Play {
+  on: string;
+  properties: string[];
+  ms: number;
+}
 interface KeepCase {
   name: string;
   env?: Record<string, string>;
-  /** The parts that may move, by a selector each. */
+  /** The parts that may move, by a selector each. The last is the one that "Off half-way" cuts, if a script moves it. */
   parts: Record<string, string>;
   /** Exactly what the pointer's press moves, once: the part, what of it and for how long. */
-  plays: { on: string; properties: string[]; ms: number }[];
+  plays: Play[];
+  /**
+   * What the pressed button's icon says with it (styles/icon-moves.css): these lines of its drawing, each once, in Bold
+   * alone. In Calm, as in every other run, an icon stands still.
+   */
+  icon?: { lines: string; plays: Pick<Play, 'properties' | 'ms'>[] };
   setup?: (app: ElectronApplication, win: Page) => Promise<void>;
   /** The page the control is in, where that is not the operator's. */
   page?: (app: ElectronApplication, win: Page) => Promise<Page>;
@@ -566,6 +576,7 @@ const pressOf = (on: string) => [
   { on, properties: ['transform'], ms: 220 },
 ];
 const SWELL = { on: 'face', properties: ['scale'], ms: 260 };
+const ICON_PLAY = { properties: ['scale'], ms: 300 };
 /** A settings switch's knob, in either of the two a colour has by itself: Plain, or Glass in the colours of glass. */
 const KNOB = ":is([data-toggle-track], [data-switch-face='glass']) > span";
 const KNOB_PLAYS = [
@@ -592,8 +603,8 @@ const CASES: KeepCase[] = [
     name: 'M1-01, the Wallpaper row’s arrow gives under the pointer',
     // The arrow turns with the picker it opens, in 200 ms (ui/arrows.css); the face around it gives.
     parts: {
-      face: `[data-testid="wallpaper-choose"] > ${FACE}`,
       turn: '[data-testid="wallpaper-choose"] [data-fold-chevron]',
+      face: `[data-testid="wallpaper-choose"] > ${FACE}`,
     },
     plays: [...pressOf('face'), { on: 'turn', properties: ['--arrow-turn'], ms: 200 }],
     arm: async (win) => {
@@ -629,6 +640,11 @@ const CASES: KeepCase[] = [
     },
     opens: '[data-testid="network-panel"]',
     plays: [SWELL, SWELL, ...pressOf('face'), ...pressOf('words')],
+    // The phone's call goes out on its two sides, and back.
+    icon: {
+      lines: '[data-testid="open-network"] .lucide-smartphone > :nth-child(n + 3)',
+      plays: [ICON_PLAY, ICON_PLAY],
+    },
     arm: async (win) => {
       await expect(win.getByTestId('network-panel')).toHaveCount(0);
       await neutral(win);
@@ -737,8 +753,23 @@ const CASES: KeepCase[] = [
   },
   {
     name: 'M1-06, the Library comes as one page over the playlists',
-    parts: { page: '[data-testid="library-sheet"]' },
-    plays: [{ on: 'page', properties: ['opacity', 'transform'], ms: 200 }],
+    // Its key gives and its icon swells under the hand; then it goes as its page comes, so nothing of it comes back.
+    parts: {
+      face: '[data-testid="library-button"] > [data-console-icon30]',
+      words: '[data-testid="library-button"] > [data-console-label30]',
+      page: '[data-testid="library-sheet"]',
+    },
+    plays: [
+      SWELL,
+      { on: 'face', properties: ['transform'], ms: PRESS_MS },
+      { on: 'words', properties: ['transform'], ms: PRESS_MS },
+      { on: 'page', properties: ['opacity', 'transform'], ms: 200 },
+    ],
+    // The book closes half and opens.
+    icon: {
+      lines: '[data-testid="library-button"] .lucide-book-open > :nth-child(2)',
+      plays: [ICON_PLAY],
+    },
     arm: async (win) => {
       if ((await win.getByTestId('library-sheet').count()) > 0)
         await win.getByTestId('library-close').click();
@@ -747,7 +778,11 @@ const CASES: KeepCase[] = [
       // The Library button goes as its page comes, and its column takes the Library's words: LIVE's title stays.
       return [win.locator('#live-preview-title')];
     },
-    press: (win) => win.getByTestId('library-button').click(),
+    // Held as a hand holds it. A click with no time between down and up shows its key's own movement on a slow frame only.
+    press: async (win, moving) => {
+      const key = win.getByTestId('library-button');
+      await heldPress(win, key, await centre(key), moving);
+    },
     key: async (win) => {
       await win.getByTestId('library-button').focus();
       await win.keyboard.press('Enter');
@@ -876,15 +911,22 @@ function keptStill(seen: Seen, run: string) {
     `${run}: nothing starts within 0.8 s of a change of the show`,
   ).toEqual([]);
 }
-/** Console's own movements, in the order the cases name them. */
-const ownOf = (seen: Seen) =>
-  seen.played
-    .filter((p) => p.on !== 'operator paint' && p.on !== 'what it opens')
+const inOrder = (plays: Play[]) =>
+  plays
     .map(({ on, properties, ms }) => ({ on, properties, ms }))
     .sort(
       (a, b) =>
         a.on.localeCompare(b.on) || a.properties.join().localeCompare(b.properties.join()) || a.ms - b.ms,
     );
+/** Console's own movements. */
+const ownOf = (seen: Seen) =>
+  inOrder(seen.played.filter((p) => p.on !== 'operator paint' && p.on !== 'what it opens'));
+/** Everything a case approves in this run: its press's, and in Bold its icon's. */
+const approved = (c: KeepCase, run: MotionRun) =>
+  inOrder([
+    ...c.plays,
+    ...(run.label === 'Bold' ? (c.icon?.plays ?? []).map((play) => ({ on: 'icon', ...play })) : []),
+  ]);
 
 for (const c of CASES)
   test(`${c.name}: Bold, Calm, both Reduced, the keyboard and Off half-way`, async () => {
@@ -908,6 +950,7 @@ for (const c of CASES)
       };
       const names = {
         ...c.parts,
+        ...(c.icon ? { icon: c.icon.lines } : {}),
         ...KEPT_PAINT,
         ...(c.opens ? { 'what it opens': `${c.opens}, ${c.opens} *` } : {}),
       };
@@ -928,7 +971,7 @@ for (const c of CASES)
             `${run.label}: alpha.29’s movement does not play beside it`,
           ).toEqual([]);
         if (moving) {
-          expect(ownOf(seen), `${run.label}: exactly the approved movement, once`).toEqual(c.plays);
+          expect(ownOf(seen), `${run.label}: exactly the approved movement, once`).toEqual(approved(c, run));
           for (const p of seen.played)
             if (p.on in c.parts && !c.leaves) {
               expect(p.end, `${run.label}: ${p.on} reaches its end`).toBe('finished');
@@ -979,7 +1022,8 @@ for (const c of CASES)
       await c.reset?.(page);
 
       // Off half-way, for what a script plays (a pressed face is the pointer's own and ends as it is let go).
-      const byScript = c.plays.length > 0 && !c.plays.some((p) => p.ms === PRESS_MS);
+      const last = Object.keys(c.parts).at(-1);
+      const byScript = last !== undefined && !c.plays.some((p) => p.on === last && p.ms === PRESS_MS);
 
       // With nothing live, what is pressed grows out of its button, its rows come one by one and its words unfold, each
       // with a test of its own (motion/showpiece31.ts); alpha.29's movement plays beside none of it either.
