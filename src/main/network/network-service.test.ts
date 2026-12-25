@@ -35,12 +35,11 @@ import {
   NetworkService,
   OFFER_SETTLE_MS,
   OP_CHANNEL,
-  START_AGAIN_MS,
-  START_AGAIN_WORDS,
   STAY_LOOKS,
   type NetworkDeps,
 } from './network-service';
 import { hashToken } from './server/tokens';
+import { START_AGAIN_MS, START_AGAIN_WORDS } from './start-again';
 import type { FromNetworkWorker, ToNetworkWorker } from './worker/protocol';
 
 /* The main process's side of the network, with a stand-in worker; made-up tokens and placeholder names. */

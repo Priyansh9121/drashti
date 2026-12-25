@@ -40,6 +40,7 @@ import type { LinkWorker } from './link-worker';
 import type { LinkOptions, LinkStats } from './link-server';
 import type { FromLinkWorker } from './worker/protocol';
 import { hashToken, newToken } from '../network/server/tokens';
+import { START_AGAIN_MS, START_AGAIN_WORDS } from '../network/start-again';
 import type { ClockStyle } from '../../shared/words/format';
 import type { HallPicture } from '../../shared/stage/stage-layouts';
 import { drawnGeometry, type ScreenGeometry } from '../../shared/screens/screen-geometry';
@@ -192,6 +193,9 @@ export class NodeService implements EngineTransport {
   private stopping: Promise<void> | null = null;
   /** Closing for good (Drashti is quitting): the link is never started again. */
   private closing = false;
+  /** The next start by itself (a second after a worker stopped, or START_AGAIN_MS), and how often the port was tried so. */
+  private restartTimer: ReturnType<typeof setTimeout> | undefined;
+  private triedAgain = 0;
   private changeTimer: NodeJS.Timeout | null = null;
   /** Each node's displays as last kept (JSON), so a report that changes nothing writes nothing. */
   private readonly knownDisplays = new Map<string, string>();
@@ -238,8 +242,11 @@ export class NodeService implements EngineTransport {
 
   // ---- the worker -------------------------------------------------------------------------
 
-  private startWorker(): void {
+  /** `again`: by itself, its port not to be had before: until it is, Nodes goes on saying why. */
+  private startWorker(again = false): void {
     if (this.worker) return;
+    clearTimeout(this.restartTimer);
+    if (!again) this.triedAgain = 0;
     const identity = this.deps.identity();
     if ('problem' in identity) {
       // No identity to give the link: nothing listens, and the operator is told (status).
@@ -251,8 +258,10 @@ export class NodeService implements EngineTransport {
       }
       return;
     }
-    this.state = 'starting';
-    this.message = null;
+    if (!again) {
+      this.state = 'starting';
+      this.message = null;
+    }
     const worker = this.deps.spawn();
     this.worker = worker;
     worker.onMessage((m) => {
@@ -267,9 +276,7 @@ export class NodeService implements EngineTransport {
       this.state = 'failed';
       this.message = 'The link to the nodes stopped unexpectedly; starting it again.';
       this.deps.log('warn', 'Nodes: the link worker stopped; starting it again');
-      setTimeout(() => {
-        if (!this.worker && this.needed()) this.startWorker();
-      }, 1000);
+      this.restartSoon(1000);
       this.changed();
     });
     // The nodes and the show first, so a node that reconnects the moment the link listens is known.
@@ -303,9 +310,24 @@ export class NodeService implements EngineTransport {
     this.changed();
   }
 
+  private restartSoon(ms: number, again = false): void {
+    this.restartTimer = setTimeout(() => {
+      if (this.needed()) this.startWorker(again);
+    }, ms);
+  }
+
   private stopWorker(): Promise<void> {
+    clearTimeout(this.restartTimer);
     const worker = this.worker;
-    if (!worker) return this.stopping ?? Promise.resolve();
+    if (!worker) {
+      // Why it does not listen is said no more: nothing needs it now.
+      if (this.state === 'failed') {
+        this.state = 'off';
+        this.message = null;
+        this.changed();
+      }
+      return this.stopping ?? Promise.resolve();
+    }
     this.worker = null;
     this.saveSeen();
     this.stopping = new Promise<void>((resolve) => {
@@ -336,15 +358,18 @@ export class NodeService implements EngineTransport {
           this.state = 'listening';
           this.boundPort = m.result.port;
           this.message = null;
+          this.triedAgain = 0;
           this.pushNodes();
           worker.send({ type: 'engine', message: this.deps.engine.snapshot() });
           this.deps.log('info', `Nodes: listening on port ${m.result.port}`);
         } else {
+          const wait = START_AGAIN_MS[this.triedAgain++];
           this.state = 'failed';
-          this.message = m.result.message;
+          this.message = m.result.message + (wait === undefined ? '' : START_AGAIN_WORDS);
           this.deps.log('warn', `Nodes: could not listen (${m.result.message})`);
           this.worker = null;
           worker.kill();
+          if (wait !== undefined) this.restartSoon(wait, true);
         }
         this.changed();
         return;
