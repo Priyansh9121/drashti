@@ -88,7 +88,7 @@ export interface BackupRun {
   /** Media files copied this time, of those the backup lists. */
   copied?: number;
   files?: number;
-  /** A finished backup that had to leave out original documents (alpha.15): which, in words. */
+  /** A finished backup that had to leave out original documents (alpha.15) or media (alpha.31): which, in words. */
   leftOut?: string;
 }
 
@@ -117,6 +117,15 @@ export function leftOutText(leftOut: readonly LeftOutName[]): string {
   return `${plural(leftOut.length, 'original document')} ${one ? 'was' : 'were'} missing or damaged, so ${
     one ? 'it isn’t' : 'they aren’t'
   } in this backup: ${names}. ${one ? 'Its' : 'Their'} slides are in the backup.`;
+}
+
+/** Media files that could not be read when a backup was made (alpha.31), by name: it went ahead without them. */
+export function unreadText(names: readonly string[]): string {
+  const shown = names.slice(0, 3).map((name) => `“${name}”`);
+  const more = names.length > 3 ? ` and ${String(names.length - 3)} more` : '';
+  return `${plural(names.length, 'media file')} could not be read, so ${
+    names.length === 1 ? 'it is' : 'they are'
+  } not in this backup: ${shown.join(', ')}${more}. The next backup tries again.`;
 }
 
 export interface ScheduledBackupsView {

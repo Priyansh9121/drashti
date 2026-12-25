@@ -22,10 +22,11 @@ import {
   writeSync,
 } from 'node:fs';
 import { copyFile, mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, join, relative } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { z } from 'zod';
+import { unreadText } from '../../../shared/library/backups';
 import { fileStamp } from '../../../shared/words/format';
 import { indexesAnewAtStart, searchAnewAtStart } from '../../db/library/background-rebuild';
 import type { Db } from '../../db/base/database';
@@ -38,6 +39,7 @@ import { BLURRED_DIR } from '../../media/pictures/blurred';
 import { DISPLAY_DIR } from '../../media/pictures/display-copies';
 import { realPlace } from '../../media/contained';
 import {
+  ORIGINALS_DIR,
   ORIGINALS_STAGING_DIR,
   originalRelative,
   retainedOriginals,
@@ -270,11 +272,45 @@ export async function filesIn(dir: string): Promise<{ path: string; bytes: numbe
   return found;
 }
 
-/** Copy a folder's files, reporting the bytes copied so far. */
+/** A media file could not be read (alpha.31): not the backup drive's fault, and the other files still go. */
+export class FileUnread extends Error {}
+
+/** A file's bytes, to copy: what stops the reading is told apart from what stops the writing. */
+export async function* bytesIn(file: string, highWaterMark: number): AsyncGenerator<Buffer> {
+  try {
+    yield* createReadStream(file, { highWaterMark }) as AsyncIterable<Buffer>;
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT' && !existsSync(file)) throw error;
+    throw new FileUnread('A media file could not be read.', { cause: error });
+  }
+}
+
+/**
+ * What to say of files that could not be read, by their names in the library (a file of it nothing else has open).
+ * Original documents have words of their own.
+ */
+export function unreadWords(libraryFile: string, paths: readonly string[]): { mediaUnread?: string } {
+  const media = paths.filter((path) => path.split(sep)[0] !== ORIGINALS_DIR);
+  if (!media.length) return {};
+  let db: Db | null = null;
+  try {
+    db = new Database(libraryFile, { readonly: true, fileMustExist: true });
+    const named = db.prepare('SELECT name FROM media WHERE path = ?').pluck();
+    const name = (path: string) => String(named.get(path.split(sep).join('/')) ?? basename(path));
+    return { mediaUnread: unreadText(media.map(name)) };
+  } catch {
+    return { mediaUnread: unreadText(media.map((path) => basename(path))) };
+  } finally {
+    db?.close();
+  }
+}
+
+/** Copy a folder's files, reporting the bytes copied so far; those that could not be read are added to `unread`. */
 async function copyFolder(
   from: string,
   to: string,
   onProgress: (done: number, total: number) => void,
+  unread: string[],
 ): Promise<number> {
   const files = await filesIn(from);
   const total = files.reduce((sum, f) => sum + f.bytes, 0);
@@ -285,13 +321,18 @@ async function copyFolder(
     const target = join(to, file.path);
     await mkdir(dirname(target), { recursive: true });
     try {
-      if (file.bytes < STREAM_FROM) {
-        // A clone where the disk can (the same APFS volume), else a plain copy.
-        await copyFile(source, target, constants.COPYFILE_FICLONE);
-        done += file.bytes;
-      } else {
+      // A clone where the disk can (the same APFS volume), else a plain copy. Refused, the pieces say which side it was.
+      const clone = () => copyFile(source, target, constants.COPYFILE_FICLONE);
+      const cloned =
+        file.bytes < STREAM_FROM &&
+        (await clone().then(
+          () => true,
+          () => false,
+        ));
+      if (cloned) done += file.bytes;
+      else {
         await pipeline(
-          createReadStream(source, { highWaterMark: 1024 * 1024 }),
+          bytesIn(source, 1024 * 1024),
           new Transform({
             transform(chunk: Buffer, _encoding, next) {
               done += chunk.length;
@@ -303,11 +344,15 @@ async function copyFolder(
         );
       }
     } catch (error) {
-      if (errorCode(error) !== 'ENOENT' || existsSync(source)) throw error;
+      if (error instanceof FileUnread) {
+        // Never the half of it that was read.
+        await rm(target, { force: true });
+        unread.push(file.path);
+      } else if (errorCode(error) !== 'ENOENT' || existsSync(source)) throw error;
     }
     onProgress(done, total);
   }
-  return files.length;
+  return files.length - unread.length;
 }
 
 export interface BackupOptions {
@@ -333,20 +378,26 @@ export async function copyDamagedLibrary(db: Db, into: string, now: Date): Promi
     await db.backup(join(folder, LIBRARY_FILE));
     return folder;
   } catch (error) {
-    await rm(folder, { recursive: true, force: true });
+    await rm(folder, { recursive: true, force: true }).catch(() => undefined);
     throw error;
   }
 }
 
 /**
- * Back up into a new folder in `into`; returns that folder, how many media files went with it, and (alpha.15)
- * the required originals left out because they were missing or damaged in the library.
+ * Back up into a new folder in `into`; returns that folder, how many media files went with it, (alpha.15) the
+ * required originals left out because they were missing or damaged in the library, and (alpha.31) the words for media
+ * files that could not be read.
  */
 export async function backupLibrary(
   db: Db,
   into: string,
   options: BackupOptions,
-): Promise<{ folder: string; mediaFiles: number; originalsLeftOut?: LeftOutOriginal[] }> {
+): Promise<{
+  folder: string;
+  mediaFiles: number;
+  originalsLeftOut?: LeftOutOriginal[];
+  mediaUnread?: string;
+}> {
   const name = `Drashti backup ${fileStamp(options.now)}`;
   // Its name says so until it is whole (alpha.31): one a power cut stopped looked like any other on the stick.
   const folder = freshFolder(into, `${name} (not finished)`);
@@ -357,9 +408,11 @@ export async function backupLibrary(
     const originals = freshOriginalSet(join(folder, LIBRARY_FILE));
     const originalMedia = originalRoot(db.name, options.mediaDir);
     const mediaDir = options.mediaDir !== null && existsSync(options.mediaDir) ? options.mediaDir : null;
+    const unread: string[] = [];
     let mediaFiles = mediaDir
-      ? await copyFolder(mediaDir, join(folder, MEDIA), options.onProgress ?? (() => undefined))
+      ? await copyFolder(mediaDir, join(folder, MEDIA), options.onProgress ?? (() => undefined), unread)
       : 0;
+    const words = unreadWords(join(folder, LIBRARY_FILE), unread);
     let held = originals;
     let leftOut: LeftOutOriginal[] = [];
     if (originals) {
@@ -397,10 +450,10 @@ export async function backupLibrary(
       () => whole,
       () => folder,
     );
-    return { folder: done, mediaFiles, ...(leftOut.length ? { originalsLeftOut: leftOut } : {}) };
+    return { folder: done, mediaFiles, ...(leftOut.length ? { originalsLeftOut: leftOut } : {}), ...words };
   } catch (error) {
-    // Nothing half-done is left behind to be taken for a backup later.
-    await rm(folder, { recursive: true, force: true });
+    // Nothing half-done is left behind to be taken for a backup later. Held, it keeps the name that says so.
+    await rm(folder, { recursive: true, force: true }).catch(() => undefined);
     throw error;
   }
 }
@@ -645,7 +698,8 @@ const reason = (error: unknown) => {
   if (error instanceof PoolRefused && error.words) return error.words;
   const code = errorCode(error);
   if (isFull(error)) return 'this computer’s drive is full';
-  if (code === 'EACCES' || code === 'EPERM') return 'a file could not be written (no permission, or in use)';
+  if (code === 'EACCES' || code === 'EPERM' || code === 'EBUSY')
+    return 'a file could not be written (no permission, or in use)';
   if (code === 'ENOENT') return 'a file of the backup is missing';
   if (code === ORIGINAL_DAMAGED)
     return 'an original document (a PDF or PowerPoint file kept for editing) is damaged';

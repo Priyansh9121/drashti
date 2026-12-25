@@ -34,15 +34,16 @@ import { applyPendingRestore, backupLibrary, checkBackup, LIBRARY_FILE, requestR
  */
 
 /**
- * Each call `at` matches is refused, as a file held open on Windows is (EPERM); `hit` counts them. Windows asks
+ * Each call `at` matches is refused, as a file held open on Windows is (`code`); `hit` counts them. Windows asks
  * again for what is refused (throughLock): refused all along, that is one still.
  */
 interface Refusing {
   at: ((op: string, paths: string[]) => boolean) | null;
   hit: number;
   refused: string;
+  code: string;
 }
-const refuse = vi.hoisted((): Refusing => ({ at: null, hit: 0, refused: '' }));
+const refuse = vi.hoisted((): Refusing => ({ at: null, hit: 0, refused: '', code: 'EPERM' }));
 vi.mock('node:fs', async (original) => {
   const actual = await original<typeof NodeFs>();
   const guard =
@@ -55,7 +56,7 @@ vi.mock('node:fs', async (original) => {
         const call = [op, ...paths].join();
         if (process.platform !== 'win32' || call !== refuse.refused) refuse.hit++;
         refuse.refused = call;
-        throw Object.assign(new Error('placeholder refusal'), { code: 'EPERM' });
+        throw Object.assign(new Error('placeholder refusal'), { code: refuse.code });
       }
       return f(...args);
     };
@@ -83,6 +84,7 @@ afterEach(() => {
   refuse.at = null;
   refuse.hit = 0;
   refuse.refused = '';
+  refuse.code = 'EPERM';
 });
 
 const PREVIOUS = 'Placeholder previous';
@@ -200,35 +202,39 @@ describe('removing what was brought in never changes the answer of a restore (L8
     }
   });
 
-  it('a restore that could not copy the backup in keeps its reason when the copy cannot be removed', async () => {
-    const w = await asked();
-    try {
-      // What an earlier one left.
-      mkdirSync(join(w.dir, 'Media.restoring'));
-      let copyRefused = false;
-      refuse.at = (op, [first, second]) => {
-        if (op === 'copy' && ends(second, `/${LIBRARY_FILE}.restoring`)) return (copyRefused = true);
-        return copyRefused && op === 'rm' && ends(first, '/Media.restoring');
-      };
-      const pending = Promise.resolve().then(() => applyPendingRestore(w.dir, options(2)));
-      await expect(pending).resolves.toMatchObject({
-        restored: false,
-        code: 'copy-failed',
-        message: 'The library was not restored: a file could not be written (no permission, or in use).',
-      });
-      const outcome = await pending;
-      expect(refuse.hit, 'the copy, then the removal').toBe(2);
-      expect(outcome).toMatchObject({
-        restored: false,
-        code: 'copy-failed',
-        message: 'The library was not restored: a file could not be written (no permission, or in use).',
-      });
-      expect(live(w.dir)).toEqual([PREVIOUS]);
-      expect(keptCopies(w.dir), 'no half kept copy is left').toEqual([]);
-    } finally {
-      w.close();
-    }
-  });
+  it.each(['EPERM', 'EBUSY'])(
+    'a restore that could not copy the backup in (%s) keeps its reason when the copy cannot be removed',
+    async (code) => {
+      const w = await asked();
+      try {
+        refuse.code = code;
+        // What an earlier one left.
+        mkdirSync(join(w.dir, 'Media.restoring'));
+        let copyRefused = false;
+        refuse.at = (op, [first, second]) => {
+          if (op === 'copy' && ends(second, `/${LIBRARY_FILE}.restoring`)) return (copyRefused = true);
+          return copyRefused && op === 'rm' && ends(first, '/Media.restoring');
+        };
+        const pending = Promise.resolve().then(() => applyPendingRestore(w.dir, options(2)));
+        await expect(pending).resolves.toMatchObject({
+          restored: false,
+          code: 'copy-failed',
+          message: 'The library was not restored: a file could not be written (no permission, or in use).',
+        });
+        const outcome = await pending;
+        expect(refuse.hit, 'the copy, then the removal').toBe(2);
+        expect(outcome).toMatchObject({
+          restored: false,
+          code: 'copy-failed',
+          message: 'The library was not restored: a file could not be written (no permission, or in use).',
+        });
+        expect(live(w.dir)).toEqual([PREVIOUS]);
+        expect(keptCopies(w.dir), 'no half kept copy is left').toEqual([]);
+      } finally {
+        w.close();
+      }
+    },
+  );
 
   it('a restore that could not copy the backup in keeps its reason when its half kept copy cannot be removed', async () => {
     const w = await asked();

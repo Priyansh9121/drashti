@@ -222,6 +222,30 @@ describe('scheduled backups', () => {
     expect(t.service.view().last?.leftOut).toBeUndefined();
   });
 
+  it('say which media file could not be read, after any original left out (alpha.31)', () => {
+    const t = setup();
+    t.service.save(t.schedule());
+    t.tick(61 * 60_000);
+    const mediaUnread =
+      '1 media file could not be read, so it is not in this backup: “Placeholder arti”. The next backup tries again.';
+    t.workers[0]?.reply({
+      type: 'done',
+      folder: 'Drashti backup x',
+      copied: 1,
+      files: 4,
+      bytesCopied: 10,
+      removed: 0,
+      poolRemoved: 0,
+      originalsLeftOut: [{ sha256: 'ab'.repeat(32), ext: 'pdf', bytes: 1000 }],
+      mediaUnread,
+    });
+    expect(t.service.view().warning).toBe(
+      `Backup at 21:00 finished, but 1 original document was missing or damaged, so it isn’t in this backup: a PDF. Its slides are in the backup. ${mediaUnread}`,
+    );
+    expect(t.logs.join('\n')).toContain('could not be read was left out');
+    expect(t.logs.join('\n'), 'no name in the log').not.toContain('Placeholder');
+  });
+
   it('say a backup is done when only removing older ones stopped, and log that by its code (gatekeeper27 L10)', () => {
     const t = setup();
     t.service.save(t.schedule());

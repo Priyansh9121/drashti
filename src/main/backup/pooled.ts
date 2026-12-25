@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3';
-import { createReadStream, createWriteStream, existsSync } from 'node:fs';
-import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { createWriteStream, existsSync } from 'node:fs';
+import { lstat, mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, sep } from 'node:path';
 import {
   originalRelative,
@@ -20,7 +20,9 @@ import { pipeline } from 'node:stream/promises';
 import { SCHEDULED_FOLDER } from '../../shared/library/backups';
 import { fileStamp } from '../../shared/words/format';
 import {
+  bytesIn,
   filesIn,
+  FileUnread,
   freshFolder,
   LIBRARY_FILE,
   MANIFEST,
@@ -28,6 +30,7 @@ import {
   NOTE,
   noteNow,
   readManifest,
+  unreadWords,
 } from '../library/backup/backup';
 import { type Pages, readPages } from '../library/pdf/pages';
 import { folderEntries } from '../files/folder-entries';
@@ -109,6 +112,8 @@ export interface PooledResult {
   indexesDamaged?: boolean;
   /** Required originals missing or damaged in the library, so left out of this backup (alpha.15). */
   originalsLeftOut?: LeftOutOriginal[];
+  /** The words for media files that could not be read, so not in it (alpha.31): the next one tries them again. */
+  mediaUnread?: string;
 }
 
 /** A media file's path in a backup's list: with forward slashes on every system. */
@@ -228,6 +233,7 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
     // The media, one file at a time, at the speed allowed.
     let done = 0;
     let copied = 0;
+    const unread: string[] = [];
     hooks.progress(0, total);
     for (const f of toCopy) {
       await hooks.gate();
@@ -237,7 +243,7 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
       await mkdir(dirname(target), { recursive: true });
       try {
         await pipeline(
-          createReadStream(source, { highWaterMark: 256 * 1024 }),
+          bytesIn(source, 256 * 1024),
           new Transform({
             transform(chunk: Buffer, _encoding, next) {
               void (async () => {
@@ -262,7 +268,9 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
         await rm(`${target}${PART}`, { force: true }).catch(() => undefined);
         // Gone since the folder was read (a file replaced): it is not part of this backup.
         if (errorCode(error) === 'ENOENT' && !existsSync(source)) continue;
-        throw error;
+        // It stopped every backup, night after night (alpha.31): the others go, and it is told.
+        if (!(error instanceof FileUnread)) throw error;
+        unread.push(f.path);
       }
     }
     if (held)
@@ -314,6 +322,7 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
       ...pruned,
       ...(pages === 'indexes' ? { indexesDamaged: true } : {}),
       ...(leftOut.length ? { originalsLeftOut: leftOut } : {}),
+      ...unreadWords(join(folder, LIBRARY_FILE), unread),
     };
   } catch (error) {
     // Nothing half-done is left to be taken for a backup (the shared files copied whole stay). A finished one is never
@@ -349,7 +358,7 @@ async function removeBackup(dir: string): Promise<void> {
  * every shared media file no kept backup lists. Anything without Drashti's
  * marker is left alone. One that cannot be removed keeps none of the others
  * (alpha.31: every later backup stopped at it, until the drive was full). One
- * whose note is there but cannot be read now may be whole: it stays, and so
+ * whose note or marker cannot be read now may be whole: it stays, and so
  * does all of the shared media, until a backup that can read it.
  */
 export async function prune(
@@ -371,9 +380,16 @@ export async function prune(
     }
   };
   for (const entry of await folderEntries(scheduled)) {
-    if (!entry.isDirectory() || entry.name === MEDIA) continue;
     const dir = join(scheduled, entry.name);
-    if (!existsSync(join(dir, MARKER))) continue;
+    // One that OneDrive keeps, still called a link as it cannot be looked at now (folderEntries), may be a whole backup.
+    if (entry.isSymbolicLink() && !(await lstat(dir).catch(() => null))?.isSymbolicLink()) unread = true;
+    if (!entry.isDirectory() || entry.name === MEDIA) continue;
+    const marker = await stat(join(dir, MARKER)).catch((error: unknown) => errorCode(error) ?? 'error');
+    if (marker === 'ENOENT') continue;
+    if (typeof marker === 'string') {
+      unread = true;
+      continue;
+    }
     const note = noteNow(dir);
     if (note === 'unread') unread = true;
     else if (note?.scheduled) finished.push({ dir, at: note.createdAt });
