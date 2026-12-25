@@ -349,6 +349,7 @@ async function copyFolder(
 ): Promise<number> {
   const total = files.reduce((sum, f) => sum + f.bytes, 0);
   let done = 0;
+  let copied = 0;
   await mkdir(to, { recursive: true });
   for (const file of files) {
     const source = join(from, file.path);
@@ -377,16 +378,18 @@ async function copyFolder(
           createWriteStream(target),
         );
       }
+      copied++;
     } catch (error) {
-      if (error instanceof FileUnread) {
-        // Never the half of it that was read.
-        await removeWhenLetGo(target);
-        unread.push(file.path);
-      } else if (errorCode(error) !== 'ENOENT' || existsSync(source)) throw error;
+      // Gone since the folder was read (a file being replaced): it is not part of this backup.
+      const gone = errorCode(error) === 'ENOENT' && !existsSync(source);
+      if (!gone && !(error instanceof FileUnread)) throw error;
+      // Never the half of it that was read, nor an empty one.
+      await removeWhenLetGo(target);
+      if (!gone) unread.push(file.path);
     }
     onProgress(done, total);
   }
-  return files.length - unread.length;
+  return copied;
 }
 
 export interface BackupOptions {

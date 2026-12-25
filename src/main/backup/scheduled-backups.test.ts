@@ -248,7 +248,7 @@ describe('scheduled backups', () => {
     expect(t.logs.join('\n'), 'no name in the log').not.toContain('Placeholder');
   });
 
-  it('say which older backup cannot be read, and what to do, in its window only (alpha.31)', () => {
+  it('say which older backup cannot be read now, in its window only, and never to delete it (alpha.31)', () => {
     const t = setup();
     t.service.save(t.schedule());
     t.tick(61 * 60_000);
@@ -267,7 +267,8 @@ describe('scheduled backups', () => {
       warning: null,
       last: {
         outcome: 'done',
-        older: `The backup “Drashti backup old” in ${SCHEDULED_FOLDER} can’t be read, so media files that no backup needs any more stay on the backup drive. If this is still here after the next backup, and you do not need that one, delete its folder.`,
+        older:
+          'The backup “Drashti backup old” can’t be read just now, so Drashti keeps every media file on the backup drive. It may still be whole: check that its drive or OneDrive is connected.',
       },
     });
   });

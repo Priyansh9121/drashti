@@ -176,9 +176,9 @@ export function withoutText(left: LeftOut): string {
   ].join(' ');
 }
 
-/** A backup's folder that cannot be read (alpha.31): it may be whole, so nothing it may need is removed. */
+/** An older backup that cannot be read (alpha.31): it may be whole, so nothing it may need is removed. */
 export const olderUnreadText = (folder: string): string =>
-  `The backup “${folder}” in ${SCHEDULED_FOLDER} can’t be read, so media files that no backup needs any more stay on the backup drive. If this is still here after the next backup, and you do not need that one, delete its folder.`;
+  `The backup “${folder}” can’t be read just now, so Drashti keeps every media file on the backup drive. It may still be whole: check that its drive or OneDrive is connected.`;
 
 export interface ScheduledBackupsView {
   schedule: BackupSchedule;

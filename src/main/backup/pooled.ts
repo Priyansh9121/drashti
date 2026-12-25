@@ -60,6 +60,8 @@ import { errorCode } from '../plain-errors';
 /** Written first into a scheduled backup's folder: only folders with it are ever removed. */
 export const MARKER = '.drashti-scheduled';
 const PART = '.part';
+/** How a scheduled backup's folder is named, before its date. */
+const NAMED = 'Drashti backup ';
 
 export class BackupStopped extends Error {
   constructor(
@@ -111,7 +113,7 @@ export interface PooledResult extends LeftOut {
    * itself is done; the next backup's prune tries again (gatekeeper27 L10).
    */
   pruneError?: string;
-  /** A backup's folder that could not be read, by its name: until it can be, no shared media file is removed. */
+  /** An older backup that could not be read, by its folder's name: until it can be, no shared media file is removed. */
   unreadBackup?: string;
   /** Only a search index of the library is damaged: all that matters is in the backup, and Drashti builds it again. */
   indexesDamaged?: boolean;
@@ -163,7 +165,7 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
   const scheduled = join(options.root, SCHEDULED_FOLDER);
   const pool = join(scheduled, MEDIA);
   await mkdir(pool, { recursive: true });
-  const folder = freshFolder(scheduled, `Drashti backup ${fileStamp(options.now)}`);
+  const folder = freshFolder(scheduled, `${NAMED}${fileStamp(options.now)}`);
   await mkdir(folder);
   await writeFile(join(folder, MARKER), `${JSON.stringify({ createdAt: options.now.toISOString() })}\n`);
   /** Its note is written: a finished backup, the newest copy of the library, never removed below (pairsafe27 PS4). */
@@ -427,7 +429,8 @@ export async function prune(
 ): Promise<Pick<PooledResult, 'removed' | 'poolRemoved' | 'pruneError' | 'unreadBackup'>> {
   const finished: { dir: string; at: string }[] = [];
   let removed = 0;
-  let unread: string | undefined;
+  /** What could not be read now: any of it, and no shared media file is removed. */
+  const unread: string[] = [];
   let pruneError: string | undefined;
   const gone = async (removal: Promise<void>): Promise<boolean> => {
     try {
@@ -442,16 +445,16 @@ export async function prune(
     const dir = join(scheduled, entry.name);
     // One that OneDrive keeps, still called a link as it cannot be looked at now (folderEntries), may be a whole backup.
     if (entry.isSymbolicLink() && !(await lstat(dir).catch(() => null))?.isSymbolicLink())
-      unread ??= entry.name;
+      unread.push(entry.name);
     if (!entry.isDirectory() || entry.name === MEDIA) continue;
     const marker = await stat(join(dir, MARKER)).catch((error: unknown) => errorCode(error) ?? 'error');
     if (marker === 'ENOENT') continue;
     if (typeof marker === 'string') {
-      unread ??= entry.name;
+      unread.push(entry.name);
       continue;
     }
     const note = noteNow(dir);
-    if (note === 'unread') unread ??= entry.name;
+    if (note === 'unread') unread.push(entry.name);
     else if (note?.scheduled) finished.push({ dir, at: note.createdAt });
     // Cut short (Drashti stopped mid-backup): never a backup to restore.
     else if (dir !== current && (await gone(removeBackup(dir)))) removed++;
@@ -472,11 +475,19 @@ export async function prune(
   const needed = new Set<string>();
   for (const b of kept) {
     const files = readManifest(b.dir);
-    if (files === null) unread ??= basename(b.dir);
+    if (files === null) unread.push(basename(b.dir));
     for (const f of files ?? []) needed.add(f);
   }
-  if (unread !== undefined)
-    return { removed, poolRemoved: 0, pruneError: pruneError ?? 'unread', unreadBackup: unread };
+  if (unread.length) {
+    // Only an older backup is named: not the one just made (a scanner may hold it), the shared media or a stranger's folder.
+    const unreadBackup = unread.find((name) => name.startsWith(NAMED) && name !== basename(current));
+    return {
+      removed,
+      poolRemoved: 0,
+      pruneError: pruneError ?? 'unread',
+      ...(unreadBackup ? { unreadBackup } : {}),
+    };
+  }
   let poolRemoved = 0;
   const pool = join(scheduled, MEDIA);
   for (const f of await filesIn(pool))

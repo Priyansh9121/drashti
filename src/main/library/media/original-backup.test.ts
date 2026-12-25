@@ -37,7 +37,7 @@ import { registerSlidesIpc } from '../slides/slides-ipc';
 import { themeLook } from '../slides/themes';
 
 /** The media file another program holds now (alpha.31): it can be listed, not read. */
-const locked = vi.hoisted(() => ({ end: '', removals: false, moments: 0 }));
+const locked = vi.hoisted(() => ({ end: '', removals: false, moments: 0, gone: '' }));
 const inUse = vi.hoisted(
   () =>
     (path: unknown): Error | null =>
@@ -64,6 +64,7 @@ vi.mock('node:fs/promises', async (original) => {
     copyFile: async (...args: Parameters<typeof actual.copyFile>) => {
       const held = inUse(args[0]);
       if (held) throw held;
+      if (locked.gone && String(args[0]).endsWith(locked.gone)) await actual.rm(args[0]);
       return actual.copyFile(...args);
     },
     rm: async (...args: Parameters<typeof actual.rm>) => {
@@ -766,6 +767,22 @@ describe('a media file that cannot be read stops no backup made by hand (alpha.3
     } finally {
       locked.end = '';
       dialogs.media = false;
+      w.clean();
+    }
+  });
+
+  it('one that is gone once its turn comes is not in it, nor counted, nor an empty file of its name', async () => {
+    const w = originalWorld();
+    try {
+      writeFileSync(join(w.mediaDir, 'gone.mp4'), Buffer.alloc(64, 1));
+      writeFileSync(join(w.mediaDir, 'other.mp4'), Buffer.alloc(64, 2));
+      locked.gone = 'gone.mp4';
+      const made = await backupLibrary(w.db, w.drive, options(w.mediaDir));
+      expect(made.mediaFiles).toBe(1);
+      expect(made.mediaUnread).toBeUndefined();
+      expect(readdirSync(join(made.folder, 'Media'))).toEqual(['other.mp4']);
+    } finally {
+      locked.gone = '';
       w.clean();
     }
   });
