@@ -34,7 +34,10 @@ export function worldsAhead(): () => void {
       ({ holdUniverses, letGoUniverses }) => {
         if (gone) return;
         letGo = letGoUniverses;
-        void holdUniverses();
+        // Its page says when they are made: from then on Next brings the change itself, and no Fade in its place.
+        void holdUniverses().then((here) => {
+          if (here && !gone) document.documentElement.dataset['worlds'] = 'ready';
+        });
       },
       () => undefined,
     );
@@ -43,6 +46,7 @@ export function worldsAhead(): () => void {
   return () => {
     gone = true;
     stop();
+    delete document.documentElement.dataset['worlds'];
     // eslint-disable-next-line no-restricted-syntax -- when what nobody sees any more is let go: it decides no frame
     if (letGo) setTimeout(letGo, KEPT_MS);
   };

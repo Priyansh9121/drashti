@@ -11,6 +11,7 @@ import {
   mapSlide,
   moveSlidesBy,
   newSlide,
+  slideWord,
   takeOutSlides,
 } from './ops';
 import { finishTextEditing } from './TextBoxEditor';
@@ -43,12 +44,6 @@ export function actOnSlides(
   if (done.show) showSlide(done.show);
   if (done.chosen) setChosenSlides(done.chosen);
   sayDone(done.said.charAt(0).toUpperCase() + done.said.slice(1));
-}
-
-/** What people call what is in the list: the pages of a PDF, else slides (a page put among slides is one of them). */
-export function slideWord(doc: EditDoc | null): 'slide' | 'page' {
-  const all = doc ? slidesOf(doc) : [];
-  return all.filter((s) => s.documentPage?.ext === 'pdf').length * 2 > all.length ? 'page' : 'slide';
 }
 
 /** A slide by its number, or how many: "slide 4", "3 slides". */

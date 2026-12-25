@@ -144,6 +144,11 @@ export interface EditSourceRequest {
   slideId: string | null;
 }
 
+/** The slides as they are stored, whatever file they came from: none of it is read again (the main window's). */
+export interface EditStoredRequest {
+  stored: true;
+}
+
 export type EditSourceUpdate = { requestId: string } & (
   { pages: EditSlide[]; settled: string[] } | { issues: string[] }
 );
@@ -162,6 +167,8 @@ export type EditSlidesResult =
       sourceIssues?: string[];
       /** Saved pictures still being prepared for this editor request. */
       preparingSource?: string[];
+      /** The slide editor's window has these slides open: a change belongs there (EditStoredRequest). */
+      inEditor?: true;
     }
   | { ok: false; message: string };
 

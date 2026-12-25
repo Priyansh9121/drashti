@@ -17,7 +17,7 @@ import {
   slidesOf,
 } from '../../shared/slide-edit';
 import { DEFAULT_THEME } from '../../shared/themes';
-import { copySlides } from '../../renderer/src/editor/ops';
+import { addSlideAfter, copySlides, newTimerSlide } from '../../renderer/src/editor/ops';
 import type { ContentRows } from '../db/content';
 import { PresentationRepo } from '../db/presentations';
 import { SettingsRepo } from '../db/settings';
@@ -137,14 +137,16 @@ async function editor(count = 4, reader = nativeSourceReader, kind: 'pdf' | 'ppt
     lookFor: (_theme, size) => themeLook({ ...DEFAULT_THEME }, size.width, size.height),
     changed: () => undefined,
   });
+  /** The window's page, which asks for the slides and saves them. */
+  const from: { sender?: object } = {};
   const open = async (): Promise<Opened> => {
-    const result = (await handlers.get(IPC.library.slidesForEdit)?.({}, id)) as EditSlidesResult;
+    const result = (await handlers.get(IPC.library.slidesForEdit)?.(from, id)) as EditSlidesResult;
     if (!result.ok) throw new Error(result.message);
     return result;
   };
   const send = async (doc: SentDoc, stamp: string, force = false) =>
     (await handlers.get(IPC.library.saveSlides)?.(
-      {},
+      from,
       id,
       structuredClone(doc),
       stamp,
@@ -171,6 +173,7 @@ async function editor(count = 4, reader = nativeSourceReader, kind: 'pdf' | 'ppt
     presentations,
     revisions,
     read,
+    from,
     open,
     send,
     save,
@@ -368,7 +371,8 @@ it('the pages still being read when it is saved are read on, and can be changed 
       isDestroyed: () => false,
       send: (_channel: string, update: EditSourceUpdate) => void updates.push(structuredClone(update)),
     };
-    const opening = handlers.get(IPC.library.slidesForEdit)?.({ sender }, s.id, {
+    s.from.sender = sender;
+    const opening = handlers.get(IPC.library.slidesForEdit)?.(s.from, s.id, {
       requestId: randomUUID(),
       slideId: slidesOf(s.now.doc)[0]?.id,
     });
@@ -408,6 +412,48 @@ it('the pages still being read when it is saved are read on, and can be changed 
     expect(pages.map((slide) => Boolean(slide.ground))).toEqual([true, true, true, true, true]);
   } finally {
     go();
+    s.w.clean();
+  }
+});
+
+it('a save from the main window leaves the open editor its pages: its work can still be saved', async () => {
+  const s = await editor(2);
+  try {
+    const editorPage = { isDestroyed: () => false, send: () => undefined };
+    const from = <T>(sender: object, channel: string, ...args: unknown[]) =>
+      handlers.get(channel)?.({ sender }, s.id, ...structuredClone(args)) as Promise<T>;
+    const first = slidesOf(s.now.doc)[0]?.id ?? '';
+    const opened = await from<Opened>(editorPage, IPC.library.slidesForEdit, {
+      requestId: randomUUID(),
+      slideId: first,
+    });
+    expect(opened.preparingSource, 'every page is read').toBeUndefined();
+    const work = change(opened.doc, 0, marked);
+    // New Timer Slide, in the main window.
+    const mainPage = {};
+    const stored = await from<Opened>(mainPage, IPC.library.slidesForEdit, { stored: true });
+    const timer = newTimerSlide('alone', randomUUID(), stored.look, stored.doc);
+    const added = onlyChanged(addSlideAfter(stored.doc, first, timer), stored.doc);
+    expect(
+      await from<SaveSlidesResult>(mainPage, IPC.library.saveSlides, added, stored.stamp, false),
+    ).toMatchObject({ ok: true });
+
+    const save = (doc: SentDoc, stamp: string, force: boolean) =>
+      from<SaveSlidesResult>(editorPage, IPC.library.saveSlides, doc, stamp, force);
+    expect(await save(onlyChanged(work, opened.doc), opened.stamp, false)).toMatchObject({
+      ok: false,
+      changedElsewhere: true,
+    });
+    // Save anyway.
+    const saved = await save(work, opened.stamp, true);
+    expect(saved, JSON.stringify(saved)).toMatchObject({ ok: true });
+    if (!saved.ok) return;
+    // And on from there, with nothing read again.
+    const settled = asSaved(saved.now)(work);
+    const more = change(settled, 1, marked);
+    expect(await save(onlyChanged(more, settled), saved.now.stamp, false)).toMatchObject({ ok: true });
+    expect(s.rows()?.elements.filter((row) => row.kind === 'shape')).toHaveLength(2);
+  } finally {
     s.w.clean();
   }
 });

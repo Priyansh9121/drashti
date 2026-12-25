@@ -121,7 +121,7 @@ describe('Undo of a kept change that main answers with nothing put back (P8)', (
 });
 
 describe('every Undo of a kept change reads main’s answer (P8)', () => {
-  it('words, slides and a timer slide each give it on to Undo', () => {
+  it('words, slides, a timer slide and how slides come in each give it on to Undo', () => {
     const files = import.meta.glob<string>(
       ['../**/*.ts', '../**/*.tsx', '!../**/*.test.ts', '!../**/*.test.tsx'],
       {
@@ -145,6 +145,11 @@ describe('every Undo of a kept change reads main’s answer (P8)', () => {
         );
         reading.push(file.split(/[/\\]/u).at(-1) ?? file);
       }
-    expect(reading.sort()).toEqual(['NewTimerSlide.tsx', 'open-editor.ts', 'words-store.ts']);
+    expect(reading.sort()).toEqual([
+      'NewTimerSlide.tsx',
+      'SlideChangesInLibrary.tsx',
+      'open-editor.ts',
+      'words-store.ts',
+    ]);
   });
 });

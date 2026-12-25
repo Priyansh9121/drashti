@@ -216,15 +216,15 @@ test('a volunteer mends, colours, fills, orders and saves a PowerPoint’s slide
 
   await test.step('how it comes in, and three steps back', async () => {
     counted();
-    const comes = editor.getByTestId('motion-transition');
-    await press(comes);
+    const said = editor.getByText('Fade for this slide.');
+    await press(editor.getByRole('button', { name: 'Slide changes…' }));
     await press(ed.locator('[data-testid="transition-gallery"] [data-kind="dissolve"]'));
-    await expect(comes).toHaveValue('dissolve');
+    await expect(said).toBeVisible();
     took['comes in'] = counted();
     const count = await thumbs(editor).count();
     const undo = editor.getByRole('button', { name: 'Undo', exact: true });
     await press(undo);
-    await expect(comes).toHaveValue('none');
+    await expect(said).toHaveCount(0);
     await press(undo);
     await press(undo);
     await expect(thumbs(editor)).toHaveCount(count - 1);
