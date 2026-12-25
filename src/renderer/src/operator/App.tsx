@@ -122,6 +122,7 @@ import { KeepScreensQuestion } from './top-bar/KeepScreens';
 import { connectKeepScreens } from './top-bar/keep-screens-store';
 import { connectMode, useMode } from './top-bar/mode-store';
 import { connectSingleKeys, useSingleKeys } from './keys/single-keys-store';
+import { closeProDialogs } from './start/pro-dialogs';
 import { useStartMarks } from './start/start-marks';
 import { DropFolderDialog } from '../drop/DropFolderDialog';
 import { UpdatesDialog } from '../updates/UpdatesDialog';
@@ -408,8 +409,9 @@ function ProApp({ info }: { info: AppInfo | null }) {
     () => () => {
       stopPractice();
       closeWelcome();
-      // A question about turning a screen off (Session 50) is Pro Mode's: it goes with it.
+      // A question about turning a screen off (Session 50) is Pro Mode's: it goes with it, as its windows do.
       cancelAsk();
+      closeProDialogs();
     },
     [],
   );
