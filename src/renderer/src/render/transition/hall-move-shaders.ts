@@ -27,15 +27,19 @@ float cloud(vec2 at) {
 }
 /** White light, or shade, on what the slide has there. A light slide is shaded less: a shadow that passes is no flash. */
 vec4 lit(vec4 c, float light) { return vec4(c.rgb + (light > 0. ? c.a - c.rgb : c.rgb * (1. - .68 * dot(c.rgb, SEEN))) * light, c.a); }
+/** So soft that a point is a fifth of the slide's height, whatever size it is drawn at: its colours, and no words. */
+float broad() { return log2(.18 / uView.y); }
 /**
- * The colour of the old slide's left or right half (right: 0 or 1), and how alike that half is on both slides. Lacquer and
- * dark glass keep the slide's own light there: a half that is the same never goes dark on the way. Where the slides
- * differ, and on a light slide, they are as dark as they are.
+ * How alike the left or the right half (0 or 1) is on both slides, by its upper and its lower part. Lacquer and dark glass
+ * keep the slide's own light there: a half that is the same never goes dark on the way. Where the slides differ, and
+ * between two light ones, they are as dark as they are.
  */
-vec4 alike(float right) {
-  vec2 mid = vec2(uView.x * mix(.25, .75, right), .5);
-  vec3 a = old(mid, 8.).rgb;
-  return vec4(a, (1. - smoothstep(.10, .30, distance(a, next(mid, 8.).rgb))) * (1. - smoothstep(.30, .60, dot(a, SEEN))));
+float alike(float right) {
+  vec2 high = vec2(uView.x * mix(.25, .75, right), .25), low = high + vec2(0., .5);
+  float soft = broad(), apart = max(distance(old(high, soft).rgb, next(high, soft).rgb), distance(old(low, soft).rgb, next(low, soft).rgb));
+  // The last of a picture's sizes is one point: all of it.
+  float light = min(dot(old(high, 16.).rgb, SEEN), dot(next(high, 16.).rgb, SEEN));
+  return (1. - smoothstep(.08, .24, apart)) * (1. - smoothstep(.30, .60, light));
 }
 `;
 
@@ -249,7 +253,8 @@ void main() {
   b = lit(b, -.50 * exp(-max(open, 0.) * 10.) * (1. - smoothstep(.72, 1., swing)));
 
   if (there < .5) { color = b; return; }
-  vec4 a = old(vec2(mix(u, uView.x - u, right), v), 0.), seen = old(vec2(mix(u, uView.x - u, right), v), 5.5);
+  float same = alike(right);
+  vec4 a = old(vec2(mix(u, uView.x - u, right), v), 0.), seen = old(vec2(mix(u, uView.x - u, right), v), mix(5.5, broad(), same));
   float varnish = smoothstep(.18, .46, uMove.y);
   // Two panels in each leaf, one tall and one low, with a double line of gold and a step cut round them.
   vec2 leaf = vec2(u, v), size = vec2(wide * .5 - .085, .27);
@@ -265,8 +270,7 @@ void main() {
   float gloss = exp(-pow((u / wide + v * .42 - .30 - swing * 1.5) * 2.4, 2.)), near = exp(-max(wide - u, 0.) * 9.) * smoothstep(0., .10, swing);
   vec3 beyond = next(mid, 8.).rgb;
   vec3 coat = vec3(.088, .023, .023) * (.62 + .60 * (1. - v)) * (1. - .42 * step(d, -.026)) + vec3(.24, .09, .065) * step_ * clamp(up * 300., -.35, .8);
-  vec4 same = alike(right);
-  coat += seen.rgb * .07 + same.rgb * same.a * mix(.88, .52, smoothstep(0., .3, swing));
+  coat += seen.rgb * mix(.07, mix(.72, .50, smoothstep(0., .3, swing)), same);
   coat += vec3(.30, .19, .16) * pow(gloss, 5.) * .55 + (vec3(1., .70, .38) * .30 + beyond * .16) * near;
   vec3 leafed = mix(vec3(.50, .31, .11), vec3(1., .87, .56), clamp(.30 + .75 * gloss + .9 * near + .25 * (.5 - v), 0., 1.));
   // The gold stands up from the wood: lit from above, and the handle round.
@@ -293,13 +297,13 @@ void main() {
   float go = clamp(uMove.x, 0., 1.), off = 3.1 * pow(1. - go, 1.7), px = uView.y;
   float born = smoothstep(.20, .46, uMove.y), rest = 1. - smoothstep(.66, 1., uMove.y);
   float outer = 1. / max(.06, 1. + off - 4. * GAP), inner = 1. / (1. + off), pass = outer * (4.1 - 4. * GAP);
-  float stay = mix(alike(0.).a, alike(1.).a, smoothstep(.45, .55, vAt.x / uView.x));
+  float stay = mix(alike(0.), alike(1.), smoothstep(.46, .50, vAt.x / uView.x));
   vec4 a = lit(old(mid + at / pass, clamp(pass - 1., 0., 2.5)), -.45 * (1. - stay) * born * smoothstep(1., 1.7, pass));
   // The glass between the frames: dark, the old slide and the next one faint in it, deeper the further in. Clear, with
   // their own light in it, where they are alike.
   float m = max(abs(at.x) / mid.x, abs(at.y) / mid.y), deep = clamp((1. / max(m, .05) - 1. - off + 4. * GAP) / (4. * GAP), 0., 1.);
   float wall = abs(at.x) / mid.x > abs(at.y) / mid.y ? 1. : .72;
-  vec3 glass = vec3(.016, .020, .034) + old(mid + at / (m * 1.25 + .1), mix(4.5, 6.5, stay)).rgb * mix(.13, 1.06, stay) * (1. - deep) + next(mid + at * .8 / max(m, .1), mix(5., 6., stay)).rgb * mix(.26 * deep, 1.1, stay) * deep;
+  vec3 glass = vec3(.016, .020, .034) + old(mid + at / (m * 1.25 + .1), mix(4.5, 6.5, stay)).rgb * mix(.13, .80, stay) * (1. - deep) + next(mid + at * .8 / max(m, .1), mix(5., 6., stay)).rgb * mix(.26 * deep, .84, stay) * deep;
   float sheen = pow(.5 + .5 * sin((1. / max(m, .05)) * 5.2 - uMove.y * 7.), 8.);
   glass = glass * mix(wall, .85 + .15 * wall, stay) + vec3(.10, .085, .060) * sheen * wall * (1. - deep * .6);
   float ground = max(a.a, next(vAt, 0.).a);
