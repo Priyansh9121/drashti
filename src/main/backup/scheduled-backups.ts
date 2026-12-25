@@ -246,7 +246,13 @@ export class ScheduledBackups {
         this.progress = { done: message.done, total: message.total };
         this.changed();
       } else if (message.type === 'done') {
-        const { originalsLeftOut = [], mediaUnread = [], mediaKept = [], mediaGone = [] } = message;
+        const {
+          originalsLeftOut = [],
+          mediaUnread = [],
+          mediaKept = [],
+          mediaGone = [],
+          mediaDamaged = [],
+        } = message;
         const ours = mediaKept.length + mediaGone.length;
         const leftOut = withoutText(message);
         this.finish(
@@ -260,10 +266,10 @@ export class ScheduledBackups {
           },
           originalsLeftOut.length,
         );
-        if (mediaUnread.length + ours)
+        if (mediaUnread.length + ours + mediaDamaged.length)
           this.deps.log(
             'warn',
-            `Scheduled backup for ${hhmm(at)}: ${String(mediaUnread.length)} media file(s) not read, left out; ${String(ours)} damaged, missing or not read here, the backup’s own kept`,
+            `Scheduled backup for ${hhmm(at)}: ${String(mediaUnread.length)} media file(s) not read, left out; ${String(ours)} damaged, missing or not read here, the backup’s own kept; ${String(mediaDamaged.length)} damaged here and in the backup`,
           );
         // Done, and older ones not all removed (gatekeeper27 L10): the log only, by its code; the next one removes them.
         if (message.pruneError)

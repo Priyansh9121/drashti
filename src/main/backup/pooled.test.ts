@@ -36,7 +36,10 @@ function world() {
   const dbFile = join(userData, 'drashti.sqlite');
   const db = new Database(dbFile);
   db.pragma('journal_mode = WAL');
-  db.exec('CREATE TABLE things (name TEXT)');
+  db.exec(
+    `CREATE TABLE things (name TEXT);
+     CREATE TABLE media (name TEXT, path TEXT, bytes INTEGER, missing INTEGER DEFAULT 0, deleted_at TEXT)`,
+  );
   db.pragma('user_version = 5');
   const add = (name: string) => db.prepare('INSERT INTO things VALUES (?)').run(name);
   const media = (name: string, bytes: number) =>
