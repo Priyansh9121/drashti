@@ -239,6 +239,38 @@ describe('the node link', () => {
     again.stop();
   });
 
+  it('hears every message after one it could not take, and says so (alpha.31)', async () => {
+    const { port, host, server: s } = await start();
+    s.setOffer({ code: '482913', expiresAt: Date.now() + 60_000 });
+    const paired = await pair(port, '482913');
+    if (!paired.ok) throw new Error(paired.message);
+    s.setNodes([{ id: paired.node.id, name: paired.node.name, tokenHash: host.kept[0]?.tokenHash ?? '' }]);
+    const heard: string[] = [];
+    const failed: unknown[] = [];
+    const full = new Error('Placeholder: no room left to write');
+    const client = new LinkClient(paired.main, paired.token, VERSION, {
+      state: () => undefined,
+      // As a node whose drive is full, told another address of Main's; then as one whose screens could not be set.
+      welcome: () => {
+        throw full;
+      },
+      message: (m) => {
+        heard.push(m.type);
+        if (m.type === 'screens') throw full;
+      },
+      clock: () => undefined,
+      removed: () => undefined,
+      failed: (error) => failed.push(error),
+    });
+    client.start();
+    try {
+      await expect.poll(() => heard, { timeout: 5000 }).toEqual(['engine', 'screens', 'media']);
+      expect(failed).toEqual([full, full]);
+    } finally {
+      client.stop();
+    }
+  });
+
   it('follows a clock set to another time on either computer with the next change of the show (alpha.31)', async () => {
     const { port, host, server: s } = await start();
     s.setOffer({ code: '482913', expiresAt: Date.now() + 60_000 });

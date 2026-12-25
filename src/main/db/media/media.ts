@@ -38,7 +38,9 @@ export class MediaRepo {
       this.db
         .prepare(
           `SELECT m.id, m.name, m.kind, m.missing, m.playable, m.format, m.dropped_at, m.from_device, m.play_count,
-                  m.last_played_at, m.duration_ms,
+                  m.last_played_at,
+                  COALESCE((SELECT e.duration_ms FROM media e WHERE e.id = m.video_edit_copy_id
+                    AND m.video_edit_ready_revision = m.video_edit_revision), m.duration_ms) AS duration_ms,
                   (SELECT c.name FROM media_conversions mc JOIN media c ON c.id = mc.converted_id
                     WHERE mc.original_id = m.id AND mc.undone_at IS NULL AND c.deleted_at IS NULL
                     ORDER BY mc.created_at DESC LIMIT 1) AS converted_to

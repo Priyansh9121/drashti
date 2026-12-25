@@ -11,7 +11,14 @@ function onlyStartCleared(last: EngineState, state: EngineState): boolean {
 /** Hold the already drawn scene locally until Go, without duplicating its payload on the wire. */
 export class CuedStartKeeper {
   private previous: EngineState | null = null;
-  private held: { id: string; at: number; before: EngineState; lastRaw: EngineState } | null = null;
+  /** `sounds`: whether a sound still played once its Go was sent (a deck's own across its slides ends with the deck). */
+  private held: {
+    id: string;
+    at: number;
+    before: EngineState;
+    sounds: boolean;
+    lastRaw: EngineState;
+  } | null = null;
 
   /**
    * `holdPastGo` (the operator window's LIVE preview and Screens previews, QA23-CUELIVE-1): whether, past its Go at `at`,
@@ -51,7 +58,7 @@ export class CuedStartKeeper {
       onlyStartCleared(held.lastRaw, raw) &&
       !goPassed(held.id, held.at)
     )
-      return this.view(held.before, state);
+      return this.view(held, state);
     if (
       !start ||
       bg?.kind !== 'media' ||
@@ -67,14 +74,23 @@ export class CuedStartKeeper {
       return state;
     }
     if (this.held?.id !== start.id && this.previous?.videoCue?.id === start.id)
-      this.held = { id: start.id, at: start.at, before: this.previous, lastRaw: raw ?? state };
+      this.held = {
+        id: start.id,
+        at: start.at,
+        before: this.previous,
+        sounds: state.layers.audio !== null,
+        lastRaw: raw ?? state,
+      };
     else if (this.held && this.holdPastGo) this.held = { ...this.held, at: start.at, lastRaw: raw ?? state };
     this.previous = state;
-    return this.held ? this.view(this.held.before, state) : state;
+    return this.held ? this.view(this.held, state) : state;
   }
 
   /** The scene held: the one before the cue's Go, with the cue armed on the decoder (its own background). */
-  private view(before: EngineState, state: EngineState): EngineState {
+  private view(
+    { before, sounds }: { before: EngineState; sounds: boolean },
+    state: EngineState,
+  ): EngineState {
     const cue = before.videoCue;
     const bg = state.layers.background;
     if (!cue || bg?.kind !== 'media') return state;
@@ -86,7 +102,9 @@ export class CuedStartKeeper {
         background: before.layers.background,
         slide: before.layers.slide,
         pip: before.layers.pip,
-        audio: before.layers.audio,
+        // Clear audio in the moment before Go is heard at once (alpha.31): it no longer takes the Go away. A sound that
+        // ends with the Go itself plays until then.
+        audio: sounds && state.layers.audio === null ? null : before.layers.audio,
       },
       blackout: before.blackout,
       wallpaper: before.wallpaper,

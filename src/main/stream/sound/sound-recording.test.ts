@@ -183,6 +183,24 @@ describe('Record sound’s sound input (Session 58, X2: the alpha.16 review’s 
     rec.chunk(samples, clock + set - 100);
   };
 
+  it('keeps what it hears while its drive stands still, 30 s of it at most, then says why it stops (alpha.31)', async () => {
+    for (const seconds of [20, 31]) {
+      let answer: (free: number) => void = () => undefined;
+      const still = new Promise<number>((resolve) => {
+        answer = resolve;
+      });
+      const { rec, notice } = setup({ freeBytes: () => still });
+      for (let i = 0; i < seconds * 10; i++) rec.chunk(TONE, START + i * 100);
+      answer(100 * 1024 ** 3);
+      await rec.stop();
+      const sizes = await Promise.all((await readdir(dir)).map(async (f) => (await stat(join(dir, f))).size));
+      expect(Math.max(...sizes), 'the longest so far').toBe(44 + Math.min(seconds, 20) * SPEECH_RATE * 2);
+      expect(notice.mock.calls).toEqual(
+        seconds > 30 ? [['Sound recording stopped because the drive could not keep up.']] : [],
+      );
+    }
+  });
+
   it('warns after 5 s with nothing from the sound input, and waits 30 s in all before it stops', async () => {
     const { rec, notice } = setup();
     await pass(4000);

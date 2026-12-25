@@ -34,12 +34,14 @@ export interface CanvasBox {
   name: string;
   /**
    * The smallest its handles make it, each way (Session 53: a stage layout's audience picture box), where not the
-   * canvas's own (minSize). One already smaller stays so until it is resized.
+   * canvas's own (LEAST). One already smaller stays so until it is resized.
    */
   min?: Size;
 }
 
 const PAD = 24;
+/** The smallest a box's handles make it, each way, where it says nothing of its own (`min`). */
+const LEAST: Size = { width: 8, height: 8 };
 /** The chosen box's delete button (Session 55), in screen pixels: 24 px, a target the mouse finds at once. */
 const DELETE_PX = 24;
 const SNAP_PX = 8;
@@ -77,7 +79,6 @@ export function BoxCanvas({
   picture,
   label,
   testId,
-  minSize = 8,
   onDelete,
 }: {
   size: Size;
@@ -91,7 +92,6 @@ export function BoxCanvas({
   /** The canvas's accessible name, with its keys. */
   label: string;
   testId?: string;
-  minSize?: number;
   /** Delete this box (Session 55): a button on the chosen box, and Delete or Backspace. Left out: none. */
   onDelete?: (id: string) => void;
 }) {
@@ -144,7 +144,7 @@ export function BoxCanvas({
         handle,
         frame: chosen.frame,
         lines: linesWithout(chosen.id),
-        min: chosen.min ?? { width: minSize, height: minSize },
+        min: chosen.min ?? LEAST,
       };
       return;
     }
@@ -222,7 +222,7 @@ export function BoxCanvas({
     // smaller than that (Session 53) only larger.
     if (arrow && chosen && e.altKey && !e.metaKey && !e.ctrlKey) {
       e.preventDefault();
-      const least = chosen.min ?? { width: minSize, height: minSize };
+      const least = chosen.min ?? LEAST;
       const sized = (now: number, by: number, min: number) =>
         by < 0 ? Math.max(Math.min(now, min), now + by) : now + by;
       onChange(

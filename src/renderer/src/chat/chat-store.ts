@@ -89,3 +89,8 @@ export function clearChatError(): void {
 export function setChatDraft(draft: string): void {
   useChat.setState({ draft, error: null });
 }
+
+/** A message that did not go, in the text box again, before what was typed since; why it did not go stays shown. */
+export function giveBackChatDraft(sent: string): void {
+  useChat.setState(({ draft }) => ({ draft: draft === '' ? sent : `${sent}\n${draft}` }));
+}

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { DeckMedia, DeckSlide } from '../../../../shared/decks/deck';
 import type { StepTiming } from '../../../../shared/decks/deck-show';
 import type { MediaElement, RenderSlide } from '../../../../shared/slides/model';
-import { DeckStepStill, DeckStepView } from '../deck/DeckStep';
+import { DeckStepView } from '../deck/DeckStep';
 import { ElementView, SlideView } from './SlideView';
 import { ScreenPictures, useDisplayCopy, usePictureLook } from './picture-looks';
 import { PLAIN } from '../../../../shared/slides/picture-look';
@@ -82,11 +82,6 @@ describe('a slide image decoding hint passed through the existing render tree', 
   it('reaches both the previous and last still of a baked deck step', () => {
     const props = { deck, timing, style: {}, imageDecoding: 'sync' as const };
     expectSync(renderToStaticMarkup(createElement(DeckStepView, props)), 2);
-  });
-
-  it('reaches a deck step drawn as a still', () => {
-    const props = { deck, index: 1, style: {}, imageDecoding: 'sync' as const };
-    expectSync(renderToStaticMarkup(createElement(DeckStepStill, props)), 1);
   });
 
   it('reaches the generated still for a video drawn still', () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { openDatabase } from '../base/database';
+import { MediaRepo } from './media';
 import { VideoEditsRepo } from './video-edits';
 import { PLAIN_VIDEO_EDIT } from '../../../shared/video-and-sound/video-edit';
 
@@ -92,5 +93,22 @@ it('reads the immutable edit recipe through the same proxy identity callback', (
   expect(repo.complete('video', 1, 'pinned')).toBe(true);
   const throughProxy = new VideoEditsRepo(db, (id) => (id === 'proxy' ? 'pinned' : id));
   expect(throughProxy.renditionOf('proxy')).toEqual({ sourceId: 'video', revision: 1, recipe });
+  db.close();
+});
+
+it('Media tells an edited video’s length as its ready copy has it, for Combine videos…', () => {
+  const { db, repo } = fixture();
+  const length = () => new MediaRepo(db).list().map((m) => m.durationMs);
+  db.prepare("UPDATE media SET duration_ms=60000 WHERE id='video'").run();
+  db.prepare(
+    "INSERT INTO media (id,kind,name,path,listed,duration_ms) VALUES ('copy','video','Placeholder copy.mp4','bb/copy.mp4',0,30000)",
+  ).run();
+  expect(length()).toEqual([60_000]);
+  expect(repo.save({ mediaId: 'video', revision: 0, recipe: { ...PLAIN_VIDEO_EDIT, speed: 2 } }).ok).toBe(
+    true,
+  );
+  expect(length()).toEqual([60_000]);
+  expect(repo.complete('video', 1, 'copy')).toBe(true);
+  expect(length()).toEqual([30_000]);
   db.close();
 });

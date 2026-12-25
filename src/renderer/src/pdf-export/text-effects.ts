@@ -1,5 +1,6 @@
 /** Chromium prints CSS text shadows as extra searchable glyphs. Capture only
- * that decoration onto transparent pixels, leaving the real words native. */
+ * that decoration onto transparent pixels, leaving the real words native.
+ * `scale` is what it is captured at (effectScale); it is printed as drawn. */
 export async function rasterizeTextEffects(
   mount: HTMLElement,
   size: { width: number; height: number },
@@ -31,9 +32,12 @@ export async function rasterizeTextEffects(
     if (style == null) element.removeAttribute('style');
     else element.setAttribute('style', style);
   };
-  for (const element of [...elements, ...backgrounds]) remember(element);
+  const drawing = mount.firstElementChild;
+  if (!(drawing instanceof HTMLElement)) return () => undefined;
+  for (const element of [...elements, ...backgrounds, drawing]) remember(element);
   const rasters: { box: HTMLElement; data: Uint8Array }[] = [];
   try {
+    drawing.style.transform = `scale(${String(scale)})`;
     for (const element of backgrounds) element.style.setProperty('background', 'transparent', 'important');
     for (const element of elements) element.style.visibility = 'hidden';
     for (const box of boxes) {

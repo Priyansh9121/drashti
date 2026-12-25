@@ -775,8 +775,9 @@ test('Pro Mode at 1024 × 645 and 1410 × 900: a cued video waiting while a vide
       const waiting = (await snapshot(win)).videoCue?.id;
       expect(waiting, 'the manual cue is waiting').toBeTruthy();
       expect(await startWatching(win, selector)).toBe(before.length);
-      // Replacing the playing background with a colour removes its bar and keeps the manual cue. clearLayer
-      // deliberately cancels every video cue (show-engine.ts), so it cannot exercise a waiting cue's position.
+      // Replacing the playing background with a colour removes its bar and keeps the manual cue. Clear all and Clear
+      // background deliberately cancel every video cue (show-engine.ts), so they cannot exercise a waiting cue's
+      // position; Clear messages, audio and slide keep it (alpha.31).
       expect(
         (await dispatch(win, { type: 'setBackground', background: { kind: 'color', color: '#205020' } })).ok,
       ).toBe(true);
@@ -1224,7 +1225,7 @@ async function playStillSound(win: Page, mediaId: string, loop: boolean): Promis
 }
 async function finishStillSound(win: Page, mediaId: string): Promise<void> {
   // Standalone sounds keep a replayable bar after ending. A one-track, non-looping audio playlist clears its
-  // last track normally; unlike clearLayer, that leaves the manual video cue waiting.
+  // last track normally, by itself; the manual video cue goes on waiting.
   expect(
     (
       await dispatch(win, {

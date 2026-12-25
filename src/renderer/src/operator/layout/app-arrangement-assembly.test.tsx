@@ -1,7 +1,6 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { ARRANGEMENT_IDS, type ArrangementId } from '../../../../shared/appearance/arrangements/arrangements';
 import appSource from '../App.tsx?raw';
 import nativeDialogs from '../start/app-native-dialogs.fixture.txt?raw';
 import { ArrangementGrid, type ArrangementSlots } from './ArrangementGrid';
@@ -20,11 +19,9 @@ const slots: ArrangementSlots = {
 };
 
 describe('the real operator App assembles the single canonical arrangement body', () => {
-  it('mounts one canonical arrangement composition from Main selection and existing column keys', () => {
+  it('mounts one canonical arrangement composition with the existing column keys', () => {
     expect(proSource.match(/<ArrangementLiveTools\b/gu)).toHaveLength(1);
-    expect(proSource).toContain('useArrangementSelection()');
     expect(proSource).toContain('useArrangementColumnState()');
-    expect(proSource).toContain('arrangement={arrangement}');
     expect(proSource).toContain('columnSizes={columnSizes}');
     expect(proSource).toContain('onColumnResize={onColumnResize}');
     expect(proSource).not.toMatch(/<(?:Columns|LeftColumn|ToolDock)\b/u);
@@ -56,7 +53,6 @@ describe('the native conditional Quick bar shares the bottom host without a dupl
   it('keeps global notices after the header in their own natural-height row', () => {
     const html = renderToStaticMarkup(
       createElement(ArrangementGrid, {
-        arrangement: 'console',
         slots: { ...slots, alerts: 'Original global notices' },
       }),
     );
@@ -69,22 +65,21 @@ describe('the native conditional Quick bar shares the bottom host without a dupl
     );
   });
 
-  it('puts that row over the middle column alone in every arrangement, so LIVE and the lists run past it (alpha.31)', () => {
-    const areas = (arrangement: ArrangementId, alerts?: string) =>
+  it('puts that row over the middle column alone, so LIVE and the lists run past it (alpha.31)', () => {
+    const areas = (alerts?: string) =>
       [
-        ...renderToStaticMarkup(createElement(ArrangementGrid, { arrangement, slots: { ...slots, alerts } }))
+        ...renderToStaticMarkup(createElement(ArrangementGrid, { slots: { ...slots, alerts } }))
           .replaceAll('&quot;', "'")
           .matchAll(/(?<=grid-template-areas:[^;]*)'([^']*)'/gu),
       ].map((row) => row[1] ?? '');
-    for (const arrangement of ARRANGEMENT_IDS) {
-      const own = areas(arrangement);
-      const first = own.findIndex((row) => row.split(' ').includes('middle'));
-      expect(areas(arrangement, 'Original global notices'), arrangement).toEqual([
-        ...own.slice(0, first),
-        ...own.slice(first, first + 1).map((row) => row.replaceAll('middle', 'alerts')),
-        ...own.slice(first),
-      ]);
-    }
+    const own = areas();
+    const first = own.findIndex((row) => row.split(' ').includes('middle'));
+    expect(first).toBeGreaterThan(0);
+    expect(areas('Original global notices')).toEqual([
+      ...own.slice(0, first),
+      ...own.slice(first, first + 1).map((row) => row.replaceAll('middle', 'alerts')),
+      ...own.slice(first),
+    ]);
   });
 
   it('runs LIVE’s divider past the alerts and starts none lower for them (alpha.31)', () => {
@@ -92,7 +87,6 @@ describe('the native conditional Quick bar shares the bottom host without a dupl
       new RegExp(`<div[^>]*data-arrangement-divider="${column}"[^>]*>`, 'u').exec(
         renderToStaticMarkup(
           createElement(ArrangementGrid, {
-            arrangement: 'console',
             slots: { ...slots, alerts, quickBar: 'Native pinned items' },
             onColumnResize: () => undefined,
           }),
@@ -110,7 +104,7 @@ describe('the native conditional Quick bar shares the bottom host without a dupl
   });
 
   it('leaves the approved empty row geometry untouched when no pins exist', () => {
-    const html = renderToStaticMarkup(createElement(ArrangementGrid, { arrangement: 'console', slots }));
+    const html = renderToStaticMarkup(createElement(ArrangementGrid, { slots }));
     expect(html).toContain('grid-template-rows:56px minmax(0, 1fr) 48px 54px');
     expect(html).not.toContain('data-arrangement-quick');
     expect(html.split('Native clear strip')).toHaveLength(2);
@@ -119,7 +113,6 @@ describe('the native conditional Quick bar shares the bottom host without a dupl
   it('places the conditional native row before the clear strip, below the unscrolled popup anchor', () => {
     const html = renderToStaticMarkup(
       createElement(ArrangementGrid, {
-        arrangement: 'console',
         slots: { ...slots, quickBar: 'Native pinned items' },
         onColumnResize: () => undefined,
       }),

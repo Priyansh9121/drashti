@@ -359,7 +359,7 @@ describe("Back and Next in line with LIVE's picture, the next picture under them
     // alpha.29 (owner-approved BUILD-SPEC: "Back · Next · Oops" under the program): Pro Mode's arranged LIVE gives
     // Oops to NextBack's arranged transport, and its LIVE picture carries none.
     const arranged = here('../layout/columns/ArrangementLive.tsx');
-    expect(arranged).toMatch(/program=\{<LivePreview \/>\}/u);
+    expect(arranged).toMatch(/<LivePreview \/>/u);
     expect(arranged).not.toMatch(/<LivePreview oops=/u);
     expect(arranged).toMatch(/<NextBack\s+platform=\{platform\}\s+run=\{run\}\s+arranged\b/u);
     expect(here('NextBack.tsx')).toMatch(

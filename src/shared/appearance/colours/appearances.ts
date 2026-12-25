@@ -142,33 +142,12 @@ export interface Appearance {
   readonly zones: Zones;
   /** A built-in one's family (Session 60); one a person makes has none (it is in "Your own"). */
   readonly family?: string;
-  /** Curated catalogue cores are displayed first without changing their actual numeric family. */
-  readonly displayGroup?: 'Default';
-  /** Exact curated source for previews; custom/legacy appearances retain their original model. */
-  readonly combination?: {
-    readonly arrangement: ArrangementId;
-    readonly tokens: Readonly<Record<string, string>>;
-  };
   /** A live one's moving touch (Session 60); a still one has none. */
   readonly moving?: LookMoving;
 }
 
 /** The family an appearance is shown in. */
-/**
- * A catalogue's family in words, as the window's headings, its search and View › Appearance show it (D092): applied
- * here, where it is shown, so an Appearance keeps its catalogue's own family (combinationAppearance, the slug). Most
- * catalogues name their families in words ("Deep night"); nine give some as slugs ("deep-night", "mono-accent"),
- * Night's for its ninety sets, which the window drew as they were. A slug's hyphens become spaces and its first letter
- * a capital, so it reads as the others do; a family already in words is kept as written. The catalogue's own bytes
- * (and their checker receipts) are unchanged.
- */
-export const familyWords = (family: string): string =>
-  /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u.test(family)
-    ? `${family.charAt(0).toUpperCase()}${family.slice(1).replaceAll('-', ' ')}`
-    : family;
-
-export const familyOf = (a: Appearance): string =>
-  a.displayGroup ?? (a.family === undefined ? OWN_FAMILY : familyWords(a.family));
+export const familyOf = (a: Appearance): string => a.family ?? OWN_FAMILY;
 
 /** Black and White: their words and surfaces are the window's own, with no decoration. */
 export const onOwnGround = (a: Appearance): boolean => a.id === 'black' || a.id === 'white';

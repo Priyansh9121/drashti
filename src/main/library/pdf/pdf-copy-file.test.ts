@@ -1,6 +1,7 @@
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile, symlink, link, unlink } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type * as FsPromises from 'node:fs/promises';
+import type * as Path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { makeTestPdf } from '../../import/testing/make-pdf';
 import { MAX_PDF_COPY_BYTES } from '../../../shared/pdf/pdf-copy';
@@ -8,11 +9,26 @@ import { writePdfCopy } from './pdf-copy-file';
 
 // All filesystem work stays real except an explicit final-rename failure. This
 // exercises the same staging/verification/protection path before publication.
-const faults = vi.hoisted(() => ({ rename: false }));
-vi.mock('node:fs/promises', async (importOriginal) => {
-  const actual = await importOriginal<typeof FsPromises>();
+const faults = vi.hoisted(() => ({ rename: false, away: 'ENOENT' }));
+/** A Windows drive that is out and a share that is gone: with that computer's own paths, up to a root that is not there. */
+const isAway = vi.hoisted(() => (file: unknown) => /^(?:E:\\|\\\\server\\share)/u.test(String(file)));
+vi.mock('node:path', async (importOriginal) => {
+  const actual = await importOriginal<typeof Path>();
+  const of = (file: string) => (isAway(file) ? actual.win32 : actual);
   return {
     ...actual,
+    dirname: (file: string) => of(file).dirname(file),
+    basename: (file: string) => of(file).basename(file),
+    isAbsolute: (file: string) => of(file).isAbsolute(file),
+  };
+});
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof FsPromises>();
+  const away = () => Promise.reject(Object.assign(new Error('Placeholder away'), { code: faults.away }));
+  return {
+    ...actual,
+    lstat: (...args: Parameters<typeof actual.lstat>) => (isAway(args[0]) ? away() : actual.lstat(...args)),
+    realpath: (file: string) => (isAway(file) ? away() : actual.realpath(file)),
     rename: (...args: Parameters<typeof actual.rename>) => {
       if (faults.rename)
         return Promise.reject(
@@ -162,6 +178,30 @@ describe('bounded atomic PDF copy files', () => {
       await originalsUnchanged(w);
       await noPrivateTemps(w.outputDir);
     }));
+  // What an earlier import came from, on a stick that is out or a share whose computer is off (UNKNOWN: Windows has no
+  // name for it): it cannot be the file chosen now, so it holds up no copy.
+  it.each([
+    ['E:\\Placeholder talks\\source.pdf', 'ENOENT'],
+    ['\\\\server\\share\\Placeholder talks\\source.pdf', 'ENOENT'],
+    ['\\\\server\\share\\Placeholder talks\\source.pdf', 'UNKNOWN'],
+    ['\\\\server\\share\\Placeholder talks\\source.pdf', 'ETIMEDOUT'],
+  ])('saves while a protected source is away: %s (%s)', async (file, code) =>
+    inWorld(async (w) => {
+      faults.away = code;
+      await writePdfCopy({ ...w.request, protectedSources: [w.original, w.external, file] });
+      expect(await readFile(w.outputPath)).toEqual(w.bytes);
+      await originalsUnchanged(w);
+    }),
+  );
+  it('still refuses when it may not look at a protected source', async () =>
+    inWorld(async (w) => {
+      faults.away = 'EACCES';
+      await expect(
+        writePdfCopy({ ...w.request, protectedSources: [w.original, 'E:\\Placeholder talks\\source.pdf'] }),
+      ).rejects.toMatchObject({ code: 'EACCES' });
+      expect(await readdir(w.outputDir)).toEqual([]);
+    }));
+
   it('never stages or publishes when already cancelled', async () =>
     inWorld(async (w) => {
       const abort = new AbortController();

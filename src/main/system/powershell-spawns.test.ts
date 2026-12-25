@@ -31,6 +31,7 @@ const OWN_ENV = new Map([
 ]);
 /** Name Windows PowerShell's program but never start it themselves. */
 const NAMES_ONLY = new Map([
+  ['access/identity.test.ts', 'names the second program asked for a computer’s id, which identity.ts starts'],
   ['network/wifi/wifi-private-trace.test-helper.ts', 'names its event in the trace of what the store starts'],
   ['network/wifi/wifi-credential-store.test.ts', 'writes stand-ins for it, which the store itself starts'],
   ['network/wifi/wifi-credential-secure.test.ts', 'writes a stand-in for it, which the store itself starts'],

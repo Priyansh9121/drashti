@@ -173,7 +173,7 @@ Picture in Picture and Lower Thirds work the hall's screens, so they stay off wh
 
 ## Duplicate
 
-**What it is.** A copy of a playlist, every row in its order, named "… copy", just after it.
+**What it is.** A copy of a playlist, every row in its order, named "… copy", just after it. It keeps **Shuffle** and **Repeat all**; Shuffle draws the copy's own order.
 
 **When you would use it.** To start this week's playlist from last week's.
 

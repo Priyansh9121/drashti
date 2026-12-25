@@ -178,11 +178,13 @@ const readGrown = (win: Page, id: string) =>
       const cx = (r.left + r.right) / 2;
       const cy = (r.top + r.bottom) / 2;
       const presses: string[] = [];
+      // Its ends in its last pixel, which is a whole px on a plain screen: half a px in is the neighbour's there.
+      const last = 1 / devicePixelRatio;
       for (const [x, y, edge] of [
         [cx, r.top + 0.5, 'top'],
-        [cx, r.bottom - 0.5, 'bottom'],
+        [cx, r.bottom - last, 'bottom'],
         [r.left + 0.5, cy, 'left'],
-        [r.right - 0.5, cy, 'right'],
+        [r.right - last, cy, 'right'],
       ] as const) {
         const hit = document.elementFromPoint(x, y);
         if (!hit || !(hit === el || el.contains(hit)))

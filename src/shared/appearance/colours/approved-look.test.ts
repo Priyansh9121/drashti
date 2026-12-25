@@ -392,6 +392,24 @@ describe('the owner’s colours: nineteen of glass, 53 shiny ones and two simple
     for (const ground of onyx.grounds)
       expect(contrastRatio(onyx.t.sl, ground), `a level on ${ground}`).toBeGreaterThanOrEqual(3);
   });
+  // What the evening drew or repainted, in every colour and on the chosen row too: the quiet words (a recording getting
+  // ready), what comes next as a mark (dark gold in Palace Sunrise) and the levels (copper in White Onyx).
+  it('reads quiet words at 7:1 and finds what comes next at 3:1 on every ground, and White Onyx’s copper on the chosen row', () => {
+    APPROVED_APPEARANCES_30.forEach(({ id, colours }, index) => {
+      const t = APPROVED_COLOURS_30[index]?.t;
+      if (!t) throw new Error('Missing source palette.');
+      const chosen = approvedConsoleVars30(t)['--console-selected'] ?? '';
+      for (const ground of [t.bg, t.s1, t.s2, t.s3, t.w1, t.wbg, chosen]) {
+        expect(
+          contrastRatio(colours.muted, ground),
+          `${id}: quiet words on ${ground}`,
+        ).toBeGreaterThanOrEqual(7);
+        expect(contrastRatio(colours.next, ground), `${id}: next on ${ground}`).toBeGreaterThanOrEqual(3);
+        if (id === 's81')
+          expect(contrastRatio(t.sl, ground), `${id}: a level on ${ground}`).toBeGreaterThanOrEqual(3);
+      }
+    });
+  });
   it('names no colour after an eclipse, which is held to be inauspicious', () => {
     expect(APPROVED_COLOURS_30.find((colour) => colour.id === 's58')?.name).toBe('Black, gold and red glow');
     for (const { id, name, use = '' } of APPROVED_COLOURS_30)

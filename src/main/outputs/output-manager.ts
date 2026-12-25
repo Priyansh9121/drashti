@@ -38,6 +38,8 @@ export interface OutputManagerDeps {
   listDisplays(): DisplayInfo[];
   screens(): ScreenConfig[];
   saveDisplayKey(screenId: string, key: DisplayKey): void;
+  /** It could not be saved (a full drive): the output opens all the same, and the next look saves it. */
+  displayKeyNotSaved?(error: unknown): void;
   openWindow(screen: ScreenConfig, display: DisplayInfo): OutputWindow;
   /**
    * The displays known to be others than this one (screens-service.ts). Main knows every display's job, so one it does
@@ -209,7 +211,11 @@ export class OutputManager {
       // (Session 55), kept as saved while the display's is not known now.
       const key = keyToSave(screen.displayKey, display);
       if (known(screen.displayKey, display) && !sameKey(screen.displayKey, key))
-        this.deps.saveDisplayKey(screen.id, key);
+        try {
+          this.deps.saveDisplayKey(screen.id, key);
+        } catch (error) {
+          this.deps.displayKeyNotSaved?.(error);
+        }
       const entry = this.open.get(screen.id);
       const held = this.held.get(screen.id);
       if (entry) entry.window.setBounds(display.bounds);

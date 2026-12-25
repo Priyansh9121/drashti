@@ -262,7 +262,6 @@ export function Dialog({
   describedBy,
   className,
   testId,
-  panelTestId,
   onTop = false,
   besideShow = false,
 }: {
@@ -297,8 +296,6 @@ export function Dialog({
   className?: string;
   /** data-testid on the dialog element (the one with the role). */
   testId?: string;
-  /** data-testid on the visible panel inside it. */
-  panelTestId?: string;
   /**
    * Above every other dialog, with the keyboard, until it closes (Keep these screens?, Session 51): one opened
    * meanwhile goes under it, so its Enter and Esc still answer it.
@@ -385,7 +382,7 @@ export function Dialog({
         )}
       >
         {/* A line of help is 75 letters at most. */}
-        <div data-testid={panelTestId} className="flex min-h-0 flex-1 flex-col [&_p]:max-w-[70ch]">
+        <div className="flex min-h-0 flex-1 flex-col [&_p]:max-w-[70ch]">
           <header className="flex shrink-0 items-start gap-3 border-b border-line px-5 py-3 relative">
             <div className="min-w-0 flex-1">
               {/* Never cut: a title naming something long (Delete “…”?, Edit Video: …, a Gmail) wraps onto more

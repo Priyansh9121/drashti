@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { MouseEvent } from 'react';
-import { useNotice } from '../actions';
+import { answered, useNotice } from '../notices/notice-store';
 
 /** How soon the second press of Enter must come to count as the switch's double-click (ms). */
 export const AGAIN_MS = 2000;
@@ -35,7 +35,7 @@ export function useDoubleClickSwitch(name: string, go: () => void): DoubleClickS
   const onDoubleClick = () => {
     clearTimeout(words.current);
     pressedAt.current = -Infinity;
-    useNotice.setState({ text: null });
+    answered({ ok: true });
     go();
   };
   const onClick = (e: MouseEvent) => {

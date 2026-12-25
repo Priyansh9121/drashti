@@ -897,12 +897,10 @@ export function DeckStepStill({
   deck,
   index,
   style,
-  imageDecoding,
 }: {
   deck: DeckSlide;
   index: number;
   style: CSSProperties;
-  imageDecoding?: 'sync';
 }) {
   const previews = usePreviewsOnly();
   const attempt = useMediaAttempt(deckStep(deck, index)?.lastId ?? '');
@@ -915,7 +913,6 @@ export function DeckStepStill({
         <PreviewPicture mediaId={id} style={filling('contain')} />
       ) : (
         <img
-          decoding={imageDecoding}
           key={attempt}
           data-media-id={id}
           src={urlOf(id, attempt)}

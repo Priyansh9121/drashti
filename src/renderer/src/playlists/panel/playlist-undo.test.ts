@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { PlaylistItemInfo } from '../../../../shared/playlists/playlists';
+import type { NewItem, PlaylistItemInfo } from '../../../../shared/playlists/playlists';
 import { undoRemoval, useUndo } from '../../library/undo/undo';
-import { moveItemBy, moveItems, usePlaylists } from './playlist-store';
+import { addFromLibrary, moveItemBy, moveItems, usePlaylists } from './playlist-store';
 
 /*
  * Undo for moving playlist items (Session 25): one step puts every moved item back where it was,
@@ -22,6 +22,19 @@ const fake = {
     const rest = order.filter((id) => !ids.includes(id));
     const where = Math.max(0, Math.min(to, rest.length));
     order = [...rest.slice(0, where), ...moving, ...rest.slice(where)];
+    return Promise.resolve({ ok: true as const, ids: [...ids] });
+  },
+  // As playlist-ipc.ts takes them: 500 at a time, and 1,000 names.
+  addItems: (_playlistId: string, at: number | null, items: readonly NewItem[]) => {
+    if (items.length > 500)
+      return Promise.resolve({ ok: false as const, message: 'Those items cannot be added.' });
+    const ids = items.map((i) => (i.kind === 'header' ? i.label : i.kind));
+    order.splice(at ?? order.length, 0, ...ids);
+    return Promise.resolve({ ok: true as const, ids });
+  },
+  removeItems: (ids: readonly string[]) => {
+    if (ids.length > 1000) return Promise.resolve({ ok: false as const, message: 'Nothing was removed.' });
+    order = order.filter((id) => !ids.includes(id));
     return Promise.resolve({ ok: true as const, ids: [...ids] });
   },
 };
@@ -74,6 +87,23 @@ describe('undoing a move in a playlist', () => {
     expect(order).toEqual(['A', 'B', 'E', 'C', 'D']);
     await undoRemoval();
     expect(order).toEqual(['A', 'B', 'C', 'E', 'D']);
+    await undoRemoval();
+    expect(order).toEqual(['A', 'B', 'C', 'D', 'E']);
+  });
+});
+
+describe('many at once (alpha.31: more than 500 were refused, all of them)', () => {
+  it('go in where they were dropped, in their order, and one Undo takes all of them out', async () => {
+    const names = Array.from({ length: 1201 }, (_, n) => `N${String(n)}`);
+    const ids = await addFromLibrary(
+      'P',
+      1,
+      names.map((label) => ({ kind: 'header', label })),
+    );
+    expect(ids).toEqual(names);
+    expect(order).toEqual(['A', ...names, 'B', 'C', 'D', 'E']);
+    expect(usePlaylists.getState()).toMatchObject({ marked: names, problem: null });
+    expect(useUndo.getState().stack).toHaveLength(1);
     await undoRemoval();
     expect(order).toEqual(['A', 'B', 'C', 'D', 'E']);
   });

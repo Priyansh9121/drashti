@@ -13,7 +13,6 @@ import { ImportRepo } from '../../db/media/imports';
 import { PresentationRepo } from '../../db/library/presentations';
 import { SettingsRepo } from '../../db/base/settings';
 import { sourceWrite } from '../../documents/source-write';
-import { registerKirtansIpc } from '../../library/kirtans/kirtans-ipc';
 import { Revisions } from '../../library/slides/revisions';
 import { registerSlidesIpc } from '../../library/slides/slides-ipc';
 import { themeLook } from '../../library/slides/themes';
@@ -146,7 +145,6 @@ async function broughtIn(name: string, bytes: string | Buffer) {
   };
   const settings = new SettingsRepo(db);
   registerWordsIpc(deps);
-  registerKirtansIpc({ ...deps, settings, mediaExists: () => true });
   registerSlidesIpc({
     ...deps,
     settings,
@@ -347,10 +345,6 @@ it('words too many for their slide are not saved, wherever they are typed: the s
   const box = slidesOf(doc)[1]?.elements[0];
   Object.assign(box ?? {}, { text: talk(HINDI, 19_800), runs: undefined });
   expect(await made.save(id, doc, stamp)).toMatchObject(refusal);
-  // A kirtan's transliteration, made of all its lines.
-  const KIRTAN = { category: null, kavi: null, raag: null, occasions: [], audioMediaId: null };
-  expect(handlers.get('kirtans:set-details')?.({}, id, KIRTAN)).toMatchObject({ ok: true });
-  expect(handlers.get('kirtans:make-transliteration')?.({}, id, 'plain', 'ask')).toMatchObject(refusal);
   expect(made.shown(id)).toEqual(before);
 });
 

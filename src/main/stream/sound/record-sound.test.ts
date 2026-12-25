@@ -1,6 +1,6 @@
 import { soundWindowFixture } from './sound-window-fixture';
 import { EventEmitter } from 'node:events';
-import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BrowserWindow } from 'electron';
@@ -81,6 +81,7 @@ describe('Record sound in the stream service (Session 58, X2)', () => {
       createProgram,
       createStreamSound,
       sendToOperator: vi.fn(),
+      stateFile: join(folder, 'stream-state.json'),
       platform: 'darwin',
       mediaAccess: () => 'granted',
       askMediaAccess: () => Promise.resolve(true),
@@ -111,7 +112,7 @@ describe('Record sound in the stream service (Session 58, X2)', () => {
     };
     /**
      * At least `seconds` of the sound sent so far written to its WAV on disk (X15: here the time passes in a moment, and
-     * a recording with more than 4 s waiting for the disk stops, "the drive could not keep up"; in a show the sound
+     * a recording with more than 30 s waiting for the disk stops, "the drive could not keep up"; in a show the sound
      * comes in real time and the disk keeps up, as it does here once this has waited for it).
      */
     const onDisk = async (seconds: number) => {
@@ -150,6 +151,48 @@ describe('Record sound in the stream service (Session 58, X2)', () => {
     expect(stream.status().noSound).toBeNull();
     // Still recording: its sound cleared No sound, not a recording that stopped.
     expect(stream.status().recording).toMatchObject({ kind: 'sound', state: 'recording' });
+  });
+
+  it('after a crash the next start says once when it ended and that its file is kept, which plays; it never records by itself (alpha.31)', async () => {
+    const { stream, webContents, createStreamSound, pass, onDisk } = service();
+    expect(stream.startSoundRecording()).toMatchObject({ ok: true });
+    await vi.waitFor(() => expect(createStreamSound).toHaveBeenCalledOnce());
+    webContents.emit('did-finish-load');
+    await pass(3000, TONE);
+    await onDisk(2.9);
+    await vi.waitFor(() => expect(stream.status().recording.state).toBe('recording'));
+    // Drashti stopped here, with no Stop and no quit: what lies on the disk is all there is.
+    const [file = ''] = (await readdir(folder)).filter((name) => name.endsWith('.wav'));
+    const wave = await readFile(join(folder, file));
+    expect(wave.toString('latin1', 0, 4)).toBe('RIFF');
+    expect(wave.readUInt32LE(40), 'its header says how long it is').toBeGreaterThanOrEqual(
+      2 * SPEECH_RATE * 2,
+    );
+
+    const next = service().stream;
+    const said = next.resumeAfterStop({ cleanQuit: false });
+    expect(said).toMatch(
+      /^The sound recording ended when Drashti stopped unexpectedly, on \w{3} \d+ \w{3} at \d\d:\d\d\. What it recorded until then is kept in “(.+)”\. Press Record sound to record again\.$/u,
+    );
+    expect(said).toContain(`“${file}”`);
+    expect(next.status().recording.state).toBe('off');
+    expect(service().stream.resumeAfterStop({ cleanQuit: false }), 'said once').toBeNull();
+  });
+
+  it('one stopped by hand, or by a quit, is no crash: nothing is said at the next start (alpha.31)', async () => {
+    for (const end of ['stop', 'quit'] as const) {
+      const { stream, webContents, createStreamSound, pass } = service();
+      expect(stream.startSoundRecording()).toMatchObject({ ok: true });
+      await vi.waitFor(() => expect(createStreamSound).toHaveBeenCalledOnce());
+      webContents.emit('did-finish-load');
+      await pass(1000, TONE);
+      await vi.waitFor(() => expect(stream.status().recording.state).toBe('recording'));
+      expect(JSON.parse(await readFile(join(folder, 'stream-state.json'), 'utf8'))).toMatchObject({
+        sound: stream.status().recording.file,
+      });
+      await (end === 'stop' ? stream.stopRecording() : stream.quitting());
+      expect(service().stream.resumeAfterStop({ cleanQuit: false }), end).toBeNull();
+    }
   });
 
   it('with its sound input unplugged, No sound says so after 3 s, and the recording warns before it gives up', async () => {

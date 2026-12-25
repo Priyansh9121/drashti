@@ -6,6 +6,7 @@ import { isRepeatId } from '../../../../shared/playlists/repeat';
 import { isPassageId } from '../../../../shared/library/shastra';
 import { keepRows, keepSame } from '../undo/keep-same';
 import { keepSlides } from '../undo/keep-slides';
+import { applyFilters, useFilters } from './kirtan-filter';
 
 /** A playlist item, with the playlist it is in. */
 export type ShownItem = PlaylistItemInfo & { playlistId: string };
@@ -158,6 +159,10 @@ export async function selectPresentation(id: string): Promise<void> {
   took(id, await readDoc(id));
 }
 
+/** The presentations the list shows: all of them, or those the kirtan filters let through. */
+export const shownPresentations = (): PresentationSummary[] =>
+  applyFilters(useLibrary.getState().presentations, useFilters.getState().f);
+
 /**
  * A click in the presentation list: a plain click selects one presentation;
  * Cmd/Ctrl adds or takes one away; Shift marks the range from the last click.
@@ -165,9 +170,10 @@ export async function selectPresentation(id: string): Promise<void> {
 export function clickPresentation(id: string, mods: { toggle: boolean; range: boolean }): void {
   leaveItem();
   useLibrary.setState({ focusSlideId: null });
-  const { presentations, marked, anchorId } = useLibrary.getState();
+  const { marked, anchorId } = useLibrary.getState();
+  // Over what the list shows (a filter hides the rest).
+  const ids = shownPresentations().map((p) => p.id);
   if (mods.range && anchorId) {
-    const ids = presentations.map((p) => p.id);
     const from = ids.indexOf(anchorId);
     const to = ids.indexOf(id);
     if (from >= 0 && to >= 0) {
@@ -177,7 +183,8 @@ export function clickPresentation(id: string, mods: { toggle: boolean; range: bo
     }
   }
   if (mods.toggle) {
-    const set = new Set(marked);
+    const shown = new Set(ids);
+    const set = new Set(marked.filter((m) => shown.has(m)));
     if (set.has(id) && set.size > 1) set.delete(id);
     else set.add(id);
     useLibrary.setState({ marked: [...set], anchorId: id });
@@ -209,7 +216,7 @@ export async function loadLibrary(): Promise<void> {
     // Nothing selected yet, or the selected presentation is gone (removed): select the first, unless
     // nothing is chosen on purpose.
     if (useLibrary.getState().nothingChosen && !selectedId) return;
-    const first = presentations[0];
+    const first = shownPresentations()[0] ?? presentations[0];
     if (first) await selectPresentation(first.id);
     else useLibrary.setState({ selectedId: null, doc: null, marked: [] });
   } finally {

@@ -14,12 +14,10 @@ import { Checkbox } from '../ui/buttons/Toggle';
 export function LanguagePicker({
   value,
   onChange,
-  disabled = false,
   label = 'Languages of kirtans',
 }: {
   value: Lang[] | null;
   onChange: (next: Lang[] | null) => void;
-  disabled?: boolean;
   label?: string;
 }) {
   const name = useId();
@@ -35,7 +33,7 @@ export function LanguagePicker({
     onChange(next);
   };
   return (
-    <fieldset className="space-y-1.5" disabled={disabled} data-testid="language-picker">
+    <fieldset className="space-y-1.5" data-testid="language-picker">
       <legend className="mb-1 d-label">{label}</legend>
       <div className="flex flex-wrap gap-x-4 gap-y-3 text-sm">
         <label data-tick="" className="inline-flex items-center gap-2">

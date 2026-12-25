@@ -19,7 +19,7 @@ export interface ArrangementListColumnProps {
   foot: ReactNode;
 }
 
-/** One body for every arrangement. Geometry alone mirrors the list column in D. */
+/** The playlists' column, the library's sheet and the Sabha flow over it. */
 export function ArrangementListColumn({ platform, foot }: ArrangementListColumnProps) {
   const byFolder = usePlaylistFolders();
   const libraryOpen = useLibraryTab((state) => state.open);

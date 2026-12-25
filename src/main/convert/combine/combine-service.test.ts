@@ -24,6 +24,8 @@ import { readTrimInfo } from '../trim/trim-copy';
 import { copyFf, copyFfmpeg, copyFilm, copyFixture } from '../edit/video-copy-fixtures';
 import { discardUnlisted, registerProxyFile } from '../edit/video-copy-files';
 import { openDatabase } from '../../db/base/database';
+import { VideoEditsRepo } from '../../db/media/video-edits';
+import { PLAIN_VIDEO_EDIT } from '../../../shared/video-and-sound/video-edit';
 import { MediaStore } from '../../import/media/media-store';
 
 /*
@@ -117,6 +119,7 @@ async function setUp(gate: Parameters<typeof copyFixture>[0] = {}) {
     mediaDir: fixture.dir,
     workDir: work,
     row: (id: string) => fixture.media.about(id),
+    edit: (id: string) => new VideoEditsRepo(fixture.db).read(id),
     conversions: {
       saveCopy: (...[source, dest, info, options]: Parameters<typeof fixture.conversions.saveCopy>) => {
         const args = options.args.bind(options);
@@ -316,6 +319,44 @@ async function add(
     )
     .run(id, `Placeholder ${id}.mp4`, `${id}.mp4`, sha256, bytes.length, seconds * 1000);
 }
+
+it('takes a video as Edit Video made it; while that copy is not ready the original, and the job names it', async () => {
+  await setUp();
+  const edits = new VideoEditsRepo(fixture.db);
+  const lengthOf = (id: string | null) => fixture.media.about(id ?? '')?.durationMs ?? 0;
+  const recipe = { ...PLAIN_VIDEO_EDIT, trim: { startMs: 0, endMs: 400 } };
+  expect(edits.save({ mediaId: 'source', revision: 0, recipe })).toMatchObject({
+    edit: { state: 'preparing' },
+  });
+  const early = await started(ask(['source', 'second']));
+  expect(early.unedited).toEqual(['Placeholder source.mp4']);
+  // Its copy ready while it combines: this combine goes on with the original it took.
+  const file = join(fixture.dir, 'edited.mp4');
+  const film = ['-f', 'lavfi', '-i', 'color=black:s=160x90:r=25:d=0.4', '-c:v', 'libx264'];
+  copyFilm([...film, '-preset', 'ultrafast', '-pix_fmt', 'yuv420p'], file);
+  const { sha256, bytes } = await sha256File(file);
+  fixture.db
+    .prepare(
+      "INSERT INTO media(id,kind,name,path,sha256,bytes,duration_ms,playable,listed) VALUES ('edited','video','Placeholder edited.mp4','edited.mp4',?,?,400,1,0)",
+    )
+    .run(sha256, bytes);
+  expect(edits.complete('source', 1, 'edited')).toBe(true);
+  expect(Math.abs(lengthOf((await settled(early.id)).mediaId) - 3000)).toBeLessThanOrEqual(40);
+
+  const late = await started(ask(['source', 'second']));
+  expect(late).toMatchObject({
+    name: 'Placeholder source + Placeholder second.mp4',
+    mediaIds: ['source', 'second'],
+    unedited: [],
+  });
+  expect(Math.abs(lengthOf((await settled(late.id)).mediaId) - 1400)).toBeLessThanOrEqual(40);
+
+  // The copy's file gone: the original again, and it says so. A changed copy ends the combine, as a changed video does.
+  renameSync(file, join(fixture.dir, 'away.mp4'));
+  const lost = await started(ask(['source', 'second']));
+  expect(lost.unedited).toEqual(['Placeholder source.mp4']);
+  combines.stop(lost.id);
+}, 60_000);
 
 it('goes on after a show from what is made: no piece is made twice, and its bar never goes back', async () => {
   const gate = { why: null as string | null };

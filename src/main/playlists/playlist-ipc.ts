@@ -1,7 +1,7 @@
 import type { IpcMainInvokeEvent } from 'electron';
 import { IPC } from '../../shared/bridge/ipc';
 import type { RenderSlide } from '../../shared/slides/model';
-import { importPathsSchema } from '../../shared/library/import-schema';
+import { importPathsOf } from '../../shared/library/import-schema';
 import type {
   FolderPlaylistResult,
   PlaylistResult,
@@ -375,15 +375,11 @@ export function registerPlaylistIpc({
   // Files and folders dropped (Session 56, the owner's item 5): a smart playlist from each folder, at once, nothing
   // asked; the rest given back, for the drop's own place (with no smart playlists here, all of them).
   handle(IPC.playlists.createSmartFrom, async (e, paths): Promise<SmartFromDrop> => {
-    const list = importPathsSchema.safeParse(paths);
-    if (!fromOperator(e) || !list.success)
-      return {
-        made: [],
-        files: [],
-        problems: [list.success ? ONLY_OPERATOR : 'Those files could not be read.'],
-      };
+    const list = importPathsOf(paths);
+    if (!fromOperator(e) || !list.ok)
+      return { made: [], files: [], problems: [list.ok ? ONLY_OPERATOR : list.message] };
     // Each one made tells the window and the engine itself (as Smart Playlist from a Folder… does).
-    return smart ? smart.fromDrop(list.data) : { made: [], files: list.data, problems: [] };
+    return smart ? smart.fromDrop(list.paths) : { made: [], files: list.paths, problems: [] };
   });
   handle(IPC.playlists.removeMissing, (e, playlistId) =>
     change(e, () => {

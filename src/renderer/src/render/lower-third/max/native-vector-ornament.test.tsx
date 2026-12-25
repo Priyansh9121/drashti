@@ -10,7 +10,4 @@ describe('native ornaments behind protected words', () => {
     expect(markup).toContain('pathLength="1"');
     expect(markup).not.toMatch(/<(?:text|image|foreignObject|canvas)\b/);
   });
-  it('renders no node or resource when Reduced is active', () => {
-    expect(renderToStaticMarkup(<NativeVectorOrnament29 kind="thread" reduced />)).toBe('');
-  });
 });

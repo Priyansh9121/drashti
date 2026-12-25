@@ -5,6 +5,7 @@ import { connectEngine, useEngine } from '../engine/engine-store';
 import { holdClock } from '../render/timer/clock';
 import { watchGpuRestarts } from '../render/video/media-attempts';
 import { listDevices } from '../program/camera';
+import { inputsInTurn } from '../program/inputs-in-turn';
 import { useProgram } from '../program/program-store';
 import { StreamSound } from '../program/sound';
 import { EncoderAudio } from '../program/encoder-audio';
@@ -21,7 +22,10 @@ window.addEventListener('unhandledrejection', (event) => fault(event.reason, {})
 const sound = new StreamSound();
 const encoder = new EncoderAudio(() => console.info('[program] the stream’s sound capture stopped'));
 let newest: ProgramContext | null = null;
-let inputsDone: Promise<void> = listDevices().catch(() => undefined);
+const askInput = inputsInTurn(
+  (context) => sound.useInput(context.sound),
+  () => useProgram.getState().sound,
+);
 let meter: MessagePort | null = null;
 
 /** The mix's output kept awake only while its sound is in use or a cue waits (the lead's limit, a22-cue). */
@@ -36,11 +40,7 @@ function apply(context: ProgramContext): void {
   sound.setDelay(context.soundDelayMs);
   sound.setOwnSound(context.mixOwnSound, useEngine.getState().state);
   if (!context.capturing) encoder.stop();
-  inputsDone = inputsDone
-    .then(async () => {
-      if (newest === context) await sound.useInput(context.sound);
-    })
-    .catch(() => undefined);
+  askInput(context);
 }
 
 window.addEventListener('message', (event) => {

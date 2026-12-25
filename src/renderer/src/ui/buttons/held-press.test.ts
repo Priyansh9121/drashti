@@ -106,3 +106,7 @@ it('is there in every window with a button that changes the screens', () => {
   for (const [page, source] of Object.entries(pages))
     expect(source, page).toContain('\ninstallHeldPress(window);');
 });
+it('is there in the Access List too: the Enter that takes a name’s word added the person with half of it', async () => {
+  const { default: source } = await import('../../access-list/main.tsx?raw');
+  expect(source).toContain('\ninstallHeldPress(window);');
+});

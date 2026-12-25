@@ -58,7 +58,6 @@ import type {
   AppearanceNow,
   AppearanceView,
   InterfaceMotion,
-  Layout,
   OwnAppearance,
 } from '../appearance/colours/appearances';
 import type { ChosenSwitches } from '../appearance/switches/switches';
@@ -147,8 +146,7 @@ import type {
   RemoveResult,
   RevisionResult,
 } from '../library/library';
-import type { KirtanDetails, KirtanResult, MakeTranslitResult, ManualLines } from '../library/kirtans';
-import type { TranslitStyle } from '../words/translit';
+import type { KirtanDetails, KirtanResult } from '../library/kirtans';
 import type { ModeResult, OperatorMode } from '../controls/mode';
 import type { Lang, RenderSlide, Transition } from '../slides/model';
 import type {
@@ -679,14 +677,8 @@ export const IPC = {
     exportBundle: 'kirtans:export-bundle',
     /** Make a presentation a kirtan with these details, or (null) not a kirtan; its words stay. */
     setDetails: 'kirtans:set-details',
-    /** Fill a kirtan's transliteration track from its Gujarati (or Hindi) lines. */
-    makeTransliteration: 'kirtans:make-transliteration',
-    /** Plain or with accent marks: the app's choice for making transliteration. */
-    getTranslitStyle: 'kirtans:get-translit-style',
-    setTranslitStyle: 'kirtans:set-translit-style',
     /** The categories a kirtan can have: Drashti's, and any added. */
     categories: 'kirtans:categories',
-    addCategory: 'kirtans:add-category',
   },
   media: {
     /** Keep a still frame the operator window made (operator window only). */
@@ -949,8 +941,6 @@ export const IPC = {
     remove: 'appearance:remove',
     /** Interface motion (Session 40): calm, lively or off. */
     setMotion: 'appearance:set-motion',
-    /** The Layout (alpha.28 UI pass): saral, ek or rekha. */
-    setLayout: 'appearance:set-layout',
     /** Moving: On or Off (Session 60): whether a live appearance's touch moves at all. */
     setMoving: 'appearance:set-moving',
     /** Star or unstar an appearance (Session 60). */
@@ -1061,6 +1051,12 @@ export const IPC = {
     /** main -> operator: a slide was made from a PDF page (for its Undo). */
     slideMade: 'slideeditor:slide-made',
   },
+  /** New presentation, in the operator window: it holds words not made into slides yet, so a quit asks first. */
+  words: {
+    dirty: 'words:dirty',
+    /** main -> operator: Drashti is asked to quit; ask whether to keep them. */
+    askClose: 'words:ask-close',
+  },
   /** OSC settings belong only to this computer's operator window, in Pro Mode. */
   osc: { status: 'osc:status', configure: 'osc:configure', changed: 'osc:changed' },
   /** The MIDI controller's settings (changing them: operator window, Pro Mode). */
@@ -1084,7 +1080,6 @@ export const IPC = {
     resolve: 'shastra:resolve',
     search: 'shastra:search',
     passage: 'shastra:passage',
-    itemPassage: 'shastra:item-passage',
     remove: 'shastra:remove',
   },
   /** Samvat and tithi (Session 12): the loaded calendars and today's entry; removing one is Pro Mode only. */
@@ -1627,10 +1622,6 @@ export interface InvokeContract {
     args: [motion: InterfaceMotion];
     result: { ok: true } | { ok: false; message: string };
   };
-  [IPC.appearance.setLayout]: {
-    args: [layout: Layout];
-    result: { ok: true } | { ok: false; message: string };
-  };
   [IPC.appearance.setMoving]: { args: [on: boolean]; result: { ok: true } | { ok: false; message: string } };
   [IPC.appearance.setFavourite]: {
     args: [id: string, on: boolean];
@@ -1957,20 +1948,7 @@ export interface InvokeContract {
     args: [presentationId: string, details: KirtanDetails | null];
     result: KirtanResult;
   };
-  [IPC.kirtans.makeTransliteration]: {
-    args: [presentationId: string, style: TranslitStyle, manual: ManualLines];
-    result: MakeTranslitResult;
-  };
-  [IPC.kirtans.getTranslitStyle]: { args: []; result: TranslitStyle };
   [IPC.kirtans.categories]: { args: []; result: string[] };
-  [IPC.kirtans.addCategory]: {
-    args: [name: string];
-    result: { ok: true; categories: string[] } | { ok: false; message: string };
-  };
-  [IPC.kirtans.setTranslitStyle]: {
-    args: [style: TranslitStyle];
-    result: { ok: true; style: TranslitStyle } | { ok: false; message: string };
-  };
   [IPC.media.saveStill]: { args: [mediaId: string, jpeg: Uint8Array]; result: SaveStillResult };
   [IPC.media.convert]: { args: [mediaIds: string[]]; result: ConvertResult };
   [IPC.media.retryConversion]: { args: [jobId: string]; result: ConvertResult };
@@ -2102,6 +2080,7 @@ export interface InvokeContract {
   [IPC.lowerThirds.keepOpen]: { args: []; result: null };
   [IPC.lowerThirds.watchLive]: { args: [on: boolean]; result: null };
   [IPC.lowerThirds.pickLogo]: { args: []; result: SlidePictureResult };
+  [IPC.words.dirty]: { args: [dirty: boolean]; result: null };
   [IPC.slideEditor.open]: {
     args: [presentationId: string, slideId: string | null];
     result: { ok: true } | { ok: false; message: string };
@@ -2128,7 +2107,6 @@ export interface InvokeContract {
   [IPC.shastra.resolve]: { args: [reference: string]; result: PassageResult };
   [IPC.shastra.search]: { args: [query: string]; result: ShastraHit[] };
   [IPC.shastra.passage]: { args: [passageId: string]; result: PassageInfo | null };
-  [IPC.shastra.itemPassage]: { args: [itemId: string]; result: PassageInfo | null };
   [IPC.shastra.remove]: { args: [textId: string]; result: ShastraResult };
   [IPC.calendar.view]: { args: []; result: CalendarView };
   [IPC.calendar.remove]: { args: [calendarId: string]; result: CalendarResult };
@@ -2402,6 +2380,7 @@ export interface EventContract {
   [IPC.slideEditor.askClose]: null;
   [IPC.slideEditor.edited]: SlidesSaved;
   [IPC.slideEditor.slideMade]: SlideMade;
+  [IPC.words.askClose]: null;
   [IPC.wallpapers.changed]: WallpapersView;
   [IPC.calendar.changed]: CalendarView;
   [IPC.output.context]: OutputContext;

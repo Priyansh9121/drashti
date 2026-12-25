@@ -339,6 +339,36 @@ test('Set Up Screens… gives each display its job in one click; Done changes th
   await app.close();
 });
 
+// Until alpha.31 the wizard kept the list it opened with: the display was not in it, or was Not used there, and Done took
+// the screen away again.
+test('Set Up Screens… open while a display is plugged in: it is there with the job it was given, and Done changes nothing', async () => {
+  test.setTimeout(90_000);
+  const { app } = await launchApp(AUTO);
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await plugIn(app, 1);
+    await expect.poll(() => jobs(win)).toEqual(['1: audience']);
+    await chooseMenuItem(app, 'set-up-screens');
+    const wizard = win.getByTestId('setup-wizard');
+    const use = (n: number) =>
+      wizard
+        .locator(`[data-testid="setup-display"][data-display-id="${String(PRETEND + n - 1)}"]`)
+        .getByTestId('setup-use');
+    await expect(use(1)).toHaveAttribute('data-use', 'audience');
+    await expect(use(2)).toHaveCount(0);
+
+    await plugIn(app, 2);
+    await expect(use(2)).toHaveAttribute('data-use', 'stage');
+    await wizard.getByTestId('setup-screens-done').click();
+    await expect(wizard.getByTestId('setup-done')).toHaveText('Done. 2 screens show now.');
+    expect(await jobs(win)).toEqual(['1: audience', '2: stage']);
+    await expect.poll(() => openOutputs(app)).toBe(2);
+  } finally {
+    await app.close();
+  }
+});
+
 // The Dell display's run (Session 55, Part 11): on a computer with a second real display, as plugged in at the start.
 test('a real second display is used at once, full screen, its job said', async () => {
   needsRealScreen();

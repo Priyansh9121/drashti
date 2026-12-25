@@ -76,6 +76,15 @@ describe('the Stream panel’s pieces, warmed unseen', () => {
     expect(plain).toMatch(/<span data-toggle-track=""[^>]*><span class="[^"]*\brounded-full"/u);
   });
 
+  it('has every layer of its own black, the pouring panel’s cut with them: one tile whole, between pixels', () => {
+    const own = [...markup().matchAll(/<\w+[^>]*will-change[^>]*>/gu)].map(([tag]) => tag);
+    for (const tag of own) expect(tag).toContain('[filter:brightness(0)]');
+    // Two pixels more on each side make 64, a tile: a pixel more or less and the compositor draws a part of one.
+    const cut = own.filter((tag) => tag.includes('mask-image'));
+    expect(cut).toHaveLength(1);
+    expect(cut[0]).toMatch(/width:60px;height:60px;transform:translate\(0\.5px, 0\.5px\)/u);
+  });
+
   it('can’t be reached or read out, has no button, and its words are none of the panel’s', () => {
     const html = markup();
     expect(html).toMatch(/^<div[^>]*aria-hidden="true"[^>]*inert=""[^>]*data-chip-warm-up=""/u);

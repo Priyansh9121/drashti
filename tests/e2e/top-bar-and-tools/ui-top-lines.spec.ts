@@ -610,14 +610,12 @@ test('the left column’s focus rings are whole: the empty playlists note, which
   expect(least.height, 'the window keeps a least height').toBeGreaterThan(400);
   const note = win.locator('[data-left-column] [data-testid="playlist-tree"][aria-label="No playlists yet"]');
   const more = note.getByTestId('what-each-is-more');
-  const layoutBefore = await win.locator('html').getAttribute('data-layout');
   for (const help of [false, true]) {
     if (help) await helpOn(win);
     for (const size of [CI_WINDOW, least])
       for (const layout of ACTIVE_LAYOUTS)
         for (const unfolded of [false, true]) {
           await sizeOperatorWindow(app, win, size);
-          await win.evaluate((l) => (globalThis as PageGlobals).drashti.appearance.setLayout(l), layout);
           await expect(win.locator('html')).toHaveAttribute('data-layout', layout);
           await expect(note).toBeVisible();
           if ((await more.evaluate((el) => (el as HTMLDetailsElement).open)) !== unfolded)
@@ -635,11 +633,6 @@ test('the left column’s focus rings are whole: the empty playlists note, which
           await expect(note, `${where}: so it is no tab stop`).not.toHaveAttribute('tabindex');
         }
   }
-  if (layoutBefore !== null)
-    await win.evaluate(
-      (l) => (globalThis as PageGlobals).drashti.appearance.setLayout(l as never),
-      layoutBefore,
-    );
   await win.getByTestId('help-toggle').dispatchEvent('click');
   await expect(win.getByTestId('help-toggle')).toHaveAttribute('aria-pressed', 'false');
   // Enough playlists that the column scrolls (1024 × 645, Help off): each of its scrollers takes the keyboard, itself

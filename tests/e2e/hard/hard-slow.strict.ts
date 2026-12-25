@@ -1366,7 +1366,7 @@ async function judgePink(name: string, asked: number): Promise<void> {
   expect.soft(least, `${name}: it went back to the old colour`).toBeGreaterThan(half);
 }
 
-test('first: an animated timer put up as soon as it is made has its time in every frame, and stays whole while another colour is chosen', async () => {
+test('first: an animated timer put up as soon as it is made has its time in every frame, and stays whole while another colour, font or size is chosen', async () => {
   await start(['Main Hall']);
   await deck(3);
   await letTimePass(win, 4000, 'the opening’s own work is done');
@@ -1393,23 +1393,37 @@ test('first: an animated timer put up as soon as it is made has its time in ever
     await inkPictures(digits);
     await letTimePass(win, pc.times > 1 ? 5000 : 2500, 'its pictures are made and its animation is in');
     await judgeInk(digits);
-    await watchInk(digits);
-    // A few frames of the old colour are seen first: at full speed the new one is there within a frame or two.
-    await expect
-      .poll(() => hall().evaluate(() => (globalThis as unknown as { seen31: Ink[] }).seen31.length))
-      .toBeGreaterThan(5);
-    const asked = await hall().evaluate(() => performance.now());
-    await win.evaluate(
-      async ({ timerId, timer }) => {
-        const saved = await (globalThis as PageGlobals).drashti.timers.update(timerId, timer);
-        if (!saved.ok) throw new Error(saved.message);
-      },
-      { timerId, timer: { ...timer, look: { ...timer.look, color: PINK } } },
-    );
+    /** Watched from a few frames before it on: at full speed the new look is there within a frame or two. */
+    const chosen = async (own: Partial<AudienceTimerLook>): Promise<number> => {
+      await watchInk(digits);
+      await expect
+        .poll(() => hall().evaluate(() => (globalThis as unknown as { seen31: Ink[] }).seen31.length))
+        .toBeGreaterThan(5);
+      const asked = await hall().evaluate(() => performance.now());
+      await win.evaluate(
+        async ({ timerId, timer }) => {
+          const saved = await (globalThis as PageGlobals).drashti.timers.update(timerId, timer);
+          if (!saved.ok) throw new Error(saved.message);
+        },
+        { timerId, timer: { ...timer, look: { ...timer.look, ...own } } },
+      );
+      return asked;
+    };
+    const asked = await chosen({ color: PINK });
     await inkPictures(`${digits}-pink`);
     await judgePink(digits, asked);
     // The whole of it stays: in its old colour until all is there in the new one.
     await judgeInk(`${digits} in another colour`);
+    for (const [what, own] of [
+      ['font', { color: PINK, font: 'Oswald' }],
+      // Larger: a smaller one has less of it whole.
+      ['size', { color: PINK, font: 'Oswald', size: 4 }],
+    ] as const) {
+      await chosen(own);
+      await inkPictures(`${digits}-${what}`);
+      await letTimePass(win, pc.times > 1 ? 5000 : 2500, 'its pictures are made anew');
+      await judgeInk(`${digits} in another ${what}`);
+    }
     await dispatch(win, { type: 'hideAudienceTimer' });
     await win.evaluate((id) => (globalThis as PageGlobals).drashti.timers.remove(id), timerId);
   }

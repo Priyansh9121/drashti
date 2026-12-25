@@ -2,6 +2,7 @@ import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { expectNoSeriousA11yIssues } from '../helpers/a11y';
 import { chooseMenuItem, launchApp, operatorPage, operatorReady } from '../helpers/helpers';
+import { sizeOperatorWindow } from '../helpers/seeing/window-size';
 
 /*
  * About Drashti (alpha.28, ui29 P13): Help › About Drashti, last under Help in both modes, opens a dialog with Drashti's
@@ -87,6 +88,8 @@ test('an empty playlist list: no lamp, its own line figure and words, as the Wal
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
+    // Tall enough for the figure's own size, whatever this computer's display is (line-figure.css).
+    await sizeOperatorWindow(app, win, { width: 1440, height: 900 });
     const playlists = win.getByText('No playlists yet');
     await expect(playlists).toBeVisible();
     const empty = win.locator('.lamp-empty').filter({ has: playlists });

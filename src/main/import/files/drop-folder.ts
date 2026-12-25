@@ -13,6 +13,7 @@ import { formatBytes } from '../../../shared/words/format';
 import type {
   AutomaticImportNotice,
   ImportItemReport,
+  ImportRunStatus,
   ImportOptions,
   RefusedImport,
 } from '../../../shared/library/import';
@@ -20,6 +21,7 @@ import type { Db } from '../../db/base/database';
 import { folderEntries } from '../../files/folder-entries';
 import { madeFrom } from '../../playlists/folder-playlist';
 import { type Found, heldStill, type Seen } from '../../playlists/smart-folders';
+import { type FolderImport, ImportStops, STOPS_IT, type Taken } from './import-stops';
 import type { CutSeen } from './whole-file';
 import { UNFINISHED_MS, wholeNow } from './whole-file';
 import { unreadPictureWords } from '../../../shared/video-and-sound/media';
@@ -37,6 +39,7 @@ import { isInsideOrSame } from '../../media/contained';
  *   has it open): one still being copied or downloaded is never taken half-way. Taken again only if it
  *   changes; a file that goes leaves its media in the library. One whose media the operator deleted is never
  *   taken again by itself, however it changes (alpha.15): importing it by hand, or Undo, brings it back.
+ * - A file the import's process stops at each time (alpha.31) is left where it lies, and said once (import-stops.ts).
  * - At most 2 GB a file: a larger one is listed, and Import anyway brings it in.
  * - While the stream is on air or recording, what held still waits.
  * - The folder is only ever read. In Simple Mode it carries on, with no notice.
@@ -68,11 +71,8 @@ export interface DropFolderDeps {
   /** Drashti's own data folder: never a drop folder. */
   dataDir: string;
   /** The normal import. Resolves when it has ended. */
-  importFiles(
-    paths: string[],
-    options: ImportOptions,
-  ): Promise<{ ok: true; runId: string } | { ok: false; message: string }>;
-  report(runId: string): { items: ImportItemReport[] } | null;
+  importFiles(paths: string[], options: ImportOptions): Promise<FolderImport>;
+  report(runId: string): { status: ImportRunStatus; items: ImportItemReport[] } | null;
   /** The stream is on air or recording: what held still waits. */
   onAir(): boolean;
   /** Simple Mode omits the batch success notice. */
@@ -150,6 +150,7 @@ export class DropFolder {
   private readonly pending = new Map<string, Seen>();
   /** Files found not whole: not read again until they change (import/files/whole-file.ts). */
   private readonly cut = new Map<string, CutSeen>();
+  private readonly stops: ImportStops;
   private running: Promise<void> | null = null;
   private again: Promise<void> | null = null;
   private soonCancel: (() => void) | null = null;
@@ -164,6 +165,7 @@ export class DropFolder {
 
   constructor(private readonly deps: DropFolderDeps) {
     this.maxBytes = deps.maxBytes ?? DROP_MAX_BYTES;
+    this.stops = new ImportStops((notice) => deps.importNotice(notice));
   }
 
   private saved(): { folder: string | null; on: boolean } {
@@ -303,6 +305,7 @@ export class DropFolder {
             tooLarge: r.state === 'not-taken' && r.size > this.maxBytes,
           }))
       : [];
+    for (const name of this.stops.left()) notTaken.push({ name, reason: STOPS_IT, tooLarge: false });
     return {
       folder,
       on,
@@ -334,6 +337,7 @@ export class DropFolder {
     this.deps.settings.set(SETTING, { folder, on: true });
     this.pending.clear();
     this.cut.clear();
+    this.stops.clear();
     this.state = 'watching';
     this.deps.log('info', 'Drop folder: a folder was chosen');
     this.watchFolder();
@@ -348,6 +352,7 @@ export class DropFolder {
     this.deps.settings.set(SETTING, { folder, on });
     this.pending.clear();
     this.cut.clear();
+    this.stops.clear();
     this.deps.log('info', `Drop folder: turned ${on ? 'on' : 'off'}`);
     if (on) {
       this.state = 'watching';
@@ -404,6 +409,7 @@ export class DropFolder {
     if (!on || !folder) {
       this.pending.clear();
       this.cut.clear();
+      this.stops.clear();
       this.state = 'off';
       return;
     }
@@ -412,6 +418,7 @@ export class DropFolder {
       if (this.state !== 'folder-gone') this.deps.log('info', 'Drop folder: the folder is not there');
       this.pending.clear();
       this.cut.clear();
+      this.stops.clear();
       this.state = 'folder-gone';
       return;
     }
@@ -460,6 +467,7 @@ export class DropFolder {
         refused.push({ name, reason: unreadPicture ?? `${why} Use Import… for other supported files.` });
         continue;
       }
+      if (this.stops.leaves(name, found)) continue;
       if (!heldStill(this.pending, name, found, now, this.deps.settleMs)) continue;
       // Still open in the program writing it (Windows): it waits as a file that has not held still.
       if (await (this.deps.busy ?? busyOnWindows)(join(folder, name))) {
@@ -500,6 +508,7 @@ export class DropFolder {
     if (refused.length > 0) this.deps.importNotice({ refused });
     for (const name of this.pending.keys()) if (!files.has(name)) this.pending.delete(name);
     for (const name of this.cut.keys()) if (!files.has(name)) this.cut.delete(name);
+    this.stops.keep(files);
     // Files not taken that have gone from the folder leave the list (the library never loses anything).
     const forget = this.deps.db.prepare(
       "DELETE FROM drop_files WHERE folder = ? AND name = ? AND state != 'taken'",
@@ -512,7 +521,13 @@ export class DropFolder {
       return;
     }
     this.state = 'watching';
-    if (ready.length > 0) await this.take(folder, ready, files, false);
+    if (ready.length > 0)
+      await this.stops.take(
+        ready,
+        files,
+        (names) => this.take(folder, names, files, false),
+        () => !this.stopped && !this.deps.onAir(),
+      );
   }
 
   private async take(
@@ -520,7 +535,7 @@ export class DropFolder {
     names: readonly string[],
     files: ReadonlyMap<string, Found>,
     anyway: boolean,
-  ): Promise<void> {
+  ): Promise<Taken> {
     const given = names.map((name) => ({ path: join(folder, name), relative: name }));
     const result = await this.deps.importFiles(
       given.map((g) => g.path),
@@ -530,9 +545,9 @@ export class DropFolder {
     if (!result.ok) {
       // Tried again at the next look.
       this.deps.log('warn', 'Drop folder: files could not be imported');
-      return;
+      return result.ended ?? 'taken';
     }
-    const items = this.deps.report(result.runId)?.items ?? [];
+    const { status, items } = this.deps.report(result.runId) ?? { status: 'done', items: [] };
     const made = madeFrom(items, given);
     const at = new Date(this.deps.now()).toISOString();
     // What each file taken was stored as (a picture, a video or a sound), for the notice.
@@ -574,5 +589,6 @@ export class DropFolder {
         `${plural(taken, ...batchWords(took))} from the drop folder ${taken === 1 ? 'is' : 'are'} in Media.`,
       );
     this.changed();
+    return status === 'cancelled' ? status : 'taken';
   }
 }

@@ -3,7 +3,9 @@ import type { EditDoc } from '../../../../shared/decks/slide-edit';
 import { slidesOf, editableSlidesOf } from '../../../../shared/decks/slide-edit';
 import { detectLang, mergeRuns, scriptOf } from '../../../../shared/words/text-runs';
 import { readingOrder } from '../../../../shared/words/tracks';
+import { commit, useEditor } from '../editor-store';
 import { mapElements } from '../ops';
+import { finishTextEditing } from '../words/TextBoxEditor';
 import { withoutSourceFit } from '../../../../shared/decks/source-fit';
 
 /*
@@ -182,6 +184,37 @@ export function replaceMatches(doc: EditDoc, matches: readonly Match[], replacem
     });
   }
   return next;
+}
+
+/**
+ * Replace the match at `at` in the list, or every one (null): how many were replaced, and the place the search goes on
+ * from. Null when nothing was (a page still being read, a question about the slide's movement first).
+ */
+export function replaceFound(
+  query: string,
+  options: Omit<FindOptions, 'preparingPages'>,
+  at: number | null,
+  replacement: string,
+): { replaced: number; at: number } | null {
+  // The words being typed go into the presentation first: read before that, it would put the older ones back.
+  finishTextEditing();
+  const { doc, preparingSource: preparingPages } = useEditor.getState();
+  if (!doc) return null;
+  const found = findMatches(doc, query, { ...options, preparingPages });
+  const which = at === null ? found : found.slice(at, at + 1);
+  commit(replaceMatches(doc, which, replacement));
+  const now = useEditor.getState().doc;
+  if (!now || now === doc) return null;
+  const [one] = which;
+  if (at === null || !one) return { replaced: which.length, at: 0 };
+  const inBox = (m: Match) => m.slideId === one.slideId && m.elementId === one.elementId;
+  const newEnd = one.start + replacement.normalize('NFC').length;
+  const left = findMatches(now, query, { ...options, preparingPages });
+  const passed = left.filter((m) => inBox(m) && m.start < newEnd);
+  const next = found.slice(0, at).filter((m) => !inBox(m)).length + passed.length;
+  // After the last one, the first again; none (-1) when the new words hold the ones looked for, or it would never end.
+  const round = passed.some((m) => m.end > one.start) ? -1 : 0;
+  return { replaced: 1, at: next < left.length ? next : round };
 }
 
 export function pdfFindStatus(doc: EditDoc, preparing: ReadonlySet<string>): string {

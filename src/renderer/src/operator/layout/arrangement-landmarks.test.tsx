@@ -3,19 +3,17 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import { endWindow, freshWindow } from '../../help/fresh-window';
 import { createToolDockStore } from '../tools/tool-dock-store';
-import type { ArrangementLiveToolsProps } from './columns/ArrangementLiveTools';
-import { arrangementChoices } from './arrangement-grid';
 
 /*
  * Every Tab stop of the arranged Pro window is in a landmark (a11y-keyboard.spec.ts; the alpha.29 local run's shard 3
  * found "No tool open" and the Wallpaper's two buttons in none): the open tool's place is a region named Live, as the
- * tools under LIVE were before the grid, beside the one Live complementary (ArrangementLive's); the Wallpaper's row and
+ * tools under LIVE were before the grid, beside the one Live complementary (LiveMonitor's); the Wallpaper's row and
  * its chooser are a region of their own.
  */
 
 afterEach(endWindow);
 
-async function draw(arrangement: ArrangementLiveToolsProps['arrangement'], open: boolean) {
+async function draw(open: boolean) {
   freshWindow('pro', false);
   Object.assign(window, { innerWidth: 1280 });
   const controller = createToolDockStore();
@@ -29,7 +27,6 @@ async function draw(arrangement: ArrangementLiveToolsProps['arrangement'], open:
   try {
     return renderToStaticMarkup(
       createElement(ArrangementLiveTools, {
-        arrangement,
         platform: 'win32',
         run: () => undefined,
         onOpenScreens: () => undefined,
@@ -41,7 +38,6 @@ async function draw(arrangement: ArrangementLiveToolsProps['arrangement'], open:
           bar: 'Owned bottom',
         },
         renderTool: (id) => createElement('section', { 'data-owned-body': id }),
-        day: 'Sabha · 15 Dec 2026',
         dock: { controller, statuses: [] },
       }),
     );
@@ -64,19 +60,18 @@ function elementAt(html: string, at: number): string {
 }
 
 describe('the arranged Pro window’s landmarks', () => {
-  for (const { id } of arrangementChoices())
-    for (const open of [false, true])
-      it(`${id}, ${open ? 'Messages open' : 'no tool open'}: the open tool’s place is the region named Live`, async () => {
-        const html = await draw(id, open);
-        const at = html.indexOf('<section class="arrangement-tool-stack" aria-label="Live">');
-        expect(at, 'the tool stack, a section named Live').toBeGreaterThanOrEqual(0);
-        const stack = elementAt(html, at);
-        expect(stack).toContain('data-testid="tool-drawer-scroll"');
-        expect(stack).toContain(open ? 'aria-label="Messages"' : 'aria-label="No tool open"');
-        // The one Live complementary is still ArrangementLive's, and the stack is not in it.
-        expect(html.match(/<aside\b[^>]*aria-label="Live"/gu)).toHaveLength(1);
-        expect(html.match(/aria-label="Live"/gu)).toHaveLength(2);
-      });
+  for (const open of [false, true])
+    it(`${open ? 'Messages open' : 'no tool open'}: the open tool’s place is the region named Live`, async () => {
+      const html = await draw(open);
+      const at = html.indexOf('<section class="arrangement-tool-stack" aria-label="Live">');
+      expect(at, 'the tool stack, a section named Live').toBeGreaterThanOrEqual(0);
+      const stack = elementAt(html, at);
+      expect(stack).toContain('data-testid="tool-drawer-scroll"');
+      expect(stack).toContain(open ? 'aria-label="Messages"' : 'aria-label="No tool open"');
+      // The one Live complementary is still LIVE's own (ArrangementLive.tsx), and the stack is not in it.
+      expect(html.match(/<aside\b[^>]*aria-label="Live"/gu)).toHaveLength(1);
+      expect(html.match(/aria-label="Live"/gu)).toHaveLength(2);
+    });
 
   it('the Wallpaper’s row and its chooser are a region of their own', async () => {
     freshWindow('pro', false);

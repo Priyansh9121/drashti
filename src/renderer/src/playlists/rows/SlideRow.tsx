@@ -44,15 +44,7 @@ import { useInputNamed } from '../../video-inputs/video-inputs-store';
  * file missing (Session 52), the library's Missing in its corner instead: the background stays as it was when the
  * slide goes up.
  */
-function CueBackground({
-  cue,
-  background,
-  cover = false,
-}: {
-  cue: BackgroundCue;
-  background: MediaBackground;
-  cover?: boolean;
-}) {
+function CueBackground({ cue, background }: { cue: BackgroundCue; background: MediaBackground }) {
   const { mediaId, media, fit } = background;
   if (cue.missing)
     return (
@@ -67,7 +59,7 @@ function CueBackground({
     );
   return (
     <span data-testid="thumb-background" data-media-id={mediaId} title={cue.name} className="contents">
-      <MediaStill mediaId={mediaId} media={media} fit={cover ? 'fill' : fit} />
+      <MediaStill mediaId={mediaId} media={media} fit={fit} />
       {cue.unplayable !== null && (
         <span
           data-testid="thumb-unplayable"
@@ -147,8 +139,6 @@ function SoundMissingBadge({ cue }: { cue: AudioCue }) {
 }
 
 export interface SlideRowProps {
-  /** Only the approved N compact filmstrip uses a cover thumbnail; other rows stay unchanged. */
-  compact?: boolean;
   /** Its number, for jumping to it: after `NumbersBefore`, its place in its deck. */
   number: number;
   /** "<name>_N". */
@@ -287,7 +277,6 @@ export function rowPath(): RowPath {
 
 /** A slide row's markup and effects: today's row draws them in its body, alpha.25's (tests only) in itself. */
 function useRowBody({
-  compact = false,
   number,
   label,
   line,
@@ -334,8 +323,8 @@ function useRowBody({
   const isNext = next && !live;
   // A slide of words is picked by its words (alpha.31): its first line is the strong one, over the whole width, and its
   // name the quiet one under it, in a playlist alone, where several presentations' slides stand together (the library's
-  // have it above them). One with no words keeps its name; the filmstrip's small card has its own two boxes.
-  const wordsFirst = line !== '' && !compact;
+  // have it above them). One with no words keeps its name.
+  const wordsFirst = line !== '';
   const wordsAlone = wordsFirst && itemId === undefined;
   return (
     <li
@@ -351,7 +340,6 @@ function useRowBody({
         draggable={drags}
         onDragStart={drags ? handlers.onDragStart : undefined}
         data-testid="slide-thumb"
-        data-compact-card={compact ? '' : undefined}
         data-show-control
         data-index={at.position}
         data-slide-id={info.id}
@@ -407,12 +395,9 @@ function useRowBody({
           className="pointer-events-none relative ml-(--slide-indent,0px) block aspect-video w-20 shrink-0 overflow-hidden rounded-sm border border-line bg-black"
           data-a11y-picture
           data-slide-preview
-          data-thumbnail-fit={compact ? 'cover' : undefined}
         >
-          {background && behind?.kind === 'media' && (
-            <CueBackground cue={background} background={behind} cover={compact} />
-          )}
-          <PlacedInParent content={info.slide} mode={compact ? 'fill' : 'fit'} className="absolute inset-0">
+          {background && behind?.kind === 'media' && <CueBackground cue={background} background={behind} />}
+          <PlacedInParent content={info.slide} mode="fit" className="absolute inset-0">
             <OversetWatch onChange={setOver}>
               <SlideView slide={info.slide} media="still" />
             </OversetWatch>

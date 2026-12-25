@@ -357,7 +357,7 @@ for (const [width, height] of [
 test('the columns change from the keyboard, and are kept after a restart; the slides are rows, one a line', async () => {
   // Owner-approved alpha.30 Console defaults include its rail. Keyboard step
   // sizes and every native rectangle/persistence assertion remain unchanged.
-  const initial = arrangementColumns(arrangementGrid('console', 1600), 1600);
+  const initial = arrangementColumns(arrangementGrid(1600), 1600);
   const widenedList = initial.listColumn + 64;
   const widenedLive = initial.liveColumn + 16;
   const first = await launchApp();

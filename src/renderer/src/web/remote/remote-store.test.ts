@@ -3,13 +3,16 @@ import { initialEngineState } from '../../../../shared/engine/state';
 import type { NetworkChange } from '../../../../shared/phones/network';
 import type { RemoteSimple } from '../../../../shared/phones/network-phone';
 import type { PlaylistItemInfo, PlaylistNode } from '../../../../shared/playlists/playlists';
+import { READ_AGAIN_MS } from '../read-again';
 import type * as RemoteStore from './remote-store';
 
 const feed = vi.hoisted(() => ({
   changed: [] as ((what: NetworkChange, ids?: readonly string[]) => void)[],
   online: [] as (() => void)[],
+  state: 'online',
 }));
 vi.mock('../feed', () => ({
+  useFeed: { getState: () => ({ state: feed.state }) },
   onOnline: (listener: () => void) => {
     feed.online.push(listener);
     return () => undefined;
@@ -101,6 +104,7 @@ beforeEach(async () => {
   vi.resetModules();
   feed.changed = [];
   feed.online = [];
+  feed.state = 'online';
   replies = [];
   fetcher = vi.fn<typeof fetch>(() => new Promise<Response>((resolve) => replies.push(resolve)));
   vi.stubGlobal('fetch', fetcher);
@@ -343,6 +347,10 @@ describe('the phone’s open playlist', () => {
     await settle();
     expect(tools.usePhoneTools.getState().docs.size).toBe(1);
     expect(askedPaths()).toEqual(['/api/v1/hall']);
+    // The next one heard, it is let go; and the failed read is not left to be asked for again in the next test.
+    online();
+    reply(1, null);
+    await vi.waitFor(() => expect(tools.usePhoneTools.getState().docs.size).toBe(0));
   });
 
   it('reads the Playlist rows’ decks only while this connection’s hall says Pro Mode (a23-review-phoneui LOW-1)', async () => {
@@ -521,11 +529,11 @@ describe('the phone’s open playlist', () => {
       expect(deckReads()).toBe(1);
       await said(500, refused);
       expect(deckReads(), 'not at once').toBe(1);
-      await vi.advanceTimersByTimeAsync(remote.READ_AGAIN_MS);
+      await vi.advanceTimersByTimeAsync(READ_AGAIN_MS);
       expect(deckReads()).toBe(2);
       await said(200, { ok: true, presentation: { id: 'deck' } });
       expect(remote.useRemote.getState().doc).toMatchObject({ id: 'deck' });
-      await vi.advanceTimersByTimeAsync(remote.READ_AGAIN_MS * 3);
+      await vi.advanceTimersByTimeAsync(READ_AGAIN_MS * 3);
       expect(deckReads(), 'there: never asked for again').toBe(2);
 
       // Another one opened meanwhile: the first is not asked for again. One that is gone is asked for once.
@@ -534,12 +542,62 @@ describe('the phone’s open playlist', () => {
       remote.view({ presentationId: 'deck', item: null });
       await said(404, refused);
       const asked = askedPaths().length;
-      await vi.advanceTimersByTimeAsync(remote.READ_AGAIN_MS * 3);
+      await vi.advanceTimersByTimeAsync(READ_AGAIN_MS * 3);
       expect(askedPaths()).toHaveLength(asked);
     } finally {
       vi.useRealTimers();
     }
   });
+
+  it.each([
+    ['its hall', '/api/v1/hall'],
+    ['the playlists', '/api/v1/playlists'],
+    ['its playlist’s rows', '/api/v1/playlists/one/items'],
+  ])(
+    'a read of %s that fails while the feed lives on is asked for again, so the phone fills by itself',
+    async (_, lost) => {
+      vi.useFakeTimers();
+      try {
+        let busy = true;
+        const deck = { ok: true, presentation: { id: 'deck' } };
+        const answers: Record<string, () => Response> = {
+          '/api/v1/hall': () => answer(null),
+          '/api/v1/playlists': () => json({ ok: true, playlists: [playlist('one')] }),
+          '/api/v1/playlists/one/items': () => json({ ok: true, items: [header('row')] }),
+          '/api/v1/presentations/deck': () => json(deck),
+        };
+        fetcher.mockImplementation((url) => {
+          if (typeof url !== 'string') throw new Error('not a path');
+          return Promise.resolve(
+            busy && url === lost
+              ? new Response(JSON.stringify({ ok: false, message: 'Placeholder: busy' }), { status: 503 })
+              : (answers[url]?.() ?? new Response('{}', { status: 404 })),
+          );
+        });
+        const lostReads = () => askedPaths().filter((url) => url === lost).length;
+        remote.view({ presentationId: 'deck', item: null });
+        online();
+        await vi.advanceTimersByTimeAsync(READ_AGAIN_MS * 3);
+        expect(lostReads()).toBe(3);
+        expect(remote.useRemote.getState().items).toBeNull();
+        // With the feed down it waits: the next connection reads everything.
+        feed.state = 'offline';
+        await vi.advanceTimersByTimeAsync(READ_AGAIN_MS * 9);
+        expect(lostReads()).toBe(3);
+        feed.state = 'online';
+        online();
+        await vi.advanceTimersByTimeAsync(0);
+        busy = false;
+        await vi.advanceTimersByTimeAsync(READ_AGAIN_MS);
+        expect(remote.useRemote.getState()).toMatchObject({ items: [header('row')], doc: deck.presentation });
+        const asked = askedPaths().length;
+        await vi.advanceTimersByTimeAsync(READ_AGAIN_MS * 3);
+        expect(askedPaths(), 'there: never asked for again').toHaveLength(asked);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it('a connection whose first hall read failed lets go of every row once a later hall answers, whoever reads it (a24-review-phonefix S2)', async () => {
     // A phone away while a deck was edited, then back with its first hall refused: the onOnline chain stopped, and a

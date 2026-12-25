@@ -142,6 +142,27 @@ describe('OutputManager', () => {
     expect(changes).toBe(1);
   });
 
+  it('opens every output although where a display is now cannot be saved, as on a full drive (alpha.31)', () => {
+    const moved = display(2, 'Hall TV', 1920);
+    displays = [laptop, moved, stage];
+    screens = [screen('audience', hall), screen('stage', stage)];
+    const full = new Error('Placeholder: no room left to write');
+    const failed: unknown[] = [];
+    const next = new OutputManager({
+      listDisplays: () => displays,
+      screens: () => screens,
+      saveDisplayKey: () => {
+        throw full;
+      },
+      displayKeyNotSaved: (error) => failed.push(error),
+      openWindow: (s, d) => new FakeWindow(s.id, d.id),
+      onChange: () => undefined,
+    });
+    next.reconcile();
+    expect(next.status().map((s) => s.state)).toEqual(['showing', 'showing']);
+    expect(failed).toEqual([full]);
+  });
+
   it('does not reopen windows that are already showing', () => {
     screens = [screen('audience', hall)];
     manager.reconcile();
