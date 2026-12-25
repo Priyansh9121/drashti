@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import { createHash } from 'node:crypto';
 import { createWriteStream, existsSync } from 'node:fs';
 import { lstat, mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, sep } from 'node:path';
@@ -17,7 +18,7 @@ import {
 } from '../library/media/original-backup';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { SCHEDULED_FOLDER } from '../../shared/library/backups';
+import { type LeftOut, SCHEDULED_FOLDER } from '../../shared/library/backups';
 import { fileStamp } from '../../shared/words/format';
 import {
   bytesIn,
@@ -27,10 +28,11 @@ import {
   LIBRARY_FILE,
   MANIFEST,
   MEDIA,
+  mediaNames,
+  mediaRows,
   NOTE,
   noteNow,
   readManifest,
-  unreadWords,
 } from '../library/backup/backup';
 import { type Pages, readPages } from '../library/pdf/pages';
 import { folderEntries } from '../files/folder-entries';
@@ -93,7 +95,7 @@ export interface PooledHooks {
   freeBytes(path: string): number;
 }
 
-export interface PooledResult {
+export interface PooledResult extends LeftOut {
   /** The new backup's folder name. */
   folder: string;
   /** Media files copied this time, and how many the backup lists. */
@@ -112,12 +114,12 @@ export interface PooledResult {
   indexesDamaged?: boolean;
   /** Required originals missing or damaged in the library, so left out of this backup (alpha.15). */
   originalsLeftOut?: LeftOutOriginal[];
-  /** The words for media files that could not be read, so not in it (alpha.31): the next one tries them again. */
-  mediaUnread?: string;
 }
 
 /** A media file's path in a backup's list: with forward slashes on every system. */
 const listed = (path: string) => path.split(sep).join('/');
+/** The SHA-256 that a media file is stored by (MediaStore.storedPath). */
+const STORED = /^[0-9a-f]{2}\/([0-9a-f]{64})(?:\.[^/]+)?$/u;
 
 async function sizeOf(file: string): Promise<number | null> {
   try {
@@ -234,6 +236,7 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
     let done = 0;
     let copied = 0;
     const unread: string[] = [];
+    const kept: string[] = [];
     hooks.progress(0, total);
     for (const f of toCopy) {
       await hooks.gate();
@@ -241,6 +244,13 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
       const source = sources.get(f.path) ?? join(options.mediaDir ?? '', f.path);
       const target = join(pool, f.path);
       await mkdir(dirname(target), { recursive: true });
+      // A copy of another size is there, or cannot be looked at.
+      const there = await stat(target).then(
+        () => true,
+        (error: unknown) => errorCode(error) !== 'ENOENT',
+      );
+      const stored = there ? STORED.exec(listed(f.path))?.[1] : undefined;
+      const hash = createHash('sha256');
       try {
         await pipeline(
           bytesIn(source, 256 * 1024),
@@ -253,6 +263,7 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
                   return;
                 }
                 await hooks.throttle(chunk.length);
+                if (stored) hash.update(chunk);
                 done += chunk.length;
                 hooks.progress(done, total);
                 next(null, chunk);
@@ -261,6 +272,8 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
           }),
           createWriteStream(`${target}${PART}`),
         );
+        // Cut short on this computer (alpha.31): never in the place of the whole one that every older backup uses too.
+        if (stored && hash.digest('hex') !== stored) throw new FileUnread('A media file is damaged.');
         await renameWhenLetGo(`${target}${PART}`, target);
         copied++;
       } catch (error) {
@@ -270,7 +283,7 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
         if (errorCode(error) === 'ENOENT' && !existsSync(source)) continue;
         // It stopped every backup, night after night (alpha.31): the others go, and it is told.
         if (!(error instanceof FileUnread)) throw error;
-        unread.push(f.path);
+        (there ? kept : unread).push(f.path);
       }
     }
     if (held)
@@ -280,8 +293,28 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
     stop();
     // The files this backup needs: every media file that is now in the shared folder.
     const files: string[] = [];
-    for (const f of media) if (existsSync(join(pool, f.path))) files.push(listed(f.path));
+    for (const f of media)
+      if (kept.includes(f.path) || existsSync(join(pool, f.path))) files.push(listed(f.path));
     for (const path of carried) files.push(listed(path));
+    const copy = new Database(join(folder, LIBRARY_FILE), { readonly: true, fileMustExist: true });
+    const rows = mediaRows(copy);
+    copy.close();
+    // Gone from this computer though the library still has it (alpha.31): the shared copy may be the last one.
+    const here = new Set(files);
+    const gone: string[] = [];
+    if (options.mediaDir !== null)
+      for (const { path, used } of rows.values())
+        if (
+          used &&
+          !here.has(path) &&
+          !existsSync(join(options.mediaDir, path)) &&
+          existsSync(join(pool, path))
+        )
+          gone.push(path);
+    files.push(...gone);
+    const mediaUnread = mediaNames(rows, unread);
+    const mediaKept = mediaNames(rows, kept);
+    const mediaGone = mediaNames(rows, gone);
     // Both on the disk itself before the older backups go: a stick pulled out then would leave neither.
     await writeFile(join(folder, MANIFEST), `${JSON.stringify({ files })}\n`, { flush: true });
     stop();
@@ -298,6 +331,7 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
           ...(options.mediaDir !== null || held ? { mediaPool: `../${MEDIA}` } : {}),
           ...(held ? { originals: held } : {}),
           ...(leftOut.length ? { originalsLeftOut: leftOut } : {}),
+          ...(mediaUnread.length ? { mediaUnread } : {}),
         },
         null,
         2,
@@ -322,7 +356,9 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
       ...pruned,
       ...(pages === 'indexes' ? { indexesDamaged: true } : {}),
       ...(leftOut.length ? { originalsLeftOut: leftOut } : {}),
-      ...unreadWords(join(folder, LIBRARY_FILE), unread),
+      ...(mediaUnread.length ? { mediaUnread } : {}),
+      ...(mediaKept.length ? { mediaKept } : {}),
+      ...(mediaGone.length ? { mediaGone } : {}),
     };
   } catch (error) {
     // Nothing half-done is left to be taken for a backup (the shared files copied whole stay). A finished one is never

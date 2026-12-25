@@ -2,7 +2,7 @@ import type { BrowserWindow, MessageBoxOptions, MessageBoxReturnValue, OpenDialo
 import { dialog } from 'electron';
 import { existsSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { leftOutText } from '../../../shared/library/backups';
+import { leftOutText, unreadText, withoutText } from '../../../shared/library/backups';
 import { formatBytes } from '../../../shared/words/format';
 import type { TaskProgress } from '../../../shared/help/app-info';
 import { plural } from '../../../shared/words/text';
@@ -197,13 +197,14 @@ async function backUpInto(ui: BackupUi, into: string): Promise<void> {
   busy = true;
   const started = Date.now();
   let shown = 0;
-  const found = { indexes: false };
+  const found = { indexes: false, left: '' };
   try {
     const {
       folder,
       mediaFiles,
       originalsLeftOut = [],
-      mediaUnread,
+      mediaUnread = [],
+      mediaDamaged = [],
     } = await backupLibrary(ui.db, into, {
       mediaDir: withMedia ? ui.mediaDir : null,
       app: ui.version,
@@ -213,6 +214,9 @@ async function backUpInto(ui: BackupUi, into: string): Promise<void> {
         const pages = await ui.read(copy, false);
         if (pages === 'damaged') throw copyDamaged(await ui.read(join(ui.userData, LIBRARY_FILE), false));
         found.indexes = pages === 'indexes';
+      },
+      onLeft: (half) => {
+        found.left = basename(half);
       },
       // A quick backup shows no bar; a long one updates it a few times a second.
       onProgress: (done, total) => {
@@ -233,22 +237,23 @@ async function backUpInto(ui: BackupUi, into: string): Promise<void> {
         `The backup left out ${String(originalsLeftOut.length)} original document(s), missing or damaged in the library`,
       );
     }
-    if (mediaUnread) ui.log.warn('The backup left out media that could not be read');
+    if (mediaUnread.length)
+      ui.log.warn(`The backup left out ${String(mediaUnread.length)} media file(s) that could not be read`);
+    if (mediaDamaged.length)
+      ui.log.warn(`The backup has ${String(mediaDamaged.length)} media file(s) damaged on this computer`);
     // Told once it has finished (alpha.15): the backup went ahead without them.
-    const told = [
-      ...(originalsLeftOut.length ? [leftOutText(originalsLeftOut)] : []),
-      ...(mediaUnread ? [mediaUnread] : []),
-    ];
-    ui.notice(`Library backed up to ${folder}${told.length ? `, but ${told.join(' ')}` : ''}`);
+    const without = withoutText({ originalsLeftOut, mediaUnread, mediaDamaged });
+    ui.notice(`Library backed up to ${folder}${without ? `, but ${without}` : ''}`);
   } catch (error) {
     if (libraryDamaged(error)) throw error;
     ui.log.warn(`The backup did not finish (${errorCode(error) ?? 'error'})`);
+    const left = found.left ? `Delete “${found.left}” there: it is not whole.` : 'Nothing was left there.';
     ui.notice(
       error instanceof BackupStopped
-        ? error.message
+        ? `${error.message}${found.left ? ` ${left}` : ''}`
         : isFull(error)
-          ? `${driveFull('or choose another drive', 'The backup did not finish: the drive')} Nothing was left there.`
-          : 'The backup did not finish (see the log). Nothing was left there.',
+          ? `${driveFull('or choose another drive', 'The backup did not finish: the drive')} ${left}`
+          : `The backup did not finish (see the log). ${left}`,
     );
   } finally {
     busy = false;
@@ -296,6 +301,7 @@ async function restoreFlow(ui: BackupUi): Promise<void> {
         ? `The library and its media go back to how they were in this backup${when}.`
         : `The library goes back to how it was in this backup${when}. It has no media, so the media folder stays as it is.`,
       ...(check.note.originalsLeftOut?.length ? [leftOutText(check.note.originalsLeftOut)] : []),
+      ...(check.note.mediaUnread?.length ? [unreadText(check.note.mediaUnread)] : []),
       `The library you have now${check.media ? ' and its media are' : ' is'} kept in Drashti’s data folder, under Backups, so nothing is lost.`,
       'Drashti restarts to do it: the screens go black while it restarts, and nothing is on them afterwards.',
     ].join('\n\n'),

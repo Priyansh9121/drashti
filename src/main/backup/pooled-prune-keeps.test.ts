@@ -1,9 +1,11 @@
 import Database from 'better-sqlite3';
+import { createHash } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   renameSync,
   rmSync,
   symlinkSync,
@@ -188,6 +190,10 @@ const rows = (file: string) => {
     db.close();
   }
 };
+
+/** As much of the library's own media table as a backup asks. */
+const MEDIA_TABLE =
+  'CREATE TABLE media (name TEXT, path TEXT, bytes INTEGER, missing INTEGER DEFAULT 0, deleted_at TEXT)';
 
 const slash = (path: string) => path.replaceAll('\\', '/');
 
@@ -397,9 +403,7 @@ describe('a prune error after a scheduled backup finished never removes that bac
     async (code) => {
       const w = world();
       try {
-        w.db.exec(
-          "CREATE TABLE media (name TEXT, path TEXT); INSERT INTO media VALUES ('Placeholder arti', 'ab/new.bin')",
-        );
+        w.db.exec(`${MEDIA_TABLE}; INSERT INTO media (name, path) VALUES ('Placeholder arti', 'ab/new.bin')`);
         mkdirSync(join(w.mediaDir, 'ab'));
         w.media('placeholder-a.bin', 32);
         await w.run(1, 2);
@@ -411,8 +415,7 @@ describe('a prune error after a scheduled backup finished never removes that bac
           files: 2,
           removed: 0,
           poolRemoved: 0,
-          mediaUnread:
-            '1 media file could not be read, so it is not in this backup: “Placeholder arti”. The next backup tries again.',
+          mediaUnread: ['Placeholder arti'],
         });
         const shared = join(w.scheduled, 'Media');
         expect(readdirSync(shared).sort()).toEqual(['ab', 'placeholder-a.bin', 'placeholder-z.bin']);
@@ -428,6 +431,113 @@ describe('a prune error after a scheduled backup finished never removes that bac
       }
     },
   );
+
+  it('a media file cut short on this computer never takes the place of the whole one the backups share, and that comes back (alpha.31)', async () => {
+    const w = world();
+    try {
+      const whole = Buffer.alloc(64, 5);
+      const hash = createHash('sha256').update(whole).digest('hex');
+      const path = `${hash.slice(0, 2)}/${hash}.mp4`;
+      w.db.exec(MEDIA_TABLE);
+      w.db.prepare("INSERT INTO media (name, path) VALUES ('Placeholder arti', ?)").run(path);
+      const own = join(w.mediaDir, path);
+      const shared = join(w.scheduled, 'Media', path);
+      mkdirSync(join(w.mediaDir, hash.slice(0, 2)));
+      writeFileSync(own, whole);
+      await w.run(1, 1);
+      // Cut short by a disk's repair: it reads without an error. The next day it cannot be read either.
+      writeFileSync(own, whole.subarray(0, 32));
+      for (const day of [2, 3]) {
+        if (day === 3) media.unread = '.mp4';
+        const kept = await w.run(day, 1);
+        expect(kept).toMatchObject({ copied: 0, files: 1, poolRemoved: 0, mediaKept: ['Placeholder arti'] });
+        expect(kept.mediaUnread, 'it is in the backup').toBeUndefined();
+        expect(readFileSync(shared).equals(whole)).toBe(true);
+      }
+      media.unread = '';
+      // The other way about, the shared one is what was cut short: the library's takes its place, as ever.
+      writeFileSync(own, whole);
+      writeFileSync(shared, whole.subarray(0, 32));
+      const mended = await w.run(4, 1);
+      expect(mended).toMatchObject({ copied: 1, files: 1 });
+      expect(mended.mediaKept).toBeUndefined();
+      expect(readFileSync(shared).equals(whole)).toBe(true);
+      // Restored over one cut short, the whole one is the library's again.
+      writeFileSync(own, whole.subarray(0, 32));
+      await w.run(5, 1);
+      w.db.close();
+      const [newest] = w.restorable();
+      requestRestore(w.userData, join(w.scheduled, newest?.name ?? ''));
+      expect(applyPendingRestore(w.userData, { schema: 5, app: '1.0', now: at(6) })).toMatchObject({
+        restored: true,
+      });
+      expect(readFileSync(own).equals(whole)).toBe(true);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('a media file gone from this computer, though the library still has it, keeps its shared copy, and comes back; one deleted there goes (alpha.31)', async () => {
+    const w = world();
+    try {
+      w.db.exec(MEDIA_TABLE);
+      const row = w.db.prepare('INSERT INTO media (name, path) VALUES (?, ?)');
+      row.run('Placeholder arti', 'arti.mp4');
+      row.run('Placeholder katha', 'katha.mp4');
+      // What a library must never name, and what no backup ever had.
+      row.run('Placeholder outside', '../../userData/drashti.sqlite');
+      row.run('Placeholder nowhere', 'nowhere.mp4');
+      w.media('arti.mp4', 32);
+      w.media('katha.mp4', 16);
+      await expect(w.run(1, 1)).resolves.toMatchObject({ copied: 2, files: 2 });
+      w.db.exec("UPDATE media SET deleted_at = 'today' WHERE path = 'katha.mp4'");
+      rmSync(join(w.mediaDir, 'arti.mp4'));
+      rmSync(join(w.mediaDir, 'katha.mp4'));
+      await expect(w.run(2, 1)).resolves.toMatchObject({
+        files: 1,
+        poolRemoved: 1,
+        mediaGone: ['Placeholder arti'],
+      });
+      // The whole Media folder gone: no less.
+      rmSync(w.mediaDir, { recursive: true });
+      const newest = await w.run(3, 1);
+      expect(newest).toMatchObject({ files: 1, poolRemoved: 0, mediaGone: ['Placeholder arti'] });
+      expect(readdirSync(join(w.scheduled, 'Media'))).toEqual(['arti.mp4']);
+      w.db.close();
+      requestRestore(w.userData, join(w.scheduled, newest.folder));
+      expect(applyPendingRestore(w.userData, { schema: 5, app: '1.0', now: at(4) })).toMatchObject({
+        restored: true,
+      });
+      expect(readdirSync(w.mediaDir)).toEqual(['arti.mp4']);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('songs’ drawn shapes, made again as they play, are left out; an older backup that lists one keeps it, and restores (alpha.31)', async () => {
+    const w = world();
+    try {
+      const shape = `video-analysis/${'ab'.repeat(32)}-song-v1.json`;
+      mkdirSync(join(w.mediaDir, 'video-analysis'));
+      w.media('placeholder-a.bin', 32);
+      const older = join(w.scheduled, (await w.run(1, 2)).folder);
+      const shared = join(w.scheduled, 'Media');
+      // As one made before this has it.
+      mkdirSync(join(shared, 'video-analysis'));
+      writeFileSync(join(shared, shape), '{}');
+      writeFileSync(join(older, 'media.json'), JSON.stringify({ files: ['placeholder-a.bin', shape] }));
+      w.media(shape, 16);
+      await expect(w.run(2, 2)).resolves.toMatchObject({ copied: 0, files: 1, poolRemoved: 0 });
+      w.db.close();
+      requestRestore(w.userData, older);
+      expect(applyPendingRestore(w.userData, { schema: 5, app: '1.0', now: at(3) })).toMatchObject({
+        restored: true,
+      });
+      expect(readFileSync(join(w.mediaDir, shape), 'utf8')).toBe('{}');
+    } finally {
+      w.close();
+    }
+  });
 
   it('control: a full backup drive still refuses the whole, and the older backup stays', async () => {
     const w = world();

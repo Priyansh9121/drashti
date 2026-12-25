@@ -251,6 +251,8 @@ export async function extractZip(
     const result: ExtractResult = { files: [], skipped: [], bytes: 0 };
     /** The names used so far, as the drive sees them. */
     const taken = new Set<string>();
+    /** The next number for a name asked for again: never looked for from 2 each time. */
+    const numbered = new Map<string, number>();
     for (const entry of entries) {
       options.signal?.throwIfAborted();
       if (entry.isDirectory) continue;
@@ -273,8 +275,10 @@ export async function extractZip(
         const { dir, base } = parse(target);
         // Room for the number: 255 bytes at most, a Gujarati letter takes three.
         const { name, ext } = parse(Buffer.byteLength(base) > 240 ? safeName(base, '_') : base);
-        for (let n = 2; taken.has(asDriveSees(target)); n++)
-          target = join(dir, `${name} (${String(n)})${ext}`);
+        const asked = asDriveSees(join(dir, `${name}${ext}`));
+        let n = numbered.get(asked) ?? 2;
+        for (; taken.has(asDriveSees(target)); n++) target = join(dir, `${name} (${String(n)})${ext}`);
+        numbered.set(asked, n);
       }
       taken.add(asDriveSees(target));
       try {

@@ -4,6 +4,8 @@
  * messages share the same pipe and are passed on as lines.
  */
 
+import { StringDecoder } from 'node:string_decoder';
+
 export interface Progress {
   frame: number | null;
   fps: number | null;
@@ -44,9 +46,11 @@ export function toProgress(fields: Record<string, string>): Progress {
 
 const FIELD = /^([a-z_0-9]+)=(.*)$/u;
 
-/** Feed it FFmpeg's stderr; it calls back with each progress block, and with every other line. */
+/** Feed it FFmpeg's stderr as it comes; it calls back with each progress block, and with every other line. */
 export class ProgressReader {
   private buffer = '';
+  /** A letter parted between two chunks is read whole. */
+  private readonly letters = new StringDecoder('utf8');
   private fields: Record<string, string> = {};
 
   constructor(
@@ -54,8 +58,8 @@ export class ProgressReader {
     private readonly onLine: (line: string) => void,
   ) {}
 
-  push(chunk: string): void {
-    this.buffer += chunk;
+  push(chunk: Buffer | string): void {
+    this.buffer += this.letters.write(chunk);
     let at = this.buffer.search(/\r?\n|\r/u);
     while (at >= 0) {
       const line = this.buffer.slice(0, at).trim();
