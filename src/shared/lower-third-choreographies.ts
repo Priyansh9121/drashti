@@ -22,9 +22,8 @@ import type { LowerThirdLook } from './lower-thirds';
  * draw the same frame. It imports nothing at run time from lower-third-animations.ts, which joins these to its library.
  */
 
-/** The gallery's tiers (the owner, 10 Dec 2026). */
+/** How much of a lower third a computer draws (the owner, 10 Dec 2026). People read its kind instead: lower-third-kinds.ts. */
 export type LowerThirdTier = 'standard' | 'pro' | 'max';
-export const TIER_NAMES: Record<LowerThirdTier, string> = { standard: 'Standard', pro: 'Pro', max: 'Max' };
 
 /**
  * A flare, a choreography's one extra piece inside its panel (Pro and Max): a glint of light crossing it, a block of

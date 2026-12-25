@@ -1,7 +1,7 @@
+import type { DeckDrashtiTransition, DeckSlide } from '../../../shared/deck';
 import { CUT, type Transition, type TransitionKind } from '../../../shared/model';
 import { phase2DurationOnSelection } from '../../../shared/phase2-transition-registry';
 import { type EditDoc, type EditSlide, slidesOf } from '../../../shared/slide-edit';
-import { withSlideTransition } from './DeckTransitions';
 
 /*
  * How slides come in, for one slide or for all of them (the list "Slide changes"). A slide follows its presentation's
@@ -22,6 +22,12 @@ export function chosenTransition(choice: string, was: Transition | null): Transi
 
 const same = (a: Transition | null, b: Transition | null): boolean =>
   a?.kind === b?.kind && a?.durationMs === b?.durationMs;
+
+/** A deck's slide with Drashti's own transition into it, or none (the deck's own). */
+export function withSlideTransition(deck: DeckSlide, own: DeckDrashtiTransition | null): DeckSlide {
+  const { drashti: _was, ...rest } = deck;
+  return own ? { ...rest, drashti: own } : rest;
+}
 
 /** The change set on this slide; null for the presentation's, or a PowerPoint's own. */
 export const changeOf = ({ deck, transition }: EditSlide): Transition | null =>

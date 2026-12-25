@@ -15,8 +15,8 @@ import { handsOff } from './hands-off';
  * pictures alone, and `wide`, the same in a wide display's colours, as a window's own tiles have on one; with a curve on
  * it (multisampled) `fresh`, cleared first, and `kept`, over what is there. An ink's number is how many colours it has.
  * Laid: `O` opaque, `o` see-through, the others as in BLENDS; after it `~` half seen, `c` cut out by a box, `b` with a
- * soft shadow, `v` more vivid. The list is what a trace named, and tests/e2e/a31-first-kinds.strict.ts names what is
- * missing: a line more, and it is made.
+ * soft shadow, `e` with a narrow one, `v` more vivid. The list is what a trace named, and
+ * tests/e2e/a31-first-kinds.strict.ts names what is missing: a line more, and it is made.
  */
 const KINDS = [
   // What every show meets first: the window's own buttons after a Next, a lower third, a message.
@@ -33,7 +33,7 @@ const KINDS = [
   'fresh plain corner:+,a,b curve:+,x,b digits:o half:+,a line:+,a,x,b many:o,b arc:o',
   'fresh picture corner:o,o~ curve:+~,o,o~ half:a,a~ laid:+,+~,a~,u~,m~ edge:+~c put:oc,+~c rect:+~,a~,oc,s~,u~',
   'fresh picture grown:o large:o,o~',
-  'fresh wash corner:o curve:o,+~ half:a,a~',
+  'fresh wash corner:o,o~ curve:o,o~,+~ half:a,a~',
   'fresh line4 corner:O,o curve:O,a,o,o~ digits:o,o~ half:a,x line:+,O rect:O,o,a',
   'fresh line8 corner:O,o curve:O,o,u,u~ digits:u,u~ half:x line:O,o,o~ rect:O words:u,u~',
   'fresh line16 half:o line:o',
@@ -87,6 +87,28 @@ const KINDS = [
   'kept line4 corner:o half:s rect:m',
   'kept off4 half:s',
   'kept turn4 arc:+,o,o~ half:o,o~',
+  // What the animated timers come to only later, in their last ten seconds and the four after zero, or drawn smaller: in
+  // the window's own pictures, a small hall, and on a page that is slow.
+  'fresh picture put:O,d,u,a,x~,m~ laid:u,x~ grown:o~',
+  'fresh plain curve:oe',
+  'fresh line4 half:o~ rect:x words:o,o~',
+  'fresh line8 curve:o~,oc digits:o half:o~ rect:o,x',
+  'fresh line16 corner:O curve:O half:o~,a line:oc',
+  'fresh round4 corner:o curve:o~ line:+ rect:O words:o,o~',
+  'fresh round8 line:+',
+  'fresh round16 line:+',
+  'fresh off4 curve:o',
+  'fresh turn16 corner:O line:+~ rect:a',
+  'flat plain half:a words:x',
+  'flat picture grown:O large:+~ put:a~,m~',
+  'flat line4 half:o~ rect:o~',
+  'flat line8 digits:o~ half:o,o~ rect:x words:a,o~',
+  'flat line16 rect:O',
+  'kept plain curve:ob many:+ words:a',
+  'kept picture laid:o,o~ put:+,m~',
+  'kept line4 rect:o words:o',
+  'kept line8 digits:u,u~ rect:O,o words:a,o',
+  'kept off4 corner:+',
   // The operator's other windows, as each first opens.
   'fresh picture laid:l put:l',
   'fresh off4 rect:o',
@@ -126,10 +148,10 @@ const BLENDS: Record<string, GlobalCompositeOperation> = {
 };
 type Pen = CanvasRenderingContext2D;
 
-function sheet(colorSpace: PredefinedColorSpace = 'srgb'): Pen | null {
+function sheet(colorSpace: PredefinedColorSpace = 'srgb', alpha = true): Pen | null {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SIDE;
-  return canvas.getContext('2d', { colorSpace });
+  return canvas.getContext('2d', { colorSpace, alpha });
 }
 /** Two that are kept while they are made: a picture to lay, and what is there already for `kept`. */
 let picture: Pen | null = null;
@@ -171,7 +193,7 @@ function rosette(ctx: Pen): void {
     );
 }
 
-const SHAPES: Record<string, (ctx: Pen) => void> = {
+const SHAPES: Record<string, (ctx: Pen, picture?: HTMLCanvasElement) => void> = {
   rect: (ctx) => {
     ctx.fillRect(10, 10, 80, 60);
   },
@@ -221,27 +243,27 @@ const SHAPES: Record<string, (ctx: Pen) => void> = {
     ctx.font = '800 200px "Noto Sans"';
     ctx.fillText('5', 10, 160);
   },
-  laid: (ctx) => {
-    if (picture) ctx.drawImage(picture.canvas, 10.5, 10.5);
+  laid: (ctx, picture) => {
+    if (picture) ctx.drawImage(picture, 10.5, 10.5);
   },
   // Over the edge of what is cut out, and just past it.
-  edge: (ctx) => {
-    for (let x = 20.4; picture && x < 22; x += 0.2) ctx.drawImage(picture.canvas, x, 10.5);
+  edge: (ctx, picture) => {
+    for (let x = 20.4; picture && x < 22; x += 0.2) ctx.drawImage(picture, x, 10.5);
   },
-  put: (ctx) => {
-    if (picture) ctx.drawImage(picture.canvas, 10, 10);
+  put: (ctx, picture) => {
+    if (picture) ctx.drawImage(picture, 10, 10);
   },
-  grown: (ctx) => {
+  grown: (ctx, picture) => {
     ctx.imageSmoothingQuality = 'high';
-    if (picture) ctx.drawImage(picture.canvas, 10, 10, 400, 400);
+    if (picture) ctx.drawImage(picture, 10, 10, 400, 400);
   },
-  large: (ctx) => {
+  large: (ctx, picture) => {
     ctx.imageSmoothingQuality = 'high';
-    if (picture) ctx.drawImage(picture.canvas, 10.5, 10.5, 400, 400);
+    if (picture) ctx.drawImage(picture, 10.5, 10.5, 400, 400);
   },
-  soft: (ctx) => {
+  soft: (ctx, picture) => {
     ctx.filter = 'blur(12px)';
-    if (picture) ctx.drawImage(picture.canvas, 0, 0);
+    if (picture) ctx.drawImage(picture, 0, 0);
   },
 };
 
@@ -282,13 +304,15 @@ async function drawFirstKind({
   }
   if (how.includes('~')) ctx.globalAlpha = 0.5;
   if (how.includes('v')) ctx.filter = 'saturate(1.2)';
-  if (how.includes('b')) {
-    ctx.shadowBlur = 24;
+  if (/[be]/u.test(how)) {
+    ctx.shadowBlur = how.includes('b') ? 24 : 4;
     ctx.shadowColor = '#000';
   }
   ctx.globalCompositeOperation = BLENDS[how.charAt(0)] ?? 'source-over';
   ctx.fillStyle = ctx.strokeStyle = inkOf(ctx, ink, how.startsWith('O'));
-  SHAPES[shape]?.(ctx);
+  const card = ink === 'picture' && how === 'O' ? sheet('srgb', false) : null;
+  card?.fillRect(0, 0, SIDE, SIDE);
+  SHAPES[shape]?.(ctx, (card ?? picture)?.canvas);
   ctx.restore();
   return createImageBitmap(ctx.canvas);
 }

@@ -32,9 +32,9 @@ describe('the owner’s colours: nineteen of glass, 53 shiny ones and two simple
     // 23 Dec, later: "Keep only palace sunrise", and "white and black with ultra pro max combinations … non distracting".
     expect(family('Day and night')).toEqual(DAY_AND_NIGHT);
     expect(family('Made for a purpose')).toEqual(FOR_A_PURPOSE);
-    expect(family('Ultra Pro Max')).toEqual([...FIVE, 's75']);
-    expect(family('Extreme master')).toEqual(ids(51, 63));
-    expect(family('Master')).toEqual(ids(31, 47));
+    expect(family('Signature')).toEqual([...FIVE, 's75']);
+    expect(family('Jewels and metals')).toEqual(ids(51, 63));
+    expect(family('Classic')).toEqual(ids(31, 47));
     expect(family('Shiny')).toEqual(ids(11, 27));
     expect(family('Simple')).toEqual(ids(1, 2));
     expect(APPROVED_COLOURS_30.map((colour) => colour.id)).toEqual([
@@ -55,7 +55,7 @@ describe('the owner’s colours: nineteen of glass, 53 shiny ones and two simple
       expect(t.hdi !== 'none', `${id}: its bar`).toBe(shiny);
       expect(/#[0-9a-f]{6} 0%/u.test(t.ems), `${id}: the trim's metal`).toBe(shiny);
       expect(/#[0-9a-f]{6} 0%/u.test(t.eds), `${id}: the chosen row's metal edge`).toBe(shiny);
-      // The five black and white Ultra Pro Max too, since the owner's "bring the … shiny and other required animations in
+      // The five black and white of Signature too, since the owner's "bring the … shiny and other required animations in
       // all appearances" (23 Dec, evening): it rests while anything is live, and five minutes after (light-pace31.ts).
       // Those of glass keep still, always (the owner, 25 Dec).
       expect(Number(t.shn) > 0, `${id}: a light passes over the bar`).toBe(shiny && !GLASS.includes(group));

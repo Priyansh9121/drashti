@@ -490,7 +490,7 @@ export function AnimationTab() {
       </section>
       <section aria-label="Designs with their own way in and out" className="space-y-1.5">
         <p className="d-label">
-          Designs with their own way in, while up and out (Pro and Max):{' '}
+          Designs with their own way in, while up and out:{' '}
           <span data-testid="lower-third-designs-count" className="text-fg">
             {String(own.length)}
           </span>

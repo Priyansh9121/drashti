@@ -18,18 +18,19 @@ import {
   type PageGlobals,
   setUpScreen,
 } from './helpers';
-import { engineState } from './placeholder-slides';
+import { engineState, goLive, makeSlides } from './placeholder-slides';
 import { testFfmpeg } from './stream-helpers';
 
 /*
  * A looping film behind the words from the first second to the last, as in many mandirs, on a computer that never drew
  * one of the lower thirds with a story of their own: the page never stands still. The one whose row the operator comes
- * to is there with its first picture as it is shown three seconds later, in the hall and on the stream; so is a
- * countdown's show; one that nobody came to comes whole, a moment late, alike on both, or stands plainly; and what is
- * made ready beside the film meanwhile holds it for one frame at a time at the most. Needs a graphics chip; it says its
- * times.
+ * to is there with its first picture as it is shown three seconds later, in the hall and on the stream, and the hall's
+ * page makes it first; so is a countdown's show; one that nobody came to comes whole, a moment late, alike on both, or
+ * stands plainly. For all the others no page has the graphics chip begin anything while the film moves; once it is taken
+ * away and the show has stood still, they are made: both pages at once, and it says how long each is held for it, for a
+ * press waits as long. Needs a graphics chip; it says what was made, and when.
  *   A31_CPU=4              the hall's and the stream's page slowed so many times (the film's lost frames are only said)
- *   A31_STEPS_MS=45000     how long what is made ready beside the film is watched
+ *   A31_STEPS_MS=45000     how long the film alone is watched
  */
 const slower = Number(process.env['A31_CPU'] ?? 1);
 const stepsMs = Number(process.env['A31_STEPS_MS'] ?? 45_000);
@@ -51,34 +52,35 @@ interface Seen {
   words: number;
   plate: number;
 }
-/** One thing that the chip made for the first time, and how many programs were asked for since the one before. */
-interface Step {
+/** One thing that a page had its chip make, or drew on: a first drawing, a context, a program, a picture sent to it. */
+interface Made {
   at: number;
-  programs: number;
+  kind: 'drawing' | 'context' | 'program' | 'picture' | 'canvas';
 }
 type Watching = typeof globalThis & {
   neverReady?: boolean;
   thirds?: Seen[];
   counts?: { at: number; cover: number }[];
-  steps?: Step[];
+  made?: Made[];
+  /** When each frame of the page began. */
   drawnAt?: number[];
   lost?: { at: number; frames: number }[];
 };
 
-/** Each shader a hair another at every run, for the computer keeps what its chip made of one; and each step's time. */
+/** Each shader a hair another at every run, for the computer keeps what its chip made of one; and all that is made. */
 const neverDrawn = (page: Page, hair: string) =>
   page.evaluate((by) => {
     const of = WebGL2RenderingContext.prototype;
-    const steps: Step[] = ((globalThis as Watching).steps = []);
-    let programs = 0;
+    const all: Made[] = ((globalThis as Watching).made = []);
+    const made = (kind: Made['kind']) => all.push({ at: performance.timeOrigin + performance.now(), kind });
     /* eslint-disable @typescript-eslint/unbound-method -- called on the context they were asked of, below */
-    const { shaderSource, linkProgram, getProgramParameter, fenceSync } = of;
+    const { shaderSource, linkProgram, getProgramParameter, fenceSync, texImage2D } = of;
     /* eslint-enable @typescript-eslint/unbound-method */
     of.shaderSource = function (shader, source) {
       shaderSource.call(this, shader, source.replace(/\b(?:shown|colour|gl_Position) = /gu, `$&${by} * `));
     };
     of.linkProgram = function (program) {
-      programs++;
+      made('program');
       linkProgram.call(this, program);
     };
     of.getProgramParameter = function (program, name) {
@@ -88,11 +90,39 @@ const neverDrawn = (page: Page, hair: string) =>
     };
     // The stage asks for one after each thing that the chip makes for the first time.
     of.fenceSync = function (...asked) {
-      steps.push({ at: performance.timeOrigin + performance.now(), programs });
-      programs = 0;
+      made('drawing');
       return fenceSync.apply(this, asked);
     };
+    of.texImage2D = function (this: WebGL2RenderingContext, ...asked: unknown[]) {
+      made('picture');
+      (texImage2D as (...asked: unknown[]) => void).apply(this, asked);
+    };
+    // The stream's page has canvases of another kind, and pictures of its video frames, for what it sends: not these.
+    const its = HTMLCanvasElement.prototype as { getContext: (...asked: unknown[]) => unknown };
+    const { getContext } = its;
+    const known = new WeakSet<object>();
+    its.getContext = function (this: object, ...asked) {
+      if (!known.has(this)) made(asked[0] === '2d' ? 'canvas' : 'context');
+      known.add(this);
+      return getContext.apply(this, asked);
+    };
+    const { createImageBitmap } = globalThis;
+    globalThis.createImageBitmap = ((...asked: Parameters<typeof createImageBitmap>) => {
+      if (asked[0] instanceof HTMLCanvasElement) made('picture');
+      return createImageBitmap(...asked);
+    }) as typeof createImageBitmap;
   }, hair);
+
+/** When each frame of a page begins, from now on. */
+const watchFrames = (page: Page) =>
+  page.evaluate(() => {
+    const frames: number[] = ((globalThis as Watching).drawnAt = []);
+    const next = () => {
+      frames.push(performance.timeOrigin + performance.now());
+      requestAnimationFrame(next);
+    };
+    requestAnimationFrame(next);
+  });
 
 /** Every frame of the page from now on: what is up in it, and which frames of its film were never on it. */
 const watch = (page: Page) =>
@@ -121,10 +151,8 @@ const watch = (page: Page) =>
       const uncovered = /rgb\(0, 0, 0\) (-?[\d.]+)%, transparent/u.exec(el.style.maskImage)?.[1] ?? '100';
       return (Number(el.style.opacity || 1) * Math.max(0, Number(uncovered))) / 100;
     };
-    const frames: number[] = (all.drawnAt = []);
     const look = () => {
       const at = performance.timeOrigin + performance.now();
-      frames.push(at);
       const third = document.querySelector<HTMLElement>('[data-lt30][data-film]');
       if (third) {
         const canvas = third.querySelector('canvas');
@@ -160,15 +188,41 @@ const watch = (page: Page) =>
 /** What was seen since it was last asked. */
 const taken = (page: Page) =>
   page.evaluate(() => {
-    const { thirds = [], counts = [], steps = [], lost = [], drawnAt: frames = [] } = globalThis as Watching;
+    const { thirds = [], counts = [], made = [], lost = [], drawnAt = [] } = globalThis as Watching;
     return {
       thirds: thirds.splice(0),
       counts: counts.splice(0),
-      steps: steps.splice(0),
+      made: made.splice(0),
       lost: lost.splice(0),
-      frames: frames.splice(0),
+      frames: drawnAt.splice(0),
     };
   });
+type Taken = Awaited<ReturnType<typeof taken>>;
+
+/** What was made, a turn a word, and when, so long after `from` (ms): "12 context, 64 program drawing". */
+function said({ made }: Taken, from: number): string {
+  const turns: { at: number; last: number; kinds: string[] }[] = [];
+  for (const { at, kind } of made) {
+    const turn = turns.at(-1);
+    if (turn && at - turn.last < 8) {
+      turn.last = at;
+      if (!turn.kinds.includes(kind)) turn.kinds.push(kind);
+    } else turns.push({ at, last: at, kinds: [kind] });
+  }
+  return turns.map((t) => `${String(Math.round(t.at - from))} ${t.kinds.join(' ')}`).join(', ') || 'nothing';
+}
+
+/** How long a page's frames take, and its longest ones, so long after `from`, with what was made in them (ms). */
+function held({ frames, made }: Taken, from: number): string {
+  const gaps = frames.slice(1).map((at, i) => ({ at, ms: at - (frames[i] ?? at) }));
+  const long = gaps.toSorted((a, b) => b.ms - a.ms);
+  const usual = long[Math.floor(long.length / 2)]?.ms ?? 0;
+  const said = long.slice(0, 5).map(({ at, ms }) => {
+    const its = new Set(made.filter((m) => m.at >= at - ms && m.at < at).map(({ kind }) => kind));
+    return `${ms.toFixed(0)} at ${String(Math.round(at - from))} (${[...its].join(' ') || 'nothing made'})`;
+  });
+  return `a frame takes ${usual.toFixed(0)}, the longest ${said.join(', ')}`;
+}
 
 /** One coming, so long after its press (ms): when anything of it was seen first, and how much of it came at once. */
 function comingOf(seen: readonly Seen[], shownAt: number) {
@@ -184,8 +238,16 @@ function comingOf(seen: readonly Seen[], shownAt: number) {
   };
 }
 
-test('over a film that never stops, each lower third and countdown comes whole, and the film goes on', async () => {
-  test.setTimeout(240_000 + stepsMs);
+interface Over {
+  win: Page;
+  hall: Page;
+  stream: Page;
+  /** What was seen in each page since it was last asked. */
+  both: () => Promise<{ hall: Taken; stream: Taken }>;
+  timerIds: string[];
+}
+/** `work` with a looping film behind the words, in the hall and on the stream, or in the hall alone. */
+async function overAFilm(work: (its: Over) => Promise<void>, streamed = true): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-lt-film-'));
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_GPU_COMPOSITING: 'enabled' });
   try {
@@ -203,7 +265,7 @@ test('over a film that never stops, each lower third and countdown comes whole, 
     const win = await operatorPage(app);
     await operatorReady(win);
     const [mediaId = ''] = await importAndGetIds(win, [file]);
-    const timerId = await win.evaluate(
+    const timerIds = await win.evaluate(
       async ({ thirds, look }) => {
         const { lowerThirds, timers } = (globalThis as PageGlobals).drashti;
         for (const id of thirds)
@@ -223,19 +285,27 @@ test('over a film that never stops, each lower third and countdown comes whole, 
             where: 'both',
             animation: 'slide-left-steady',
           } as never);
-        const timer = await timers.create({
-          name: 'Placeholder timer',
-          kind: 'countdown',
-          durationMs: 300_000,
-          targetTime: null,
-          allowsOverrun: false,
-          look,
-        });
-        return timer.ok ? timer.id : '';
+        const made = [];
+        for (const [name, digits] of [
+          ['Placeholder timer', 'mandir'],
+          ['Placeholder unseen', 'lotus'],
+          ['Placeholder later', 'drums'],
+        ] as const)
+          made.push(
+            await timers.create({
+              name,
+              kind: 'countdown',
+              durationMs: 300_000,
+              targetTime: null,
+              allowsOverrun: false,
+              look: { ...look, digits },
+            }),
+          );
+        return made.map((timer) => (timer.ok ? timer.id : ''));
       },
       {
         thirds: [TOO_LATE, ...UNSEEN, ...CHOSEN],
-        look: { ...DEFAULT_TIMER_LOOK, digits: 'mandir' as const },
+        look: DEFAULT_TIMER_LOOK,
       },
     );
     const film = { kind: 'media', mediaId, media: 'video', fit: 'fill', loop: true };
@@ -245,10 +315,9 @@ test('over a film that never stops, each lower third and countdown comes whole, 
     await outputReady(hall);
     const hair = (1 + Math.random() * 1e-4).toFixed(9);
     await neverDrawn(hall, hair);
-    const stream = await streamWatched(app, win);
-    await neverDrawn(stream, hair);
-    const pages = { hall, stream };
-    for (const page of Object.values(pages)) {
+    const stream = streamed ? await streamWatched(app, win) : hall;
+    if (streamed) await neverDrawn(stream, hair);
+    for (const page of new Set([hall, stream])) {
       if (slower > 1) {
         const cdp = await page.context().newCDPSession(page);
         await cdp.send('Emulation.setCPUThrottlingRate', { rate: slower });
@@ -258,8 +327,24 @@ test('over a film that never stops, each lower third and countdown comes whole, 
           (document.querySelector<HTMLVideoElement>('[data-layer="background"] video')?.currentTime ?? 0) > 0,
       );
       await watch(page);
+      await watchFrames(page);
     }
-    const both = async () => ({ hall: await taken(hall), stream: await taken(stream) });
+    await work({
+      win,
+      hall,
+      stream,
+      both: async () => ({ hall: await taken(hall), stream: await taken(stream) }),
+      timerIds,
+    });
+  } finally {
+    await app.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('over a film that never stops, each lower third and countdown comes whole, and the film goes on', async () => {
+  test.setTimeout(240_000 + stepsMs);
+  await overAFilm(async ({ win, hall, stream, both, timerIds }) => {
     const inMsOf = (id: string) => designs.find((d) => d.id === id)?.inMs ?? 0;
     await openSection(win, 'lower-thirds');
 
@@ -279,13 +364,30 @@ test('over a film that never stops, each lower third and countdown comes whole, 
       );
       return { inHall, onStream };
     };
-    /** What making the chosen one ready cost the film. */
-    const saysLost = (name: string, seen: Awaited<ReturnType<typeof both>>) => {
-      const of = ({ lost, steps }: (typeof seen)['hall']) =>
-        `${String(steps.length)} steps, the film lost ${lost.map((l) => l.frames).join('+') || 'none'}`;
-      console.log(
-        `${name} made ready, slowed ${String(slower)} times: hall ${of(seen.hall)}; stream ${of(seen.stream)}`,
-      );
+    /** Says what was made in each page since `from`, and which frames the film lost. */
+    const says = (what: string, seen: Awaited<ReturnType<typeof both>>, from: number) => {
+      for (const [name, its] of Object.entries(seen))
+        console.log(
+          `${what}, slowed ${String(slower)} times, ${name}: ${said(its, from)}; the film lost ${its.lost.map((l) => `${String(l.frames)} at ${String(Math.round(l.at - from))}`).join(', ') || 'none'}`,
+        );
+    };
+    /** Making the chosen one ready: the hall's page first, and of the film no two frames in a row are lost for it. */
+    const madeReady = (what: string, seen: Awaited<ReturnType<typeof both>>, from: number) => {
+      says(`${what} made ready`, seen, from);
+      if (slower > 1) return;
+      const [inHall, onStream] = [seen.hall, seen.stream].map(({ made }) => made.find(({ at }) => at > from));
+      if (inHall && onStream)
+        expect.soft(onStream.at - inHall.at, `${what}: the hall’s page begins first`).toBeGreaterThan(150);
+      const all = [...seen.hall.made, ...seen.stream.made];
+      for (const [name, { lost }] of Object.entries(seen)) {
+        const beside = lost.filter((l) => all.some(({ at }) => l.at >= at - 50 && l.at < at + 250));
+        expect
+          .soft(
+            Math.max(0, ...beside.map((l) => l.frames)),
+            `${what}, ${name}: holds no two frames of the film`,
+          )
+          .toBeLessThan(2);
+      }
     };
     /** Whole: nothing of its plate or its words jumps in part-way. */
     const whole = (name: string, one: ReturnType<typeof comingOf>) => {
@@ -303,7 +405,7 @@ test('over a film that never stops, each lower third and countdown comes whole, 
         }, id),
       );
     const neverReady = async (on: boolean) => {
-      for (const page of Object.values(pages))
+      for (const page of [hall, stream])
         await page.evaluate((on) => {
           (globalThis as Watching).neverReady = on;
         }, on);
@@ -332,9 +434,10 @@ test('over a film that never stops, each lower third and countdown comes whole, 
     const panel = win.getByTestId('lower-thirds-panel');
     for (const id of CHOSEN) {
       const row = panel.getByTestId('lower-third-row').filter({ hasText: id });
+      const from = Date.now();
       await row.hover();
       await letTimePass(win, 3000, 'the operator’s hand is on its row');
-      saysLost(id, await both());
+      madeReady(id, await both(), from);
       const { inHall, onStream } = await comes(id, () => row.getByTestId('lower-third-show').click());
       for (const [name, one] of Object.entries({ hall: inHall, stream: onStream })) {
         whole(`${id}, chosen, ${name}`, one);
@@ -345,10 +448,11 @@ test('over a film that never stops, each lower third and countdown comes whole, 
 
     // A countdown's show: whole in its first frame.
     await openSection(win, 'timers');
-    const timer = win.getByTestId('timers').getByTestId('timer-row');
+    const timer = win.getByTestId('timers').getByTestId('timer-row').filter({ hasText: 'Placeholder timer' });
+    const from = Date.now();
     await timer.hover();
     await letTimePass(win, 3000 * Math.max(1, slower / 2), 'the operator’s hand is on its row');
-    saysLost('the countdown', await both());
+    madeReady('the countdown', await both(), from);
     await timer.getByTestId('timer-show').click();
     await expect(hall.locator('canvas[data-timer-show]')).toHaveCount(1);
     await letTimePass(win, 2500, 'it is up');
@@ -359,49 +463,79 @@ test('over a film that never stops, each lower third and countdown comes whole, 
     );
     expect.soft(least, 'the countdown has its picture from its first frame').toBeGreaterThan(0.7 * most);
     expect(await dispatch(win, { type: 'hideAudienceTimer' })).toMatchObject({ ok: true });
-    expect(timerId).not.toBe('');
+    expect(timerIds).not.toContain('');
 
-    // The film alone, for as long as it takes: what is left is made ready beside it.
+    // One that nobody came to: its time stands there at once, and its show comes over it once it is made.
     await letTimePass(win, 2000, 'the film alone');
     await both();
-    await letTimePass(win, stepsMs, 'the film alone, and one thing after another made ready beside it');
-    const beside = await both();
-    const between = Math.min(
-      ...beside.hall.steps.flatMap(({ at }) => beside.stream.steps.map((other) => Math.abs(other.at - at))),
+    const pressedAt = Date.now();
+    expect(await dispatch(win, { type: 'showAudienceTimer', timerId: timerIds[1] })).toMatchObject({
+      ok: true,
+    });
+    await letTimePass(win, 4000, 'it is up');
+    const unseenOne = await both();
+    says('a countdown that nobody came to', unseenOne, pressedAt);
+    const itsMost = Math.max(...unseenOne.hall.counts.map((c) => c.cover));
+    const wholeAt = unseenOne.hall.counts.find((c) => c.cover > 0.7 * itsMost)?.at ?? Infinity;
+    const itsFirst = unseenOne.hall.counts[0];
+    console.log(
+      `a countdown that nobody came to: there after ${String(Math.round((itsFirst?.at ?? Infinity) - pressedAt))} ms with ${(itsFirst?.cover ?? 0).toFixed(2)}, whole (${itsMost.toFixed(2)}) after ${String(Math.round(wholeAt - pressedAt))} ms`,
     );
-    console.log(`between a step of the hall's and one of the stream's: ${String(Math.round(between))} ms`);
-    // The chip is one: a page's step beside another's has it wait for both.
-    expect.soft(between, 'the pages take turns').toBeGreaterThan(150);
-    for (const [name, { steps, lost, frames }] of Object.entries(beside)) {
-      const apart = steps.slice(1).map(({ at }, i) => Math.round(at - (steps[i]?.at ?? at)));
-      /** How long the page stood, at the most, as this one was made. */
-      const stood = ({ at }: Step) =>
-        Math.round(
-          Math.max(0, ...frames.map((f, i) => (f > at && f < at + 300 ? f - (frames[i - 1] ?? f) : 0))),
-        );
-      console.log(
-        `${name}, what was made (+: another drawing begins) and how long the page stood (ms): ${steps.map((s) => `${s.programs > 0 ? '+' : ''}${String(stood(s))}`).join(' ')}`,
-      );
-      // Of either page: they share the chip.
-      const either = [...beside.hall.steps, ...beside.stream.steps];
-      const near = lost.filter((l) => either.some(({ at }) => l.at >= at - 50 && l.at < at + 250));
-      // Those far from any step are the Mac's own: it may have other things to do.
-      const said = (of: typeof lost) =>
-        of
-          .map((l) => `${String(l.frames)} at ${((l.at - (either[0]?.at ?? l.at)) / 1000).toFixed(1)} s`)
-          .join(', ') || 'none';
-      console.log(
-        `${name}, slowed ${String(slower)} times: ${String(steps.length)} steps, ${String(Math.min(...apart))} ms apart at the least; in ${String(stepsMs / 1000)} s the film lost ${said(near)} beside a step, ${said(lost.filter((l) => !near.includes(l)))} elsewhere`,
-      );
-      expect.soft(steps.length, `${name}: what is left is made ready`).toBeGreaterThan(5);
-      expect.soft(Math.min(...apart), `${name}: never two together`).toBeGreaterThan(1500);
-      if (slower === 1)
-        expect
-          .soft(Math.max(0, ...near.map((l) => l.frames)), `${name}: no step holds the film for two frames`)
-          .toBeLessThan(2);
+    expect(await dispatch(win, { type: 'hideAudienceTimer' })).toMatchObject({ ok: true });
+
+    // The film alone: not one thing is begun for those that nobody came to, in either page.
+    await letTimePass(win, 2000, 'the film alone');
+    await both();
+    const alone = Date.now();
+    await letTimePass(win, stepsMs, 'the film alone, and what is not made yet waits');
+    const beside = await both();
+    says('the film alone', beside, alone);
+    for (const [name, { made }] of Object.entries(beside))
+      expect.soft(made, `${name}: nothing is begun beside the film`).toEqual([]);
+
+    // Taken away, the rest is made, once the show has stood still.
+    const takenAway = Date.now();
+    expect(await dispatch(win, { type: 'clearLayer', layer: 'background' })).toMatchObject({ ok: true });
+    await letTimePass(win, 12_000 * slower, 'no film: what waited is made');
+    const after = await both();
+    says('the film taken away', after, takenAway);
+    for (const [name, { made }] of Object.entries(after)) {
+      // The pictures of the countdown that the operator came to are looked through at any time.
+      const begun = made.find(({ kind }) => kind !== 'canvas' && kind !== 'picture');
+      expect.soft((begun?.at ?? 0) - takenAway, `${name}: once it has stood still`).toBeGreaterThan(2950);
+      const drawings = made.filter(({ kind }) => kind === 'drawing').length;
+      expect.soft(drawings, `${name}: what waited is made`).toBeGreaterThan(5);
     }
-  } finally {
-    await app.close();
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
+
+for (const [what, slideUp, streamed] of [
+  ['nothing up', false, true],
+  ['a still slide up', true, true],
+  ['a still slide up, and no stream', true, false],
+] as const)
+  test(`with no film and ${what}, how long the first drawings hold a page`, async () => {
+    test.setTimeout(180_000);
+    await overAFilm(async ({ win, hall, both }) => {
+      await neverDrawn(win, '1.00001');
+      await watchFrames(win);
+      if (slideUp) {
+        const cut = { kind: 'cut', durationMs: 0 } as const;
+        await goLive(win, await makeSlides(win, 'Placeholder slides', [{ words: 'Placeholder' }], cut), 0);
+        await expect(hall.locator('[data-layer="slide"]').first()).toBeAttached();
+      }
+      const from = Date.now();
+      expect(await dispatch(win, { type: 'clearLayer', layer: 'background' })).toMatchObject({ ok: true });
+      await both();
+      await letTimePass(win, 15_000 * slower, 'all of them are made');
+      const seen = { ...(await both()), 'the operator’s window': await taken(win) };
+      for (const [name, its] of Object.entries(seen)) {
+        if (name === 'stream' && !streamed) continue;
+        const drawings = its.made.filter(({ kind }) => kind === 'drawing').length;
+        console.log(
+          `${what}, slowed ${String(slower)} times, ${name}: ${String(drawings)} first drawings, the last thing made at ${String(Math.round((its.made.at(-1)?.at ?? from) - from))}; ${held(its, from)}`,
+        );
+      }
+      expect(seen.hall.made.length + seen.stream.made.length, 'they are made').toBeGreaterThan(20);
+    }, streamed);
+  });

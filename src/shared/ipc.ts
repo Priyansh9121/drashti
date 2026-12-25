@@ -226,7 +226,7 @@ import type {
 } from './video-inputs';
 import type { ScreenSwitch, ScreenSwitches, ScreenSwitchResult } from './screen-switches';
 import type { PendingScreens } from './keep-screens';
-import type { PointAt, PointAtRow, Pointed, PointedFor } from './point-ahead';
+import type { PointAt, PointAtRow, Pointed } from './point-ahead';
 import type { PipSettingsResult } from './pip';
 import type { PipLayout, PipLayoutsResult, PipLayoutsState } from './pip-layouts';
 import type {
@@ -2178,7 +2178,7 @@ export interface InvokeContract {
   [IPC.output.keepAnswer]: { args: [keep: boolean]; result: null };
   [IPC.output.switchAnswer]: { args: [yes: boolean]; result: null };
   [IPC.output.getContext]: { args: []; result: OutputContext | null };
-  [IPC.output.getPointed]: { args: []; result: PointedFor };
+  [IPC.output.getPointed]: { args: []; result: Pointed };
   [IPC.output.report]: { args: [report: OutputReport]; result: null };
   [IPC.setup.state]: { args: []; result: SetupState };
   [IPC.setup.setSeen]: { args: []; result: null };

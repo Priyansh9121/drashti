@@ -1,4 +1,5 @@
 import { animationById } from './lower-third-animations';
+import { kindOfStyle } from './lower-third-kinds';
 import { familyOf, OFFERED_LIST, outName } from './lower-third-studio';
 import { MOTION_NAMES, STYLE_NAMES } from './lower-third-styles';
 import type { LowerThirdTemplate } from './lower-third-templates';
@@ -149,6 +150,7 @@ export function findAnimations(query: string, side: 'in' | 'out'): typeof OFFERE
 /** Every word a template is found by. */
 function templateWords(t: LowerThirdTemplate): readonly string[] {
   const { style, motion, font } = t.input.look;
+  const kind = kindOfStyle(style);
   return [
     ...searchWords(t.name),
     ...(t.searchAliases ?? []).flatMap(searchWords),
@@ -160,8 +162,9 @@ function templateWords(t: LowerThirdTemplate): readonly string[] {
     ...wordsOf(KIND_WORDS, t.kind),
     ...wordsOf(FEEL_WORDS, t.feel),
     ...wordsOf(SPEED_WORDS, t.speed),
-    // Its tier (alpha.28): "pro", "max", "standard".
-    t.tier,
+    // Its kind by name, and what a chip may draw (alpha.28's "pro", "max"). "Standard" says both: where there is a kind, that.
+    ...(kind ? [kind.id] : []),
+    ...(kind && t.tier === 'standard' ? [] : [t.tier]),
   ];
 }
 

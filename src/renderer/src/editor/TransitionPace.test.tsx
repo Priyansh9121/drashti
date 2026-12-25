@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { deckFromJson, deckToJson } from '../../../shared/deck-schema';
 import type { DeckSlide } from '../../../shared/deck';
 import { phase2PaceOf, withPhase2Pace } from '../../../shared/phase2-transition-registry';
-import { withSlideTransition, withStepTransition } from './DeckTransitions';
+import { withStepTransition } from './DeckTransitions';
+import { withSlideTransition } from './slide-changes';
 import { offersPace, PACE_NAME, PACE_WORDS, PaceField, PaceSelect, paceChoiceWords } from './TransitionPace';
 
 /*

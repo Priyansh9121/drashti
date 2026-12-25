@@ -8,7 +8,7 @@ import { decodePng } from './png-decode';
  * while live sabha, distraction"): every light that moves by itself slows down to rest where it stands, and stays there with
  * the screens cleared, as between two kirtans. It goes on from there once nothing has been live for five minutes on end
  * (light-pace31.test.ts, by a clock of its own). In Bold, where the most moves, in a colour of each kind: Palace Sunrise's
- * five pools and its run along the metal, two Extreme masters' three pools, and a Shiny with the light over its bar alone.
+ * five pools and its run along the metal, the three pools of two of Jewels and metals, and a Shiny with the light over its bar alone.
  */
 
 type Action = Parameters<PageGlobals['drashti']['engine']['dispatch']>[0];
