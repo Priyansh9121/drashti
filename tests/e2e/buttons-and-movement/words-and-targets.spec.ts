@@ -576,8 +576,21 @@ test('the small buttons of the cards, the header and the studio take a press all
     await win.getByTestId('lower-thirds-panel').getByTestId('lower-third-studio').click();
     const studio = await windowShowing(app, (p) => p.url().includes('lower-thirds.html'), 'the studio');
     await expect(studio.getByTestId('lt-studio')).toBeVisible();
+    // What stands behind the preview, then the quick words over the movements too.
     await sound(studio, '[data-targets] > button');
-    expect((await targets(studio, '[data-targets] > button')).found).toBeGreaterThanOrEqual(5);
+    const behindPreview = (await targets(studio, '[data-targets] > button')).found;
+    expect(behindPreview).toBe(4);
+    await studio.getByRole('tab', { name: 'Animation' }).click();
+    await expect(studio.getByRole('toolbar', { name: 'Quick words' })).toBeVisible();
+    await sound(studio, '[data-targets] > button');
+    expect((await targets(studio, '[data-targets] > button')).found).toBeGreaterThan(behindPreview);
+    // Its five words lie in one groove and are as large as a target themselves.
+    const words = await studio
+      .getByRole('tablist', { name: 'Settings' })
+      .getByRole('tab')
+      .evaluateAll((all) => all.map((tab) => Math.round(tab.getBoundingClientRect().height)));
+    expect(words).toHaveLength(5);
+    expect(Math.min(...words)).toBeGreaterThanOrEqual(30);
   } finally {
     await app.close();
   }
