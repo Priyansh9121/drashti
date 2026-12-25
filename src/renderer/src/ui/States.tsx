@@ -66,7 +66,7 @@ export function EmptyState({
         </span>
       )}
       {/* A heading (E0c), so a screen reader's list of headings finds the place and what it lacks; a sentence-case
-          title, so each Layout draws it in its titles' face (font-display), never as a section label (ruling 16:0x). */}
+          title, so it is drawn in the titles' face (font-display), never as a section label (ruling 16:0x). */}
       <h3
         className={cx('font-display font-medium text-balance text-fg', compact ? 'text-sm' : 'text-base')}
         data-empty-title=""

@@ -42,8 +42,8 @@ function Line({ line, missing }: { line: ReadyLine; missing: string[] }) {
         <ConsoleIcon30 icon={Icon} size={18} className={line.ok ? 'text-success' : undefined} />
       </span>
       <div data-slip-ink="" className="min-w-0 flex-1">
-        {/* Each part its own box (P0's Ek/Rekha fit sweep: a wrapped inline span's box spans both lines and meets the
-            title's), so the said words wrap on their own. */}
+        {/* Each part its own box (a wrapped inline span's box spans both lines and meets the title's), so the said
+            words wrap on their own. */}
         <p className="flex flex-wrap gap-x-1 text-sm">
           <span className="font-bold">
             {line.title}

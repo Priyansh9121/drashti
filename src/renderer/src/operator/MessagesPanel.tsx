@@ -67,7 +67,7 @@ function TemplateRow({
     <li
       data-testid="message-row"
       data-shown={shown ? 'true' : undefined}
-      // A tool's row (ui/cards.ts): it answers the pointer as its Layout draws it (operator/tools-layout.css).
+      // A tool's row (ui/cards.ts): how it answers the pointer is tools/layout-tools.css's.
       data-tool-row=""
       className={cx(TOOL_ROW, 'space-y-1.5 px-2.5 py-2')}
     >
