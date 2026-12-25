@@ -111,6 +111,8 @@ export async function launchMotionApp(
     mkdtempSync(join(folder, 'profile-')),
   );
   const win = await operatorPage(app);
+  // GitHub's Windows asks for reduced motion. A test about that asks for it itself, once this has started.
+  await win.emulateMedia({ reducedMotion: 'no-preference' });
   await operatorReady(win);
   await sizeOperatorWindow(app, win, CI_WINDOW);
   expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMoving(false))).toEqual({
