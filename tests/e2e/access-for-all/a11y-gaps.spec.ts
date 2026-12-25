@@ -22,6 +22,8 @@ import {
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from '../helpers/shows/placeholder-show';
 import { makeSlides } from '../helpers/shows/placeholder-slides';
 import { makeTestTone } from '../helpers/shows/test-media';
+import { PLAIN_COLOURS } from '../helpers/seeing/pixels';
+import { decodePng } from '../helpers/seeing/png-decode';
 import { dispatch, row } from '../helpers/seeing/time-bar-helpers';
 
 /*
@@ -136,7 +138,12 @@ test('in forced colours (a Windows contrast theme) the chosen tab and the focus 
 // neighbours during hover, keyboard focus and actual dragging, for every approved palette.
 test('Console divider lines retain their quiet paint and meet 3:1 on both neighbours when active, all 55 colours', async () => {
   test.setTimeout(180_000);
-  const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: DEFAULT_LIGHT.id });
+  const { app } = await launchApp(
+    { DRASHTI_TEST_APPEARANCE: DEFAULT_LIGHT.id },
+    undefined,
+    {},
+    PLAIN_COLOURS,
+  );
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
@@ -201,6 +208,41 @@ test('Console divider lines retain their quiet paint and meet 3:1 on both neighb
           });
         });
       }, quiet);
+    // The line as it is drawn and the pixel on each side of it, at three heights: a column's own colour does not say what
+    // stands beside the line where the still silk, or a gap between two panes, does (styles/glass-material.css). Read by
+    // Main: the page's own screenshot takes the mouse off what it points at.
+    const operator = await app.browserWindow(win);
+    const ratiosDrawn = async (divider: string): Promise<number[]> => {
+      const box = await win
+        .locator(`[data-arrangement-divider="${divider}"] > [role="separator"] > span`)
+        .boundingBox();
+      if (!box) throw new Error(`Missing ${divider} divider line`);
+      const part = {
+        x: Math.floor(box.x) - 4,
+        y: Math.round(box.y),
+        width: Math.ceil(box.width) + 8,
+        height: Math.floor(box.height),
+      };
+      const png = await operator.evaluate(
+        async (w, part) =>
+          (await w.webContents.capturePage(part, { stayHidden: true })).toPNG().toString('base64'),
+        part,
+      );
+      const { width, height, rgba } = decodePng(Buffer.from(png, 'base64'));
+      const scale = width / part.width;
+      const [from, to] = [
+        Math.round((box.x - part.x) * scale),
+        Math.round((box.x + box.width - part.x) * scale),
+      ];
+      return [0.25, 0.5, 0.75].flatMap((share) => {
+        const colour = (x: number) => {
+          const at = (Math.floor(height * share) * width + x) * 4;
+          return `#${[...rgba.subarray(at, at + 3)].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+        };
+        const line = colour(Math.floor((from + to) / 2));
+        return [from - 1, to].map((x) => contrastRatio(line, colour(x)));
+      });
+    };
     const evidence: { id: string; name: string; state: string; divider: string; ratios: number[] }[] = [];
     for (const palette of ACTIVE_PAINTS) {
       expect(
@@ -221,20 +263,23 @@ test('Console divider lines retain their quiet paint and meet 3:1 on both neighb
         const zone = ['left', 'middle'][index];
         const splitter = win.locator(`[data-arrangement-divider="${divider}"] > [role="separator"]`);
         const check = async (state: string) => {
+          let drawn: number[] = [];
           await expect
             .poll(
               async () => {
                 const pairs = (await readPairs(palette.t.ln)).filter((pair) => pair.divider === zone);
-                return (
-                  pairs.length === 2 && pairs.every((pair) => contrastRatio(pair.line, pair.ground) >= 3)
-                );
+                if (pairs.length !== 2 || pairs.some((pair) => contrastRatio(pair.line, pair.ground) < 3))
+                  return false;
+                drawn = await ratiosDrawn(divider);
+                return drawn.every((ratio) => ratio >= 3);
               },
               { message: `${palette.name}: ${divider} ${state}, both neighbours at3:1` },
             )
             .toBe(true);
           const pairs = (await readPairs(palette.t.ln)).filter((pair) => pair.divider === zone);
           expect(pairs).toHaveLength(2);
-          const ratios = pairs.map((pair) => contrastRatio(pair.line, pair.ground));
+          const ratios = [...pairs.map((pair) => contrastRatio(pair.line, pair.ground)), ...drawn];
+          expect(ratios).toHaveLength(8);
           for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(3);
           evidence.push({ id: palette.id, name: palette.name, state, divider, ratios });
         };
