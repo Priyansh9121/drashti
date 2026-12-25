@@ -141,7 +141,7 @@
   text-align: center;
   white-space: nowrap;
 }
-.tg31-sample p + p {
+.tg31-sample p:not(:first-child) {
   top: 62%;
   font-size: 6.2cqw;
   font-weight: 500;
@@ -151,13 +151,13 @@
   font-size: 11cqw;
   font-weight: 700;
 }
-.tg31-sample[data-sample='refrain-hold'] p + p {
+.tg31-sample[data-sample='refrain-hold'] p:not(:first-child) {
   top: 62%;
 }
 .tg31-sample p span {
   display: inline-block;
 }
-.tg31-sample p > span + span {
+.tg31-sample p > span:not(:first-child) {
   margin-left: 0.28em;
 }
 /* Where both slides' words fade through each other in one place, each is told from the other by standing apart. */
