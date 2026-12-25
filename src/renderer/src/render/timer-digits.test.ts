@@ -61,6 +61,13 @@ describe('the digits of a timer on a slide', () => {
     expect(drawnTime(undefined, 1_100, null, 'calm')).toMatchObject({ text: '--:--', changing: null });
   });
 
+  it('write the time in the format the element asks for', () => {
+    const long = { ...countdown, durationMs: 65 * 60_000 };
+    expect(drawnTime(long, 0, null, 'calm').text).toBe('1:05:00');
+    expect(drawnTime(long, 0, null, 'calm', 'mss').text).toBe('65:00');
+    expect(drawnTime({ ...countdown, durationMs: 120_000 }, 0, null, 'calm', 'hmmss').text).toBe('0:02:00');
+  });
+
   it('fade in a Calm Look and roll up in a Bold one, and are at rest when done', () => {
     expect(digitLength('calm')).toBe(300);
     expect(digitLength('bold')).toBe(400);

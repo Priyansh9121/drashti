@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, readdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { claimFolder, nameFromDisposition, safeName } from './names';
+import { claimFolder, nameFromDisposition, publishNamedFile, safeName } from './names';
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'drashti-names-'));
 
@@ -83,6 +83,28 @@ describe('the name Dropbox gives a download', () => {
 });
 
 describe('never writing over a file', () => {
+  it('gives a finished file its name, or the next free one with (2), (3)…, never one with captions beside it', async () => {
+    const dir = realpathSync(tmp());
+    const done = async (name: string) => {
+      const from = join(realpathSync(tmp()), 'done');
+      writeFileSync(from, 'the finished one');
+      const { path } = await publishNamedFile(from, dir, name, ['.en.srt'], {
+        freeBytes: () => Promise.resolve(100 * 1024 ** 3),
+      });
+      return path;
+    };
+    writeFileSync(join(dir, 'clip.mp4'), 'already here');
+    writeFileSync(join(dir, 'clip (2).mp4'), 'and this');
+    expect(await done('clip.mp4')).toBe(join(dir, 'clip (3).mp4'));
+    expect(readFileSync(join(dir, 'clip (3).mp4'), 'utf8')).toBe('the finished one');
+    // The ones already there are untouched.
+    expect(readFileSync(join(dir, 'clip.mp4'), 'utf8')).toBe('already here');
+    expect(readFileSync(join(dir, 'clip (2).mp4'), 'utf8')).toBe('and this');
+    expect(await done('other.pptx')).toBe(join(dir, 'other.pptx'));
+    writeFileSync(join(dir, 'song.en.srt'), 'captions of another');
+    expect(await done('song.mp4')).toBe(join(dir, 'song (2).mp4'));
+  });
+
   it('claims a folder’s name, or the next free one with (2), (3)…', async () => {
     const dir = tmp();
     mkdirSync(join(dir, 'Placeholder folder'));

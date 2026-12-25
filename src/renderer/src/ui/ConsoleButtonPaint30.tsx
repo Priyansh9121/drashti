@@ -137,11 +137,12 @@ const iconKey30 = (icon: Icon): string => {
   return key;
 };
 /** An icon that is not there yet, or no longer: small and soft. */
-const ICON_AWAY30 = {
+export const ICON_AWAY30 = {
   opacity: '0',
   transform: `scale(${String(CONSOLE_MOTION30.iconScale)})`,
   filter: 'blur(4px)',
 };
+export const ICON_THERE30 = { opacity: '1', transform: 'scale(1)', filter: 'blur(0px)' };
 /** The same little icon's identity changes; no control or readable text is blurred. */
 export function ConsoleIcon30({
   icon: Shape,
@@ -178,18 +179,8 @@ export function ConsoleIcon30({
     if (!(incomingNode instanceof HTMLElement) || !(outgoingNode instanceof HTMLElement)) return;
     const options = { duration: CONSOLE_MOTION30.swap, easing: CONSOLE_OUT30 };
     const eligible = enabled && consoleAnswerMotion30() && node.closest('[data-show-control]') === null;
-    const incoming = retargetConsole30(
-      incomingNode,
-      { opacity: '1', transform: 'scale(1)', filter: 'blur(0px)' },
-      options,
-      eligible,
-      ICON_AWAY30,
-    );
-    retargetConsole30(outgoingNode, ICON_AWAY30, options, eligible, {
-      opacity: '1',
-      transform: 'scale(1)',
-      filter: 'blur(0px)',
-    });
+    const incoming = retargetConsole30(incomingNode, ICON_THERE30, options, eligible, ICON_AWAY30);
+    retargetConsole30(outgoingNode, ICON_AWAY30, options, eligible, ICON_THERE30);
     const clear = () => {
       if (generation.current === mine)
         setGlyph((current) => (current.now === Shape ? { ...current, old: null } : current));

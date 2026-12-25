@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
+import { ICON_AWAY30, ICON_THERE30 } from './ConsoleButtonPaint30';
 import { workPercent30 } from './work-morph30';
 import { LiquidHeart30 } from './LiquidHeart30';
 import { RollNumber30, numberRollFrames30 } from './RollNumber30';
@@ -11,6 +12,10 @@ it('never invents an unknown percent', () => {
   expect(workPercent30('busy', 0.427)).toBe('43%');
   expect(workPercent30('done', undefined)).toBe('100%');
   expect(workPercent30('idle', 0)).toBeNull();
+});
+it('an icon that takes another’s place comes from small and soft to itself, and the one before goes the same way back', () => {
+  expect(ICON_AWAY30).toEqual({ opacity: '0', transform: 'scale(0.25)', filter: 'blur(4px)' });
+  expect(ICON_THERE30).toEqual({ opacity: '1', transform: 'scale(1)', filter: 'blur(0px)' });
 });
 it('renders the same authored heart with unique clipped water and persistent checked state even without motion', () => {
   for (const checked of [false, true]) {

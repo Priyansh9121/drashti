@@ -205,6 +205,17 @@ for (const id of ['s58', 's37'])
       await expect(field).toBeFocused();
       await field.fill('જય');
       await expect(win.getByTestId('playlist-find-count')).toHaveText('1 of 1');
+      const drawn = await paint.evaluate((node) =>
+        node.getAnimations().flatMap((animation) => (animation.effect as KeyframeEffect).getKeyframes()),
+      );
+      const moves = drawn.flatMap((frame) =>
+        Object.keys(frame).filter((k) => !['offset', 'computedOffset', 'easing', 'composite'].includes(k)),
+      );
+      expect([...new Set(moves)].sort(), 'only its paint moves, never its room').toEqual([
+        'opacity',
+        'transform',
+      ]);
+      expect(drawn[0], 'it opens from the button, unseen').toMatchObject({ opacity: '0' });
       await step(paint, 96);
       await photo('search-from-icon');
       await field.press('Escape');

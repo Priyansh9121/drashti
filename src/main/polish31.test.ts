@@ -24,6 +24,17 @@ it('the ring that goes out when work is done is seen on every ground, in all 55 
   }
 });
 
+it('a working button’s face becomes a bar a fifth of its height, near its foot, and the button keeps its size', () => {
+  const morph = "[data-console-work-morph30='bar']";
+  const face = `html[data-console-motion30='on'] ${morph} > [data-console-work-face30]`;
+  const button = `html[data-arrangement='console'][data-console-motion30='on'] body:is(.operator, .editor, [data-console-private30]) [data-console-button30]${morph}`;
+  const sheet = 'ui/console-button-motion30.css';
+  expect(said(sheet, face, 'clip-path')).toEqual(['inset(75% 0 5% round 4px)']);
+  expect(said(sheet, button, 'border-color')).toEqual(['transparent']);
+  for (const size of ['height', 'width', 'inset', 'padding'])
+    expect([...said(sheet, face, size), ...said(sheet, button, size)], size).toEqual([]);
+});
+
 it('the tools stand further apart only where the window has room, whatever is live', () => {
   const rail = ":root[data-arrangement='console'] .placed-tools[data-tool-placement='rail']";
   const roomy = ALL.filter((r) => r.selectors.includes(rail) && r.body.includes('--room-tool: '));
