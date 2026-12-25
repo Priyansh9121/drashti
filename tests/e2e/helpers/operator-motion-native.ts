@@ -117,8 +117,6 @@ export async function launchMotionApp(
     (page) => void page.emulateMedia({ reducedMotion: 'no-preference' }).catch(() => undefined),
   );
   const win = await operatorPage(app);
-  // GitHub's Windows asks for reduced motion. A test about that asks for it itself, once this has started.
-  await win.emulateMedia({ reducedMotion: 'no-preference' });
   await operatorReady(win);
   await win.emulateMedia({ reducedMotion: 'no-preference' });
   expect(await win.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(false);
