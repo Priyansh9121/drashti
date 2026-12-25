@@ -204,16 +204,17 @@ const noBand = (win: Page) => expect(win.locator('[data-band]')).toHaveCount(0);
  * bar and the wallpaper's 48 px and the show bar's 54 px: 720 - 56 - 48 - 54 = 562 tall. Read on this Mac at 21b7dcfff,
  * dark and light alike. 25 Dec: the switch of four colours stands before Pro and Simple, at 1280 its one round key: 32 px,
  * 3 px clear of the keys and the bar's 6 px between things, so Stream and Screens stand 41 px further left (938 and 1082
- * before). The keys from Stream to Stage lie in one tray (operator/top-cards.css), 3 px past them on every side. And the
- * left column has a key at its edge that folds it (operator/ArrangementGrid.tsx), 24 px round its divider.
+ * before); the word Screens has the count of them close before it, so it gave up 6 px of its own room at its start (1041
+ * and 68 wide before). The keys from Stream to Stage lie in one tray (operator/top-cards.css), 3 px past them on every
+ * side. And the left column has a key at its edge that folds it (operator/ArrangementGrid.tsx), 24 px round its divider.
  */
 const PLACES = {
   header: [0, 0, 1280, 56],
   name: [50, 14, 60, 26],
   stream: [897, 11, 32, 32],
-  screens: [1041, 11, 68, 32],
-  tray: [0, 0, 0, 0],
-  four: [0, 0, 0, 0],
+  screens: [1047, 11, 62, 32],
+  tray: [822, 8, 290, 38],
+  four: [1118, 11, 32, 32],
   live: [215, 13, 28],
   liveEnd: 8,
   under: [0, 56, 280, 562],
@@ -348,8 +349,8 @@ async function drawnFor(win: Page, a: Appearance) {
   // On a bar of glass a clear pane where its words are light, a white one where they are dark (glass-material.css).
   const pane =
     contrastRatio(paint.hdt, '#ffffff') < contrastRatio(paint.hdt, '#000000')
-      ? 'rgb(255 255 255 / 8%)'
-      : 'rgb(255 255 255 / 44%)';
+      ? 'oklch(1 0 0 / 0.08)'
+      : 'oklch(1 0 0 / 0.44)';
   const smoked = await filledAs(
     win,
     'mat' in paint ? pane : `rgb(from oklch(from ${paint.hdt} calc(1 - l) 0 0) r g b / 20%)`,
