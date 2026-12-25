@@ -61,7 +61,7 @@ type Watching = typeof globalThis & {
   thirds?: Seen[];
   counts?: { at: number; cover: number }[];
   steps?: Step[];
-  frames?: number[];
+  drawnAt?: number[];
   lost?: { at: number; frames: number }[];
 };
 
@@ -121,7 +121,7 @@ const watch = (page: Page) =>
       const uncovered = /rgb\(0, 0, 0\) (-?[\d.]+)%, transparent/u.exec(el.style.maskImage)?.[1] ?? '100';
       return (Number(el.style.opacity || 1) * Math.max(0, Number(uncovered))) / 100;
     };
-    const frames: number[] = (all.frames = []);
+    const frames: number[] = (all.drawnAt = []);
     const look = () => {
       const at = performance.timeOrigin + performance.now();
       frames.push(at);
@@ -160,7 +160,7 @@ const watch = (page: Page) =>
 /** What was seen since it was last asked. */
 const taken = (page: Page) =>
   page.evaluate(() => {
-    const { thirds = [], counts = [], steps = [], lost = [], frames = [] } = globalThis as Watching;
+    const { thirds = [], counts = [], steps = [], lost = [], drawnAt: frames = [] } = globalThis as Watching;
     return {
       thirds: thirds.splice(0),
       counts: counts.splice(0),
