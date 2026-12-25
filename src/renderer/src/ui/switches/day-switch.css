@@ -177,8 +177,9 @@
       position: absolute;
       inset: 0 auto 0 0;
       width: 16px;
-      border: 1.5px solid color-mix(in srgb, var(--day-plain-ink) 45%, transparent);
-      border-right: 0;
+      border-style: solid;
+      border-width: 1.5px 0 1.5px 1.5px;
+      border-color: color-mix(in srgb, var(--day-plain-ink) 45%, transparent);
       border-radius: 16px 0 0 16px;
       pointer-events: none;
     }

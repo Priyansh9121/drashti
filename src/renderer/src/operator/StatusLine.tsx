@@ -223,7 +223,7 @@ export function LiveLineWords({
           of 16 Dec 2026). Which slide it is stays whole. */}
       <Truncate
         text={words}
-        tail={/ · slide \d+ of \d+$/u.exec(words)?.[0]}
+        parts={words.split(/(?= · slide \d+ of \d+$)/u)}
         systemTip={!tip}
         className={cx('font-medium', !onAir && 'text-muted')}
         data-testid="live-text"
