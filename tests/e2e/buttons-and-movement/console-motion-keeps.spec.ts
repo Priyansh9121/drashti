@@ -519,7 +519,7 @@ async function heldPress(page: Page, button: Locator, at: { x: number; y: number
         async () => ({
           scale: Math.round((await faceScale(button)) * 1000) / 1000,
           ...(await button.evaluate((node) => {
-            const { consoleMotion30: motion, consolePointer30: pointer } = document.documentElement.dataset;
+            const { consoleMotion: motion, consolePointer: pointer } = document.documentElement.dataset;
             // Let go only when it has given: CSS shortens the way back of a give cut short.
             const giving = node.getAnimations({ subtree: true }).length;
             return { giving, held: node.matches(':active'), motion, pointer, hidden: document.hidden };

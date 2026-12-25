@@ -50,7 +50,7 @@ async function seenDuring(win: Page, act: () => Promise<void>): Promise<string[]
     const seen = (at.a31Seen = new Set());
     const look = () => {
       for (const node of document.querySelectorAll(traces))
-        for (const { name } of node.attributes) if (name.endsWith('31')) seen.add(name);
+        for (const { name } of node.attributes) if (traces.includes(`[${name}]`)) seen.add(name);
       if (document.querySelector('.card-fan > *')) seen.add('fan');
     };
     at.a31Watch = new MutationObserver(look);

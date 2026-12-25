@@ -70,9 +70,9 @@ async function watch(win: Page): Promise<void> {
     const real = Reflect.get(Element.prototype, 'animate');
     Element.prototype.animate = function (this: HTMLElement, frames, options) {
       const { left, top, width, height } = this.getBoundingClientRect();
-      const { answerLayer31, leaving, testid, copyTestid } = this.dataset;
+      const { answerLayer, leaving, testid, copyTestid } = this.dataset;
       page.moves31.push({
-        what: answerLayer31 ?? leaving ?? testid ?? copyTestid ?? this.tagName,
+        what: answerLayer ?? leaving ?? testid ?? copyTestid ?? this.tagName,
         frames: (Array.isArray(frames) ? frames : [frames ?? {}]).map(
           (frame) => ({ ...frame }) as unknown as Record<string, string>,
         ),
