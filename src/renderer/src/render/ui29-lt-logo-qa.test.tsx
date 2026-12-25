@@ -5,6 +5,9 @@ import { REVIEWED_LOWER_THIRDS } from '../../../shared/lower-third-29';
 import { LOWER_THIRD_TEMPLATES } from '../../../shared/lower-third-templates';
 import { lowerThirdSchema, NEW_LOWER_THIRD } from '../../../shared/lower-thirds';
 import { holdClock } from './clock';
+// Both pieces are read with this file: on a busy computer that alone takes longer than a hook may.
+import '../../../shared/lower-third-template-data-29';
+import './films/FilmLowerThird';
 import { loadFilms } from './films-load';
 import { LowerThirdView } from './LowerThirdView';
 import { loadTemplateDesigns29 } from './template-designs-29';
