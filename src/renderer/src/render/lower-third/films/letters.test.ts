@@ -65,6 +65,7 @@ describe('a long name, cut while its letters come', () => {
   });
 
   it('cuts each letter once, the first at once and the others by their turn', () => {
+    const ways = new Set<unknown>();
     const pen = new Proxy(
       {
         canvas: {},
@@ -73,7 +74,13 @@ describe('a long name, cut while its letters come', () => {
           data: new Uint8ClampedArray(w * h * 4).fill(255),
         }),
       },
-      { get: (to, key): unknown => Reflect.get(to, key) ?? (() => undefined), set: () => true },
+      {
+        get: (to, key): unknown => Reflect.get(to, key) ?? (() => undefined),
+        set: (_, key, value) => {
+          if (key === 'direction' || key === 'textAlign') ways.add(value);
+          return true;
+        },
+      },
     );
     vi.stubGlobal('document', { createElement: () => ({ getContext: () => pen }) });
     const cut: string[] = [];
@@ -84,7 +91,8 @@ describe('a long name, cut while its letters come', () => {
           : () => ({}),
     });
     const row = { text: 'abcdefghij', line: 0, x: 0, width: 200, baseline: 60, size: 40, weight: 700 };
-    const letters = solidLetters(gl, [{ ...row, family: 'sans-serif', spacing: 0 }], 1);
+    const rest = { family: 'sans-serif', spacing: 0 };
+    const letters = solidLetters(gl, [{ ...row, ...rest, direction: 'ltr' }], 1);
     expect(cut).toHaveLength(0);
     const after = [0, 0.3, 0.3, 0.6, 1, 1].map((turn) => {
       letters.until(turn);
@@ -92,5 +100,8 @@ describe('a long name, cut while its letters come', () => {
     });
     expect(after).toEqual([1, 3, 3, 6, 10, 10]);
     expect(new Set(cut).size).toBe(10);
+    // A row from the right is written so, and still from its left end.
+    solidLetters(gl, [{ ...row, ...rest, text: 'مرحبا!', direction: 'rtl' }], 1).until(1);
+    expect([...ways]).toEqual(['ltr', 'left', 'rtl']);
   });
 });

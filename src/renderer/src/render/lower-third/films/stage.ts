@@ -109,7 +109,9 @@ function writeWords(canvas: HTMLCanvasElement, words: FilmWords, pixels: number)
   if (!pen) return;
   pen.scale(pixels, pixels);
   pen.fillStyle = '#ffffff';
+  pen.textAlign = 'left';
   for (const row of words.rows) {
+    pen.direction = row.direction;
     pen.font = `${String(row.weight)} ${String(row.size)}px ${row.family}`;
     pen.letterSpacing = `${String(row.spacing * row.size)}px`;
     pen.fillText(row.text, row.x, row.baseline);

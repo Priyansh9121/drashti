@@ -92,6 +92,16 @@ it('parts a word too long for its plate between two letters, never inside one, a
   expect(rows(words(40))).toEqual([words(20), words(20)]);
 });
 
+it('a name is read its own way, from its first letter, and so is each of its two rows', () => {
+  const ways = (line: string) => laid(filmOf('CL-01'), [line]).rows.map((row) => row.direction);
+  expect(ways('هذه كلمات تجريبية فقط، للمكان!')).toEqual(['rtl']);
+  expect(ways('"מילים Placeholder words לדוגמה!"')).toEqual(['rtl']);
+  expect(ways('מילים Placeholder words '.repeat(5))).toEqual(['rtl', 'rtl']);
+  expect(ways('இது மாதிரிச் சொற்கள் மட்டும்!')).toEqual(['ltr']);
+  expect(ways('Placeholder كلمات تجريبية فقط words!')).toEqual(['ltr']);
+  expect(ways('2026')).toEqual(['ltr']);
+});
+
 it('every design with a story of its own has its drawing, and every drawing its design', () => {
   expect(Object.keys(FILMS).sort()).toEqual(designs.map((d) => d.id).sort());
 });
