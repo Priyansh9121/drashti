@@ -129,7 +129,7 @@ const wordsOn = (win: Page): Promise<Word[]> =>
         if (!seen) continue;
         found.push({
           text: text.slice(0, 32),
-          where: `${el.closest('[data-testid]')?.getAttribute('data-testid') ?? ''} ${el.className.toString().split(' ').slice(0, 2).join('.')}`,
+          where: `${el.closest('[data-testid]')?.getAttribute('data-testid') ?? ''} ${(el.getAttribute('class') ?? '').split(' ').slice(0, 2).join('.')}`,
           inks,
           x: r.left,
           y: r.top,
