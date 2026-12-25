@@ -41,8 +41,8 @@
     background: color-mix(in srgb, var(--day-plain-ink) 14%, transparent);
     box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--day-plain-ink) 55%, transparent);
   }
-  /* The evening's light, along the foot of the pill. */
-  & svg[data-day-part='evening'] {
+  /* The evening's light, along the foot of the pill: as strong a rule as the one for whole parts above, or it is one. */
+  & > span > svg[data-day-part='evening'] {
     inset: calc(var(--day-high) * 0.6) auto auto 0;
     width: calc(var(--day-high) * 2);
     height: calc(var(--day-high) * 0.375);
