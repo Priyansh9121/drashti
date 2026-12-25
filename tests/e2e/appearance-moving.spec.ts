@@ -224,7 +224,7 @@ test('a saved alpha.28 live appearance (Diwali, Moving On) opens without error a
       await expectHeld(win, 0, `${set.id}: a colour of glass moves nothing`);
     }
     // The Moving On that was kept is at work: the first black and white of metal have their light as they are chosen.
-    for (const id of ['s76', 's77']) {
+    for (const id of ['s76', 's79']) {
       await choose(win, id);
       await expect(html(win)).toHaveAttribute('data-look-motion', 'sweep');
       await expect(sheet.getByTestId('appearance-moving-words')).toContainText(
