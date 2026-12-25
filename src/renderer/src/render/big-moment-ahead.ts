@@ -86,7 +86,7 @@ export function useBigMomentsAhead(next: UpNext | null, canvas: Size): void {
   const aspect = canvas.width / canvas.height;
   const used = useRef<readonly ChipChange[]>([]);
   useEffect(() => {
-    used.current = (next?.kind === 'slide' && next.chipChanges) || [];
+    used.current = (next?.kind === 'slide' ? next.chipChanges : undefined) ?? [];
   }, [next]);
   useEffect(() => (plays ? chipChangesAhead(aspect, () => used.current) : undefined), [plays, aspect]);
   useEffect(() => (wanted ? worldsAhead() : undefined), [wanted]);

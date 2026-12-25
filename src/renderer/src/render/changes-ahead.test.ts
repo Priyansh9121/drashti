@@ -20,7 +20,7 @@ const seen = vi.hoisted(() => ({
   fails: '',
   /** How often a drawing is asked for before it is there. */
   slow: 3,
-  layers: {} as object,
+  layers: {},
   timers: [] as object[],
   now: 0,
 }));
