@@ -155,7 +155,7 @@ export function Waiting({
 }
 
 /** How long a wait goes unsaid: most answers come sooner, and a word that flashes up and away is noise. */
-const LONG_WAIT_MS = 500;
+const LONG_WAIT_MS = 400;
 /** Whether the wait has gone on that long, or is `known` to be long from its start. */
 export function useLongWait(known = false): boolean {
   const [long, setLong] = useState(known);

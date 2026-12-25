@@ -12,7 +12,7 @@ import { useNow } from '../../render/timer/useNow';
 import { plural } from '../../ui/drawing/text';
 import { useLongWait, WaitWords } from '../../ui/numbers/Waiting';
 
-/** A wait goes unsaid for its first half second; the line keeps its room, so nothing under it moves. */
+/** A wait goes unsaid for its first 0.4 s; the line keeps its room, so nothing under it moves. */
 const Reading = () => (useLongWait() ? <WaitWords>Reading…</WaitWords> : '\u00a0');
 
 /** The only clock here ticks once a second, in this small operator-only line. */

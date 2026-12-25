@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fitInTool31, inTool31 } from './notice-place';
+import { countHidden31, fitInTool31, inTool31, showHidden31, useNoticePlace } from './notice-place';
 
 /**
  * Pro Mode's notices' place (alpha.31, the owner's walk: at 1440 × 831 the status cards filled it, the import's messages
@@ -204,5 +204,75 @@ describe('a status card that comes while a long message stands there', () => {
     expect(stands(0, [46])).toBe(0);
     expect(stands(222, [46])).toBe(0);
     expect(stands(222, [])).toBe(-40);
+  });
+});
+
+describe('how many cards are out of sight in the place', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    useNoticePlace.setState({ hidden: 0 });
+  });
+
+  /** A stand-in for the place, `tall` px of it over an open tool, scrolled from its end, its cards from the top down. */
+  const placeOf = (tall: number, cards: { height: number; behind?: boolean }[], open?: '0' | '1') => {
+    vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => open ?? '' }));
+    const TOP = 400;
+    const place = {
+      scrollTop: 0,
+      firstElementChild: { hasAttribute: () => open !== undefined },
+      getBoundingClientRect: () => ({ top: TOP, bottom: TOP + tall, height: tall }),
+      querySelectorAll: () =>
+        cards.map(({ height, behind = false }, nth) => {
+          const under = cards.slice(nth + 1).reduce((sum, card) => sum + card.height + 4, UNDER);
+          return {
+            matches: () => behind,
+            getBoundingClientRect: () => {
+              const bottom = TOP + tall - under - place.scrollTop;
+              return { top: bottom - height, bottom, height };
+            },
+          };
+        }),
+    };
+    return place as unknown as HTMLElement;
+  };
+  const hidden = (place: HTMLElement) => {
+    countHidden31(place);
+    return useNoticePlace.getState().hidden;
+  };
+
+  it('counts what is not in sight, none where all are, and a card not drawn never', () => {
+    // 1024 × 645 with a tool open: the front message and one of three status cards.
+    const three = [{ height: 30 }, { height: 24 }, { height: 30 }, { height: LINE }];
+    expect(hidden(placeOf(72, three))).toBe(2);
+    expect(hidden(placeOf(134, three))).toBe(0);
+    expect(hidden(placeOf(38, [{ height: 0 }, { height: LINE }]))).toBe(0);
+    expect(hidden(placeOf(0, []))).toBe(0);
+  });
+
+  it('counts a message folded behind the front one only where they are open: folded, “3 more” says so', () => {
+    const all = [
+      { height: 30 },
+      { height: 30, behind: true },
+      { height: 30, behind: true },
+      { height: LINE },
+    ];
+    expect(hidden(placeOf(38, all, '0'))).toBe(1);
+    expect(hidden(placeOf(38, all, '1'))).toBe(3);
+  });
+
+  it('counts a long message that fills the place as seen', () => {
+    expect(hidden(placeOf(44, [{ height: 30 }, { height: 222 }]))).toBe(1);
+  });
+
+  it('brings the next one up at each press, whole, and the lowest again after the last', () => {
+    const place = placeOf(38, [{ height: 30 }, { height: 24 }, { height: 30 }, { height: LINE }]);
+    const seen: number[] = [];
+    for (let press = 0; press < 5; press++) {
+      showHidden31(place);
+      expect(hidden(place), 'one in sight, three not').toBeGreaterThanOrEqual(2);
+      seen.push(place.scrollTop);
+    }
+    // Each card's top 4 px under the place's: the lowest is at 0.
+    expect(seen).toEqual([-38, -66, -100, 0, -38]);
   });
 });

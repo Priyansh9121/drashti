@@ -71,6 +71,10 @@ async function confirm(pending: Pending): Promise<void> {
   });
 }
 
+export function cancelMediaRemoval(): void {
+  usePending.setState({ pending: null });
+}
+
 /** "Delete “Darshan.jpg”?", saying where it is used. Cancel has the focus; Undo brings it back. */
 export function MediaRemoveConfirm({ undoKey }: { undoKey: string }) {
   const pending = usePending((s) => s.pending);
@@ -82,9 +86,7 @@ export function MediaRemoveConfirm({ undoKey }: { undoKey: string }) {
     <ConfirmDialog
       title={`Delete ${what}?`}
       confirmLabel="Delete"
-      onCancel={() => {
-        usePending.setState({ pending: null });
-      }}
+      onCancel={cancelMediaRemoval}
       onConfirm={() => void confirm(pending)}
       testId="media-remove-confirm"
     >

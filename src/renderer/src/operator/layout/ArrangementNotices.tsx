@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { useNoticePlace } from '../notices/notice-place';
+import { NoticesHidden31 } from '../notices/NoticeMore';
 
 /** The same notice/status-card portal, outside the tool scroller and below fixed LIVE. */
 export function ArrangementNotices() {
@@ -22,11 +23,17 @@ export function ArrangementNotices() {
   return (
     // A container (`notices`) by its width, the LIVE column's (300 to 620 px), so what it holds can give way to it: the
     // screens' line's Set up Stage screen… (ScreensSaid.tsx SET_UP_STAGE_PARTS).
-    <div
-      ref={foot}
-      data-testid="notice-place"
-      data-in-tool=""
-      className="relative flex shrink-0 flex-col-reverse overflow-x-hidden overflow-y-auto @container/notices"
-    />
+    <>
+      <div
+        ref={foot}
+        data-testid="notice-place"
+        data-in-tool=""
+        className="relative flex shrink-0 flex-col-reverse overflow-x-hidden overflow-y-auto @container/notices"
+      />
+      {/* On its foot, with no height of its own: it takes no room, and does not scroll away. */}
+      <div className="relative z-10 h-0 shrink-0">
+        <NoticesHidden31 />
+      </div>
+    </>
   );
 }
