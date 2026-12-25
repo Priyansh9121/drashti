@@ -26,7 +26,7 @@ import { removeSync } from './state-file';
  * and nothing else. Real files; the rows "as on Windows" have rmSync refuse as it did there, so its way is walked on a
  * Mac too.
  */
-const windows = vi.hoisted(() => ({ on: false }));
+const windows = vi.hoisted((): { on: boolean; goes: string | null } => ({ on: false, goes: null }));
 vi.mock('node:fs', async (original) => {
   const real = await original<typeof Fs>();
   const readOnly = (path: string): boolean => {
@@ -38,7 +38,9 @@ vi.mock('node:fs', async (original) => {
   return {
     ...real,
     rmSync: (path: string, options: Fs.RmOptions) => {
-      if (windows.on && readOnly(path))
+      // Refused, and gone by itself a moment later.
+      if (path === windows.goes) real.unlinkSync(path);
+      if (path === windows.goes || (windows.on && readOnly(path)))
         throw Object.assign(new Error('placeholder refusal'), { code: 'EPERM' });
       real.rmSync(path, options);
     },
@@ -54,6 +56,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   windows.on = false;
+  windows.goes = null;
   chmodSync(dir, 0o700);
   removeSync(dir);
 });
@@ -93,6 +96,19 @@ describe('what is taken away though it may only be read (alpha.31)', () => {
       expect(readdirSync(dir)).toEqual([]);
     },
   );
+
+  it('one refused and gone a moment later keeps none of the others', () => {
+    const gone = join(dir, 'gone');
+    mkdirSync(gone);
+    for (const name of ['a.txt', 'b.txt', 'c.txt']) {
+      writeFileSync(join(gone, name), 'placeholder');
+      chmodSync(join(gone, name), 0o444);
+    }
+    windows.on = true;
+    windows.goes = join(gone, 'b.txt');
+    removeSync(gone);
+    expect(readdirSync(dir)).toEqual([]);
+  });
 
   it('what the system refuses is refused still: one a program holds (Windows), or in a folder that is not to go', () => {
     const file = join(dir, 'held.txt');

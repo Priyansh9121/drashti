@@ -171,7 +171,10 @@ export function removeSync(path: string): void {
   try {
     rmSync(path, { recursive: true, force: true });
   } catch {
-    if (!lstatSync(path).isDirectory()) {
+    const found = lstatSync(path, { throwIfNoEntry: false });
+    // Gone since: what held it was done with it.
+    if (!found) return;
+    if (!found.isDirectory()) {
       unlinkSync(path);
       return;
     }
