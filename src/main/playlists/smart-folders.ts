@@ -1,12 +1,13 @@
 import type { FSWatcher } from 'node:fs';
 import { watch } from 'node:fs';
-import { readdir, realpath, stat } from 'node:fs/promises';
+import { realpath, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative as pathInside, sep } from 'node:path';
 import type { AutomaticImportNotice, ImportItemReport, ImportOptions } from '../../shared/library/import';
 import type { NewItem, SmartFromDrop, SmartPlaylistView } from '../../shared/playlists/playlists';
 import { SMART_MAX_FILES } from '../../shared/playlists/playlists';
 import type { Db } from '../db/base/database';
 import type { PlaylistRepo } from '../db/playlists/playlists';
+import { folderEntries } from '../files/folder-entries';
 import { formatOf } from '../import/files/scan';
 import type { CutSeen } from '../import/files/whole-file';
 import { UNFINISHED_MS, wholeNow } from '../import/files/whole-file';
@@ -158,7 +159,7 @@ export async function filesIn(
   const files = new Map<string, Found>();
   let tooMany = false;
   const walk = async (dir: string, prefix: string): Promise<void> => {
-    const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+    const entries = await folderEntries(dir).catch(() => []);
     for (const e of entries) {
       if (tooMany) return;
       if (e.name.startsWith('.')) continue;
@@ -190,7 +191,7 @@ export async function filesIn(
  * systems leave are passed over, as filesIn does; it stops at the first file a smart playlist follows.
  */
 export async function folderHolds(folder: string): Promise<'follows' | 'imports' | 'nothing'> {
-  const entries = await readdir(folder, { withFileTypes: true }).catch(() => []);
+  const entries = await folderEntries(folder).catch(() => []);
   let holds: 'imports' | 'nothing' = 'nothing';
   for (const e of entries) {
     if (e.name.startsWith('.')) continue;

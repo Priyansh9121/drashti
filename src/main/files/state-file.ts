@@ -1,5 +1,5 @@
 import { closeSync, existsSync, openSync, readSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { rm, writeFile } from 'node:fs/promises';
+import { rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { fileStamp } from '../../shared/words/format';
@@ -150,8 +150,11 @@ export function renameThroughLock(from: string, to: string, waits?: readonly num
 }
 
 /** throughLock, off Main's thread (the day's chat; the remembered Wi-Fi details, F4: wifi-credential-store.ts). */
-export async function throughLockLater(step: () => Promise<void>): Promise<void> {
-  for (const ms of LOCK_WAITS_MS) {
+export async function throughLockLater(
+  step: () => Promise<void>,
+  waits: readonly number[] = LOCK_WAITS_MS,
+): Promise<void> {
+  for (const ms of waits) {
     try {
       await step();
       return;
@@ -162,6 +165,13 @@ export async function throughLockLater(step: () => Promise<void>): Promise<void>
   }
   await step();
 }
+
+/**
+ * A big file just copied, moved into its place off Main's thread. A virus scanner or OneDrive may read it for seconds,
+ * and one refusal threw the whole scheduled backup away (alpha.31): it waits 5.7 s at most.
+ */
+export const renameWhenLetGo = (from: string, to: string): Promise<void> =>
+  throughLockLater(() => rename(from, to), [25, 50, 100, 500, 1000, 2000, 2000]);
 
 /**
  * Write a state file that holds a secret (the security audit's SEC-3, X08): whole (written beside it, then moved into
