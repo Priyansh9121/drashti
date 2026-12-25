@@ -82,12 +82,6 @@ const realLater = (fn: () => void, ms: number) => {
   };
 };
 
-/** Whether a change put an output on a display: some display shows something it did not (another screen, group or role). */
-export function putsOutputOn(was: Placed, now: Placed): boolean {
-  for (const [display, shows] of now) if (was.get(display) !== shows) return true;
-  return false;
-}
-
 /**
  * Whether a change put an output on the display the controls are on (Session 55): it shows something it did not
  * (another screen, group or role). Only such a change asks Keep these screens?.

@@ -217,7 +217,16 @@ const saveEverything = (win: Page, tag: string, files: string[], third: unknown)
       const list = (await d.playlists.tree())[0]?.id ?? '';
       await go('a new song', () => d.library.newFromWords(`Song ${tag}`, 'Placeholder line'), `Song ${tag}`);
       await go('a new name', () => d.library.renamePresentation(song, `Renamed ${tag}`), `Renamed ${tag}`);
-      await go('words changed', () => d.library.saveWords(song, `Placeholder words ${tag}`));
+      await go('words changed', async () => {
+        const opened = await d.library.slidesForEdit(song);
+        if (!opened.ok) return opened;
+        const slides = opened.doc.groups.flatMap((g) => g.slides);
+        const box = slides.flatMap((s) => s.elements).find((el) => el.kind === 'text');
+        if (box?.kind !== 'text') throw new Error('no words');
+        box.text = `Placeholder words ${tag}`;
+        delete box.runs;
+        return d.library.saveSlides(song, opened.doc, opened.stamp);
+      });
       await go('a playlist', () => d.playlists.create(`List ${tag}`, null, false), `List ${tag}`);
       await go('a playlist item', () =>
         d.playlists.addItems(list, null, [{ kind: 'header', label: `Header ${tag}` }]),

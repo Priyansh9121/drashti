@@ -49,17 +49,15 @@
 
   /*
    * Elevation, one scale: 0 the ground (--depth-ground: the palette's own ink, in the gaps), 1 the middle (the
-   * panel), 2 the side columns (one surface up), 3 what is raised in them (cards, fields, a control at rest); a panel's
-   * edge is the light along its top (--elev-light). LIVE's red at its tint (the live row) and its ring (round the live
-   * picture): the palette's LIVE frame hue in dark appearances, and the existing red paint in light ones.
+   * panel), 2 the side columns (one surface up), 3 what is raised in them (cards, fields, a control at rest). LIVE's red
+   * at its tint (the live row) and its ring (round the live picture): the palette's LIVE frame hue in dark appearances,
+   * and the existing red paint in light ones.
    */
   :root[data-window-look='depth'][data-base='dark'] {
-    --elev-light: #ffffff17;
     --state-live-tint: #d42a311c;
     --state-live-ring: color-mix(in srgb, var(--color-live-edge) 45%, transparent);
   }
   :root[data-window-look='depth'][data-base='light'] {
-    --elev-light: #ffffff;
     --state-live-tint: #d42a3114;
     --state-live-ring: #d42a314b;
   }

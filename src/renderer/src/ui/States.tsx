@@ -14,8 +14,7 @@ import './states.css';
 /**
  * Nothing here yet: what this place is for, and how to fill it (alpha.28 UI P2, welcome audit E0): three beats, what is
  * empty (its title, a heading), why it matters (one line), and ONE way on (`action`, the place's own existing handler).
- * Its icon sits on a quiet tile (`data-empty-tile`) that each Layout draws its own way (ui/states.css): Saral's warm
- * tile, Ek's larger one, Rekha's square ruled one. No gradient and no layer of its own: the GPU warm-up draws the same
+ * Its icon sits on a quiet, warm tile (`data-empty-tile`, ui/empty-tile.ts). No gradient and no layer of its own: the GPU warm-up draws the same
  * tile (ui/structure-warm-up.tsx).
  */
 export function EmptyState({
@@ -67,7 +66,7 @@ export function EmptyState({
         </span>
       )}
       {/* A heading (E0c), so a screen reader's list of headings finds the place and what it lacks; a sentence-case
-          title, so each Layout draws it in its titles' face (font-display), never as a section label (ruling 16:0x). */}
+          title, so it is drawn in the titles' face (font-display), never as a section label (ruling 16:0x). */}
       <h3
         className={cx('font-display font-medium text-balance text-fg', compact ? 'text-sm' : 'text-base')}
         data-empty-title=""

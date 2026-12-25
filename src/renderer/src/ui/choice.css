@@ -52,7 +52,7 @@
 }
 
 @media (forced-colors: none) {
-  /* A press sinks it by Sutra's token, pressed in and a step deeper (Rekha sinks none: its token is 0). */
+  /* A press sinks it by Sutra's token, pressed in and a step deeper. */
   :root[data-chip='yes'] [data-choice-card]:not([data-show-control]):not(:disabled):active {
     translate: 0 var(--press-sink);
     background-color: var(--d-press, var(--color-panel-3));

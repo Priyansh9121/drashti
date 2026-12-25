@@ -356,17 +356,24 @@ async function slideChangesDuringImport(
   // writes.
   const editSamples: { kind: 'words' | 'playlist'; ms: number; during: boolean; ok: boolean }[] = [];
   const wordsId = (await d.library.listPresentations()).find((p) => p.id !== id)?.id ?? '';
-  const words = edits ? await d.library.words(wordsId) : null;
   const made = edits ? await d.playlists.create('Placeholder edits', null, false) : null;
   const playlistId = made?.ok ? (made.ids[0] ?? '') : '';
   let editCount = 0;
   const editOnce = async (during: boolean) => {
     const n = editCount++;
     const kind = (['words', 'playlist'] as const)[n % 2] ?? 'words';
+    // A slide's words changed, as the slide editor saves them; opening it is not counted.
+    const opened = kind === 'words' ? await d.library.slidesForEdit(wordsId) : null;
+    const box = opened?.ok
+      ? opened.doc.groups.flatMap((g) => g.slides.flatMap((s) => s.elements)).find((el) => el.kind === 'text')
+      : undefined;
+    if (box?.kind === 'text') {
+      box.text = `Placeholder edit ${String(n)}`;
+      delete box.runs;
+    }
     const t0 = performance.now();
     let ok = false;
-    if (kind === 'words' && words?.ok)
-      ok = (await d.library.saveWords(wordsId, `${words.text}\n\nPlaceholder edit ${String(n % 2)}`)).ok;
+    if (opened?.ok && box) ok = (await d.library.saveSlides(wordsId, opened.doc, opened.stamp)).ok;
     else if (kind === 'playlist' && playlistId)
       ok = (await d.playlists.rename(playlistId, `Placeholder edits ${String(n)}`)).ok;
     editSamples.push({ kind, ms: performance.now() - t0, during, ok });

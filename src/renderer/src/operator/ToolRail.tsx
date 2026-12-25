@@ -205,7 +205,7 @@ function LegacyToolRail({
                     aria-hidden="true"
                     data-tool-open-bar=""
                     // In from each side by the button's own corner (ui29 audit TL4), so its ends clear the curve in every
-                    // look and Layout (Parijat's and Ek's rounder corners), never 4 px into a 6–12 px corner.
+                    // look, never 4 px into a 6–12 px corner.
                     className={`pointer-events-none absolute inset-x-[var(--radius-md)] bottom-0 h-0.5 rounded-full ${GOLD_BAR}`}
                   />
                 )}

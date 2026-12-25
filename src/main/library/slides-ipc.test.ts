@@ -11,7 +11,7 @@ import { themeLook } from './themes';
 
 /*
  * The slide editor's guard (Sessions 31–36, TST-11's races): the editor saves only over the presentation it
- * opened. Whichever comes first, the editor's save or another change (an import, Edit words, a theme), the
+ * opened. Whichever comes first, the editor's save or another change (an import, a theme), the
  * later one never quietly undoes the earlier: a save over a presentation changed since the editor opened it
  * is refused (changedElsewhere), even when the other change landed in the same millisecond as the opening.
  * Placeholder words only.
@@ -35,6 +35,8 @@ function setup() {
     name: 'Placeholder',
     groups: [{ name: 'Verse', slides: [{ elements: textSlide('s1', 'Placeholder one').elements }] }],
   });
+  const changed = vi.fn(),
+    saved = vi.fn();
   registerSlidesIpc({
     db,
     presentations,
@@ -42,7 +44,8 @@ function setup() {
     settings: new SettingsRepo(db),
     fromOperator: () => true,
     lookFor: (_theme, size) => themeLook({ ...DEFAULT_THEME }, size.width, size.height),
-    changed: () => undefined,
+    changed,
+    saved,
   });
   const call = (channel: string, ...args: unknown[]): unknown => handlers.get(channel)?.(OPERATOR, ...args);
   const open = () => {
@@ -61,7 +64,7 @@ function setup() {
   };
   const save = (r: EditSlidesResult & { ok: true }, text: string) =>
     call('library:save-slides', id, words(r, text), r.stamp) as SaveSlidesResult;
-  /** Another change to the presentation (an import, Edit words, a theme): its content written again. */
+  /** Another change to the presentation (an import, a theme): its content written again. */
   const elsewhere = () => {
     const rows = presentations.content(id);
     if (!rows) throw new Error('gone');
@@ -74,7 +77,7 @@ function setup() {
   };
   const saveDoc = (r: EditSlidesResult & { ok: true }, doc: typeof r.doc) =>
     call('library:save-slides', id, doc, r.stamp) as SaveSlidesResult;
-  return { db, id, open, save, saveDoc, elsewhere, stored, presentations };
+  return { db, id, open, save, saveDoc, elsewhere, stored, presentations, changed, saved };
 }
 
 beforeEach(() => {
@@ -145,5 +148,23 @@ describe('the slide editor’s guard', () => {
       ok: false,
       changedElsewhere: true,
     });
+  });
+
+  it('a save the full drive refuses half way loses no word, tells nobody, and is kept when it is pressed again', () => {
+    const t = setup();
+    const opened = t.open();
+    const before = t.presentations.content(t.id);
+    // The old rows are out and the first new ones in when the drive is full.
+    t.db.exec(
+      "CREATE TEMP TRIGGER full BEFORE INSERT ON main.elements BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END",
+    );
+    expect(() => t.save(opened, 'Placeholder from the editor')).toThrow(/full/u);
+    expect(t.presentations.content(t.id)).toEqual(before);
+    expect(t.changed).not.toHaveBeenCalled();
+    expect(t.saved).not.toHaveBeenCalled();
+    t.db.exec('DROP TRIGGER full');
+    expect(t.save(opened, 'Placeholder from the editor')).toMatchObject({ ok: true });
+    expect(t.stored()).toBe('Placeholder from the editor');
+    expect(t.changed).toHaveBeenCalledExactlyOnceWith([t.id]);
   });
 });

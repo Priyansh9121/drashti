@@ -59,7 +59,7 @@ import {
 import { musicPlaySchema } from '../../shared/music';
 import { PHONE_LIBRARY_IDS_MAX } from '../../shared/network-desktop';
 import { PLAYLIST_IDS_MAX, type PlaylistItemInfo, type PlaylistNode } from '../../shared/playlists';
-import type { ArrivedFile, ArrivedOutcome, SharedPlaylist, UploadPolicy } from '../../shared/phone-files';
+import type { SharedPlaylist } from '../../shared/phone-files';
 import type { ScreenSwitches } from '../../shared/screen-switches';
 import type { SimpleFeature } from '../../shared/simple-features';
 import type { SearchResult } from '../../shared/search';
@@ -231,13 +231,10 @@ export interface NetworkDeps {
    * (index.ts scheduleNow, DRASHTI_TEST_ARTI_CLOCK, never in a packaged Drashti). Left out: now.
    */
   chatNow?(): number;
-  /** Files between Drashti and its phones (Session 54, phone-files.ts): shared playlists, and files phones add. */
+  /** The playlists an earlier Drashti shared with its phones (Session 54, phone-files.ts). */
   files?: {
-    policy(): UploadPolicy;
     shared(): SharedPlaylist[];
     sharedItems(playlistId: string): PlaylistItemInfo[] | null;
-    /** `note`: what the phone reads meanwhile (a deck waiting for the stream to end). */
-    arrived(file: ArrivedFile, note: (message: string) => void): Promise<ArrivedOutcome>;
   };
   /**
    * Whether Simple Mode refuses this window channel now (the same table the windows' requests go through): with the
@@ -341,8 +338,7 @@ export const OP_CHANNEL: Record<DeviceOp, InvokeChannel | null> = {
   'lowerThird.show': IPC.engine.command,
   music: IPC.music.view,
   'repeat.start': IPC.engine.command,
-  // Session 54: a shared playlist is read as a playlist is (Simple Mode reads too). Files a phone adds carry on in
-  // Simple Mode while the switch is on, as the drop folder's do.
+  // Session 54: a shared playlist is read as a playlist is (Simple Mode reads too). No phone may add a file (alpha.23).
   shared: IPC.playlists.items,
   'shared.items': IPC.playlists.items,
   uploads: null,
@@ -943,24 +939,13 @@ export class NetworkService implements EngineTransport {
     return { ok: true, status: this.status() };
   }
 
-  /** The stream on or off air, or the open playlist, changed: the worker is told, and the phones read it again. */
-  uploadsChanged(): void {
-    this.pushUploads();
-    this.hint('files');
-  }
-
   private letIn(): boolean {
     return this.deps.letIn?.() ?? true;
   }
 
-  /** Drashti let in or stopped (Session 54): the worker hears at once, and an upload on its way stops with it. */
+  /** Drashti let in or stopped (Session 54): the worker hears at once. */
   accessChanged(): void {
     this.worker?.send({ type: 'access', letIn: this.letIn() });
-    this.uploadsChanged();
-  }
-
-  private pushUploads(): void {
-    if (this.deps.files) this.worker?.send({ type: 'uploads', policy: this.deps.files.policy() });
   }
 
   setPort(raw: unknown): NetworkResult {
@@ -1025,7 +1010,6 @@ export class NetworkService implements EngineTransport {
     // The paired devices and the show first: a device that reconnects the moment the server listens
     // (after a restart) is known, never refused as unpaired, and gets the show at once.
     this.pushDevices();
-    this.pushUploads();
     worker.send({ type: 'access', letIn: this.letIn() });
     worker.send({ type: 'engine', message: this.deps.engine.snapshot() });
     const options = this.deps.serverOptions(this.port);
@@ -1099,7 +1083,6 @@ export class NetworkService implements EngineTransport {
           this.secureStarted(m.result.secure);
           // Again, in case either changed while it started.
           this.pushDevices();
-          this.pushUploads();
           worker.send({ type: 'engine', message: this.deps.engine.snapshot() });
           this.deps.log('info', `Network: listening on port ${m.result.port}`);
         } else {
@@ -1151,28 +1134,9 @@ export class NetworkService implements EngineTransport {
       case 'log':
         this.deps.log(m.level, `Network: ${m.message}`);
         return;
-      case 'arrived':
-        void this.arrived(worker, m.file);
-        return;
       case 'stopped':
         return;
     }
-  }
-
-  /** A file a phone added has all arrived (Session 54): imported, and what came of it told to the phone. */
-  private async arrived(worker: NetworkWorker, file: ArrivedFile): Promise<void> {
-    let outcome: ArrivedOutcome;
-    try {
-      outcome = this.deps.files
-        ? await this.deps.files.arrived(file, (message) => {
-            if (this.worker === worker) worker.send({ type: 'upload-note', id: file.id, message });
-          })
-        : { ok: false, message: 'Drashti cannot take files from phones here.' };
-    } catch (error) {
-      this.deps.log('warn', `Network: a file from a phone could not be added (${(error as Error).message})`);
-      outcome = { ok: false, message: COULD_NOT };
-    }
-    if (this.worker === worker) worker.send({ type: 'upload-outcome', id: file.id, outcome });
   }
 
   private async ask(

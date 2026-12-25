@@ -39,7 +39,6 @@ import { useWhatIsThis } from '../help/WhatIsThis';
 import { HOLD_WARM_UP, NO_GPU_ENDS_HOLD, SKIP_WARM_UP } from '../render/warm-up-mode';
 import { DEFAULT_LIVE_GROUP_LOOK } from '../../../shared/looks';
 import { PipDragHandle, PipLiveStrip } from './PipLive';
-import { PlayingBars } from '../markers/PlayingBars';
 import { PanelKindKeeper, PanelWarmUp } from './PanelWarmUp';
 import { useInputNamed } from '../video-inputs/video-inputs-store';
 import { notOnScreensNow } from '../../../shared/not-on-screens';
@@ -92,14 +91,12 @@ export const liveDotClass = (lit: boolean): string =>
   );
 
 /**
- * `bars`: the time bar for what plays under the picture (Session 54), as Simple Mode has it. Pro Mode draws it under
- * Next and Back instead (operator/App.tsx), so they never move when something starts playing (Session 54's review).
+ * LIVE's picture. The time bar for what plays is under Next and Back instead (operator/App.tsx), so they never move when
+ * something starts playing (Session 54's review).
  */
 export function LivePreview({
-  bars = false,
   oops = null,
 }: {
-  bars?: boolean;
   /**
    * At the end of the LIVE word's line: Oops in the practice show (alpha.28 UI P5, Direction A; operator/NextBack.tsx),
    * the live zoom's buttons in the show (operator/PersistentLive.tsx).
@@ -352,8 +349,6 @@ export function LivePreview({
           ))}
         </span>
       </div>
-      {/* The time bar for what plays (Session 54), where a page asks for it under the picture. */}
-      {bars && <PlayingBars />}
     </section>
   );
 }

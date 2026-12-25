@@ -20,10 +20,11 @@ import { importItem } from './import-details';
 import { makeTestVideo } from './test-media';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { expectFits } from './fit';
+import { wordsByLanguage } from './words-by-language';
 
 /*
  * A kirtan's language tracks (Session 8): a copied slide keeping its lines, the words never drifting between the slide
- * editor and the tracks (they are one copy), lyrics in two scripts coming in as a kirtan, and the library filtering and
+ * editor and its languages (they are one copy), lyrics in two scripts coming in as a kirtan, and the library filtering and
  * searching by kirtan details. Session 55 (Part 12, the owner's decision): the open presentation's Kirtan and Edit
  * words buttons are gone, with the Kirtan dialog and the words by language; their data stays in the library, unseen,
  * and a library holding it opens as before. The seeded sample kirtan and placeholder words only.
@@ -44,13 +45,8 @@ async function open(win: Page, name: RegExp | string): Promise<string> {
   return (await grid.getAttribute('data-presentation-id')) ?? '';
 }
 
-/** Each slide's lines by language, as the main process reads them. */
-async function tracks(win: Page, id: string) {
-  return win.evaluate(async (pid) => {
-    const r = await (globalThis as PageGlobals).drashti.kirtans.tracks(pid);
-    return r.ok ? r.slides.map((s) => s.lines) : null;
-  }, id);
-}
+/** Each slide's lines by language. */
+const tracks = async (win: Page, id: string) => (await wordsByLanguage(win, id)).map((s) => s.lines);
 
 test('the open presentation’s Kirtan and Edit words are gone (Session 55): nowhere in the window, its menus or the app’s; a kirtan’s details and words stay in the library, which opens as before', async () => {
   const { app } = await launchApp();
@@ -58,15 +54,12 @@ test('the open presentation’s Kirtan and Edit words are gone (Session 55): now
   await operatorReady(win);
   const id = await open(win, KIRTAN);
   // Its details and its words by language are still there (the library keeps them, unseen).
-  const kept = await win.evaluate(async (pid) => {
-    const d = (globalThis as PageGlobals).drashti;
-    const [doc, byLang] = await Promise.all([d.library.getPresentation(pid), d.kirtans.tracks(pid)]);
-    return {
-      kirtan: doc?.kirtan !== null && doc?.kirtan !== undefined,
-      tracks: byLang.ok ? byLang.slides.length : 0,
-    };
-  }, id);
-  expect(kept).toEqual({ kirtan: true, tracks: 3 });
+  const kept = await win.evaluate(
+    async (pid) => (await (globalThis as PageGlobals).drashti.library.getPresentation(pid))?.kirtan,
+    id,
+  );
+  expect(kept).toBeTruthy();
+  expect(await tracks(win, id)).toHaveLength(3);
   // Its slides open as rows, and go up; no Kirtan or Edit words anywhere in the window.
   const grid = win.getByTestId('slide-grid');
   await expect(grid.getByTestId('slide-thumb')).toHaveCount(3);
@@ -123,30 +116,30 @@ test('a copied slide keeps its lines; one copy of the words', async () => {
   expect(copied).toHaveLength(4);
   expect(copied?.[1]).toEqual(copied?.[0]);
 
-  // The words (all of them, saved through the library's own request: Edit words' button is gone, Session 55), the
-  // tracks and the slides: always the same words.
-  const same = await win.evaluate(async (pid) => {
+  // A word fixed on its slide, as the slide editor saves it: the languages, the slides and the library's search always
+  // have the same words.
+  const found = await win.evaluate(async (pid) => {
     const d = (globalThis as PageGlobals).drashti;
-    const words = await d.library.words(pid);
-    if (!words.ok) throw new Error(words.message);
-    const saved = await d.library.saveWords(
-      pid,
-      words.text.replace('Placeholder chorus', 'Placeholder chorus, fixed'),
-    );
-    if (!saved.ok) throw new Error('the words were not saved');
-    const [all, byLang] = await Promise.all([d.library.words(pid), d.kirtans.tracks(pid)]);
-    return {
-      all: all.ok ? all.text : '',
-      english: byLang.ok ? byLang.slides.map((s) => s.lines.en?.join('\n') ?? null) : [],
-    };
+    const opened = await d.library.slidesForEdit(pid);
+    if (!opened.ok) throw new Error(opened.message);
+    const fix = (text: string) => text.replace('Placeholder chorus', 'Placeholder chorus, fixed');
+    for (const el of opened.doc.groups.flatMap((g) => g.slides.flatMap((s) => s.elements)))
+      if (el.kind === 'text') {
+        el.text = fix(el.text);
+        if (el.runs) el.runs = el.runs.map((run) => ({ ...run, text: fix(run.text) }));
+      }
+    const saved = await d.library.saveSlides(pid, opened.doc, opened.stamp);
+    if (!saved.ok) throw new Error(saved.message);
+    return (await d.library.search('chorus fixed')).hits.map((h) => h.presentationId);
   }, kirtanId);
-  expect(same.english).toEqual([
+  expect(found).toEqual([kirtanId]);
+  const english = (await tracks(win, kirtanId)).map((lines) => lines.en?.join('\n') ?? null);
+  expect(english).toEqual([
     'Placeholder verse, first line',
     'Placeholder verse, first line',
     'Placeholder chorus, fixed',
     'Placeholder verse, second line',
   ]);
-  for (const line of same.english) expect(same.all).toContain(line ?? '');
   await app.close();
 });
 

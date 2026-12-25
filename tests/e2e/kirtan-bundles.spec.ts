@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { cocoaRtf, pp6Presentation } from '../../src/main/import/testing/pp6-fixtures';
+import type { Lang } from '../../src/shared/model';
 import {
   type PageGlobals,
   dropFiles,
@@ -16,6 +17,7 @@ import {
 } from './helpers';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { expectFits } from './fit';
+import { wordsByLanguage } from './words-by-language';
 
 const KIRTAN = 'Placeholder shared kirtan';
 
@@ -54,10 +56,10 @@ async function saveBundle(app: ElectronApplication, win: Page, output: string) {
 }
 
 async function snapshot(win: Page, id: string) {
-  return win.evaluate(async (pid) => {
-    const d = (globalThis as PageGlobals).drashti;
-    const [doc, tracks] = await Promise.all([d.library.getPresentation(pid), d.kirtans.tracks(pid)]);
-    if (!doc || !tracks.ok) throw new Error('Missing placeholder kirtan');
+  const slides = await wordsByLanguage(win, id);
+  const details = await win.evaluate(async (pid) => {
+    const doc = await (globalThis as PageGlobals).drashti.library.getPresentation(pid);
+    if (!doc) throw new Error('Missing placeholder kirtan');
     return {
       name: doc.name,
       width: doc.width,
@@ -71,12 +73,6 @@ async function snapshot(win: Page, id: string) {
             tracks: doc.kirtan.tracks,
           }
         : null,
-      slides: tracks.slides.map((s) => ({
-        lines: s.lines,
-        groupName: s.groupName,
-        label: s.label,
-        made: s.made,
-      })),
       arrangements: doc.arrangements.map((a) => ({
         name: a.name,
         groups: a.groupIds.map((id) => doc.groups.find((g) => g.id === id)?.name),
@@ -84,7 +80,41 @@ async function snapshot(win: Page, id: string) {
       selected: doc.arrangements.find((a) => a.id === doc.selectedArrangementId)?.name ?? null,
     };
   }, id);
+  return { ...details, slides };
 }
+
+/** Lines written on the first slides of a presentation, each in its language, as the slide editor saves them. */
+async function writeLines(win: Page, id: string, slides: { lang: Lang; line: string }[][]) {
+  await win.evaluate(
+    async ({ pid, slides }) => {
+      const d = (globalThis as PageGlobals).drashti;
+      const opened = await d.library.slidesForEdit(pid);
+      if (!opened.ok) throw new Error(opened.message);
+      const boxes = opened.doc.groups.flatMap((g) =>
+        g.slides.map((s) => s.elements.find((el) => el.kind === 'text')),
+      );
+      slides.forEach((lines, i) => {
+        const box = boxes[i];
+        if (box?.kind !== 'text') throw new Error('Missing placeholder words');
+        box.runs = lines.map(({ lang, line }, n) => ({
+          lang,
+          text: n < lines.length - 1 ? `${line}\n` : line,
+        }));
+        box.text = box.runs.map((run) => run.text).join('');
+      });
+      const saved = await d.library.saveSlides(pid, opened.doc, opened.stamp);
+      if (!saved.ok) throw new Error(saved.message);
+    },
+    { pid: id, slides },
+  );
+}
+
+const inEveryLanguage = (english: string): { lang: Lang; line: string }[] => [
+  { lang: 'gu', line: 'નમૂના' },
+  { lang: 'hi', line: 'नमूना' },
+  { lang: 'en', line: english },
+  { lang: 'translit', line: 'Namūnā' },
+];
 
 test('a chosen kirtan exports from one library and imports into a fresh library with its tracks, details, arrangements and media; re-import updates it while the live show stays put', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'drashti-kirtan-bundle-e2e-'));
@@ -128,22 +158,11 @@ test('a chosen kirtan exports from one library and imports into a fresh library 
         audioMediaId: mediaId,
       });
       if (!saved.ok) throw new Error(saved.message);
-      const tracks = await d.kirtans.tracks(p.id);
-      if (!tracks.ok) throw new Error(tracks.message);
-      const written = await d.kirtans.saveTracks(
-        p.id,
-        tracks.slides.flatMap((slide, index) => [
-          { slideId: slide.slideId, lang: 'gu' as const, lines: ['નમૂના'] },
-          { slideId: slide.slideId, lang: 'hi' as const, lines: ['नमूना'] },
-          { slideId: slide.slideId, lang: 'en' as const, lines: [`Placeholder line ${index + 1}`] },
-          { slideId: slide.slideId, lang: 'translit' as const, lines: ['Namūnā'] },
-        ]),
-      );
-      if (!written.ok) throw new Error(written.message);
       return p.id;
     },
     { mediaId: audioId ?? '', presentationId: presentationId ?? '' },
   );
+  await writeLines(win, id, ['Placeholder line 1', 'Placeholder line 2'].map(inEveryLanguage));
   const expected = await snapshot(win, id);
   expect(expected.arrangements).toEqual([
     { name: 'Placeholder order', groups: ['Placeholder verse', 'Placeholder chorus', 'Placeholder verse'] },
@@ -151,15 +170,7 @@ test('a chosen kirtan exports from one library and imports into a fresh library 
   expect(expected.selected).toBe('Placeholder order');
   expect(expected.details?.tracks).toEqual(expect.arrayContaining(['gu', 'hi', 'en', 'translit']));
   await saveBundle(source.app, win, firstBundle);
-  await win.evaluate(async (pid) => {
-    const d = (globalThis as PageGlobals).drashti;
-    const tracks = await d.kirtans.tracks(pid);
-    if (!tracks.ok || !tracks.slides[0]) throw new Error('Missing placeholder track');
-    const saved = await d.kirtans.saveTracks(pid, [
-      { slideId: tracks.slides[0].slideId, lang: 'en', lines: ['Placeholder incoming bundle change'] },
-    ]);
-    if (!saved.ok) throw new Error(saved.message);
-  }, id);
+  await writeLines(win, id, [inEveryLanguage('Placeholder incoming bundle change')]);
   const changed = await snapshot(win, id);
   await saveBundle(source.app, win, secondBundle);
   await source.app.close();

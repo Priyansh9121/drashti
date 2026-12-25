@@ -49,19 +49,6 @@
   padding-inline-start: 4px;
 }
 
-/* Big live's and Video watch's filmstrip keeps 8 px of its own at its start (arrangement-playlists.css), not 12: after
-   the list, 12, so its first slide is 16 px past the line too, and a slide brought into view rests there. */
-.arrangement-grid[data-arrangement-resizable='true']:is(
-    [data-arrangement='big-live'],
-    [data-arrangement='video-watch']
-  )
-  [data-arrangement-after-list]
-  [data-playlist-filmstrip='compact']
-  :is([data-testid='slide-list'], [data-testid='slide-rows']) {
-  padding-inline-start: 12px;
-  scroll-padding-inline-start: 12px;
-}
-
 .arrangement-divider[data-arrangement-past-line] .splitter-column-target {
   width: 24px;
   margin-inline-start: -8px;

@@ -237,24 +237,6 @@
     transform: var(--end);
   }
 }
-@keyframes outS {
-  to {
-    opacity: 0;
-    transform: perspective(60cqw) rotateX(70deg);
-  }
-}
-@keyframes outP {
-  to {
-    opacity: 0;
-    transform: perspective(60cqw) rotateY(60deg);
-  }
-}
-@keyframes outM {
-  to {
-    opacity: 0;
-    transform: perspective(60cqw) translateZ(-18cqw) rotateX(20deg);
-  }
-}
 @keyframes wUpOut {
   from {
     opacity: 1;

@@ -163,7 +163,7 @@ import {
   usePlaylists,
 } from './playlist-store';
 import { GOLD_LINE_BG } from '../ui/signature';
-// The middle in each Layout (alpha.28 UI pass, P3), and the one drop line its rows share.
+// The middle's own drawing (alpha.28 UI pass, P3), and the one drop line its rows share.
 import './layout-middle.css';
 import '../ui/drop-line.css';
 import { WaitWords } from '../ui/Waiting';
@@ -1824,11 +1824,8 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
           </span>
         ) : (
           <h2
-            // The Layout's title face, but in Rekha a name the operator typed is set in its words' face (the art director,
-            // ART-DIRECTION.md §7): Montserrat cut "Sabha, 30 Sept 2026" by 3 px in Simple Mode at 1024 wide
-            // (operator-fit.spec.ts, "the middle's header whole"; a28-qa-joined).
             className={cx(
-              'flex-1 font-display text-base font-bold rekha:font-sans',
+              'flex-1 font-display text-base font-bold',
               simple ? 'min-w-24 [overflow-wrap:anywhere]' : 'min-w-20 truncate',
             )}
             data-testid="playlist-title"

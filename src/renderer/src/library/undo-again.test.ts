@@ -125,7 +125,6 @@ describe('the steps that Undo a kept change (pairsafe27 PS7)', () => {
       'NewTimerSlide.tsx',
       'SlideChangesInLibrary.tsx',
       'open-editor.ts',
-      'words-store.ts',
     ]);
   });
 });

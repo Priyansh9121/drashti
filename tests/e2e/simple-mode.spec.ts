@@ -255,7 +255,7 @@ test('a short sabha in Simple Mode with the keys only, and nothing can be broken
       const sound = await d.audio.getOutput();
       return {
         remove: await d.library.removePresentations([welcomeId]),
-        words: await d.library.saveWords(welcomeId, 'Placeholder changed'),
+        words: await d.library.newFromWords('Placeholder new', 'Placeholder words'),
         // The slide editor's save (Session 7) of a presentation no playlist holds (Simple Mode's Edit slides edits its
         // playlist's own since Session 56), and the default transition, every presentation's.
         slides: await (async () => {
@@ -282,7 +282,6 @@ test('a short sabha in Simple Mode with the keys only, and nothing can be broken
         sound: (await d.audio.setOutput({ id: 'x', label: 'Placeholder' })).chosen === sound.chosen,
         names: (await d.library.listPresentations()).length,
         // Session 8: kirtans, screens' languages, templates and the setup wizard.
-        tracks: await d.kirtans.saveTracks(welcomeId, [{ slideId: 'x', lang: 'en', lines: ['x'] }]),
         kirtan: await d.kirtans.setDetails(welcomeId, null),
         translit: await d.kirtans.makeTransliteration(welcomeId, 'plain', 'replace'),
         translitStyle: await d.kirtans.setTranslitStyle('iso'),
@@ -311,7 +310,6 @@ test('a short sabha in Simple Mode with the keys only, and nothing can be broken
     timer: no,
     screens: no,
     sound: true,
-    tracks: no,
     kirtan: no,
     translit: no,
     translitStyle: no,

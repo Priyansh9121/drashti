@@ -45,7 +45,21 @@ function setup() {
   return { db, presentations, libraryId, id, call, changed, styleNew, revisions };
 }
 
-describe('words saved when the drive fills', () => {
+/** A slide's words changed and the copy from before kept for Undo, as every save of a presentation does. */
+function edit(presentations: PresentationRepo, revisions: Revisions, id: string, words: string): string {
+  const before = presentations.content(id);
+  if (!before) throw new Error('not in the library');
+  presentations.setContent({
+    ...before,
+    elements: before.elements.map((row) => ({
+      ...row,
+      props: JSON.stringify({ ...(JSON.parse(row.props) as object), text: words, runs: undefined }),
+    })),
+  });
+  return revisions.keep([before]);
+}
+
+describe('a new presentation from words when the drive fills', () => {
   it('returns a full-drive refusal for new words instead of rejecting the editor request', () => {
     const t = setup();
     vi.spyOn(t.presentations, 'insert').mockImplementation(() => {
@@ -57,20 +71,6 @@ describe('words saved when the drive fills', () => {
     });
     expect(t.changed).not.toHaveBeenCalled();
     expect(t.styleNew).not.toHaveBeenCalled();
-  });
-
-  it('refuses edited words without losing the old content or announcing a change', () => {
-    const t = setup();
-    const before = t.presentations.content(t.id);
-    vi.spyOn(t.presentations, 'setContent').mockImplementation(() => {
-      throw Object.assign(new Error('database or disk is full'), { code: 'SQLITE_FULL' });
-    });
-    expect(t.call(IPC.library.saveWords, t.id, 'Placeholder replacement')).toMatchObject({
-      ok: false,
-      message: expect.stringMatching(/drive.*full|space/iu) as unknown,
-    });
-    expect(t.presentations.content(t.id)).toEqual(before);
-    expect(t.changed).not.toHaveBeenCalled();
   });
 
   it('rolls back a new presentation if the drive fills while its look is saved', () => {
@@ -118,28 +118,24 @@ describe('Undo of a change when the library refuses its write (pairsafe27 PS7)',
   it('keeps its copy when the write is refused, and Undo again puts the words back', () => {
     const t = setup();
     const before = t.presentations.content(t.id);
-    const saved = t.call(IPC.library.saveWords, t.id, 'Placeholder replacement') as {
-      ok: boolean;
-      revisionId: string;
-    };
-    expect(saved.ok).toBe(true);
+    const revisionId = edit(t.presentations, t.revisions, t.id, 'Placeholder replacement');
     const edited = t.presentations.content(t.id);
     expect(edited).not.toEqual(before);
     t.changed.mockClear();
     const refused = vi.spyOn(t.presentations, 'setContent').mockImplementationOnce(() => {
       throw full();
     });
-    expect(attempt(() => t.call(IPC.library.restoreRevision, saved.revisionId))).not.toMatchObject({
+    expect(attempt(() => t.call(IPC.library.restoreRevision, revisionId))).not.toMatchObject({
       ok: true,
     });
     refused.mockRestore();
     expect(t.presentations.content(t.id)).toEqual(edited);
     expect(t.changed).not.toHaveBeenCalled();
-    expect(t.call(IPC.library.restoreRevision, saved.revisionId)).toEqual({ ok: true, presentationId: t.id });
+    expect(t.call(IPC.library.restoreRevision, revisionId)).toEqual({ ok: true, presentationId: t.id });
     expect(t.presentations.content(t.id)).toEqual(before);
     expect(t.changed).toHaveBeenCalledWith([t.id]);
     // Used up once undone.
-    expect(t.call(IPC.library.restoreRevision, saved.revisionId)).toMatchObject({ ok: false });
+    expect(t.call(IPC.library.restoreRevision, revisionId)).toMatchObject({ ok: false });
   });
 
   it('a change of several presentations comes back whole or not at all', () => {
@@ -154,8 +150,7 @@ describe('Undo of a change when the library refuses its write (pairsafe27 PS7)',
     const ids = [t.id, second];
     const before = ids.map((id) => t.presentations.content(id));
     const kept = t.revisions.keep(before.flatMap((rows) => (rows ? [rows] : [])));
-    for (const id of ids)
-      expect(t.call(IPC.library.saveWords, id, 'Placeholder replacement')).toMatchObject({ ok: true });
+    for (const id of ids) edit(t.presentations, new Revisions(), id, 'Placeholder replacement');
     const edited = ids.map((id) => t.presentations.content(id));
     t.changed.mockClear();
     const real = t.presentations.setContent.bind(t.presentations);

@@ -10,7 +10,7 @@ import {
 } from './live-stand';
 import { LiveStanding } from './live-standing';
 import { NOTICES_MIN_PX, NOTICES_SHARE, useNoticePlace, wantedWhole } from './notice-place';
-// The live column in each Layout (alpha.28 UI pass, P4): saral, ek, rekha (P0-contract.md).
+// The live column's own drawing (alpha.28 UI pass, P4; P0-contract.md).
 import './layout-live.css';
 
 /**

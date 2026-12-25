@@ -103,7 +103,7 @@ export const SET_UP_STAGE_PARTS = ['Set up', ' Stage screen', '…'] as const;
 
 /**
  * Set up Stage screen…'s words in sight: " Stage screen" gives way under 400 px of the `notices` container (the line
- * needs about 350 in Saral, more in Ek's wider face).
+ * needs about 350).
  */
 export function SetUpStageWords() {
   return (

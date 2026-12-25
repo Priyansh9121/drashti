@@ -6,7 +6,6 @@ import {
   acceptSuccess30,
   consoleMotionAllowed30,
   workProgress30,
-  consoleIconFrames30,
 } from './console-motion30';
 
 it('uses the owner sample times and distances without changing the existing panel spring', () => {
@@ -84,13 +83,4 @@ it('keeps unknown work indeterminate and never advances work by a timer', () => 
   expect(workProgress30('busy', -1)).toBe(0);
   expect(workProgress30('busy', 2)).toBe(1);
   expect(workProgress30('done', undefined)).toBe(1);
-});
-
-it('softens only the icon with the approved scale, opacity and small blur, reversing the same pair', () => {
-  const frames = consoleIconFrames30(true);
-  expect(frames).toEqual([
-    { opacity: 0, transform: 'scale(0.25)', filter: 'blur(4px)' },
-    { opacity: 1, transform: 'scale(1)', filter: 'blur(0px)' },
-  ]);
-  expect(consoleIconFrames30(false)).toEqual([...frames].reverse());
 });

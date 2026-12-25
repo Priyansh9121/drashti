@@ -706,9 +706,9 @@ describe('Simple Mode locks', () => {
       // Make a slide… (alpha.21): a new presentation, as New › QR code… makes one.
       IPC.slideEditor.makeSlide,
       IPC.library.setDefaultTransition,
-      // A timer slide's timer (Timers are Pro Mode's), words, and New › QR code….
+      // A timer slide's timer (Timers are Pro Mode's), a presentation from words, and New › QR code….
       IPC.timers.update,
-      IPC.library.saveWords,
+      IPC.library.newFromWords,
       IPC.library.newQrSlide,
       // A picture's look and a live zoom kept, Save picture…, the sound output.
       IPC.media.setLook,

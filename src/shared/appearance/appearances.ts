@@ -205,9 +205,9 @@ export const INTERFACE_MOTIONS: readonly InterfaceMotion[] = ['calm', 'lively', 
 
 /**
  * The Layout (alpha.28 UI pass, the owner's "all different layouts put in drashti. we put layout selection as well"):
- * how Drashti's own windows are drawn, in every appearance. Saral (simple, calm and warm) is the first choice; Ek
- * (open, with floating panels) and Rekha (ruled and precise) are the others. Only styles follow it (<html data-layout>,
- * styles/layouts.css): no part of Drashti works differently, and the screens in the hall and the phones never change.
+ * how Drashti's own windows are drawn, in every appearance (<html data-layout>, styles/layouts.css): Saral, calm and
+ * warm. Ek and Rekha could be chosen until alpha.29 and are named here only so that a file kept then still opens; every
+ * window draws Saral, and their styles went in alpha.31.
  */
 export type Layout = 'saral' | 'ek' | 'rekha';
 export const LAYOUTS: readonly Layout[] = ['saral', 'ek', 'rekha'];
@@ -237,7 +237,7 @@ export interface AppearanceNow {
    * outputs keep their fixed drawing.
    */
   depth: boolean;
-  /** The Layout (alpha.28 UI pass): Saral, Ek or Rekha, said on <html> as data-layout. */
+  /** The Layout (alpha.28 UI pass), said on <html> as data-layout: Saral. */
   layout: Layout;
   /** Additive own-window grid metadata; the density Layout is unchanged. */
   arrangement?: ArrangementId;

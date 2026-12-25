@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TextElement } from '../../shared/model';
-import { wordsOf } from '../library/words';
+import { trackSlidesOf } from '../library/tracks';
 import { langsOfRows } from './content';
 import { openDatabase } from './database';
 import { PresentationRepo } from './presentations';
@@ -73,11 +73,10 @@ describe('hidden words in stored slide objects', () => {
     }
   });
 
-  it('leaves hidden objects out of Edit words and retains them in stored slide rows', () => {
+  it('leaves hidden objects out of the words by language (the singers’ sheet) and retains them in stored slide rows', () => {
     const { db, rows } = fixture();
     try {
-      expect(wordsOf(rows)).toContain(visible.text);
-      expect(wordsOf(rows)).not.toContain('cobalt');
+      expect(trackSlidesOf(rows).slides.map((s) => s.lines)).toEqual([{ en: [visible.text] }]);
       expect(rows.elements).toHaveLength(2);
     } finally {
       db.close();

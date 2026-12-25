@@ -23,7 +23,7 @@ export const KEY_WINDOWS = [
   'Chat, Messages and the stage timers',
   'The slide editor',
   'Typing a slide’s words',
-  'The words editor: New… and Words of …',
+  'The words window: New…',
   'Start, end and markers, and Trim',
   'Edit Video…',
   'The picture editor and cropping',
@@ -291,8 +291,8 @@ export const WINDOW_KEYS: readonly WindowKey[] = [
   },
   { window: 'Typing a slide’s words', what: 'Bold, italic, underline', keys: ['Mod+B', 'Mod+I', 'Mod+U'] },
 
-  { window: 'The words editor: New… and Words of …', what: 'Save the words', keys: ['Mod+Enter'] },
-  { window: 'The words editor: New… and Words of …', what: 'Close it (it asks first)', keys: ['Escape'] },
+  { window: 'The words window: New…', what: 'Make the slides', keys: ['Mod+Enter'] },
+  { window: 'The words window: New…', what: 'Close it (it asks first)', keys: ['Escape'] },
 
   {
     window: 'Start, end and markers, and Trim',

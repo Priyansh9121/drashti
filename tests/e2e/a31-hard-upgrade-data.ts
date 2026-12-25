@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import Database from 'better-sqlite3';
-import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import {
@@ -451,7 +451,6 @@ export async function readEverything(win: Page): Promise<Record<string, unknown>
         const r = await d.library.slidesForEdit(p.id);
         return r.ok ? { doc: r.doc, unreadable: r.unreadable } : r;
       });
-      await read(`tracks ${p.name}`, () => d.kirtans.tracks(p.id));
     }
     await read('playlists', () => d.playlists.tree());
     const all = (
@@ -581,5 +580,3 @@ export function folderFiles(root: string): Map<string, number> {
   walk(root);
   return out;
 }
-
-export const jsonFile = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'));

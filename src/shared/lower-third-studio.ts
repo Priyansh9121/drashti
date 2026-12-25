@@ -1,6 +1,6 @@
 import { isLowerThirdStyle30 } from './lower-third-identity-30';
 import type { AnimationSpeed, LowerThirdAnimation } from './lower-third-animations';
-import { animationById, isAnimation, searchAnimations } from './lower-third-animations';
+import { animationById, isAnimation } from './lower-third-animations';
 import type { LowerThirdMotion, LowerThirdStyle } from './lower-third-styles';
 import { MOTION_FEEL } from './lower-third-styles';
 import { isTemplateAnimation29, isTemplateStyle29 } from './lower-third-template-registration-29';
@@ -322,12 +322,6 @@ export const OFFERED_LIST: readonly { group: string; animation: LowerThirdAnimat
 
 /** Every animation offered (the studio's and the messages'), in the studio's order. */
 export const OFFERED_ANIMATIONS: readonly LowerThirdAnimation[] = OFFERED_LIST.map((o) => o.animation);
-
-/** The offered ones a search finds (the library's own search, lower-third-animations.ts), in the studio's order. */
-export function searchOffered(query: string): typeof OFFERED_LIST {
-  const found = new Set(searchAnimations(query).map((a) => a.id));
-  return OFFERED_LIST.filter((o) => found.has(o.animation.id));
-}
 
 export const OFFERED_STYLES: readonly LowerThirdStyle[] = OFFERED.flatMap((r) =>
   r.kind === 'style' ? [r.key] : [],

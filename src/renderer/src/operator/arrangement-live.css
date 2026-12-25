@@ -272,13 +272,6 @@
   }
 }
 
-@media (max-width: 1100px) {
-  [data-arrangement='daylight'] .arrangement-program {
-    width: 100%;
-    max-width: 260px;
-    justify-self: center;
-  }
-}
 /* LIVE's last row stands off the open tool as Back and Next stand off what is over them: it lay on the tool's own strip.
    Only while there is one, so LIVE keeps no more room than it has at rest. */
 .arrangement-live [data-testid='live-lower-rows']:has(> :not(:empty)) {

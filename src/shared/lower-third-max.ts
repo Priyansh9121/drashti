@@ -93,7 +93,7 @@ const LIGHT_RAYS: MaxLight = {
   headOut: sweep(0, 0.85, 'in3', true),
 };
 
-/** M4 (devotional): a stylised diya whose flame kindles, the panel extending from it (build_diya_flame.py). */
+/** M4 (devotional): a stylised diya whose flame kindles, the panel extending from it. Its film is gone: only this movement is played. */
 const DIYA_FLAME: MaxLight = {
   shape: 'emblem',
   inMs: 1000,
@@ -105,7 +105,7 @@ const DIYA_FLAME: MaxLight = {
   headOut: sweep(0, 0.6, 'in3', true),
 };
 
-/** M5 (devotional): a gold lotus whose petals open, the panel extending from it (build_golden_lotus.py). */
+/** M5 (devotional): a gold lotus whose petals open, the panel extending from it. Its film is gone: only this movement is played. */
 const GOLDEN_LOTUS: MaxLight = {
   shape: 'emblem',
   inMs: 1000,

@@ -68,4 +68,3 @@ export const GOLD_SIGN = 'bg-(--brand-gold) text-(--brand-gold-on)';
  * alpha.28.1, when the bar went: the strip under it keeps its Layout's own line, operator/layout-topbar.css).
  */
 export const GOLD_LINE_BG = 'bg-(--brand-gold-line)';
-export const GOLD_LINE_BORDER = 'border-(--brand-gold-line)';

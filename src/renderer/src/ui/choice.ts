@@ -13,8 +13,7 @@ import './choice.css';
  * - pressed, Sutra's sink;
  * - chosen, a 2 px ring in the accent drawn INSIDE its edge, and a tick in a slot the card always holds (ChosenMark),
  *   so choosing changes no size and no word.
- * The looks of these states are ui/choice.css's, keyed on the marks given here, so each Layout can draw its own
- * (Rekha's underline). Spread onto the card's own button: `<button {...choiceCard(chosen, 'flex flex-col p-2')}>`.
+ * The looks of these states are ui/choice.css's, keyed on the marks given here. Spread onto the card's own button: `<button {...choiceCard(chosen, 'flex flex-col p-2')}>`.
  */
 
 /** The card at rest: its edge (one pixel, whatever its state), its fill and its corner. */

@@ -35,7 +35,7 @@ import {
   TOOL_DRAWER_INSET,
   TOOL_PANEL_ROW,
 } from './tool-accordion';
-// Each Layout's drawing of the tools (alpha.28, ui29 P5): Saral, Ek and Rekha, never their boxes.
+// The tools' own drawing (alpha.28, ui29 P5), never their boxes.
 import '../tools/layout-tools.css';
 import { OnScreenList } from './OnScreenList';
 

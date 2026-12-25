@@ -70,8 +70,6 @@ describe('the approved Wallpaper consumes only published colour roles', () => {
       'utf8',
     );
     expect(css).toContain('--wallpaper-muted: var(--zone-left-muted);');
-    const mirror = css.split("[data-arrangement='mirror'] .arrangement-wallpaper-row {")[1]?.split('}')[0];
-    expect(mirror).toContain('--wallpaper-muted: var(--zone-right-muted);');
     expect(css).toContain('color: var(--wallpaper-muted);');
   });
 
@@ -98,15 +96,13 @@ describe('the approved Wallpaper consumes only published colour roles', () => {
   });
 });
 
-describe('Mirror’s Wallpaper uses the physical first column’s LIVE zone', () => {
-  it('uses that zone’s selected ground when its chooser is open', () => {
+describe('the Wallpaper row’s open chooser and its picker', () => {
+  it('draws the open chooser on the row’s own selected ground', () => {
     const css = readFileSync(
       new URL('../renderer/src/wallpapers/wallpaper-row.css', import.meta.url),
       'utf8',
     );
-    const mirror = css.split("[data-arrangement='mirror'] .arrangement-wallpaper-row {")[1]?.split('}')[0];
-    // The approved reference uses LIVE's band here; right.selected is not a published role.
-    expect(mirror).toContain('--wallpaper-selected: var(--zone-right-band);');
+    expect(css).toContain('--wallpaper-selected: var(--zone-left-selected);');
     const selected = css.split(".arrangement-wallpaper-choose[aria-expanded='true'] {")[1]?.split('}')[0];
     expect(selected).toContain('background: var(--wallpaper-selected);');
   });

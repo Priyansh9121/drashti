@@ -2,8 +2,7 @@ import type { IpcMainInvokeEvent } from 'electron';
 import { z } from 'zod';
 import { cleanNameSchema } from '../../shared/rename-name';
 import { IPC } from '../../shared/ipc';
-import type { NewFromWordsResult, RevisionResult, SaveWordsResult, WordsResult } from '../../shared/library';
-import { idSchema } from '../../shared/model-schema';
+import type { NewFromWordsResult, RevisionResult } from '../../shared/library';
 import type { PresentationRepo } from '../db/presentations';
 import type { Db } from '../db/database';
 import { handle } from '../ipc/handle';
@@ -11,19 +10,12 @@ import { log } from '../log';
 import { driveFull, errorCode, isFull } from '../plain-errors';
 import type { Revisions } from './revisions';
 import type { NewSlideLook } from './words';
-import {
-  applyWords,
-  legacyFonts,
-  presentationFromWords,
-  tooManySlides,
-  tooManyWords,
-  wordsOf,
-} from './words';
+import { presentationFromWords, tooManySlides } from './words';
 import { nfc } from '../../shared/nfc';
 
 /*
- * The words editor's requests: anyone of Drashti's pages may read words;
- * only the operator window may change them.
+ * A new presentation from words (the library's New…, and a phone's), and Undo of a kept change to a presentation:
+ * the operator window's alone.
  */
 
 export interface WordsIpcDeps {
@@ -67,44 +59,6 @@ export function registerWordsIpc({
   changed,
   styleNew,
 }: WordsIpcDeps): { newFromWords(name: unknown, text: unknown): NewFromWordsResult } {
-  handle(IPC.library.words, (_e, presentationId): WordsResult => {
-    const id = idSchema.safeParse(presentationId);
-    const rows = id.success ? presentations.content(id.data) : null;
-    if (!rows) return { ok: false, message: 'That presentation is no longer in the library.' };
-    return { ok: true, text: wordsOf(rows), legacyFonts: legacyFonts(rows) };
-  });
-
-  handle(IPC.library.saveWords, (e, presentationId, text): SaveWordsResult =>
-    writeWords<SaveWordsResult>(() => {
-      if (!fromOperator(e)) return onlyOperator;
-      const id = idSchema.safeParse(presentationId);
-      const words = wordsSchema.safeParse(text);
-      if (!id.success || !words.success) return { ok: false, message: 'Those words cannot be saved.' };
-      const before = presentations.content(id.data);
-      if (!before) return { ok: false, message: 'That presentation is no longer in the library.' };
-      const fonts = legacyFonts(before);
-      // Never write over text in a legacy font: it would come out garbled.
-      if (fonts.length > 0)
-        return {
-          ok: false,
-          message: `This presentation has text in a legacy font (${fonts.join(', ')}), which cannot be edited as plain text yet.`,
-        };
-      // In one form, NFC (Sessions 31–36, I18N-6): text enters the library here.
-      const typed = nfc(words.data);
-      const over = tooManySlides(typed);
-      if (over) return over;
-      const change = applyWords(before, typed, lookFor(before.themeId, before));
-      if (!change) return { ok: false, message: 'There are no words to make slides from.' };
-      const tooMany = tooManyWords(before, change.rows);
-      if (tooMany) return tooMany;
-      presentations.setContent(change.rows);
-      const revisionId = revisions.keep([before]);
-      changed([id.data]);
-      const { kept, changed: edited, added, removed } = change;
-      return { ok: true, revisionId, kept, changed: edited, added, removed };
-    }),
-  );
-
   // A new presentation from words, the operator window's and a phone's alike (Session 54, the phone as a full Drashti).
   const newFromWords = (name: unknown, text: unknown): NewFromWordsResult =>
     writeWords<NewFromWordsResult>(() => {
@@ -112,6 +66,7 @@ export function registerWordsIpc({
       const words = wordsSchema.safeParse(text);
       if (!n.success) return { ok: false, message: 'Give the presentation a name.' };
       if (!words.success) return { ok: false, message: 'Those words cannot be saved.' };
+      // In one form, NFC (Sessions 31–36, I18N-6): text enters the library here.
       const typed = nfc(words.data);
       const over = tooManySlides(typed);
       if (over) return over;

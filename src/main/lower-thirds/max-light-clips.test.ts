@@ -27,11 +27,14 @@ interface Timing {
 const timingOf = (id: string) => JSON.parse(readFileSync(join(CLIPS, id, 'timing.json'), 'utf8')) as Timing;
 const frames = (ms: number, fps: number) => Math.round((ms * fps) / 1000);
 const MAX = CHOREOGRAPHY_IDS.filter((id) => CHOREOGRAPHIES[id].tier === 'max');
+/** The two emblems: a saved lower third still plays their movement, and never their films, which are gone. */
+const NO_FILM = ['diya-flame', 'golden-lotus'];
+const FILMED = MAX_LIGHT_IDS.filter((id) => !NO_FILM.includes(id));
 
 describe('the Max lights (alpha.28): Blender light over the live panel and words', () => {
   it('each ships its in, out and loop as VP9 WebM with its timing, small: 1.5 MB a template, 12 MB in all', () => {
-    expect(MAX_LIGHT_IDS.length).toBeGreaterThanOrEqual(1);
-    for (const id of MAX_LIGHT_IDS) {
+    expect(FILMED).toHaveLength(4);
+    for (const id of FILMED) {
       for (const clip of ['in', 'out', 'loop']) {
         const bytes = readFileSync(join(CLIPS, id, `${clip}.webm`));
         // An EBML header, and the WebM doc type.
@@ -42,6 +45,10 @@ describe('the Max lights (alpha.28): Blender light over the live panel and words
     }
     expect(sizeOf(CLIPS)).toBeLessThanOrEqual(12 * MB);
     expect(readdirSync(CLIPS).sort()).toEqual([...MAX_LIGHT_IDS].sort());
+  });
+
+  it('the diya and the lotus have no film, only their timing: no symbol is drawn by itself', () => {
+    for (const id of NO_FILM) expect(readdirSync(join(CLIPS, id)), id).toEqual(['timing.json']);
   });
 
   it('are timed as their Blender scripts rendered them: the light is where the app says, frame by frame', () => {

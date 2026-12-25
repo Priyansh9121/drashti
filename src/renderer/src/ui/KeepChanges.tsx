@@ -90,29 +90,13 @@ export function KeepChangesDialog({
   );
 }
 
-/** The live presentation's warning: saving its words or slides changes the screens in the same moment. */
+/** The live presentation's warning: saving its slides changes the screens in the same moment. */
 export const savesLive = (name: string): string =>
   `“${name}” is on the screens now: saving changes them at once.`;
 
 /** What saving a presentation that is not on the screens does. */
 export const SAVES_LIBRARY =
   'Saving changes the presentation in the library; the screens show it the next time it goes up.';
-
-/** How many lines differ between two texts: the larger of those added and those taken out. */
-export function linesChanged(before: string, after: string): number {
-  const count = (text: string) => {
-    const lines = new Map<string, number>();
-    for (const line of text.split('\n')) lines.set(line, (lines.get(line) ?? 0) + 1);
-    return lines;
-  };
-  const was = count(before);
-  const now = count(after);
-  let added = 0;
-  let removed = 0;
-  for (const [line, n] of now) added += Math.max(0, n - (was.get(line) ?? 0));
-  for (const [line, n] of was) removed += Math.max(0, n - (now.get(line) ?? 0));
-  return Math.max(added, removed);
-}
 
 /** How many settings differ between two values (each leaf of the objects counts once). */
 export function settingsChanged(before: unknown, after: unknown): number {

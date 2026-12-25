@@ -4,7 +4,7 @@ import { ChevronRight, type Icon } from './icons';
  * A tool whose panel only opens its window (Video inputs, QR code, MIDI, OSC; ui29 audit TL7): one launcher card, the
  * whole of it the button, so one press reaches the window. Its icon in a tile, its name (the button's name, as the
  * button's words were), the line saying what the tool does (its description, as before) and a chevron. Its test ids
- * stay. It answers the pointer as a tool's row does (operator/tools-layout.css), and a press as a button's.
+ * stay. It answers the pointer as a tool's row does (tools/layout-tools.css), and a press as a button's.
  */
 export function ToolLine({
   testId,

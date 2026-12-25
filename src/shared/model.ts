@@ -39,7 +39,7 @@ export const NEW_TEXT_LINE_HEIGHT = 1.35;
  */
 export type TranslitSource = 'gu' | 'hi' | 'sa';
 
-/** A kirtan's language tracks (Edit words by language, the Kirtan dialog): the four kirtans are written in. */
+/** A kirtan's language tracks (the singers' sheet, a screen's languages): the four kirtans are written in. */
 export type KirtanLang = Exclude<Lang, 'sa' | 'sa-gu'>;
 export const KIRTAN_LANGS: readonly KirtanLang[] = ['en', 'gu', 'hi', 'translit'];
 

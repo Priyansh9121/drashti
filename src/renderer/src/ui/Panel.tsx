@@ -26,8 +26,8 @@ import { consolePointerMotion30 } from './use-console-motion30';
 
 /**
  * A panel's heading and a section title, one class for both (alpha.28 UI pass, ui29 audit TL3: Audio's group heading was
- * bigger and darker than every other tool's). Every one also carries `data-section-title`, the hook each Layout styles
- * (data-layout; audit X3): the tools' headings are h2, the columns' h3 and Appearance's h4, so no tag can name them all.
+ * bigger and darker than every other tool's). Every one also carries `data-section-title`, the hook the style sheets take
+ * (audit X3): the tools' headings are h2, the columns' h3 and Appearance's h4, so no tag can name them all.
  */
 export const PANEL_HEADING = 'text-2xs font-bold tracking-wider text-heading uppercase';
 

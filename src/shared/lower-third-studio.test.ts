@@ -10,7 +10,6 @@ import {
   isLowerThirdAnimation,
   LOWER_THIRD_ANIMATIONS,
   REST,
-  searchAnimations,
 } from './lower-third-animations';
 import { DESIGN_MOTIONS } from './lower-third-design-motions';
 import { CHOREOGRAPHY_IDS } from './lower-third-choreographies';
@@ -29,7 +28,6 @@ import {
   OFFERED_MOTIONS,
   OFFERED_STYLES,
   outName,
-  searchOffered,
   styleChoices,
   TEMPLATE_OWN_GROUP,
   withTemplateOwn,
@@ -138,8 +136,8 @@ describe('the studio’s animations', () => {
     ])
       expect(names, name).toContain(name);
     expect(new Set(names).size).toBe(names.length);
-    expect(searchAnimations('blur').length).toBeGreaterThan(20);
-    expect(searchAnimations('reveal word').map((a) => a.name)).toContain('Reveal word by word');
+    expect(findAnimations('blur', 'in').length).toBeGreaterThan(20);
+    expect(findAnimations('reveal word', 'in').map((o) => o.animation.name)).toContain('Reveal word by word');
   });
 
   it('every one at its first, middle and last frame, in and out: valid, starting unseen and ending at rest; only the blurs blur', () => {
@@ -242,8 +240,6 @@ describe('the offered set: one table', () => {
     for (const m of OFFERED_MOTIONS.filter((x) => x !== 'none'))
       expect(OFFERED).toContainEqual({ kind: 'background', key: m });
     expect(OFFERED_MOTIONS[0]).toBe('none');
-    expect(searchOffered('').length).toBe(OFFERED_ANIMATIONS.length);
-    for (const o of searchOffered('fade')) expect(o.animation.name.toLowerCase()).toContain('fade');
   });
 
   it('a family left out of the table is not offered, but a lower third that has it still draws it', () => {

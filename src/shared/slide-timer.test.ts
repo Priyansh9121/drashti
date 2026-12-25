@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TimerElement } from './model';
-import {
-  slideTimerColor,
-  slideTimerDimmed,
-  slideTimerShows,
-  slideTimerText,
-  slideTimerWarn,
-} from './slide-timer';
+import { slideTimerColor, slideTimerDimmed, slideTimerShows, slideTimerWarn } from './slide-timer';
 import type { TimerState } from './timers';
 
 /*
@@ -65,15 +59,11 @@ describe('a timer on a slide', () => {
     );
   });
 
-  it('flashes for ten seconds at zero only when asked, and writes its time in its format', () => {
+  it('flashes for ten seconds at zero only when asked', () => {
     expect(slideTimerDimmed(el(), countdown, T0 + 120_000)).toBe(false);
     const dims = [0, 1, 2, 3].map((s) =>
       slideTimerDimmed(el({ flash: true }), countdown, T0 + 120_000 + s * 1000 + 500),
     );
     expect(dims.filter(Boolean)).toHaveLength(2);
-    const long = { ...countdown, durationMs: 65 * 60_000 };
-    expect(slideTimerText(el(), long, T0, null)).toBe('1:05:00');
-    expect(slideTimerText(el({ format: 'mss' }), long, T0, null)).toBe('65:00');
-    expect(slideTimerText(el({ format: 'hmmss' }), countdown, T0, null)).toBe('0:02:00');
   });
 });

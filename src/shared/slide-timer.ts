@@ -1,7 +1,6 @@
 import { atOrPastZero } from './audience-timer';
-import type { ClockStyle } from './format';
 import type { TimerElement } from './model';
-import { flashDimmed, stageTimerText } from './stage-timer';
+import { flashDimmed } from './stage-timer';
 import { countsDown, type TimerState, timerValue } from './timers';
 
 /*
@@ -42,14 +41,6 @@ export function slideTimerShows(
   if (!timer || (el.atZero !== 'message' && el.atZero !== 'gone') || !atOrPastZero(timer, now)) return 'time';
   return el.atZero;
 }
-
-/** Its time in its format (a clock as the clock style writes the time of day). */
-export const slideTimerText = (
-  el: Pick<TimerElement, 'format'>,
-  timer: TimerState,
-  now: number,
-  style: ClockStyle | null | undefined,
-): string => stageTimerText(timer, now, style, el.format ?? 'auto');
 
 /** Whether its digits are dimmed for its flash at `now` (ten seconds at zero, as a stage timer box flashes). */
 export const slideTimerDimmed = (

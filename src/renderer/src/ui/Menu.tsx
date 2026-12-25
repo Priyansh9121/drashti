@@ -71,8 +71,8 @@ export interface MenuPlace {
  */
 export const MENU_ENTRY =
   'text-fg enabled:hover:bg-[var(--d-hover-strong,var(--color-panel-3))] focus-visible:bg-[var(--d-hover-strong,var(--color-panel-3))]';
-/** Between groups of entries: the look's line, Rekha's stronger rule (the art direction, §4). */
-export const MENU_SEPARATOR = 'my-1 h-px bg-line rekha:bg-line-strong';
+/** Between groups of entries: the look's line. */
+export const MENU_SEPARATOR = 'my-1 h-px bg-line';
 /** A danger entry: in the danger pair under the pointer or the keyboard, as a danger button (rules.ts measures it). */
 export const MENU_DANGER =
   'text-danger enabled:hover:bg-danger-bg enabled:hover:text-danger-fg focus-visible:bg-danger-bg focus-visible:text-danger-fg';

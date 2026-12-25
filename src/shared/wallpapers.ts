@@ -105,20 +105,6 @@ export function wallpaperFrame(
   return { index, next: (index + 1) % count, fade: Math.min(1, Math.max(0, fade)) };
 }
 
-/** When the wallpaper next changes picture after `now` (the engine's time), or null when it never does. */
-export function nextWallpaperChange(
-  wallpaper: Pick<ChosenWallpaper, 'pictures' | 'secondsEach' | 'fadeMs' | 'since'>,
-  now: number,
-): number | null {
-  if (wallpaper.pictures.length < 2) return null;
-  const each = Math.max(1, wallpaper.secondsEach) * 1000;
-  const fadeMs = Math.min(Math.max(0, wallpaper.fadeMs), each / 2);
-  const elapsed = Math.max(0, now - wallpaper.since);
-  const step = Math.floor(elapsed / each);
-  const fadeStarts = wallpaper.since + step * each + (each - fadeMs);
-  return fadeStarts > now ? fadeStarts : wallpaper.since + (step + 1) * each;
-}
-
 /** A wallpaper's name from its picture's file name: without the folder and its last extension. */
 export function wallpaperNameOf(fileName: string): string {
   const base = fileName.split(/[\\/]/u).pop() ?? fileName;

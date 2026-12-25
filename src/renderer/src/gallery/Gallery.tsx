@@ -27,7 +27,7 @@ import {
   Trash2,
   X,
 } from '../ui/icons';
-import { Kbd, WordsOverKeys } from '../ui/Kbd';
+import { Kbd } from '../ui/Kbd';
 import { ListRow } from '../ui/ListRow';
 import { Menu, MenuButton, menuPlace } from '../ui/Menu';
 import type { MenuEntry, MenuPlace } from '../ui/Menu';
@@ -43,8 +43,7 @@ import { Tooltip } from '../ui/Tooltip';
 import { Truncate } from '../ui/Truncate';
 import type { WaitingKind } from '../ui/Waiting';
 import { Waiting } from '../ui/Waiting';
-import type { OperatorAction } from '../../../shared/keymap';
-import { KEYMAP, keyText, shortcutText } from '../../../shared/keymap';
+import { shortcutText } from '../../../shared/keymap';
 
 /**
  * The computer the gallery is open on, as the app names it (darwin, Apple silicon or Intel alike, or win32), so its key
@@ -52,10 +51,6 @@ import { KEYMAP, keyText, shortcutText } from '../../../shared/keymap';
  * it reads the browser's own word for it.
  */
 const PLATFORM = typeof navigator !== 'undefined' && /\bMac/u.test(navigator.userAgent) ? 'darwin' : 'win32';
-
-/** Simple Mode's keys as its buttons show them, from the keymap itself (only the keymap names a key). */
-const keysOf = (action: OperatorAction): string[] =>
-  KEYMAP.find((b) => b.action === action)?.keys.map((k) => keyText(k, PLATFORM)) ?? [];
 
 /* Placeholder words only: never real kirtan or scripture text. */
 const NAMES = {
@@ -173,10 +168,10 @@ function ButtonsSection() {
           Next
         </Button>
         <Button size="xl" variant="secondary" instant icon={BlackOut}>
-          <WordsOverKeys words="Black-out" keys={[shortcutText('toggleBlackout', PLATFORM)]} />
+          Black-out
         </Button>
         <Button size="xl" variant="live" icon={Wallpaper}>
-          <WordsOverKeys words="Wallpaper is on" keys={keysOf('toggleWallpaper')} />
+          Wallpaper is on
         </Button>
       </Row>
     </Section>

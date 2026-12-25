@@ -721,27 +721,6 @@ export function heldFrame(
   return c.idle.at(into / period, units);
 }
 
-/** Words for searching, lower case, without marks. */
-const words = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[^a-z0-9 ]+/gu, ' ')
-    .split(/\s+/u)
-    .filter((w) => w !== '' && !['in', 'from', 'the', 'by', 'and', 'a'].includes(w));
-
-/**
- * The animations a search finds: every one whose name or other names hold each word asked for (as the start of
- * a word: "bounc" finds "Bounce"), in the library's order. Nothing asked for is everything.
- */
-export function searchAnimations(query: string): LowerThirdAnimation[] {
-  const asked = words(query);
-  if (asked.length === 0) return [...LOWER_THIRD_ANIMATIONS];
-  return LOWER_THIRD_ANIMATIONS.filter((a) => {
-    const has = [...words(a.name), ...a.keywords];
-    return asked.every((w) => has.some((h) => h.startsWith(w)));
-  });
-}
-
 // ---- cutting a lower third's lines into what moves ---------------------------------------------------------
 
 const segmenters = new Map<string, Intl.Segmenter>();

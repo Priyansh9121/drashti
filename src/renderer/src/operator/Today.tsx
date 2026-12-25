@@ -66,9 +66,7 @@ import './layout-today.css';
  * Its words unfold and its cards are laid on it one after another (alpha.31: motion/WordReveal31.tsx, cascade31.ts's
  * layToday31) as "Drashti" is pressed by the mouse, and once as the window builds itself after the opening
  * (motion/window-build31.ts); at every other time, and whenever anything is live, it is simply there. Hover and press are
- * the Layout's own (layout-today.css), colour only. It holds no show control and
- * takes no keys: nothing in it has the keyboard until the operator Tabs there, so Space and the arrows stay the show's.
- * Its look per Layout (Saral, Ek, Rekha) is in layout-today.css, by [data-layout] on <html>.
+ * its own (layout-today.css, on <html data-layout>), colour only. It holds no show control and takes no keys: nothing in it has the keyboard until the operator Tabs there, so Space and the arrows stay the show's.
  */
 
 export function Today() {

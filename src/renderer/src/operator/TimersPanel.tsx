@@ -46,7 +46,7 @@ function TimerRow({ t, shown, onLook }: { t: TimerState; shown: boolean; onLook:
       data-testid="timer-row"
       data-timer-id={t.id}
       data-running={t.startedAt !== null ? 'true' : undefined}
-      // A tool's row (ui/cards.ts), answering the pointer as its Layout draws it (operator/tools-layout.css).
+      // A tool's row (ui/cards.ts): how it answers the pointer is tools/layout-tools.css's.
       data-tool-row=""
       // relative: its words for a screen reader (sr-only, absolute) stay inside the scrolling column.
       className={cx(TOOL_ROW, 'relative space-y-1.5 px-2.5 py-2')}

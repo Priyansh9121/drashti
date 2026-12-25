@@ -112,7 +112,7 @@ export function VideoCueStrip() {
         </div>
         <div
           className={cx(
-            'col-start-2 row-start-2 min-w-0 leading-5 ek:leading-[22px]',
+            'col-start-2 row-start-2 min-w-0 leading-5',
             row
               ? '@max-[28rem]/cue:col-start-3 @max-[28rem]/cue:row-start-1 @max-[28rem]/cue:self-center @max-[28rem]/cue:whitespace-nowrap'
               : '@max-[28rem]/cue:col-span-full @max-[28rem]/cue:col-start-1 @max-[28rem]/cue:row-start-2',

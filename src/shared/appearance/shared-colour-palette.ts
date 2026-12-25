@@ -39,14 +39,6 @@ export const SHARED_COLOUR_PALETTE_SOURCE = Object.freeze({
 });
 const opaqueHex = new RegExp(OPAQUE_HEX_PATTERN, 'u');
 
-export function toolPaletteShade(tool: CombinationToolId, hex: string): PaletteShade | null {
-  const value = hex.toLowerCase();
-  const shades = SHARED_TOOL_PALETTE[tool];
-  if (value === shades.light) return 'light';
-  if (value === shades.deep) return 'deep';
-  return null;
-}
-
 /** The caller must still validate the actual selected value against every actual ground. */
 export function selectSharedShade(shades: SharedShadePair, surface: string): PaletteShade {
   if (![shades.light, shades.deep, surface].every((hex) => opaqueHex.test(hex)))

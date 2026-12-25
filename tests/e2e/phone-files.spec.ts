@@ -305,10 +305,7 @@ test('a file added from a phone at 375 × 812: refused in words with the switch 
 
 test('at 768 × 1024: a tablet’s file is refused in words whatever its size or name, Cancel too, with the old switch left on, and Drashti keeps nothing', async () => {
   test.setTimeout(240_000);
-  const { app, userData } = await launchApp({
-    ...NETWORK_ENV,
-    DRASHTI_TEST_UPLOAD_MAX_BYTES: String(8 * 1024 * 1024),
-  });
+  const { app, userData } = await launchApp(NETWORK_ENV);
   const win = await operatorPage(app);
   await operatorReady(win);
   addFilesLeftOn(userData);
@@ -329,9 +326,8 @@ test('at 768 × 1024: a tablet’s file is refused in words whatever its size or
     const fromTablet = { win, page: p };
     const desk = filesOf(win, userData);
 
-    // A file within the limit, with its Cancel; one over the size limit (8 MB here, no longer "larger than 8.0 MB")
-    // and a page of words named as a picture (no longer checked by what is inside it): each refused in the rule's
-    // words, before a byte is read.
+    // A file, with its Cancel; a longer one, and a page of words named as a picture: each refused in the rule's words,
+    // before a byte is read.
     await refusedSending(fromTablet, tone, desk);
     expect(statSync(long).size).toBeGreaterThan(8 * 1024 * 1024);
     await expectPhoneRefuses(fromTablet, 'POST', '/api/v1/uploads', sending(long), 'files', desk);

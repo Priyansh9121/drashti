@@ -3,7 +3,7 @@ import type { PendingScreens } from '../../shared/keep-screens';
 import { KEEP_SCREENS_MS } from '../../shared/keep-screens';
 import type { ScreensResult, ScreensSnapshot } from '../../shared/screens';
 import type { Change, KeepEnding } from './keep-screens';
-import { controlsToPutBack, coveringScreens, KeepScreens, putsOutputOn } from './keep-screens';
+import { controlsToPutBack, coveringScreens, KeepScreens } from './keep-screens';
 
 /*
  * Keep these screens? (Session 50): a change made by hand that puts an output on the display the controls are on
@@ -634,15 +634,6 @@ describe('Keep these screens?', () => {
 });
 
 describe('what puts an output on a display, and what covers the controls', () => {
-  it('a display that shows something it did not before', () => {
-    const was = new Map([['here 2', 's1 g1 audience']]);
-    expect(putsOutputOn(was, new Map(was))).toBe(false);
-    expect(putsOutputOn(was, new Map())).toBe(false);
-    expect(putsOutputOn(was, new Map([['here 2', 's1 g2 stage']]))).toBe(true);
-    expect(putsOutputOn(was, new Map([...was, ['here 3', 's2 g1 audience']]))).toBe(true);
-    expect(putsOutputOn(was, new Map([['node-1 2', 's1 g1 audience']]))).toBe(true);
-  });
-
   it('the outputs over the display the controls are on (a stopped one is still a window over it)', () => {
     const status = [
       { screenId: 'a', state: 'showing' as const, displayId: 1 },

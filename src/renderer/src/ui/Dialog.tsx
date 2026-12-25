@@ -376,19 +376,17 @@ export function Dialog({
         data-testid={testId}
         className={cx(
           'relative flex flex-col border-line-strong bg-panel text-fg focus:outline-none',
-          // The thread it arrives with (layout-dialogs.css) keeps clear of its corners; Rekha's, a hair, runs along
-          // the rule under the title.
+          // The thread it arrives with (layout-dialogs.css) keeps clear of its corners.
           right
             ? 'h-full border-l shadow-drawer'
             : 'max-h-full rounded-xl border shadow-overlay [--thread-inset:var(--radius-xl)]',
-          'rekha:[--thread-size:calc(var(--thread)/2)] rekha:[--thread-inset:0px] rekha:[--thread-start:auto] rekha:[--thread-end:calc(var(--thread-size)*-1)]',
           widths[size],
           className,
         )}
       >
         {/* A line of help is 75 letters at most. */}
         <div data-testid={panelTestId} className="flex min-h-0 flex-1 flex-col [&_p]:max-w-[70ch]">
-          <header className="flex shrink-0 items-start gap-3 border-b border-line px-5 py-3 relative rekha:border-line-strong">
+          <header className="flex shrink-0 items-start gap-3 border-b border-line px-5 py-3 relative">
             <div className="min-w-0 flex-1">
               {/* Never cut: a title naming something long (Delete “…”?, Edit Video: …, a Gmail) wraps onto more
                   lines, so it can always be read whole (alpha.21's fit pass: cut with "…", it could not be read at

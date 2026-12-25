@@ -488,12 +488,6 @@ describe('B · Depth: styles/look-depth.css', () => {
             };
       for (const [state, fallback] of Object.entries(legacy))
         expect(own[`--state-${state}`], `${base}: original ${state} fallback`).toBe(fallback);
-      // A panel's light along its top, seen (the mockup's 1 px inset highlight): at least 9 % white on a dark panel,
-      // and on a light one all but white.
-      const light = look['--elev-light'] ?? '';
-      expect(light, `${base}: a panel's light`).toMatch(/^#ffffff([0-9a-f]{2})?$/u);
-      const lightAlpha = light.length === 9 ? parseInt(light.slice(7), 16) / 255 : 1;
-      expect(lightAlpha, `${base}: a panel's light`).toBeGreaterThanOrEqual(base === 'dark' ? 0.09 : 0.7);
       expect(look, `${base}: no fixed base overrides the palette ground`).not.toHaveProperty(
         '--depth-ground',
       );

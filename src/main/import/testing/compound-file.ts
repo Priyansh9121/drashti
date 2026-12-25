@@ -2,7 +2,7 @@
 
 /**
  * A compound file (Office 97–2003's container) holding one stream of the given name and a summary: "PowerPoint
- * Document" makes a PowerPoint 97–2003 file as file-kind.ts reads one, "WordDocument" a Word one.
+ * Document" makes a PowerPoint 97–2003 file, "WordDocument" a Word one.
  */
 export function compoundFile(stream: string): Buffer {
   const sector = 512;

@@ -218,8 +218,8 @@ const newLine = (text: string, lang: Lang, look: LineLook): BoxLine => ({
  * new to the slide goes into an emptied box of that language if there is
  * one, else into the box with the languages before it (after them), in the
  * presentation's look for it; a slide without a text box gets a new one.
- * Text in a legacy font is never changed. Elements not changed are the same
- * objects as before.
+ * Text in a legacy font is never changed, nor words hidden on the slide: they
+ * are in no track. Elements not changed are the same objects as before.
  */
 export function setLangLines(
   elements: readonly SlideElement[],
@@ -228,7 +228,9 @@ export function setLangLines(
   ctx: LineContext,
 ): SlideElement[] {
   const want = lines.map((l) => l.trim()).filter((l) => l !== '');
-  const boxes = readingOrder(elements).map((el) => ({ el, lines: boxLines(el), changed: false }));
+  const boxes = readingOrder(elements)
+    .filter((el) => el.hidden !== true)
+    .map((el) => ({ el, lines: boxLines(el), changed: false }));
   const slots: { box: number; line: number; was: BoxLine }[] = [];
   boxes.forEach((b, bi) => {
     b.lines.forEach((line, li) => {

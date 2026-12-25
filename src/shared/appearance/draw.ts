@@ -35,7 +35,7 @@ export function drawAppearance(root: AppearanceRoot, now: AppearanceNow): void {
   root.dataset['windowVisible'] = now.windowVisible === false ? 'no' : 'yes';
   // The window's look (alpha.24, QA24-UI-4): "depth" while following the computer (styles/look-depth.css), else "flat".
   root.dataset['windowLook'] = now.depth ? 'depth' : 'flat';
-  // The Layout (alpha.28 UI pass): Saral, Ek or Rekha, which styles/layouts.css and each area's layout file key on.
+  // The Layout (alpha.28 UI pass): Saral since alpha.30, which styles/layouts.css and each area's layout file key on.
   root.dataset['layout'] = now.layout;
   root.dataset['arrangement'] = arrangementOrDefault(now.arrangement);
   root.dataset['switches'] = switchStyleOf(now.switches);

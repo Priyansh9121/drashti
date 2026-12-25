@@ -73,19 +73,3 @@ export function nextScheduleTime(s: ScheduleWhen, nowMs: number): number | null 
   const horizon = s.date === null ? 8 : 4 * 366;
   return scheduleTimes(s, nowMs, nowMs + horizon * 24 * 3600 * 1000)[0] ?? null;
 }
-
-/** When, in words: "Sun, Wed 19:00", "Every day 07:00", "2026-11-12 18:30". */
-export function scheduleWhenText(s: ScheduleWhen): string {
-  if (s.date !== null) return `${s.date} ${s.time}`;
-  if (s.days.length === 7) return `Every day ${s.time}`;
-  return `${s.days.map((d) => WEEKDAY_SHORT[d] ?? '?').join(', ')} ${s.time}`;
-}
-
-/** "4:59" until the time; "0:00" once it is here. */
-export function countdownText(ms: number): string {
-  const s = Math.max(0, Math.ceil(ms / 1000));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = s % 60;
-  return h > 0 ? `${String(h)}:${pad(m)}:${pad(sec)}` : `${String(m)}:${pad(sec)}`;
-}

@@ -151,7 +151,7 @@ export const CONVERTING_DIR = '.converting';
 /** In the media folder: how the folder begins that a file is copied in before it has its own name, not library content. */
 export const IMPORTING = '.importing-';
 
-/** In the media folder: files phones are sending (Session 54, network/uploads.ts), not library content. */
+/** In the media folder: where an earlier Drashti's phones sent their files (Session 54), not library content. */
 export const UPLOADS_DIR = '.phone-uploads';
 
 /** Two sets of points alike: the same start, end, and markers' names and times, in order (their ids aside). */

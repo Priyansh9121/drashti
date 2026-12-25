@@ -27,7 +27,6 @@ beforeEach(() => {
           asked.push(id);
           return Promise.resolve(answer);
         },
-        saveWords: () => Promise.resolve({ ok: true, revisionId: 'r-words' }),
       },
       slideEditor: {
         onSaved: (listener: typeof saved) => {
@@ -89,26 +88,6 @@ describe('Undo of a kept change that main answers with nothing put back (P8)', (
     expect(u.texts()).toEqual([]);
   });
 
-  it('words saved in the words editor: main’s sentence shown, nothing said as undone', async () => {
-    const u = await loaded();
-    const words = await import('./words-store');
-    words.useWords.setState({
-      open: { mode: 'edit', presentationId: 'p2', name: 'Placeholder C' },
-      name: 'Placeholder C',
-      text: 'Placeholder line',
-      loadedText: '',
-      mode: 'all',
-    });
-    await words.saveWords();
-    expect(u.texts()).toEqual(['Edited the words of “Placeholder C”']);
-    const before = u.said();
-    answer = { ok: false, message: 'That presentation is no longer in the library.' };
-    expect(await u.undoRemoval()).toBe(false);
-    expect(asked).toEqual(['r-words']);
-    expect(u.notice()).toBe('That presentation is no longer in the library.');
-    expect(u.said(), 'nothing said as undone').toEqual(before);
-  });
-
   it('control: main puts it back, and Undo says so', async () => {
     const u = await loaded();
     const { connectSlideEditorSaves } = await import('../editor/open-editor');
@@ -121,7 +100,7 @@ describe('Undo of a kept change that main answers with nothing put back (P8)', (
 });
 
 describe('every Undo of a kept change reads main’s answer (P8)', () => {
-  it('words, slides, a timer slide and how slides come in each give it on to Undo', () => {
+  it('slides, a timer slide and how slides come in each give it on to Undo', () => {
     const files = import.meta.glob<string>(
       ['../**/*.ts', '../**/*.tsx', '!../**/*.test.ts', '!../**/*.test.tsx'],
       {
@@ -145,11 +124,6 @@ describe('every Undo of a kept change reads main’s answer (P8)', () => {
         );
         reading.push(file.split(/[/\\]/u).at(-1) ?? file);
       }
-    expect(reading.sort()).toEqual([
-      'NewTimerSlide.tsx',
-      'SlideChangesInLibrary.tsx',
-      'open-editor.ts',
-      'words-store.ts',
-    ]);
+    expect(reading.sort()).toEqual(['NewTimerSlide.tsx', 'SlideChangesInLibrary.tsx', 'open-editor.ts']);
   });
 });

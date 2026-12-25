@@ -54,7 +54,7 @@ const NOT_KEYMAP: Record<string, string> = {
   'Shift+Enter':
     'the playlist Find textbox’s own key: the previous match only, while that textbox has the keyboard',
   Enter: 'pressing the button or switch the keyboard is on (X33: the sound’s switch): the browser’s own key',
-  'Cmd+Enter': 'saving words: the words editor’s own key, while it has the keyboard',
+  'Cmd+Enter': 'making slides from words: the words window’s own key, while it has the keyboard',
   'Cmd+Q': 'quitting: the Mac’s own key',
 };
 

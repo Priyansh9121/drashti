@@ -97,8 +97,6 @@ export interface FlowNowNextProps {
   onNext?: () => void;
   /** Said to a screen reader as it changes (the default); false where another copy of it is said instead. */
   live?: boolean;
-  /** The panel's: whether its steady room is set (Now and Next shown and usable); false until it is. */
-  onMeasured?: (measured: boolean) => void;
   /** The scrolling PDF view uses the current lines’ height, leaving no unused room before its tabs. */
   compact?: boolean;
 }
@@ -180,7 +178,6 @@ function NowNextLines({
   live,
   steady,
   compact,
-  onMeasured,
   children,
 }: {
   flow: SabhaFlow;
@@ -189,7 +186,6 @@ function NowNextLines({
   live: boolean;
   steady: boolean;
   compact: boolean;
-  onMeasured?: (measured: boolean) => void;
   /** Back and Next (the panel's): shown with the lines, once the room is set. */
   children?: ReactNode;
 }) {
@@ -219,9 +215,6 @@ function NowNextLines({
   );
   const measured = !steady || reserve?.id === current.id;
   // Establish the panel’s allocation before the ready lines and controls can be painted or used.
-  useLayoutEffect(() => {
-    onMeasured?.(measured);
-  }, [measured, onMeasured]);
   // The unseen copies, made once per flow (and look).
   const copies = useMemo(
     () =>
@@ -287,7 +280,6 @@ export function FlowNowNext({
   size,
   onBack,
   onNext,
-  onMeasured,
   compact = false,
   live = true,
 }: FlowNowNextProps) {
@@ -298,15 +290,7 @@ export function FlowNowNext({
 
   return (
     <div className={look.box} data-testid={`${look.id}-now-next`}>
-      <NowNextLines
-        flow={flow}
-        nn={nn}
-        look={look}
-        live={live}
-        steady={size === 'panel'}
-        compact={compact}
-        onMeasured={onMeasured}
-      >
+      <NowNextLines flow={flow} nn={nn} look={look} live={live} steady={size === 'panel'} compact={compact}>
         {onBack && onNext && (
           <div className="flex flex-wrap gap-1">
             <Button

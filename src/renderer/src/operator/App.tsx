@@ -112,7 +112,6 @@ import { closeStudioAsPracticeBegins } from '../lower-thirds/lower-thirds-store'
 import { runBack } from './actions';
 import { confirmWork31 } from './confirm-work31';
 import { CalendarDialog } from '../calendar/CalendarDialog';
-import { openCalendar } from '../calendar/calendar-store';
 import { isTyping, useKeymap } from './useKeymap';
 import { KeepScreensQuestion } from './KeepScreens';
 import { connectKeepScreens } from './keep-screens-store';
@@ -182,7 +181,6 @@ function useConnections(setInfo: (info: AppInfo) => void): void {
     });
     // Slides saved in the slide editor's window (Session 55, Part 17a): one change for Undo here.
     const offEditorSaves = connectSlideEditorSaves();
-    const offToolCalendar = window.drashti.tools.onCalendar(openCalendar);
     // Things the main process tells the operator (for example where diagnostics were saved).
     const offNotice = window.drashti.app.onNotice((text, mediaId) => {
       useNotice.setState({ text, media: mediaId === undefined ? null : { text, mediaId } });
@@ -222,7 +220,6 @@ function useConnections(setInfo: (info: AppInfo) => void): void {
     return () => {
       offUndo();
       offEditorSaves();
-      offToolCalendar();
       offNotice();
       offReport();
       offAbout();

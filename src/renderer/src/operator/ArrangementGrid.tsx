@@ -338,7 +338,7 @@ export function ArrangementGrid({
               data-arrangement-line-back={lineBack(divider) ? '' : undefined}
               data-below-left-edge={leftEdge && divider.column === 'list' ? '' : undefined}
               style={{
-                // Ek's legacy zone-card rule is relative; this overlay must stay outside the grid's tracks.
+                // This overlay stays outside the grid's tracks.
                 position: 'absolute',
                 // On its column's line in every frame, as the grid draws it (sc-a11y-2, a11y-display:72 on reh1's Mac):
                 // its own grid line starts it, never a width in pixels from the window's last resize event, which a

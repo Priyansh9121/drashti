@@ -11,7 +11,6 @@ import {
   rowDelay31,
   knobFrames31,
   pillFrames30,
-  searchFrames30,
   toggleFrames30,
   type Key31,
 } from './console-choice-motion30';
@@ -176,10 +175,4 @@ it('a menu folds back towards what it came out of, inside its own box, and from 
   expect(foldFrames31(menu, button, 10, 0)[0]).toEqual({
     clipPath: inset31(menu, [-34, 0, 220, 120], '10px'),
   });
-});
-it('search animates only paint transform and opacity, leaving input focus immediately usable', () => {
-  expect(
-    searchFrames30(true).every((f) => Object.keys(f).every((k) => ['transform', 'opacity'].includes(k))),
-  ).toBe(true);
-  expect(searchFrames30(true)[0]).toEqual({ transform: 'scaleX(0.176)', opacity: 0 });
 });

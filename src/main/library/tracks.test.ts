@@ -8,7 +8,6 @@ import { LYRICS_STYLE } from '../import/formats/text';
 import { applySlideEdit, editDocOf } from './slides';
 import { applyTrackEdits, detailsOf, trackSlidesOf, withDetails } from './tracks';
 import type { NewSlideLook } from './words';
-import { applyWords, wordsOf } from './words';
 
 /* Placeholder words only: never real kirtan text. */
 
@@ -158,16 +157,16 @@ describe('a kirtan by language', () => {
 });
 
 describe('one copy of the words', () => {
-  /** What each editor reads: the All words text, the slide editor's text boxes, and the tracks. */
+  /** What the slide editor's text boxes read, and the tracks (the singers' sheet). */
   function views(rows: ContentRows) {
     const { doc } = editDocOf(rows, 'Placeholder Kirtan');
     const boxes = doc.groups.flatMap((g) =>
       g.slides.filter((s) => s.enabled).map((s) => slideLines(s.elements).lines),
     );
-    return { words: wordsOf(rows), boxes, tracks: trackSlidesOf(rows).slides.map((s) => s.lines) };
+    return { boxes, tracks: trackSlidesOf(rows).slides.map((s) => s.lines) };
   }
 
-  it('Edit words, the slide editor and the tracks all read the same words after each saves', () => {
+  it('the slide editor and the tracks read the same words after each saves', () => {
     const { repo, content } = setup();
     // By language...
     const first = must(trackSlidesOf(content()).slides[0]).slideId;
@@ -176,13 +175,7 @@ describe('one copy of the words', () => {
     );
     let v = views(content());
     expect(v.boxes).toEqual(v.tracks);
-    expect(v.words).toContain('પહેલી પંક્તિ\nNavi');
-    // ...then All words...
-    const all = must(applyWords(content(), v.words.replace('Navi', 'Navi badli'), look));
-    repo.setContent(all.rows);
-    v = views(content());
-    expect(v.boxes).toEqual(v.tracks);
-    expect(v.tracks[0]).toEqual({ gu: ['પહેલી પંક્તિ'], translit: ['Navi badli'] });
+    expect(v.tracks[0]).toEqual({ gu: ['પહેલી પંક્તિ'], translit: ['Navi'] });
     // ...then the slide editor (typing in the box replaces its runs).
     const rows = content();
     const { doc } = editDocOf(rows, 'Placeholder Kirtan');
@@ -202,17 +195,5 @@ describe('one copy of the words', () => {
     v = views(content());
     expect(v.boxes).toEqual(v.tracks);
     expect(v.tracks[0]).toEqual({ gu: ['પહેલી પંક્તિ'], translit: ['Typed here'] });
-    expect(v.words).toContain('પહેલી પંક્તિ\nTyped here');
-  });
-
-  it('keeps a plain transliteration line as transliteration when All words changes it', () => {
-    const { repo, content } = setup();
-    // "Paheli pankti" has no accent marks: by its letters it would read as English.
-    const all = must(applyWords(content(), wordsOf(content()).replace('Paheli pankti', 'Paheli navi'), look));
-    repo.setContent(all.rows);
-    expect(trackSlidesOf(content()).slides[0]?.lines).toEqual({
-      gu: ['પહેલી પંક્તિ'],
-      translit: ['Paheli navi'],
-    });
   });
 });

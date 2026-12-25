@@ -2,7 +2,6 @@ import type { ChatEvent } from '../../../shared/chat';
 import type { EngineMessage } from '../../../shared/engine/protocol';
 import type { NetworkChange } from '../../../shared/network';
 import type { DeviceAnswer, DeviceAuth, DeviceRequest, PairAnswer } from '../../../shared/network-api';
-import type { ArrivedFile, ArrivedOutcome, UploadPolicy } from '../../../shared/phone-files';
 import type { PreviewSource } from '../previews';
 import type { SecureListen, SecureStartResult, ServerOptions, StartResult } from '../server';
 
@@ -23,11 +22,6 @@ export type ToNetworkWorker =
   /** The chat (alpha.23): an event for the devices in it that follow it. */
   | { type: 'chat'; event: ChatEvent }
   | { type: 'answer'; id: number; answer: unknown }
-  /** Files phones add (Session 54): the switch, the limits and on air; and what came of a file handed over. */
-  | { type: 'uploads'; policy: UploadPolicy }
-  | { type: 'upload-outcome'; id: string; outcome: ArrivedOutcome }
-  /** What the phone reads while its file waits to be imported (a deck, while the stream is on air). */
-  | { type: 'upload-note'; id: string; message: string }
   /** Whether Drashti is let in (Session 54): every request is refused while it is not. */
   | { type: 'access'; letIn: boolean }
   /** The secure address (alpha.28): listen with this certificate, or take it in place of the one before (renewed). */
@@ -60,6 +54,4 @@ export type FromNetworkWorker =
   | { type: 'connected'; deviceIds: string[] }
   | { type: 'seen'; deviceId: string }
   | { type: 'resync' }
-  | { type: 'log'; level: 'info' | 'warn'; message: string }
-  /** A file a phone added has all arrived and is what it should be (Session 54): the main process imports it. */
-  | { type: 'arrived'; file: ArrivedFile };
+  | { type: 'log'; level: 'info' | 'warn'; message: string };

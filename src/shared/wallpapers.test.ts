@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   inLastSeconds,
-  nextWallpaperChange,
   refusedWords,
   wallpaperFrame,
   wallpaperNameOf,
@@ -43,12 +42,6 @@ describe('a wallpaper that goes round', () => {
       fade: 0,
     });
     expect(wallpaperFrame({ ...SET, pictures: [] }, SET.since)).toBeNull();
-  });
-
-  it('knows when it next changes: its fade’s start, then the next picture’s', () => {
-    expect(nextWallpaperChange(SET, SET.since + 1_000)).toBe(SET.since + 8_000);
-    expect(nextWallpaperChange(SET, SET.since + 8_500)).toBe(SET.since + 10_000);
-    expect(nextWallpaperChange({ ...SET, pictures: ['only'] }, SET.since)).toBeNull();
   });
 });
 

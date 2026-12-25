@@ -5,8 +5,8 @@ import { familiesIn, STUDIO_FAMILIES } from '../shared/font-families';
 
 /*
  * R03 (alpha.27, U3): the operator window's own words' font list, styles/app.css --font-sans, holds the bundled Noto
- * and none of the studio's fonts, so its status bar may ignore an arrival of the studio's faces alone
- * (operator/status-priority.ts, render/font-arrivals.ts exceptStudioFaces). Read here from the source, as
+ * and none of the studio's fonts, so what measures its own words may ignore an arrival of the studio's faces alone
+ * (render/font-arrivals.ts, exceptStudioFaces). Read here from the source, as
  * motion.test.ts and contrast.test.ts read app.css: a renderer's tests have no Node. The renderer's own font lists are
  * checked in render/font-arrivals.test.ts. The list is read with the renderer's own familiesIn and the studio's families
  * are its STUDIO_FAMILIES (shared/font-families.ts), so this reads it as the window does (r03-refits N2).
