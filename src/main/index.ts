@@ -680,7 +680,7 @@ import { devServerUrl, pagesSkipWarmUp, rendererDir } from './windows/renderer';
 import { bringForward } from './windows/quit-question';
 import { pageAlive, sendToPage } from './windows/send';
 import { quietTests, startQuietTests } from './windows/quiet';
-import { readRole, startingRole, writeRole } from './app/role';
+import { keepRole, readRole, startingRole, writeRole } from './app/role';
 import { removeOldRoles } from './app/old-roles';
 import { startNode } from './node-mode/node-app';
 import { narrowPrivateFiles } from './files/private-files';
@@ -1933,7 +1933,10 @@ function boot(): void {
       role = choice === 1 ? 'node' : 'main';
     }
   }
-  if (!selfTesting && readRole(userData) !== role) writeRole(userData, role);
+  if (!selfTesting)
+    keepRole(userData, role, (line) => {
+      log.warn(line);
+    });
   log.info(`Starting as ${role === 'node' ? 'a node' : 'Main'}`);
   // Its secrets that others can read (written before X08, or a data folder copied without its modes): this user's.
   narrowPrivateFiles(userData, (line) => {
@@ -11296,6 +11299,20 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     quitConfirmed = true;
     app.quit();
   };
+  // Drashti pressed again while this one is still quitting, its windows gone (alpha.31): on a slow computer that press
+  // opened nothing, and nothing said why. It starts once this one has gone. Not with an update to install at this quit:
+  // Drashti open would stand in its installer's way.
+  app.on('second-instance', () => {
+    const window = operatorWindow !== null && !operatorWindow.isDestroyed();
+    if (!quitStarted || window || restarting || updates.view().installOnQuit) return;
+    log.info('Pressed again while quitting: Drashti starts again once this one has gone');
+    restarting = {
+      sure: () => {
+        if (!noRelaunch) app.relaunch();
+      },
+      refused: () => undefined,
+    };
+  });
   const watchQuitRefusal = (window: BrowserWindow) => {
     window.on('close', (event) =>
       onQuitRefused(event, resumeAfterQuitRefused, false, () => editsBeforeQuit === 'waits'),
