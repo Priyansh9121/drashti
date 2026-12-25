@@ -13,6 +13,7 @@ import {
   outputReady,
   type PageGlobals,
   setUpScreen,
+  sizeSlideEditor,
   slideEditorWindow,
 } from '../helpers/helpers';
 import { inspectPdf } from './pdf-export-oracle';
@@ -133,6 +134,8 @@ async function open() {
     await win.getByTestId('presentation-row').filter({ hasText: 'Placeholder page' }).click();
     await win.getByTestId('edit-slides').click();
     const opened = await slideEditorWindow(app, { simple: true });
+    // Its page no smaller than the hall's, on a small display too: a place is read as finely in both.
+    await sizeSlideEditor(app, opened.ed, { width: 1280, height: 800 });
     await expect(opened.editor.locator('[data-page-words]')).toContainText('Placeholder');
     return opened;
   };
