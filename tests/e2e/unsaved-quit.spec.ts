@@ -86,6 +86,13 @@ const quit = (app: ElectronApplication) =>
       app.quit();
     });
   });
+/** The operator window's own X. */
+const closeOperator = (app: ElectronApplication) =>
+  app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()
+      .find((w) => w.webContents.getURL().includes('index.html'))
+      ?.close();
+  });
 const gone = (pid: number) =>
   expect.poll(() => alive(pid), { timeout: 20_000, message: 'Drashti quits' }).toBe(false);
 /** The question's button that closes its window: the page can be gone before its click is answered. */
@@ -159,11 +166,7 @@ test('nothing on the screens, slides changed and not saved: a quit asks, and not
     await ask.getByRole('button', { name: 'Keep editing' }).click();
     await expect(ask).toHaveCount(0);
     // The operator window's own close, on Windows the usual way out: it stays, so the show can still be worked.
-    await d.app.evaluate(({ BrowserWindow }) => {
-      BrowserWindow.getAllWindows()
-        .find((w) => w.webContents.getURL().includes('index.html'))
-        ?.close();
-    });
+    await closeOperator(d.app);
     await expect(ask, 'the window’s close asks').toBeVisible();
     await expect(d.win.getByTestId('presentation-list'), 'the operator window stays').toBeVisible();
     await closes(ed, 'Save changes');
@@ -316,7 +319,7 @@ test('with a show on, Quit Drashti takes the slide editor with it, unless its qu
   }
 });
 
-test('words in New presentation, not made into slides: a quit asks, Keep editing calls it off, and Make slides goes on with it', async () => {
+test('words in New presentation, not made into slides: a quit asks, Keep editing calls it off, and Save changes goes on with it', async () => {
   const d = await open();
   try {
     await typedWords(d);
@@ -327,10 +330,9 @@ test('words in New presentation, not made into slides: a quit asks, Keep editing
     await ask.getByRole('button', { name: 'Keep editing' }).click();
     await expect(ask).toHaveCount(0);
     await expect(words).toHaveValue(NOTES);
-    // Called off: made into slides by hand later, or thrown away, it quits nothing.
     await holdStill(() => alive(d.pid), 1000, 'Drashti runs on');
-    await quit(d.app);
-    await expect(ask, 'the next quit asks again').toBeVisible();
+    await closeOperator(d.app);
+    await expect(ask, 'the window’s own close asks too').toBeVisible();
     await ask
       .getByRole('button', { name: 'Save changes' })
       .click({ noWaitAfter: true })
