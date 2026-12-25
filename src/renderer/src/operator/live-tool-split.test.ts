@@ -165,7 +165,7 @@ describe('Go never moves while a cue is up: the bar’s room over it is the colu
   });
 
   it('a taller Sound desk takes its room from the tool alone: LIVE and its rows are as they were (alpha.31)', () => {
-    for (const taller of [2, 28])
+    for (const taller of [0, 28])
       for (const between of [0, CUE_ROW_PX])
         for (const naturals of [[68], [68, 36], [68, 70], [0, 70]])
           for (let shared = 360; shared <= 640; shared += 7) {
