@@ -39,10 +39,10 @@ it('finds the side the files came in at, and where along it', () => {
 
 it('the cover is found by the name its area gives it', () => {
   const over = { side: 'left', along: 0.5, sheets: ['PDF'], count: 1, still: true, taken: false } as const;
-  const cover = createElement(
-    DropCover,
-    { over: { ...over, sheets: [...over.sheets] }, 'data-testid': 'placeholder-cover' },
-    'Let go',
-  );
+  const cover = createElement(DropCover, {
+    over: { ...over, sheets: [...over.sheets] },
+    'data-testid': 'placeholder-cover',
+    children: 'Let go',
+  });
   expect(renderToStaticMarkup(cover)).toContain('data-testid="placeholder-cover"');
 });
