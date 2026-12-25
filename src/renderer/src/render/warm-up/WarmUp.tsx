@@ -63,9 +63,9 @@ import {
   structuralWarmSlot,
   structuralWarmTurns,
 } from '../../ui/panels/structure-warm-up';
+import { drawnSlideTransition } from '../transition/catalogue-motion';
 import { bigMoments } from '../transition/big-moments/big-moments-load';
 import { effectsChip } from './capability';
-import { resolveTransitionDuration } from '../transition/catalogue-motion';
 import { engineNow, pauseClock } from '../timer/clock';
 import { deckTransitionFrame } from '../transition/transition-frame';
 import { drawBeforeFrames, framesOnTime, STEADY_FRAMES } from '../video/start/frames-on-time';
@@ -802,12 +802,19 @@ export function warmScenes(): WarmScene[] {
       if (movement === 'calm' && (WORD_MOVES31.includes(kind) || isHallMove(kind))) continue;
       const all = kind === 'dissolve';
       // PART through the length the slide layer draws this kind for when looked at, as a lower third's own length is
-      // (catalogue-motion.ts: a Phase 2 kind at most 1.5 s, the rest as asked). One that falls back to the 500 ms
+      // (a Phase 2 kind at most 1.5 s, a Wipe, a Push or a Zoom about one, the rest as asked). One drawn as the 500 ms
       // Fade has ended by then: the Fade itself is warmed part-way as `dissolve/<movement>`. It is still asked for
       // MAX_TRANSITION_MS, the slide layer capping what it draws: a layer takes its transition only while the clock,
       // unpaused until the warm-up's moment is set, is short of shownAt plus what was asked (SlideLayerView.tsx
       // nextShowing), so a scene rendered late on a loaded page still takes it (6 s or more past the moment).
-      const length = resolveTransitionDuration(kind, kind, MAX_TRANSITION_MS);
+      const { ms: length } = drawnSlideTransition({
+        fading: true,
+        requested: kind,
+        requestedMs: MAX_TRANSITION_MS,
+        native: false,
+        kirtan: false,
+        policy: { movement, gpuAvailable: true, prefersReducedMotion: false },
+      });
       transitions.push({
         key: `${kind}/${movement}`,
         ...(kind === 'crash-zoom' ? { large: true as const } : {}),
