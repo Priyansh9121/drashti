@@ -39,7 +39,8 @@ const soft = (steps: number): CSSProperties => ({
  * ConsoleButtonPaint30.tsx), and an empty playlist's words out of 6 (motion/word-reveal31.css), which passes through five
  * ways of drawing to none, and two more where it is turned or cut; what fades and turns as one piece; a picture waited
  * for has a light drawn into a picture first (operator/operator-skeleton30.css); a dragged row, and a round edge thicker
- * on one side, with no curve beside them; and a shade in a box and under it, as a screen of ordinary sharpness has them.
+ * on one side, with no curve beside them; a shade in a box and under it, as a screen of ordinary sharpness has them; one in
+ * a box of straight corners; and a key's own, all but sharp, as it is for the last moment of its going (Button.tsx's fade).
  * Made on the first playlist chosen, the first Library and the first drag otherwise
  * (tests/e2e/motionpanels-warm-pipelines.spec.ts).
  */
@@ -77,6 +78,7 @@ export function SmallAnswers() {
           width: 24,
           height: 24,
           background: 'radial-gradient(75% 110% at 32% 38%, rgba(60,74,90,0.35), transparent) 0 0 / 8px 8px',
+          boxShadow: 'inset 0 1px 3px rgba(60,74,90,0.35)',
         }}
       />
       <span
@@ -92,15 +94,25 @@ export function SmallAnswers() {
           top: 40,
           width: 72,
           height: 32,
-          boxShadow: 'inset 0 9px 4px -6px rgba(60,74,90,0.35), 0 6px 22px rgba(60,74,90,0.35)',
+          boxShadow: `inset 0 9px 4px -6px rgba(60,74,90,0.35), 0 6px 22px rgba(60,74,90,0.35), 0 0 ${HALF} rgba(60,74,90,0.35)`,
         }}
       />
-      {/* A chosen playlist's own plate, see-through (shine31.css), drawn again with nothing but a curve. */}
+      {/* A chosen playlist's own plate, see-through (shine31.css), drawn again with nothing but a curve; and a shade in it.
+          Beside them a round light, drawn once. */}
       <span data-warm-look31="" style={{ ...OWN, left: 8, top: 8, width: 224, height: 112 }}>
         <Curve />
         <span
+          className="absolute top-1 right-1 size-8 rounded-md"
+          style={{ background: 'radial-gradient(rgba(60,74,90,0.35), transparent)' }}
+        />
+        <span
           className="absolute h-3 w-10"
-          style={{ left: 52, top: 98, background: 'linear-gradient(var(--color-line), transparent)' }}
+          style={{
+            left: 52,
+            top: 98,
+            background: 'linear-gradient(var(--color-line), transparent)',
+            boxShadow: 'inset 0 1px 3px rgba(60,74,90,0.35)',
+          }}
         />
       </span>
       {/* Its icon is drawn again each turn, and with it the middle of the key, where its edge is not in sight. */}
