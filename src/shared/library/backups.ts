@@ -90,6 +90,8 @@ export interface BackupRun {
   files?: number;
   /** A finished backup that had to leave out original documents (alpha.15) or media (alpha.31): which, in words. */
   leftOut?: string;
+  /** An older backup that cannot be read, so nothing was cleared from the shared media (alpha.31): which, in words. */
+  older?: string;
 }
 
 /** A retained original document a backup left out, as the operator knows it (alpha.15). */
@@ -140,32 +142,43 @@ export interface LeftOut {
   mediaKept?: string[];
   /** The same of media files gone from this computer, though the library still has them. */
   mediaGone?: string[];
-  /** Media files damaged here, so in this backup too: no other copy of them is there. */
+  /** Media files whose copy in this backup is damaged: no whole one is here, or it could not be read. */
   mediaDamaged?: string[];
 }
 
 /** That in words, for a backup that has finished: '' where it has all. */
 export function withoutText(left: LeftOut): string {
   const { originalsLeftOut = [], mediaUnread = [], mediaKept = [], mediaGone = [], mediaDamaged = [] } = left;
-  const here = (names: readonly string[], what: string, one: string, many: string): string[] => {
+  const kept = (names: readonly string[], what: string): string[] => {
     if (!names.length) return [];
-    const [is, so] = names.length === 1 ? ['is', one] : ['are', many];
+    const [is, copy] =
+      names.length === 1
+        ? ['is', 'copy the backup already had was']
+        : ['are', 'copies the backup already had were'];
     return [
-      `${plural(names.length, 'media file')} ${is} ${what} on this computer, so ${so}: ${quoted(names)}.`,
+      `${plural(names.length, 'media file')} ${is} ${what} on this computer, so the ${copy} kept: ${quoted(names)}.`,
     ];
   };
-  const kept = [
-    'the copy the backup already had was kept',
-    'the copies the backup already had were kept',
-  ] as const;
+  const damaged =
+    mediaDamaged.length === 1
+      ? 'is damaged in this backup, as no whole copy of it'
+      : 'are damaged in this backup, as no whole copies of them';
   return [
     ...(originalsLeftOut.length ? [leftOutText(originalsLeftOut)] : []),
     ...(mediaUnread.length ? [`${unreadText(mediaUnread)} The next backup tries again.`] : []),
-    ...here(mediaKept, 'damaged or could not be read', ...kept),
-    ...here(mediaGone, 'missing', ...kept),
-    ...here(mediaDamaged, 'damaged', 'its copy in this backup is too', 'their copies in this backup are too'),
+    ...kept(mediaKept, 'damaged or could not be read'),
+    ...kept(mediaGone, 'missing'),
+    ...(mediaDamaged.length
+      ? [
+          `${plural(mediaDamaged.length, 'media file')} ${damaged} could be taken from this computer: ${quoted(mediaDamaged)}.`,
+        ]
+      : []),
   ].join(' ');
 }
+
+/** An older backup that cannot be read (alpha.31): it may be whole, so nothing it may need is removed. */
+export const olderUnreadText = (folder: string): string =>
+  `The backup “${folder}” can’t be read just now, so Drashti keeps every media file on the backup drive. It may still be whole: check that its drive or OneDrive is connected.`;
 
 export interface ScheduledBackupsView {
   schedule: BackupSchedule;
