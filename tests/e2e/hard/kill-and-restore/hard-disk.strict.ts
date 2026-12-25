@@ -4,7 +4,6 @@ import { once } from 'node:events';
 import {
   chmodSync,
   closeSync,
-  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -30,6 +29,7 @@ import {
 } from '../../helpers/helpers';
 import { instanceLines } from '../../helpers/log-lines';
 import { setUpPlaceholderShow } from '../../helpers/shows/placeholder-show';
+import { makeTestPhoto } from '../../helpers/shows/test-photo';
 import { alive } from '../../helpers/processes';
 
 /*
@@ -359,7 +359,7 @@ for (const [trouble, make] of Object.entries(TROUBLES))
       const text = join(files, 'Placeholder import.txt');
       writeFileSync(text, 'Placeholder import words\n');
       const picture = join(files, 'Placeholder picture.jpg');
-      copyFileSync('resources/opening/default.jpg', picture);
+      await makeTestPhoto(win, picture, 600, 400);
       console.log(`${trouble}: slowest slide before ${String(await slowestSlide(win, show.kirtanId))} ms`);
 
       const pid = await app.evaluate(() => process.pid);
