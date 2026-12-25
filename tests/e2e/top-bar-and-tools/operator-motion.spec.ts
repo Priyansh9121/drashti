@@ -276,7 +276,7 @@ for (const mode of ['calm', 'lively'] as const)
       expect(show.length).toBeGreaterThan(0);
       const before = await observation(win);
       // Read from the press on, for 600 ms, what the press itself starts: it gives within 80 ms (alpha.31), over before
-      // the checks below have come back.
+      // the checks below have come back. By a timer, not by the frames: GitHub's Mac can draw none in that time.
       await button.evaluate((node) => {
         const paints: { owned: boolean; show: boolean }[] = [];
         const seen = new Set<Animation>();
@@ -304,10 +304,11 @@ for (const mode of ['calm', 'lively'] as const)
                       show: target instanceof Element && target.closest('[data-show-control]') !== null,
                     });
                   }
-                  if (performance.now() - pressed < 600) requestAnimationFrame(look);
-                  else resolve(paints);
+                  if (performance.now() - pressed < 600) return;
+                  clearInterval(looks);
+                  resolve(paints);
                 };
-                requestAnimationFrame(look);
+                const looks = setInterval(look, 4);
               },
               { once: true, capture: true },
             );

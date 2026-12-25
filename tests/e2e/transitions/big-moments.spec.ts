@@ -69,6 +69,20 @@ function frameDifference(actual: Buffer, expected: Buffer) {
   };
 }
 
+/**
+ * The bundled photo with every pixel as it is, but as a PNG: one JPEG is not always drawn with the same colours (up to
+ * 25 of 255 apart in a few pixels, here and on GitHub's Mac, 25 Dec), and the ends below are compared exactly.
+ */
+async function photo(app: ElectronApplication): Promise<string> {
+  const png = await app.evaluate(
+    ({ nativeImage }, file) => nativeImage.createFromPath(file).toPNG().toString('base64'),
+    resolve('resources/opening/default.jpg'),
+  );
+  const file = join(mkdtempSync(join(tmpdir(), 'drashti-moment-')), 'Placeholder photo.png');
+  writeFileSync(file, Buffer.from(png, 'base64'));
+  return file;
+}
+
 const asked = process.env['A30_MOMENT'];
 if (asked && !BIG_MOMENTS_30.some((item) => item.kind === asked))
   throw new Error('Unknown requested Big moment');
@@ -134,7 +148,7 @@ for (const moment of moments)
               join(mkdtempSync(join(tmpdir(), 'drashti-moment-')), 'Placeholder place.png'),
               halves('200,120,40', '40,90,160'),
             )
-          : resolve('resources/opening/default.jpg');
+          : await photo(app);
       const [picture] = await importAndGetIds(win, [file]);
       if (!picture) throw new Error('Bundled picture not imported');
       const id = await makeSlides(
@@ -182,7 +196,7 @@ for (const moment of moments)
         if (!at) throw new Error('No real shownAt');
         return at;
       };
-      const revealStart = async (at: number) => {
+      const fadeStart = async (at: number) => {
         // Keep the real clock from finishing a cold decode's transition before the held-clock proof starts.
         await holdClock(app, at);
         // Photo decode can begin the real reveal after Main's request. Freeze the actual output clock,
@@ -197,13 +211,16 @@ for (const moment of moments)
             return starts.every((value) => value !== null && Number(value) >= at);
           })
           .toBe(true);
-        const revealAt = Math.max(
+        return Math.max(
           ...(await Promise.all(
             [hall, stream].map(async (page) =>
               Number(await page.locator('[data-layer="slide"]').getAttribute('data-fade-start')),
             ),
           )),
         );
+      };
+      const revealStart = async (at: number) => {
+        const revealAt = await fadeStart(at);
         // Its worlds are made while Next shows the slide, and the clock moves here in one leap: what the hall has some
         // 170 ms for, and leaves to a fade when it comes too late, is waited for at the change's own first frame.
         if (moment.kind === 'universes')
@@ -295,7 +312,8 @@ for (const moment of moments)
         }
         await setTransition(win, id, { kind: 'dissolve', durationMs: 500 });
         await holdClock(app, (await start(0)) + 600);
-        await holdClock(app, (await start(index)) + 600);
+        // From its own first frame, as the moment's end: one whose photo is decoded late begins after Main's request.
+        await holdClock(app, (await fadeStart(await start(index))) + 600);
         for (const [i, page] of [hall, stream].entries()) {
           await expect(page.locator('[data-layer="slide"]')).not.toHaveAttribute('data-fading', 'true');
           const actual = await page.screenshot(),
