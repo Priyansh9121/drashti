@@ -242,13 +242,17 @@ svg[data-fold-chevron] {
         transition-property: --arrow-turn;
       }
     }
-    & svg.lucide-chevron-down:is([aria-haspopup='menu'] *, select + *) {
+    & svg:is([aria-haspopup='menu'] .lucide-chevron-down, select + .lucide-chevron-down) {
       transition: transform 120ms var(--ease-out);
     }
   }
   html[data-console-motion30='on'],
   body.web {
-    & svg.lucide-chevron-down:is([aria-haspopup='menu'][aria-expanded='true'] *, select:open + *) {
+    &
+      svg:is(
+        [aria-haspopup='menu'][aria-expanded='true'] .lucide-chevron-down,
+        select:open + .lucide-chevron-down
+      ) {
       transform: translateY(2px);
     }
   }

@@ -1,4 +1,5 @@
 import { APPROVED_COLOURS_30, approvedConsoleVars30, VEIL31 } from '../shared/appearance/approved-look30';
+import { hexToOklch, oklchToHex } from '../shared/appearance/oklch';
 import { contrastRatio, over } from '../shared/contrast';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -106,11 +107,21 @@ it('keeps authored header ornaments and Next gold visible without recolouring st
   expect(css).toMatch(/\[data-next-flame='under'\][^}]*background-color:\s*var\(--console-hdd\)/u);
   // The screens' count: a solid disc since alpha.31 (over a metal bar a see-through one read 5 to 1), also with more
   // contrast asked for; its number keeps the bar's own ink.
-  expect(css).toMatch(/\.bg-header-field\\\/25\s*\{\s*background-color:\s*var\(--console-hdc\)/u);
+  // A gold thinned over black, which looks olive, is a warm brown there of the same lightness (25 Dec 2026).
+  expect(css).toMatch(
+    /\.bg-header-field\\\/25\s*\{\s*background-color:\s*oklch\(\s*from var\(--console-hdc\) l c\s+calc\(\s*h - \(h - 58\) \* clamp\(0, \(0\.5 - l\) \* 99, 1\) \* clamp\(0, \(h - 66\) \* 99, 1\) \*\s*clamp\(0, \(120 - h\) \* 99, 1\)\s*\)\s*\)/u,
+  );
+  const turned: string[] = [];
   for (const { id, t } of APPROVED_COLOURS_30) {
     expect(t.hdc, id).toMatch(/^#[0-9a-f]{6}$/u);
-    expect(contrastRatio(t.hdt, t.hdc), id).toBeGreaterThanOrEqual(7);
+    const { l, c, h } = hexToOklch(t.hdc);
+    const olive = l < 0.5 && c > 0.01 && h > 66 && h < 120;
+    if (olive) turned.push(id);
+    const disc = olive ? oklchToHex({ l, c, h: 58 }) : t.hdc;
+    expect(contrastRatio(t.hdt, disc), id).toBeGreaterThanOrEqual(7);
   }
+  // s84 has a disc of its own (glass-material.css): the three golds on black are what this is for.
+  expect(turned.sort()).toEqual(['s11', 's37', 's58', 's84']);
 });
 
 it('joins the two native Wallpaper targets into one soft shape without removing either', () => {
