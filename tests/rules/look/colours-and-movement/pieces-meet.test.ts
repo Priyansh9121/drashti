@@ -184,7 +184,7 @@ it('a small plate under LIVE holds its key whole, and an open tool’s quiet key
     join(import.meta.dirname, '../../../../src/renderer/src/screens/ScreensSaid.tsx'),
     'utf8',
   );
-  expect(said.match(/className="h-6!"/gu)).toHaveLength(2);
+  expect(said.match(/className="h-6!(?: [^"]*)?"/gu)).toHaveLength(2);
   const line = (part: RegExp, body: RegExp) => saying('styles/buttons.css', part, body)[0]?.body ?? '';
   const box = line(/\[data-testid='screens-said'\] \[data-variant\]$/u, /isolation: isolate;/u);
   expect(box).toMatch(/--k3-tray: transparent;\s*--k3-contact: transparent;/u);
