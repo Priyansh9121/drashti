@@ -354,6 +354,7 @@ describe('a prune error after a scheduled backup finished never removes that bac
           removed: 0,
           poolRemoved: 0,
           pruneError: 'unread',
+          unreadBackup: older,
         });
         unread.note = '';
         expect(w.restorable(), 'the older one is whole still').toHaveLength(2);
@@ -386,6 +387,7 @@ describe('a prune error after a scheduled backup finished never removes that bac
           removed: 0,
           poolRemoved: 0,
           pruneError: 'unread',
+          unreadBackup: older,
         });
         expect(existsSync(join(w.scheduled, older, 'backup.json'))).toBe(true);
         expect(readdirSync(join(w.scheduled, 'Media'))).toEqual(['placeholder-a.bin']);
@@ -562,6 +564,52 @@ describe('a prune error after a scheduled backup finished never removes that bac
       const kept = await w.run(4, 1);
       expect(kept).toMatchObject({ copied: 0, mediaKept: ['Placeholder arti'] });
       expect(kept.mediaDamaged).toBeUndefined();
+    } finally {
+      w.close();
+    }
+  });
+
+  it('a shared copy that is itself cut short is said to be damaged, never kept, when none can be read here, or none is there (alpha.31)', async () => {
+    const w = world();
+    try {
+      const whole = Buffer.alloc(64, 5);
+      const hash = createHash('sha256').update(whole).digest('hex');
+      const path = `${hash.slice(0, 2)}/${hash}.mp4`;
+      w.db.prepare("INSERT INTO media (name, path, bytes) VALUES ('Placeholder arti', ?, 64)").run(path);
+      const own = join(w.mediaDir, path);
+      mkdirSync(join(w.mediaDir, hash.slice(0, 2)));
+      writeFileSync(own, whole.subarray(0, 32));
+      await w.run(1, 1);
+      // Whole again, and not to be read that night; the next day it is gone.
+      writeFileSync(own, whole);
+      media.unread = '.mp4';
+      for (const day of [2, 3]) {
+        if (day === 3) rmSync(own);
+        const made = await w.run(day, 1);
+        expect(made).toMatchObject({ copied: 0, files: 1, mediaDamaged: ['Placeholder arti'] });
+        expect([made.mediaKept, made.mediaGone]).toEqual([undefined, undefined]);
+      }
+    } finally {
+      w.close();
+    }
+  });
+
+  it('an older backup whose list of media cannot be read keeps all the shared media, and is named (alpha.31)', async () => {
+    const w = world();
+    try {
+      w.media('placeholder-a.bin', 32);
+      const { folder } = await w.run(1, 2);
+      rmSync(join(w.mediaDir, 'placeholder-a.bin'));
+      writeFileSync(join(w.scheduled, folder, 'media.json'), '{');
+      await expect(w.run(2, 2)).resolves.toMatchObject({
+        poolRemoved: 0,
+        pruneError: 'unread',
+        unreadBackup: folder,
+      });
+      rmSync(join(w.scheduled, folder), { recursive: true });
+      const next = await w.run(3, 2);
+      expect(next, 'its folder deleted, as it was told').toMatchObject({ poolRemoved: 1 });
+      expect(next.unreadBackup).toBeUndefined();
     } finally {
       w.close();
     }

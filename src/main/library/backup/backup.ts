@@ -32,7 +32,13 @@ import type { Db } from '../../db/base/database';
 import { CONVERTING_DIR, IMPORTING, UPLOADS_DIR } from '../../import/media/media-store';
 import { TRIM_RECORDS_FILE } from '../../convert/trim/trim-records';
 import { folderEntries } from '../../files/folder-entries';
-import { removeSync, renameThroughLock, throughLock, throughLockLater } from '../../files/state-file';
+import {
+  removeSync,
+  removeWhenLetGo,
+  renameThroughLock,
+  throughLock,
+  throughLockLater,
+} from '../../files/state-file';
 import { SHARPENED_DIR } from '../../media/pictures/sharpened';
 import { BLURRED_DIR } from '../../media/pictures/blurred';
 import { DISPLAY_DIR } from '../../media/pictures/display-copies';
@@ -374,7 +380,7 @@ async function copyFolder(
     } catch (error) {
       if (error instanceof FileUnread) {
         // Never the half of it that was read.
-        await rm(target, { force: true });
+        await removeWhenLetGo(target);
         unread.push(file.path);
       } else if (errorCode(error) !== 'ENOENT' || existsSync(source)) throw error;
     }

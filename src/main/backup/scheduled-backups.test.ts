@@ -241,11 +241,35 @@ describe('scheduled backups', () => {
       mediaDamaged: ['Placeholder dhun'],
     });
     expect(t.service.view().warning).toBe(
-      `Backup at 21:00 finished, but 1 original document was missing or damaged, so it isn’t in this backup: a PDF. Its slides are in the backup. 2 media files could not be read, so they are not in this backup: “Placeholder arti”, “${'x'.repeat(119)}…”. The next backup tries again. 1 media file is damaged or could not be read on this computer, so the copy the backup already had was kept: “Placeholder katha”. 2 media files are missing on this computer, so the copies the backup already had were kept: “Placeholder bhajan”, “Placeholder kirtan”. 1 media file is damaged on this computer, so its copy in this backup is too: “Placeholder dhun”.`,
+      `Backup at 21:00 finished, but 1 original document was missing or damaged, so it isn’t in this backup: a PDF. Its slides are in the backup. 2 media files could not be read, so they are not in this backup: “Placeholder arti”, “${'x'.repeat(119)}…”. The next backup tries again. 1 media file is damaged or could not be read on this computer, so the copy the backup already had was kept: “Placeholder katha”. 2 media files are missing on this computer, so the copies the backup already had were kept: “Placeholder bhajan”, “Placeholder kirtan”. 1 media file is damaged in this backup, as no whole copy of it could be taken from this computer: “Placeholder dhun”.`,
     );
     expect(t.logs.join('\n')).toContain('2 media file(s) not read, left out; 3 damaged');
-    expect(t.logs.join('\n')).toContain('; 1 damaged here and in the backup');
+    expect(t.logs.join('\n')).toContain('; 1 damaged in the backup');
     expect(t.logs.join('\n'), 'no name in the log').not.toContain('Placeholder');
+  });
+
+  it('say which older backup cannot be read, and what to do, in its window only (alpha.31)', () => {
+    const t = setup();
+    t.service.save(t.schedule());
+    t.tick(61 * 60_000);
+    t.workers[0]?.reply({
+      type: 'done',
+      folder: 'Drashti backup x',
+      copied: 2,
+      files: 5,
+      bytesCopied: 10,
+      removed: 0,
+      poolRemoved: 0,
+      pruneError: 'unread',
+      unreadBackup: 'Drashti backup old',
+    });
+    expect(t.service.view()).toMatchObject({
+      warning: null,
+      last: {
+        outcome: 'done',
+        older: `The backup “Drashti backup old” in ${SCHEDULED_FOLDER} can’t be read, so media files that no backup needs any more stay on the backup drive. If this is still here after the next backup, and you do not need that one, delete its folder.`,
+      },
+    });
   });
 
   it('say a backup is done when only removing older ones stopped, and log that by its code (gatekeeper27 L10)', () => {
