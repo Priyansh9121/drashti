@@ -2,7 +2,6 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { endWindow, freshWindow } from '../../help/fresh-window';
-import type { ToolRailPlacement } from '../tools/tool-dock-navigation';
 
 interface Facts {
   stream?: 'off' | 'starting' | 'live' | 'reconnecting' | 'ending';
@@ -16,7 +15,6 @@ interface Facts {
   known?: boolean;
   audience?: boolean;
   stage?: boolean;
-  placement?: ToolRailPlacement;
 }
 
 async function header(arranged: boolean, facts: Facts = {}) {
@@ -73,14 +71,10 @@ async function header(arranged: boolean, facts: Facts = {}) {
     };
   });
   const { Header } = await import('./Header');
-  // The caller supplies the day and its one canonical tool host.
   const props = {
     platform: 'win32',
     onOpenScreens: () => undefined,
     arranged,
-    toolPlacement: facts.placement ?? 'topbar',
-    day: 'Sabha · 14 Dec 2026',
-    tools: createElement('div', { 'data-testid': 'placeholder-canonical-tool-target' }),
   };
   return renderToStaticMarkup(createElement(Header, props));
 }
@@ -169,32 +163,19 @@ describe('the arranged Header', () => {
     expect(html).toContain('data-tip-words="Simple Mode:');
   });
 
-  it.each(['rail', 'grid'] as const)(
-    '%s tools leave native PiP in the top group before Screens',
-    async (placement) => {
-      const html = await header(true, { placement });
-      const group = html.indexOf('data-top-group=""');
-      const pip = html.indexOf('data-testid="open-pip"');
-      expect(pip).toBeGreaterThan(group);
-      expect(pip).toBeLessThan(html.indexOf('data-testid="screens-summary"'));
-      expect(html.match(/data-testid="open-pip"/gu)).toHaveLength(1);
-    },
-  );
-
-  it('keeps native PiP after the canonical top tools and before the right group', async () => {
-    const html = await header(true, { placement: 'topbar' });
+  it('keeps native PiP in the top group before Screens', async () => {
+    const html = await header(true);
     const pip = html.indexOf('data-testid="open-pip"');
-    expect(pip).toBeGreaterThan(html.indexOf('placeholder-canonical-tool-target'));
-    expect(pip).toBeLessThan(html.indexOf('data-top-group=""'));
+    expect(pip).toBeGreaterThan(html.indexOf('data-top-group=""'));
+    expect(pip).toBeLessThan(html.indexOf('data-testid="screens-summary"'));
     expect(html.match(/data-testid="open-pip"/gu)).toHaveLength(1);
   });
 
-  it('keeps the home name, supplied day and exactly one assembly-owned tool target', async () => {
+  it('keeps the home name and the date, and draws no tool', async () => {
     const html = await header(true);
     expect(html).toContain('data-header-arranged=""');
     expect(html).toContain('data-testid="drashti-home"');
-    expect(html).toContain('Sabha · 14 Dec 2026');
-    expect(html.match(/data-testid="placeholder-canonical-tool-target"/gu)).toHaveLength(1);
+    expect(html).toMatch(/aria-label="Calendar\. Sabha · [^"]*\d{4}/u);
     expect(html).not.toContain('data-testid="tool-rail-audio"');
   });
 
@@ -224,7 +205,6 @@ describe('the arranged Header', () => {
     const html = await header(false);
     expect(html).not.toContain('data-header-arranged');
     expect(html).not.toContain('data-testid="header-more"');
-    expect(html).not.toContain('placeholder-canonical-tool-target');
     expect(html).toContain('data-testid="open-stream"');
     expect(html).toContain('data-testid="open-network"');
     expect(html).toContain('data-testid="screen-switches"');

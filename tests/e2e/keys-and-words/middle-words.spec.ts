@@ -13,7 +13,7 @@ import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from '../helpers/shows/placeho
 
 /*
  * Runtime Console coverage for the owner's approved colours: dark, light and light-body/dark-header edges.
- * The original 2,000 legacy colour-set proofs remain in middle-words-contrast.test.ts. Here axe checks the real
+ * The rules are read in tests/rules/look/lists-and-live/middle-words.test.ts. Here axe checks the real
  * middle with LIVE, NEXT and group chips: ordinary and secondary words must still reach 4.5:1. Console's tools
  * must remain inside their rail landmark. Retired arrangement placements are covered by the retained pure tests.
  */

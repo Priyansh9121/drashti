@@ -32,7 +32,7 @@ import { columnsLaidOutFor } from '../helpers/seeing/window-size';
 
 const WIDTHS = [1280, 1920] as const;
 
-/** set-words.ts's MARK_CONTRAST_MIN: LIVE's mark at 3:1 or more on every ground of its zone. */
+/** LIVE's mark at 3:1 or more on every ground of its zone. */
 const MARK_CONTRAST_MIN = 3;
 /** The lamp of a tool that runs, in every colour (alpha.31). */
 const LAMP = 'rgb(255, 69, 58)';

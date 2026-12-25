@@ -240,14 +240,7 @@ for (const look of LOOKS)
         );
       }
       if (look.layout) {
-        const layout = look.layout;
-        expect(
-          await win.evaluate(
-            async (l) => (await (globalThis as PageGlobals).drashti.appearance.setLayout(l)).ok,
-            layout,
-          ),
-        ).toBe(true);
-        await expect(win.locator('html')).toHaveAttribute('data-layout', layout);
+        await expect(win.locator('html')).toHaveAttribute('data-layout', look.layout);
       }
       const [hall] = await screensOf(app, win, 'Main Hall', 'audience', [0]);
       const [stage] = await screensOf(app, win, 'Placeholder stage', 'stage', [1]);

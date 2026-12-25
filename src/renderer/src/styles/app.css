@@ -159,10 +159,9 @@
   --shadow-primary:
     inset 0 1px 0 var(--depth-primary-top), 0 0 0 1px var(--depth-primary-ring),
     0 10px 24px calc(var(--glow-spread, -8px) - var(--d-corner-grow, 0px)) var(--depth-primary);
-  /* Tailwind's own transitions (transition-colors and the like) and the spinner take the tokens. */
+  /* Tailwind's own transitions (transition-colors and the like) take the tokens. */
   --default-transition-duration: var(--dur-hover);
   --default-transition-timing-function: var(--ease-out);
-  --animate-spin: spin var(--dur-spin) linear infinite;
 
   --shadow-primary-hover:
     inset 0 1px 0 var(--depth-primary-top-hover), 0 0 0 1px var(--depth-primary-ring-hover),
@@ -779,17 +778,13 @@ body.web {
   color: var(--color-fg);
 }
 /*
- * A colour set's words in the middle (alpha.29). A set gives every zone its own words (--zone-middle-text and
- * --zone-middle-muted), but the window's words are its left zone's (combination-appearance.ts), so the middle drew the
- * left's words on its own surface: under 4.5:1 in 1,016 of the 2,000 sets, and 1.00:1 where a light middle meets a
- * dark list. So in a set the middle's words are its own. They reach 4.5:1 on its surface in all 2,000 sets. Its title
- * strips were the left's band too (a set's --strip-image), which the middle's words fall short on in 1,024, so the strips
- * are its own band; the words drawn straight on that band are the band's own (playlists/panel/layout-middle.css, with its
- * rows' fills; tests/rules/look/lists-and-live/middle-words-contrast.test.ts measures each). These are said here on the root, where the
- * appearance writes its colours, because a zone cannot name the value it inherits. With no set drawn, the set's roles
- * are reset (combination-provider.ts): the middle keeps the window's words and strips, as every look measured them
- * (the strip's gradient has no colour then, so it falls back). The window's words are named too, for what the middle
- * draws on the window's own washes.
+ * The middle's words. One's own colour gives every zone its own words (--zone-middle-text and --zone-middle-muted), but the
+ * window's words are its left zone's, so the middle drew the left's words on its own surface. There the middle's words
+ * are its own, and so is its title strips' band; the words drawn straight on that band are the band's own
+ * (playlists/panel/layout-middle.css, with its rows' fills; tests/rules/look/lists-and-live/middle-words.test.ts). These
+ * are said here on the root, where the appearance writes its colours, because a zone cannot name the value it inherits.
+ * An approved colour gives none: the middle keeps the window's words and strips (the strip's gradient has no colour
+ * then, so it falls back). The window's words are named too, for what the middle draws on the window's own washes.
  */
 :root {
   --middle-words: var(--zone-middle-text, var(--color-fg));
@@ -824,17 +819,13 @@ body.web {
   --color-field: var(--zone-bar-field);
 }
 /*
- * Every other zone's words in a colour set (the lead's batch 3, as the middle's above). The window's words are the left
- * zone's, and on the other zones' surfaces they fell under 4.5:1 too: the right column's in 974 of the 2,000 sets, the
- * desk's in 900, the top's in 817, the bar's in 376, the side's in 363. So in a set each zone draws its own words,
- * secondary words and headings, its own title strips, and danger's red readable on its grounds (--danger-words-<zone>,
- * shared/appearance/colours/set-words.ts). The top, the desk and the side take their own surfaces, lines and edges too (the
+ * Every other zone's words in one's own colour (as the middle's above): each zone draws its own words, secondary words and
+ * headings, and its own title strips. The top, the desk and the side take their own surfaces, lines and edges too (the
  * left, middle, right and bar have theirs from the appearance's zones). On a control or row in a state (pointed at,
  * pressed, chosen, current, open) the secondary words are the zone's words: a zone's secondary words read on its
  * surface but not on every fill. Whatever is drawn on one of the window's washes (NEXT's, a warning's, a danger's, a
- * success's: the left zone's surface) keeps the window's words, as the middle's NEXT row does.
- * tests/rules/look/colours-and-movement/zone-words-contrast.test.ts measures each in all 2,000 sets. With no set, each falls back to the window's
- * own (named below, since a zone cannot name the value it inherits).
+ * success's: the left zone's surface) keeps the window's words, as the middle's NEXT row does. An approved colour gives
+ * none of these, and each falls back to the window's own (named below, since a zone cannot name the value it inherits).
  */
 :root {
   --window-heading: var(--color-heading);
@@ -849,17 +840,10 @@ body.web {
   --window-live-edge: var(--color-live-edge);
   --window-live-ring: var(--state-live-ring);
 }
-/*
- * Outside the columns (a dialog, a menu, Simple Mode), in a colour set, the window draws in the left zone's colours: its
- * headings readable on them (the left band's words fell under 4.5:1 on the left's surface in 8 of the 2,000 sets), and
- * the left zone's LIVE mark, accent, warning and presses (shared/appearance/colours/set-words.ts).
- */
+/* Outside the columns (a dialog, a menu, Simple Mode): the window's own. */
 body {
-  --color-heading: var(--set-heading-window, var(--window-heading));
-  --color-live-edge: var(--set-live-edge-left, var(--window-live-edge));
-  --set-accent-now: var(--set-accent-left);
-  --set-warning-now: var(--set-warning-left);
-  --set-press-depth-now: var(--set-press-depth-left);
+  --color-heading: var(--window-heading);
+  --color-live-edge: var(--window-live-edge);
 }
 body [data-strip] {
   --color-heading: var(--window-heading);
@@ -867,46 +851,34 @@ body [data-strip] {
 [data-zone='left'] {
   --zone-words-now: var(--zone-left-text);
   --color-heading: var(--zone-left-text, var(--window-heading));
-  --color-danger: var(--danger-words-left, var(--window-danger));
-  --color-live-edge: var(--set-live-edge-left, var(--window-live-edge));
-  --state-live-ring: var(--set-live-ring-left, var(--window-live-ring));
-  --set-accent-now: var(--set-accent-left);
-  --set-warning-now: var(--set-warning-left);
-  --set-press-depth-now: var(--set-press-depth-left);
+  --color-danger: var(--window-danger);
+  --color-live-edge: var(--window-live-edge);
+  --state-live-ring: var(--window-live-ring);
 }
 [data-zone='middle'] {
   --zone-words-now: var(--zone-middle-text);
   --color-heading: var(--zone-middle-text, var(--window-heading));
-  --color-danger: var(--danger-words-middle, var(--window-danger));
-  --color-live-edge: var(--set-live-edge-middle, var(--window-live-edge));
-  --state-live-ring: var(--set-live-ring-middle, var(--window-live-ring));
-  --set-accent-now: var(--set-accent-middle);
-  --set-warning-now: var(--set-warning-middle);
-  --set-press-depth-now: var(--set-press-depth-middle);
+  --color-danger: var(--window-danger);
+  --color-live-edge: var(--window-live-edge);
+  --state-live-ring: var(--window-live-ring);
 }
 [data-zone='right'] {
   --zone-words-now: var(--zone-right-text);
   --zone-muted-now: var(--zone-right-muted);
   --zone-on-band-now: var(--zone-right-on-band);
   --zone-strip-now: linear-gradient(90deg, var(--zone-right-band), var(--zone-right-band));
-  --color-danger: var(--danger-words-right, var(--window-danger));
-  --color-live-edge: var(--set-live-edge-right, var(--window-live-edge));
-  --state-live-ring: var(--set-live-ring-right, var(--window-live-ring));
-  --set-accent-now: var(--set-accent-right);
-  --set-warning-now: var(--set-warning-right);
-  --set-press-depth-now: var(--set-press-depth-right);
+  --color-danger: var(--window-danger);
+  --color-live-edge: var(--window-live-edge);
+  --state-live-ring: var(--window-live-ring);
 }
 [data-zone='bar'] {
   --zone-words-now: var(--zone-bar-text);
   --zone-muted-now: var(--zone-bar-muted);
   --zone-on-band-now: var(--zone-bar-on-band);
   --zone-strip-now: linear-gradient(90deg, var(--zone-bar-band), var(--zone-bar-band));
-  --color-danger: var(--danger-words-bar, var(--window-danger));
-  --color-live-edge: var(--set-live-edge-bar, var(--window-live-edge));
-  --state-live-ring: var(--set-live-ring-bar, var(--window-live-ring));
-  --set-accent-now: var(--set-accent-bar);
-  --set-warning-now: var(--set-warning-bar);
-  --set-press-depth-now: var(--set-press-depth-bar);
+  --color-danger: var(--window-danger);
+  --color-live-edge: var(--window-live-edge);
+  --state-live-ring: var(--window-live-ring);
 }
 [data-zone='top'] {
   --zone-words-now: var(--zone-top-text);
@@ -916,12 +888,9 @@ body [data-strip] {
   --zone-surface-now: var(--zone-top-surface);
   --zone-line-now: var(--zone-top-line);
   --zone-edge-now: var(--zone-top-edge);
-  --color-danger: var(--danger-words-top, var(--window-danger));
-  --color-live-edge: var(--set-live-edge-top, var(--window-live-edge));
-  --state-live-ring: var(--set-live-ring-top, var(--window-live-ring));
-  --set-accent-now: var(--set-accent-top);
-  --set-warning-now: var(--set-warning-top);
-  --set-press-depth-now: var(--set-press-depth-top);
+  --color-danger: var(--window-danger);
+  --color-live-edge: var(--window-live-edge);
+  --state-live-ring: var(--window-live-ring);
 }
 [data-zone='desk'] {
   --zone-words-now: var(--window-words);
@@ -931,29 +900,11 @@ body [data-strip] {
   --zone-surface-now: var(--window-panel);
   --zone-line-now: var(--window-line);
   --zone-edge-now: var(--window-line-strong);
-  --color-danger: var(--danger-words-desk, var(--window-danger));
-  --color-live-edge: var(--set-live-edge-desk, var(--window-live-edge));
-  --state-live-ring: var(--set-live-ring-desk, var(--window-live-ring));
-  --set-accent-now: var(--set-accent-desk);
-  --set-warning-now: var(--set-warning-desk);
-  --set-press-depth-now: var(--set-press-depth-desk);
+  --color-danger: var(--window-danger);
+  --color-live-edge: var(--window-live-edge);
+  --state-live-ring: var(--window-live-ring);
 }
-[data-zone='side'] {
-  --zone-words-now: var(--zone-side-text);
-  --zone-muted-now: var(--zone-side-muted);
-  --zone-on-band-now: var(--zone-side-on-band);
-  --zone-strip-now: linear-gradient(90deg, var(--zone-side-band), var(--zone-side-band));
-  --zone-surface-now: var(--zone-side-surface);
-  --zone-line-now: var(--zone-side-line);
-  --zone-edge-now: var(--zone-side-edge);
-  --color-danger: var(--danger-words-side, var(--window-danger));
-  --color-live-edge: var(--set-live-edge-side, var(--window-live-edge));
-  --state-live-ring: var(--set-live-ring-side, var(--window-live-ring));
-  --set-accent-now: var(--set-accent-side);
-  --set-warning-now: var(--set-warning-side);
-  --set-press-depth-now: var(--set-press-depth-side);
-}
-:is([data-zone='right'], [data-zone='bar'], [data-zone='top'], [data-zone='desk'], [data-zone='side']) {
+:is([data-zone='right'], [data-zone='bar'], [data-zone='top'], [data-zone='desk']) {
   --color-fg: var(--zone-words-now, var(--window-words));
   --color-muted: var(--zone-muted-now, var(--window-words-muted));
   --color-faint: var(--zone-muted-now, var(--window-words-faint));
@@ -961,7 +912,7 @@ body [data-strip] {
   --strip-image: var(--zone-strip-now, var(--window-strip-image));
   color: var(--color-fg);
 }
-:is([data-zone='top'], [data-zone='desk'], [data-zone='side']) {
+:is([data-zone='top'], [data-zone='desk']) {
   --color-ink: var(--zone-surface-now, var(--window-ink));
   --color-panel: var(--zone-surface-now, var(--window-panel));
   --color-panel-2: var(--zone-surface-now, var(--window-panel-2));
@@ -971,8 +922,7 @@ body [data-strip] {
   --color-field: var(--zone-edge-now, var(--window-field));
 }
 /* Words straight on a title strip: the band's own (the middle's are said in playlists/panel/layout-middle.css). */
-:is([data-zone='right'], [data-zone='bar'], [data-zone='top'], [data-zone='desk'], [data-zone='side'])
-  [data-strip] {
+:is([data-zone='right'], [data-zone='bar'], [data-zone='top'], [data-zone='desk']) [data-strip] {
   --color-muted: var(--zone-on-band-now, var(--window-words-muted));
   --color-heading: var(--zone-on-band-now, var(--window-heading));
   color: var(--zone-on-band-now, var(--window-words));
@@ -986,10 +936,7 @@ body [data-strip] {
 /* The wallpaper picker draws in a zone's colours of its own (wallpapers/wallpaper-picker.css), wherever it sits. */
 [data-zone] .wallpaper-picker {
   --zone-words-now: var(--wallpaper-text);
-  --color-danger: var(--danger-words-left, var(--window-danger));
-}
-[data-zone] .wallpaper-picker[data-wallpaper-zone='right'] {
-  --color-danger: var(--danger-words-right, var(--window-danger));
+  --color-danger: var(--window-danger);
 }
 [data-zone] .wallpaper-picker [data-strip] {
   --color-muted: var(--wallpaper-on-band);
@@ -1085,18 +1032,11 @@ body
     .bg-danger-bg,
     .bg-success-bg
   ):not([data-zone] *) {
-  --color-muted: var(--set-words-window, var(--window-words-muted));
-  --color-faint: var(--set-words-window, var(--window-words-faint));
+  --color-muted: var(--window-words-muted);
+  --color-faint: var(--window-words-faint);
 }
 /* On one of the window's washes (the left zone's surface): the window's words, wherever it is drawn. */
-:is(
-    [data-zone='middle'],
-    [data-zone='right'],
-    [data-zone='bar'],
-    [data-zone='top'],
-    [data-zone='desk'],
-    [data-zone='side']
-  )
+:is([data-zone='middle'], [data-zone='right'], [data-zone='bar'], [data-zone='top'], [data-zone='desk'])
   :is(.bg-next-wash, .bg-warning-bg, .bg-danger-bg, .bg-success-bg, .bg-warning-bg\!) {
   --color-fg: var(--window-words);
   --color-muted: var(--window-words-muted);
@@ -1107,15 +1047,10 @@ body
 }
 /*
  * A warning's, a danger's and a success's words (text-warning-fg, -danger-fg, -success-fg) outside the left column, in
- * a colour set. A set makes each the left zone's words (combination-appearance.ts), for its wash, the left zone's
- * surface, and the left zone itself. Drawn straight on another zone they fell under 4.5:1 on its grounds: in 974 of the
- * 2,000 sets on LIVE's column (White's #14171c on its #000000 LIVE, 1.16:1: operator-ui:175, fonts-missing:53,
- * missing-background-file:57, skips:124 and simple-sabha:55 on Windows and GitHub's Macs), in 1,016 on the middle, 900
- * on the desk, 817 on the top, 376 on the bar, 363 on the side. So there each is the zone's own words, as in the left it
- * is the left's: 4.5:1 or more on every ground of its zone (shared/appearance/colours/set-words.ts setGrounds) in all 2,000
- * sets, and on a title strip the band's own words. On one of the window's washes, in any zone, each is the window's,
- * the words the set made for it; a wash shown only as the pointer is on it (a danger button's) counts too. With no set,
- * each falls back to the window's, as before. tests/rules/look/top-bar-and-tools/zone-status-words.test.ts measures each;
+ * one's own colour. Each is made for its wash, the left zone's surface; drawn straight on another zone it is the zone's own
+ * words, and on a title strip the band's. On one of the window's washes, in any zone, each is the window's; a wash shown
+ * only as the pointer is on it (a danger button's) counts too. An approved colour gives none, and each falls back to the
+ * window's. tests/rules/look/top-bar-and-tools/zone-status-words.test.ts reads the rules;
  * tests/e2e/keys-and-words/zone-status-words.spec.ts reads them as the window draws them, in Pro and Simple Mode.
  */
 :root {
@@ -1123,20 +1058,12 @@ body
   --window-danger-fg: var(--color-danger-fg);
   --window-success-fg: var(--color-success-fg);
 }
-:is(
-  [data-zone='middle'],
-  [data-zone='right'],
-  [data-zone='bar'],
-  [data-zone='top'],
-  [data-zone='desk'],
-  [data-zone='side']
-) {
+:is([data-zone='middle'], [data-zone='right'], [data-zone='bar'], [data-zone='top'], [data-zone='desk']) {
   --color-warning-fg: var(--zone-words-now, var(--window-warning-fg));
   --color-danger-fg: var(--zone-words-now, var(--window-danger-fg));
   --color-success-fg: var(--zone-words-now, var(--window-success-fg));
 }
-:is([data-zone='right'], [data-zone='bar'], [data-zone='top'], [data-zone='desk'], [data-zone='side'])
-  [data-strip] {
+:is([data-zone='right'], [data-zone='bar'], [data-zone='top'], [data-zone='desk']) [data-strip] {
   --color-warning-fg: var(--zone-on-band-now, var(--window-warning-fg));
   --color-danger-fg: var(--zone-on-band-now, var(--window-danger-fg));
   --color-success-fg: var(--zone-on-band-now, var(--window-success-fg));
@@ -1146,65 +1073,19 @@ body
   --color-danger-fg: var(--zone-middle-on-band, var(--window-danger-fg));
   --color-success-fg: var(--zone-middle-on-band, var(--window-success-fg));
 }
-:is(
-    [data-zone='middle'],
-    [data-zone='right'],
-    [data-zone='bar'],
-    [data-zone='top'],
-    [data-zone='desk'],
-    [data-zone='side']
-  )
+:is([data-zone='middle'], [data-zone='right'], [data-zone='bar'], [data-zone='top'], [data-zone='desk'])
   :is([class*='bg-warning-bg'], [class*='bg-danger-bg'], [class*='bg-success-bg'], [class*='bg-next-wash']) {
   --color-warning-fg: var(--window-warning-fg);
   --color-danger-fg: var(--window-danger-fg);
   --color-success-fg: var(--window-success-fg);
 }
-/*
- * A press in a colour set (the lead's batch 4): where a zone's words would fall under 4.5:1 on its press (a light base
- * lifting a dark zone toward its white words: three sets), the press takes less of them, still more than its hover's,
- * so it still reads as pressed (--set-press-depth-<zone>, shared/appearance/colours/set-words.ts). Every other press is the window's
- * own, as this falls back to (styles/look-depth.css); the selector is doubled to win over it.
- */
+/* A press is mixed from the words and the panel of the zone it is in; the selector is doubled to win over look-depth.css. */
 :root[data-window-look='depth'][data-base='light'] :is(body, [data-zone]):is(body, [data-zone]) {
-  --state-press: var(--set-press-depth-now, color-mix(in srgb, var(--color-fg) 14%, var(--color-panel-2)));
+  --state-press: color-mix(in srgb, var(--color-fg) 14%, var(--color-panel-2));
 }
-/*
- * The accent and a warning drawn as words or marks (.text-accent, .text-warning) in a colour set: each zone's, readable
- * on its grounds (--set-accent-<zone>, --set-warning-<zone>); the appearance's own elsewhere. In Tailwind's layer, so
- * a state's own colour (hover:text-fg) still comes after them.
- */
-/*
- * The lines between the columns (operator/layout/ArrangementGrid.tsx, `list` and `live`), in a colour set: a column boundary
- * shows at 3:1, so each line stands 3:1 off both columns wherever they are closer than that to each other, and off
- * every column it runs beside where one colour can (--set-divider-<column>, shared/appearance/colours/set-words.ts; White's
- * LIVE line was 2.14:1 on its black LIVE column); its zone's own edge elsewhere.
- */
-.arrangement-divider {
-  --divider-own-field: var(--color-field);
-}
-[data-arrangement-divider='list'] > * {
-  --color-field: var(--set-divider-list, var(--divider-own-field));
-}
-[data-arrangement-divider='live'] > * {
-  --color-field: var(--set-divider-live, var(--divider-own-field));
-}
-/* Simple Mode's and Practice's two splitters (operator/layout/Layout.tsx), drawn in the window's field: the same rule. */
-:is([data-testid='column-left'], [data-testid='column-middle']) + [role='separator'] {
-  --divider-own-field: var(--color-field);
-}
-[data-testid='column-left'] + [role='separator'] > * {
-  --color-field: var(--set-layout-line-list, var(--divider-own-field));
-}
-[data-testid='column-middle'] + [role='separator'] > * {
-  --color-field: var(--set-layout-line-live, var(--divider-own-field));
-}
-/*
- * ON AIR's words (stream/OnAirBadges.tsx: white on --color-onair): in a colour set, white where they read on the set's
- * colour for it, else taken toward black (--set-onair-words, shared/appearance/colours/set-words.ts; Black's #d095f6 gave white
- * 2.25:1 in Simple Mode). The set's colour itself is kept, as the appearance service keeps every colour it supplies.
- */
+/* ON AIR's words (stream/OnAirBadges.tsx) on --color-onair: the colour's own for them, else white. */
 .bg-onair.text-white {
-  color: var(--console-onair-words, var(--set-onair-words, #fff));
+  color: var(--console-onair-words, #fff);
 }
 /* On one's own light colour the bar is a deep shade of ON AIR's own paint: the bar's words edge it, as they do REC. */
 :root[data-base='light'][data-appearance^='own-'] .border-onair {
@@ -1213,12 +1094,16 @@ body
 .bg-live.text-white {
   color: var(--console-live-words, #fff);
 }
+/*
+ * Said again after Tailwind's own, so on an element that has another text colour too these two are drawn (Tailwind orders
+ * them by name). In its layer, so a state's own colour (hover:text-fg) still comes after them.
+ */
 @layer utilities {
   .text-accent {
-    color: var(--set-accent-now, var(--color-accent));
+    color: var(--color-accent);
   }
   .text-warning {
-    color: var(--set-warning-now, var(--color-warning));
+    color: var(--color-warning);
   }
 }
 

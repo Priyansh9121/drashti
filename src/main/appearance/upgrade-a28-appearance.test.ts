@@ -1,7 +1,5 @@
 import { APPROVED_APPEARANCES_30 } from '../../shared/appearance/colours/approved-appearance';
 import { nearestApprovedColour30 } from '../../shared/appearance/colours/approved-look';
-import { createCombinationProvider } from '../../shared/appearance/combinations/combination-provider.fixture';
-import { BUNDLED_CATALOGUES } from './bundled-catalogues';
 import { EventEmitter } from 'node:events';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { APPEARANCE_FILE } from './appearance-file';
 import { createConsoleAppearanceService, type ComputerTheme } from './appearance-service';
+import { EARLIER_COLOURS } from './earlier-colours';
 import legacy from './legacy-appearance-ids.v1.json';
 
 /*
@@ -27,9 +26,7 @@ class Computer extends EventEmitter implements ComputerTheme {
   }
 }
 
-const legacyProvider = createCombinationProvider(BUNDLED_CATALOGUES);
-const migrated = (id: string) =>
-  nearestApprovedColour30(id, legacyProvider.preview('console', id).vars['--zone-left-surface'] ?? '').id;
+const migrated = (id: string) => nearestApprovedColour30(id, EARLIER_COLOURS.background('console', id)).id;
 const followed = (dark: boolean) =>
   APPROVED_APPEARANCES_30.find((entry) => entry.base === (dark ? 'dark' : 'light'))?.id;
 

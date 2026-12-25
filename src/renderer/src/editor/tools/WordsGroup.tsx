@@ -75,7 +75,6 @@ function Press({
   onPress,
   disabled,
   testId,
-  kbd,
 }: {
   icon: Icon;
   label: string;
@@ -83,13 +82,11 @@ function Press({
   onPress: () => void;
   disabled?: boolean;
   testId: string;
-  kbd?: string;
 }) {
   return (
     <IconButton
       icon={icon}
       label={label}
-      kbd={kbd}
       size="sm"
       variant="ghost"
       aria-pressed={on}

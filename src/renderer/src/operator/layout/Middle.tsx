@@ -1,6 +1,5 @@
 import { OperatorSkeleton30 } from '../start/OperatorSkeleton';
 import { PlaylistLayoutPicker, usePlaylistLayout } from '../../playlists/panel/PlaylistLayout';
-import { filmstripProps } from '../../playlists/rows/filmstrip';
 import { memo, useEffect, useMemo, useState } from 'react';
 import type { PresentationDoc } from '../../../../shared/library/library';
 import { playOrder } from '../../../../shared/playlists/order';
@@ -173,7 +172,6 @@ function LibraryRows({ platform }: { platform: string }) {
 const LibrarySlideRow = memo(function LibrarySlideRow({
   doc,
   r,
-  compact,
   found,
   live,
   next,
@@ -181,7 +179,6 @@ const LibrarySlideRow = memo(function LibrarySlideRow({
 }: {
   doc: PresentationDoc;
   r: Extract<MiddleRow, { kind: 'slide' }>;
-  compact: boolean;
   found: boolean;
   live: boolean;
   next: boolean;
@@ -190,7 +187,6 @@ const LibrarySlideRow = memo(function LibrarySlideRow({
   const editable = !doc.passage && !doc.repeat;
   return (
     <SlideRow
-      compact={compact}
       number={r.number}
       label={r.label}
       line={r.line}
@@ -306,7 +302,6 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
       className="flex min-h-0 flex-1 flex-col bg-panel"
       data-testid="slide-grid"
       data-playlist-layout={layout.layout}
-      data-playlist-filmstrip={layout.filmstrip ?? undefined}
       style={{ ...layout.style, ...(stale ? { opacity: 0.4 } : {}) }}
       data-presentation-id={doc.id}
     >
@@ -447,7 +442,6 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
       ) : (
         <ul
           data-testid="slide-list"
-          {...filmstripProps(layout.filmstrip)}
           aria-label={`Slides of ${doc.name}`}
           className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3 pt-2 pb-6"
         >
@@ -457,7 +451,6 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
                 key={r.key}
                 doc={doc}
                 r={r}
-                compact={layout.filmstrip === 'compact'}
                 found={r.at.position === found}
                 live={isLive(r)}
                 next={isNextRow(nextHere, {

@@ -97,14 +97,13 @@ for (const mode of ['pro', 'simple'] as const) {
         const pro = mode === 'pro';
         // Owner-approved Console includes the side rail. Read its normative
         // geometry, not alpha.29's removed three-column numbers; Simple is unchanged.
-        const grid = arrangementGrid('console', size.width),
+        const grid = arrangementGrid(size.width),
           columns = arrangementColumns(grid, size.width),
           bounds = columns.dividers.find((divider) => divider.column === 'live');
         if (!bounds) throw new Error('Missing Console live bounds');
-        const railWidth = grid.railIndex === null ? 0 : grid.columns[grid.railIndex];
-        if (typeof railWidth !== 'number') throw new Error('Console rail needs a fixed width');
+        const railWidth = grid.railColumn;
         const live = pro ? { resetWidth: bounds.defaultValue, liveMax: bounds.max } : size;
-        const narrow = arrangementGrid('console', 1024);
+        const narrow = arrangementGrid(1024);
         await expect(splitter).toHaveAttribute('aria-valuemax', String(live.liveMax));
         for (const [key, columnWidth] of [
           ['Enter', live.resetWidth],

@@ -269,7 +269,6 @@ test('everything an admin did is anyone’s in Pro Mode: no prompt, no refusal; 
       'Books, Templates and Kirtan Details': await d.library.setExtras(true),
       'the highest video quality': await d.links.setMaxHeight(1440),
       'the daily look for updates': await d.updates.setAutoCheck(false),
-      'the transliteration style': await d.kirtans.setTranslitStyle('plain'),
       'the setup, finished': await d.setup.finish({ outputs: null, sound: 'skip' }),
     };
   });

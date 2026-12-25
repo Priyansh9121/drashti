@@ -13,10 +13,8 @@ import { NetworkPanel } from './LazyNetworkPanel';
  * apart from LIVE and ON AIR.
  */
 export function NetworkBadge({
-  className,
   compact = false,
 }: {
-  className?: string;
   /**
    * In a crowded top bar (Session 51, operator/top-bar/top-bar.ts): below 1280 px wide, how many devices beside its icon,
    * its words for screen readers (and said when the mouse rests on it), so ON AIR and REC fit beside it.
@@ -37,7 +35,6 @@ export function NetworkBadge({
       className={cx(
         'inline-flex shrink-0 items-center gap-1 rounded-sm border px-1.5 text-2xs leading-5 font-bold tracking-wide whitespace-nowrap uppercase',
         failed ? 'border-warning/60 bg-warning-bg text-warning-fg' : 'border-accent/60 bg-panel-2 text-fg',
-        className,
       )}
     >
       <Smartphone size={11} aria-hidden="true" strokeWidth={2.5} />
