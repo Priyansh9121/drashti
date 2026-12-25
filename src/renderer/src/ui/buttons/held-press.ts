@@ -32,12 +32,22 @@ export function installHeldPress(target: Window): () => void {
     if (at?.closest?.('button, summary, a[href]')) event.preventDefault();
   };
   let mouseHeld = false;
+  /** The mouse's last move told of no button. */
+  let loose = false;
   const mouse = (event: PointerEvent) => {
     if (event.detail === STILL_HELD) return;
     mouseHeld = event.type === 'pointerdown';
+    loose = false;
   };
   const away = () => {
     mouseHeld = false;
+  };
+  // Let go where the page was never told of it: by the second move with no button, as in playlists/carry.ts.
+  const moved = (event: PointerEvent) => {
+    if (!mouseHeld) return;
+    const none = event.buttons === 0;
+    if (none && loose) away();
+    loose = none;
   };
   const letGo = (event: KeyboardEvent) => {
     const at = event.target as Partial<Element> | null;
@@ -48,11 +58,13 @@ export function installHeldPress(target: Window): () => void {
   target.addEventListener('keyup', letGo, true);
   // Let go over another app, should that ever not be told: it is held no more.
   target.addEventListener('blur', away);
+  target.addEventListener('pointermove', moved, { capture: true, passive: true });
   for (const type of mouses) target.addEventListener(type, mouse, true);
   return () => {
     target.removeEventListener('keydown', key, true);
     target.removeEventListener('keyup', letGo, true);
     target.removeEventListener('blur', away);
+    target.removeEventListener('pointermove', moved, true);
     for (const type of mouses) target.removeEventListener(type, mouse, true);
   };
 }
