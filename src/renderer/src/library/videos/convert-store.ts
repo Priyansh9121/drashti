@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { ConversionJob } from '../../../../shared/video-and-sound/convert';
 import { offeredForUndo } from './converting';
 import { showImportNotice } from '../import/import-notices';
-import { pushRemoval } from '../undo/undo';
+import { changesMade, pushRemoval } from '../undo/undo';
 
 /*
  * Converting media Drashti cannot play, as the operator window sees it: the
@@ -30,6 +30,8 @@ export const useConvert = create<ConvertStore>(() => ({ jobs: [], error: null, p
 const undoable = new Set<string>();
 const failureNotices = new Set<string>();
 let connected = false;
+/** The changes made here when a conversion was last asked for: its Undo's place (pushRemoval). */
+let convertAsked = 0;
 
 function accept(jobs: ConversionJob[]): void {
   useConvert.setState({ jobs });
@@ -55,10 +57,8 @@ function accept(jobs: ConversionJob[]): void {
     }
     undoable.add(job.conversionId);
     const conversionId = job.conversionId;
-    pushRemoval({
-      text: `Converted “${job.name}”`,
-      restore: () => window.drashti.media.undoConversion(conversionId),
-    });
+    const restore = () => window.drashti.media.undoConversion(conversionId);
+    pushRemoval({ text: `Converted “${job.name}”`, restore }, convertAsked);
   }
 }
 
@@ -81,6 +81,7 @@ export function connectConversions(): void {
 }
 
 export async function convert(mediaIds: string[]): Promise<void> {
+  convertAsked = changesMade();
   const result = await window.drashti.media.convert(mediaIds);
   useConvert.setState(result.ok ? { jobs: result.jobs, error: null } : { error: result.message });
 }

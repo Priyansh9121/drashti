@@ -34,6 +34,8 @@ export interface Removal {
 interface UndoStep extends Removal {
   /** Pro changes stay in history but are never offered or consumed by Simple Mode. */
   mode: OperatorMode;
+  /** Which change it is, by the order the operator asked for them; the list is in this order. */
+  asked: number;
 }
 
 /** How many removals Undo remembers. */
@@ -125,9 +127,29 @@ const say = (text: string, mode: OperatorMode) => {
   useUndo.setState((s) => ({ said: { text, count: s.said.count + 1, mode } }));
 };
 
-export function pushRemoval(removal: Removal): void {
+/** How many changes have been made: kept by work that ends later than it was asked for (an import), for pushRemoval. */
+let made = 0;
+export const changesMade = (): number => made;
+
+/**
+ * A change made, now the last, with its line. `since`: changesMade() as its work was asked for, when that ends by
+ * itself. While the line offers a change made after that, it goes under it, and the line stays: a row taken out as
+ * dropped files came in had an Undo that took the files out again (alpha.31). The line gone, it is the last as any is.
+ */
+export function pushRemoval(removal: Removal, since = made): void {
   const mode = useMode.getState().mode ?? 'pro';
-  useUndo.setState((s) => ({ stack: [...s.stack.slice(1 - KEEP), { ...removal, mode }], line: true }));
+  if ((lineRemoval(useUndo.getState(), mode)?.asked ?? 0) > since) {
+    useUndo.setState(({ stack }) => {
+      const at = stack.findIndex((step) => step.asked > since);
+      return {
+        stack: [...stack.slice(0, at), { ...removal, mode, asked: since }, ...stack.slice(at)].slice(-KEEP),
+      };
+    });
+    say(removal.text, mode);
+    return;
+  }
+  const asked = ++made;
+  useUndo.setState((s) => ({ stack: [...s.stack.slice(1 - KEEP), { ...removal, mode, asked }], line: true }));
   lineDue = lineNow() + LINE_MS;
   // Made while the pointer or keyboard holds the line: its whole time, from when they leave.
   heldLeft = LINE_MS;
