@@ -168,12 +168,14 @@ export function readNote(folder: string): BackupNote | null {
 
 const manifestSchema = z.object({ files: z.array(z.string().min(1).max(1024)).max(1_000_000) });
 
+/** A plain path inside the pool: nothing that climbs out of it. */
+const inThePool = (path: string) => !isAbsolute(path) && !path.split(/[\\/]/u).includes('..');
+
 /** The media files a scheduled backup needs from its pool, or null when its list cannot be read. */
 export function readManifest(folder: string): string[] | null {
   try {
     const files = manifestSchema.parse(JSON.parse(readFileSync(join(folder, MANIFEST), 'utf8'))).files;
-    // Only plain paths inside the pool: nothing that climbs out of it.
-    return files.every((f) => !isAbsolute(f) && !f.split(/[\\/]/u).includes('..')) ? files : null;
+    return files.every(inThePool) ? files : null;
   } catch {
     return null;
   }
@@ -292,34 +294,45 @@ export async function* bytesIn(file: string, highWaterMark: number): AsyncGenera
   }
 }
 
-/**
- * Media files as the person knows them: by their names in the library (a file of it nothing else has open). Original
- * documents have words of their own.
- */
-export function mediaNames(libraryFile: string, paths: readonly string[]): string[] {
-  const media = paths.filter((path) => path.split(sep)[0] !== ORIGINALS_DIR);
-  if (!media.length) return [];
-  let db: Db | null = null;
+/** A media file as the library has it. `used`: 1 where it is neither deleted nor lost at its import. */
+export interface MediaRow {
+  path: string;
+  name: string;
+  bytes: number | null;
+  used: 0 | 1;
+}
+
+/** The library's media files by path, in one query; none where it cannot say. */
+export function mediaRows(db: Db): Map<string, MediaRow> {
   try {
-    db = new Database(libraryFile, { readonly: true, fileMustExist: true });
-    const named = db.prepare('SELECT name FROM media WHERE path = ?').pluck();
-    const name = (path: string) => String(named.get(path.split(sep).join('/')) ?? basename(path));
-    return media.map(name);
+    // Of two rows with one path, the one in use is last.
+    const rows = db
+      .prepare(
+        `SELECT path, name, bytes, deleted_at IS NULL AND missing = 0 AS used FROM media
+          WHERE path <> '' ORDER BY used`,
+      )
+      .all() as MediaRow[];
+    return new Map(rows.filter((row) => inThePool(row.path)).map((row) => [row.path, row]));
   } catch {
-    return media.map((path) => basename(path));
-  } finally {
-    db?.close();
+    return new Map();
   }
 }
 
+/** Media files by their names in the library, else their own. Original documents have words of their own. */
+export const mediaNames = (rows: ReadonlyMap<string, MediaRow>, paths: readonly string[]): string[] =>
+  paths
+    .map((path) => path.split(sep).join('/'))
+    .filter((path) => !path.startsWith(`${ORIGINALS_DIR}/`))
+    .map((path) => rows.get(path)?.name ?? basename(path));
+
 /** Copy a folder's files, reporting the bytes copied so far; those that could not be read are added to `unread`. */
 async function copyFolder(
+  files: Awaited<ReturnType<typeof filesIn>>,
   from: string,
   to: string,
   onProgress: (done: number, total: number) => void,
   unread: string[],
 ): Promise<number> {
-  const files = await filesIn(from);
   const total = files.reduce((sum, f) => sum + f.bytes, 0);
   let done = 0;
   await mkdir(to, { recursive: true });
@@ -395,7 +408,7 @@ export async function copyDamagedLibrary(db: Db, into: string, now: Date): Promi
 /**
  * Back up into a new folder in `into`; returns that folder, how many media files went with it, (alpha.15) the
  * required originals left out because they were missing or damaged in the library, and (alpha.31) the names of media
- * files that could not be read.
+ * files that could not be read, and of those that are damaged here, so there too.
  */
 export async function backupLibrary(
   db: Db,
@@ -406,6 +419,7 @@ export async function backupLibrary(
   mediaFiles: number;
   originalsLeftOut?: LeftOutOriginal[];
   mediaUnread?: string[];
+  mediaDamaged?: string[];
 }> {
   const name = `Drashti backup ${fileStamp(options.now)}`;
   // Its name says so until it is whole (alpha.31): one a power cut stopped looked like any other on the stick.
@@ -418,11 +432,31 @@ export async function backupLibrary(
     const originalMedia = originalRoot(db.name, options.mediaDir);
     const mediaDir = options.mediaDir !== null && existsSync(options.mediaDir) ? options.mediaDir : null;
     const unread: string[] = [];
+    const files = mediaDir ? await filesIn(mediaDir) : [];
     let mediaFiles = mediaDir
-      ? await copyFolder(mediaDir, join(folder, MEDIA), options.onProgress ?? (() => undefined), unread)
+      ? await copyFolder(
+          files,
+          mediaDir,
+          join(folder, MEDIA),
+          options.onProgress ?? (() => undefined),
+          unread,
+        )
       : 0;
-    const names = mediaNames(join(folder, LIBRARY_FILE), unread);
-    const without = names.length ? { mediaUnread: names } : {};
+    const rows = mediaDir ? mediaRows(db) : new Map<string, MediaRow>();
+    const mediaUnread = mediaNames(rows, unread);
+    // Another size than it came with: cut short here (alpha.31).
+    const cut = files.filter(({ path, bytes }) => {
+      const row = rows.get(path.split(sep).join('/'));
+      return row?.used === 1 && (row.bytes ?? bytes) !== bytes && !unread.includes(path);
+    });
+    const mediaDamaged = mediaNames(
+      rows,
+      cut.map((file) => file.path),
+    );
+    const words = {
+      ...(mediaUnread.length ? { mediaUnread } : {}),
+      ...(mediaDamaged.length ? { mediaDamaged } : {}),
+    };
     let held = originals;
     let leftOut: LeftOutOriginal[] = [];
     if (originals) {
@@ -452,7 +486,7 @@ export async function backupLibrary(
         media: mediaDir !== null,
         ...(held ? { originals: held } : {}),
         ...(leftOut.length ? { originalsLeftOut: leftOut } : {}),
-        ...without,
+        ...(mediaUnread.length ? { mediaUnread } : {}),
       }),
     );
     const whole = freshFolder(into, name);
@@ -461,7 +495,7 @@ export async function backupLibrary(
       () => whole,
       () => folder,
     );
-    return { folder: done, mediaFiles, ...(leftOut.length ? { originalsLeftOut: leftOut } : {}), ...without };
+    return { folder: done, mediaFiles, ...(leftOut.length ? { originalsLeftOut: leftOut } : {}), ...words };
   } catch (error) {
     // Nothing half-done is left behind to be taken for a backup later. Held, it keeps the name that says so.
     await rm(folder, { recursive: true, force: true }).catch(() => {

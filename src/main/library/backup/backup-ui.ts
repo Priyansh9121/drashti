@@ -204,6 +204,7 @@ async function backUpInto(ui: BackupUi, into: string): Promise<void> {
       mediaFiles,
       originalsLeftOut = [],
       mediaUnread = [],
+      mediaDamaged = [],
     } = await backupLibrary(ui.db, into, {
       mediaDir: withMedia ? ui.mediaDir : null,
       app: ui.version,
@@ -238,8 +239,10 @@ async function backUpInto(ui: BackupUi, into: string): Promise<void> {
     }
     if (mediaUnread.length)
       ui.log.warn(`The backup left out ${String(mediaUnread.length)} media file(s) that could not be read`);
+    if (mediaDamaged.length)
+      ui.log.warn(`The backup has ${String(mediaDamaged.length)} media file(s) damaged on this computer`);
     // Told once it has finished (alpha.15): the backup went ahead without them.
-    const without = withoutText({ originalsLeftOut, mediaUnread });
+    const without = withoutText({ originalsLeftOut, mediaUnread, mediaDamaged });
     ui.notice(`Library backed up to ${folder}${without ? `, but ${without}` : ''}`);
   } catch (error) {
     if (libraryDamaged(error)) throw error;

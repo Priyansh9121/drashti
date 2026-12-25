@@ -191,6 +191,10 @@ const rows = (file: string) => {
   }
 };
 
+/** As much of the library's own media table as a backup asks. */
+const MEDIA_TABLE =
+  'CREATE TABLE media (name TEXT, path TEXT, bytes INTEGER, missing INTEGER DEFAULT 0, deleted_at TEXT)';
+
 const slash = (path: string) => path.replaceAll('\\', '/');
 
 describe('a prune error after a scheduled backup finished never removes that backup (pairsafe27 PS4)', () => {
@@ -399,9 +403,7 @@ describe('a prune error after a scheduled backup finished never removes that bac
     async (code) => {
       const w = world();
       try {
-        w.db.exec(
-          "CREATE TABLE media (name TEXT, path TEXT); INSERT INTO media VALUES ('Placeholder arti', 'ab/new.bin')",
-        );
+        w.db.exec(`${MEDIA_TABLE}; INSERT INTO media (name, path) VALUES ('Placeholder arti', 'ab/new.bin')`);
         mkdirSync(join(w.mediaDir, 'ab'));
         w.media('placeholder-a.bin', 32);
         await w.run(1, 2);
@@ -436,8 +438,8 @@ describe('a prune error after a scheduled backup finished never removes that bac
       const whole = Buffer.alloc(64, 5);
       const hash = createHash('sha256').update(whole).digest('hex');
       const path = `${hash.slice(0, 2)}/${hash}.mp4`;
-      w.db.exec('CREATE TABLE media (name TEXT, path TEXT)');
-      w.db.prepare("INSERT INTO media VALUES ('Placeholder arti', ?)").run(path);
+      w.db.exec(MEDIA_TABLE);
+      w.db.prepare("INSERT INTO media (name, path) VALUES ('Placeholder arti', ?)").run(path);
       const own = join(w.mediaDir, path);
       const shared = join(w.scheduled, 'Media', path);
       mkdirSync(join(w.mediaDir, hash.slice(0, 2)));
@@ -470,6 +472,43 @@ describe('a prune error after a scheduled backup finished never removes that bac
         restored: true,
       });
       expect(readFileSync(own).equals(whole)).toBe(true);
+    } finally {
+      w.close();
+    }
+  });
+
+  it('a media file gone from this computer, though the library still has it, keeps its shared copy, and comes back; one deleted there goes (alpha.31)', async () => {
+    const w = world();
+    try {
+      w.db.exec(MEDIA_TABLE);
+      const row = w.db.prepare('INSERT INTO media (name, path) VALUES (?, ?)');
+      row.run('Placeholder arti', 'arti.mp4');
+      row.run('Placeholder katha', 'katha.mp4');
+      // What a library must never name, and what no backup ever had.
+      row.run('Placeholder outside', '../../userData/drashti.sqlite');
+      row.run('Placeholder nowhere', 'nowhere.mp4');
+      w.media('arti.mp4', 32);
+      w.media('katha.mp4', 16);
+      await expect(w.run(1, 1)).resolves.toMatchObject({ copied: 2, files: 2 });
+      w.db.exec("UPDATE media SET deleted_at = 'today' WHERE path = 'katha.mp4'");
+      rmSync(join(w.mediaDir, 'arti.mp4'));
+      rmSync(join(w.mediaDir, 'katha.mp4'));
+      await expect(w.run(2, 1)).resolves.toMatchObject({
+        files: 1,
+        poolRemoved: 1,
+        mediaGone: ['Placeholder arti'],
+      });
+      // The whole Media folder gone: no less.
+      rmSync(w.mediaDir, { recursive: true });
+      const newest = await w.run(3, 1);
+      expect(newest).toMatchObject({ files: 1, poolRemoved: 0, mediaGone: ['Placeholder arti'] });
+      expect(readdirSync(join(w.scheduled, 'Media'))).toEqual(['arti.mp4']);
+      w.db.close();
+      requestRestore(w.userData, join(w.scheduled, newest.folder));
+      expect(applyPendingRestore(w.userData, { schema: 5, app: '1.0', now: at(4) })).toMatchObject({
+        restored: true,
+      });
+      expect(readdirSync(w.mediaDir)).toEqual(['arti.mp4']);
     } finally {
       w.close();
     }

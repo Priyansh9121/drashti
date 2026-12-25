@@ -138,21 +138,32 @@ export interface LeftOut {
   mediaUnread?: string[];
   /** Media files damaged or not read here that an earlier backup copied whole: its copies stay in use. */
   mediaKept?: string[];
+  /** The same of media files gone from this computer, though the library still has them. */
+  mediaGone?: string[];
+  /** Media files damaged here, so in this backup too: no other copy of them is there. */
+  mediaDamaged?: string[];
 }
 
 /** That in words, for a backup that has finished: '' where it has all. */
-export function withoutText({ originalsLeftOut = [], mediaUnread = [], mediaKept = [] }: LeftOut): string {
-  const one = mediaKept.length === 1;
+export function withoutText(left: LeftOut): string {
+  const { originalsLeftOut = [], mediaUnread = [], mediaKept = [], mediaGone = [], mediaDamaged = [] } = left;
+  const here = (names: readonly string[], what: string, one: string, many: string): string[] => {
+    if (!names.length) return [];
+    const [is, so] = names.length === 1 ? ['is', one] : ['are', many];
+    return [
+      `${plural(names.length, 'media file')} ${is} ${what} on this computer, so ${so}: ${quoted(names)}.`,
+    ];
+  };
+  const kept = [
+    'the copy the backup already had was kept',
+    'the copies the backup already had were kept',
+  ] as const;
   return [
     ...(originalsLeftOut.length ? [leftOutText(originalsLeftOut)] : []),
     ...(mediaUnread.length ? [`${unreadText(mediaUnread)} The next backup tries again.`] : []),
-    ...(mediaKept.length
-      ? [
-          `${plural(mediaKept.length, 'media file')} ${one ? 'is' : 'are'} damaged or could not be read on this computer, so the ${
-            one ? 'copy' : 'copies'
-          } the backup already had ${one ? 'was' : 'were'} kept: ${quoted(mediaKept)}.`,
-        ]
-      : []),
+    ...here(mediaKept, 'damaged or could not be read', ...kept),
+    ...here(mediaGone, 'missing', ...kept),
+    ...here(mediaDamaged, 'damaged', 'its copy in this backup is too', 'their copies in this backup are too'),
   ].join(' ');
 }
 

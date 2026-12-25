@@ -29,6 +29,7 @@ import {
   MANIFEST,
   MEDIA,
   mediaNames,
+  mediaRows,
   NOTE,
   noteNow,
   readManifest,
@@ -295,9 +296,25 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
     for (const f of media)
       if (kept.includes(f.path) || existsSync(join(pool, f.path))) files.push(listed(f.path));
     for (const path of carried) files.push(listed(path));
-    const names = (paths: readonly string[]) => mediaNames(join(folder, LIBRARY_FILE), paths);
-    const mediaUnread = names(unread);
-    const mediaKept = names(kept);
+    const copy = new Database(join(folder, LIBRARY_FILE), { readonly: true, fileMustExist: true });
+    const rows = mediaRows(copy);
+    copy.close();
+    // Gone from this computer though the library still has it (alpha.31): the shared copy may be the last one.
+    const here = new Set(files);
+    const gone: string[] = [];
+    if (options.mediaDir !== null)
+      for (const { path, used } of rows.values())
+        if (
+          used &&
+          !here.has(path) &&
+          !existsSync(join(options.mediaDir, path)) &&
+          existsSync(join(pool, path))
+        )
+          gone.push(path);
+    files.push(...gone);
+    const mediaUnread = mediaNames(rows, unread);
+    const mediaKept = mediaNames(rows, kept);
+    const mediaGone = mediaNames(rows, gone);
     // Both on the disk itself before the older backups go: a stick pulled out then would leave neither.
     await writeFile(join(folder, MANIFEST), `${JSON.stringify({ files })}\n`, { flush: true });
     stop();
@@ -341,6 +358,7 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
       ...(leftOut.length ? { originalsLeftOut: leftOut } : {}),
       ...(mediaUnread.length ? { mediaUnread } : {}),
       ...(mediaKept.length ? { mediaKept } : {}),
+      ...(mediaGone.length ? { mediaGone } : {}),
     };
   } catch (error) {
     // Nothing half-done is left to be taken for a backup (the shared files copied whole stay). A finished one is never

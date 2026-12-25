@@ -237,11 +237,12 @@ describe('scheduled backups', () => {
       originalsLeftOut: [{ sha256: 'ab'.repeat(32), ext: 'pdf', bytes: 1000 }],
       mediaUnread: ['Placeholder arti', `${'x'.repeat(200)}.mp4`],
       mediaKept: ['Placeholder katha'],
+      mediaGone: ['Placeholder bhajan', 'Placeholder kirtan'],
     });
     expect(t.service.view().warning).toBe(
-      `Backup at 21:00 finished, but 1 original document was missing or damaged, so it isn’t in this backup: a PDF. Its slides are in the backup. 2 media files could not be read, so they are not in this backup: “Placeholder arti”, “${'x'.repeat(119)}…”. The next backup tries again. 1 media file is damaged or could not be read on this computer, so the copy the backup already had was kept: “Placeholder katha”.`,
+      `Backup at 21:00 finished, but 1 original document was missing or damaged, so it isn’t in this backup: a PDF. Its slides are in the backup. 2 media files could not be read, so they are not in this backup: “Placeholder arti”, “${'x'.repeat(119)}…”. The next backup tries again. 1 media file is damaged or could not be read on this computer, so the copy the backup already had was kept: “Placeholder katha”. 2 media files are missing on this computer, so the copies the backup already had were kept: “Placeholder bhajan”, “Placeholder kirtan”.`,
     );
-    expect(t.logs.join('\n')).toContain('2 media file(s) not read, left out; 1 damaged');
+    expect(t.logs.join('\n')).toContain('2 media file(s) not read, left out; 3 damaged');
     expect(t.logs.join('\n'), 'no name in the log').not.toContain('Placeholder');
   });
 

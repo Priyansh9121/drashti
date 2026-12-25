@@ -730,20 +730,27 @@ describe('a media file that cannot be read stops no backup made by hand (alpha.3
       w.db
         .prepare("INSERT INTO media (id, kind, name, path) VALUES ('held', 'video', ?, 'ab/held.mp4')")
         .run('Placeholder arti');
+      // Imported with 128 bytes, or 64: the first was cut short since.
+      const row = w.db.prepare(
+        "INSERT INTO media (id, kind, name, path, bytes) VALUES (?, 'video', ?, ?, ?)",
+      );
+      row.run('cut', 'Placeholder katha', 'ab/cut.mp4', 128);
+      row.run('other', 'Placeholder whole', 'ab/other.mp4', 64);
       mkdirSync(join(w.mediaDir, 'ab'), { recursive: true });
       writeFileSync(join(w.mediaDir, 'ab', 'held.mp4'), Buffer.alloc(64, 1));
       writeFileSync(join(w.mediaDir, 'ab', 'other.mp4'), Buffer.alloc(64, 2));
+      writeFileSync(join(w.mediaDir, 'ab', 'cut.mp4'), Buffer.alloc(64, 3));
       locked.end = 'held.mp4';
       dialogs.media = true;
       const notices: string[] = [];
       await backUp(backupUi(w, notices));
       expect(notices).toEqual([
         expect.stringMatching(
-          /^Library backed up to .+, but 1 original document was missing or damaged, .+ 1 media file could not be read, so it is not in this backup: “Placeholder arti”\. The next backup tries again\.$/u,
+          /^Library backed up to .+, but 1 original document was missing or damaged, .+ 1 media file could not be read, so it is not in this backup: “Placeholder arti”\. The next backup tries again\. 1 media file is damaged on this computer, so its copy in this backup is too: “Placeholder katha”\.$/u,
         ),
       ]);
       const [folder = ''] = readdirSync(w.drive);
-      expect(readdirSync(join(w.drive, folder, 'Media', 'ab'))).toEqual(['other.mp4']);
+      expect(readdirSync(join(w.drive, folder, 'Media', 'ab'))).toEqual(['cut.mp4', 'other.mp4']);
       expect(checkBackup(join(w.drive, folder), LATEST_VERSION)).toMatchObject({ ok: true, media: true });
       // Asked for again, it says so before anything is restored.
       const ui = backupUi(w, notices);
