@@ -273,9 +273,14 @@ export function PanelWarmUp() {
  * How often the keeper draws the primary button's kind again (ms). The GPU keeps its kinds of drawing in a cache that
  * drops one left unused (Skia's Graphite: a least-recently-used cache of 512, and a purge of those unused since a
  * time): the warm-up's copy of the primary's was gone some seven minutes into the Performance check; others the show
- * draws all the time stayed.
+ * draws all the time stayed. In alpha.31's looks a show makes some 550 kinds from the start to the first slide (a hall
+ * screen's warm-up 350 of them), so what only the start drew is dropped then too: 5 s apart, in which 456 kinds at most
+ * are used (traced in Pearl Night: stream-panel-warm.spec.ts), the keeper's are never the ones dropped.
  */
-export const KIND_KEEP_MS = 20_000;
+export const KIND_KEEP_MS = 5_000;
+
+/** A gradient of more stops than eight, as a key's or a strip's of alpha.31 (which colours does not change its kind). */
+const MANY_STOPS = `linear-gradient(${Array.from({ length: 10 }, (_, n) => (n % 2 ? '#3c4a5a' : '#3d4a5a')).join(', ')})`;
 
 /**
  * How the keeper's primary is placed at each step (a24-streamwarm): the whole button one device pixel down every other
@@ -313,9 +318,14 @@ export function keeperShift(
  * panel's tile is) on whole device pixels, under a cover of the panel's own colour, a pixel larger all round and a
  * pixel in from the layer's edge (a layer all of one colour is never drawn: x21-macos-25's trace): the window looks
  * the same. Nothing in it can be reached or read out, and it asks Main for nothing.
+ *
+ * Beside it (alpha.31), in a layer of its own with no icon, so drawn once a pixel: a gradient of many stops on whole
+ * pixels and the soft shade of a box that is itself out of sight, two more the Stream panel's opening made again; both
+ * wholly under its cover, moved or not.
  */
 export function PanelKindKeeper() {
   const root = useRef<HTMLSpanElement>(null);
+  const flat = useRef<HTMLSpanElement>(null);
   const shift = useRef({ dx: 0, dy: 0 });
   const [odd, setOdd] = useState(false);
   // On whole device pixels, looked at again before each drawing (the heading moves as notices come and go).
@@ -326,7 +336,8 @@ export function PanelKindKeeper() {
     const next = keeperShift(box, shift.current, window.devicePixelRatio);
     if (next.dx === shift.current.dx && next.dy === shift.current.dy) return;
     shift.current = next;
-    el.style.transform = `translate(${String(next.dx)}px, ${String(next.dy)}px)`;
+    for (const layer of [el, flat.current])
+      if (layer) layer.style.transform = `translate(${String(next.dx)}px, ${String(next.dy)}px)`;
   }, [odd]);
   useEffect(() => {
     const timer = setInterval(() => {
@@ -336,26 +347,46 @@ export function PanelKindKeeper() {
       clearInterval(timer);
     };
   }, []);
+  const move = keeperMove(odd, typeof window === 'undefined' ? 1 : window.devicePixelRatio);
   return (
-    <span
-      ref={root}
-      aria-hidden="true"
-      inert
-      data-testid="panel-kind-keeper"
-      data-chip-warm-up=""
-      // Kept at rest on purpose (item 29): this 32 x 16 chip-only layer keeps its icon in the same tile as the fill,
-      // drawn multisampled as Go live is. Removing it needs stream-panel-warm's GPU trace proof, not a motion rule.
-      className="pointer-events-none absolute top-1 left-16 block h-4 w-8 will-change-transform"
-    >
-      {/* Drawn again as it moves a device pixel under the cover (nothing on screen changes): keeperMove. */}
+    <>
       <span
-        className="absolute inset-[2px] flex items-center justify-center overflow-hidden rounded-lg border border-primary-lo bg-linear-to-b from-primary-hi via-primary via-55% to-primary-lo text-on-primary shadow-[inset_0_1px_0_var(--depth-primary-top)]"
-        style={keeperMove(odd, typeof window === 'undefined' ? 1 : window.devicePixelRatio)}
+        ref={root}
+        aria-hidden="true"
+        inert
+        data-testid="panel-kind-keeper"
+        data-chip-warm-up=""
+        // Kept at rest on purpose (item 29): this 32 x 16 chip-only layer keeps its icon in the same tile as the fill,
+        // drawn multisampled as Go live is. Removing it needs stream-panel-warm's GPU trace proof, not a motion rule.
+        className="pointer-events-none absolute top-1 left-16 block h-4 w-8 will-change-transform"
       >
-        <Radio size={8} aria-hidden="true" />
+        {/* Drawn again as it moves a device pixel under the cover (nothing on screen changes): keeperMove. */}
+        <span
+          className="absolute inset-[2px] flex items-center justify-center overflow-hidden rounded-lg border border-primary-lo bg-linear-to-b from-primary-hi via-primary via-55% to-primary-lo text-on-primary shadow-[inset_0_1px_0_var(--depth-primary-top)]"
+          style={move}
+        >
+          <Radio size={8} aria-hidden="true" />
+        </span>
+        {/* A pixel in from the layer's edge: a layer all of one colour is shown as that colour and never drawn. */}
+        <span className="absolute inset-px bg-panel" />
       </span>
-      {/* A pixel in from the layer's edge: a layer all of one colour is shown as that colour and never drawn. */}
-      <span className="absolute inset-px bg-panel" />
-    </span>
+      <span
+        ref={flat}
+        aria-hidden="true"
+        inert
+        data-testid="panel-kind-keeper"
+        data-chip-warm-up=""
+        className="pointer-events-none absolute top-1 left-16 block h-4 w-8 overflow-hidden will-change-transform"
+      >
+        <span className="absolute inset-[2px]" style={move}>
+          <span className="absolute inset-x-0 top-0 h-1" style={{ background: MANY_STOPS }} />
+          <span
+            className="absolute -top-6 left-1.5 h-[3px] w-4"
+            style={{ boxShadow: '0 28px 4px #3c4a5a' }}
+          />
+        </span>
+        <span className="absolute inset-px bg-panel" />
+      </span>
+    </>
   );
 }

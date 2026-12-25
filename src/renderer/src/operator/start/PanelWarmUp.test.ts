@@ -188,6 +188,21 @@ describe('the primary button’s kind, kept in use', () => {
     expect(keeperMove(true, Number.NaN)).toEqual({ transform: 'translateY(1px)' });
   });
 
+  it('keeps a gradient of many stops and the shade of a box out of sight beside it, with no icon: drawn once a pixel', () => {
+    // Made at the start and dropped by the time the Stream panel opened, in Pearl Night: a show makes some 550 kinds by
+    // then, and the cache holds 512 (stream-panel-warm.spec.ts, 25 Dec 2026).
+    const [first = '', flat = ''] = keeper().split(/(?=<span[^>]*data-testid="panel-kind-keeper")/u);
+    expect(first).toContain('<svg');
+    expect(flat).toMatch(/^<span[^>]*aria-hidden="true"[^>]*inert=""[^>]*data-chip-warm-up=""/u);
+    expect(flat).toMatch(/class="[^"]*overflow-hidden will-change-transform"/u);
+    expect(flat).not.toContain('<svg');
+    expect(flat.match(/linear-gradient\(([^)]*)\)/u)?.[1]?.split(',').length).toBeGreaterThan(8);
+    expect(flat).toContain('box-shadow:0 28px 4px');
+    expect(flat.lastIndexOf('<span class="absolute inset-px bg-panel"')).toBeGreaterThan(
+      flat.indexOf('box-shadow'),
+    );
+  });
+
   it('draws it again often enough to stay in the GPU’s cache', () => {
     expect(KIND_KEEP_MS).toBeGreaterThanOrEqual(5_000);
     expect(KIND_KEEP_MS).toBeLessThanOrEqual(30_000);
