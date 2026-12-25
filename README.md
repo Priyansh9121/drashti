@@ -20,17 +20,18 @@ Each link always gives the newest release. A Mac needs macOS 13 or later; **Appl
 
 **The first time you open it**, the computer asks if you are sure, because Drashti pays for no certificate. On a Mac, press **Done**, then in **System Settings › Privacy & Security** press **Open Anyway**. On Windows, press **More info**, then **Run anyway**. [The steps with every detail](docs/reference/downloading.md).
 
-**Drashti opens only on a computer the owner has let in.** Press **Request Access** in its first window, and wait for the email.
+**Drashti opens only on a computer the owner has let in.** In its first window, type your Gmail and press **Request Access**. Once the owner says yes, an email brings you a token: paste it into the boxes, and Drashti opens.
 
 ## What it does
 
 - **The hall and the stage:** words in Gujarati, Hindi and English, pictures, videos, PDF and PowerPoint files, on as many screens as the computer has. The stage has a view of its own, with the next slide and a clock.
 - **Playlists:** the whole sabha in order, ready before it starts. **Next** and **Back** do the rest.
-- **Lower thirds, messages and timers** over whatever is up.
+- **Lower thirds, messages and timers** over whatever is up, from a plain clock to big moving countdowns for the hall.
+- **Making and mending:** change a slide, a printed line in a PDF or a video, and paint a background, without another program.
 - **The stream and the recording:** to YouTube, and to two more places at the same time, with a camera and the words on it.
 - **Phones and tablets:** a presenter moves the slides from a phone, and the stage can read from a tablet.
 - **More computers:** another Mac or PC can drive more screens and follow this one.
-- **Simple Mode:** only the playlist, the picture that is live, **Next** and **Back**, for a volunteer’s first time.
+- **Simple Mode:** a plainer window for a volunteer’s first time, with the playlist, the picture that is live, **Next**, **Back** and the sound.
 
 | Simple Mode                                               | Lower thirds                                                         |
 | --------------------------------------------------------- | -------------------------------------------------------------------- |
