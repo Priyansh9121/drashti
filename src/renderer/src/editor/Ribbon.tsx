@@ -273,7 +273,7 @@ export function MotionGroup() {
   const takes = String(Math.max(least, transition?.durationMs ?? 800) / 1000);
   return (
     <div className={`${GROUP_ROW} max-[1100px]:[&>span[aria-hidden]]:mx-[3px]`} data-testid="motion-group">
-      <Cluster name="Comes on with">
+      <Cluster name="Slide change">
         {/* The kind over its seconds and, for alpha.29's forty new kinds, its pace beside them (E071). The kind 184 px
             (w-46, 176 before), the pace the rest of its line: "Steady" whole there, and the group as wide with the pace
             as without it, still on one row at 1024 × 645. NumberInput stays 80 px (its w-20 wins over a narrower one). */}

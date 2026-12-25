@@ -7,6 +7,7 @@ import { playOrder } from '../../../shared/order';
 import { useEngine } from '../engine/engine-store';
 import { openSlideEditor } from '../editor/open-editor';
 import { NewTimerSlideInLibrary } from './LazyNewTimerSlide';
+import { SlideChangesInLibrary } from './LazySlideChanges';
 import { fileMenuProps } from '../files/FileMenu';
 import { fileMenuEntries } from '../files/file-menu';
 import { libraryPresentation, slideRowTarget } from '../files/targets';
@@ -23,7 +24,7 @@ import { type MiddleRow, presentationRows } from '../playlists/rows';
 import { SlideRow } from '../playlists/SlideRow';
 import { Button } from '../ui/Button';
 import { Field, Select } from '../ui/Field';
-import { MoreHorizontal, RotateCcw, SquarePen, Timer, Trash2 } from '../ui/icons';
+import { MoreHorizontal, RotateCcw, Sparkles, SquarePen, Timer, Trash2 } from '../ui/icons';
 import { MenuButton } from '../ui/Menu';
 import { LineFigure } from '../ui/LineFigure';
 import { CentredPlace, EmptyState, ErrorState, Loading } from '../ui/States';
@@ -242,6 +243,7 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
   const help = useWhatIsThis('slides', { keepRoom: true });
   // New Timer Slide… (Session 50): after which slide, while its dialog is open.
   const [timerSlide, setTimerSlide] = useState<{ slideId: string; position: number } | null>(null);
+  const [changing, setChanging] = useState(false);
   const editable = !doc.passage && !doc.repeat;
   // Jump by number (Session 55): each row puts itself up as a click does.
   useEffect(() => {
@@ -301,66 +303,106 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
       style={{ ...layout.style, ...(stale ? { opacity: 0.4 } : {}) }}
       data-presentation-id={doc.id}
     >
-      <div
-        className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-3 py-2"
-        data-strip=""
-      >
-        {/* Its name gives way down to 6rem, ending in "…" (alpha.24, middlehelp, as the open playlist's does): from
+      <div className="@container/slides shrink-0">
+        <div
+          className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-3 py-2"
+          data-strip=""
+        >
+          {/* Its name gives way down to 6rem, ending in "…" (alpha.24, middlehelp, as the open playlist's does): from
             10rem, with the ? beside it, the presentation's menu (⋯) had gone to a second row in CI's 1024 × 645. */}
-        {/* The Layout's title face, but in Rekha a name the operator typed is set in its words' face (the art director,
+          {/* The Layout's title face, but in Rekha a name the operator typed is set in its words' face (the art director,
             ART-DIRECTION.md §7): one face for the centre's title, a playlist or a presentation open. */}
-        <h2 className="min-w-24 flex-[1_1_6rem] font-display text-base font-bold xl:flex-[1_1_auto] rekha:font-sans">
-          <Truncate text={doc.name} />
-        </h2>
-        {help.button}
-        <PlaylistLayoutPicker view={layout} />
-        {/* Its order and actions wrap as one group, at the end (alpha.27, ui-centre11, the owner's "UI mis-center" of 9
+          <h2 className="min-w-24 flex-[1_1_6rem] font-display text-base font-bold xl:flex-[1_1_auto] rekha:font-sans">
+            <Truncate text={doc.name} />
+          </h2>
+          {help.button}
+          <PlaylistLayoutPicker view={layout} />
+          {/* Its order and actions wrap as one group, at the end (alpha.27, ui-centre11, the owner's "UI mis-center" of 9
             Dec): with an Arrangement, at 1280 × 720 the name had ended "Placehold…" with the ⋯ menu alone on a second
             row, and at 1024 × 645 on a third. Now the name keeps the first row; Edit slides and ⋯ never part. */}
-        <div
-          className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-2"
-          data-testid="slides-actions"
-        >
-          {doc.passage ? (
-            // A passage from a book is made from its text: its words and slides are not edited here.
-            <span className="text-xs text-muted" data-testid="passage-note">
-              Passage from a book · drag it from Books onto a playlist to add it
-            </span>
-          ) : doc.repeat ? (
-            // Repeat Slides (Session 26d): made from its playlist, changed there.
-            <span className="text-xs text-muted" data-testid="repeat-note">
-              Repeat Slides · a slide put up goes round from there
-            </span>
-          ) : (
-            <ArrangementPicker doc={doc} />
-          )}
-          {editable && (
-            <span className="flex items-center gap-3">
-              <Button
-                size="sm"
-                icon={SquarePen}
-                data-testid="edit-slides"
-                // At the slide on the screens, or the one a search found.
-                onClick={() => void openSlideEditor(doc.id, doc.name, liveHere ? liveSlideId : focusSlideId)}
-              >
-                Edit slides
-              </Button>
-              {/* Session 50: Delete… for the presentation open here, with Undo (Session 55: asked first only when it is
+          <div
+            className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-2"
+            data-testid="slides-actions"
+          >
+            {doc.passage ? (
+              // A passage from a book is made from its text: its words and slides are not edited here.
+              <span className="text-xs text-muted" data-testid="passage-note">
+                Passage from a book · drag it from Books onto a playlist to add it
+              </span>
+            ) : doc.repeat ? (
+              // Repeat Slides (Session 26d): made from its playlist, changed there.
+              <span className="text-xs text-muted" data-testid="repeat-note">
+                Repeat Slides · a slide put up goes round from there
+              </span>
+            ) : (
+              <ArrangementPicker doc={doc} />
+            )}
+            {editable && (
+              <span className="flex items-center gap-3">
+                <Button
+                  size="sm"
+                  icon={SquarePen}
+                  data-testid="edit-slides"
+                  // At the slide on the screens, or the one a search found.
+                  onClick={() =>
+                    void openSlideEditor(doc.id, doc.name, liveHere ? liveSlideId : focusSlideId)
+                  }
+                >
+                  Edit slides
+                </Button>
+                {/* How they come in, for all of them: where it would take the name's room, in its menu alone. */}
+                {rows.length > 0 && (
+                  <span className="hidden @min-[27rem]/slides:contents">
+                    <Button
+                      size="sm"
+                      icon={Sparkles}
+                      data-testid="slide-changes"
+                      aria-haspopup="dialog"
+                      title="How the slides come in on the screens"
+                      onClick={() => {
+                        setChanging(true);
+                      }}
+                    >
+                      Slide changes
+                    </Button>
+                  </span>
+                )}
+                {/* Session 50: Delete… for the presentation open here, with Undo (Session 55: asked first only when it is
                 up or in a playlist). Pro Mode only, as the whole middle is. */}
-              {/* The one menu (Session 55, Part 14): Edit slides, Rename, Show in Finder, and Delete… for this one. */}
-              <MenuButton
-                label="Presentation"
-                title="Presentation actions"
-                icon={MoreHorizontal}
-                testId="presentation-menu"
-                entries={
-                  summary
-                    ? fileMenuEntries({ ...libraryPresentation(summary), remove: deleteThis }, platform)
-                    : [{ label: deleteThis.label, icon: Trash2, danger: true, onSelect: deleteThis.run }]
-                }
-              />
-            </span>
-          )}
+                {/* The one menu (Session 55, Part 14): Edit slides, Rename, Show in Finder, and Delete… for this one. */}
+                <MenuButton
+                  label="Presentation"
+                  title="Presentation actions"
+                  icon={MoreHorizontal}
+                  testId="presentation-menu"
+                  entries={
+                    summary
+                      ? fileMenuEntries(
+                          {
+                            ...libraryPresentation(
+                              summary,
+                              rows.length > 0
+                                ? [
+                                    {
+                                      label: 'Slide changes…',
+                                      icon: Sparkles,
+                                      onSelect: () => {
+                                        setChanging(true);
+                                      },
+                                    },
+                                  ]
+                                : [],
+                            ),
+                            remove: deleteThis,
+                          },
+                          platform,
+                        )
+                      : [{ label: deleteThis.label, icon: Trash2, danger: true, onSelect: deleteThis.run }]
+                  }
+                />
+              </span>
+            )}
+          </div>
         </div>
       </div>
       {/* Its words shrink and scroll in a short place (Session 51). */}
@@ -417,6 +459,15 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
             ) : null,
           )}
         </ul>
+      )}
+      {changing && (
+        <SlideChangesInLibrary
+          presentationId={doc.id}
+          name={doc.name}
+          onClose={() => {
+            setChanging(false);
+          }}
+        />
       )}
       {timerSlide && (
         <NewTimerSlideInLibrary

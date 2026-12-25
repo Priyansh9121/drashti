@@ -1,45 +1,79 @@
-import { phase2DurationOnSelection } from '../../../shared/phase2-transition-registry';
-import { CUT, type Transition, type TransitionKind } from '../../../shared/model';
+import { useCallback, useState } from 'react';
+import { chunk31 } from '../ui/chunk31';
+import { Sparkles } from '../ui/icons';
 import { TransitionSelect31 } from '../ui/TransitionOptions30';
-import { commit, useEditor } from './editor-store';
-import { changeSlide, findSlide } from './ops';
+import { commit, sayDone, useEditor } from './editor-store';
+import { findSlide, mapSlide } from './ops';
+import { Tool } from './RibbonParts';
+import { changeOf, chosenTransition, plainFor, withChange } from './slide-changes';
 
-/** The transition a choice in the list means: none (what is over it), a cut, or a kind taking as long as the last did. */
-export function chosenTransition(choice: string, was: Transition | null): Transition | null {
-  if (choice === 'none') return null;
-  if (choice === 'cut') return CUT;
-  return {
-    kind: choice as TransitionKind,
-    durationMs: phase2DurationOnSelection(choice, was, was && was.kind !== 'cut' ? was.durationMs : 800),
-  };
-}
+const slideChanges = chunk31(() => import('./SlideChanges'));
 
 /** How the slide shown comes on: the one choice of it in the tools (its time and pace are in Motion). */
 export function SlideTransition({ className }: { className?: string }) {
   const master = useEditor((s) => s.doc?.master?.id === s.slideId);
   const slide = useEditor((s) => (s.doc ? findSlide(s.doc, s.slideId) : undefined));
-  const deck = slide?.deck !== undefined;
+  const was = slide ? changeOf(slide) : null;
   return (
     <TransitionSelect31
       aria-label="How this slide comes in"
       data-testid="motion-transition"
       className={className}
-      disabled={!slide || deck || master}
-      title={
-        deck ? 'This slide keeps the PowerPoint’s own way of coming in. All tools can change it.' : undefined
-      }
-      value={slide?.transition?.kind ?? 'none'}
-      plain={[
-        ['none', 'As the presentation'],
-        ['cut', 'Cut (at once)'],
-      ]}
+      disabled={!slide || master}
+      value={was?.kind ?? 'none'}
+      plain={plainFor(slide)}
       onChoose={(v) => {
         const now = useEditor.getState().doc;
         if (now && slide)
-          commit(changeSlide(now, slide.id, { transition: chosenTransition(v, slide.transition) }), {
-            coalesce: `transition:${slide.id}`,
-          });
+          commit(
+            mapSlide(now, slide.id, (each) => withChange(each, chosenTransition(v, was))),
+            { coalesce: `transition:${slide.id}` },
+          );
       }}
     />
+  );
+}
+
+/** Slide changes…, in the row always in sight: the list, for the slide shown or for all of them. */
+export function SlideChangesKey({ disabled = false }: { disabled?: boolean }) {
+  const doc = useEditor((s) => s.doc);
+  const slide = useEditor((s) =>
+    s.doc && s.doc.master?.id !== s.slideId ? findSlide(s.doc, s.slideId) : undefined,
+  );
+  const [open, setOpen] = useState(false);
+  const list = slideChanges.useCode(
+    open,
+    useCallback(() => {
+      setOpen(false);
+    }, []),
+  );
+  if (!doc || !slide) return null;
+  return (
+    <>
+      <Tool
+        big
+        icon={Sparkles}
+        testId="slide-changes"
+        aria-haspopup="dialog"
+        title="How it comes in on the screens"
+        disabled={disabled}
+        onClick={() => setOpen(true)}
+      >
+        Slide changes…
+      </Tool>
+      {open && list && (
+        <list.SlideChanges
+          doc={doc}
+          slide={slide}
+          onChange={(change, said) => {
+            const { doc: now } = useEditor.getState();
+            if (!now) return;
+            commit(change(now));
+            if (useEditor.getState().doc !== now) sayDone(`${said}.`);
+          }}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
   );
 }

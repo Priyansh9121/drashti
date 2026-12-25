@@ -21,7 +21,7 @@ import { Truncate } from '../ui/Truncate';
 import { CLOSE_WHEN_SHORT } from './editor-fold';
 import type { EditorGroup } from './editor-store';
 import { requestClose, revokeSourceContent, useEditor } from './editor-store';
-import { slideWord } from './slide-actions';
+import { slideWord } from './ops';
 import { pdfEditorTabs } from './pdf-context';
 import type { Saving } from './save-slides';
 import { finishTextEditing, redoAny, undoAny } from './TextBoxEditor';

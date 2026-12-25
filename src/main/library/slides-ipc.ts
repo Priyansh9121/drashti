@@ -50,7 +50,9 @@ export interface SlidesIpcDeps {
   /** A presentation's content changed: refresh caches, the live slide and the operator's list. */
   changed: (presentationIds: string[]) => void;
   /** Slides saved (Session 55, Part 17a: from the slide editor's window): the operator window's Undo puts them back. */
-  saved?: (saved: SlidesSaved) => void;
+  saved?: (saved: SlidesSaved, event: IpcMainInvokeEvent) => void;
+  /** The slide editor's window is open: the slides it asked for last are the ones it has. */
+  editorOpen?: () => boolean;
   /**
    * A deck's source preparation or Insert PDF pages brought back media deleted from Media, or changed how a file plays
    * (review3's S1 on F1, alpha.27): other presentations may show it, so Main tells every window, naming none.
@@ -113,6 +115,7 @@ const STOPPED_TO_INSERT =
   'Not all pages of this PDF were read, because pages were added. Those stay pictures for now: save, then open Edit slides again to change their words.';
 const DEFAULT_TRANSITION = 'defaultTransition';
 const editSourceRequest = z.object({ requestId: idSchema, slideId: idSchema.nullable() }).strict();
+const editStoredRequest = z.object({ stored: z.literal(true) }).strict();
 
 /** The transition for presentations without their own: a cut until the operator chooses another. */
 export function defaultTransition(settings: SettingsRepo): Transition {
@@ -129,6 +132,7 @@ export function registerSlidesIpc({
   lookFor,
   changed,
   saved,
+  editorOpen = () => false,
   mediaShown,
   defaultChanged,
   mayChangeTranslations = () => false,
@@ -203,6 +207,9 @@ export function registerSlidesIpc({
     return row ? { name: row.name, stamp: `${row.updated_at}#${String(row.content_rev)}` } : null;
   };
 
+  /** The presentation the slide editor's window asked for last, and its page: what is prepared of it is that page's. */
+  let inEditor: { id: string; page: IpcMainInvokeEvent['sender'] } | null = null;
+
   handle(
     IPC.library.slidesForEdit,
     (e, presentationId, rawRequest): EditSlidesResult | Promise<EditSlidesResult> => {
@@ -211,13 +218,26 @@ export function registerSlidesIpc({
       const stamp = id.success ? stampOf(id.data) : null;
       if (!rows || !stamp) return { ok: false, message: 'That presentation is no longer in the library.' };
       const { doc, unreadable } = editDocOf(rows, stamp.name);
+      const stored: EditSlidesResult = {
+        ok: true,
+        doc,
+        stamp: stamp.stamp,
+        look: lookFor(rows.themeId, rows),
+        unreadable,
+      };
+      if (editStoredRequest.safeParse(rawRequest).success)
+        return {
+          ...stored,
+          ...(inEditor?.id === doc.presentationId && editorOpen() ? { inEditor: true } : {}),
+        };
+      const request = editSourceRequest.safeParse(rawRequest);
+      if (request.success) inEditor = { id: doc.presentationId, page: e.sender };
       const source = db
         .prepare('SELECT source_kind FROM presentations WHERE id = ?')
         .pluck()
         .get(rows.presentationId);
       if (source === 'pictures' || rows.slides.some((slide) => slide.document_page)) {
-        if (!fromOperator(e) || !mayPrepareSource(e, rows.presentationId))
-          return { ok: true, doc, stamp: stamp.stamp, look: lookFor(rows.themeId, rows), unreadable };
+        if (!fromOperator(e) || !mayPrepareSource(e, rows.presentationId)) return stored;
         cancelSourcePreparation();
         const controller = new AbortController();
         generations.set(rows.presentationId, controller);
@@ -232,7 +252,6 @@ export function registerSlidesIpc({
           fromOperator(e) &&
           mayPrepareSource(e, rows.presentationId) &&
           stampOf(rows.presentationId)?.stamp === current;
-        const request = editSourceRequest.safeParse(rawRequest);
         let initial: ((result: EditSlidesResult) => void) | undefined;
         let opened = false;
         const opening = request.success
@@ -303,7 +322,7 @@ export function registerSlidesIpc({
         preparations.add(preparing);
         return opening ?? preparing;
       }
-      return { ok: true, doc, stamp: stamp.stamp, look: lookFor(rows.themeId, rows), unreadable };
+      return stored;
     },
   );
 
@@ -617,13 +636,14 @@ export function registerSlidesIpc({
     };
     const stay = new Set(after.slides.map((slide) => slide.id));
     const left = new Set(before.slides.flatMap((slide) => (stay.has(slide.id) ? [] : [slide.id])));
-    // The mark the window opened with: after Save anyway it is not the library's.
-    imported.saved(asSent, before, left, String(stamp), now);
+    // The mark the window opened with: after Save anyway it is not the library's. Another window's save leaves the open
+    // editor what was prepared for it, or its own work could not be saved any more.
+    if (inEditor?.page === e.sender) imported.saved(asSent, before, left, String(stamp), now);
     // The pages still being read behind go on being read, for the slides as they are now.
     reading?.(now.stamp);
     const revisionId = revisions.keep([before]);
     changed([id]);
-    saved?.({ presentationId: id, name: checked.now.name, revisionId });
+    saved?.({ presentationId: id, name: checked.now.name, revisionId }, e);
     return { ok: true, revisionId, now };
   });
 

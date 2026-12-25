@@ -46,6 +46,12 @@ import {
 /** A fresh id for something new (the main process gives it its stored id when saved). */
 export const newId = (): string => crypto.randomUUID();
 
+/** What people call what is in the list: the pages of a PDF, else slides (a page put among slides is one of them). */
+export function slideWord(doc: EditDoc | null): 'slide' | 'page' {
+  const all = doc ? slidesOf(doc) : [];
+  return all.filter((s) => s.documentPage?.ext === 'pdf').length * 2 > all.length ? 'page' : 'slide';
+}
+
 export function findSlide(doc: EditDoc, slideId: string | null): EditSlide | undefined {
   if (slideId === null) return undefined;
   if (doc.master?.id === slideId) return doc.master;

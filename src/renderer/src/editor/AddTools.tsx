@@ -23,10 +23,17 @@ import type { MenuEntry, MenuPlace } from '../ui/Menu';
 import { Menu, menuBelow } from '../ui/Menu';
 import { commit, currentLook, noteMade, sayDone, startEditing, useEditor } from './editor-store';
 import type { ShapeChoice } from './ops';
-import { addElement, deleteElements, findSlide, newShape, newTextBox, newTimerElement } from './ops';
+import {
+  addElement,
+  deleteElements,
+  findSlide,
+  newShape,
+  newTextBox,
+  newTimerElement,
+  slideWord,
+} from './ops';
 import { pdfLineAnew } from './pdf-marks';
 import { Tool } from './RibbonParts';
-import { slideWord } from './slide-actions';
 import { finishTextEditing } from './TextBoxEditor';
 
 /*
