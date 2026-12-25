@@ -6,7 +6,9 @@ import { join } from 'node:path';
 import { openDatabase, type Db } from '../../db/base/database';
 import { MediaStore } from '../../import/media/media-store';
 import { CombineVideos, type CombineDeps } from './combine-service';
+import { EditService, type EditServiceDeps } from '../edit/edit-service';
 import { discardUnlisted } from '../edit/video-copy-files';
+import { ProxyService, type ProxyDeps } from '../lighter-copies/proxy-service';
 import { forgetTaken } from '../../library/media/media-taken';
 
 /*
@@ -223,6 +225,30 @@ it('a work folder still held at the start (Windows) never stops Drashti starting
         }),
       ),
   ).not.toThrow();
+});
+
+it('nor do the work folders of edited and of lighter copies: emptied at the next start, once let go', () => {
+  const { dir } = library();
+  const folders = ['video-edit-work', 'video-proxy-work'];
+  const files = folders.map((folder) => join(dir, folder, '.held.mp4'));
+  folders.forEach((folder) => mkdirSync(join(dir, folder)));
+  files.forEach((file) => {
+    writeFileSync(file, 'placeholder work file');
+  });
+  const start = () => {
+    new EditService({ mediaDir: dir } as EditServiceDeps);
+    new ProxyService({
+      mediaDir: dir,
+      kept: { load: () => null, save: () => undefined },
+    } as unknown as ProxyDeps);
+  };
+  removal.fails = folders;
+  expect(start).not.toThrow();
+  expect(files.map((file) => existsSync(file))).toEqual([true, true]);
+  removal.fails = [];
+  start();
+  expect(files.map((file) => existsSync(file))).toEqual([false, false]);
+  expect(folders.map((folder) => existsSync(join(dir, folder)))).toEqual([true, true]);
 });
 
 /*
