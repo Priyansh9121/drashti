@@ -1368,6 +1368,9 @@ export class PlaylistRepo {
           return [];
         }),
       );
+      // Its own draw, over its own rows; the crossfade is in the settings already.
+      const { shuffle, repeatAll } = this.playOptions(playlistId);
+      if (shuffle || repeatAll) this.setPlayOptions(id, { shuffle, repeatAll });
       return id;
     })();
   }
