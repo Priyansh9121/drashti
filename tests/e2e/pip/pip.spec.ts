@@ -801,7 +801,8 @@ test('black-out and the Wallpaper cover the box and take nothing off; LIVE drags
   await expect.poll(async () => (await drawn(hall)).inBox).toEqual(['slide']);
 
   // (A Look could leave the box out of a hall's group until Session 55 took Looks out: an audience group shows it.)
-  expect((await drawn(hall)).main).toEqual(['background']);
+  // The slide has gone from the main picture once it has faded out there, as the box came in (alpha.31).
+  await expect.poll(async () => (await drawn(hall)).main, { timeout: 2_000 }).toEqual(['background']);
 
   // Black-out and the Wallpaper (Session 55, in the logo's place) cover it, and take nothing off.
   await dispatch(win, { type: 'setBlackout', on: true });

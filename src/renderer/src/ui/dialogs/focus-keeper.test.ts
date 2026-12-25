@@ -506,6 +506,23 @@ describe('the operator focus keeper', () => {
     }
   });
 
+  it('gives the keyboard to the middle when the part it was in has none like it in the other mode, folded away there', () => {
+    const mode = page.node('div');
+    const opener = page.node('button', {}, page.node('section', { 'aria-label': 'Playlists' }, mode));
+    keeper.installFocusKeeper();
+    opener.focus();
+    const dialog = page.node('div', { role: 'dialog', 'aria-modal': 'true' });
+    const before = keeper.focusOrigin(html(dialog));
+    page.node('button', {}, dialog).focus();
+    mode.remove();
+    page.node('section', { 'aria-label': 'Playlists', hidden: '' });
+    const middle = page.node('main');
+    page.settle();
+    dialog.remove();
+    if (before) keeper.giveFocusBack(before);
+    expect(page.activeElement).toBe(middle);
+  });
+
   it('never recovers to the page behind an open modal', () => {
     const main = page.node('main');
     const opener = page.node('button', {}, main);

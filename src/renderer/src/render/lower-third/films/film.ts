@@ -23,6 +23,8 @@ export interface FilmRow {
   text: string;
   /** Which of the three lines it belongs to. */
   line: number;
+  /** The way its whole line is read: Hebrew and Arabic from the right, their full stop at the left. */
+  direction: 'ltr' | 'rtl';
   /** For a canvas: its size is `size` units. */
   family: string;
   weight: number;

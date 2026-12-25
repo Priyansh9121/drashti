@@ -1,5 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import films from '../every-colour/a31-lower-thirds.json';
+import { faultsIn, SCRIPTS, seenAs } from '../every-colour/scripts';
 import { dispatch } from '../helpers/seeing/hall-looks';
 import {
   launchApp,
@@ -14,13 +15,35 @@ import { engineState, holdClock, setMovement } from '../helpers/shows/placeholde
 /*
  * The lower thirds with a story of their own (render/films/) on a hall screen, the engine's clock held at each moment:
  * drawn by the graphics chip where there is one, else as their plain card; perfectly still while the name is read; gone
- * at the end of their going and not after it.
+ * at the end of their going and not after it. A name of any script is whole on them, and in its own reading order.
  */
 
 const LINES = ['Placeholder Longfirstname Verylongfamilyname', 'Placeholder role', ''];
 const own = films.flatMap((d) =>
   /^(?:LG|CL)-/u.test(d.id) ? [{ id: d.id, inMs: d.inMs, outMs: d.outMs ?? Number.NaN }] : [],
 );
+
+const show = (win: Page, id: string, name: string, lines: readonly string[]) =>
+  dispatch(win, {
+    type: 'showLowerThird',
+    lowerThird: {
+      id: name,
+      lines: [...lines],
+      look: {
+        text: '#ffffff',
+        band: '#101828',
+        bandOpacity: 1,
+        font: 'Noto Sans',
+        weight: 700,
+        size: 5,
+        align: 'left',
+        bottom: 8,
+        style: `lt30-${id}`,
+      },
+      where: 'both',
+      animation: 'slide-left-steady',
+    },
+  });
 
 for (const chip of [true, false])
   test(`${chip ? 'with' : 'without'} a graphics chip: each comes, rests still and goes`, async () => {
@@ -48,26 +71,7 @@ for (const chip of [true, false])
       expect(own.length).toBeGreaterThanOrEqual(6);
       for (const d of own) {
         await holdClock(app, Date.now() - 60_000);
-        const shown = await dispatch(win, {
-          type: 'showLowerThird',
-          lowerThird: {
-            id: `placeholder-film-${d.id}`,
-            lines: LINES,
-            look: {
-              text: '#ffffff',
-              band: '#101828',
-              bandOpacity: 1,
-              font: 'Noto Sans',
-              weight: 700,
-              size: 5,
-              align: 'left',
-              bottom: 8,
-              style: `lt30-${d.id}`,
-            },
-            where: 'both',
-            animation: 'slide-left-steady',
-          },
-        });
+        const shown = await show(win, d.id, `placeholder-film-${d.id}`, LINES);
         expect(shown, d.id).toMatchObject({ ok: true });
         const at = (await engineState(win)).layers.lowerThird?.shownAt ?? 0;
         const film = hall.locator(`[data-lt30="${d.id}"]`);
@@ -111,3 +115,40 @@ for (const chip of [true, false])
       await app.close();
     }
   });
+
+test('a name in Tamil, in Arabic, and in Hebrew and English is whole on each, in its own reading order', async () => {
+  test.setTimeout(240_000);
+  const { app } = await launchApp({ DRASHTI_TEST_CLOCK_HOLD: '1', DRASHTI_WINDOWED_OUTPUTS: '1' });
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await setUpScreen(win, 'Main Hall', 0);
+    const hall = await outputPage(app);
+    await outputReady(hall);
+    const faults: string[] = [];
+    for (const d of own)
+      for (const script of ['Tamil', 'Arabic', 'Hebrew and English']) {
+        const words = (SCRIPTS[script]?.words ?? '').replace(/ 2026.$/u, '!');
+        await holdClock(app, Date.now() - 60_000);
+        const shown = await show(win, d.id, `placeholder-film-${d.id}-${script}`, [words, words, '']);
+        expect(shown, d.id).toMatchObject({ ok: true });
+        const at = (await engineState(win)).layers.lowerThird?.shownAt ?? 0;
+        await holdClock(app, at + d.inMs + 100);
+        const film = hall.locator(`[data-lt30="${d.id}"][data-lt-phase="still"]`);
+        await expect(film, d.id).toHaveAttribute('data-film', /graphics|card/u);
+        const lines = film.locator('[data-film-line]:not([data-film-old])');
+        await expect(lines, `${d.id}, ${script}: its two lines`).toHaveText([words, words]);
+        for (const line of [0, 1])
+          faults.push(
+            ...faultsIn(
+              `${d.id}, line ${String(line + 1)}`,
+              script,
+              await seenAs(hall, `[data-lt30="${d.id}"] [data-film-line="${String(line)}"]`, words),
+            ),
+          );
+      }
+    expect(faults).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});

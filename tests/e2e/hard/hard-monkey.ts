@@ -1,7 +1,7 @@
 import type { CDPSession, ElectronApplication, Page } from '@playwright/test';
 import { closeSync, existsSync, mkdtempSync, openSync, readSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, join, parse } from 'node:path';
 import { flowTablePage, makeFlowPdf } from '../../../src/main/documents/testing/sabha-flow-pdfs';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../../src/shared/lower-thirds/lower-thirds';
 import { DEFAULT_TIMER_LOOK, type TimerShow } from '../../../src/shared/messages-and-timers/timer-look';
@@ -603,7 +603,10 @@ export class Child {
   /** The window as the step before left it. */
   last: Look | null = null;
   private library: Library | null = null;
-  private removed: { was: Library; now: Library; where: Where | undefined } | null = null;
+  private lookedAt = 0;
+  private removed: { was: Library; now: Library; where: Where | undefined; at: number } | null = null;
+  /** The files dropped, and when: what they make comes in when it does, between two looks at the library too. */
+  private readonly drops: { name: string; at: number }[] = [];
   private logRead = 0;
   private quietReload = false;
   private readonly cdp = new Map<Page, CDPSession>();
@@ -922,7 +925,10 @@ export class Child {
     this.last = null;
     if (page) {
       try {
-        if (takes(s)) this.library = await this.lib();
+        if (takes(s)) {
+          this.lookedAt = Date.now();
+          this.library = await this.lib();
+        }
         const did = await within(this.act(page, s), 45_000, `the step took over 45 s: ${say(s)}`);
         if (did === 'missed') this.missed += 1;
         else await this.check(s, page, did);
@@ -1014,6 +1020,7 @@ export class Child {
         return this.drag(page, s);
       case 'files': {
         const f = await makeFiles(this.win);
+        this.drops.push({ name: parse(f[s.kind]).name, at: Date.now() });
         await this.drop(page, f[s.kind]);
         return 'done';
       }
@@ -1041,6 +1048,8 @@ export class Child {
         return 'new places';
       case 'reload': {
         this.quietReload = true;
+        // Loaded again, the window has no change of its own to take back: Undo leaves the library as it is.
+        if (this.removed) this.removed = { ...this.removed, was: this.removed.now };
         await this.win.reload();
         await operatorReady(this.win);
         return 'new places';
@@ -1310,7 +1319,25 @@ export class Child {
     const flow = (all: typeof was) => Object.keys(all?.['Sabha flow'] ?? {}).length;
     if (flow(was) > 0 && flow(now) === 0) return;
     if (was && Object.keys(was).some((k) => Object.keys(was[k] ?? {}).some((id) => !(id in (now[k] ?? {})))))
-      this.removed = { was, now, where };
+      this.removed = { was, now, where, at: this.lookedAt };
+  }
+  /** `now` without what files dropped just before `was` was read brought in since: no Undo is asked to hold that up. */
+  private withoutDropped({ was, at }: { was: Library; at: number }, now: Library): Library {
+    const out: Library = { ...now };
+    for (const { name } of this.drops.filter((d) => at - d.at < 10_000))
+      for (const [k, all] of Object.entries(out)) {
+        if (k !== 'media' && k !== 'presentations' && !k.startsWith('rows of ')) continue;
+        const come = Object.keys(all).find((id) => !(id in (was[k] ?? {})) && all[id]?.includes(name));
+        if (come === undefined) continue;
+        out[k] = Object.fromEntries(Object.entries(all).filter(([id]) => id !== come));
+        const list = k.replace('rows of ', '');
+        const node = out['playlists']?.[list];
+        if (node === undefined) continue;
+        const kept = JSON.parse(node) as { itemCount: number };
+        const counted = JSON.stringify({ ...kept, itemCount: kept.itemCount - 1 });
+        out['playlists'] = { ...out['playlists'], [list]: counted };
+      }
+    return out;
   }
   /** Whether a dialog was open before the step just done. */
   get under(): boolean {
@@ -1349,7 +1376,7 @@ export class Child {
     if (!gone || !same) return gone ? 'missed' : 'done';
     let left: string[] = [];
     for (let i = 0; i < 25; i++) {
-      const now = await this.lib();
+      const now = this.withoutDropped(gone, await this.lib());
       left = [...new Set([...Object.keys(gone.was), ...Object.keys(now)])].filter(
         (k) => JSON.stringify(gone.was[k]) !== JSON.stringify(now[k]),
       );

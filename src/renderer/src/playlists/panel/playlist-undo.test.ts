@@ -1,7 +1,14 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NewItem, PlaylistItemInfo } from '../../../../shared/playlists/playlists';
-import { undoRemoval, useUndo } from '../../library/undo/undo';
-import { addFromLibrary, moveItemBy, moveItems, usePlaylists } from './playlist-store';
+import { LINE_MS, lineRemoval, undoRemoval, useUndo } from '../../library/undo/undo';
+import {
+  addFromLibrary,
+  moveItemBy,
+  moveItems,
+  openImportDestination,
+  removeMarkedItems,
+  usePlaylists,
+} from './playlist-store';
 
 /*
  * Undo for moving playlist items (Session 25): one step puts every moved item back where it was,
@@ -35,6 +42,10 @@ const fake = {
   removeItems: (ids: readonly string[]) => {
     if (ids.length > 1000) return Promise.resolve({ ok: false as const, message: 'Nothing was removed.' });
     order = order.filter((id) => !ids.includes(id));
+    return Promise.resolve({ ok: true as const, ids: [...ids] });
+  },
+  restoreItems: (ids: readonly string[]) => {
+    order.push(...ids);
     return Promise.resolve({ ok: true as const, ids: [...ids] });
   },
 };
@@ -106,5 +117,44 @@ describe('many at once (alpha.31: more than 500 were refused, all of them)', () 
     expect(useUndo.getState().stack).toHaveLength(1);
     await undoRemoval();
     expect(order).toEqual(['A', 'B', 'C', 'D', 'E']);
+  });
+});
+
+describe('files that come in after a row was taken out (alpha.31, a walk by chance: seed 201)', () => {
+  const says = () => lineRemoval(useUndo.getState(), 'pro')?.text;
+  const takeOut = async (id: string) => {
+    usePlaylists.setState({ marked: [id], anchorId: id });
+    await removeMarkedItems();
+  };
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('leave Undo and its line to the row, dropped before it as they were; the next Undo takes them out', async () => {
+    const first = openImportDestination();
+    const second = openImportDestination();
+    await takeOut('B');
+    await first?.([{ kind: 'header', label: 'N1' }]);
+    await second?.([{ kind: 'header', label: 'N2' }]);
+    expect(says()).toBe('Removed “Placeholder B” from “Placeholder Sabha”');
+    await undoRemoval();
+    expect(order).toEqual(['A', 'C', 'D', 'E', 'N1', 'N2', 'B']);
+    expect(says()).toBe('Added “Placeholder N2” to “Placeholder Sabha”');
+    await undoRemoval();
+    await undoRemoval();
+    expect(order).toEqual(['A', 'C', 'D', 'E', 'B']);
+  });
+
+  it('are the last change when they were dropped after it, or once its line has gone', async () => {
+    await takeOut('B');
+    await openImportDestination()?.([{ kind: 'header', label: 'N1' }]);
+    expect(says()).toBe('Added “Placeholder N1” to “Placeholder Sabha”');
+    const late = openImportDestination();
+    await takeOut('C');
+    vi.advanceTimersByTime(LINE_MS + 1);
+    expect(says()).toBeUndefined();
+    await late?.([{ kind: 'header', label: 'N2' }]);
+    expect(says()).toBe('Added “Placeholder N2” to “Placeholder Sabha”');
+    await undoRemoval();
+    expect(order).toEqual(['A', 'D', 'E', 'N1']);
   });
 });

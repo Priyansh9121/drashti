@@ -32,7 +32,7 @@ import {
 } from '../../../../shared/playlists/repeat';
 import { keepSame } from '../../library/undo/keep-same';
 import { loadMedia } from '../../library/list/library-store';
-import { describeSome, inParts, pushRemoval } from '../../library/undo/undo';
+import { changesMade, describeSome, inParts, pushRemoval } from '../../library/undo/undo';
 import { dustAway31, gatherBack31 } from '../../motion/showpieces/dust';
 import { flyToPlaylist31, flyToRows31, type TakeOff31, takeOff31 } from '../../motion/cards/fly';
 import { pulsePressed31 } from '../../motion/showpieces/pulse';
@@ -853,12 +853,14 @@ function andItsFolders(id: string): string[] {
 /**
  * Library items into a playlist (dropped there, or Add to playlist) as one Undo step: Undo takes
  * them out again. `from`: where a button or a menu was pressed for it, which they fly from (takeOff31); a drop has none.
+ * `since`: when an import was asked for (pushRemoval).
  */
 export async function addFromLibrary(
   playlistId: string,
   at: number | null,
   items: NewItem[],
   from: TakeOff31 | null = null,
+  since?: number,
 ): Promise<string[]> {
   const flight = { flown: false };
   const ids = await addItems(playlistId, at, items, () => {
@@ -870,10 +872,8 @@ export async function addFromLibrary(
     .getState()
     .items.filter((i) => ids.includes(i.id))
     .map(itemName);
-  pushRemoval({
-    text: `Added ${describeSome(names, ids.length, 'item')} to “${nodeOf(playlistId)?.name ?? 'the playlist'}”`,
-    restore: takenOut(ids),
-  });
+  const text = `Added ${describeSome(names, ids.length, 'item')} to “${nodeOf(playlistId)?.name ?? 'the playlist'}”`;
+  pushRemoval({ text, restore: takenOut(ids) }, since);
   return ids;
 }
 
@@ -882,6 +882,7 @@ export async function addToLibraryFolder(
   folderId: string,
   items: NewItem[],
   from: TakeOff31 | null = null,
+  since?: number,
 ): Promise<string[]> {
   if (items.length === 0) return [];
   const ids: string[] = [];
@@ -908,20 +909,22 @@ export async function addToLibraryFolder(
   if (!flown) flyToRows31(from, items, ids);
   if (ids.length > 0) {
     usePlaylists.setState({ marked: ids, anchorId: ids[0] ?? null });
-    pushRemoval({
-      text: `Added ${describeSome([], ids.length, 'item')} to “${nodeOf(playlistId)?.name ?? 'the playlist'}”`,
-      restore: takenOut(ids),
-    });
+    const text = `Added ${describeSome([], ids.length, 'item')} to “${nodeOf(playlistId)?.name ?? 'the playlist'}”`;
+    pushRemoval({ text, restore: takenOut(ids) }, since);
   }
   return ids;
 }
 
 /** Keep the intended folder even if the operator chooses something else while the files arrive. */
-export const libraryFolderDestination =
-  (folderId: string, from: TakeOff31 | null = null): ImportDestination =>
-  async (items) => {
-    await addToLibraryFolder(folderId, items, from);
+export const libraryFolderDestination = (
+  folderId: string,
+  from: TakeOff31 | null = null,
+): ImportDestination => {
+  const since = changesMade();
+  return async (items) => {
+    await addToLibraryFolder(folderId, items, from, since);
   };
+};
 
 export async function importIntoLibraryFolder(folderId: string, paths: string[]): Promise<void> {
   await importPaths(paths, undefined, libraryFolderDestination(folderId));
@@ -935,13 +938,14 @@ function importDestination(
   from: TakeOff31 | null = null,
 ): ImportDestination {
   const start = usePlaylists.getState();
+  const since = changesMade();
   const beforeId = start.openId === playlistId && at !== null ? (start.items[at]?.id ?? null) : null;
   let addHeader = header !== null;
   return async (made) => {
     const { openId, items } = usePlaylists.getState();
     const index = openId === playlistId && beforeId !== null ? items.findIndex((i) => i.id === beforeId) : -1;
     const given = addHeader && header !== null ? [{ kind: 'header' as const, label: header }, ...made] : made;
-    const ids = await addFromLibrary(playlistId, index >= 0 ? index : null, given, from);
+    const ids = await addFromLibrary(playlistId, index >= 0 ? index : null, given, from, since);
     if (ids.length === 0)
       throw new Error(
         usePlaylists.getState().problem ?? 'The imported files couldn’t be added to the playlist.',
