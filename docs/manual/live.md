@@ -14,7 +14,7 @@ The right column starts with **LIVE**: what the hall sees this moment. Under it 
 2. Read the line above it: what is live, and which slide ("slide 2 of 5").
 3. A notice under it, below **Back**, **Next** and the time bars (such as **File missing**), says what to tell whoever looks after Drashti afterwards.
 
-**A video ready to start at one press.** In Pro Mode, right-click a video's row and choose **Cue**. A status card says **Preparing first frame…**, then **Cue ready**. The hall sees nothing of it yet. Press **Go** (or **Cmd+Enter**, **Ctrl+Enter** on Windows) to start it on every screen at the same moment, or **Cancel** to put it away. **Space** stays **Next**.
+**A video ready to start at one press.** In Pro Mode, right-click a video's row and choose **Cue**. A status card says **Preparing first frame…**, then **Cue ready**. The hall sees nothing of it yet. Press **Go** (or **Cmd+Enter**, **Ctrl+Enter** on Windows) to start it on every screen at the same moment, or **Cancel** to put it away. Clearing the messages, the audio or the slide leaves it waiting; clearing the background, or everything, puts it away. **Space** stays **Next**.
 
 With no tool open, **On screen** under the buttons lists **Slide**, **Background**, **Picture in Picture**, **Lower thirds**, **Messages** and **Audio**, each **Showing**, with a red dot, or **Off**. While a timer for the audience is up, **Timer** is listed too. It only tells: the buttons along the bottom clear them.
 
@@ -31,7 +31,8 @@ With no tool open, **On screen** under the buttons lists **Slide**, **Background
 1. Press **Next**, or **Space**, **→**, **↓** or **Page Down**.
 2. Press **Back**, or **←**, **↑** or **Page Up**. In Simple Mode, **Back** undoes the last **Next**: what was up before it is up again.
 3. **Shift+→** jumps to the start of the next item; **Shift+←** to the item before.
-4. A presentation's name clicked with nothing up: **Next** starts it from its first slide.
+4. A presentation's name clicked with nothing up: **Next** starts it from its first slide. If it is still opening, or could not be opened, a notice says so and nothing on the screens changes.
+5. When the next video is still getting ready, or cannot be read, **Next** goes on to it all the same.
 
 **A clicker**, the small remote a presenter holds, works also while you type in a box of one line, have chosen something in a list, have a menu open or drag a row. In a box of several lines, or while a list of the computer’s own is open, its keys move through that instead: click an empty part of the window first.
 
