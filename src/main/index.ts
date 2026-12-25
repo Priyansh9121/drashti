@@ -326,7 +326,7 @@ import { DEFAULT_DISPLAY_SIZE } from '../shared/picture-display';
 import { BlurredCopies, ffmpegBlurRun } from './media/blurred';
 import { pictureCannotSeeThrough } from './media/see-through';
 import { savedName, savePicture, savesAsJpeg } from './media/save-picture';
-import { appearanceChoices, installLockedMenu, installMenu, installNodeMenu } from './menu';
+import { appearanceChoices, installLockedMenu, installMenu, installNodeMenu, menuFollows } from './menu';
 import { helpMenu } from './help-menu';
 import { choiceGuard, REPEAT_CHOICE_MS } from './shown-keys';
 import { runPerformanceTest, seedPerfLibrary } from './perftest';
@@ -11974,9 +11974,9 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       ? { ok: true as const }
       : { ok: false as const, message: 'Those switches are not here: choose another.' };
   });
-  // The menu's ticks follow the appearance shown (Follow the computer's changes too).
+  // The menu's ticks follow the appearance chosen.
   appearance.onChanged(() => {
-    rebuildMenu();
+    menuFollows(appearanceChoices(appearance.list()), appearance.choice, rebuildMenu);
   });
   handle(IPC.app.setSingleKeys, (e, on) => {
     if (!fromOperator(e) || typeof on !== 'boolean')
