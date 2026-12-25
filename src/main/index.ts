@@ -7462,7 +7462,6 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     presentations,
     revisions,
     fromOperator,
-    lookFor: (themeId, size) => themeLook(themes.themeOrDefault(themeId), size.width, size.height),
     changed: contentChanged,
     mediaExists: (mediaId) => {
       const found = media.file(mediaId);
@@ -9828,10 +9827,6 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   handle(IPC.shastra.passage, (_e, id) => {
     const parsed = passageIdSchema.safeParse(id);
     return parsed.success ? shastra.info(parsed.data) : null;
-  });
-  handle(IPC.shastra.itemPassage, (_e, itemId) => {
-    const parsed = idSchema.safeParse(itemId);
-    return parsed.success ? shastra.itemPassage(parsed.data) : null;
   });
   handle(IPC.shastra.remove, (e, textId) => {
     if (!fromOperator(e))

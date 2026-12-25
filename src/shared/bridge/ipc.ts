@@ -146,8 +146,7 @@ import type {
   RemoveResult,
   RevisionResult,
 } from '../library/library';
-import type { KirtanDetails, KirtanResult, MakeTranslitResult, ManualLines } from '../library/kirtans';
-import type { TranslitStyle } from '../words/translit';
+import type { KirtanDetails, KirtanResult } from '../library/kirtans';
 import type { ModeResult, OperatorMode } from '../controls/mode';
 import type { Lang, RenderSlide, Transition } from '../slides/model';
 import type {
@@ -678,14 +677,8 @@ export const IPC = {
     exportBundle: 'kirtans:export-bundle',
     /** Make a presentation a kirtan with these details, or (null) not a kirtan; its words stay. */
     setDetails: 'kirtans:set-details',
-    /** Fill a kirtan's transliteration track from its Gujarati (or Hindi) lines. */
-    makeTransliteration: 'kirtans:make-transliteration',
-    /** Plain or with accent marks: the app's choice for making transliteration. */
-    getTranslitStyle: 'kirtans:get-translit-style',
-    setTranslitStyle: 'kirtans:set-translit-style',
     /** The categories a kirtan can have: Drashti's, and any added. */
     categories: 'kirtans:categories',
-    addCategory: 'kirtans:add-category',
   },
   media: {
     /** Keep a still frame the operator window made (operator window only). */
@@ -1081,7 +1074,6 @@ export const IPC = {
     resolve: 'shastra:resolve',
     search: 'shastra:search',
     passage: 'shastra:passage',
-    itemPassage: 'shastra:item-passage',
     remove: 'shastra:remove',
   },
   /** Samvat and tithi (Session 12): the loaded calendars and today's entry; removing one is Pro Mode only. */
@@ -1950,20 +1942,7 @@ export interface InvokeContract {
     args: [presentationId: string, details: KirtanDetails | null];
     result: KirtanResult;
   };
-  [IPC.kirtans.makeTransliteration]: {
-    args: [presentationId: string, style: TranslitStyle, manual: ManualLines];
-    result: MakeTranslitResult;
-  };
-  [IPC.kirtans.getTranslitStyle]: { args: []; result: TranslitStyle };
   [IPC.kirtans.categories]: { args: []; result: string[] };
-  [IPC.kirtans.addCategory]: {
-    args: [name: string];
-    result: { ok: true; categories: string[] } | { ok: false; message: string };
-  };
-  [IPC.kirtans.setTranslitStyle]: {
-    args: [style: TranslitStyle];
-    result: { ok: true; style: TranslitStyle } | { ok: false; message: string };
-  };
   [IPC.media.saveStill]: { args: [mediaId: string, jpeg: Uint8Array]; result: SaveStillResult };
   [IPC.media.convert]: { args: [mediaIds: string[]]; result: ConvertResult };
   [IPC.media.retryConversion]: { args: [jobId: string]; result: ConvertResult };
@@ -2121,7 +2100,6 @@ export interface InvokeContract {
   [IPC.shastra.resolve]: { args: [reference: string]; result: PassageResult };
   [IPC.shastra.search]: { args: [query: string]; result: ShastraHit[] };
   [IPC.shastra.passage]: { args: [passageId: string]; result: PassageInfo | null };
-  [IPC.shastra.itemPassage]: { args: [itemId: string]; result: PassageInfo | null };
   [IPC.shastra.remove]: { args: [textId: string]; result: ShastraResult };
   [IPC.calendar.view]: { args: []; result: CalendarView };
   [IPC.calendar.remove]: { args: [calendarId: string]; result: CalendarResult };

@@ -85,9 +85,6 @@ export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
   IPC.library.restorePresentations,
   IPC.kirtans.exportBundle,
   IPC.kirtans.setDetails,
-  IPC.kirtans.makeTransliteration,
-  IPC.kirtans.setTranslitStyle,
-  IPC.kirtans.addCategory,
   // The playlists and folders themselves are Simple Mode's too since Session 56 (bounded below); a slot is not.
   IPC.playlists.fillPlaceholder,
   IPC.playlists.renameHeader,

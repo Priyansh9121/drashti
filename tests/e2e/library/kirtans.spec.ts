@@ -214,8 +214,6 @@ test('kirtan details: a new category, kavi, raag, occasions and a recording, kep
   const id = await open(win, KIRTAN);
   await win.evaluate(async (pid) => {
     const d = (globalThis as PageGlobals).drashti;
-    const added = await d.kirtans.addCategory('Placeholder Category');
-    if (!added.ok) throw new Error(added.message);
     const media = await d.library.listMedia();
     const recording = media.find((m) => m.name.startsWith('Placeholder recording'))?.id ?? null;
     const set = await d.kirtans.setDetails(pid, {

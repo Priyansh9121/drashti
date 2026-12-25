@@ -399,12 +399,7 @@ const bridge: DrashtiBridge = {
   kirtans: {
     exportBundle: (request) => invoke(IPC.kirtans.exportBundle, request),
     setDetails: (presentationId, details) => invoke(IPC.kirtans.setDetails, presentationId, details),
-    makeTransliteration: (presentationId, style, manual) =>
-      invoke(IPC.kirtans.makeTransliteration, presentationId, style, manual),
-    getTranslitStyle: () => invoke(IPC.kirtans.getTranslitStyle),
     categories: () => invoke(IPC.kirtans.categories),
-    addCategory: (name) => invoke(IPC.kirtans.addCategory, name),
-    setTranslitStyle: (style) => invoke(IPC.kirtans.setTranslitStyle, style),
   },
   playlists: {
     tree: () => invoke(IPC.playlists.tree),
@@ -853,7 +848,6 @@ const bridge: DrashtiBridge = {
     resolve: (reference) => invoke(IPC.shastra.resolve, reference),
     search: (query) => invoke(IPC.shastra.search, query),
     passage: (passageId) => invoke(IPC.shastra.passage, passageId),
-    itemPassage: (itemId) => invoke(IPC.shastra.itemPassage, itemId),
     remove: (textId) => invoke(IPC.shastra.remove, textId),
   },
   stageLayouts: {
