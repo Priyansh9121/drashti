@@ -839,7 +839,8 @@ export class ShowEngine {
       'reading the place of the slide up',
       () => {
         const list = this.source.order(slide.presentationId, null);
-        return list && placeNow(was, list.slides);
+        // Every slide there another since: the one at its number, or the last, as where the slide itself is live.
+        return list && (placeNow(was, list.slides) ?? { goneAt: Math.min(was.at, list.slides.length - 1) });
       },
       null,
     );
@@ -1413,17 +1414,15 @@ export class ShowEngine {
     )
       return this.unchanged();
     // A phone's other presses (alpha.31): one that comes late over a broken Wi-Fi never undoes what the operator did
-    // meanwhile. A tapped slide, an item and Clear say so; Back does nothing, as Next.
+    // meanwhile, and says so.
     if (
       command.type !== 'next' &&
       'rev' in command &&
       this.movedOn(command, command.type === 'clearLayer' ? [command.layer] : ['live', 'slide'])
     )
-      return command.type === 'previous' ||
-        command.type === 'back' ||
-        // Taken off already, by the operator in the same moment: as asked.
-        (command.type === 'clearLayer' && isLayerEmpty(this.state.layers, command.layer))
-        ? this.unchanged()
+      return command.type === 'clearLayer' && isLayerEmpty(this.state.layers, command.layer)
+        ? // Taken off already, by the operator in the same moment: as asked.
+          this.unchanged()
         : {
             ok: false,
             error: 'moved-on',
@@ -1567,6 +1566,8 @@ export class ShowEngine {
         actions.push({ type: 'show/put', live, layers: this.state.layers });
       } else if (playlist) actions.push({ type: 'live/item', playlist: playlist.cursor });
       if (left) was = { in: [found ?? { id: slideId ?? '' }], at: 0 };
+      // A sound's row live over it: where it is in what it plays in, for a second stop (slideAt).
+      if (order && slide && playlist && !from) was = { in: order.slides, at: slideIndex };
     } else if (
       playlist?.item.kind === 'media' ||
       playlist?.item.kind === 'input' ||
@@ -1668,9 +1669,9 @@ export class ShowEngine {
     } finally {
       this.restoringVideoEdits = false;
     }
-    // Gone, and at the place it left: the next change of its slides is told from there.
+    // Gone, and at the place it left, or under a sound's row: the next change of its slides is told from there.
     const { live } = this.state;
-    if (was && live.goneAt !== undefined) {
+    if (was && (slide || live.goneAt !== undefined)) {
       const slides = this.orderOf(live)?.slides ?? null;
       this.seen.set(live, this.seeing(live, { slide: was, row: null }, slides));
     }
@@ -2811,7 +2812,9 @@ export class ShowEngine {
     // import, or deleted from the library) does the same, the slide naming the file; before, it went up all the
     // same, and every screen went black. One Drashti cannot play still goes up, as before.
     const fade =
-      transition && transition.durationMs > 0 ? { at, durationMs: drawnLength(transition) } : undefined;
+      transition && transition.durationMs > 0
+        ? { at, durationMs: drawnLength(transition, played.slide.kirtan) }
+        : undefined;
     const layers: EngineAction[] = [];
     let inputMissing: string | null = null;
     let fileMissing: string | null = null;
