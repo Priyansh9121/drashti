@@ -23,7 +23,10 @@ const YOUTH = 'Placeholder today youth';
  */
 const continueProblems = (win: Page) =>
   win.getByTestId('today-continue').evaluate((card) => {
-    const SCROLLBAR = 17;
+    // Less what this computer's own takes of it already: overlaid here, 10 px or so on GitHub's.
+    const place = card.closest<HTMLElement>('[data-today-place]');
+    if (!place) return ['not in Today'];
+    const SCROLLBAR = 17 - (place.offsetWidth - place.clientWidth);
     const out: string[] = [];
     const c = card.getBoundingClientRect();
     const middle = document.querySelector('[data-testid="column-middle"]')?.getBoundingClientRect();
