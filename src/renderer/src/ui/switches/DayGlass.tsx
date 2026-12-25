@@ -123,17 +123,22 @@ export function DayGlass({
 }) {
   const id = useId().replace(/[^\w-]/gu, '');
   const sheet = size === 'large' ? large : small;
-  const pill = rest < 0 ? (dark ? 3 : 1) : rest;
+  // In the bar the pill of another colour is a plain one: the glass is made for its own four colours.
+  const bar = size === 'small';
+  const pill = rest >= 0 ? rest : bar ? -1 : dark ? 3 : 1;
   useLayoutEffect(paint, [rest, dark, whole]);
   return (
     <span data-day-glass="" aria-hidden="true">
-      {STOPS.map(
-        (stop) =>
-          (whole || stop === pill) && (
-            <Piece key={stop} of={`glass${stop}`} part={`glass${String(stop)}`} sheet={sheet} />
-          ),
-      )}
-      {whole && <Piece of="evening" part="evening" sheet={sheet} />}
+      {bar && (whole || rest < 0) && <span data-day-part="plain" />}
+      <span data-day-part={bar ? 'panes' : undefined}>
+        {STOPS.map(
+          (stop) =>
+            (whole || stop === pill) && (
+              <Piece key={stop} of={`glass${stop}`} part={`glass${String(stop)}`} sheet={sheet} />
+            ),
+        )}
+        {whole && <Piece of="evening" part="evening" sheet={sheet} />}
+      </span>
       <span data-day-part="far">
         {FAR.map((sign, stop) =>
           whole || stop !== rest ? (
@@ -166,13 +171,22 @@ export function DayGlass({
   );
 }
 
-/** The knob alone, as a round key (the top bar where the pill has no room); with no stop, the bead of the colour shown. */
-export function DayKey({ stop, dark }: { stop: number; dark: boolean }) {
+/** The knob alone, as a round key (the top bar where the pill has no room); with no stop, a plain disc and the bead. */
+export function DayKey({ stop }: { stop: number }) {
   const id = useId().replace(/[^\w-]/gu, '');
   return (
     <span data-day-glass="" data-day-round="" aria-hidden="true">
-      <Piece of={isStop(stop) ? `round${stop}` : dark ? 'round3' : 'round1'} sheet={small} />
-      {stop < 0 ? <span data-day-part="bead" /> : <Sign id={id} stop={stop} whole={false} sheet={small} />}
+      {isStop(stop) ? (
+        <>
+          <Piece of={`round${stop}`} sheet={small} />
+          <Sign id={id} stop={stop} whole={false} sheet={small} />
+        </>
+      ) : (
+        <>
+          <span data-day-part="plain" />
+          <span data-day-part="bead" />
+        </>
+      )}
     </span>
   );
 }

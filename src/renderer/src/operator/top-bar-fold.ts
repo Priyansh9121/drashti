@@ -4,7 +4,8 @@ import { create } from 'zustand';
 /*
  * How the arranged top bar with the tools in it gives way as it narrows (the lead's rulings of 16 Dec 2026), one
  * measured rule in place of fixed widths (the 1280 px fold; the group's words from 2064 or 2256 px, SC-RUN1 RC8):
- *   1. the group's words and Picture in Picture's words and ↗ become icons;
+ *   1. the group's words and Picture in Picture's words and ↗ become icons; with the tools at the side a long live line
+ *      gives LINE_GIVES first (alpha.31: at 1440 px the room of the time of day's pill, Header.tsx);
  *   2. a long live line (anything but "Nothing live": a deck's name · slide, a picture's name; the sound's name too)
  *      shortens, its full words in its title, down to the room "Nothing live" takes;
  *   3. the network's badge (Phones on) gives up its words for its icon and count, its words in its tooltip and for
@@ -29,6 +30,9 @@ export const TOP_BAR_CHIP = 60;
  * comes back, so a line a few pixels longer or shorter never folds and unfolds a chip, or the words, again and again.
  */
 export const UNFOLD_MARGIN = 16;
+
+/** With the tools at the side, what a long live line gives at its end before the group's words go, in px. */
+export const LINE_GIVES = 30;
 
 /** On the arranged header while its group's words fit (header-arrangement.css shows them only then, from 1440 px). */
 export const WORDS_FIT = 'data-header-words-fit';
@@ -108,7 +112,7 @@ export function topBarSoundHidden(m: TopBarMeasure, folds: number): boolean {
  * The give-way order for one measure: the fewest tools folded for the floor with the network's badge as its icon and
  * the sound's part given way; the sound's part where it fits beside that floor and no tool is folded; the badge's words
  * where they fit beside the floor with the sound's part, the tools as folded; and the group's words only where no tool
- * is folded and the whole line fits beside them. Each comes back only with UNFOLD_MARGIN to spare.
+ * is folded and the whole line fits beside them (all but LINE_GIVES of it, with the tools at the side). Each comes back only with UNFOLD_MARGIN to spare.
  */
 export function topBarRoom(m: TopBarMeasure): { folds: number; words: boolean; badgeIcon: boolean } {
   const gives = Math.max(0, m.badgeGives);
@@ -122,7 +126,8 @@ export function topBarRoom(m: TopBarMeasure): { folds: number; words: boolean; b
   if (folds > 0 || soundHidden || m.wordsRoom <= 0) return { folds, words: false, badgeIcon };
   // The states' width with every tool back in the toolbar and the words shown.
   const room = states - m.wordsRoom;
-  return { folds, words: room >= m.full + (m.words ? 0 : UNFOLD_MARGIN), badgeIcon };
+  const line = m.count > 0 ? m.full : Math.max(m.floor, m.full - LINE_GIVES);
+  return { folds, words: room >= line + (m.words ? 0 : UNFOLD_MARGIN), badgeIcon };
 }
 
 let pen: CanvasRenderingContext2D | null = null;

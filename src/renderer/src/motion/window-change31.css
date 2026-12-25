@@ -121,7 +121,7 @@
 
 /* 3. The sun switch's light (ui/switches/day-crossing.ts): the window as it was, cut round where the light has been, and the
    light's own thin edge. */
-[data-showpiece31='day'] {
+:is([data-showpiece31='day'], [data-day-was]) {
   position: fixed;
   inset: 0;
   z-index: 60;

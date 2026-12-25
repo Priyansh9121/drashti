@@ -61,6 +61,8 @@ describe('the sun switch', () => {
       const bead = beadStand(dark);
       expect(shown(bead, 'knob')).toBe(0);
       expect(shown(bead, 'bead')).toBe(1);
+      expect(shown(bead, 'panes')).toBe(0);
+      expect(shown(bead, 'plain')).toBe(1);
       expect([0, 1, 2, 3].map((i) => shown(bead, `far${String(i)}`))).toEqual([1, 1, 1, 1]);
     }
   });
