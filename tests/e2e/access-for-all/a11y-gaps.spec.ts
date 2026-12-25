@@ -1,3 +1,4 @@
+import type { BrowserWindow } from 'electron';
 import { ACTIVE_PAINTS, DEFAULT_LIGHT } from '../helpers/seeing/approved-appearance-axis';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
@@ -224,7 +225,7 @@ test('Console divider lines retain their quiet paint and meet 3:1 on both neighb
         height: Math.floor(box.height),
       };
       const png = await operator.evaluate(
-        async (w, part) =>
+        async (w: BrowserWindow, part) =>
           (await w.webContents.capturePage(part, { stayHidden: true })).toPNG().toString('base64'),
         part,
       );
