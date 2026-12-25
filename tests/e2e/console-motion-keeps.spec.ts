@@ -995,12 +995,18 @@ for (const c of CASES)
         await quietOver(page);
         await changeShow(win, page);
         await watchMotion(page, soon, names);
-        await c.press(page, false);
+        // What the press itself saw give counts where the press is judged: later than the quiet, a button gives as ever.
+        let gave: unknown;
+        await c.press(page, false).catch(async (error: unknown) => {
+          gave = error;
+          await page.mouse.up();
+        });
         await c.settled(page);
         await watchedFor(page, HALF_A_SECOND / 3);
         const seen = await seenMotion(page);
         judged = seen.pressedAt.every((ms) => ms < QUIET_MS - 200);
         if (judged) {
+          expect(gave, 'right after the show changed the button stays').toBeUndefined();
           keptStill(seen, 'right after the show changed');
           expect(seen.played, 'right after the show changed nothing moves').toEqual([]);
           c.leaves?.(seen, false);
