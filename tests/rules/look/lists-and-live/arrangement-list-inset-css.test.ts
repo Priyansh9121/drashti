@@ -69,8 +69,11 @@ describe('the playlists’ column, even at both ends in Pro', () => {
   it('the divider after the list keeps a 24 px target that straddles its line, 8 px back over the list', () => {
     expect(width).toBe(24);
     expect(reach).toBe(inset);
-    // Its line on the divider's own pixel, as before: 0.5 px past the reach, the 1 px line centred there.
-    expect(rule(grid, `${TARGET} > span`)).toEqual({ left: `${String(reach + 0.5)}px` });
+    // Its line on the divider's own pixel, the whole of it: by halves, and moved back by half its width, a 1x screen drew
+    // it over two pixels at half its strength (a11y-gaps.spec.ts reads it drawn).
+    expect(rule(grid, `${TARGET} > span`)).toEqual({ left: `${String(reach)}px` });
+    expect(strip('../ui/panels/splitter-targets.css')).toMatch(/> span \{\s*left: calc\(100% - 1px\);/u);
+    expect(strip('../ui/panels/Splitter.tsx')).not.toMatch(/translate-[xy]-1\/2/u);
   });
 
   it('the slot after the divider keeps its start clear for the rest of the target: the middle gives up 4 px', () => {
