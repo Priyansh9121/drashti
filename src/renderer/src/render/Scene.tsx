@@ -497,6 +497,12 @@ const SceneBody = memo(function SceneBody({
       done: keep === null,
     });
   }
+  // The slides going into a box: the slide the hall saw on the main picture goes out as the box comes in, never cut to
+  // black (alpha.31, render/pip-box/pip.ts pipMainPlaces); one a cover hid until this change is not seen going.
+  const slidesBox = up?.source.kind === 'slides' ? up.shownAt : null;
+  const [into, setInto] = useState({ box: slidesBox, leaves: false });
+  if (into.box !== slidesBox)
+    setInto({ box: slidesBox, leaves: drawnSlide !== null && covers.was === null && covers.held === null });
   const holding =
     back.keep !== null && ((slideComing && back.slide) || (!back.done && nothingUpNow === 'wallpaper'));
   // Over once it holds nothing: the background never comes back when a slide drawn since is taken off.
@@ -574,7 +580,7 @@ const SceneBody = memo(function SceneBody({
   const inLayout = up?.layout !== undefined || laidRun !== null;
   const main = inLayout
     ? pipMainPlaces(up?.source.kind ?? null, null, false)
-    : pipMainPlaces(up?.source.kind ?? null, upRun, up?.swapped ?? false);
+    : pipMainPlaces(up?.source.kind ?? null, upRun, up?.swapped ?? false, into.leaves);
   const layoutColour = laidRun
     ? (pipLayoutFrameAt(laidRun, holder.timeOf(laidRun), canvas)?.background ?? null)
     : null;
