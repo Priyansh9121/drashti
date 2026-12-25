@@ -201,12 +201,19 @@ export async function throughLockLater(
   await step();
 }
 
+/** 5.7 s in all. */
+const LET_GO_MS = [25, 50, 100, 500, 1000, 2000, 2000];
+
 /**
  * A big file just copied, moved into its place off Main's thread. A virus scanner or OneDrive may read it for seconds,
  * and one refusal threw the whole scheduled backup away (alpha.31): it waits 5.7 s at most.
  */
 export const renameWhenLetGo = (from: string, to: string): Promise<void> =>
-  throughLockLater(() => rename(from, to), [25, 50, 100, 500, 1000, 2000, 2000]);
+  throughLockLater(() => rename(from, to), LET_GO_MS);
+
+/** The same for one that is half copied, to take away. */
+export const removeWhenLetGo = (file: string): Promise<void> =>
+  throughLockLater(() => rm(file, { force: true }), LET_GO_MS);
 
 /**
  * Write a state file that holds a secret (the security audit's SEC-3, X08): whole (written beside it, then moved into

@@ -630,7 +630,8 @@ test('A label of any length ends above the digits of every show, whatever the ha
   await watchFiles(hall);
   for (const [width, height] of SHAPES) {
     const shape = `${String(width)} x ${String(height)}`;
-    await hallShape(width, height, 1 / 3);
+    // As many pixels on every computer: at one to each of the page's, the height of a letter is read to 3 px of 1920.
+    await hallShape(width, height, 2 / (3 * sharpness));
     // How far down a label goes, in a font with wide letters too. It is the same over every show.
     await holdClock(app, null);
     await dress({ digits: 'sand', over: 'wallpaper', label: 'Placeholder' });
@@ -1400,7 +1401,8 @@ test('Seven shows one after another: two minutes after the last, the hall has ba
   // One show's drawings on a full HD screen are up to some 100 MB; the page without any has a few screens' canvases.
   await expect(hall.locator('html')).toHaveAttribute('data-a31-same', 'yes');
   // More than may stay, or nothing was there to give back: the memory is read at all.
-  if (SHOWS.length >= 7) expect(most, JSON.stringify(figures)).toBeGreaterThan(150);
+  // (A screen of one pixel to each of the page's takes less for the same shows.)
+  if (SHOWS.length >= 7) expect(most, JSON.stringify(figures)).toBeGreaterThan(sharpness > 1 ? 150 : 120);
   expect(ahead, JSON.stringify(figures)).toBeLessThanOrEqual(120);
   expect(after, JSON.stringify(figures)).toBeLessThanOrEqual(48);
   // Its own canvas is React's: what was ready is not made again, what was let go is.

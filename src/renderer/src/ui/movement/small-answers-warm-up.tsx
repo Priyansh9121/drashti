@@ -138,23 +138,6 @@ export function SmallAnswers() {
             .join(', '),
         }}
       />
-      {/* The cut of a panel that pours out of its key (motion/showpieces/pour.ts), off whole pixels as on its way: a whole
-          tile of it is drawn in a way of its own. 60 device pixels, with the two it has on each side, are one (64). */}
-      <span
-        style={{
-          ...OWN,
-          ...BETWEEN,
-          left: 96,
-          top: 76,
-          width: `calc(${HALF} * 120)`,
-          height: `calc(${HALF} * 120)`,
-          maskImage: 'linear-gradient(transparent, #000)',
-        }}
-      >
-        <span className="text-xs" style={OWN}>
-          Aa
-        </span>
-      </span>
     </>
   );
 }

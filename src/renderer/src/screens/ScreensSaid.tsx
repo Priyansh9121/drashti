@@ -167,7 +167,9 @@ function SaidLine({ said, onChange }: { said: ScreensSaid; onChange: ((displayId
           <Button
             size="sm"
             icon={Settings}
-            className="h-6!"
+            // The gear gives way where a scroll bar takes room in the narrowest place (Windows, a Mac with a mouse: under
+            // the 300 px it has elsewhere): the line's own icon was cut off at the left.
+            className="h-6! @max-[300px]/notices:[&_:is(svg,[data-console-icon])]:hidden!"
             aria-description={tips.described ?? undefined}
             data-testid="screens-said-change"
             onClick={() => {

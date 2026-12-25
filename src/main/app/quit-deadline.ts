@@ -39,6 +39,8 @@ const DEADLINE = `
 `;
 
 export interface QuitDeadline {
+  /** Its thread runs, or came to nothing. A process that ends while one is being born ends with an error on Windows. */
+  readonly begun: Promise<void>;
   /** The library is closed and the quit marked: the rest has `ms` more, from now, and no mark is written any more. */
   later(ms: number): void;
   /** The quit was taken back after all: Drashti runs on. */
@@ -55,6 +57,12 @@ export function quitDeadline(
     worker.on('error', () => undefined);
     worker.unref();
     return {
+      begun: new Promise((done) => {
+        worker.once('online', done);
+        worker.once('exit', () => {
+          done();
+        });
+      }),
       later: (more) => {
         worker.postMessage(more);
       },

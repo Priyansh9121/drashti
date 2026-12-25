@@ -1,3 +1,5 @@
+// eslint-disable-next-line no-restricted-imports -- only this test: a style sheet comes empty to a unit test any other way
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { arcOf, nearestOn, PLANE, planeFrames } from './send-off';
 
@@ -50,6 +52,13 @@ describe('the paper plane', () => {
     const far = Math.max(...frames.map((frame) => at(frame).x));
     expect(far).toBeGreaterThan(key.x + 20);
     expect(far).toBeLessThan(476);
+  });
+
+  it('has no line drawing of the window styled again as something comes over it', () => {
+    // A part found by its place among others, inside another found so: whatever comes last into the page (a menu, a
+    // tip, a notice) makes the window itself no longer the last there, and every such part in it was looked at again.
+    const css = readFileSync('src/renderer/src/motion/showpieces/send-off.css', 'utf8');
+    expect(css).not.toMatch(/-child\)?\s*[ >+~]\s*[\w[.]/u);
   });
 
   it('is over in under 600 ms, seen in its middle, and moves nothing but its place and how clear it is', () => {

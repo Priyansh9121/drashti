@@ -29,6 +29,7 @@ import { cx } from '../ui/drawing/cx';
 import { Dialog } from '../ui/dialogs/Dialog';
 import { ownUndo } from '../ui/panels/edit-undo';
 import { KeepChangesDialog, settingsChanged } from '../ui/dialogs/KeepChanges';
+import { useQuitAsks } from '../ui/dialogs/quit-asks';
 import { plural } from '../ui/drawing/text';
 import { ColorInput, Field, Select, Textarea, TextInput } from '../ui/panels/Field';
 import { CopyPlus, FilePlus, LayoutTemplate, Pencil, Plus, Trash2, Undo2 } from '../ui/drawing/icons';
@@ -495,9 +496,14 @@ export function StageLayoutEditor({ platform = '' }: { platform?: string }) {
   // A box being dragged (Session 55): the layout as it was when the drag began, for one Undo step at its end.
   const dragFrom = useRef<typeof s.editing>(null);
   useEffect(() => (s.open ? ownUndo({ undo: undoStage }) : undefined), [s.open]);
+  const dirty = s.open && isDirty(s);
+  // Its question answered with Save changes: a quit waits for that too.
+  const [saving, setSaving] = useState(false);
+  useQuitAsks('stageLayout', dirty, ask !== null || saving, () => {
+    setAsk({ why: 'close' });
+  });
   if (!s.open) return null;
   const e = s.editing;
-  const dirty = isDirty(s);
   const languages = stage?.look.languages ?? DEFAULT_LIVE_GROUP_LOOK.languages;
   const box = e?.boxes.find((b) => b.id === s.boxId) ?? null;
   const step = lastStep(s);
@@ -817,14 +823,19 @@ export function StageLayoutEditor({ platform = '' }: { platform?: string }) {
           onSave={() => {
             const was = ask;
             setAsk(null);
-            void save().then((ok) => {
-              if (!ok) return;
-              if (was.why === 'close') closeStageLayouts();
-              else if (was.why === 'template') setTemplates(true);
-              else if (was.why === 'new') void newLayout();
-              else if (was.why === 'duplicate') void duplicate();
-              else show(was.to);
-            });
+            setSaving(true);
+            void save()
+              .then((ok) => {
+                if (!ok) return;
+                if (was.why === 'close') closeStageLayouts();
+                else if (was.why === 'template') setTemplates(true);
+                else if (was.why === 'new') void newLayout();
+                else if (was.why === 'duplicate') void duplicate();
+                else show(was.to);
+              })
+              .finally(() => {
+                setSaving(false);
+              });
           }}
           onThrowAway={() => {
             const was = ask;

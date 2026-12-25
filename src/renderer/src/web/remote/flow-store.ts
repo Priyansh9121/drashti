@@ -4,6 +4,7 @@ import { type FlowView, flowViews as viewsOf } from '../../../../shared/sabha-fl
 import { api, current } from '../device';
 import { onListsChanged, onOnline } from '../feed';
 import { oneAtATime } from '../one-at-a-time';
+import { ReadAgain } from '../read-again';
 
 /*
  * Sabha flow on a phone (alpha.23, QA23-FLOW-1 and QA23-FLOW-2): the running order the operator chose on the computer,
@@ -82,8 +83,11 @@ function took(snapshot: SabhaFlowSnapshot | null, problem: string | null): void 
   useFlow.setState({ snapshot, problem, view: firstView(flow), page: 0, zoom: 1, pictures: {} });
 }
 
+const flowAgain = new ReadAgain();
+
 async function readFlow(): Promise<void> {
   const r = await api<SabhaFlowSnapshot>('/api/v1/flow');
+  flowAgain.after(r, () => void loadFlow());
   if (r.ok) took({ flow: r.flow, state: r.state }, null);
   // Not reached (status 0): the flow last read stays, as the remote's other lists do while it reconnects. Refused
   // (a burst over the request limit, say): the flow last read stays too, with Drashti's words beside it.

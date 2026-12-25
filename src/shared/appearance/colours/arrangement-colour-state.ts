@@ -4,8 +4,6 @@ import {
   migrateLegacyColourChoice,
   type ColourChoice,
 } from '../combinations/combination-selection';
-import type { CatalogueRegistry } from '../combinations/catalogue-registry';
-import type { DraftCombination } from '../combinations/draft-combination-schema';
 
 export interface ArrangementColourState {
   readonly version: 1;
@@ -31,35 +29,4 @@ export function readArrangementColourState(
     }
   selections[active] ??= { mode: 'system' };
   return { version: 1, selections };
-}
-
-export function rememberArrangementColour(
-  state: ArrangementColourState,
-  arrangement: ArrangementId,
-  input: unknown,
-  registry: CatalogueRegistry,
-): ArrangementColourState {
-  const choice = colourChoiceSchema.parse(input);
-  registry.catalogue(arrangement);
-  if (choice.mode === 'chosen' && registry.get(arrangement, choice.id) === null)
-    throw new Error('Unknown colour combination for this arrangement.');
-  return { version: 1, selections: { ...state.selections, [arrangement]: choice } };
-}
-
-/** Resolve stale memories only inside the target arrangement; system mode follows later OS changes. */
-export function selectArrangementColour(
-  state: ArrangementColourState,
-  arrangement: ArrangementId,
-  systemDark: boolean,
-  registry: CatalogueRegistry,
-): { state: ArrangementColourState; choice: ColourChoice; combination: DraftCombination } {
-  registry.catalogue(arrangement);
-  const saved = state.selections[arrangement];
-  const choice: ColourChoice =
-    saved?.mode === 'chosen' && registry.get(arrangement, saved.id) !== null ? saved : { mode: 'system' };
-  return {
-    state: rememberArrangementColour(state, arrangement, choice, registry),
-    choice,
-    combination: registry.resolve(arrangement, choice, systemDark),
-  };
 }

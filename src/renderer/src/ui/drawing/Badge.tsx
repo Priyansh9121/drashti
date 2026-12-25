@@ -67,11 +67,11 @@ export function Badge({
 }
 
 /** On the screens now. */
-export function LiveBadge({ label = 'Live', className }: { label?: string; className?: string }) {
+export function LiveBadge({ className }: { className?: string }) {
   return (
     <Badge tone="live" className={className}>
       <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-white" />
-      {label}
+      Live
     </Badge>
   );
 }
@@ -83,9 +83,9 @@ export function LiveBadge({ label = 'Live', className }: { label?: string; class
  * theme) the dot and the edge, backgrounds, are the system's own colour, so the word Live is seen there in their place,
  * in the theme's text colour (the release lead's review, MUST-1).
  */
-export function LiveDot({ className }: { className?: string }) {
+export function LiveDot() {
   return (
-    <span data-live-dot="" className={cx('flex h-4 min-w-4 shrink-0 items-center justify-center', className)}>
+    <span data-live-dot="" className="flex h-4 min-w-4 shrink-0 items-center justify-center">
       <span aria-hidden="true" className="h-2 w-2 rounded-full bg-live-edge forced-colors:hidden" />
       <span className="sr-only forced-colors:not-sr-only forced-colors:text-xs forced-colors:font-bold">
         Live
@@ -109,9 +109,9 @@ export function LiveEdge() {
 }
 
 /** A file the library cannot find. */
-export function MissingBadge({ title }: { title?: string }) {
+export function MissingBadge() {
   return (
-    <Badge tone="warning" icon={FileQuestion} title={title}>
+    <Badge tone="warning" icon={FileQuestion}>
       Missing
     </Badge>
   );

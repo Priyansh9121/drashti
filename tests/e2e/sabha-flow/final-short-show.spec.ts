@@ -159,6 +159,8 @@ test('final quiet short show: native Go Next Back video name change mode switch 
       .poll(
         async () =>
           (await win.evaluate(() => (globalThis as PageGlobals).drashti.stream.status())).live.state,
+        // The place takes what was encoded before End, for up to 30 s and a second pass (DRAIN_MS) on a slow computer.
+        { timeout: 40_000 },
       )
       .toBe('off');
     await expect.poll(() => receiver?.exitCode !== null).toBe(true);

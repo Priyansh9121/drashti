@@ -25,11 +25,17 @@ const own = films.flatMap((d) =>
 for (const chip of [true, false])
   test(`${chip ? 'with' : 'without'} a graphics chip: each comes, rests still and goes`, async () => {
     test.setTimeout(240_000);
-    const { app } = await launchApp({
-      DRASHTI_TEST_CLOCK_HOLD: '1',
-      DRASHTI_WINDOWED_OUTPUTS: '1',
-      DRASHTI_TEST_GPU_COMPOSITING: chip ? 'enabled' : 'disabled_software',
-    });
+    // One colour space for the whole run, as in a31-lower-thirds.strict.ts: its pictures are compared byte for byte.
+    const { app } = await launchApp(
+      {
+        DRASHTI_TEST_CLOCK_HOLD: '1',
+        DRASHTI_WINDOWED_OUTPUTS: '1',
+        DRASHTI_TEST_GPU_COMPOSITING: chip ? 'enabled' : 'disabled_software',
+      },
+      undefined,
+      {},
+      ['--force-color-profile=srgb'],
+    );
     try {
       const win = await operatorPage(app);
       await operatorReady(win);

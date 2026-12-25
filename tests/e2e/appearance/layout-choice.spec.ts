@@ -11,12 +11,10 @@ import {
 } from '../helpers/helpers';
 
 /*
- * The Layout (alpha.28 UI pass; reports/ui29/build/P0-contract.md §1 and §4): Saral, Ek or Rekha, this computer's, as
- * the appearance is. Saral until chosen; chosen in the Appearance window (a click, or the arrow keys in its radio
- * group) it is said on <html> as data-layout at once, kept in drashti-appearance.json and there from the first frame
- * after a restart. Its miniatures are still. Simple Mode refuses a change, as it refuses every appearance change.
+ * The Layout: Saral, the only one since alpha.30, said on <html> as data-layout from the first frame. The Appearance
+ * window offers no other, and one kept by an older Drashti (Ek or Rekha, with an arrangement of alpha.29's) opens in it.
  */
-test('the Layout: Saral until chosen, chosen in the Appearance window at once, kept over a restart, never changed in Simple Mode', async () => {
+test('the Layout: Saral, the Appearance window offers no other, and one an older Drashti kept opens in it', async () => {
   test.setTimeout(120_000);
   const { app, userData } = await launchApp();
   const win = await operatorPage(app);
@@ -40,25 +38,10 @@ test('the Layout: Saral until chosen, chosen in the Appearance window at once, k
   await consoleChoice.press('ArrowRight');
   await expect(consoleChoice).toBeFocused();
   await expect(html).toHaveAttribute('data-arrangement', 'console');
-  for (const retired of ['ek', 'rekha'] as const) {
-    expect(
-      await win.evaluate(
-        (layout) => (globalThis as PageGlobals).drashti.appearance.setLayout(layout),
-        retired,
-      ),
-    ).toMatchObject({ ok: false });
-  }
-  // Simple Mode: no change, and an unknown Layout never.
-  expect(
-    await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setLayout('grid' as 'saral')),
-  ).toMatchObject({ ok: false });
   expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'))).toMatchObject({
     ok: true,
   });
   await expect(win.getByTestId('simple-mode')).toHaveCount(1);
-  expect(
-    await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setLayout('ek')),
-  ).toMatchObject({ ok: false });
   await expect(html).toHaveAttribute('data-layout', 'saral');
   expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('pro'))).toMatchObject({
     ok: true,

@@ -158,3 +158,17 @@ describe('Windows asks before it ends the session', () => {
     );
   });
 });
+
+describe('Drashti pressed again while the one before is still quitting (alpha.31)', () => {
+  it('starts once that one has gone: never over a window still there, a restart or an update to install', () => {
+    const main = readFileSync(join(__dirname, '..', 'index.ts'), 'utf8');
+    const show = main.slice(main.indexOf('function start('));
+    const pressed = show.slice(show.indexOf("app.on('second-instance'"));
+    const handler = pressed.slice(0, pressed.indexOf('\n  });'));
+    expect(handler).toContain(
+      'if (!quitStarted || window || restarting || updates.view().installOnQuit) return;',
+    );
+    // As every restart: only once nothing can refuse the quit any more, and forgotten where something does.
+    expect(handler).toMatch(/restarting = \{\s+sure: \(\) => \{\s+if \(!noRelaunch\) app\.relaunch\(\);/u);
+  });
+});

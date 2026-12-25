@@ -58,9 +58,21 @@ const NO_WORDS: readonly string[] = ['range', 'checkbox', 'radio', 'color', 'fil
  * menu. It is the show's there too (24 Dec): until then the speaker pressed, nothing happened, and nobody saw that the
  * operator was typing a name or had a menu open. A field of several lines goes through its own with it, and so does the
  * system's own list while it is open: no page hears its keys.
+ *
+ * The chat's box is used through the show and keeps the keyboard from one message to the next (chat/ChatSection.tsx), so
+ * there every key that writes nothing is the show's: those two, the F-keys, and the arrows some clickers send, while
+ * there are no words for them to move through.
  */
 export function isClickers31(press: KeyInput, at: unknown): boolean {
-  if (!(at instanceof HTMLElement) || !isClickerKey(press)) return false;
+  if (!(at instanceof HTMLElement) || !isShowKey31(press)) return false;
+  if (at.tagName === 'TEXTAREA') {
+    const empty = (at as HTMLTextAreaElement).value === '';
+    return (
+      at.closest('[data-chat-box]') !== null &&
+      (empty ? /^(?:Page|F\d|Arrow)/u : /^(?:Page|F\d)/u).test(press.key)
+    );
+  }
+  if (!press.key.startsWith('Page')) return false;
   if (at.tagName === 'INPUT') return !NO_WORDS.includes((at as HTMLInputElement).type);
   return at.tagName === 'SELECT' || at.closest('[role="menu"]') !== null;
 }

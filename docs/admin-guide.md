@@ -1,6 +1,6 @@
 # The admin's guide: looking after Drashti
 
-These instructions describe **1.0.0-alpha.29**. Keep Main, nodes and phone pages on the matching build when updating.
+These instructions describe the version of Drashti they came with (**About Drashti** says which one it is). Keep Main, nodes and phone pages on the matching build when updating.
 
 This guide is for the **admins**: whoever sets Drashti up at the mandir and keeps it right from week to week. The operators' side, running a sabha in Pro Mode, is in `docs/operator-guide.md`; the first evenings beside the old presentation program are in `docs/parallel-run.md`; the day Drashti is set up on the mandir's computers has its own list, `docs/setup-day.md`. **Help › Drashti Manual…** gives the short steps for each feature; **?** on a panel keeps its short help there, with **Open the manual** for its chapter.
 
@@ -735,7 +735,7 @@ The tick belongs to this computer, not the library: it is kept in Drashti's data
 
 **PDF lines and new letters.** Each printed line is a line of its own: click it and type. What you do not change stays exactly as the PDF prints it. A changed line stands in the place of the printed one; one that is longer is written a little smaller and closer together, so that it stays on the page. It uses Drashti's own letters (Noto Sans, or Noto Serif where the PDF's letters have feet, Noto Sans Gujarati and Noto Sans Devanagari) instead of the PDF’s; the line under the page says so, and **Undo** brings the PDF's back. Letters that Drashti cannot read for sure stay as they are printed: choose them and press **Write it anew** under the page, and a line for your own words stands in their place. Type nothing, and the printed ones stay. A new letter uses the letters for its script on the screens and in **Save as PDF…**
 
-**Find words across PDF pages.** Open **Words › Find and replace**, or press **Cmd/Ctrl+F**. Find searches the ready PDF pages, in page order; **Next** and **Previous** choose each result and show its page number. Pages still marked **Preparing…** join the search when ready, and Find says how many are waiting. **Replace** changes the current result; **Replace all** changes every result in one Undo step, including making those pages editable. The original file stays unchanged.
+**Find words across PDF pages.** Open **Words › Find and replace**, or press **Cmd/Ctrl+F**. Find searches the ready PDF pages, in page order; **Next** and **Previous** choose each result and show its page number. Pages still marked **Preparing…** join the search when ready, and Find says how many are waiting. **Replace** changes the current result and goes on to the next; **Replace all** changes every result in one Undo step, including making those pages editable. The original file stays unchanged.
 
 **An older import may need a match.** **Link the page it came from…** lets the operator choose a PDF reading copy and match the saved picture to its page. For an older PowerPoint or Keynote import (a Keynote deck whose PowerPoint copy did not match it among them), make that PDF in the deck's own program first. Drashti does not guess an uncertain match. Check the page, its fonts and the source notes before approving; an unsupported turn, crop or other change to the old source picture may prevent linking.
 

@@ -1,9 +1,17 @@
+import type { Size } from '../screens/scaling';
 import type { CropRect } from '../slides/picture-look';
 import type { RenderSlide } from '../slides/model';
 import type { PictureLook } from '../slides/picture-look';
 
 /** The largest PDF that is saved: as large as all it is made from may be together (a scanned book is over 64 MB). */
 export const MAX_PDF_COPY_BYTES = 256 * 1024 * 1024;
+
+/**
+ * How large a slide's shadows are pictured, to a point of its paper: as print has them, 4/3. A slide that would come to
+ * more than 4 million dots so (above 1920 x 1080) has them smaller: Main holds each picture whole.
+ */
+export const effectScale = ({ width, height }: Size): number =>
+  Math.min(4 / 3, Math.sqrt(4_000_000 / (width * height)));
 
 export type PdfCopyPage = (
   | {

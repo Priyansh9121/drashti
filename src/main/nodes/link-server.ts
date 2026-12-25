@@ -364,7 +364,7 @@ export class LinkServer {
             ok: false,
             message:
               error.code === 'EADDRINUSE'
-                ? `Port ${options.port} is in use by another program on this computer, so nodes cannot connect. Close that program and start Drashti again, or restart the computer.`
+                ? `Port ${options.port} is in use by another program on this computer, so nodes cannot connect. Close that program, or restart the computer.`
                 : `Drashti could not listen for nodes on port ${options.port}, so they cannot connect. Restart the computer.`,
           });
           this.host.log('warn', `The node link did not start (${error.code ?? 'no code'})`);

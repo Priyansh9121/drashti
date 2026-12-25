@@ -552,11 +552,6 @@ test('the small buttons of the cards, the header and the studio take a press all
     await sound(win, small);
     expect((await targets(win, small)).found).toBeGreaterThanOrEqual(7);
     // A button that lifts to the pointer, as Saral's do, keeps its target as it goes.
-    const lifted = await win.evaluate(() =>
-      (globalThis as PageGlobals).drashti.appearance.setLayout('saral'),
-    );
-    expect(lifted.ok).toBe(true);
-    await sound(win, small);
     const { meant, heard } = await pressEdges(win, small);
     expect(heard).toEqual(meant);
 

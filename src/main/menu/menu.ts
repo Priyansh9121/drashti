@@ -575,10 +575,15 @@ export function installMenu(actions: MenuActions): void {
         { type: 'separator' },
         { label: 'Crash the Operator Window (watchdog test)', click: d.crashOperator },
         { label: 'Crash the Output Windows (watchdog test)', click: d.crashOutputs },
-        { type: 'separator' },
-        { id: 'component-gallery', label: 'Component Gallery', click: d.openGallery },
-        // Developer Tools only in a development run: never in a packaged Drashti (the owner's item 9, ELEC1-A).
-        ...(packaged() ? [] : [{ role: 'toggleDevTools' } as MenuItemConstructorOptions]),
+        // For whoever builds Drashti, so only in a development run: the parts' gallery, and Developer Tools (the owner's
+        // item 9, ELEC1-A).
+        ...(packaged()
+          ? []
+          : [
+              { type: 'separator' } as MenuItemConstructorOptions,
+              { id: 'component-gallery', label: 'Component Gallery', click: d.openGallery },
+              { role: 'toggleDevTools' } as MenuItemConstructorOptions,
+            ]),
       ],
     });
   }

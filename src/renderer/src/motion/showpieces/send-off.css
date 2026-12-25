@@ -27,6 +27,6 @@
   height: 18px;
   fill: currentColor;
 }
-[data-answer-layer='plane'] > svg:last-child > path:last-child {
+[data-answer-layer='plane'] [data-shade] {
   fill: color-mix(in oklab, currentColor 72%, #000);
 }

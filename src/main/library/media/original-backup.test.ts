@@ -37,7 +37,7 @@ import { registerSlidesIpc } from '../slides/slides-ipc';
 import { themeLook } from '../slides/themes';
 
 /** The media file another program holds now (alpha.31): it can be listed, not read. */
-const locked = vi.hoisted(() => ({ end: '', removals: false }));
+const locked = vi.hoisted(() => ({ end: '', removals: false, moments: 0, gone: '' }));
 const inUse = vi.hoisted(
   () =>
     (path: unknown): Error | null =>
@@ -64,10 +64,12 @@ vi.mock('node:fs/promises', async (original) => {
     copyFile: async (...args: Parameters<typeof actual.copyFile>) => {
       const held = inUse(args[0]);
       if (held) throw held;
+      if (locked.gone && String(args[0]).endsWith(locked.gone)) await actual.rm(args[0]);
       return actual.copyFile(...args);
     },
     rm: async (...args: Parameters<typeof actual.rm>) => {
-      if (locked.removals) throw Object.assign(new Error('placeholder in use'), { code: 'EBUSY' });
+      if (locked.removals || locked.moments-- > 0)
+        throw Object.assign(new Error('placeholder in use'), { code: 'EBUSY' });
       return actual.rm(...args);
     },
   };
@@ -746,7 +748,7 @@ describe('a media file that cannot be read stops no backup made by hand (alpha.3
       await backUp(backupUi(w, notices));
       expect(notices).toEqual([
         expect.stringMatching(
-          /^Library backed up to .+, but 1 original document was missing or damaged, .+ 1 media file could not be read, so it is not in this backup: “Placeholder arti”\. The next backup tries again\. 1 media file is damaged on this computer, so its copy in this backup is too: “Placeholder katha”\.$/u,
+          /^Library backed up to .+, but 1 original document was missing or damaged, .+ 1 media file could not be read, so it is not in this backup: “Placeholder arti”\. The next backup tries again\. 1 media file is damaged in this backup, as no whole copy of it could be taken from this computer: “Placeholder katha”\.$/u,
         ),
       ]);
       const [folder = ''] = readdirSync(w.drive);
@@ -765,6 +767,42 @@ describe('a media file that cannot be read stops no backup made by hand (alpha.3
     } finally {
       locked.end = '';
       dialogs.media = false;
+      w.clean();
+    }
+  });
+
+  it('one that is gone once its turn comes is not in it, nor counted, nor an empty file of its name', async () => {
+    const w = originalWorld();
+    try {
+      writeFileSync(join(w.mediaDir, 'gone.mp4'), Buffer.alloc(64, 1));
+      writeFileSync(join(w.mediaDir, 'other.mp4'), Buffer.alloc(64, 2));
+      locked.gone = 'gone.mp4';
+      const made = await backupLibrary(w.db, w.drive, options(w.mediaDir));
+      expect(made.mediaFiles).toBe(1);
+      expect(made.mediaUnread).toBeUndefined();
+      expect(readdirSync(join(made.folder, 'Media'))).toEqual(['other.mp4']);
+    } finally {
+      locked.gone = '';
+      w.clean();
+    }
+  });
+
+  it('nor does its half copy, held for a moment on Windows: it goes, and the others are there', async () => {
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+    const w = originalWorld();
+    try {
+      writeFileSync(join(w.mediaDir, 'held.mp4'), Buffer.alloc(64, 1));
+      writeFileSync(join(w.mediaDir, 'other.mp4'), Buffer.alloc(64, 2));
+      locked.end = 'held.mp4';
+      // Longer than a small file's own waits (175 ms) last.
+      locked.moments = 4;
+      Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
+      const made = await backupLibrary(w.db, w.drive, options(w.mediaDir));
+      expect(made).toMatchObject({ mediaFiles: 1, mediaUnread: ['held.mp4'] });
+      expect(readdirSync(join(made.folder, 'Media'))).toEqual(['other.mp4']);
+    } finally {
+      if (platform) Object.defineProperty(process, 'platform', platform);
+      Object.assign(locked, { end: '', moments: 0 });
       w.clean();
     }
   });

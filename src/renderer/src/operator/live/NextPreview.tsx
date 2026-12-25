@@ -74,12 +74,8 @@ export function NextPicture({ next }: { next: UpNext | null }) {
 /**
  * What Next will put up, in words (shared/captions/next-caption.ts), as a phone says it too (Session 54, D5 review): its
  * presentation's (or row's) name, and a file it misses, before it goes up. Next up's picture beside Next says the same
- * (Session 55), and Simple Mode shows it in a line under Next and Back.
+ * (Session 55).
  */
-export function useNextCaption(next: UpNext | null): string {
-  return useNextCaptionParts30(next).caption;
-}
-
 export function useNextCaptionParts30(next: UpNext | null) {
   const name = useLibrary((s) =>
     next?.kind === 'slide' ? s.presentations.find((p) => p.id === next.presentationId)?.name : undefined,

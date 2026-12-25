@@ -32,6 +32,19 @@ export function writeRole(userData: string, role: DrashtiRole): void {
 }
 
 /**
+ * The role this start chose, kept for the next. One that cannot be written (a full drive, a file another program holds)
+ * never stops the start (alpha.31: no window opened, and nothing said why): it is worked out, or asked, again next time.
+ */
+export function keepRole(userData: string, role: DrashtiRole, log: (line: string) => void): void {
+  if (readRole(userData) === role) return;
+  try {
+    writeRole(userData, role);
+  } catch (error) {
+    log(`The role could not be kept, so the next start chooses it again: ${(error as Error).message}`);
+  }
+}
+
+/**
  * The role to start in without asking: the environment's, the one kept, or
  * Main for a computer that has a library (it was a Main before roles); null
  * when only the person at the computer can say.

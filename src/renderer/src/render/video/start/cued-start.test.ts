@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { initialEngineState } from '../../../../../shared/engine/state';
+import { type EngineState, initialEngineState } from '../../../../../shared/engine/state';
 import { cueStarted, cueShown, heldUntilShown } from './cue-started';
 import { CuedStartKeeper } from './cued-start';
 
@@ -41,6 +41,42 @@ it('keeps the previous slide until Go while arming the same decoded cue, and Cle
     keeper.at({ ...after, videoStart: null, layers: { ...after.layers, background: null } }, 450)?.layers
       .background,
   ).toBeNull();
+});
+
+it('lets a sound go at once when it is cleared in the moment before Go; one that the Go itself ends plays until then', () => {
+  const before = initialEngineState();
+  const sound = { mediaId: 'tune', startedAt: 0, loop: false, volume: 1 } as EngineState['layers']['audio'];
+  const background = {
+    kind: 'media' as const,
+    media: 'video' as const,
+    mediaId: 'new',
+    cueId: 'cue',
+    fit: 'fit' as const,
+    loop: false,
+    startedAt: 1,
+    seek: { at: 0, toMs: 0, paused: true },
+  };
+  before.layers.background = { kind: 'color', color: '#205020' };
+  before.layers.audio = sound;
+  before.videoCue = { id: 'cue', label: 'Placeholder', background, playlist: null, required: [], ready: [] };
+  const after = {
+    ...before,
+    videoCue: null,
+    videoStart: { id: 'cue', at: 500, mediaIds: ['new'], soundIds: ['new'] },
+    layers: { ...before.layers, background: { ...background, seek: { at: 500, toMs: 0 } } },
+  };
+  const keeper = new CuedStartKeeper();
+  keeper.at(before, 100);
+  expect(keeper.at(after, 200)?.layers.audio).toBe(sound);
+  const cleared = keeper.at({ ...after, layers: { ...after.layers, audio: null } }, 300);
+  expect(cleared?.layers.audio).toBeNull();
+  expect(cleared?.layers.background).toEqual(before.layers.background);
+  // A deck's own sound, across its slides, goes with the deck: silent at Go, never at the press.
+  const ends = { ...after, layers: { ...after.layers, audio: null } };
+  const deck = new CuedStartKeeper();
+  deck.at(before, 100);
+  for (const now of [200, 499]) expect(deck.at(ends, now)?.layers.audio, String(now)).toBe(sound);
+  expect(deck.at(ends, 500)?.layers.audio).toBeNull();
 });
 
 it('gives the armed decoder its crossfade clock before Go while holding the old scene', () => {

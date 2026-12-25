@@ -76,6 +76,8 @@ export const PAGE_GROUPS: Record<BridgePage, readonly BridgeGroup[]> = {
     'wirelessCameras',
     // The wallpapers (Session 55, Part 6).
     'wallpapers',
+    // Its own dialogs' changes not saved, asked about before a quit (alpha.31).
+    'drafts',
     // Scheduling on YouTube (x31): Stream settings and the Stream panel.
     'youtube',
     'zoom',

@@ -3,7 +3,12 @@ import { flushSync } from 'react-dom';
 import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist';
 import * as pdfWorker from 'pdfjs-dist/build/pdf.worker.mjs';
 import type { PictureAssetKind } from '../../../shared/slides/pictures';
-import { MAX_PDF_COPY_BYTES, type PdfCopyJob, type PdfPrintPage } from '../../../shared/pdf/pdf-copy';
+import {
+  effectScale,
+  MAX_PDF_COPY_BYTES,
+  type PdfCopyJob,
+  type PdfPrintPage,
+} from '../../../shared/pdf/pdf-copy';
 import type { Size } from '../../../shared/screens/scaling';
 import { SlideView } from '../render/slide/SlideView';
 import { ScreenPictures } from '../render/slide/picture-looks';
@@ -241,7 +246,7 @@ async function draw(): Promise<void> {
         await window.drashti.pdfExport.capture(job.id, index);
         return;
       }
-      const cleanupEffects = await rasterizeTextEffects(mount, size, scale, () =>
+      const cleanupEffects = await rasterizeTextEffects(mount, size, effectScale(slide) / fine, () =>
         window.drashti.pdfExport.capture(job.id, index),
       );
       try {

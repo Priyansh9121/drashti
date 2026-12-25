@@ -12,6 +12,7 @@ import {
 } from '../helpers/helpers';
 import { openGeneratedPdf, PDF_PAGES, savePdfCopy, usePdfTools } from './pdf-tools-fixtures';
 import { inspectPdf, inspectPdfContentWords } from './pdf-export-oracle';
+import { standsStill } from '../helpers/seeing/every-frame';
 import { near, pixels } from '../helpers/seeing/pixels';
 
 for (const [choice, indices, cut] of [
@@ -183,7 +184,9 @@ test('Turn page turns the crop with the full page, Undo restores it, and the hal
     await usePdfTools(s.ed);
     await s.ed.getByRole('button', { name: 'Cut edges…', exact: true }).click();
     const dialog = s.ed.getByTestId('pdf-crop-dialog');
-    await settled(s.ed);
+    await expect(dialog.getByTestId('pdf-crop-box')).toBeVisible();
+    // The dialog comes up from a little smaller: its box is measured once it stands, however late it began on a slow one.
+    await standsStill(s.ed, ['[data-testid="pdf-crop-box"]'], 'Cut the edges is up');
     const box = await dialog.getByTestId('pdf-crop-box').boundingBox();
     const corner = await dialog.locator('[data-edge="se"]').boundingBox();
     if (!box || !corner) throw new Error('Missing generated crop frame');

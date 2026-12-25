@@ -142,6 +142,20 @@ describe('S5 video cue in the show engine', () => {
     }
   });
 
+  // Until alpha.31 any clear dropped it: F6 for a message, and Go found no video.
+  it('Clear background drops a cued video; Clear slide, audio, messages, a lower third or the box keeps it for Go', () => {
+    for (const layer of ['background', 'slide', 'audio', 'messages', 'lowerThird', 'pip'] as const) {
+      const { engine } = setup();
+      const cue = prepare(engine);
+      ready(engine, cue.id);
+      engine.dispatch({ type: 'showMessage', message: { id: 'm', text: 'Placeholder words' } });
+      engine.dispatch({ type: 'clearLayer', layer });
+      const kept = layer !== 'background';
+      expect(engine.current.videoCue?.id, layer).toBe(kept ? cue.id : undefined);
+      expect(engine.dispatch({ type: 'goVideoCue', cueId: cue.id }).ok, layer).toBe(kept);
+    }
+  });
+
   it('a failed cue stays unavailable while the live showing carries on', () => {
     const { engine } = setup();
     engine.dispatch({ type: 'playItem', playlistId: 'pl', itemId: 'a' });

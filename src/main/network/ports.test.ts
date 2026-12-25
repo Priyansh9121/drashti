@@ -21,6 +21,7 @@ import { runLinkWorker } from '../nodes/worker/run';
 import { standInPorts } from '../stream/testing/stand-in-ports';
 import { NetworkService, type NetworkDeps } from './network-service';
 import { WEB_PAGES } from './server/web-files';
+import { START_AGAIN_MS, START_AGAIN_WORDS } from './start-again';
 import { runNetworkWorker } from './worker/run';
 
 /*
@@ -323,17 +324,24 @@ describe.each(['phones', 'nodes'] as const)('Main’s phones and nodes, %s start
     expect(await listening()).toEqual([null, 'nodes', null]);
   });
 
-  it('another program at the paired nodes’ port: Nodes says what to do, and names no setting', async () => {
+  it('another program at the paired nodes’ port: Nodes says what to do, and names no setting; that program closed, the nodes listen by themselves', async () => {
     pairedBefore('nodes');
     const other = await holds(base.port + 1);
     start(first);
     await answered();
     expect(nodes.status()).toMatchObject({
       state: 'failed',
-      message: `Port ${String(base.port + 1)} is in use by another program on this computer, so nodes cannot connect. Close that program and start Drashti again, or restart the computer.`,
+      message: `Port ${String(base.port + 1)} is in use by another program on this computer, so nodes cannot connect. Close that program, or restart the computer.${START_AGAIN_WORDS}`,
     });
     other?.close();
-  });
+    await vi.waitFor(
+      () => {
+        expect(nodes.status()).toMatchObject({ state: 'listening', message: null });
+      },
+      { timeout: 3 * (START_AGAIN_MS[0] ?? 0) },
+    );
+    expect((await listening())[0]).toBe('nodes');
+  }, 20_000);
 
   it('Phones never takes the nodes’ port as its own, whichever was there first', async () => {
     pairedBefore('nodes');

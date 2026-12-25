@@ -172,15 +172,6 @@ export function trackOrder(orders: readonly (readonly Lang[])[]): Lang[] {
   return out;
 }
 
-/** How the first line in this language looks anywhere in these slides' elements; null when there is none. */
-export function firstLook(slides: readonly (readonly SlideElement[])[], lang: Lang): LineLook | null {
-  for (const elements of slides)
-    for (const el of readingOrder(elements))
-      for (const line of boxLines(el))
-        if (line.lang === lang && lineText(line).trim() !== '') return lookOf(line);
-  return null;
-}
-
 /** The usual order of a kirtan's languages on a slide: the words, their Roman reading, then the meaning. */
 export const USUAL_ORDER: readonly Lang[] = ['gu', 'hi', 'translit', 'en'];
 
@@ -195,7 +186,7 @@ export interface LineContext {
 }
 
 /** The look of a line: its first run's, without words or language. */
-export function lookOf(line: BoxLine): LineLook {
+function lookOf(line: BoxLine): LineLook {
   const first = line.runs[0];
   if (!first) return {};
   const { text: _t, lang: _l, legacy: _g, ...look } = first;

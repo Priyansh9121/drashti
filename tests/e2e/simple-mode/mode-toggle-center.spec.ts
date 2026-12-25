@@ -109,12 +109,6 @@ async function choose(
     ),
   ).toEqual({ ok: true });
   await expect(win.getByTestId('arrangement-grid')).toHaveAttribute('data-arrangement', arrangement);
-  expect(
-    await win.evaluate(
-      async (l) => (await (globalThis as PageGlobals).drashti.appearance.setLayout(l)).ok,
-      layout,
-    ),
-  ).toBe(true);
   await expect(win.locator('html')).toHaveAttribute('data-layout', layout);
   // Its fonts, every change of size or colour over (a layout's change eases), then a drawn frame.
   await win.evaluate(async () => {

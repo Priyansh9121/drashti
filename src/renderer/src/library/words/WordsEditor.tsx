@@ -4,6 +4,7 @@ import { parseLyrics } from '../../../../shared/words/lyrics';
 import { Button } from '../../ui/buttons/Button';
 import { Dialog } from '../../ui/dialogs/Dialog';
 import { KeepChangesDialog } from '../../ui/dialogs/KeepChanges';
+import { useQuitAsks } from '../../ui/dialogs/quit-asks';
 import { Field, Textarea, TextInput } from '../../ui/panels/Field';
 import { MoreAbout } from '../../ui/panels/MoreAbout';
 import { Notice } from '../../ui/dialogs/Notice';
@@ -34,12 +35,16 @@ export function WordsEditor({ platform }: { platform: string }) {
     setAskedFor(open);
     setAsking(false);
   }
+  const dirty = open && (text !== '' || name.trim() !== '');
+  useQuitAsks('words', dirty, asking || saving, () => {
+    setAsking(true);
+  });
   if (!open) return null;
   // Its key as this computer writes it: ⌘↩ on a Mac, Ctrl+Enter on Windows (alpha.24, keyplat R5).
   const saveKey = keyText('Mod+Enter', platform);
   /** Close, Esc and Cancel: asking first when a name or words typed would be lost. */
   const requestClose = () => {
-    if (text !== '' || name.trim() !== '') setAsking(true);
+    if (dirty) setAsking(true);
     else closeWords();
   };
   return (

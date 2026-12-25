@@ -31,6 +31,10 @@
     visibility: hidden;
     pointer-events: none;
   }
+  /* Nor what says of itself that it shows: the chosen playlist's pencil and bin lay over the middle, and Tab came to them. */
+  &:not([data-left-going]) > .arrangement-list-column .visible {
+    visibility: hidden;
+  }
   /* The list on its way out (left-fold-motion.ts): it lies over the slides, so its pane is not see-through meanwhile. */
   &[data-left-going] > .arrangement-list-column {
     background: color-mix(in srgb, var(--console-s1) var(--console-pa, 100%), var(--console-bg)) !important;

@@ -368,7 +368,6 @@
         [data-zone='left'],
         [data-zone='right'],
         [data-zone='desk'],
-        [data-zone='side'],
         [data-zone='bar'],
         [data-tool-placement='rail'] [role='toolbar']
       ) {

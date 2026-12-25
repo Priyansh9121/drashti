@@ -20,22 +20,17 @@ export function PhoneEmpty({
   icon: IconShape,
   title,
   children,
-  className,
   ...data
 }: {
   icon: Icon;
   /** What is empty, when the words under it say more. */
   title?: string;
   children?: ReactNode;
-  className?: string;
 } & DataAttributes) {
   return (
     <div
       data-empty="true"
-      className={cx(
-        'flex items-center gap-3 rounded-lg border border-line bg-panel-2 p-3 text-base',
-        className,
-      )}
+      className="flex items-center gap-3 rounded-lg border border-line bg-panel-2 p-3 text-base"
       {...data}
     >
       <span
@@ -62,13 +57,11 @@ export function PhoneProblem({
   children,
   tone = 'warning',
   alert = false,
-  className,
   ...data
 }: {
   children: ReactNode;
   tone?: 'warning' | 'danger';
   alert?: boolean;
-  className?: string;
 } & DataAttributes) {
   return (
     <p
@@ -77,7 +70,6 @@ export function PhoneProblem({
       className={cx(
         'flex items-start gap-2 text-base',
         tone === 'danger' ? 'text-danger-fg' : 'text-warning-fg',
-        className,
       )}
       {...data}
     >

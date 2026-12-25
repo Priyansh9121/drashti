@@ -18,6 +18,7 @@ import { join } from 'node:path';
 import { Readable, Writable } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SCHEDULED_FOLDER } from '../../shared/library/backups';
+import { fileStamp } from '../../shared/words/format';
 import {
   applyPendingRestore,
   backupLibrary,
@@ -354,6 +355,7 @@ describe('a prune error after a scheduled backup finished never removes that bac
           removed: 0,
           poolRemoved: 0,
           pruneError: 'unread',
+          unreadBackup: older,
         });
         unread.note = '';
         expect(w.restorable(), 'the older one is whole still').toHaveLength(2);
@@ -386,6 +388,7 @@ describe('a prune error after a scheduled backup finished never removes that bac
           removed: 0,
           poolRemoved: 0,
           pruneError: 'unread',
+          unreadBackup: older,
         });
         expect(existsSync(join(w.scheduled, older, 'backup.json'))).toBe(true);
         expect(readdirSync(join(w.scheduled, 'Media'))).toEqual(['placeholder-a.bin']);
@@ -566,6 +569,80 @@ describe('a prune error after a scheduled backup finished never removes that bac
       w.close();
     }
   });
+
+  it('a shared copy that is itself cut short is said to be damaged, never kept, when none can be read here, or none is there (alpha.31)', async () => {
+    const w = world();
+    try {
+      const whole = Buffer.alloc(64, 5);
+      const hash = createHash('sha256').update(whole).digest('hex');
+      const path = `${hash.slice(0, 2)}/${hash}.mp4`;
+      w.db.prepare("INSERT INTO media (name, path, bytes) VALUES ('Placeholder arti', ?, 64)").run(path);
+      const own = join(w.mediaDir, path);
+      mkdirSync(join(w.mediaDir, hash.slice(0, 2)));
+      writeFileSync(own, whole.subarray(0, 32));
+      await w.run(1, 1);
+      // Whole again, and not to be read that night; the next day it is gone.
+      writeFileSync(own, whole);
+      media.unread = '.mp4';
+      for (const day of [2, 3]) {
+        if (day === 3) rmSync(own);
+        const made = await w.run(day, 1);
+        expect(made).toMatchObject({ copied: 0, files: 1, mediaDamaged: ['Placeholder arti'] });
+        expect([made.mediaKept, made.mediaGone]).toEqual([undefined, undefined]);
+      }
+    } finally {
+      w.close();
+    }
+  });
+
+  it('an older backup whose list of media cannot be read keeps all the shared media, and is named (alpha.31)', async () => {
+    const w = world();
+    try {
+      w.media('placeholder-a.bin', 32);
+      const { folder } = await w.run(1, 2);
+      rmSync(join(w.mediaDir, 'placeholder-a.bin'));
+      writeFileSync(join(w.scheduled, folder, 'media.json'), '{');
+      await expect(w.run(2, 2)).resolves.toMatchObject({
+        poolRemoved: 0,
+        pruneError: 'unread',
+        unreadBackup: folder,
+      });
+      expect(readdirSync(join(w.scheduled, 'Media'))).toEqual(['placeholder-a.bin']);
+    } finally {
+      w.close();
+    }
+  });
+
+  it.each(['the backup just made', 'the shared media', 'a stranger’s folder'])(
+    '%s not to be read now: none of the shared media goes, and no older backup is named (alpha.31)',
+    async (what) => {
+      const w = world();
+      try {
+        w.media('placeholder-a.bin', 32);
+        await w.run(1, 1);
+        rmSync(join(w.mediaDir, 'placeholder-a.bin'));
+        if (what === 'the backup just made') unread.note = `/Drashti backup ${fileStamp(at(2))}/backup.json`;
+        else if (what === 'the shared media') {
+          // Windows' readdir calls such a folder a link; here it is one.
+          renameSync(join(w.scheduled, 'Media'), join(w.base, 'kept'));
+          symlinkSync(join(w.base, 'kept'), join(w.scheduled, 'Media'), 'junction');
+          unseen.end = `/${SCHEDULED_FOLDER}/Media`;
+        } else {
+          mkdirSync(join(w.scheduled, 'Placeholder holiday'));
+          unseen.end = '/Placeholder holiday/.drashti-scheduled';
+        }
+        const made = await w.run(2, 1);
+        expect(made).toMatchObject({ poolRemoved: 0, pruneError: 'unread' });
+        expect(made.unreadBackup).toBeUndefined();
+        expect(readdirSync(join(w.scheduled, 'Media'))).toEqual(['placeholder-a.bin']);
+        unread.note = '';
+        unseen.end = '';
+        await expect(w.run(3, 1), 'read again, it goes').resolves.toMatchObject({ poolRemoved: 1 });
+      } finally {
+        w.close();
+      }
+    },
+  );
 
   it('a cut Trim made, its name no hash, never takes the shared copy’s place once it is cut short here; whole, it does (alpha.31)', async () => {
     const w = world();

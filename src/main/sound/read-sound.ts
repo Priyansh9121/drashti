@@ -167,6 +167,15 @@ export interface Stretch {
   end: number;
 }
 
+const found = (words: string): number =>
+  words.match(/(?:black_start|silence_start|silence_end):/gu)?.length ?? 0;
+
+/**
+ * FFmpeg's threads write side by side: now and then (1 run in 180) what a filter found lands at the end of a line about
+ * the file itself ("major_brand : isomsilence_start: 0"), which filterLines leaves out, as a file can write there too.
+ */
+export const mixedUp = (text: string): boolean => found(text) > found(filterLines(text).join('\n'));
+
 /** The black and silence FFmpeg's blackdetect and silencedetect found, `offset` seconds into the file. */
 export function parseEdges(
   text: string,
@@ -272,12 +281,14 @@ export async function findEdges(
   const black: Stretch[] = [];
   const silence: Stretch[] = [];
   for (const run of runs) {
-    const done = await runFfmpeg(ffmpeg, run.args, timeout, options.onSpawn);
+    let done = await runFfmpeg(ffmpeg, run.args, timeout, options.onSpawn);
+    for (let again = 0; again < 2 && done.code === 0 && mixedUp(done.text); again += 1)
+      done = await runFfmpeg(ffmpeg, run.args, timeout, options.onSpawn);
     if (done.timedOut || (done.code !== 0 && !/black_|silence_/u.test(done.text))) return null;
     const spanEnd = run.offset + (runs.length === 1 ? lengthS : EDGE_S);
-    const found = parseEdges(done.text, run.offset, Math.min(spanEnd, lengthS));
-    black.push(...found.black);
-    silence.push(...found.silence);
+    const edges = parseEdges(done.text, run.offset, Math.min(spanEnd, lengthS));
+    black.push(...edges.black);
+    silence.push(...edges.silence);
   }
   return edgePoints({ black, silence }, lengthS, audio);
 }

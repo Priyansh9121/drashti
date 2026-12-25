@@ -2,17 +2,9 @@ import { WEEKDAY_NAMES, WEEKDAY_SHORT } from '../../../../shared/calendar/schedu
 import { Checkbox } from '../buttons/Toggle';
 
 /** The days of the week to tick (0 Sunday … 6 Saturday), for a schedule. */
-export function DaysPicker({
-  days,
-  onChange,
-  label = 'Days of the week',
-}: {
-  days: number[];
-  onChange: (days: number[]) => void;
-  label?: string;
-}) {
+export function DaysPicker({ days, onChange }: { days: number[]; onChange: (days: number[]) => void }) {
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-x-3 gap-y-1">
+    <div role="group" aria-label="Days of the week" className="flex flex-wrap gap-x-3 gap-y-1">
       {WEEKDAY_NAMES.map((name, day) => (
         <Checkbox
           key={name}

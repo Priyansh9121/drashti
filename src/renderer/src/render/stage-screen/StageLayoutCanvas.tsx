@@ -17,7 +17,7 @@ import {
   withTextBoxes,
 } from '../letters/font-arrivals';
 import { fontFamilyFor, LANG_FONT_STACK } from '../letters/fonts';
-import { backgroundWords, kindName, screensStateWords, StageText } from './StageView';
+import { kindName, screensStateWords, StageText, upWords } from './StageView';
 import { OWN_DIRECTION, textLang } from '../letters/lang';
 import { boxFillStyle, boxWordsStyle, fitAgain, fitLargest } from './stage-box-look';
 import { StageClockText } from './StageClockText';
@@ -222,7 +222,7 @@ function BoxContents({
   switch (box.kind) {
     case 'current':
       if (slide) return <StageText slide={languageView(slide.slide, languages)} timers={state.timers} />;
-      return <p style={{ margin: 0, color: muted }}>{backgroundWords(state.layers.background)}</p>;
+      return <p style={{ margin: 0, color: muted }}>{upWords(state)}</p>;
     case 'next': {
       const next = state.next;
       if (next?.kind === 'slide')

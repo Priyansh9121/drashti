@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { settled } from '../helpers/a11y';
-import { launchApp, operatorPage, operatorReady, type PageGlobals } from '../helpers/helpers';
+import { launchApp, operatorPage, operatorReady } from '../helpers/helpers';
 import { FIT_LAYOUTS } from '../helpers/seeing/layouts';
 
 /*
@@ -150,7 +150,7 @@ test('a notice is small and see-through, in the bottom-right corner, taking no r
 // one device pixel to a CSS pixel): leading-snug gave Saral 16.5 px lines and Ek 17.875 px, so a long notice's lines sat
 // on half pixels in LIVE's notices, and scrolling there, in whole pixels, could never bring its first words whole into
 // sight. Each line, its words and so the card, a whole number of pixels tall, in every Layout there is: Saral alone now
-// (Ek and Rekha are refused, and the Appearance window offers none: layout-choice.spec.ts).
+// (the Appearance window offers no other: layout-choice.spec.ts).
 test('a long notice’s lines and its card are whole pixels tall in every Layout', async () => {
   test.setTimeout(90_000);
   const { app } = await launchApp();
@@ -167,9 +167,6 @@ test('a long notice’s lines and its card are whole pixels tall in every Layout
   const html = win.locator('html');
   expect(FIT_LAYOUTS.length).toBeGreaterThan(0);
   for (const layout of FIT_LAYOUTS) {
-    expect(
-      await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.setLayout(id), layout),
-    ).toMatchObject({ ok: true });
     await expect(html).toHaveAttribute('data-layout', layout);
     // At rest: while it rises into place its boxes are read through the move, a hair off whole (207.99997).
     await settled(win);

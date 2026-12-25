@@ -37,12 +37,7 @@ import type { SimpleFeature, SimpleFeatureResult } from '../controls/simple-feat
 import type { PdfJob, PdfPage, PdfPageReceipt, PdfDone } from '../decks/editable-source';
 import type { PdfCopyFinished, PdfCopyJob, PdfCopyResult, PdfPrintPage } from '../pdf/pdf-copy';
 import type { QuickBarResult, QuickPin } from '../controls/quick-bar';
-import type {
-  AppearanceView,
-  InterfaceMotion,
-  Layout,
-  OwnAppearance,
-} from '../appearance/colours/appearances';
+import type { AppearanceView, InterfaceMotion, OwnAppearance } from '../appearance/colours/appearances';
 import type { ChosenSwitches } from '../appearance/switches/switches';
 import type {
   LowerThird,
@@ -108,8 +103,7 @@ import type {
   RemoveResult,
   RevisionResult,
 } from '../library/library';
-import type { KirtanDetails, KirtanResult, MakeTranslitResult, ManualLines } from '../library/kirtans';
-import type { TranslitStyle } from '../words/translit';
+import type { KirtanDetails, KirtanResult } from '../library/kirtans';
 import type { ModeResult, OperatorMode } from '../controls/mode';
 import type { LinkDownloadOptions, LinkKind, LinkResult, LinkView, YouTubeChoice } from '../library/links';
 import type { UpdateResult, UpdateView } from '../help/updates';
@@ -194,6 +188,7 @@ import type { PipPlace } from '../engine/state';
 import type { SavePictureResult, SaveStillResult } from '../video-and-sound/media';
 import type { MediaDetailsResult } from '../video-and-sound/media-details';
 import type { ResumePoint } from '../playlists/play-history';
+import type { DraftWindow } from './drafts';
 import type { SnapshotResult } from './snapshot';
 import type { PlayingRef } from '../engine/playing';
 import type { DeviceKind, NetworkResult, NetworkStatus } from '../phones/network';
@@ -695,28 +690,13 @@ export interface DrashtiBridge {
     renamePresentation(id: string, name: string): Promise<RemoveResult>;
     revealPresentation(id: string): Promise<RevealResult>;
   };
-  /** Kirtans: their details and how their transliteration is made; changing them is for the operator window only. */
+  /** Kirtans: their details and their bundles; changing them is for the operator window only. */
   kirtans: {
     exportBundle(request: KirtanBundleExportRequest): Promise<KirtanBundleExportResult>;
     /** Make it a kirtan with these details, or (null) not a kirtan; its words stay as they are. */
     setDetails(presentationId: string, details: KirtanDetails | null): Promise<KirtanResult>;
-    /**
-     * Fill its transliteration track from its Gujarati (or Hindi) lines, in
-     * this style. Lines changed by hand: 'ask' changes nothing and asks
-     * (when there are any), 'keep' leaves them, 'replace' makes them again.
-     */
-    makeTransliteration(
-      presentationId: string,
-      style: TranslitStyle,
-      manual: ManualLines,
-    ): Promise<MakeTranslitResult>;
-    getTranslitStyle(): Promise<TranslitStyle>;
     /** The categories a kirtan can have: Drashti's, those added, and any a kirtan in the library has. */
     categories(): Promise<string[]>;
-    addCategory(name: string): Promise<{ ok: true; categories: string[] } | { ok: false; message: string }>;
-    setTranslitStyle(
-      style: TranslitStyle,
-    ): Promise<{ ok: true; style: TranslitStyle } | { ok: false; message: string }>;
   };
   /** Playlists and folders; changing them is for the operator window only. */
   playlists: {
@@ -814,8 +794,6 @@ export interface DrashtiBridge {
     remove(id: string): Promise<{ ok: true } | { ok: false; message: string }>;
     /** Interface motion: Calm, Lively or Off (Session 40). */
     setMotion(motion: InterfaceMotion): Promise<{ ok: true } | { ok: false; message: string }>;
-    /** The Layout: Saral, Ek or Rekha (alpha.28 UI pass). */
-    setLayout(layout: Layout): Promise<{ ok: true } | { ok: false; message: string }>;
     /** Moving: On or Off (Session 60). */
     setMoving(on: boolean): Promise<{ ok: true } | { ok: false; message: string }>;
     /** Star or unstar an appearance (Session 60). */
@@ -1367,6 +1345,12 @@ export interface DrashtiBridge {
      */
     pickLogo(): Promise<SlidePictureResult>;
   };
+  /** The operator window's dialogs that hold changes until they are saved (drafts.ts): whether one does. */
+  drafts: {
+    dirty(what: DraftWindow, dirty: boolean): Promise<null>;
+    /** Drashti is asked to quit, and waits: ask whether to keep this one's. */
+    onAskClose(listener: (what: DraftWindow) => void): () => void;
+  };
   /** OSC: explicitly allowed local UDP senders, independent of Phones. */
   osc: {
     status(): Promise<OscStatus>;
@@ -1392,7 +1376,6 @@ export interface DrashtiBridge {
     resolve(reference: string): Promise<PassageResult>;
     search(query: string): Promise<ShastraHit[]>;
     passage(passageId: string): Promise<PassageInfo | null>;
-    itemPassage(itemId: string): Promise<PassageInfo | null>;
     remove(textId: string): Promise<ShastraResult>;
   };
   /** Samvat and tithi: the calendars loaded (through Import), today's entry, removing one (Pro Mode). */

@@ -4,7 +4,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { ffmpegHere, testFfmpeg } from '../testing/processes/ffmpeg-here';
-import { edgePoints, findEdges, parseEdges, parseLength, parseLoudness, readSound } from './read-sound';
+import {
+  edgePoints,
+  findEdges,
+  mixedUp,
+  parseEdges,
+  parseLength,
+  parseLoudness,
+  readSound,
+} from './read-sound';
 
 /*
  * Session 55, Part 7: a video's or sound's loudness (EBU R128) and length read with FFmpeg, and the black and silence
@@ -74,6 +82,23 @@ describe('what FFmpeg says of a file’s sound', () => {
     expect(parseEdges('black_start:1 black_end:1.966667', 118).black).toEqual([
       { start: 119, end: 119.966667 },
     ]);
+  });
+});
+
+describe('two of FFmpeg’s threads writing at once', () => {
+  const black = '[Parsed_blackdetect_0 @ 0x1] black_start:0 black_end:1 black_duration:1\n';
+  const end = '[Parsed_silencedetect_0 @ 0x2] silence_end: 1.000042 | silence_duration: 1.000042\n';
+
+  it('is seen where a found stretch stands at the end of a line about the file', () => {
+    expect(mixedUp(`    major_brand     : isomsilence_start: 0\n${black}${end}`)).toBe(true);
+    expect(mixedUp(`  Stream #0:0black_start:0 black_end:1 black_duration:1\n${end}`)).toBe(true);
+  });
+
+  it('is not seen where each stands in its own line, or nothing was found', () => {
+    expect(
+      mixedUp(`    major_brand     : isom\n${black}[Parsed_silencedetect_0 @ 0x2] silence_start: 0\n${end}`),
+    ).toBe(false);
+    expect(mixedUp('  Duration: 00:00:03.00\n')).toBe(false);
   });
 });
 

@@ -1,14 +1,15 @@
 import { useId } from 'react';
 import type { ArrangementChoiceProps } from '../../../shared/appearance/arrangements/arrangements';
-import { arrangementChoices } from '../operator/layout/arrangement-grid';
+import { CONSOLE_CHOICE } from '../operator/layout/arrangement-grid';
 import { ChosenMark, choiceCard } from '../ui/buttons/choice';
 import { SectionTitle } from '../ui/panels/SectionTitle';
 import { radioKeys, radioTabIndex } from '../ui/buttons/radio';
 
+const CHOICES = [CONSOLE_CHOICE];
+
 /** Controlled independently of the operator Motion choice. */
 export function ArrangementChoice({ arrangement, onChoose }: ArrangementChoiceProps) {
   const titleId = useId();
-  const choices = arrangementChoices().filter((choice) => choice.id === 'console');
   const choose = (id: ArrangementChoiceProps['arrangement']) => {
     if (id !== arrangement) void onChoose(id);
   };
@@ -25,12 +26,12 @@ export function ArrangementChoice({ arrangement, onChoose }: ArrangementChoicePr
         aria-labelledby={titleId}
         className="grid gap-2 sm:grid-cols-2"
         onKeyDown={radioKeys(
-          choices.map((choice) => choice.id),
+          CHOICES.map((choice) => choice.id),
           arrangement,
           choose,
         )}
       >
-        {choices.map((choice, index) => {
+        {CHOICES.map((choice, index) => {
           const checked = choice.id === arrangement;
           return (
             <button

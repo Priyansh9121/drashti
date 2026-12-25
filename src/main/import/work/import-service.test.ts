@@ -97,7 +97,7 @@ describe('ImportService', () => {
     const running = service.start(['/one.jpg'], {}, first.signal);
     const waiting = service.start(['/two.jpg'], {}, second.signal);
     second.abort();
-    const cancelled = { ok: false, message: 'Cancelled before it started.' };
+    const cancelled = { ok: false, message: 'Cancelled before it started.', ended: 'cancelled' };
     await expect(waiting).resolves.toEqual(cancelled);
     // The page takes it off its line, where it would stand as waiting for ever.
     const [queued, over] = mocks.onProgress.mock.calls.slice(-2).map(([said]) => said);
@@ -270,7 +270,11 @@ describe('ImportService', () => {
     expect(workers).toHaveLength(0);
     const [firstId = ''] = mocks.onProgress.mock.calls.map(([progress]) => progress.runId);
     expect(service.cancel(firstId)).toBe(true);
-    await expect(first).resolves.toEqual({ ok: false, message: 'Cancelled before it started.' });
+    await expect(first).resolves.toEqual({
+      ok: false,
+      message: 'Cancelled before it started.',
+      ended: 'cancelled',
+    });
     service.stop();
     await expect(second).resolves.toEqual({ ok: false, message: 'Drashti is quitting.' });
     end();
@@ -469,7 +473,7 @@ describe('ImportService', () => {
     // What happened and what to do; the exit code goes to the log only.
     const said =
       'The import stopped unexpectedly: import the files again; if it stops again, choose Help › Report a Problem… (or Save Diagnostics when it can’t be sent).';
-    await expect(done).resolves.toEqual({ ok: false, message: said });
+    await expect(done).resolves.toEqual({ ok: false, message: said, ended: 'stopped' });
     expect(mocks.failRun).toHaveBeenCalledWith(w?.runId, ['/a'], said);
     expect(mocks.onFinished).toHaveBeenCalledWith(null, undefined);
   });
@@ -511,7 +515,11 @@ describe('ImportService', () => {
     const queued = mocks.onProgress.mock.calls.map(([p]) => p.runId);
     expect(queued).toHaveLength(2);
     expect(service.cancel(queued[1] ?? '')).toBe(true);
-    await expect(waiting).resolves.toEqual({ ok: false, message: 'Cancelled before it started.' });
+    await expect(waiting).resolves.toEqual({
+      ok: false,
+      message: 'Cancelled before it started.',
+      ended: 'cancelled',
+    });
     const active = workers[0];
     expect(service.cancel(active?.runId ?? '')).toBe(true);
     expect(active?.sent.at(-1)).toEqual({ type: 'cancel', runId: active?.runId });
@@ -541,7 +549,7 @@ describe('ImportService', () => {
       );
       const message =
         'The import was stopped: “Placeholder.txt” did not answer. Check the drive it is on, then import what is missing again.';
-      await expect(hung).resolves.toEqual({ ok: false, message });
+      await expect(hung).resolves.toEqual({ ok: false, message, ended: 'cancelled' });
       expect(mocks.failRun).toHaveBeenCalledExactlyOnceWith(w?.runId, ['/stick'], message);
       expect(workers).toHaveLength(2);
       // One that ends in time is left alone.
@@ -568,7 +576,7 @@ describe('ImportService', () => {
       expect(workers, 'the next one started while the first may still end').toHaveLength(1);
       await vi.advanceTimersByTimeAsync(200);
       const message = 'The import was stopped. Check the drive it is on, then import what is missing again.';
-      await expect(hung).resolves.toEqual({ ok: false, message });
+      await expect(hung).resolves.toEqual({ ok: false, message, ended: 'cancelled' });
       expect(mocks.failRun).toHaveBeenCalledExactlyOnceWith(w?.runId, ['/stick'], message);
       const second = workers[1];
       expect(second?.runId).toBeTruthy();

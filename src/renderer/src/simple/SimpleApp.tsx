@@ -52,6 +52,7 @@ import { OpenPlaylist } from '../playlists/panel/OpenPlaylist';
 import { PlaylistFolders, usePlaylistFolders } from '../playlists/panel/PlaylistFolders';
 import { PlaylistPanel } from '../playlists/panel/PlaylistPanel';
 import {
+  chooseLive,
   closePlaylist,
   dropFolders,
   importIntoPlaylist,
@@ -166,6 +167,7 @@ function useComingPlaylist(): boolean {
   // before rather than an empty new playlist; any other stays open there, what the volunteer worked on.
   useEffect(
     () => () => {
+      chooseLive();
       const { openId: open, items, unread } = usePlaylists.getState();
       const had = proHad.current;
       if (open === null || open !== cameWith.current || open === had) return;

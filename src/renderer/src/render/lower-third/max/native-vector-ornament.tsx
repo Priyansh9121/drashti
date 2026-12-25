@@ -3,14 +3,8 @@ import type { ReviewedLottie } from '../../../../../shared/lower-thirds/lower-th
 import { vectorOrnament29 } from '../../../../../shared/lower-thirds/templates/lower-third-vector-ornaments';
 
 /** Paint-only sibling of the native words. All time is supplied by the existing lower-third clock. */
-export function NativeVectorOrnament29({
-  kind,
-  reduced = false,
-}: {
-  kind: ReviewedLottie;
-  reduced?: boolean;
-}) {
-  const vector = vectorOrnament29(kind, 0, reduced);
+export function NativeVectorOrnament29({ kind }: { kind: ReviewedLottie }) {
+  const vector = vectorOrnament29(kind, 0);
   if (!vector) return null;
   const box = Object.fromEntries(
     Object.entries(vector.box).map(([key, value]) => [

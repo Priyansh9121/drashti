@@ -107,28 +107,26 @@ function awayAdapter(name: string, nic: NetworkInterfaceInfo): boolean {
 /**
  * This computer's addresses on its local networks (not loopback), IPv4 first. The QR codes point at the first, so the
  * hall's network comes before a VPN's or a virtual machine's adapter listed ahead of it (NET-13); those stay listed,
- * after. Among each, the one it goes out by (`outBy`, goesOutBy below) comes first: a second network card, for the
- * mixer or the cameras, seldom leads anywhere. An iPhone's hotspot, joined for the internet beside the hall's network,
- * does not come first for that. Otherwise the computer's own order holds.
+ * after. Among each, those in `prefer` come first, in its order (NetworkService's stay); then the computer's own order
+ * holds.
  */
-export function localInterfaceAddresses(outBy: string | null = null): string[] {
-  const found: { address: string; rank: number }[] = [];
+export function localInterfaceAddresses(prefer: readonly string[] = []): string[] {
+  const found: { address: string; kind: number; place: number }[] = [];
   for (const [name, list] of Object.entries(networkInterfaces())) {
     for (const nic of list ?? []) {
       if (nic.internal) continue;
       if (!isLocalAddress(nic.address)) continue;
       const v4 = nic.family === 'IPv4';
+      const place = prefer.indexOf(nic.address);
       found.push({
         address: v4 ? nic.address : plainAddress(nic.address),
-        rank:
-          (v4 ? 0 : 4) +
-          (awayAdapter(name, nic) ? 2 : 0) +
-          (nic.address === outBy && !isPhoneHotspot(outBy) ? 0 : 1),
+        kind: (v4 ? 0 : 2) + (awayAdapter(name, nic) ? 1 : 0),
+        place: place < 0 ? prefer.length : place,
       });
     }
   }
-  // A stable sort: the same rank keeps the computer's order.
-  return [...new Set(found.sort((a, b) => a.rank - b.rank).map((f) => f.address))];
+  // A stable sort: the same kind and place keep the computer's order.
+  return [...new Set(found.sort((a, b) => a.kind - b.kind || a.place - b.place).map((f) => f.address))];
 }
 
 /**

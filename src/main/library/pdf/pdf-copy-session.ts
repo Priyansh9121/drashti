@@ -5,6 +5,7 @@ import { constants, setPriority } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import {
+  effectScale,
   MAX_PDF_COPY_BYTES,
   type CapturedPicture,
   type PdfCopyJob,
@@ -20,7 +21,8 @@ const PICTURE_LONG_SIDE = 1920;
 /** The most a phone's picture may hold as pixels: 3840 x 2160, a 1920 x 1080 slide on a display at twice the size. */
 const PICTURE_PIXELS_LIMIT = 3840 * 2160 * 4;
 const MAX_PAGES = 400;
-const DEADLINE_MS = 180_000;
+/** How long a copy may go without getting further: a long one takes its time, a stuck one ends. */
+const STILL_MS = 180_000;
 const printPageSchema = z.object({
   ref: z.object({ num: z.number().int().positive(), gen: z.number().int().min(0).max(65535) }),
   view: z.array(z.number()).length(4),
@@ -75,8 +77,9 @@ interface ActiveCopy {
   signal: AbortSignal;
   current(): boolean;
   finish(data: Uint8Array | CapturedPicture | null): void;
+  /** It got further: its time without a step begins again. A phone's picture has one time for all of it. */
+  further(): void;
   taken: boolean;
-  captures: number;
   captureBytes: number;
   next: number;
   printing: boolean;
@@ -178,15 +181,17 @@ export class PdfCopySession {
         signal,
         current,
         finish,
+        further: () => {
+          if (!picture) timer.refresh();
+        },
         taken: false,
-        captures: 0,
         captureBytes: 0,
         next: nextSheet(plan.pages, 0),
         printing: false,
         fresh: null,
       };
       const abort = () => finish(null);
-      const timer = setTimeout(abort, plan.picture ? 8_000 : DEADLINE_MS);
+      const timer = setTimeout(abort, picture ? 8_000 : STILL_MS);
       this.active = active;
       signal.addEventListener('abort', abort, { once: true });
       win.webContents.once('render-process-gone', abort);
@@ -235,8 +240,7 @@ export class PdfCopySession {
       active.job.id !== id ||
       active.next !== index ||
       active.printing ||
-      active.fresh ||
-      active.captures >= 128
+      active.fresh
     )
       return null;
     // A phone's picture that cannot be made ends at once: the phone gets a picture from the slide without waiting out
@@ -247,14 +251,13 @@ export class PdfCopySession {
     };
     const sheet = sheetOf(active.job.pages[index]);
     if (!sheet) return refuse();
+    // Either is bounded, and so is the picture's memory; captureBytes bounds all of them together.
+    const scale = effectScale(sheet);
     const { width, height } = active.pictureViewport ?? {
-      width: Math.ceil(sheet.width * (4 / 3)),
-      height: Math.ceil(sheet.height * (4 / 3)),
+      width: Math.ceil(sheet.width * scale),
+      height: Math.ceil(sheet.height * scale),
     };
-    // Bound viewport and screenshot memory as well as compressed output bytes.
-    if (width * height > 4_000_000) return refuse();
     active.printing = true;
-    active.captures++;
     try {
       active.win.setContentSize(width, height);
       await active.win.webContents.executeJavaScript(
@@ -287,6 +290,7 @@ export class PdfCopySession {
       const data = image.toPNG();
       active.captureBytes += data.length;
       if (data.length > 32 * 1024 * 1024 || active.captureBytes > LIMIT) return null;
+      active.further();
       return new Uint8Array(data);
     } catch {
       active.finish(null);
@@ -328,6 +332,7 @@ export class PdfCopySession {
       )
         return null;
       active.fresh = { index, data: new Uint8Array(data) };
+      active.further();
       return active.fresh.data;
     } catch {
       active.finish(null);
@@ -365,6 +370,7 @@ export class PdfCopySession {
       const bytes = await this.deps.normalize(fresh.data, checked.data, sheet, active.signal);
       if (this.own(sender) !== active || bytes.length > LIMIT) return null;
       active.next = nextSheet(active.job.pages, index + 1);
+      active.further();
       return bytes;
     } catch {
       active.finish(null);

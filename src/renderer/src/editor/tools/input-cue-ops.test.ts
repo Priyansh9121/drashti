@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { EditSlide } from '../../../../shared/decks/slide-edit';
+import type { EditDoc, EditSlide } from '../../../../shared/decks/slide-edit';
 import { cueInputName } from '../../../../shared/decks/slide-edit';
-import { cueSettings, newSlide, setBackgroundCue } from '../ops';
+import { renderEditedSlide } from '../../../../shared/slides/slide-design';
+import { cueSettings, newSlide, setBackdrop, setBackgroundCue } from '../ops';
 
 /*
  * The slide editor's background cue choosing a video input (Session 51): the cue keeps its kind and its id, has no
@@ -37,4 +38,32 @@ describe('a video input as the slide’s background, in the slide editor', () =>
     expect(cueInputName(setBackgroundCue(withInput, { input: 'Input 2' }).cues[0] ?? cue)).toBe('Input 2');
     expect(setBackgroundCue(withInput, null).cues).toEqual([s.cues[1]]);
   });
+});
+
+it('a video or input chosen behind a slide takes the place of its colour gradient or picture, which would cover it', () => {
+  const plain: EditSlide = { ...newSlide(null), id: 's', design: { layout: 'heading-words' } };
+  const doc: EditDoc = {
+    presentationId: 'p',
+    name: 'Placeholder',
+    width: 1920,
+    height: 1080,
+    transition: null,
+    loop: false,
+    groups: [{ id: 'g', name: '', color: null, slides: [plain] }],
+  };
+  const gradient = { kind: 'gradient', from: '#112233', to: '#445566', angle: 90 } as const;
+  const graded = setBackdrop(doc, plain, gradient).groups[0]?.slides[0];
+  if (!graded) throw new Error('no slide');
+  expect(renderEditedSlide(doc, graded).backdrop).toEqual(gradient);
+  for (const behind of [
+    { id: 'film', kind: 'video', fit: 'fill', loop: true } as const,
+    { input: 'Input 1' },
+  ]) {
+    const next = setBackgroundCue(graded, behind);
+    expect(next.cues).toHaveLength(1);
+    expect(renderEditedSlide(doc, next).backdrop).toBeUndefined();
+    expect(next.design).toEqual({ layout: 'heading-words' });
+  }
+  // Taken off again: the slide's own stays as it is.
+  expect(setBackgroundCue(graded, null).design).toEqual(graded.design);
 });

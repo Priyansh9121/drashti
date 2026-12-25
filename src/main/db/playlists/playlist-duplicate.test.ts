@@ -83,6 +83,21 @@ describe('Duplicate a playlist', () => {
     expect(tree.find((n) => n.id === after)?.name).toBe('Placeholder later');
   });
 
+  it('keeps Shuffle and Repeat all, with an order of its own', () => {
+    const first = playlists.create('Placeholder music', null, false) ?? '';
+    playlists.addItems(first, null, [
+      { kind: 'header', label: 'Placeholder one' },
+      { kind: 'media', mediaId: 'loop' },
+    ]);
+    expect(playlists.setPlayOptions(first, { shuffle: true, repeatAll: true, crossfadeMs: 2000 })).toBe(true);
+    const copy = playlists.duplicate(first) ?? '';
+    const options = playlists.playOptions(copy);
+    expect(options).toMatchObject({ shuffle: true, repeatAll: true, crossfadeMs: 2000 });
+    const ids = playlists.itemsOf(copy).map((i) => i.id);
+    expect([...options.playOrder].sort()).toEqual([...ids].sort());
+    expect(playlists.playOptions(first)).toMatchObject({ shuffle: true, repeatAll: true });
+  });
+
   it('keeps a Repeat Slides playlist going round the same; a folder, a template or one gone is not duplicated', () => {
     const repeat = playlists.createRepeat('Placeholder round', null) ?? '';
     const copy = playlists.duplicate(repeat);

@@ -51,6 +51,12 @@ export interface StoredAccess {
   answer?: KeptAnswer;
   /** How long Drashti has run since that answer with none after it (the monotonic clock's time, ms). */
   offlineMs?: number;
+  /**
+   * The latest this computer's clock has said since that answer, at any call, answered or not; 0 as the answer is heard
+   * (alpha.31). `lastAt` never goes back, so a date set ahead once would count as days without an answer for good.
+   * None in a file from before: `lastAt` counts there, as it did.
+   */
+  clockSeen?: number;
 }
 
 export interface KeptAnswer {
@@ -91,6 +97,7 @@ const storedSchema = z.object({
     })
     .optional(),
   offlineMs: z.number().min(0).optional(),
+  clockSeen: z.number().min(0).optional(),
 }) satisfies z.ZodType<StoredAccess>;
 
 /** A way in, as the list gave it, ready to keep. */
@@ -176,14 +183,16 @@ export class AccessStore {
   nextAt(now: number): number {
     const s = this.current();
     const at = Math.max(Math.floor(now), (s?.lastAt ?? 0) + 1);
-    if (s) this.save({ ...s, lastAt: at });
+    // A file from before stays without it until the next answer: only its `lastAt` knows the days gone by.
+    const seen = s?.clockSeen === undefined ? {} : { clockSeen: Math.max(s.clockSeen, Math.floor(now)) };
+    if (s) this.save({ ...s, lastAt: at, ...seen });
     return at;
   }
 
-  /** The list's answer to a check, kept (and the time run without one, back to none). */
+  /** The list's answer to a check, kept (and the time without one, back to none: run, and by this computer's clock). */
   heard(answer: KeptAnswer): void {
     const s = this.current();
-    if (s) this.save({ ...s, answer, offlineMs: 0 });
+    if (s) this.save({ ...s, answer, offlineMs: 0, clockSeen: 0 });
   }
 
   /** How long Drashti has run since the last answer with none after it: never less than kept before. */

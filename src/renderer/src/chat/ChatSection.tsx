@@ -28,6 +28,7 @@ import {
   chatAction,
   clearChatError,
   connectChat,
+  giveBackChatDraft,
   markChatSeen,
   setChatDraft,
   useChat,
@@ -247,9 +248,9 @@ function InviteLine({ invite }: { invite: ChatInvite | null }) {
 
 /**
  * The text box and Send: Enter sends, Shift+Enter starts a new line, Escape leaves the box. Its words are kept in the
- * store (`draft`). Sent (or refused), the box lets the focus go (a22-review-chat O-S2): the window takes no show key
- * while a text box has the focus, and the chat is used during the show, so the next key (a clicker's Next) is the
- * show's unless the operator goes back into the box.
+ * store (`draft`). Sent, the box is empty at once and keeps the keyboard: until alpha.31 it let it go, and the next
+ * message, typed straight on, was the show's keys in the hall ("b" Black-out, each space Next). What a clicker sends
+ * goes on to the show from here (data-chat-box: operator/keys/handed-keys.ts).
  */
 function Composer({ draft, onDraft }: { draft: string; onDraft: (text: string) => void }) {
   const [busy, setBusy] = useState(false);
@@ -258,15 +259,17 @@ function Composer({ draft, onDraft }: { draft: string; onDraft: (text: string) =
   const check = composerCheck(draft);
   const lineId = useId();
   const send = async () => {
-    if (!check.canSend || busy) return;
+    if (!check.canSend) return;
     setBusy(true);
-    box.current?.blur();
+    onDraft('');
     const went = await sending.send(
       async () => (await chatAction((chat) => chat.send(draft))).ok,
       () => document.querySelector('[data-testid="chat-messages-box"] li:last-child'),
     );
+    if (!went) giveBackChatDraft(draft);
+    // Send, come to with Tab, goes as the box is empty: the next message is typed in the box.
+    if (document.activeElement === sending.key.current) box.current?.focus();
     setBusy(false);
-    if (went) onDraft('');
   };
   return (
     <form
@@ -302,6 +305,7 @@ function Composer({ draft, onDraft }: { draft: string; onDraft: (text: string) =
             else e.currentTarget.blur();
           }}
           className="min-w-0 flex-1 resize-none px-2 py-1.5"
+          data-chat-box=""
           data-testid="chat-text-box"
         />
         <SendButton
@@ -311,8 +315,10 @@ function Composer({ draft, onDraft }: { draft: string; onDraft: (text: string) =
           sending={sending}
           more={check.canSend}
           busy={busy}
-          disabled={!check.canSend}
+          disabled={!busy && !check.canSend}
           className="shrink-0"
+          // The keyboard stays where it is: in the box, for the next message, or the show's.
+          onMouseDown={(e) => e.preventDefault()}
           data-testid="chat-send"
         >
           Send

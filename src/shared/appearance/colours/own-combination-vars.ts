@@ -1,16 +1,11 @@
 import type { Appearance } from './appearances';
-import { combinationManifest, type DraftArrangement } from '../combinations/combination-manifest';
 import { contrastRatio } from '../../words/contrast';
 
 /**
- * Existing user-made colours in native arrangement roles; no curated catalogue or core is changed. A tool, a group and a
- * clear have no colour of their own, as in the 55: their roles stay cleared (earlier-colours.ts resetVars).
+ * One's own colour in the roles the window's zones are drawn in. A tool, a group and a clear have no colour of their own,
+ * as in the 55: their roles stay cleared (earlier-colours.ts resetVars).
  */
-export function ownCombinationVars(
-  appearance: Appearance,
-  arrangement: DraftArrangement,
-): Readonly<Record<string, string>> {
-  const manifest = combinationManifest(arrangement);
+export function ownCombinationVars(appearance: Appearance): Readonly<Record<string, string>> {
   const c = appearance.colours;
   const d = appearance.decoration;
   const vars: Record<string, string> = {};
@@ -37,8 +32,8 @@ export function ownCombinationVars(
     d['header-field'],
     d['header-field'],
   );
-  for (const name of ['left', 'middle', 'right', 'bar', 'side', 'desk'] as const) {
-    const zone = appearance.zones[name === 'side' || name === 'desk' ? 'right' : name];
+  for (const name of ['left', 'middle', 'right', 'bar', 'desk'] as const) {
+    const zone = appearance.zones[name === 'desk' ? 'right' : name];
     setZone(name, zone.panel, zone['panel-3'], c.fg, c.muted, zone.field, zone.line);
     vars[`--zone-${name}-on-band`] = d.heading;
   }
@@ -51,8 +46,6 @@ export function ownCombinationVars(
     '--zone-right-next-text': c['next-fg'],
     '--zone-right-live-label': c.live,
     '--zone-right-on-live-label': textOn(c.live),
-    '--zone-right-next-edge': c['next-fg'],
-    '--zone-right-on-next-label': appearance.zones.right.panel,
     // The original Black-out paint and its black/white words remain semantic constants.
     '--zone-bar-blackout': '#000000',
     '--zone-bar-on-blackout': '#ffffff',
@@ -65,17 +58,6 @@ export function ownCombinationVars(
     '--wallpaper-on-toggle': textOn(c.accent),
     '--wallpaper-chosen-edge': c.accent,
     '--wallpaper-on-chosen': textOn(c.accent),
-    '--zone-middle-row-alt': appearance.zones.middle['panel-3'],
-    '--zone-middle-live-row': c['live-edge'],
-    '--zone-middle-next-row': c.next,
   });
-  const value = (role: string): string => {
-    const paint = vars[role];
-    if (!paint) throw new Error(`The native custom role ${role} is missing.`);
-    return paint;
-  };
-  // The stripes only Night draws, in the second colour.
-  for (const role of manifest.roles) if (role.endsWith('-stripe')) vars[role] = d.second;
-  const painted = manifest.roles.filter((role) => !/^--(?:tool|group|clear)-/u.test(role));
-  return Object.freeze(Object.fromEntries(painted.map((role) => [role, value(role)])));
+  return Object.freeze(vars);
 }

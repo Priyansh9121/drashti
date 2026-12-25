@@ -311,7 +311,7 @@
     }
     /* NEXT's word reads at 7:1, so in 22 of the 55 colours it has the words' own: a line under it says whose it is, in the
        colour of the bar at the card's edge. */
-    & [data-next-tag]:not([data-playlist-filmstrip='compact'] *) {
+    & [data-next-tag] {
       box-shadow: inset 0 -2px 0 var(--console-nx);
     }
     & [data-zone='middle'] [data-testid='slide-thumb']:not([aria-current], [data-next]):hover,

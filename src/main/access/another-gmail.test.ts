@@ -2,7 +2,7 @@ import type { IpcMainInvokeEvent, MessageBoxOptions } from 'electron';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IPC } from '../../shared/bridge/ipc';
 import { scrubEntry } from '../logs/crash-journal';
-import { anotherGmail, anotherGmailQuestion, NOT_SIGNED_OUT } from './another-gmail';
+import { anotherGmail, anotherGmailQuestion, NOT_SIGNED_OUT, NOTHING_TO_SIGN_OUT } from './another-gmail';
 import { accessState, type AccessState, setAccessState } from './gate';
 
 /*
@@ -145,17 +145,26 @@ describe('Use Another Gmail…', () => {
     expect(d.did).toEqual(['Use Another Gmail… has to wait: something is on the screens.']);
   });
 
-  it('does nothing once Drashti has stopped, before the question or while it is open, nor while it is not let in', async () => {
+  it('signs nobody out once Drashti has stopped, while the question is open or before, nor with no Gmail, and says so', async () => {
     const stops = () => {
       setAccessState({ ...IN, phase: 'stopped', reason: 'revoked' });
     };
     const d = setUp(stops);
     await d.run();
+    expect(d.questions).toEqual([anotherGmailQuestion(PERSON, false), NOTHING_TO_SIGN_OUT]);
     await d.run();
     setAccessState({ ...IN, phase: 'locked', gmail: null });
     await d.run();
-    expect(d.questions).toHaveLength(1);
+    expect(d.questions.slice(2)).toEqual([NOTHING_TO_SIGN_OUT, NOTHING_TO_SIGN_OUT]);
     expect(d.did).toEqual([]);
+  });
+
+  it('says nothing more to a Cancel though Drashti stopped while the question was open', async () => {
+    const d = setUp(() => {
+      setAccessState({ ...IN, phase: 'stopped', reason: 'revoked' });
+    }, 0);
+    await d.run();
+    expect(d.questions).toHaveLength(1);
   });
 
   it('is asked once at a time, however often it is pressed', async () => {

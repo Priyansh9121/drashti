@@ -206,6 +206,8 @@ test('the playlists fold to a rail and open again as one pane, the slides have t
     const name = await win.getByTestId('left-rail-playlist').nth(1).getAttribute('data-tip');
     await expect(win.getByTestId('open-playlist').getByRole('heading').first()).toContainText(name ?? '?');
     expect(await width(win, 'column-left')).toBe(RAIL);
+    // Its pencil and its bin are not drawn over the slides, and Tab finds none of the list's keys.
+    await expect(win.locator('.arrangement-list-column').getByRole('button')).toHaveCount(0);
 
     caught = catchAt(win, 60, '.arrangement-list-column');
     await win.getByTestId('left-fold').click();

@@ -44,7 +44,6 @@ export const GROUP_COLOUR_SLUGS = {
   Background: 'background',
   Blank: 'blank',
 } as const;
-export type BuiltInGroupColourSlug = (typeof GROUP_COLOUR_SLUGS)[keyof typeof GROUP_COLOUR_SLUGS];
 export const GROUP_COLOUR_CONTEXTS = ['stage', 'card'] as const;
 export type GroupColourContext = (typeof GROUP_COLOUR_CONTEXTS)[number];
 export type GroupColourToken = `--group-${string}-${GroupColourContext}`;
