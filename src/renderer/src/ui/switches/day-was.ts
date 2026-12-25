@@ -2,6 +2,7 @@ import { showpiece31 } from '../../motion/showpieces/showpiece';
 import { holedCut31 } from '../../motion/cards/stage';
 import { seenOf } from '../panels/fold';
 import { copyCanvases } from '../movement/motion';
+import { wordsOf } from '../movement/sheet-words';
 
 /*
  * The window as it was, over the window as it is, for the sun switch's crossing (day-crossing.ts): a copy of its parts in a
@@ -18,8 +19,6 @@ export const MOST = 6000;
 
 /** The copy's first element, which is to its styles what the document's is to the page's (window-change.css, 3). */
 const FIRST = 'data-day-first';
-/** url(…) but for one that is whole already, or names a part of the page. */
-const NAMED_FROM_HERE = /\burl\((["']?)(?![a-z][\w+.-]*:|#)([^"')]+)\1\)/giu;
 /** The page's styles for a copy of the window, each made once and gone with its own. */
 const kept = new WeakMap<CSSStyleSheet, CSSStyleSheet>();
 /** All of them now. */
@@ -28,13 +27,7 @@ export function windowStyles(): CSSStyleSheet[] {
     const had = kept.get(sheet);
     if (had) return had;
     const made = new CSSStyleSheet();
-    const words = [...sheet.cssRules].map((rule) => rule.cssText).join('\n');
-    // A picture named from the sheet's own place would be looked for beside the page: the silk behind the glass was gone.
-    const whole = words.replace(NAMED_FROM_HERE, (_, quote: string, path: string) => {
-      const at = new URL(path, sheet.href ?? document.baseURI).href;
-      return `url(${quote}${at}${quote})`;
-    });
-    made.replaceSync(whole.replaceAll(':root', `[${FIRST}]`));
+    made.replaceSync(wordsOf(sheet).replaceAll(':root', `[${FIRST}]`));
     kept.set(sheet, made);
     return made;
   });

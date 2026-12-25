@@ -1,3 +1,5 @@
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as FocusKeeper from './focus-keeper';
 
@@ -568,6 +570,34 @@ describe('the operator focus keeper', () => {
     next.focus();
     expect(group.getAttribute('tabindex')).toBe('0');
     expect(group.hasAttribute('data-focus-kept')).toBe(false);
+  });
+
+  // 26 Dec: LIVE's block is kept as Pro and Simple Mode change. Having had the keyboard once, it held the whole window of
+  // the mode before, with its listeners.
+  it('holds nothing of a window that went, by a part of it that stays and once had the keyboard', async () => {
+    setFlagsFromString('--expose-gc');
+    const collect = runInNewContext('gc') as () => void;
+    keeper.installFocusKeeper();
+    const live = page.node('section', { 'aria-label': 'LIVE', tabindex: '-1' });
+    const moveTo = (parent: Element) => {
+      live.remove();
+      parent.children.push(live);
+      live.parentElement = parent;
+    };
+    const before = (() => {
+      const aside = page.node('aside');
+      moveTo(page.node('li', {}, page.node('ul', {}, aside)));
+      live.focus();
+      page.node('button').focus();
+      moveTo(page.body);
+      aside.remove();
+      page.settle();
+      return new WeakRef(aside);
+    })();
+    // What a WeakRef has just named is kept until this turn is over.
+    await new Promise((next) => setImmediate(next));
+    collect();
+    expect(before.deref()).toBeUndefined();
   });
 
   it('does not add operator recovery in another window, but returns to a connected dialog opener there', () => {

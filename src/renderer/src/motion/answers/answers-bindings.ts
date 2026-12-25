@@ -136,6 +136,9 @@ export function installAnswers31(doc: Document): () => void {
   /** The tick box pressed, as it was: a window that must ask first changes it only later. */
   let box: { field: HTMLInputElement; was: boolean; radio: HTMLInputElement | null } | null = null;
   const holds = (target: Element | null) => {
+    // One that never changed (chosen already) is over with the next press on anything: kept until the next tick box, it
+    // held the whole window it was in, which had gone.
+    box = null;
     const field = target?.closest('input') ?? target?.closest('label')?.control;
     if (!(field instanceof win.HTMLInputElement) || !['checkbox', 'radio'].includes(field.type)) return;
     const others = field.name === '' ? [] : (field.form ?? doc).querySelectorAll('input[type=radio]:checked');

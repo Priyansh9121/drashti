@@ -1,6 +1,8 @@
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { afterEach, expect, it, vi } from 'vitest';
 import { installAnswers31 } from './answers-bindings';
-import { lastPress31, openedBy31 } from './press';
+import { lastPress31, openedBy31, whatOpened31 } from './press';
 
 let stop: () => void = () => undefined;
 afterEach(() => {
@@ -56,4 +58,24 @@ it('after a drag inside a dialog the dialog still knows its way back to what ope
   expect(lastPress31()).toBeNull();
   down(new Part('button', dialog));
   expect(lastPress31()?.home?.control).toBe(opener);
+});
+
+it('a panel that stays in the window knows the look of what it came out of, and does not hold it', async () => {
+  setFlagsFromString('--expose-gc');
+  const collect = runInNewContext('gc') as () => void;
+  const { down } = mouse();
+  const panel = new Part('aside') as never;
+  const opener = (() => {
+    const button = new Part('button');
+    down(button);
+    openedBy31(panel, lastPress31());
+    expect(whatOpened31(panel)?.control).toBe(button);
+    return new WeakRef(button);
+  })();
+  down(new Part('button'));
+  // What a WeakRef has just named is kept until this turn is over.
+  await new Promise((next) => setImmediate(next));
+  collect();
+  expect(opener.deref()).toBeUndefined();
+  expect(whatOpened31(panel)).toMatchObject({ control: null, over: null, look: { round: 8 } });
 });

@@ -369,6 +369,24 @@ test('a row’s number being typed is shown over the playlist, never over LIVE o
   }
 });
 
+/** Seen by the walk (26 Dec): the copy that leaves asked for About's lamps in the wrong folder, and they went out at once. */
+test('About closed: its lamps go with it, and no picture is asked for where there is none', async () => {
+  test.setTimeout(120_000);
+  const child = await Child.start({ mode: 'simple', width: 1024, height: 645, colour: 's76' });
+  const lost: string[] = [];
+  child.win.on('requestfailed', (r) => lost.push(r.url()));
+  try {
+    expect(await child.step({ do: 'menu', id: 'about', then: 900 })).toEqual([]);
+    await expect(child.win.locator('[data-about-flames] > span').first()).toBeVisible();
+    const close = { id: 'button', name: 'Close About Drashti', nth: 0 };
+    expect(await child.step({ do: 'press', on: close, how: 'click', then: 500 })).toEqual([]);
+    await expect(child.win.locator('[data-about-flames]')).toHaveCount(0);
+    expect(lost).toEqual([]);
+  } finally {
+    await child.close();
+  }
+});
+
 /** A walk's error: its picture's address was let go before the copy of Pro that leaves had asked for it, and it was white. */
 test('the Sabha flow’s PDF page keeps its picture in the window that goes as the mode is switched', async () => {
   test.setTimeout(180_000);

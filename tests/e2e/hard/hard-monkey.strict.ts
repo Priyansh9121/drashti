@@ -293,7 +293,8 @@ for (const mode of AGAIN ? [] : MODES)
     const next = chance(SEED * 2 + (mode === 'simple' ? 1 : 0));
     const pick = pickOf(next);
     const finds = new Map<string, Find>();
-    const rests: Record<string, number>[] = [];
+    /** One list for each Drashti the walk had: what one holds says nothing of the next. */
+    const rests: Record<string, number>[][] = [];
     let total = 0;
     let missed = 0;
     let underMenu = 0;
@@ -313,9 +314,11 @@ for (const mode of AGAIN ? [] : MODES)
       const child = await Child.start(start);
       const steps: Step[] = [];
       // Kept among the steps: it clears the screens and chooses a wallpaper, and a find done again needs that too.
+      const its: Record<string, number>[] = [];
+      rests.push(its);
       const rest = async () => {
         steps.push({ do: 'rest' });
-        rests.push(await child.rest());
+        its.push(await child.rest());
       };
       let modalFor = 0;
       let since = 0;
@@ -391,8 +394,8 @@ for (const mode of AGAIN ? [] : MODES)
     );
     tell(`a menu lay over a show control at ${String(underMenu)} looks`);
     tell(`the keyboard nowhere beside an open dialog, one Tab from it: ${String(tabbedBack)}`);
-    for (const r of rests) tell(`at rest: ${JSON.stringify(r)}`);
-    for (const f of leftBehind(rests))
+    for (const r of rests.flat()) tell(`at rest: ${JSON.stringify(r)}`);
+    for (const f of rests.flatMap(leftBehind))
       finds.set(f.kind, {
         ...f,
         start: { mode, width: 1280, height: 720, colour: 's76' },
@@ -439,16 +442,15 @@ for (const mode of AGAIN ? [] : MODES)
     expect(said, `what went wrong in ${String(total)} steps`).toEqual([]);
   });
 
-/** What grew from rest to rest and never came back: the last rests against the first, warm, ones. */
+/** What grew from rest to rest of one Drashti and never came back: the last rests against the first, warm, ones. */
 function leftBehind(rests: Record<string, number>[]): Fault[] {
-  // The first is cold: what opens for the first time stays loaded.
-  if (rests.length < 6) return [];
   const middle = (list: number[]) => list.toSorted((a, b) => a - b)[Math.floor(list.length / 2)] ?? 0;
-  const early = rests.slice(1, 4);
-  const late = rests.slice(-3);
-  return Object.keys(rests[0] ?? {}).flatMap((k) => {
-    const from = middle(early.map((r) => r[k] ?? 0));
-    const to = middle(late.map((r) => r[k] ?? 0));
+  return [...new Set(rests.flatMap((r) => Object.keys(r)))].flatMap((k) => {
+    // The first is cold: what opens for the first time stays loaded. A rest with no hall has no count of it, not none.
+    const seen = rests.slice(1).flatMap((r) => r[k] ?? []);
+    if (seen.length < 5) return [];
+    const from = middle(seen.slice(0, 3));
+    const to = middle(seen.slice(-3));
     // Room for what the walk itself made (a playlist, a picture): a few rows, never a page.
     const room = /elements|nodes/u.test(k)
       ? 1.5
@@ -466,8 +468,10 @@ function leftBehind(rests: Record<string, number>[]): Fault[] {
           : k.includes('MB')
             ? 60
             : k.includes('frames')
-              ? 60
-              : 3;
+              ? 15
+              : k.includes('gone')
+                ? 800
+                : 3;
     return to > from * room && to - from > least
       ? [{ kind: `left behind: ${k}`, said: `${k} at rest went from ${String(from)} to ${String(to)}` }]
       : [];
@@ -592,6 +596,19 @@ test('the rules see a fault made on purpose', async () => {
     );
     await child.step({ do: 'put', what: 'long slide', then: 1500 });
     await child.step({ do: 'agree' });
+    expect(child.compared, 'all of LIVE held against the hall').toBe(24 * 14);
+    // Over LIVE's corner, as a tip: it lets the pointer through, and is no difference; one beside it still is.
+    await win.evaluate(() => {
+      const live = document.querySelector('[data-testid="live-preview"]')?.getBoundingClientRect();
+      const el = document.createElement('div');
+      el.id = 'made-on-purpose';
+      el.textContent = 'Placeholder tip';
+      el.style.cssText = `position:fixed;left:${String(live?.x)}px;top:${String(live?.y)}px;width:100px;height:60px;z-index:60;background:#fff;pointer-events:none`;
+      document.body.append(el);
+    });
+    expect(await child.step({ do: 'agree' }), 'a tip over LIVE is no part of its picture').toEqual([]);
+    expect(child.compared, 'all but what is under the tip').toBeGreaterThan(200);
+    expect(child.compared, 'what is under the tip is left out').toBeLessThan(24 * 14);
     await seen(
       /pixels|blank/u,
       { do: 'agree' },
@@ -600,6 +617,7 @@ test('the rules see a fault made on purpose', async () => {
         Promise.resolve(),
       () => hall?.reload() ?? Promise.resolve(),
     );
+    await unstyle();
     await seen(
       /cannot be closed/u,
       { do: 'close all' },

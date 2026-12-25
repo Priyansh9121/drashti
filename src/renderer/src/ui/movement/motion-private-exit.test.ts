@@ -412,3 +412,13 @@ describe('exit guard preservation when private containment joins structural moti
     expect(page.cancelFrame).not.toHaveBeenCalled();
   });
 });
+
+// About's lamps went out as it began to close: its copy asked for their picture beside the page, not beside the sheet.
+it('a leaving copy asks for a rule’s picture where the page’s own sheet has it', () => {
+  const page = scene();
+  const rule = { cssText: 'span { --lamps: url(./lamps.webp); }' };
+  Object.assign(document, { styleSheets: [{ href: 'file:///assets/index.css', cssRules: [rule] }] });
+  leave(page.node as unknown as HTMLElement, 'dialog');
+  const [styles] = (page.hosts()[0]?.closed?.adoptedStyleSheets ?? []) as Sheet[];
+  expect(styles?.cssText).toContain('--lamps: url(file:///assets/lamps.webp)');
+});
