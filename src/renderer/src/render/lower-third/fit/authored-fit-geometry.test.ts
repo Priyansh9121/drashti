@@ -152,3 +152,17 @@ it('NW03 gives wide native clusters their measured tiles rather than shrinking e
   expect(pieces[3]?.r).toContain('left:12cqw');
   expect(pieces[3]?.r).toContain('width:7.94cqw');
 });
+
+it('NW-17 takes a side’s gold lines away with the name on it, so the top it turns into is plain, as at rest', () => {
+  const lined = (ph: string) =>
+    draw('NW-17', {}, ph).map(({ faces }) =>
+      faces.map(({ f, t }) => /box-shadow/.test(f) || /box-shadow/.test(t)),
+    );
+  const [bottom, left, right, top, back, front] = [true, false, false, false, true, true];
+  for (const ph of ['in', 'rest', 'next', 'out'])
+    expect(lined(ph), ph).toEqual(Array(10).fill([bottom, left, right, top, back, front]));
+  for (const { faces } of draw('NW-17', {}, 'next')) {
+    expect(faces.at(-1)?.f).not.toContain('box-shadow');
+    expect(faces.at(-1)?.t).toMatch(/^<div style="[^"]*opacity:0;animation:fadeOut [^"]*">.*box-shadow/s);
+  }
+});

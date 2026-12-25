@@ -3934,7 +3934,10 @@ export const buildAuthored30 = (s, names) => {
             p = P.plate.front,
             row = (x) =>
               `<div style="position:absolute;inset:0;${ROW}justify-content:space-between;gap:.7cqw;padding:0 6cqw;"><div data-lt-fit-viewport="" style="width:calc(65% - .35cqw);min-width:0;${T(3.4, ink, 800)}">${x.n}</div><div data-lt-fit-viewport="" style="width:calc(35% - .35cqw);min-width:0;text-align:right;${T(1.8, P.roleC, 600)}">${x.r}</div></div>`,
-            fx = `box-shadow:inset 0 .18cqw 0 ${P.M},inset 0 -.18cqw 0 ${P.M};`;
+            // a side's gold lines come and go with what is written on it: the top it turns into has none
+            lined = (words) =>
+              words +
+              `<div style="position:absolute;inset:0;box-shadow:inset 0 .18cqw 0 ${P.M},inset 0 -.18cqw 0 ${P.M};"></div>`;
           return range(10).map((k) =>
             pc({
               fit: { key: 'NW-17', width: WW, max: 100 },
@@ -3944,19 +3947,12 @@ export const buildAuthored30 = (s, names) => {
               h,
               bz: -2.6,
               z: k < 5 ? k : 10 - k,
-              faces: box(
-                w + 0.03,
-                h,
-                h,
-                P.plate,
-                {
-                  all: 1,
-                  front: gone(cut(row(cur), k * w, 0, WW, h), k * 0.06 + 0.25),
-                  bottom: cut(row(nxt), k * w, 0, WW, h),
-                  bg: { bottom: p, top: p },
-                },
-                fx,
-              ),
+              faces: box(w + 0.03, h, h, P.plate, {
+                front: gone(lined(cut(row(cur), k * w, 0, WW, h)), k * 0.06 + 0.25),
+                back: lined(''),
+                bottom: lined(cut(row(nxt), k * w, 0, WW, h)),
+                bg: { bottom: p, top: p },
+              }),
               i: [tp(0, 16, 0, -180), 0.65, k * 0.06],
               n: [tp(0, 0, 0, 90), 0.6, k * 0.06, { mid: tp(0, -1, -4, 45) }],
               o: [tp(0, 16, 0, 90), 0.4, k * 0.035],
