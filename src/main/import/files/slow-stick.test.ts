@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { setTimeout as pause } from 'node:timers/promises';
 import Database from 'better-sqlite3';
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import type { ImportRunSummary } from '../../../shared/library/import';
 import { type Db, openDatabase } from '../../db/base/database';
 import { ImportRepo } from '../../db/media/imports';
@@ -60,11 +60,11 @@ vi.mock('node:fs/promises', async (original) => {
 });
 
 const dir = mkdtempSync(join(tmpdir(), 'drashti-stick-'));
+afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
 const libraries: Db[] = [];
-afterAll(() => {
-  // Closed first: Windows removes no folder with an open file in it.
-  for (const db of libraries) db.close();
-  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+// Closed as its test ends: Windows removes no folder with an open file in it.
+afterEach(() => {
+  for (const db of libraries.splice(0)) db.close();
 });
 
 /** 4 MB: over 2.5 s from the slow stick, for each time it is read. */

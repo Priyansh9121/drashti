@@ -12,7 +12,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import type { ImportItemReport, ImportProgress } from '../../../shared/library/import';
 import { readInfo } from '../../convert/plan/read-info';
 import { type Db, openDatabase } from '../../db/base/database';
@@ -32,11 +32,11 @@ import { makeZip } from '../testing/zip-writer';
  */
 
 const dir = mkdtempSync(join(tmpdir(), 'drashti-hostile-'));
+afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
 const libraries: Db[] = [];
-afterAll(() => {
-  // Closed first: Windows removes no folder with an open file in it.
-  for (const db of libraries) db.close();
-  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+// Closed as its test ends: Windows removes no folder with an open file in it.
+afterEach(() => {
+  for (const db of libraries.splice(0)) db.close();
 });
 const ffmpeg = testFfmpeg();
 
