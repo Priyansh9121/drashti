@@ -43,6 +43,19 @@ const atRest = (win: Page) =>
       ]),
     )
     .toEqual([0, 0]);
+/** Exactly these have gone, and nothing after them: an arrow leaves a few ms after its click, as its part is asked for. */
+const went = async (win: Page, arrows: string[]) => {
+  await expect.poll(() => gone(win)).toEqual(arrows);
+  await atRest(win);
+  expect(await gone(win), 'and no other').toEqual(arrows);
+};
+/** None has gone, some frames later either. */
+const stood = async (win: Page) => {
+  await win.evaluate(async () => {
+    for (let i = 0; i < 10; i++) await new Promise((next) => requestAnimationFrame(next));
+  });
+  expect(await gone(win)).toEqual([]);
+};
 const boxOf = async (part: Locator) => {
   const box = await part.boundingBox();
   if (!box) throw new Error('It is not on screen');
@@ -60,7 +73,7 @@ test('↗ lifts off under the mouse and its button stands; Help’s underline ta
       await watch(win);
       await button.hover();
       await expect(arrow).toHaveCSS('--arrow-turn', '1');
-      expect(await gone(win)).toEqual(['lucide-arrow-up-right']);
+      await expect.poll(() => gone(win)).toEqual(['lucide-arrow-up-right']);
       expect(await boxOf(button)).toEqual(box);
       await win.mouse.move(5, 5);
       await expect(arrow).toHaveCSS('--arrow-turn', '0');
@@ -138,15 +151,14 @@ test('Up in a list: its arrow goes, for the mouse alone, and the rows stand; liv
     const [first, second, third, ...rest] = before;
     await expect.poll(order).toEqual([first, third, second, ...rest]);
     // The rows are at their places at once.
-    expect(await gone(win)).toEqual(['lucide-arrow-up']);
-    await atRest(win);
+    await went(win, ['lucide-arrow-up']);
 
     // By key the same is done, and nothing moves.
     await watch(win);
     await rows.nth(1).getByRole('button', { name: 'Down', exact: true }).focus();
     await win.keyboard.press('Enter');
     await expect.poll(order).toEqual(before);
-    expect(await gone(win)).toEqual([]);
+    await stood(win);
     await atRest(win);
 
     // Something is live: an arrow pointed at stands still, and one that is pressed still answers.
@@ -165,16 +177,15 @@ test('Up in a list: its arrow goes, for the mouse alone, and the rows stand; liv
         return pip.getAttribute('data-hand31');
       })
       .toBe('yes');
-    expect(await gone(win)).toEqual([]);
+    await stood(win);
     await up.click();
     await expect.poll(order).not.toEqual(before);
-    expect(await gone(win)).toEqual(['lucide-arrow-up']);
-    await atRest(win);
+    await went(win, ['lucide-arrow-up']);
 
     await win.emulateMedia({ reducedMotion: 'reduce' });
     await watch(win);
     await up.click();
-    expect(await gone(win)).toEqual([]);
+    await stood(win);
   } finally {
     await app.close();
   }
