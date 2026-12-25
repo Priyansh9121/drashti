@@ -145,9 +145,10 @@ describe('a deck’s slide stepped through its clicks (Session 54, C2)', () => {
   });
 
   it('says what Next shows: the slide up’s next click, then the next slide coming in', () => {
-    const { engine } = setup();
+    const { engine } = setup(undefined, { transition: { kind: 'universes', durationMs: 2800 } });
     engine.dispatch({ type: 'goLive', presentationId: 'deck', slideIndex: 0 });
-    expect(engine.current.next).toMatchObject({ kind: 'slide', slideIndex: 0, step: 1 });
+    // At its clicks too, which changes the screens have ready (alpha.31): its worlds are not let go of meanwhile.
+    expect(engine.current.next).toMatchObject({ slideIndex: 0, step: 1, chipChanges: ['universes'] });
     engine.dispatch({ type: 'next' });
     expect(engine.current.next).toMatchObject({ kind: 'slide', slideIndex: 0, step: 2 });
     engine.dispatch({ type: 'next' });

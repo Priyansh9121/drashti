@@ -519,6 +519,16 @@ export class PlaylistRepo {
     return out;
   }
 
+  /** The presentations in a playlist, each once. */
+  presentationsIn(playlistId: string): string[] {
+    return this.db
+      .prepare(
+        'SELECT DISTINCT presentation_id FROM playlist_items WHERE playlist_id = ? AND deleted_at IS NULL AND presentation_id IS NOT NULL',
+      )
+      .pluck()
+      .all(playlistId) as string[];
+  }
+
   /** A playlist's items that are not removed, in order, with what they point at. */
   itemsOf(playlistId: string): PlaylistItemInfo[] {
     return (

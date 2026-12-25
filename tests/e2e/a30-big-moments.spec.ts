@@ -429,7 +429,75 @@ for (const moment of moments)
     }
   });
 
-if (!asked || asked === 'universes')
+/** The worlds' pictures are held back in the hall, as on a slow disk or the mandir's Wi-Fi, and counted as asked for. */
+const holdWorldPictures = (hall: Page) =>
+  hall.evaluate(() => {
+    const files = { asked: 0, come: false };
+    (globalThis as { momentFiles?: typeof files }).momentFiles = files;
+    const get = globalThis.fetch.bind(globalThis);
+    globalThis.fetch = async (...what) => {
+      if (typeof what[0] === 'string' && what[0].includes('webp')) {
+        files.asked++;
+        // eslint-disable-next-line no-restricted-syntax -- in the page: a picture is held back until it may come
+        while (!files.come) await new Promise((later) => setTimeout(later, 20));
+      }
+      return get(...what);
+    };
+  });
+const worldPicturesAsked = (hall: Page) =>
+  hall.evaluate(() => (globalThis as { momentFiles?: { asked: number } }).momentFiles?.asked ?? 0);
+/** They come from now on. Gives how many were asked for before. */
+const letWorldPicturesCome = async (hall: Page): Promise<number> => {
+  await hall.evaluate(() => {
+    const { momentFiles } = globalThis as { momentFiles?: { come: boolean } };
+    if (momentFiles) momentFiles.come = true;
+  });
+  return worldPicturesAsked(hall);
+};
+
+if (!asked || asked === 'universes') {
+  test('universes, open in the window and never live yet: its worlds are made before its first press', async () => {
+    test.setTimeout(120_000);
+    const { app } = await launchApp({
+      DRASHTI_TEST_CLOCK_HOLD: '1',
+      DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
+      DRASHTI_WINDOWED_OUTPUTS: '1',
+    });
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      await setUpScreen(win, 'Moment hall', 0);
+      const hall = await outputPage(app);
+      await outputReady(hall);
+      await hall.emulateMedia({ reducedMotion: 'no-preference' });
+      const words = ['Placeholder one', 'Placeholder two', 'Placeholder three'].map((words) => ({ words }));
+      const cut = { kind: 'cut', durationMs: 0 } as const;
+      const live = await makeSlides(win, 'Big moment before', words, cut);
+      const id = await makeSlides(win, 'Big moment open', words, cut);
+      await openLibrary(win);
+      await win.getByTestId('presentation-row').filter({ hasText: 'Big moment open' }).click();
+      expect(await goLive(win, live, 0)).toMatchObject({ ok: true });
+      await changeOver(win);
+      await holdWorldPictures(hall);
+      await letTimePass(hall, 1000, 'nothing that is live or open comes with them');
+      expect(await worldPicturesAsked(hall)).toBe(0);
+      // Chosen for its last slide, with another presentation on the screens: the hall begins, and nobody has pressed.
+      await setTransition(win, id, { kind: 'universes', durationMs: 2800 }, 2);
+      await expect.poll(() => worldPicturesAsked(hall)).toBeGreaterThan(0);
+      await letWorldPicturesCome(hall);
+      await letTimePass(hall, 2000, 'the worlds are made');
+      // That slide is pressed itself: neither the first nor the one that Next would have shown.
+      await holdClock(app, await app.evaluate(() => Date.now()));
+      expect(await goLive(win, id, 2)).toMatchObject({ ok: true });
+      await holdClock(app, (await engineState(win)).layers.slide?.shownAt ?? 0);
+      await expect(hall.locator('[data-transition-shader="universes"]')).toBeVisible();
+      await expect(hall.locator('[data-layer="slide"]')).toHaveAttribute('data-transition', 'universes');
+    } finally {
+      await holdClock(app, null);
+      await app.close();
+    }
+  });
+
   test('universes, with its worlds not ready: a Fade to its end, never black, and nothing of them late', async () => {
     test.setTimeout(180_000);
     const { app } = await launchApp({
@@ -444,20 +512,7 @@ if (!asked || asked === 'universes')
       const hall = await outputPage(app);
       await outputReady(hall);
       await hall.emulateMedia({ reducedMotion: 'no-preference' });
-      // The worlds' pictures are held back, as on a slow disk or the mandir's Wi-Fi.
-      await hall.evaluate(() => {
-        const files = { asked: 0, come: false };
-        (globalThis as { momentFiles?: typeof files }).momentFiles = files;
-        const get = globalThis.fetch.bind(globalThis);
-        globalThis.fetch = async (...what) => {
-          if (typeof what[0] === 'string' && what[0].includes('webp')) {
-            files.asked++;
-            // eslint-disable-next-line no-restricted-syntax -- in the page: a picture is held back until it may come
-            while (!files.come) await new Promise((later) => setTimeout(later, 20));
-          }
-          return get(...what);
-        };
-      });
+      await holdWorldPictures(hall);
       const id = await makeSlides(
         win,
         'Big moment late',
@@ -490,13 +545,7 @@ if (!asked || asked === 'universes')
         await holdClock(app, at + elapsed);
         if (elapsed === 1400) {
           // Half-way they come after all: made and ready, they are left alone until the next change.
-          expect(
-            await hall.evaluate(() => {
-              const { momentFiles } = globalThis as { momentFiles?: { asked: number; come: boolean } };
-              if (momentFiles) momentFiles.come = true;
-              return momentFiles?.asked ?? 0;
-            }),
-          ).toBeGreaterThan(0);
+          expect(await letWorldPicturesCome(hall)).toBeGreaterThan(0);
           await letTimePass(hall, 2000, 'the worlds are made, and would be drawn if they were let');
         }
         seen.push(await light());
@@ -524,3 +573,4 @@ if (!asked || asked === 'universes')
       await app.close();
     }
   });
+}

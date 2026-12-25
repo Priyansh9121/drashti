@@ -56,6 +56,8 @@ export interface SlidesIpcDeps {
    * (review3's S1 on F1, alpha.27): other presentations may show it, so Main tells every window, naming none.
    */
   mediaShown?: () => void;
+  /** Drashti's default change is another now: that of every presentation without one of its own. */
+  defaultChanged?: () => void;
   /** Main selects secure production adapters; omitted readers never fall back to Node canvas. */
   /** Main is the authority: omitted callbacks refuse translation changes. */
   mayChangeTranslations?: () => boolean;
@@ -128,6 +130,7 @@ export function registerSlidesIpc({
   changed,
   saved,
   mediaShown,
+  defaultChanged,
   mayChangeTranslations = () => false,
   sourceReader,
   sourceWrite,
@@ -637,6 +640,7 @@ export function registerSlidesIpc({
         ? { kind: 'cut', durationMs: 0 }
         : { kind: t.data.kind, durationMs: t.data.durationMs };
     settings.set(DEFAULT_TRANSITION, kept);
+    defaultChanged?.();
     return { ok: true as const, transition: kept };
   });
   return {

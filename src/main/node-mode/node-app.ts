@@ -878,8 +878,8 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
         return;
       // What the operator points at on Main (C3, Session 58): this node's outputs make it ready.
       case 'pointed': {
-        const { clip, style = null, timerId = null, onAir = false } = message;
-        updatePointed({ clip, style, timerId, onAir });
+        const { clip, style = null, timerId = null, changes = [], onAir = false } = message;
+        updatePointed({ clip, style, timerId, changes, onAir });
         return;
       }
       case 'tryAgain': {

@@ -49,7 +49,7 @@ function setup(appDefault: Transition = { kind: 'cut', durationMs: 0 }) {
 }
 
 describe('transitions', () => {
-  it('say ahead when the next slide comes with Through the universes, so that the screens make its worlds ready', () => {
+  it('say ahead that a slide of the presentation comes with Through the universes, so that the screens make its worlds ready', () => {
     const { engine, source, setDefault } = setup();
     const universes: Transition = { kind: 'universes', durationMs: 2800 };
     source.set('u', [textSlide('u1', 'One'), textSlide('u2', 'Two'), textSlide('u3', 'Three')], [], {
@@ -58,15 +58,15 @@ describe('transitions', () => {
       transition: dissolve(600),
     });
     engine.dispatch({ type: 'goLive', presentationId: 'u', slideIndex: 0 });
-    expect(engine.current.next).toMatchObject({ slideIndex: 1, universes: true });
+    expect(engine.current.next).toMatchObject({ slideIndex: 1, chipChanges: ['universes'] });
     engine.dispatch({ type: 'next' });
     expect(engine.current.layers.slide?.transition).toEqual(universes);
-    expect(engine.current.next).toMatchObject({ slideIndex: 2 });
-    expect(engine.current.next).not.toHaveProperty('universes');
+    // Not Next's own, but one slide back, or pressed itself: they stay ready for as long as the presentation has it.
+    expect(engine.current.next).toMatchObject({ slideIndex: 2, chipChanges: ['universes'] });
     // As Drashti's default, too.
     setDefault(universes);
     engine.dispatch({ type: 'goLive', presentationId: 'plain', slideIndex: 0 });
-    expect(engine.current.next).toMatchObject({ slideIndex: 1, universes: true });
+    expect(engine.current.next).toMatchObject({ slideIndex: 1, chipChanges: ['universes'] });
   });
 
   it('say ahead which of the presentation’s changes a graphics chip draws, the next slide’s first, each once', () => {
@@ -83,11 +83,11 @@ describe('transitions', () => {
     );
     engine.dispatch({ type: 'goLive', presentationId: 'c', slideIndex: 0 });
     expect(engine.current.next).toMatchObject({
-      chipChanges: ['whirlwind', 'gl-page', 'silk-curtain', 'dawn'],
+      chipChanges: ['whirlwind', 'gl-page', 'silk-curtain', 'universes', 'dawn'],
     });
     engine.dispatch({ type: 'next' });
     expect(engine.current.next).toMatchObject({
-      chipChanges: ['silk-curtain', 'gl-page', 'whirlwind', 'dawn'],
+      chipChanges: ['silk-curtain', 'gl-page', 'whirlwind', 'universes', 'dawn'],
     });
     // Drashti's default is a slide's without one of its own; nothing is said where the chip draws none.
     setDefault(by('lens'));

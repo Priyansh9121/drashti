@@ -1,5 +1,6 @@
 import { nativeDeckMotion, type DeckSlide } from './deck';
 import { deckStep } from './deck-show';
+import type { ChangeAhead } from './phase2-transition-registry';
 
 /*
  * A deck's slide the operator points at, loaded ahead (C3, Session 58: Q57-26). A click on a deck slide's row is a
@@ -14,6 +15,9 @@ import { deckStep } from './deck-show';
  * The same way (alpha.31) a lower third or a timer whose row the operator comes to: what a graphics chip draws for the
  * first time takes it up to half a second, and one that is shown as the first of the day, over a film that plays from
  * the start, came with nothing where its plate should be. So the screens hear which one it is and make that one ready.
+ *
+ * And the slide changes of what is open there, a presentation or a playlist: Through the universes takes a while to be
+ * made ready, and was a Fade the first time it was asked for.
  */
 
 /** How long the pointer rests on a row before its slide is said (ms): one passing over rows on its way says nothing. */
@@ -31,8 +35,8 @@ export interface PointAt {
   arrangementId: string | null;
 }
 
-/** A lower third's or a timer's row, whose Show may be pressed next. */
-export type PointAtRow = { lowerThirdId: string } | { timerId: string };
+/** A lower third's or a timer's row, whose Show may be pressed next; or the presentation open in the window, or none. */
+export type PointAtRow = { lowerThirdId: string } | { timerId: string } | { presentationId: string | null };
 
 /** A deck slide's first clip, as a click on the slide's row plays it: the file and where it starts. */
 export interface PointedClip {
@@ -50,10 +54,18 @@ export interface Pointed {
   style: string | null;
   /** The last timer whose row it came to. */
   timerId: string | null;
+  /** The slide changes of what is open that are made ready before they are wanted. */
+  changes: readonly ChangeAhead[];
   /** The stream or a recording runs: what nobody has asked for waits. */
   onAir: boolean;
 }
-export const NOTHING_POINTED: Pointed = { clip: null, style: null, timerId: null, onAir: false };
+export const NOTHING_POINTED: Pointed = {
+  clip: null,
+  style: null,
+  timerId: null,
+  changes: [],
+  onAir: false,
+};
 
 /**
  * The first clip a click on this deck's slide plays, and from where; null when there is none to load: no deck, a deck
@@ -77,7 +89,11 @@ export function sameClip(a: PointedClip | null, b: PointedClip | null): boolean 
 
 /** The same all told. */
 export const samePointed = (a: Pointed, b: Pointed): boolean =>
-  sameClip(a.clip, b.clip) && a.style === b.style && a.timerId === b.timerId && a.onAir === b.onAir;
+  sameClip(a.clip, b.clip) &&
+  a.style === b.style &&
+  a.timerId === b.timerId &&
+  a.changes.join() === b.changes.join() &&
+  a.onAir === b.onAir;
 
 /** This computer's memory, as Electron's process.getSystemMemoryInfo() gives it (KB). */
 export interface SystemMemory {

@@ -1,9 +1,11 @@
+import type * as React from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { UpNext } from '../../../shared/engine/state';
 
 /*
- * The worlds of Through the universes are made while Next shows a slide that comes with them (alpha.31): never while
- * another change runs, and they stay for a while after, for the change that has just begun draws with them.
+ * The worlds of Through the universes are made while a presentation that is live or open has a slide that comes with
+ * them (alpha.31): never while another change runs, and they stay for a while after, for the change that has just begun
+ * draws with them.
  */
 
 const cancelled = vi.hoisted(() => vi.fn());
@@ -18,6 +20,30 @@ const code = vi.hoisted(() => ({
   whenStill: vi.fn(() => cancelled),
 }));
 const load = vi.hoisted(() => vi.fn());
+/** What the page asks of React and of the computer. */
+const page = vi.hoisted(() => ({
+  kept: [] as { deps?: readonly unknown[]; stop?: unknown; ref?: { current: unknown } }[],
+  at: 0,
+  queued: [] as (() => void)[],
+  open: [] as readonly string[],
+  reduced: false,
+}));
+vi.mock('react', async (importOriginal) => ({
+  ...(await importOriginal<typeof React>()),
+  useRef: (current: unknown) => ((page.kept[page.at++] ??= {}).ref ??= { current }),
+  useEffect: (run: () => unknown, deps: readonly unknown[]) => {
+    const kept = (page.kept[page.at++] ??= {});
+    if (kept.deps && deps.every((dep, i) => Object.is(dep, kept.deps?.[i]))) return;
+    kept.deps = deps;
+    page.queued.push(() => {
+      if (typeof kept.stop === 'function') (kept.stop as () => void)();
+      kept.stop = run();
+    });
+  },
+}));
+vi.mock('./capability', () => ({ useEffectsChip: () => true }));
+vi.mock('./page-reduced-motion', () => ({ usePageReducedMotion: () => page.reduced }));
+vi.mock('./clips-ahead', () => ({ usePointedChanges: () => page.open }));
 vi.mock('./big-moments-load', () => ({ bigMoments: { load } }));
 vi.mock('./three-effects', () => ({
   loadThreeBackends: () => Promise.resolve({ createOutputEffectBackend: 'three.js' }),
@@ -30,7 +56,7 @@ vi.mock('./once-drawn-idle', () => ({
     };
   },
 }));
-const { chipChangesAhead, comesThroughUniverses, worldsAhead } = await import('./big-moment-ahead');
+const { chipChangesAhead, useBigMomentsAhead, worldsAhead } = await import('./big-moment-ahead');
 
 let changes = false;
 beforeEach(() => {
@@ -38,6 +64,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   load.mockResolvedValue(code);
   changes = false;
+  page.kept = [];
   vi.stubGlobal('document', { querySelector: () => (changes ? {} : null) });
 });
 afterEach(() => {
@@ -108,18 +135,40 @@ it('has the changes of the chip drawn as the show stands still, and no more once
   expect(code.whenStill).toHaveBeenCalledOnce();
 });
 
-it('knows it from the engine, and of a deck’s slide or its step from the deck itself', () => {
-  const own = (kind: string) => ({ transition: { kind, durationMs: 2800 }, mode: 'instead' });
-  const next = (slide: object, more: object = {}) =>
-    ({ kind: 'slide', presentationId: 'p', slideIndex: 1, slide, ...more }) as unknown as UpNext;
-  expect(comesThroughUniverses(null)).toBe(false);
-  expect(comesThroughUniverses(next({}))).toBe(false);
-  expect(comesThroughUniverses(next({}, { universes: true }))).toBe(true);
-  const deck = { drashti: own('universes'), stepTransitions: { 2: own('universes'), 3: own('whirlwind') } };
-  expect([0, 1, 2, 3].map((step) => comesThroughUniverses(next({ deck }, { step })))).toEqual([
-    true,
-    false,
-    true,
-    false,
-  ]);
+/** A page drawn with these, its effects run as React runs them. */
+function drawnWith(next: UpNext | null, open: readonly string[] = [], reduced = false): void {
+  Object.assign(page, { at: 0, open, reduced });
+  useBigMomentsAhead(next, { width: 1920, height: 1080 });
+  for (const run of page.queued.splice(0)) run();
+}
+const slide = (...chipChanges: string[]) =>
+  ({ kind: 'slide', slideIndex: 1, slide: {}, chipChanges }) as unknown as UpNext;
+
+it('has the worlds for as long as what is live or open has them, whichever slide is next', async () => {
+  // Open in the operator's window, and nothing live yet.
+  drawnWith(null, ['dawn', 'universes']);
+  await vi.advanceTimersByTimeAsync(20);
+  expect(code.holdUniverses).toHaveBeenCalledOnce();
+  expect(code.changesAhead.mock.lastCall?.[1](), 'the others, without the worlds').toEqual(['dawn']);
+  // Live, another open, and at its last slide: the same worlds all the while.
+  drawnWith(slide('lens', 'universes'), ['dawn', 'universes']);
+  drawnWith(slide('lens', 'universes'), []);
+  expect(code.changesAhead.mock.lastCall?.[1]()).toEqual(['lens']);
+  drawnWith(null, ['universes']);
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(code.holdUniverses).toHaveBeenCalledOnce();
+  expect(code.letGoUniverses).not.toHaveBeenCalled();
+  // Chosen no more.
+  drawnWith(slide('dawn'));
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(code.letGoUniverses).toHaveBeenCalledOnce();
+});
+
+it('makes none where motion is reduced', async () => {
+  drawnWith(slide('universes'), ['universes'], true);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(load).not.toHaveBeenCalled();
+  drawnWith(slide('universes'), ['universes']);
+  await vi.advanceTimersByTimeAsync(20);
+  expect(code.holdUniverses).toHaveBeenCalledOnce();
 });

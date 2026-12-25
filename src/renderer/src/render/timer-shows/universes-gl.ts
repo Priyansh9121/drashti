@@ -290,12 +290,24 @@ class Engine {
     const { gl } = this;
     const knots = new Float32Array((across + 1) * (along + 1) * 2);
     const order = new Uint16Array(across * along * 6);
-    for (let j = 0, k = 0; j <= along; j++)
-      for (let i = 0; i <= across; i++, k += 2) knots.set([i / across, j * step], k);
-    for (let j = 0, k = 0; j < along; j++)
-      for (let i = 0; i < across; i++, k += 6) {
+    // Number by number: a small array for each of the land's 42,000 squares held the page for 50 ms.
+    let k = 0;
+    for (let j = 0; j <= along; j++)
+      for (let i = 0; i <= across; i++) {
+        knots[k++] = i / across;
+        knots[k++] = j * step;
+      }
+    k = 0;
+    for (let j = 0; j < along; j++)
+      for (let i = 0; i < across; i++) {
         const a = j * (across + 1) + i;
-        order.set([a, a + 1, a + across + 1, a + 1, a + across + 2, a + across + 1], k);
+        const under = a + across + 1;
+        order[k++] = a;
+        order[k++] = a + 1;
+        order[k++] = under;
+        order[k++] = a + 1;
+        order[k++] = under + 1;
+        order[k++] = under;
       }
     const array = gl.createVertexArray();
     gl.bindVertexArray(array);

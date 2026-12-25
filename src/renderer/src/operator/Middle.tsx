@@ -29,6 +29,7 @@ import { LineFigure } from '../ui/LineFigure';
 import { CentredPlace, EmptyState, ErrorState, Loading } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import { useRowsDrawn } from '../ui/rows-drawn';
+import { sayPointed } from './about-to-show';
 import { chooseArrangement, goLive } from './actions';
 import { setJumpRows } from './jump';
 import { Today } from './Today';
@@ -42,6 +43,11 @@ import { startToday, useToday } from './today-store';
  */
 
 export function Middle({ platform }: { platform: string }) {
+  // The screens have the slide changes of the presentation open here ready; of a playlist, Main knows itself.
+  const selectedId = useLibrary((s) => s.selectedId);
+  useEffect(() => {
+    sayPointed({ presentationId: selectedId });
+  }, [selectedId]);
   const openId = usePlaylists((s) => s.openId);
   // Today over the middle's own content (alpha.28 UI pass, P8: today-store.ts says when), which stays as it is under
   // it, hidden, so what it shows (an open playlist's place, its keys) is never let go.

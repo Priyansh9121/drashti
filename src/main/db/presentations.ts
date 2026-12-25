@@ -1002,6 +1002,27 @@ export class PresentationRepo {
     }
   }
 
+  /**
+   * The kinds of slide change stored in a presentation, each once: its own, its slides' and its decks' steps'. Read by
+   * themselves, a twentieth of what making its slides takes. CROSS JOIN keeps SQLite to this order: left to choose, it
+   * went through every slide of the library.
+   */
+  changeKinds(id: string): string[] {
+    return this.db
+      .prepare(
+        `WITH its AS (
+           SELECT s.transition, s.deck FROM slide_groups g CROSS JOIN slides s ON s.group_id = g.id
+            WHERE g.presentation_id = @id)
+         SELECT transition ->> '$.kind' FROM presentations WHERE id = @id
+         UNION SELECT transition ->> '$.kind' FROM its
+         UNION SELECT deck ->> '$.drashti.transition.kind' FROM its
+         UNION SELECT step.value ->> '$.transition.kind' FROM its, json_each(its.deck, '$.stepTransitions') step`,
+      )
+      .pluck()
+      .all({ id })
+      .filter((kind) => typeof kind === 'string');
+  }
+
   /** Remove presentations; Undo (restore) can bring them back until they are purged. Returns those removed. */
   remove(ids: readonly string[]): string[] {
     const stmt = this.db.prepare(

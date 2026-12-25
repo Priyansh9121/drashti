@@ -130,7 +130,7 @@ import {
   stepsLeft,
 } from './deck-steps';
 import { deckClips, lastChange, lastStep, stepOf } from '../../shared/deck-show';
-import { type ChipChange, isChipChange } from '../../shared/phase2-transition-registry';
+import { type ChangeAhead, isChangeAhead } from '../../shared/phase2-transition-registry';
 import { asPressed, drawnLength } from '../../shared/transition-registry';
 import { type DeckSlide, nativeDeckMotion } from '../../shared/deck';
 import {
@@ -2720,7 +2720,7 @@ export class ShowEngine {
   }
 
   /** The changes that a graphics chip draws, of this slide first and then of the others: each once. */
-  private chipChangesOf(order: PlayOrder, first: PlayedSlide): ChipChange[] {
+  private chipChangesOf(order: PlayOrder, first: PlayedSlide): ChangeAhead[] {
     // Drashti's default is read from the settings: once for all the slides, not once for each.
     const all = { ...order, transition: order.transition ?? this.options.defaultTransition?.() ?? CUT };
     const kinds = [first, ...order.slides].flatMap((played) => {
@@ -2728,7 +2728,7 @@ export class ShowEngine {
       const own = [drashti, ...Object.values(stepTransitions ?? {})].map((deck) => deck?.transition.kind);
       return [...own, this.transitionFor(all, played)?.kind];
     });
-    return [...new Set(kinds)].filter((kind) => kind !== undefined && isChipChange(kind));
+    return [...new Set(kinds)].filter((kind) => kind !== undefined && isChangeAhead(kind));
   }
 
   /** How a slide or a timer asked for now comes on, over what is up (shared/transition-registry.ts asPressed). */
@@ -3788,7 +3788,9 @@ export class ShowEngine {
       layer.presentationId === live.presentationId &&
       layer.slideIndex === live.slideIndex &&
       stepsLeft(layer)
-    )
+    ) {
+      const order = this.source.order(live.presentationId, live.arrangementId);
+      const played = order?.slides[live.slideIndex];
       return {
         kind: 'slide',
         presentationId: layer.presentationId,
@@ -3796,9 +3798,11 @@ export class ShowEngine {
         slide: layer.slide,
         background: null,
         step: stepOf(layer) + 1,
+        ...(order && played ? this.saysChanges(order, played) : {}),
         itemId: null,
         notes: layer.notes,
       };
+    }
     if (live.presentationId !== null && live.slideIndex !== null) {
       const order = this.source.order(live.presentationId, live.arrangementId);
       // Repeat Slides, and a presentation that loops (alpha.27), come round to their first slide after their last.
@@ -3834,6 +3838,11 @@ export class ShowEngine {
     return null;
   }
 
+  private saysChanges(order: PlayOrder, first: PlayedSlide): { chipChanges?: ChangeAhead[] } {
+    const chipChanges = this.chipChangesOf(order, first);
+    return chipChanges.length > 0 ? { chipChanges } : {};
+  }
+
   private slideUpNext(
     presentationId: string,
     order: PlayOrder,
@@ -3850,7 +3859,6 @@ export class ShowEngine {
     const bg = cue?.background;
     const missing = missingFile(played, up);
     const unheard = missingSound(played, sound);
-    const changes = this.chipChangesOf(order, played);
     return {
       kind: 'slide',
       presentationId,
@@ -3865,9 +3873,7 @@ export class ShowEngine {
       ...(unheard !== null ? { soundMissing: unheard } : {}),
       // A deck's slide comes in at its first step (Session 54, C2).
       ...(played.slide.deck ? { step: 0 } : {}),
-      // Its worlds are made ready ahead (alpha.31).
-      ...(this.transitionFor(order, played)?.kind === 'universes' ? { universes: true as const } : {}),
-      ...(changes.length > 0 ? { chipChanges: changes } : {}),
+      ...this.saysChanges(order, played),
       itemId,
       notes: played.notes,
     };

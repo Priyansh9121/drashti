@@ -111,6 +111,10 @@ export type ChipChange = Extract<Phase2TransitionKind, `gl-${string}` | HallMove
 export const isChipChange = (kind: string): kind is ChipChange =>
   isPhase2Transition(kind) && (kind.startsWith('gl-') || isHallMove(kind) || kind === 'whirlwind');
 export const CHIP_CHANGES: readonly ChipChange[] = PHASE2_TRANSITION_KINDS.filter(isChipChange);
+/** Those, and Through the universes, whose worlds take longer still: all that is made ready before it is wanted. */
+export type ChangeAhead = ChipChange | 'universes';
+export const isChangeAhead = (kind: string): kind is ChangeAhead =>
+  kind === 'universes' || isChipChange(kind);
 
 /** How long one of these is drawn, whatever it was saved with. */
 export const phase2Length = (kind: Phase2TransitionKind, durationMs: number): number =>

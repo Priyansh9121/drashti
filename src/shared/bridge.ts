@@ -550,8 +550,8 @@ export interface DrashtiBridge {
     dispatch(command: EngineCommand): Promise<CommandResult>;
     /**
      * The operator's pointer on a slide's row, or null (C3, Session 58: Q57-26): the screens load that deck slide's
-     * first clip ahead. Or come to a lower third's or a timer's row (alpha.31): they make that one ready. Only the
-     * operator window may.
+     * first clip ahead. Or come to a lower third's or a timer's row (alpha.31): they make that one ready. Or which
+     * presentations are open: they make their slide changes ready. Only the operator window may.
      */
     pointAt(target: PointAt | PointAtRow | null): Promise<null>;
   };
