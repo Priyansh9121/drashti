@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { outputsToChoose } from '../../../shared/video-and-sound/sound-devices';
 import { Select } from '../ui/panels/Field';
 import { Notice } from '../ui/dialogs/Notice';
 import { SectionTitle } from '../ui/panels/Panel';
@@ -24,8 +25,7 @@ export function SoundOutput() {
       </section>
     );
   const { chosen, devices, state, checked } = status;
-  // "Default - ..." is the same as the system default below.
-  const listed = devices.filter((d) => d.id !== 'default');
+  const listed = outputsToChoose(devices, chosen);
   const missing = state === 'missing' && chosen !== null;
   const value = chosen ? (listed.find((d) => d.label === chosen.label)?.id ?? chosen.id) : '';
   return (

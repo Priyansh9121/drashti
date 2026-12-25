@@ -1,4 +1,5 @@
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 import {
@@ -9,6 +10,7 @@ import {
   type VideoAnalysis,
   type VideoAnalysisResult,
 } from '../../../shared/video-and-sound/video-analysis';
+import { throughLockLater } from '../../files/state-file';
 import { libraryInput } from '../../media/playing/ffmpeg-input';
 import type { DetailsRow } from '../../media/playing/media-details';
 import type { ConvertService, CopyOptions } from '../plan/convert-service';
@@ -54,6 +56,8 @@ const keptSchema = z
   )
   .max(200);
 type Kept = z.infer<typeof keptSchema>[number];
+/** What was made, under its name. Windows: something may be reading the new file for a moment (a virus scanner). */
+const keepAs = (part: string, file: string) => throughLockLater(() => rename(part, file));
 class AnalysisFailure extends Error {
   constructor(readonly words: string) {
     super(words);
@@ -377,11 +381,10 @@ export class VideoAnalysisService {
         throw new AnalysisFailure('The video changed or was removed. Open its editor again.');
       const tmp = join(this.dir, `${key}.part`);
       writeFileSync(tmp, JSON.stringify(artifact));
-      renameSync(tmp, join(this.dir, `${key}.json`));
+      await keepAs(tmp, join(this.dir, `${key}.json`));
       entry.state = 'ready';
       entry.note = null;
-      this.requested.delete(key);
-      this.keep();
+      this.forget(key);
       this.prune(key);
     } catch (error) {
       entry.state = 'failed';
@@ -463,7 +466,7 @@ export class VideoAnalysisService {
         throw new AnalysisFailure('The video changed or was removed. Open its editor again.');
       const tmp = join(this.dir, `${key}.part`);
       writeFileSync(tmp, JSON.stringify(visual));
-      renameSync(tmp, join(this.dir, `${key}.json`));
+      await keepAs(tmp, join(this.dir, `${key}.json`));
       return visual;
     };
     const promise = make();

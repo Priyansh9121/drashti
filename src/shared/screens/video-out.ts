@@ -19,6 +19,12 @@ export const VIDEO_OUT_DEFAULT_NAME = 'Drashti';
 /** Letters (with their vowel signs) and digits of any script, spaces and a few marks: a name receivers can show. */
 const NAME = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._()-]*$/u;
 
+/**
+ * Whether Spout's program can carry the name: Windows gives a program like it its words in the computer's old letters,
+ * so any other script reached the other software as question marks.
+ */
+export const spoutCarries = (name: string): boolean => /^[ -~]*$/u.test(name);
+
 export const videoOutNameSchema = z.string().trim().min(1).max(VIDEO_OUT_NAME_MAX).regex(NAME);
 
 export const videoOutSettingsSchema = z.object({

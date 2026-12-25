@@ -2,7 +2,7 @@ import { preparationLaunch, PRIORITY_FAILURE_EXIT } from '../lighter-copies/prep
 import { type ChildProcess, type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import type { DisplayCandidate, DisplayResult } from '../../media/pictures/display-copies';
-import { existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs';
 import { rename } from 'node:fs/promises';
 import { constants, getPriority, setPriority } from 'node:os';
 import { basename, dirname, extname, join, relative } from 'node:path';
@@ -12,6 +12,7 @@ import { isHevc } from '../../../shared/video-and-sound/convert';
 import { formatBytes } from '../../../shared/words/format';
 import type { ImportIssue } from '../../../shared/library/import';
 import type { Db } from '../../db/base/database';
+import { renameThroughLock, throughLockLater } from '../../files/state-file';
 import { CONVERTING_DIR, MediaStore, sha256File } from '../../import/media/media-store';
 import { libraryInput } from '../../media/playing/ffmpeg-input';
 import { alphaTold } from '../../media/playing/ffmpeg-words';
@@ -1130,7 +1131,8 @@ export class ConvertService {
     const dest = join(this.deps.mediaDir, rel);
     mkdirSync(join(dest, '..'), { recursive: true });
     if (existsSync(dest)) removeQuietly(tmp);
-    else renameSync(tmp, dest);
+    // Windows: something may be reading the new file for a moment (a virus scanner). The same turn as the last look.
+    else renameThroughLock(tmp, dest);
     const db = this.deps.db;
     const base = basename(row.name, extname(row.name));
     const size = job.maxHeight === undefined ? '' : ` (${String(job.maxHeight)}p)`;
@@ -1966,8 +1968,9 @@ export class ConvertService {
       // Publish a show-gated copy in the same turn as the last activity check.
       job.copy?.finish?.(tmp);
       job.copy?.beforePublish?.(tmp, dest);
-      if (job.waitForShow) renameSync(tmp, dest);
-      else await rename(tmp, dest);
+      // Windows: something may be reading the new file for a moment (a virus scanner).
+      if (job.waitForShow) renameThroughLock(tmp, dest);
+      else await throughLockLater(() => rename(tmp, dest));
     } catch {
       removeQuietly(tmp);
       done({

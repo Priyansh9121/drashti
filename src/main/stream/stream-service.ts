@@ -42,6 +42,7 @@ import { KEYS_KEPT_SETTING, NO_SECURE_STORAGE, type StreamKeyStore } from './key
 import { safeAddress } from './redact';
 import type { StreamWorker } from './stream-worker';
 import { MAC_AUTHORITIES, streamAuthorities } from './tls';
+import { renameThroughLock } from '../files/state-file';
 import { pageAlive } from '../windows/send';
 import { DRAIN_MS, type ToStreamWorker, type WorkerStatus } from './worker/protocol';
 import { NO_SOUND_MS, type NoSound, NoSoundWatch } from './sound/no-sound';
@@ -50,7 +51,7 @@ import { type SoundQuit, SoundRecording } from './sound/sound-recording';
 import { heardFrom, PictureWatch } from './recording/picture-watch';
 import { RestartCap } from './restart-cap';
 import { QUIT_STREAM_MS, type StreamQuitEnd } from './quit-hold';
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileStamp } from '../../shared/words/format';
 import { parsePlain } from '../../shared/words/plain-parse';
@@ -1401,10 +1402,11 @@ export class StreamService {
     // A status the worker sent before it read the latest Record (bh-review, 16 Dec): about the recording before,
     // which a full disk stopped. It neither lets go of the new one nor says so again.
     const before = this.recordWanted && r.ask !== this.recordAsk;
-    if (this.recordWanted && !before && r.state === 'off' && r.message) {
+    const ended = this.recordWanted && !before && r.state === 'off' && r.message;
+    if (ended) {
       // The worker stopped the recording (the disk is nearly full): the stream goes on.
       this.recordWanted = false;
-      this.deps.notice(r.message);
+      this.deps.notice(ended);
     }
     this.recording = {
       ...this.recording,
@@ -1416,7 +1418,8 @@ export class StreamService {
       secondsLeft: left,
       message: status.error ?? (before ? null : r.message),
     };
-    this.saveState();
+    // A report comes each second: Main waits for a lock only when this one ended the recording.
+    this.saveState(ended ? undefined : []);
     this.changed();
     if (!this.videoInUse()) this.settleWorker();
     else this.checkPicture(status);
@@ -1689,7 +1692,8 @@ export class StreamService {
 
   private startHeartbeat(): void {
     this.heartbeat ??= setInterval(() => {
-      if (this.videoInUse()) this.saveState();
+      // Refused, the next one is 5 s away: Main never waits for it during the show.
+      if (this.videoInUse()) this.saveState([]);
       else if (this.heartbeat) {
         clearInterval(this.heartbeat);
         this.heartbeat = null;
@@ -1697,8 +1701,12 @@ export class StreamService {
     }, 5000);
   }
 
-  /** What is going on, kept on disk (no key): after a crash, Drashti knows to go live again. */
-  private saveState(): void {
+  /**
+   * What is going on, kept on disk (no key): after a crash, Drashti knows to go live again. A change (End, Stop, Go
+   * live, Record, a recording that ended by itself) waits through a moment's Windows lock (state-file.ts, `lockWaits`):
+   * lost, a crash would put the ended stream on air again.
+   */
+  private saveState(lockWaits?: readonly number[]): void {
     try {
       let profileId: string;
       try {
@@ -1718,7 +1726,7 @@ export class StreamService {
       };
       const tmp = `${this.deps.stateFile}.tmp`;
       writeFileSync(tmp, JSON.stringify(state));
-      renameSync(tmp, this.deps.stateFile);
+      renameThroughLock(tmp, this.deps.stateFile, lockWaits);
     } catch (error) {
       this.deps.log('warn', `The stream's state could not be kept: ${String(error)}`);
     }
