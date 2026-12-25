@@ -24,7 +24,12 @@ class El {
 }
 
 beforeEach(() => {
-  vi.stubGlobal('HTMLInputElement', class {});
+  vi.stubGlobal(
+    'HTMLInputElement',
+    class {
+      readonly type = '';
+    },
+  );
   vi.stubGlobal('document', { activeElement: null });
 });
 afterEach(() => vi.unstubAllGlobals());
