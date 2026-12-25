@@ -2721,10 +2721,12 @@ export class ShowEngine {
 
   /** The changes that a graphics chip draws, of this slide first and then of the others: each once. */
   private chipChangesOf(order: PlayOrder, first: PlayedSlide): ChipChange[] {
+    // Drashti's default is read from the settings: once for all the slides, not once for each.
+    const all = { ...order, transition: order.transition ?? this.options.defaultTransition?.() ?? CUT };
     const kinds = [first, ...order.slides].flatMap((played) => {
       const { drashti, stepTransitions } = played.slide.deck ?? {};
       const own = [drashti, ...Object.values(stepTransitions ?? {})].map((deck) => deck?.transition.kind);
-      return [...own, this.transitionFor(order, played)?.kind];
+      return [...own, this.transitionFor(all, played)?.kind];
     });
     return [...new Set(kinds)].filter((kind) => kind !== undefined && isChipChange(kind));
   }

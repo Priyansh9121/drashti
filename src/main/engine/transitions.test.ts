@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { DeckNativeTransition } from '../../shared/deck-transition';
 import type { SlideCue } from '../../shared/library';
 import type { Transition } from '../../shared/model';
@@ -34,12 +34,14 @@ function setup(appDefault: Transition = { kind: 'cut', durationMs: 0 }) {
   source.set('plain', [textSlide('x', 'Plain'), textSlide('y', 'Plain two')]);
   let clock = 10_000;
   let fallback = appDefault;
+  const defaultTransition = vi.fn(() => fallback);
   const engine = new ShowEngine(source, new RecordingTransport(), () => (clock += 10), undefined, {
-    defaultTransition: () => fallback,
+    defaultTransition,
   });
   return {
     engine,
     source,
+    defaultTransition,
     setDefault: (t: Transition) => {
       fallback = t;
     },
@@ -93,6 +95,21 @@ describe('transitions', () => {
     expect(engine.current.next).toMatchObject({ chipChanges: ['lens'] });
     engine.dispatch({ type: 'goLive', presentationId: 'p', slideIndex: 0 });
     expect(engine.current.next).not.toHaveProperty('chipChanges');
+  });
+
+  it('ask Drashti’s default as often for a long presentation as for a short one', () => {
+    const { engine, source, defaultTransition } = setup({ kind: 'dawn', durationMs: 1000 });
+    const asked = [2, 400].map((slides) => {
+      source.set(
+        'long',
+        Array.from({ length: slides }, (_, i) => textSlide(`s${String(i)}`, 'Words')),
+      );
+      defaultTransition.mockClear();
+      engine.dispatch({ type: 'goLive', presentationId: 'long', slideIndex: 0 });
+      expect(engine.current.next).toMatchObject({ chipChanges: ['dawn'] });
+      return defaultTransition.mock.calls.length;
+    });
+    expect(asked[1]).toBe(asked[0]);
   });
 
   it('come from the slide, else the presentation, else Drashti’s default; a cut is left out', () => {

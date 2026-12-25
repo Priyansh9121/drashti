@@ -22,6 +22,7 @@ const seen = vi.hoisted(() => ({
   layers: {} as object,
   timers: [] as object[],
   now: 0,
+  scenes: [] as number[][],
 }));
 const backend = vi.hoisted(() => (): OutputEffectBackend => {
   seen.held++;
@@ -35,7 +36,13 @@ const backend = vi.hoisted(() => (): OutputEffectBackend => {
     dispose: () => seen.held--,
   };
 });
-vi.mock('./hall-moves', () => ({ createHallMoveBackend: () => backend() }));
+// Only the scene that stands alone: asked for the backend, whose surface the hall's changes share, this would fail.
+vi.mock('./hall-moves', () => ({
+  createHallMoveScene: (doc: Document, width: number, height: number) => {
+    seen.scenes.push([width, height]);
+    return backend();
+  },
+}));
 vi.mock('./whirlwind31', async (original) => ({
   ...(await original<typeof Whirlwind>()),
   createWhirlwindBackend31: () => backend(),
@@ -86,7 +93,17 @@ function page() {
 const WATER = CHIP_CHANGES.filter((kind) => !kind.startsWith('gl-') && kind !== 'whirlwind');
 
 beforeEach(() => {
-  Object.assign(seen, { drawn: [], held: 0, most: 0, fails: '', slow: 3, layers: {}, timers: [], now: 0 });
+  Object.assign(seen, {
+    drawn: [],
+    held: 0,
+    most: 0,
+    fails: '',
+    slow: 3,
+    layers: {},
+    timers: [],
+    now: 0,
+    scenes: [],
+  });
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -111,6 +128,7 @@ it('draws each once, a program at a time and none before it is there, first thos
   } while (left === 'more');
   expect(seen.drawn.slice(0, 2)).toEqual(['dawn', 'page']);
   expect([...seen.drawn].sort()).toEqual(CHIP_CHANGES.map((kind) => kind.replace('gl-', '')).sort());
+  expect(seen.scenes).toEqual([[480, 270]]);
   // One for each of the eight, three for Whirlwind; the seven "gl-" ones are three.js's own.
   expect(calls).toMatchObject({ programs: WATER.length + 3, early: 0, most: 480 });
   ahead.rest?.();
@@ -163,8 +181,8 @@ describe('with a countdown up', () => {
       expect(said).toEqual(['more']);
       expect(steps.length).toBeGreaterThan(20);
       for (const [i, at] of steps.entries()) {
-        expect(at % 1000).toBeGreaterThanOrEqual(300);
-        expect(at % 1000).toBeLessThanOrEqual(600);
+        expect(at % 1000).toBeGreaterThanOrEqual(450);
+        expect(at % 1000).toBeLessThanOrEqual(800);
         if (i > 0) expect(at - (steps[i - 1] ?? 0)).toBeGreaterThanOrEqual(1000);
       }
     }

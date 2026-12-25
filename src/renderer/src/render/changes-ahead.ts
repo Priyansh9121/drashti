@@ -9,7 +9,7 @@ import { getCurrentEngineState } from '../engine/engine-store';
 import { engineNow } from './clock';
 import { sizeCanvas } from './gpu-release';
 import { HALL_MOVE_SHADERS, HALL_MOVE_VERTEX } from './hall-move-shaders';
-import { createHallMoveBackend } from './hall-moves';
+import { createHallMoveScene } from './hall-moves';
 import type { OutputEffectBackend } from './output-effect-session';
 import type { Ahead, Left } from './when-still';
 import {
@@ -34,9 +34,12 @@ const PAUSE_MS = 100;
 /** So many turns at most it is waited for; a chip that never says so is let make the rest as it draws. */
 const TURNS = 60;
 
-/** Beside a countdown: this long after its figure turned, and this long before it turns again; never in its last minute. */
-const AFTER_MS = 300;
-const BEFORE_MS = 400;
+/**
+ * Beside a countdown: this long after a second began, for its figure is drawn up to 250 ms late (AudienceTimer.tsx), and
+ * this long before the next one; never in its last minute.
+ */
+const AFTER_MS = 450;
+const BEFORE_MS = 200;
 const LAST_MS = 60_000;
 /**
  * The second in which the figure of the countdown that is up stands still now, for one step at the most; null: none is
@@ -55,6 +58,19 @@ function standingSecond(now: number): number | Left | null {
 }
 
 type Make = (canvas: HTMLCanvasElement) => OutputEffectBackend;
+/**
+ * The eight on a surface of their own, not the one that the hall's changes share: a Next pressed meanwhile would find
+ * that one small, and its first frame would wait for a new size.
+ */
+const hallMovesApart: Make = ({ ownerDocument, width, height }) => {
+  const scene = createHallMoveScene(ownerDocument, width, height);
+  return {
+    draw: (kind, { incoming, outgoing }) =>
+      isHallMove(kind) &&
+      Boolean(incoming && outgoing && scene.draw(kind, 1, outgoing, incoming, width, height)),
+    dispose: scene.dispose,
+  };
+};
 
 /** `aspect`: the show's shape. `used`: what the slides now open come on with. `makeGl`: what draws the "gl-" ones. */
 export function changesAhead(
@@ -96,7 +112,7 @@ export function changesAhead(
   function* drawn(kind: ChipChange): Parts<void> {
     let make = makeGl;
     if (isHallMove(kind)) {
-      make = createHallMoveBackend;
+      make = hallMovesApart;
       yield* programs([[HALL_MOVE_VERTEX, HALL_MOVE_SHADERS[kind]]]);
     } else if (kind === 'whirlwind') {
       make = createWhirlwindBackend31;
