@@ -344,21 +344,22 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
                 >
                   Edit slides
                 </Button>
-                {/* How they come in, for all of them. Where there is no room for it, its menu's alone. */}
+                {/* How they come in, for all of them: where it would take the name's room, in its menu alone. */}
                 {rows.length > 0 && (
-                  <Button
-                    size="sm"
-                    icon={Sparkles}
-                    data-testid="slide-changes"
-                    aria-haspopup="dialog"
-                    title="How the slides come in on the screens"
-                    className="hidden @min-[44rem]/slides:inline-flex"
-                    onClick={() => {
-                      setChanging(true);
-                    }}
-                  >
-                    Slide changes
-                  </Button>
+                  <span className="hidden @min-[27rem]/slides:contents">
+                    <Button
+                      size="sm"
+                      icon={Sparkles}
+                      data-testid="slide-changes"
+                      aria-haspopup="dialog"
+                      title="How the slides come in on the screens"
+                      onClick={() => {
+                        setChanging(true);
+                      }}
+                    >
+                      Slide changes
+                    </Button>
+                  </span>
                 )}
                 {/* Session 50: Delete… for the presentation open here, with Undo (Session 55: asked first only when it is
                 up or in a playlist). Pro Mode only, as the whole middle is. */}

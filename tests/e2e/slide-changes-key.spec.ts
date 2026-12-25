@@ -134,27 +134,26 @@ test('a PDF: Slide changes stands beside Edit slides, is for all its pages, and 
   try {
     const id = await programme(win);
     const slides = await openHere(win, 'Placeholder programme');
+    const key = slides.getByRole('button', { name: 'Slide changes', exact: true });
     for (const size of SIZES) {
       await sizeOperatorWindow(app, win, size);
-      await expect(slides.getByRole('button', { name: 'Edit slides' })).toBeVisible();
       await wholeInItsRow(
-        slides.getByRole('button', { name: 'Slide changes', exact: true }),
+        slides.getByRole('button', { name: 'Edit slides' }),
         slides.getByTestId('slides-actions'),
       );
-      await slides.getByRole('button', { name: 'Slide changes', exact: true }).click();
+      // Beside it, or where there is no room for it in its menu; there by the same words at any size.
+      await expect(key).toHaveCount(size.width > 1100 ? 1 : 0);
+      await slides.getByTestId('presentation-menu').click();
+      await win.getByRole('menuitem', { name: 'Slide changes…' }).click();
       await expect(gallery(win)).toContainText(`For all ${String(PAGES)} pages`);
       await win.keyboard.press('Escape');
       await expect(gallery(win)).toHaveCount(0);
-      // In its menu too, by the same words.
-      await slides.getByTestId('presentation-menu').click();
-      await expect(win.getByRole('menuitem', { name: 'Slide changes…' })).toBeVisible();
-      await win.keyboard.press('Escape');
     }
 
     await slides.getByTestId('slide-thumb').first().click();
     await settled(win, hall);
     const before = await shown(win, hall);
-    await slides.getByRole('button', { name: 'Slide changes', exact: true }).click();
+    await key.click();
     await tile(win, 'universes').click();
     await expect(gallery(win)).toHaveCount(0);
     await expect(win.getByTestId('undo-removal')).toContainText(
@@ -264,6 +263,7 @@ test('an ordinary presentation, by the keyboard alone: a slide with its own keep
     await key.focus();
     await win.keyboard.press('Enter');
     const tick = gallery(win).getByLabel('1 slide has its own; use this for it too');
+    await expect(tile(win, 'universes'), 'the one it has').toBeFocused();
     await win.keyboard.press('Tab');
     await expect(tick).toBeFocused();
     await win.keyboard.press('Space');
