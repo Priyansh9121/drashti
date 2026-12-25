@@ -304,7 +304,7 @@ export function Header({
               data-follow-row31=""
               data-card="screens"
               data-chosen={screensOpen ? '' : undefined}
-              className={`${GROUP_BUTTON} px-1.25! min-[1200px]:pr-2! min-[1200px]:pl-2.5!`}
+              className={`${GROUP_BUTTON} px-1.25! min-[1200px]:pr-2! min-[1200px]:pl-1!`}
             >
               Screens
             </Button>

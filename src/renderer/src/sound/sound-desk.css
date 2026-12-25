@@ -9,6 +9,7 @@
   border-top: 1px solid var(--window-line);
   background: var(--window-panel);
   color: var(--window-words);
+  container: sound-desk / inline-size;
 }
 
 .sound-desk__playback {
@@ -42,6 +43,14 @@
   align-items: start;
   gap: 8px;
   padding: 4px 8px;
+}
+
+/* Where there is room, Audio's own things stand together, clear of Video's name. */
+@container sound-desk (width >= 340px) {
+  .sound-desk [data-testid='sound-levels'] {
+    grid-template-columns: minmax(0, calc(50% + 4px)) minmax(0, 1fr);
+    column-gap: 20px;
+  }
 }
 
 .sound-desk [data-testid='sound-levels'] > * {
@@ -154,6 +163,14 @@
       min-width: 42px;
       height: 42px;
       margin-block: -2px -16px;
+    }
+    /* With room it stands by its own Mute key, 8 px before it. */
+    @container sound-desk (width >= 340px) {
+      & > .level-knob,
+      & > .level-turn {
+        justify-self: end;
+        margin-inline-end: 4px;
+      }
     }
     /* Where the sound goes stands before Audio's name. */
     &[data-testid='sound-level-audio'] {

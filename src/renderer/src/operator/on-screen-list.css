@@ -18,10 +18,15 @@
     gap: 12px;
     min-width: 0;
     min-height: clamp(22px, calc((100cqh - 46px) / 6), 34px);
-    padding-inline: 4px;
     font-size: 14px;
     &[data-up] {
       font-weight: 700;
+    }
+  }
+  /* In one column a fine line leads from each word to its state. */
+  @container (height >= 180px) {
+    & li + li {
+      box-shadow: inset 0 1px 0 var(--console-ln);
     }
   }
   /* A ring for what is off, a full disc for what is up: edges alone, which a contrast theme keeps. */
@@ -37,7 +42,6 @@
   }
   & .on-screen-state {
     font-size: 13px;
-    font-weight: 400;
   }
   @container (height < 180px) {
     padding-top: 6px;
@@ -70,6 +74,7 @@
       right: 12px;
       height: 16px;
       min-height: 0;
+      box-shadow: none;
     }
     @container (height < 180px) {
       top: 6px;

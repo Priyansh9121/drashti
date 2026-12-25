@@ -469,9 +469,6 @@
       background: var(--console-live) border-box;
       opacity: 1;
     }
-    & .on-screen-state {
-      color: var(--console-quiet-s1);
-    }
 
     /* 7. Small titles: the words alone, smaller. */
     & [data-zone='left'] [data-strip] :is(h2, h3).font-display {
