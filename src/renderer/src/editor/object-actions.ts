@@ -6,8 +6,15 @@ import { copyElements, pasteElements } from './clipboard';
 import { commit, sayDone, useEditor } from './editor-store';
 import { type Alignment, boundsOf, centerOf, unionOf } from './geometry';
 import type { Arrange } from './ops';
-import { arrange, deleteElements, duplicateElements, findSlide, mapElements, rotateElements } from './ops';
-import { slideWord } from './slide-actions';
+import {
+  arrange,
+  deleteElements,
+  duplicateElements,
+  findSlide,
+  mapElements,
+  rotateElements,
+  slideWord,
+} from './ops';
 import { finishTextEditing } from './TextBoxEditor';
 
 /*

@@ -7202,9 +7202,10 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     lookFor: (themeId, size) => themeLook(themes.themeOrDefault(themeId), size.width, size.height),
     changed: contentChanged,
     // A save in the editor's window: one change for the operator window's Undo.
-    saved: (saved) => {
-      sendToOperator(IPC.slideEditor.edited, saved);
+    saved: (saved, e) => {
+      if (editorWindow.isPage(e.sender)) sendToOperator(IPC.slideEditor.edited, saved);
     },
+    editorOpen: () => editorWindow.isOpen(),
   });
   sourcePreparing = () => slideEdits.sourcePreparing();
   /** Make a slide…'s keeping (set below, where the open playlist is known). */

@@ -225,8 +225,8 @@ test('slides: several ticked, moved, copied and taken out, with Undo; a new one 
 
 test('how a slide comes in; then saved, closed, and asked about before anything is thrown away', async () => {
   await open();
-  const comes = editor.getByTestId('motion-transition');
-  await tabTo('How this slide comes in', comes);
+  const comes = editor.getByTestId('slide-changes');
+  await tabTo('Slide changes…', comes);
   await press('Enter');
   const tile = ed.locator('[data-testid="transition-gallery"] [data-kind="dissolve"]');
   await expect(tile).toBeVisible();
@@ -234,7 +234,7 @@ test('how a slide comes in; then saved, closed, and asked about before anything 
     await press('ArrowRight');
   await expect(tile, 'the arrows come to Dissolve').toBeFocused();
   await press('Enter');
-  await expect(comes).toHaveValue('dissolve');
+  await expect(editor.getByText('Fade for this slide.')).toBeVisible();
   await expect(comes, 'back where it came from').toBeFocused();
   // Out by Escape with a change: asked, and Escape again goes back to the slides.
   await press('Escape');

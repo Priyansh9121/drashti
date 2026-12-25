@@ -166,7 +166,7 @@ test('the slide editor, a picture of everything in it', async () => {
     await shot(ed, 'new-words');
     await free();
   });
-  await press('motion-transition', 'comes-in');
+  await press('slide-changes', 'comes-in');
   await ed.keyboard.press('Escape');
   await press('editor-more', 'all-tools');
   for (const name of ['Words', 'Insert', 'Arrange', 'Design', 'Motion', 'Slides'])
