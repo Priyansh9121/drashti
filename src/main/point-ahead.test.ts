@@ -81,8 +81,20 @@ function setUp() {
 }
 
 it('gives each page that asks a place of its own, the same each time', () => {
-  const placeOf = places();
+  const placeOf = places(() => true);
   expect([31, 7, 31, 12, 7].map(placeOf)).toEqual([0, 1, 0, 2, 1]);
+});
+
+it('gives the place of a page that is gone to the next: a stream opened again and again never has the hall’s', () => {
+  const hall = 3;
+  let stream = hall;
+  const placeOf = places((page) => page === hall || page === stream);
+  expect(placeOf(hall)).toBe(0);
+  for (let opened = 1; opened <= 9; opened++) {
+    stream = hall + opened;
+    expect(placeOf(stream)).toBe(1);
+    expect(placeOf(hall)).toBe(0);
+  }
 });
 
 describe('PointAhead', () => {

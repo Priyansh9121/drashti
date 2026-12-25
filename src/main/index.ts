@@ -7004,7 +7004,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
   airChanged = () => {
     pointAhead.update();
   };
-  const placeOf = places();
+  const placeOf = places((id) => allContents.fromId(id) !== undefined);
   handle(IPC.output.getPointed, ({ sender }) => ({
     ...(manager.screenIdFor(sender.id) !== undefined || streaming.isProgram(sender)
       ? pointAhead.current()

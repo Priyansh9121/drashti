@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, net, powerMonitor, protocol, shell } from 'electron';
+import { app, BrowserWindow, dialog, net, powerMonitor, protocol, shell, webContents } from 'electron';
 import {
   controllerArea,
   controllerRequestSchema,
@@ -1232,7 +1232,7 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
     const screenId = manager.screenIdFor(event.sender.id);
     return screenId ? contextFor(screenId) : null;
   });
-  const placeOf = places();
+  const placeOf = places((id) => webContents.fromId(id) !== undefined);
   handle(IPC.output.getPointed, ({ sender }) => ({
     ...(manager.screenIdFor(sender.id) !== undefined ? pointed : NOTHING_POINTED),
     place: placeOf(sender.id),
