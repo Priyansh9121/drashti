@@ -9,6 +9,7 @@ import {
   TEMPLATE_QUICK_WORDS,
   toggleQuickWord,
 } from './lower-third-search';
+import { LOWER_THIRD_ANIMATIONS } from './lower-third-animations';
 import { OFFERED_LIST } from './lower-third-studio';
 import { LOWER_THIRD_TEMPLATES } from './lower-third-templates';
 
@@ -53,6 +54,24 @@ describe('finding an animation: the ways in and out, by their plain words', () =
     expect(found).toEqual(order.filter((id) => found.includes(id)));
     expect(ins('bounc')).toContain('bounce-up-steady');
   });
+
+  it.each(['in', 'out'] as const)(
+    'by their names, going %s: "fade", "slide left", "bounce" and "typewriter"; nothing asked is all of them, nothing found is none',
+    (side) => {
+      const names = (query: string) => findAnimations(query, side).map((o) => o.animation.name);
+      expect(names('fade').length).toBeGreaterThan(10);
+      expect(names('fade')).toContain('Fade in');
+      expect(names('slide left')).toEqual(
+        expect.arrayContaining(['Slide in from left', 'Slide in line by line from left']),
+      );
+      expect(names('slide left')).not.toContain('Slide in from right');
+      expect(names('bounce')).toEqual(expect.arrayContaining(['Bounce up', 'Bounce in from left', 'Pop in']));
+      expect(names('typewriter')).toContain('Type letter by letter');
+      expect(names('BOUNC')).toEqual(names('bounce'));
+      expect(names('')).toHaveLength(LOWER_THIRD_ANIMATIONS.length);
+      expect(names('zzzqqq')).toEqual([]);
+    },
+  );
 
   it('everyday words: fast is quick, medium is steady, below is up, above is down, center is centre', () => {
     expect(ins('fast').length).toBeGreaterThan(0);

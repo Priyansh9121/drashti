@@ -10,7 +10,6 @@ import {
   isLowerThirdAnimation,
   LOWER_THIRD_ANIMATIONS,
   REST,
-  searchAnimations,
 } from './lower-third-animations';
 import { DESIGN_MOTIONS } from './lower-third-design-motions';
 import { CHOREOGRAPHY_IDS } from './lower-third-choreographies';
@@ -137,8 +136,8 @@ describe('the studio’s animations', () => {
     ])
       expect(names, name).toContain(name);
     expect(new Set(names).size).toBe(names.length);
-    expect(searchAnimations('blur').length).toBeGreaterThan(20);
-    expect(searchAnimations('reveal word').map((a) => a.name)).toContain('Reveal word by word');
+    expect(findAnimations('blur', 'in').length).toBeGreaterThan(20);
+    expect(findAnimations('reveal word', 'in').map((o) => o.animation.name)).toContain('Reveal word by word');
   });
 
   it('every one at its first, middle and last frame, in and out: valid, starting unseen and ending at rest; only the blurs blur', () => {
