@@ -14,7 +14,7 @@ import { videoCueReady } from '../../../shared/video-and-sound/video-cue';
 import { usePractice } from '../practice/practice-store';
 import { useMode } from './top-bar/mode-store';
 import { showKeysSheet } from './keys/keys-sheet-store';
-import { useNotice } from './notices/notice-store';
+import { answered, useNotice } from './notices/notice-store';
 // logo-store uses dispatch from here; both only call each other when an action runs.
 import { toggleSwitch, turnOnIfOff } from './top-bar/screen-switches-store';
 
@@ -74,7 +74,7 @@ export function dispatch(command: EngineCommand): Promise<void> {
       const result = await (toolCommandSender
         ? toolCommandSender(command)
         : window.drashti.engine.dispatch(command));
-      useNotice.setState({ text: result.ok ? null : result.message });
+      answered(result);
       if (result.ok) await seen(result.rev);
     } finally {
       if (going && useGoing31.getState().going === going) useGoing31.setState({ going: null });
@@ -132,7 +132,7 @@ export function playItem(playlistId: string, itemId: string): Promise<void> {
 /** Choose the order a presentation plays in; the slide grid follows it. */
 export async function chooseArrangement(presentationId: string, arrangementId: string | null): Promise<void> {
   const result = await window.drashti.library.setArrangement(presentationId, arrangementId);
-  useNotice.setState({ text: result.ok ? null : result.message });
+  answered(result);
   if (result.ok && useLibrary.getState().selectedId === presentationId)
     await selectPresentation(presentationId);
 }

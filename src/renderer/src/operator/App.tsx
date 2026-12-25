@@ -32,7 +32,8 @@ import { Flying31 } from '../playlists/rows/Flying31';
 import { closeDashboard, useNodes } from '../nodes/nodes-store';
 import { connectScreens, useScreens } from '../screens/screens-store';
 import { cancelAsk, connectScreenSwitches } from './top-bar/screen-switches-store';
-import { runAction, undoSimple, useNotice, useTaskProgress } from './actions';
+import { runAction, undoSimple, useTaskProgress } from './actions';
+import { tell } from './notices/notice-store';
 import type { OperatorAction } from '../../../shared/controls/keymap';
 import { shortcutText } from '../../../shared/controls/keymap';
 import { addFileMenuItems } from '../files/file-menu';
@@ -188,9 +189,7 @@ function useConnections(setInfo: (info: AppInfo) => void): void {
     // Slides saved in the slide editor's window (Session 55, Part 17a): one change for Undo here.
     const offEditorSaves = connectSlideEditorSaves();
     // Things the main process tells the operator (for example where diagnostics were saved).
-    const offNotice = window.drashti.app.onNotice((text, mediaId) => {
-      useNotice.setState({ text, media: mediaId === undefined ? null : { text, mediaId } });
-    });
+    const offNotice = window.drashti.app.onNotice(tell);
     const offProgress = window.drashti.app.onProgress((next) => {
       useTaskProgress.setState({ progress: next });
     });
@@ -212,7 +211,7 @@ function useConnections(setInfo: (info: AppInfo) => void): void {
     const offAbout = window.drashti.app.onShowAbout(showAbout);
     // How a restore went, told once as the page opens.
     void window.drashti.app.startNotice().then((text) => {
-      if (text) useNotice.setState({ text });
+      if (text) tell(text);
     });
     // Files dropped where nothing takes them are never opened as a page (Pro Mode imports them,
     // below; Simple Mode into its one playlist, Session 55, Part 18). Heard as they come, too: ui/lists/drags-over.ts.
