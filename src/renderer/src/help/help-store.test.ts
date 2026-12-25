@@ -195,11 +195,20 @@ describe('a look at the keys never opens Windows’ menu bar', () => {
     expect(send('keydown', keyParts('Alt', { alt: true }))).toBe(false);
     now = 1300;
     expect(send('keyup', keyParts('Alt'))).toBe(true);
-    // Alt with another key (a shortcut: the menu bar never opens for it) is let by, however long it was held.
-    now = 2000;
+    // Alt with another key (a shortcut), let go before that key or after it: taken, however short (alpha.31: the page
+    // took the key, so Electron saw Alt alone, and the menu bar opened).
+    for (const keyFirst of [false, true]) {
+      now += 1000;
+      send('keydown', keyParts('Alt', { alt: true }));
+      expect(send('keydown', keyParts('1', { alt: true }))).toBe(false);
+      now += 100;
+      if (keyFirst) expect(send('keyup', keyParts('1', { alt: true }))).toBe(false);
+      expect(send('keyup', keyParts('Alt'))).toBe(true);
+    }
+    // A tap of Alt alone after one opens it still.
+    now += 1000;
     send('keydown', keyParts('Alt', { alt: true }));
-    send('keydown', keyParts('1', { alt: true }));
-    now = 3000;
+    now += 100;
     expect(send('keyup', keyParts('Alt'))).toBe(false);
     // Other keys, and pointers, are never taken.
     expect(send('keydown', keyParts('ArrowRight'))).toBe(false);
