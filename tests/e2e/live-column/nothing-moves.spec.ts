@@ -125,8 +125,11 @@ test('a sound starting never moves a cued video’s Go and Cancel', async () => 
           .evaluate((el) => Math.max(0, el.scrollHeight - el.clientHeight)),
         `${at}: past LIVE's foot`,
       ).toBe(0);
-      // Clear sound takes the waiting video with it, as it always has.
+      // Clear sound leaves the video waiting for Go (alpha.31): Cancel takes it away.
       await dispatch(win, { type: 'clearLayer', layer: 'audio' });
+      await expect(win.locator('.sound-desk [data-testid="time-bar-row"]')).toHaveCount(0);
+      await expect(win.getByRole('button', { name: 'Go cued video' })).toBeEnabled();
+      await dispatch(win, { type: 'cancelVideoCue' });
       await expect(win.getByTestId('video-cue')).toHaveCount(0);
     }
   });

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
 import {
   answersLate,
   cardsShow,
@@ -68,6 +68,14 @@ async function seenDuring(win: Page, act: () => Promise<void>): Promise<string[]
 }
 
 const away = (win: Page) => win.mouse.move(700, 6);
+/**
+ * A new size, and its last `resize` over: that can come after the size is read, and each lets go of who is pointed at
+ * until the mouse moves again (motion/cards/group-lift.ts), which a test's mouse does once.
+ */
+const sized = async (app: ElectronApplication, win: Page, size: { width: number; height: number }) => {
+  await sizeOperatorWindow(app, win, size);
+  await letTimePass(win, 500, 'the window’s last resize is over');
+};
 
 const LEADS = '[data-testid="bar-lower-thirds"]';
 /** What begins to move in Lower Thirds' ↗ (ui/movement/arrows.css), and for how long, until the mouse has been on it for 400 ms. */
@@ -253,7 +261,7 @@ test('words, numbers, the plus menu, a group, a slow playlist and what leads on:
     await expect(win.getByTestId('today')).toContainText('જય સ્વામિનારાયણ');
 
     // 8: the hall's chips, in a window where the three stand in one line beside Windows' scroll bar too.
-    await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
+    await sized(app, win, { width: 1280, height: 720 });
     const chips = win.locator('.today-chip');
     const resting = await chips.nth(1).boundingBox();
     await chips.nth(1).hover();
@@ -276,7 +284,7 @@ test('words, numbers, the plus menu, a group, a slow playlist and what leads on:
     await away(win);
     await nothingLeft(win, 'the chips are back');
     expect(await chips.nth(1).boundingBox()).toEqual(resting);
-    await sizeOperatorWindow(app, win, CI_WINDOW);
+    await sized(app, win, CI_WINDOW);
     // Rows with a button, as the displays, the phones and the people in the chat have. Those need a second display or
     // phones, so here are two with the same marks: the words step aside, and no button moves from under the pointer.
     await win.evaluate(() => {
