@@ -405,10 +405,8 @@ function Editor({ initial, name }: { initial: VideoEditSnapshot; name: string })
     const span = { min: min * 100, max: max * 100, value };
     return (
       <Field key={key} label={label}>
-        {/* Two beside each other at the window's least: the rail gives way, the number and its % do not. */}
         <Slider
           {...span}
-          className="[&_[type=range]]:min-w-16"
           format={(n) => `${String(n)}%`}
           readout={
             <TypedNumber
