@@ -7262,7 +7262,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     saved: (saved, e) => {
       if (editorWindow.isPage(e.sender)) sendToOperator(IPC.slideEditor.edited, saved);
     },
-    editorOpen: () => editorWindow.isOpen(),
+    editorOpen: (page) => !page.isDestroyed() && editorWindow.isPage(page),
   });
   sourcePreparing = () => slideEdits.sourcePreparing();
   /** Make a slide…'s keeping (set below, where the open playlist is known). */
