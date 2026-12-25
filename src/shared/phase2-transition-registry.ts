@@ -1,5 +1,5 @@
 import { BIG_MOMENTS_30, leastTime, phase2Maximum30, type BigMoment30 } from './big-moments30';
-import { HALL_DEPTHS, HALL_MOVES, type HallMove } from './hall-moves';
+import { HALL_DEPTHS, HALL_MOVES, type HallMove, isHallMove } from './hall-moves';
 import { TRANSITION_REWORKS as REWORKS } from './transition-reworks-29';
 /** Forty stable slots; the eighteen reviewed structures replace their variants in place. New ones go at the end. */
 export const PHASE2_TRANSITIONS = [
@@ -103,6 +103,14 @@ export const PHASE2_TRANSITION_NAMES = Object.fromEntries(
 export function isPhase2Transition(kind: string): kind is Phase2TransitionKind {
   return (PHASE2_TRANSITION_KINDS as readonly string[]).includes(kind);
 }
+/**
+ * The changes that programs of a graphics chip draw: a computer's chip makes each at its first time, so the hall's
+ * screens have them made before (render/changes-ahead.ts).
+ */
+export type ChipChange = Extract<Phase2TransitionKind, `gl-${string}` | HallMove | 'whirlwind'>;
+export const isChipChange = (kind: string): kind is ChipChange =>
+  isPhase2Transition(kind) && (kind.startsWith('gl-') || isHallMove(kind) || kind === 'whirlwind');
+export const CHIP_CHANGES: readonly ChipChange[] = PHASE2_TRANSITION_KINDS.filter(isChipChange);
 
 /** How long one of these is drawn, whatever it was saved with. */
 export const phase2Length = (kind: Phase2TransitionKind, durationMs: number): number =>

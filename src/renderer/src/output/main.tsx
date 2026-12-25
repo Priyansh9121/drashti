@@ -542,6 +542,7 @@ function Output() {
       {state && context && (!stage || stageDrawsHall(state.stage)) && (
         <Preloader
           next={state.next}
+          canvas={canvas}
           pictures={state.pictures}
           sceneReady={ready}
           currentPictures={() => {

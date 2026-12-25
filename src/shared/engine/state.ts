@@ -4,6 +4,7 @@ import type { Quote } from '../idle';
 import type { LiveLook } from '../looks';
 import { NO_LOOK } from '../looks';
 import type { RenderSlide, Transition } from '../model';
+import type { ChipChange } from '../phase2-transition-registry';
 import type { TimerState } from '../timers';
 import type { PlaybackClip, PlaybackSeek } from '../media';
 import type { PlaybackMarker } from '../markers';
@@ -90,7 +91,7 @@ import type { PipLayout } from '../pip-layouts';
 // 33 (alpha.31): a slide may go up with Curved reveal, Whirlwind, Through the universes or one of "Water, glass and
 // light", which alpha.30 cannot draw. Its page on a phone or tablet, left open through the update, went blank at the
 // first of them; with a new number it loads itself again (web/new-version.ts). A state 32 saved is read whole (33 adds
-// only the next slide's `universes`).
+// only the next slide's `universes` and `chipChanges`).
 export const ENGINE_STATE_VERSION = 33;
 
 /**
@@ -696,6 +697,11 @@ export type UpNext =
        * pictures (render/big-moment-ahead.ts). Left out with any other change.
        */
       universes?: true;
+      /**
+       * The changes of its presentation that a graphics chip draws (alpha.31), its own first: the hall's screens have
+       * those made before the others (render/changes-ahead.ts). Left out with none.
+       */
+      chipChanges?: readonly ChipChange[];
       /** The playlist item it starts, when it is in the next item. */
       itemId: string | null;
       /** Its notes, for a presenter's remote (Session 18). */

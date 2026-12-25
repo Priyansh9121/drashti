@@ -6,12 +6,22 @@ import type { UpNext } from '../../../shared/engine/state';
  * another change runs, and they stay for a while after, for the change that has just begun draws with them.
  */
 
+const cancelled = vi.hoisted(() => vi.fn());
 const code = vi.hoisted(() => ({
   holdUniverses: vi.fn(() => Promise.resolve(true)),
   letGoUniverses: vi.fn(),
+  changesAhead: vi.fn((aspect: number, used: () => unknown, makeGl: unknown) => ({
+    aspect,
+    used: used(),
+    makeGl,
+  })),
+  whenStill: vi.fn(() => cancelled),
 }));
 const load = vi.hoisted(() => vi.fn());
 vi.mock('./big-moments-load', () => ({ bigMoments: { load } }));
+vi.mock('./three-effects', () => ({
+  loadThreeBackends: () => Promise.resolve({ createOutputEffectBackend: 'three.js' }),
+}));
 vi.mock('./once-drawn-idle', () => ({
   onceDrawnAndIdle: (run: () => void) => {
     const soon = setTimeout(run, 16);
@@ -20,7 +30,7 @@ vi.mock('./once-drawn-idle', () => ({
     };
   },
 }));
-const { comesThroughUniverses, worldsAhead } = await import('./big-moment-ahead');
+const { chipChangesAhead, comesThroughUniverses, worldsAhead } = await import('./big-moment-ahead');
 
 let changes = false;
 beforeEach(() => {
@@ -76,6 +86,26 @@ it('makes none when Next has moved on before they were begun, and gives back non
   await vi.advanceTimersByTimeAsync(60_000);
   expect(code.holdUniverses).not.toHaveBeenCalled();
   expect(code.letGoUniverses).not.toHaveBeenCalled();
+});
+
+it('has the changes of the chip drawn as the show stands still, and no more once the page is not to', async () => {
+  const used = () => ['dawn'] as const;
+  const stop = chipChangesAhead(1.6, used);
+  expect(load).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(20);
+  expect(code.whenStill).toHaveBeenCalledExactlyOnceWith({ aspect: 1.6, used: ['dawn'], makeGl: 'three.js' });
+  expect(cancelled).not.toHaveBeenCalled();
+  stop();
+  expect(cancelled).toHaveBeenCalledOnce();
+  // Its code on its way as the page is told not to.
+  let come: (piece: typeof code) => void = () => undefined;
+  load.mockReturnValue(new Promise<typeof code>((resolve) => (come = resolve)));
+  const second = chipChangesAhead(1.6, used);
+  await vi.advanceTimersByTimeAsync(20);
+  second();
+  come(code);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(code.whenStill).toHaveBeenCalledOnce();
 });
 
 it('knows it from the engine, and of a deck’s slide or its step from the deck itself', () => {

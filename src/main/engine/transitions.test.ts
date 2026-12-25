@@ -67,6 +67,34 @@ describe('transitions', () => {
     expect(engine.current.next).toMatchObject({ slideIndex: 1, universes: true });
   });
 
+  it('say ahead which of the presentation’s changes a graphics chip draws, the next slide’s first, each once', () => {
+    const { engine, source, setDefault } = setup();
+    const by = (kind: Transition['kind']): Transition => ({ kind, durationMs: 1000 });
+    source.set(
+      'c',
+      ['c1', 'c2', 'c3', 'c4', 'c5'].map((id) => textSlide(id, id)),
+      [],
+      {
+        transitions: [by('gl-page'), by('whirlwind'), null, by('universes'), by('dawn')],
+        transition: by('silk-curtain'),
+      },
+    );
+    engine.dispatch({ type: 'goLive', presentationId: 'c', slideIndex: 0 });
+    expect(engine.current.next).toMatchObject({
+      chipChanges: ['whirlwind', 'gl-page', 'silk-curtain', 'dawn'],
+    });
+    engine.dispatch({ type: 'next' });
+    expect(engine.current.next).toMatchObject({
+      chipChanges: ['silk-curtain', 'gl-page', 'whirlwind', 'dawn'],
+    });
+    // Drashti's default is a slide's without one of its own; nothing is said where the chip draws none.
+    setDefault(by('lens'));
+    engine.dispatch({ type: 'goLive', presentationId: 'plain', slideIndex: 0 });
+    expect(engine.current.next).toMatchObject({ chipChanges: ['lens'] });
+    engine.dispatch({ type: 'goLive', presentationId: 'p', slideIndex: 0 });
+    expect(engine.current.next).not.toHaveProperty('chipChanges');
+  });
+
   it('come from the slide, else the presentation, else Drashti’s default; a cut is left out', () => {
     const { engine, setDefault } = setup();
     engine.dispatch({ type: 'goLive', presentationId: 'p', slideIndex: 0 });

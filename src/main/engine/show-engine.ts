@@ -130,6 +130,7 @@ import {
   stepsLeft,
 } from './deck-steps';
 import { deckClips, lastChange, lastStep, stepOf } from '../../shared/deck-show';
+import { type ChipChange, isChipChange } from '../../shared/phase2-transition-registry';
 import { asPressed, drawnLength } from '../../shared/transition-registry';
 import { type DeckSlide, nativeDeckMotion } from '../../shared/deck';
 import {
@@ -2718,6 +2719,16 @@ export class ShowEngine {
     return t.kind === 'zoom' && up !== null && up > 0 ? { ...plain, spanMs: up + t.durationMs } : plain;
   }
 
+  /** The changes that a graphics chip draws, of this slide first and then of the others: each once. */
+  private chipChangesOf(order: PlayOrder, first: PlayedSlide): ChipChange[] {
+    const kinds = [first, ...order.slides].flatMap((played) => {
+      const { drashti, stepTransitions } = played.slide.deck ?? {};
+      const own = [drashti, ...Object.values(stepTransitions ?? {})].map((deck) => deck?.transition.kind);
+      return [...own, this.transitionFor(order, played)?.kind];
+    });
+    return [...new Set(kinds)].filter((kind) => kind !== undefined && isChipChange(kind));
+  }
+
   /** How a slide or a timer asked for now comes on, over what is up (shared/transition-registry.ts asPressed). */
   private comesOn(chosen: Transition | undefined, at: number): Transition | undefined {
     const up = this.state.layers.slide;
@@ -3837,6 +3848,7 @@ export class ShowEngine {
     const bg = cue?.background;
     const missing = missingFile(played, up);
     const unheard = missingSound(played, sound);
+    const changes = this.chipChangesOf(order, played);
     return {
       kind: 'slide',
       presentationId,
@@ -3853,6 +3865,7 @@ export class ShowEngine {
       ...(played.slide.deck ? { step: 0 } : {}),
       // Its worlds are made ready ahead (alpha.31).
       ...(this.transitionFor(order, played)?.kind === 'universes' ? { universes: true as const } : {}),
+      ...(changes.length > 0 ? { chipChanges: changes } : {}),
       itemId,
       notes: played.notes,
     };

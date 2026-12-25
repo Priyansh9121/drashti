@@ -328,6 +328,7 @@ function Program() {
       {state && context?.picture && (
         <Preloader
           next={state.next}
+          canvas={CANVAS}
           pictures={state.pictures}
           sceneReady={ready}
           currentPictures={() =>

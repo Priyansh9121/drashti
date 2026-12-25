@@ -1,9 +1,12 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { UpNext } from '../../../shared/engine/state';
+import type { ChipChange } from '../../../shared/phase2-transition-registry';
+import type { Size } from '../../../shared/scaling';
 import { bigMoments } from './big-moments-load';
 import { useEffectsChip } from './capability';
 import { onceDrawnAndIdle } from './once-drawn-idle';
 import { usePageReducedMotion } from './page-reduced-motion';
+import { loadThreeBackends } from './three-effects';
 
 /*
  * Through the universes (alpha.31) is drawn with worlds that take a moment to make: a drawing surface, its programs and
@@ -56,9 +59,35 @@ export function comesThroughUniverses(next: UpNext | null): boolean {
   return next.universes === true || own?.transition.kind === 'universes';
 }
 
-export function useWorldsAhead(next: UpNext | null): void {
+/** The changes that the chip draws, each drawn once while the show stands still (changes-ahead.ts). Its cancel. */
+export function chipChangesAhead(aspect: number, used: () => readonly ChipChange[]): () => void {
+  let gone = false;
+  let cancel = (): void => undefined;
+  const stop = onceDrawnAndIdle(() => {
+    Promise.all([bigMoments.load(), loadThreeBackends()]).then(
+      ([{ changesAhead, whenStill }, { createOutputEffectBackend }]) => {
+        if (!gone) cancel = whenStill(changesAhead(aspect, used, createOutputEffectBackend));
+      },
+      () => undefined,
+    );
+  });
+  return () => {
+    gone = true;
+    stop();
+    cancel();
+  };
+}
+
+/** What a page has ready before Next is pressed: each change that the chip draws, and the worlds while Next has them. */
+export function useBigMomentsAhead(next: UpNext | null, canvas: Size): void {
   const reduced = usePageReducedMotion();
-  const chip = useEffectsChip();
-  const wanted = comesThroughUniverses(next) && chip && !reduced;
+  const plays = useEffectsChip() && !reduced;
+  const wanted = comesThroughUniverses(next) && plays;
+  const aspect = canvas.width / canvas.height;
+  const used = useRef<readonly ChipChange[]>([]);
+  useEffect(() => {
+    used.current = (next?.kind === 'slide' && next.chipChanges) || [];
+  }, [next]);
+  useEffect(() => (plays ? chipChangesAhead(aspect, () => used.current) : undefined), [plays, aspect]);
   useEffect(() => (wanted ? worldsAhead() : undefined), [wanted]);
 }

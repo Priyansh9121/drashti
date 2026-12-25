@@ -4,7 +4,8 @@ import { mediaToPreload } from '../../../shared/engine/preload';
 import type { UpNext } from '../../../shared/engine/state';
 import { mediaUrl, displayMediaId, displayUrl } from '../../../shared/media';
 import type { PictureLook } from '../../../shared/picture-look';
-import { useWorldsAhead } from '../render/big-moment-ahead';
+import type { Size } from '../../../shared/scaling';
+import { useBigMomentsAhead } from '../render/big-moment-ahead';
 import { deckClip, pointedBeside, usePointedClip } from '../render/clips-ahead';
 import { DeckClipAhead } from '../render/DeckStep';
 import { useMediaAttempt } from '../render/media-attempts';
@@ -178,11 +179,14 @@ const preloadNow = (): number => {
  */
 export function Preloader({
   next,
+  canvas,
   pictures = {},
   currentPictures,
   sceneReady = true,
 }: {
   next: UpNext | null;
+  /** The size the show is drawn at. */
+  canvas: Size;
   pictures?: Record<string, PictureLook>;
   /** Read only while preparing the first picture; later presses never restart this priority. */
   currentPictures?: () => CurrentPictureSelection | null;
@@ -230,7 +234,7 @@ export function Preloader({
     };
   }, [initial, sceneReady]);
   const wanted: PreloadMedia[] = useMemo(() => mediaToPreload(next), [next]);
-  useWorldsAhead(next);
+  useBigMomentsAhead(next, canvas);
   const clip = useMemo(() => deckClip(next), [next]);
   const pointed = pointedBeside(usePointedClip(), clip);
   return (
