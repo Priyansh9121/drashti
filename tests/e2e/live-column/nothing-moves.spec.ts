@@ -97,6 +97,7 @@ test('a sound starting never moves a cued video’s Go and Cancel', async () => 
     for (const [width, height] of [
       [1024, 645],
       [1280, 720],
+      [1366, 700],
       [1440, 831],
     ] as const) {
       const at = `${String(width)} × ${String(height)}`;
@@ -117,6 +118,13 @@ test('a sound starting never moves a cued video’s Go and Cancel', async () => 
         });
         await expect(win.locator('.sound-desk [data-testid="time-bar-row"]')).toHaveCount(1);
       });
+      // Nor is any of it past LIVE's foot: Windows' scroll bar would come, and take its width from Go and Cancel.
+      expect(
+        await win
+          .getByTestId('arrangement-live-details')
+          .evaluate((el) => Math.max(0, el.scrollHeight - el.clientHeight)),
+        `${at}: past LIVE's foot`,
+      ).toBe(0);
       // Clear sound takes the waiting video with it, as it always has.
       await dispatch(win, { type: 'clearLayer', layer: 'audio' });
       await expect(win.getByTestId('video-cue')).toHaveCount(0);
