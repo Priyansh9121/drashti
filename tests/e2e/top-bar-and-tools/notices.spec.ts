@@ -66,7 +66,14 @@ async function expectSmallSeeThroughInTheCorner(
   const ends = await boxOf(column);
   const width = ends.x + ends.width; // The approved rail is outside Pro's notice/desk column.
   // In the bottom-right corner: its right edge near the window's, its foot just above the bars (Pro Mode: the desk).
-  expect(width - (card.x + card.width)).toBeLessThanOrEqual(24);
+  // Where scroll bars take room, the place it stands in keeps that much free beside it, whether or not it scrolls
+  // (motion/notices/notice-stack.css: Dismiss moved from under the pointer as one came); where they float, nothing.
+  const bar = await notice.evaluate((el) => {
+    const place = el.closest<HTMLElement>('[data-testid="notice-place"]');
+    return place ? place.offsetWidth - place.clientWidth : 0;
+  });
+  expect(bar, 'a thin scroll bar’s room at most').toBeLessThanOrEqual(12);
+  expect(width - bar - (card.x + card.width)).toBeLessThanOrEqual(24);
   expect(card.y + card.height).toBeLessThanOrEqual(foot.y);
   expect(foot.y - (card.y + card.height)).toBeLessThanOrEqual(16);
   // Small: its words at 12 px at most, the card at most 352 px wide.
