@@ -9679,6 +9679,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       return result.ok ? { ok: true, runId: result.run.id } : { ok: false, message: result.message };
     },
     report: (runId) => importRepo.report(runId),
+    freeBytes: () => diskFreeBytes(mediaDir),
     importNotice,
     changed: playlistsChanged,
     views: (views) => {
