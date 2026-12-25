@@ -210,6 +210,8 @@ In Pro Mode the wallpapers are in a picker: the **Wallpaper** button shows the o
 
 ![The Wallpapers under the playlists: three placeholder wallpapers, the second chosen, and Make a background…](../screenshots/wallpapers.png)
 
+![Make a background: the kinds on the left, and the chosen one large with words on it](../screenshots/make-a-background.png)
+
 ## Sabha flow
 
 **What it is.** The sabha's running order, from a PDF, at the top of the left column under **Library**. Only this window and a paired phone show it, never the screens or the stream. Drashti reads its numbered items in the PDF's own language (English, Gujarati or Hindi), and shows **Now** and, larger, **Next up**.

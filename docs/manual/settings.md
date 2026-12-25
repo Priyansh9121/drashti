@@ -41,6 +41,8 @@ If the colour you had is no longer in the list, Drashti has opened in the new on
 
 **The sun switch** is the round key at the top right, beside **Pro**. It goes between four of them: **Sunrise** (**Palace Sunrise**), **Day** (**Pearl Day**), **Dusk** (**White Onyx and Black Amber**) and **Night** (**Pearl Night**). Press the key: the four open, and the keys beside it move aside to make room. Press the one you want, or drag the glass knob along. It closes when the mouse leaves it, or when you press the knob or **Esc**. If you had another colour, **Undo** in the notice brings it back.
 
+![The sun switch open in the top bar: Sunrise, Day, Dusk and Night](../screenshots/sun-switch.png)
+
 **When you would use it.** To make the window easier on the eyes, or to suit the occasion: look under **Made for a purpose** first.
 
 **How:**

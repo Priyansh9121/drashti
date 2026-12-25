@@ -2,6 +2,7 @@ import { DEFAULT_DARK } from '../helpers/seeing/approved-appearance-axis';
 import {
   dressed,
   folder,
+  madeUp,
   only,
   part,
   placeholderShow,
@@ -166,6 +167,14 @@ async function editLiveSlide(app: ElectronApplication, win: Page) {
   return opened;
 }
 
+/** The open playlist alone, without the round key on the edge before it, half of which would be in its picture. */
+async function centre(win: Page, name: string) {
+  const key = win.getByTestId('left-fold');
+  await key.evaluate((el) => (el.style.visibility = 'hidden'));
+  await part(win, name, [win.getByTestId('centre-playlist')], 3);
+  await key.evaluate((el) => (el.style.visibility = ''));
+}
+
 test('the first start: the welcome, the practice show and the three steps (Session 26g)', async () => {
   // As a person meets it (Session 50): a new library without the tests' placeholder presentations, so the
   // middle behind the welcome has nothing chosen.
@@ -269,17 +278,16 @@ test('the operator window and its panels', async () => {
   const toTop = () => liveColumnToTop(live);
   await toTop();
   await shot(win, 'operator-1920x1080');
-  await part(win, 'top-bar', [win.getByTestId('open-stream'), simpleModeButton(win)], [], 9);
+  await part(win, 'top-bar', [win.getByTestId('open-stream'), simpleModeButton(win)], 9);
 
   await win.setViewportSize({ width: 1280, height: 720 });
   await toTop();
   await shot(win, 'operator-1280x720');
-  await part(win, 'live-column', [live]);
+  await part(win, 'live-column', [live, win.getByTestId('all-tools-key')]);
   await part(
     win,
     'back-next-oops',
     ['show-back', 'show-next', 'show-oops'].map((id) => win.getByTestId(id)),
-    [],
     12,
   );
 
@@ -318,11 +326,12 @@ test('the operator window and its panels', async () => {
   await card.scrollIntoViewIfNeeded();
   for (const whole of [win.getByTestId('what-is-this-messages'), card])
     await expect(whole, 'the heading and its words whole in the picture').toBeInViewport({ ratio: 1 });
-  await part(win, 'what-is-this', [
-    win.getByTestId('message-row').first(),
-    win.getByTestId('what-is-this-messages'),
-    card,
-  ]);
+  await part(
+    win,
+    'what-is-this',
+    [win.getByTestId('message-row').first(), win.getByTestId('what-is-this-messages'), card],
+    8,
+  );
   await win.getByRole('button', { name: 'Got it' }).click();
   await win.getByTestId('help-toggle').dispatchEvent('click');
   await win.setViewportSize({ width: 1280, height: 720 });
@@ -337,7 +346,12 @@ test('the operator window and its panels', async () => {
   await expect(win.getByTestId('add-to-playlist')).toBeVisible();
   await expect(win.getByTestId('playlist-item-moves')).toBeVisible();
   // The library on the left and the open playlist in the middle (Session 26b).
-  await part(win, 'playlist-up-down', [win.getByTestId('column-left'), win.getByTestId('centre-playlist')]);
+  await part(
+    win,
+    'playlist-up-down',
+    [win.getByTestId('column-left'), win.getByTestId('centre-playlist')],
+    6,
+  );
   // A row taken out by mistake: the line at the foot of the left column, with Undo.
   await closeLibrary(win);
   await win.getByTestId('playlist-item').filter({ hasText: PICTURE }).click({ button: 'right' });
@@ -345,7 +359,7 @@ test('the operator window and its panels', async () => {
   await expect(win.getByTestId('undo-removal')).toBeVisible();
   // The pointer off the bar of clears, whose tip would show.
   await win.mouse.move(640, 60);
-  await part(win, 'row-undo', [win.getByTestId('column-left'), win.getByTestId('centre-playlist')]);
+  await part(win, 'row-undo', [win.getByTestId('column-left'), win.getByTestId('centre-playlist')], 6);
   await app.close();
 });
 
@@ -408,7 +422,7 @@ test('the open playlist in the middle, its items as cards of every kind (Session
   await win.evaluate(() => {
     (document.activeElement as HTMLElement | null)?.blur();
   });
-  await part(win, 'playlist-cards', [win.getByTestId('centre-playlist')]);
+  await centre(win, 'playlist-cards');
   await shot(win, 'operator-playlist-1600x900');
   await app.close();
 });
@@ -508,7 +522,6 @@ test('the kirtan library, screens’ languages, templates and the setup wizard',
     win,
     'templates',
     [win.getByTestId('playlist-view-tab-templates'), win.getByTestId('template-list')],
-    [],
     6,
   );
   await win.getByRole('button', { name: 'New playlist from Example: Ravi Sabha' }).click();
@@ -542,12 +555,16 @@ test('Simple Mode', async () => {
   await simpleModeButton(win).click();
   const said = win.getByTestId('operator-notice');
   await expect(said).toContainText('Double-click Simple Mode');
-  await part(win, 'mode-switch', [simpleModeButton(win), said], [], 8);
+  await part(win, 'mode-switch', [win.getByTestId('open-stream'), simpleModeButton(win), said], 8);
   await simpleModeButton(win).dblclick();
   await win.keyboard.press('ArrowRight');
   await win.keyboard.press('PageDown');
   await win.keyboard.press('PageDown');
   await expect(win.getByTestId('live-text')).toContainText('slide 2 of 5');
+  // The keys were pressed with the top bar in focus, whose ring no picture needs.
+  await win.evaluate(() => {
+    (document.activeElement as HTMLElement | null)?.blur();
+  });
   await shot(win, 'simple-mode-1280x720');
   await win.keyboard.press('F1');
   await expect(win.getByTestId('simple-put-back')).toBeVisible();
@@ -836,9 +853,9 @@ test('converting media: the Media tab during conversion and after it finishes', 
   await expect(win.getByTestId('import-report')).toHaveCount(0);
   await win.getByRole('tab', { name: 'Media' }).click();
   await expect(win.getByTestId('convert-progress')).toBeVisible({ timeout: 60_000 });
-  await part(win, 'convert-media-list', [win.getByTestId('column-left')]);
+  await part(win, 'convert-media-list', [win.getByTestId('column-left'), win.getByTestId('left-fold')]);
   await expect(win.getByTestId('convert-bar')).toBeHidden({ timeout: 150_000 });
-  await part(win, 'convert-media-list-done', [win.getByTestId('column-left')]);
+  await part(win, 'convert-media-list-done', [win.getByTestId('column-left'), win.getByTestId('left-fold')]);
   await app.close();
 });
 
@@ -890,7 +907,7 @@ test('the local network: the Phones panel and the pages on a phone and a tablet'
     await expect(stage.page.getByTestId('stage-view')).toBeVisible();
     await beforeNextDevice(stage.page);
 
-    // The Phones panel, offering a code (covered in the picture), with the devices paired. Its first part is now
+    // The Phones panel, offering a code, with the devices paired. Its first part is now
     // "1. Join the Wi-Fi" (netrelay 29a06731d, NetworkPanel.tsx:320), about 185 px above the switch: at 720 high the
     // code lay wholly under the window's bottom (gate4's A6, run 46947139626, ratio 0 at both attempts). So a window
     // tall enough for the switch, the address and the code whole from the panel's top, as what-is-this's picture is
@@ -913,8 +930,8 @@ test('the local network: the Phones panel and the pages on a phone and a tablet'
         await expect(panel.getByTestId(id), `${id} whole in the picture`).toBeInViewport({ ratio: 1 });
     };
     await fromItsTop();
-    // The pairing code and its QR code are covered in the picture.
-    await shot(win, 'phones-panel', [panel.getByTestId('qr-code'), panel.getByTestId('pairing-code')]);
+    await madeUp(panel.getByTestId('pairing-code'), panel.getByTestId('qr-code'));
+    await shot(win, 'phones-panel');
     await fromItsTop();
     await win.keyboard.press('Escape');
     await expect(panel).toHaveCount(0);
@@ -960,7 +977,9 @@ test('the local network: the Phones panel and the pages on a phone and a tablet'
     await expect(stage.page.getByTestId('stage-view')).toBeVisible();
     await shot(stage.page, 'tablet-stage-display');
     await fresh.page.goto(`${base}/pair`);
-    await expect(fresh.page.getByTestId('pair-code')).toBeVisible();
+    // Its field in use, whose six boxes stand apart then.
+    await fresh.page.getByTestId('pair-code').click();
+    await expect(fresh.page.getByTestId('pair-code')).toBeFocused();
     await shot(fresh.page, 'phone-pair');
     expect(limited, 'every device page and its assets loaded without a rate-limit refusal').toEqual([]);
   } finally {
@@ -1429,13 +1448,14 @@ test('output nodes: the node’s window, Screens with a node, pairing, the dashb
   try {
     await node.page.setViewportSize({ width: 1280, height: 720 });
     await shot(node.page, 'node-window-unpaired');
-    // Main offering a code (covered in the picture), then the node paired.
+    // Main offering a code, then the node paired.
     await main.win.setViewportSize({ width: 1920, height: 1080 });
     await main.win.getByRole('button', { name: 'Screens', exact: true }).click();
     await nodeCode(main.win);
     await expect(main.win.getByTestId('node-pairing')).toBeVisible();
     await main.win.getByTestId('nodes-section').scrollIntoViewIfNeeded();
-    await shot(main.win, 'screens-pair-node', [main.win.getByTestId('node-pairing-code')]);
+    await madeUp(main.win.getByTestId('node-pairing-code'));
+    await shot(main.win, 'screens-pair-node');
     await main.win.getByRole('button', { name: 'Close screens' }).click();
     const nodeId = await pairNode(main, node);
     const dir = mkdtempSync(join(tmpdir(), 'drashti-shots-nodes-'));
@@ -1558,7 +1578,7 @@ test('music, markers, scheduled backups, and Simple Mode with music (Session 14)
   await win.setViewportSize({ width: 1280, height: 1300 });
   await audio.scrollIntoViewIfNeeded();
   await expect(audio).toBeInViewport({ ratio: 1 });
-  await part(win, 'music-panel', [audio], [], 8);
+  await part(win, 'music-panel', [audio], 8);
   await win.setViewportSize({ width: 1280, height: 800 });
 
   // Setting markers on a video, then its jumps under the live picture.
@@ -1597,8 +1617,9 @@ test('music, markers, scheduled backups, and Simple Mode with music (Session 14)
     });
   });
   await expect(win.getByTestId('marker-jumps')).toContainText('Placeholder chorus');
+  await openToolPanel(win, 'messages');
   await win.setViewportSize({ width: 1280, height: 1000 });
-  await part(win, 'marker-jumps', [win.getByTestId('column-right')]);
+  await part(win, 'marker-jumps', [win.getByTestId('column-right'), win.getByTestId('all-tools-key')]);
   await win.setViewportSize({ width: 1280, height: 800 });
 
   // Scheduled backups: a folder, weekdays at 03:00.
@@ -1686,7 +1707,8 @@ test('updates: the Updates dialog, the status bar, and a node offering to match 
     await expect(offer).toContainText(`Main runs Drashti ${VERSION}; this node runs ${VERSION_BEFORE}`);
     await offer.getByTestId('node-update-check').click();
     await expect(offer.getByTestId('node-update-download')).toBeVisible();
-    await shot(node.page, 'node-update-offer', [node.page.getByTestId('node-pair-form').getByLabel('Code')]);
+    await madeUp(node.page.getByTestId('node-pair-form').getByLabel('Code'));
+    await shot(node.page, 'node-update-offer');
   } finally {
     await node.app.close().catch(() => undefined);
     await main.app.close();
@@ -1812,12 +1834,15 @@ test('Import from a Link: the Dropbox paste field, status and failure notices', 
     await expect(notices.filter({ hasText: 'Placeholder deck' })).toBeVisible();
     // As they come, a stack of cards (alpha.31); then fanned out under the pointer, each to be read.
     const place = win.getByTestId('column-right').getByTestId('notice-place');
-    await win.setViewportSize({ width: 1280, height: 800 });
-    await part(win, 'notices-stack', [place], [], 48);
+    const under = win.getByTestId('sound-levels');
+    // High enough for every card whole.
+    await win.setViewportSize({ width: 1280, height: 900 });
+    await part(win, 'notices-stack', [place, under], 8);
     // By the keyboard: a picture brings a move of the computer's own mouse, and the stack folds again.
     await notices.first().getByRole('button').last().focus();
     await expect(win.locator('[data-stack]')).toHaveCSS('--open', '1');
-    await part(win, 'import-link-report', [place], [], 48);
+    await part(win, 'import-link-report', [place, under], 8);
+    await win.setViewportSize({ width: 1280, height: 800 });
     for (const button of await notices
       .getByRole('button', { name: 'Dismiss import notice' })
       .all()
@@ -1958,7 +1983,12 @@ test('this session’s playlists: a Dropbox folder as one playlist a folder at a
     await expect(folderRows).toHaveAttribute('data-path', 'Week 1 › Videos');
     // Its first deck's slides, rows under its name in the playlist (Session 55: the slides area went).
     await expect(slidesOf(win, /Katha 2/u).first()).toBeVisible();
-    await part(win, 'dropbox-playlist', [win.getByTestId('column-left'), win.getByTestId('centre-playlist')]);
+    await part(
+      win,
+      'dropbox-playlist',
+      [win.getByTestId('column-left'), win.getByTestId('centre-playlist')],
+      6,
+    );
 
     // A smart playlist following a folder of placeholder pictures.
     const smart = join(work, 'Placeholder Lobby folder');
@@ -1981,7 +2011,12 @@ test('this session’s playlists: a Dropbox folder as one playlist a folder at a
     await items.first().click();
     await expect(items.first()).toHaveAttribute('data-live', 'true');
     await says(win.getByTestId('smart-folder'), 'Pictures/Placeholder Lobby folder');
-    await part(win, 'smart-playlist', [win.getByTestId('column-left'), win.getByTestId('centre-playlist')]);
+    await part(
+      win,
+      'smart-playlist',
+      [win.getByTestId('column-left'), win.getByTestId('centre-playlist')],
+      6,
+    );
 
     // Repeat Slides going round: LIVE says so, with Stop (Esc).
     await win.getByRole('button', { name: 'New playlist or folder' }).click();
@@ -2005,8 +2040,13 @@ test('this session’s playlists: a Dropbox folder as one playlist a folder at a
     await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder Lobby pictures' }).click();
     await win.getByTestId('repeat-start').click();
     await expect(win.getByTestId('live-repeating')).toBeVisible();
-    // Its rows in the middle, the step up marked (Session 55: the slides area went).
-    await part(win, 'repeat-slides', [win.getByTestId('centre-playlist'), win.getByTestId('column-right')]);
+    // Its rows in the middle, the step up marked (Session 55: the slides area went), its fade of a second over.
+    await letTimePass(win, 1500, 'the first picture fades in');
+    await part(win, 'repeat-slides', [
+      win.getByTestId('centre-playlist'),
+      win.getByTestId('column-right'),
+      win.getByTestId('all-tools-key'),
+    ]);
     await win.getByTestId('live-repeat-stop').click();
     await app.close();
   } finally {
@@ -2082,7 +2122,12 @@ test('this session’s videos and pictures: the timeline with Save as MP4, the P
   // no tip, and at 1280 × 720 the spot used for operator-kirtan-languages is on the bottom strip's buttons.
   await win.getByTestId('live-zoom-level').hover();
   await expect(win.getByRole('tooltip')).toHaveCount(0);
-  await part(win, 'live-zoom', [win.getByTestId('live-preview'), win.getByTestId('live-zoom')]);
+  await part(
+    win,
+    'live-zoom',
+    [win.getByTestId('live-preview'), win.getByTestId('live-zoom'), win.getByTestId('all-tools-key')],
+    5,
+  );
   await app.close();
 });
 
@@ -2139,7 +2184,7 @@ test('a stopped screen’s notice at the top of the window (Session 26h)', async
   await app.evaluate((_electron, id) => {
     (globalThis as unknown as { drashtiTestGiveUp?: (screenId: string) => void }).drashtiTestGiveUp?.(id);
   }, screenId);
-  await part(win, 'screen-stopped-notice', [win.getByTestId('screen-stopped-notice')], [], 64);
+  await part(win, 'screen-stopped-notice', [win.getByTestId('screen-stopped-notice')], 64);
   await app.close();
 });
 
@@ -2180,7 +2225,7 @@ test('Lower Thirds: the panel with one up, and the studio finding an animation (
     'data-lt-phase',
     'still',
   );
-  await part(win, 'lower-thirds', [win.getByTestId('column-right')]);
+  await part(win, 'lower-thirds', [win.getByTestId('column-right'), win.getByTestId('all-tools-key')]);
   // The studio opens on Behind the preview's Wallpaper (alpha.22): a calm placeholder wallpaper chosen for it.
   const wallDir = mkdtempSync(join(tmpdir(), 'drashti-studio-wall-'));
   const [wallId = ''] = await importAndGetIds(win, [
@@ -2345,6 +2390,22 @@ async function outputShowing(app: ElectronApplication, screenId: string): Promis
   return found;
 }
 
+/** Every animation in sight in the timers' gallery has its picture: they are drawn one after another. */
+const timersDrawn = (look: Locator) =>
+  expect
+    .poll(
+      () =>
+        look.evaluate((root) => {
+          const { top, bottom } = root.getBoundingClientRect();
+          return [...root.querySelectorAll('[role="radio"]')].filter((tile) => {
+            const box = tile.getBoundingClientRect();
+            return box.bottom > top && box.top < bottom && tile.querySelector('[data-first-look]') !== null;
+          }).length;
+        }),
+      { timeout: 60_000 },
+    )
+    .toBe(0);
+
 test('the animated timers: Style… with those for children, one on the hall’s screens, and the countdown to the start (alpha.31)', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp();
@@ -2362,7 +2423,7 @@ test('the animated timers: Style… with those for children, one on the hall’s
   await timers.getByRole('button', { name: 'Countdown to the start…' }).click();
   const start = timers.getByRole('button', { name: 'Countdown to the start…' });
   await typeTime(timers.getByTestId('start-countdown').getByLabel('The sabha’s time'), '18:30');
-  await part(win, 'countdown-to-start', [start, timers.getByTestId('start-countdown')], [], 3);
+  await part(win, 'countdown-to-start', [start, timers.getByTestId('start-countdown')], 3);
   await start.click();
   const row = timers.getByTestId('timer-row').first();
   await row.getByRole('button', { name: 'How it looks for the audience…' }).click();
@@ -2372,14 +2433,15 @@ test('the animated timers: Style… with those for children, one on the hall’s
   await expect(look.getByText('For children', { exact: true })).toBeInViewport();
   await expect(look.getByTestId('timer-look-end')).toBeVisible();
   await win.mouse.move(700, 2);
+  await timersDrawn(look);
   await letTimePass(win, 2000, 'the docs’ picture: the preview’s animation has come in');
-  await shot(win, 'timer-style', [], false, true);
+  await shot(win, 'timer-style', false, true);
   await look.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(look).toBeHidden();
   await row.getByRole('button', { name: 'Show for the audience' }).click();
   await expect(hall.locator('[data-layer="timer"] canvas[data-timer-show]')).toBeVisible({ timeout: 20_000 });
   await letTimePass(hall, 4000, 'the docs’ picture: the animation is well under way');
-  await shot(hall, 'timer-on-screens', [], false, true);
+  await shot(hall, 'timer-on-screens', false, true);
   await app.close();
 });
 
@@ -2417,7 +2479,6 @@ test('Combine videos…: three in the order they will play; and a video’s fram
     win,
     'media-frames',
     [win.getByTestId('media-row').first(), win.getByTestId('media-row').nth(2)],
-    [],
     2,
   );
   for (const [i, name] of names.entries())
@@ -2568,7 +2629,7 @@ test('the time bar: under LIVE in Pro Mode and in Simple Mode, Music’s own, an
     await sizeOperatorWindow(app, win, { width: 1280, height });
   }
   await expect(music, 'the Music panel whole in its picture').toBeInViewport({ ratio: 1 });
-  await part(win, 'music-bar', [music], [], 4);
+  await part(win, 'music-bar', [music], 4);
   await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
 
   // A slide whose video shows its play bar on the screens (ticked for it in the slide editor), up on the hall's
@@ -2730,7 +2791,6 @@ test('phones and tablets: a playlist’s menu, Look closer zoomed on the device 
       win,
       'playlist-menu',
       [win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }), win.getByRole('menu')],
-      [],
       52,
     );
     await win.keyboard.press('Escape');
@@ -2841,7 +2901,7 @@ test('access by Gmail, the lock screen: Request Access with a placeholder Gmail,
     await lock.getByTestId('access-check-request').click();
     await expect(lock.getByTestId('access-message')).toContainText('Approved');
     // A made-up token in a token's shape: the real one went by email, and is never in a picture.
-    await lock.getByTestId('access-token').fill('ABCD-EFGH-JKLM-NPQR-STUV-WXYZ-2345');
+    await lock.getByTestId('access-token').fill('ABCD-EFGH-JKMN-PQRS-TVWX-YZ23-4567');
     await shot(lock, 'lock-token');
   } finally {
     await app.close();
@@ -2869,7 +2929,7 @@ test('access by Gmail, live: the bar saying when access ends, the bar with no in
     // ends, at once, under the header; Unlimited again takes it away.
     expect(ownerCall(list, 'length', { target: PLACEHOLDER_PERSON, length: 1 })).toMatchObject({ ok: true });
     await expect(win.getByTestId('access-ends-notice')).toBeVisible({ timeout: 30_000 });
-    await part(win, 'access-ends', [win.getByTestId('access-ends-notice')], [], 56);
+    await part(win, 'access-ends', [win.getByTestId('access-ends-notice')], 56);
     expect(ownerCall(list, 'length', { target: PLACEHOLDER_PERSON, length: 'unlimited' })).toMatchObject({
       ok: true,
     });
@@ -2879,13 +2939,7 @@ test('access by Gmail, live: the bar saying when access ends, the bar with no in
     stopAnswering(list);
     await expect(win.getByTestId('access-offline-notice')).toBeVisible({ timeout: 45_000 });
     await win.mouse.move(640, 640);
-    await part(
-      win,
-      'access-offline',
-      [win.getByTestId('access-offline-notice'), simpleModeButton(win)],
-      [],
-      12,
-    );
+    await part(win, 'access-offline', [win.getByTestId('access-offline-notice'), simpleModeButton(win)], 12);
     // An answer again takes it away; then this Gmail revoked: everything stops at the next check.
     answerAgain(list);
     await expect(win.getByTestId('access-offline-notice')).toHaveCount(0, { timeout: 30_000 });
@@ -3121,12 +3175,13 @@ test('the wallpapers: three in the Playlists panel, one chosen to show whenever 
     if (!chosen.ok) throw new Error(chosen.message);
   }, mediaIds);
   // In the picker that the Wallpaper row's ▾ opens (since alpha.29).
-  await win.locator('[data-arrangement-slot="wallpaper"]').getByTestId('wallpaper-choose').click();
+  const slot = win.locator('[data-arrangement-slot="wallpaper"]');
+  await slot.getByTestId('wallpaper-choose').click();
   const tiles = win.getByTestId('wallpaper-picker').getByTestId('wallpapers').getByTestId('wallpaper-tile');
   await expect(tiles).toHaveCount(3);
   await expect(tiles).toHaveText([/Placeholder morning/u, /Placeholder night/u, /Placeholder festival/u]);
   await expect(tiles.filter({ hasText: 'Placeholder night' })).toHaveAttribute('aria-pressed', 'true');
-  await shot(win, 'wallpapers');
+  await part(win, 'wallpapers', [win.getByTestId('wallpaper-picker'), slot], 8);
   await app.close();
 });
 
@@ -3521,10 +3576,10 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
   const toTop = () => liveColumnToTop(live);
   await toTop();
   /** A dialog by its test id, open, its picture taken, then closed with Esc. */
-  const dialogShot = async (testId: string, name: string, hide: Locator[] = []) => {
+  const dialogShot = async (testId: string, name: string) => {
     const dialog = win.getByTestId(testId);
     await expect(dialog).toBeVisible();
-    await shot(win, name, hide);
+    await shot(win, name);
     await win.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
   };
@@ -3548,7 +3603,7 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
   await levels.scrollIntoViewIfNeeded();
   await win.getByTestId('sound-mute-video').click();
   await expect(win.getByTestId('sound-mute-video')).toHaveText('Muted');
-  await part(win, 'manual-levels', [levels]);
+  await part(win, 'manual-levels', [levels], 6);
   await win.getByTestId('sound-mute-video').click();
   await expect(win.getByTestId('sound-mute-video')).not.toHaveText('Muted');
 
@@ -3560,6 +3615,7 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
   const timerLook = win.getByTestId('timer-look');
   await expect(timerLook).toBeVisible();
   await win.mouse.move(700, 2);
+  await timersDrawn(timerLook);
   await shot(win, 'manual-timers');
   await win.keyboard.press('Escape');
   await expect(timerLook).toBeHidden();
@@ -3663,7 +3719,8 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
   for (const kind of ['slide.changed', 'blackout.changed'])
     await events.getByTestId(`events-kind-${kind}-0`).click();
   await events.getByTestId('events-address-0').scrollIntoViewIfNeeded();
-  await dialogShot('events-dialog', 'manual-events-out', [events.getByTestId('events-secret-value')]);
+  await says(events.getByTestId('events-secret-value'), 'placeholder-secret');
+  await dialogShot('events-dialog', 'manual-events-out');
 
   // The library's Export kirtan bundle….
   await openLibrary(win);
@@ -3792,7 +3849,7 @@ test('the Drashti Manual’s pictures: Adjust the picture…, a video’s captio
     await schedule.getByTestId('youtube-schedule-save').click();
     await expect(youtube.getByTestId('youtube-broadcast')).toHaveCount(1);
     await youtube.scrollIntoViewIfNeeded();
-    await part(win, 'manual-youtube', [youtube], [], 12);
+    await part(win, 'manual-youtube', [youtube], 12);
     const videoOut = win.getByTestId('video-out');
     await videoOut.getByTestId('video-out-switch').click();
     await expect(videoOut.getByTestId('video-out-state')).toHaveAttribute('data-state', 'sending', {
@@ -3806,7 +3863,7 @@ test('the Drashti Manual’s pictures: Adjust the picture…, a video’s captio
       about,
       words.replace('to the tests’ stand-in receiver', 'by Syphon, to other apps on this Mac'),
     );
-    await part(win, 'manual-video-out', [videoOut], [], 12);
+    await part(win, 'manual-video-out', [videoOut], 12);
     await win.getByRole('button', { name: 'Close stream settings' }).click();
     await win.getByRole('button', { name: 'Close stream' }).click();
   } finally {
@@ -3842,10 +3899,10 @@ test('the Drashti Manual’s pictures: Edit Video, its Picture and export choice
       await win.getByRole('menuitem', { name, exact: true }).click();
     };
     /** One open dialog, pictured with its title and buttons, then closed as x37's captures do. */
-    const dialogShot = async (testId: string, name: string, hide: Locator[] = []) => {
+    const dialogShot = async (testId: string, name: string) => {
       const dialog = win.getByTestId(testId);
       await expect(dialog).toBeVisible();
-      await part(win, name, [dialog], hide);
+      await part(win, name, [dialog]);
       await win.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
     };
@@ -3876,7 +3933,7 @@ test('the Drashti Manual’s pictures: Edit Video, its Picture and export choice
     await clip.getByRole('checkbox', { name: 'Also add the clip to Media' }).check();
     await clip.scrollIntoViewIfNeeded();
     await expect(clip.getByRole('button', { name: 'Export clip…', exact: true })).toBeEnabled();
-    await part(win, 'manual-edit-video-export', [clip], [], 12);
+    await part(win, 'manual-edit-video-export', [clip], 12);
     // Export choices are private UI state; never press Export or open a system Save as dialog here.
     await win.keyboard.press('Escape');
     await expect(editor).toBeHidden();
@@ -3886,7 +3943,8 @@ test('the Drashti Manual’s pictures: Edit Video, its Picture and export choice
     await expect(info.getByRole('button', { name: 'Copy', exact: true })).toBeEnabled();
     await info.getByTestId('video-proxy-info').scrollIntoViewIfNeeded();
     await expect(info.getByTestId('video-proxy-info')).toContainText('Next showing uses the original video');
-    await dialogShot('media-info', 'manual-media-information', [info.getByText(/drashti-shots-video-/u)]);
+    await says(info.getByText(/drashti-shots-video-/u), 'Movies/Placeholder video editing.mp4');
+    await dialogShot('media-info', 'manual-media-information');
 
     await openFileTool('Sound and picture…');
     const sound = win.getByTestId('sound-picture');
@@ -4107,11 +4165,11 @@ test('alpha.27’s layout: the playlist’s View menu and grid, Add a video…, 
     await expect(
       menu.getByRole('menuitemradio', { name: 'Preview size: Medium', exact: true }),
     ).toHaveAttribute('aria-checked', 'true');
-    await part(win, 'playlist-view-menu', [win.getByTestId('centre-playlist')]);
+    await centre(win, 'playlist-view-menu');
     await win.keyboard.press('Escape');
     await expect(menu).toHaveCount(0);
     await win.setViewportSize({ width: 1280, height: 1000 });
-    await part(win, 'playlist-view-grid', [win.getByTestId('centre-playlist')]);
+    await centre(win, 'playlist-view-grid');
     await win.setViewportSize({ width: 1280, height: 720 });
     await chooseView(open, 'list');
     await expect(open).toHaveAttribute('data-playlist-layout', 'list');
@@ -4139,7 +4197,7 @@ test('alpha.27’s layout: the playlist’s View menu and grid, Add a video…, 
       ['messages', 'messages-panel'],
       ['timers', 'timers-panel'],
     ] as const)
-      await part(win, name, [await openToolPanel(win, kind)], [], 8);
+      await part(win, name, [await openToolPanel(win, kind)], 8);
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });
@@ -4264,6 +4322,46 @@ test('Sabha flow: a row’s right-click menu, and its item dialog (alpha.27, flo
     await dialog.getByTestId('flow-item-cancel').click();
     await expect(dialog).toHaveCount(0);
     await expect(rows).toHaveCount(5);
+  } finally {
+    await app.close();
+  }
+});
+
+test('the sun switch open, the key for Slide changes, and Make a background (alpha.31)', async () => {
+  test.setTimeout(180_000);
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await win.setViewportSize({ width: 1280, height: 720 });
+    await placeholderShow(win);
+    const header = win.getByTestId('app-header');
+    await header.getByTestId('day-key').click();
+    await expect(header.getByTestId('day-switch')).toBeVisible();
+    await expect(header.locator('[data-day-moving]')).toHaveCount(0);
+    // The mouse is on the glass knob, whose name shows under it: out of sight here, for a picture of the bar alone.
+    const name = win.getByRole('tooltip');
+    await expect(name).toBeVisible();
+    await name.evaluate((el) => (el.style.visibility = 'hidden'));
+    await part(win, 'sun-switch', [win.getByTestId('open-stream'), simpleModeButton(win)], 9);
+    await win.keyboard.press('Escape');
+    await win.setViewportSize({ width: 1600, height: 900 });
+
+    await openLibrary(win);
+    await win.getByTestId('presentation-row').filter({ hasText: KIRTAN }).first().click();
+    await closeLibrary(win);
+    await expect(win.getByTestId('slide-changes')).toBeVisible();
+    await win.mouse.move(700, 2);
+    await part(win, 'slide-changes-key', [win.getByTestId('slide-grid').locator('[data-strip]')]);
+    await win.setViewportSize({ width: 1280, height: 720 });
+
+    await win.locator('[data-arrangement-slot="wallpaper"]').getByTestId('wallpaper-choose').click();
+    await win.getByTestId('wallpapers-make').click();
+    const made = win.getByTestId('make-background');
+    await expect(made.locator('[data-testid="background-tile"][data-painted]')).toHaveCount(22, {
+      timeout: 60_000,
+    });
+    await expect(made.getByTestId('background-sample')).toHaveAttribute('data-painted', /\d/u);
+    await shot(win, 'make-a-background');
   } finally {
     await app.close();
   }
