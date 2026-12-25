@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { daysSchema, hhmmSchema } from '../calendar/schedule';
-import { plural } from '../words/text';
+import { cutText, plural } from '../words/text';
 
 /*
  * Scheduled backups (Session 14). On chosen days at a time (like the arti),
@@ -119,13 +119,41 @@ export function leftOutText(leftOut: readonly LeftOutName[]): string {
   } in this backup: ${names}. ${one ? 'Its' : 'Their'} slides are in the backup.`;
 }
 
+/** The first three, each cut to a line's length: “A”, “B”, “C” and 2 more. */
+function quoted(names: readonly string[]): string {
+  const shown = names.slice(0, 3).map((name) => `“${cutText(name, 120, '…')}”`);
+  return `${shown.join(', ')}${names.length > 3 ? ` and ${String(names.length - 3)} more` : ''}`;
+}
+
 /** Media files that could not be read when a backup was made (alpha.31), by name: it went ahead without them. */
-export function unreadText(names: readonly string[]): string {
-  const shown = names.slice(0, 3).map((name) => `“${name}”`);
-  const more = names.length > 3 ? ` and ${String(names.length - 3)} more` : '';
-  return `${plural(names.length, 'media file')} could not be read, so ${
+export const unreadText = (names: readonly string[]): string =>
+  `${plural(names.length, 'media file')} could not be read, so ${
     names.length === 1 ? 'it is' : 'they are'
-  } not in this backup: ${shown.join(', ')}${more}. The next backup tries again.`;
+  } not in this backup: ${quoted(names)}.`;
+
+/** What a backup went without, or did not take from this computer (alpha.31); nothing where it has all. */
+export interface LeftOut {
+  originalsLeftOut?: readonly LeftOutName[];
+  /** Media files that could not be read, by name: the next backup tries them again. */
+  mediaUnread?: string[];
+  /** Media files damaged or not read here that an earlier backup copied whole: its copies stay in use. */
+  mediaKept?: string[];
+}
+
+/** That in words, for a backup that has finished: '' where it has all. */
+export function withoutText({ originalsLeftOut = [], mediaUnread = [], mediaKept = [] }: LeftOut): string {
+  const one = mediaKept.length === 1;
+  return [
+    ...(originalsLeftOut.length ? [leftOutText(originalsLeftOut)] : []),
+    ...(mediaUnread.length ? [`${unreadText(mediaUnread)} The next backup tries again.`] : []),
+    ...(mediaKept.length
+      ? [
+          `${plural(mediaKept.length, 'media file')} ${one ? 'is' : 'are'} damaged or could not be read on this computer, so the ${
+            one ? 'copy' : 'copies'
+          } the backup already had ${one ? 'was' : 'were'} kept: ${quoted(mediaKept)}.`,
+        ]
+      : []),
+  ].join(' ');
 }
 
 export interface ScheduledBackupsView {

@@ -26,7 +26,6 @@ import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { z } from 'zod';
-import { unreadText } from '../../../shared/library/backups';
 import { fileStamp } from '../../../shared/words/format';
 import { indexesAnewAtStart, searchAnewAtStart } from '../../db/library/background-rebuild';
 import type { Db } from '../../db/base/database';
@@ -109,6 +108,8 @@ export interface BackupNote {
    * the library and everything else were still backed up. Not in `originals`; a check and a restore know.
    */
   originalsLeftOut?: LeftOutOriginal[];
+  /** Media files that could not be read when it was made (alpha.31), by name: not in it. */
+  mediaUnread?: string[];
 }
 
 const originalSchema = z.object({
@@ -138,6 +139,7 @@ const noteSchema: z.ZodType<BackupNote> = z.object({
     .array(originalSchema.extend({ name: z.string().max(1000).optional() }))
     .max(100_000)
     .optional(),
+  mediaUnread: z.array(z.string()).max(1_000_000).optional(),
 });
 
 /**
@@ -239,10 +241,15 @@ const LEFT_OUT = new Set([
   ORIGINALS_STAGING_DIR,
   PROXY_WORK_DIR,
 ]);
+/**
+ * A song's drawn shape (alpha.31, convert/edit/video-analysis.ts), left out too: it is made again as the song plays, and
+ * a plain line stands there until then. A video's goes along: its editor waits for it.
+ */
+const SONG_SHAPE = /^video-analysis[\\/][0-9a-f]{64}-song-v\d+\.json$/u;
 
 /**
  * The files in a folder and below (regular files only, symbolic links not followed), with their sizes.
- * A media folder's conversions going on and sharpened copies are left out.
+ * What of a media folder can be made again, or is not whole yet, is left out.
  */
 export async function filesIn(dir: string): Promise<{ path: string; bytes: number }[]> {
   const found: { path: string; bytes: number }[] = [];
@@ -259,7 +266,7 @@ export async function filesIn(dir: string): Promise<{ path: string; bytes: numbe
       if (entry.isDirectory()) {
         if (at === dir && (LEFT_OUT.has(entry.name) || entry.name.startsWith(IMPORTING))) continue;
         await walk(full);
-      } else if (entry.isFile())
+      } else if (entry.isFile() && !SONG_SHAPE.test(relative(dir, full)))
         try {
           found.push({ path: relative(dir, full), bytes: (await stat(full)).size });
         } catch (error) {
@@ -286,20 +293,20 @@ export async function* bytesIn(file: string, highWaterMark: number): AsyncGenera
 }
 
 /**
- * What to say of files that could not be read, by their names in the library (a file of it nothing else has open).
- * Original documents have words of their own.
+ * Media files as the person knows them: by their names in the library (a file of it nothing else has open). Original
+ * documents have words of their own.
  */
-export function unreadWords(libraryFile: string, paths: readonly string[]): { mediaUnread?: string } {
+export function mediaNames(libraryFile: string, paths: readonly string[]): string[] {
   const media = paths.filter((path) => path.split(sep)[0] !== ORIGINALS_DIR);
-  if (!media.length) return {};
+  if (!media.length) return [];
   let db: Db | null = null;
   try {
     db = new Database(libraryFile, { readonly: true, fileMustExist: true });
     const named = db.prepare('SELECT name FROM media WHERE path = ?').pluck();
     const name = (path: string) => String(named.get(path.split(sep).join('/')) ?? basename(path));
-    return { mediaUnread: unreadText(media.map(name)) };
+    return media.map(name);
   } catch {
-    return { mediaUnread: unreadText(media.map((path) => basename(path))) };
+    return media.map((path) => basename(path));
   } finally {
     db?.close();
   }
@@ -365,6 +372,8 @@ export interface BackupOptions {
   check?: (copy: string) => Promise<unknown>;
   /** Media bytes copied so far, of the total. */
   onProgress?: (done: number, total: number) => void;
+  /** Stopped, and its half done folder could not be removed: it is there still. */
+  onLeft?: (folder: string) => void;
 }
 
 /**
@@ -385,7 +394,7 @@ export async function copyDamagedLibrary(db: Db, into: string, now: Date): Promi
 
 /**
  * Back up into a new folder in `into`; returns that folder, how many media files went with it, (alpha.15) the
- * required originals left out because they were missing or damaged in the library, and (alpha.31) the words for media
+ * required originals left out because they were missing or damaged in the library, and (alpha.31) the names of media
  * files that could not be read.
  */
 export async function backupLibrary(
@@ -396,7 +405,7 @@ export async function backupLibrary(
   folder: string;
   mediaFiles: number;
   originalsLeftOut?: LeftOutOriginal[];
-  mediaUnread?: string;
+  mediaUnread?: string[];
 }> {
   const name = `Drashti backup ${fileStamp(options.now)}`;
   // Its name says so until it is whole (alpha.31): one a power cut stopped looked like any other on the stick.
@@ -412,7 +421,8 @@ export async function backupLibrary(
     let mediaFiles = mediaDir
       ? await copyFolder(mediaDir, join(folder, MEDIA), options.onProgress ?? (() => undefined), unread)
       : 0;
-    const words = unreadWords(join(folder, LIBRARY_FILE), unread);
+    const names = mediaNames(join(folder, LIBRARY_FILE), unread);
+    const without = names.length ? { mediaUnread: names } : {};
     let held = originals;
     let leftOut: LeftOutOriginal[] = [];
     if (originals) {
@@ -442,6 +452,7 @@ export async function backupLibrary(
         media: mediaDir !== null,
         ...(held ? { originals: held } : {}),
         ...(leftOut.length ? { originalsLeftOut: leftOut } : {}),
+        ...without,
       }),
     );
     const whole = freshFolder(into, name);
@@ -450,10 +461,12 @@ export async function backupLibrary(
       () => whole,
       () => folder,
     );
-    return { folder: done, mediaFiles, ...(leftOut.length ? { originalsLeftOut: leftOut } : {}), ...words };
+    return { folder: done, mediaFiles, ...(leftOut.length ? { originalsLeftOut: leftOut } : {}), ...without };
   } catch (error) {
     // Nothing half-done is left behind to be taken for a backup later. Held, it keeps the name that says so.
-    await rm(folder, { recursive: true, force: true }).catch(() => undefined);
+    await rm(folder, { recursive: true, force: true }).catch(() => {
+      options.onLeft?.(folder);
+    });
     throw error;
   }
 }

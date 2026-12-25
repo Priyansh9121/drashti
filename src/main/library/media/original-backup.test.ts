@@ -37,7 +37,7 @@ import { registerSlidesIpc } from '../slides/slides-ipc';
 import { themeLook } from '../slides/themes';
 
 /** The media file another program holds now (alpha.31): it can be listed, not read. */
-const locked = vi.hoisted(() => ({ end: '' }));
+const locked = vi.hoisted(() => ({ end: '', removals: false }));
 const inUse = vi.hoisted(
   () =>
     (path: unknown): Error | null =>
@@ -65,6 +65,10 @@ vi.mock('node:fs/promises', async (original) => {
       const held = inUse(args[0]);
       if (held) throw held;
       return actual.copyFile(...args);
+    },
+    rm: async (...args: Parameters<typeof actual.rm>) => {
+      if (locked.removals) throw Object.assign(new Error('placeholder in use'), { code: 'EBUSY' });
+      return actual.rm(...args);
     },
   };
 });
@@ -741,9 +745,45 @@ describe('a media file that cannot be read stops no backup made by hand (alpha.3
       const [folder = ''] = readdirSync(w.drive);
       expect(readdirSync(join(w.drive, folder, 'Media', 'ab'))).toEqual(['other.mp4']);
       expect(checkBackup(join(w.drive, folder), LATEST_VERSION)).toMatchObject({ ok: true, media: true });
+      // Asked for again, it says so before anything is restored.
+      const ui = backupUi(w, notices);
+      dialogs.folder = join(w.drive, folder);
+      dialogs.boxes = [];
+      dialogs.response = 1;
+      await restore(ui);
+      expect(dialogs.boxes).toHaveLength(1);
+      expect(dialogs.boxes[0]?.detail).toContain(
+        '\n\n1 media file could not be read, so it is not in this backup: “Placeholder arti”.\n\n',
+      );
     } finally {
       locked.end = '';
       dialogs.media = false;
+      w.clean();
+    }
+  });
+});
+
+describe('a backup made by hand that did not finish (alpha.31)', () => {
+  it.each([
+    ['ENOSPC', false],
+    ['ENOSPC', true],
+    ['EIO', true],
+  ])('says what is left there (%s, held: %s)', async (code, removals) => {
+    const w = originalWorld();
+    try {
+      const notices: string[] = [];
+      const read = () => Promise.reject(Object.assign(new Error('placeholder stop'), { code }));
+      locked.removals = removals;
+      await backUp({ ...backupUi(w, notices), read });
+      const [left] = readdirSync(w.drive);
+      expect(left === undefined, 'nothing is left where it can be removed').toBe(!removals);
+      expect(notices).toEqual([
+        expect.stringContaining(
+          left ? `Delete “${left}” there: it is not whole.` : 'Nothing was left there.',
+        ),
+      ]);
+    } finally {
+      locked.removals = false;
       w.clean();
     }
   });
