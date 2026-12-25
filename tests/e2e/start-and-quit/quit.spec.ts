@@ -693,3 +693,27 @@ test('the operator window closed by its own X, and its closing never comes back 
   ).toBeNull();
   await again.app.close();
 });
+
+for (const stands of ['a window’s closing', 'a step of its quit'])
+  test(`a node, and ${stands} never comes back (alpha.31): it goes all the same`, async () => {
+    test.setTimeout(120_000);
+    const { app } = await launchNode({ DRASHTI_TEST_QUIT_DEADLINE_MS: '3000' });
+    const pid = await app.evaluate(() => process.pid);
+    await app.evaluate(({ app: drashti, BrowserWindow, globalShortcut }, closing) => {
+      const still = () => {
+        for (;;) if (process.uptime() < 0) return;
+      };
+      if (closing) for (const window of BrowserWindow.getAllWindows()) window.on('close', still);
+      else globalShortcut.unregisterAll = still;
+      setImmediate(() => {
+        drashti.quit();
+      });
+    }, stands === 'a window’s closing');
+    try {
+      await expect
+        .poll(() => alive(pid), { timeout: 20_000, message: 'the node stands in its quit for ever' })
+        .toBe(false);
+    } finally {
+      if (alive(pid)) process.kill(pid, 'SIGKILL');
+    }
+  });

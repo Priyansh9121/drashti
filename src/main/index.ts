@@ -835,6 +835,13 @@ stops.addLast('children let go', () => {
 let lastDeadline: QuitDeadline | null = null;
 /** Ends the watch over a quit's first part, while its windows close (watchQuit, quit-deadline.ts). */
 let unwatchQuit: () => void = () => undefined;
+/** Windows close from here, and closing one can stand still for ever (a hung graphics process), before will-quit. */
+const watchClosing = (mark: Parameters<typeof watchQuit>[0]) => {
+  const before = unwatchQuit;
+  // First, as a watch's end looks at the disk.
+  unwatchQuit = watchQuit(mark, testQuitDeadline ?? QUIT_DEADLINE_MS);
+  before();
+};
 /** A restart asked for: what it does once nothing can refuse its quit any more, or once that was refused. */
 let restarting: { sure: () => void; refused: () => void } | null = null;
 /** Exit at once (self-tests, restarting as Main): everything still stops, in order, first. */
@@ -2126,9 +2133,19 @@ function startNodeMode(): void {
       if (!noRelaunch) app.relaunch();
       exitNow(0);
     },
+    closing: (goesAhead) => {
+      if (goesAhead) watchClosing(null);
+      else unwatchQuit();
+    },
     atQuit: (name, stop) => {
       stops.add(name, stop);
     },
+  });
+  // A node's quit has its last deadline too (quit-deadline.ts), with no show of its own to mark. An update's install is
+  // one of its stops, so all of them have that long.
+  app.prependListener('will-quit', () => {
+    lastDeadline ??= quitDeadline(null, testQuitDeadline ?? UPDATE_DEADLINE_MS);
+    unwatchQuit();
   });
   // Its outputs' watchdog events (Sessions 31–36): one given up on is Stopped, and Main hears of it.
   outputWatchdogEvent = node.watchdogEvent;
@@ -11267,13 +11284,6 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     quitConfirmed = true;
     app.quit();
   };
-  /** Windows close from here, and closing one can stand still for ever (a hung graphics process), before will-quit. */
-  const watchClosing = () => {
-    const before = unwatchQuit;
-    // First, as a watch's end looks at the disk.
-    unwatchQuit = watchQuit(quitMark(), testQuitDeadline ?? QUIT_DEADLINE_MS);
-    before();
-  };
   const watchQuitRefusal = (window: BrowserWindow) => {
     window.on('close', (event) =>
       onQuitRefused(event, resumeAfterQuitRefused, false, () => editsBeforeQuit === 'waits'),
@@ -11387,7 +11397,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     win.on('close', (event) => {
       // Its own X is a quit too, on Windows the usual one, and before-quit comes only once it has closed.
       if (editsFirst(event)) return;
-      if (confirmQuit()) watchClosing();
+      if (confirmQuit()) watchClosing(quitMark());
       else event.preventDefault();
     });
     win.on('closed', () => {
@@ -11498,7 +11508,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     // quit says whether Drashti or what came after was slow.
     if (!quitStarted) log.info('Quitting');
     quitStarted = true;
-    watchClosing();
+    watchClosing(quitMark());
     // No output opens or is put back now (QA24-QUITRACE-1: the start's display reading, ending 16 ms after Quitting,
     // opened again the output the quit had just closed, and Drashti ran on).
     manager.quitting();
