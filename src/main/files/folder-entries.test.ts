@@ -1,10 +1,12 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import type * as FsPromises from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SCHEDULED_FOLDER } from '../../shared/library/backups';
 import { prune } from '../backup/pooled';
+import { scanPaths } from '../import/files/scan';
+import { filesIn as backedUp } from '../library/backup/backup';
 import { filesIn, folderHolds } from '../playlists/smart-folders';
 import { folderEntries } from './folder-entries';
 
@@ -69,7 +71,23 @@ describe('a folder that OneDrive keeps', () => {
     expect(await folderHolds(join(base, 'part'))).toBe('follows');
   });
 
-  it('the older scheduled backups in it go, as anywhere', async () => {
+  it('an import and a backup take what is in it and in its folders', async () => {
+    mkdirSync(join(base, 'My Music'));
+    writeFileSync(join(base, 'My Music', 'one.mp3'), 'x');
+    writeFileSync(join(base, 'two.jpg'), 'xy');
+    const scan = await scanPaths([base]);
+    expect(scan.files.map((f) => [basename(f.path), f.size]).sort()).toEqual([
+      ['one.mp3', 1],
+      ['two.jpg', 2],
+    ]);
+    expect(scan.skipped).toEqual([]);
+    expect((await backedUp(base)).sort((a, b) => a.bytes - b.bytes)).toEqual([
+      { path: join('My Music', 'one.mp3'), bytes: 1 },
+      { path: 'two.jpg', bytes: 2 },
+    ]);
+  });
+
+  it('the older scheduled backups in it go, as anywhere, and the shared media only they list', async () => {
     const scheduled = join(base, SCHEDULED_FOLDER);
     const backup = (day: number) => {
       const dir = join(scheduled, `Drashti backup 2026-10-0${String(day)} 21-00`);
@@ -86,8 +104,10 @@ describe('a folder that OneDrive keeps', () => {
     backup(1);
     backup(2);
     const newest = backup(3);
-    expect(await prune(scheduled, 1, newest)).toMatchObject({ removed: 2 });
+    mkdirSync(join(scheduled, 'Media', 'aa'), { recursive: true });
+    writeFileSync(join(scheduled, 'Media', 'aa', 'placeholder.bin'), 'x');
+    expect(await prune(scheduled, 1, newest)).toEqual({ removed: 2, poolRemoved: 1 });
     oneDrive.on = false;
-    expect((await folderEntries(scheduled)).map((e) => join(scheduled, e.name))).toEqual([newest]);
+    expect((await folderEntries(scheduled)).map((e) => e.name).sort()).toEqual([basename(newest), 'Media']);
   });
 });

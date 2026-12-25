@@ -21,7 +21,7 @@ import {
   writeFileSync,
   writeSync,
 } from 'node:fs';
-import { copyFile, mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -31,6 +31,7 @@ import { indexesAnewAtStart, searchAnewAtStart } from '../../db/library/backgrou
 import type { Db } from '../../db/base/database';
 import { CONVERTING_DIR, IMPORTING, UPLOADS_DIR } from '../../import/media/media-store';
 import { TRIM_RECORDS_FILE } from '../../convert/trim/trim-records';
+import { folderEntries } from '../../files/folder-entries';
 import { renameThroughLock, throughLock, throughLockLater } from '../../files/state-file';
 import { SHARPENED_DIR } from '../../media/pictures/sharpened';
 import { BLURRED_DIR } from '../../media/pictures/blurred';
@@ -137,13 +138,28 @@ const noteSchema: z.ZodType<BackupNote> = z.object({
     .optional(),
 });
 
-/** A note as it is read (null when it is missing or not a backup's note). */
-export function readNote(folder: string): BackupNote | null {
+/**
+ * A backup's note as it is now: null when there is none, or what is there is no note; 'unread' when it is there and
+ * cannot be read (kept only online by OneDrive, held by another program, a bad sector): its backup may be whole.
+ */
+export function noteNow(folder: string): BackupNote | 'unread' | null {
+  let text: string;
   try {
-    return noteSchema.parse(JSON.parse(readFileSync(join(folder, NOTE), 'utf8')));
+    text = readFileSync(join(folder, NOTE), 'utf8');
+  } catch (error) {
+    return errorCode(error) === 'ENOENT' ? null : 'unread';
+  }
+  try {
+    return noteSchema.parse(JSON.parse(text));
   } catch {
     return null;
   }
+}
+
+/** A note as it is read (null when it is missing, cannot be read or is not a backup's note). */
+export function readNote(folder: string): BackupNote | null {
+  const note = noteNow(folder);
+  return note === 'unread' ? null : note;
 }
 
 const manifestSchema = z.object({ files: z.array(z.string().min(1).max(1024)).max(1_000_000) });
@@ -231,7 +247,7 @@ export async function filesIn(dir: string): Promise<{ path: string; bytes: numbe
   const walk = async (at: string): Promise<void> => {
     let entries;
     try {
-      entries = await readdir(at, { withFileTypes: true });
+      entries = await folderEntries(at);
     } catch (error) {
       if (errorCode(error) === 'ENOENT') return;
       throw error;

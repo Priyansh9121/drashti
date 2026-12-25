@@ -1,5 +1,6 @@
 import Database from 'better-sqlite3';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import type * as Fs from 'node:fs';
 import type * as FsPromises from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -23,6 +24,20 @@ const refuse = vi.hoisted(() => ({
   code: 'EBUSY',
   count: 0,
 }));
+/** The note that cannot be read now: kept only online (OneDrive), held, or on a bad sector. */
+const unread = vi.hoisted(() => ({ note: '', code: '' }));
+vi.mock('node:fs', async (original) => {
+  const actual = await original<typeof Fs>();
+  return {
+    ...actual,
+    readFileSync: (...args: Parameters<typeof actual.readFileSync>) => {
+      const file = typeof args[0] === 'string' ? args[0].replaceAll('\\', '/') : '';
+      if (unread.note && file.endsWith(unread.note))
+        throw Object.assign(new Error('placeholder unread'), { code: unread.code });
+      return actual.readFileSync(...args);
+    },
+  };
+});
 /** So many moves of a file just written are refused, as Windows does while a virus scanner or OneDrive reads it. */
 const held = vi.hoisted(() => ({ times: 0 }));
 vi.mock('node:fs/promises', async (original) => {
@@ -58,6 +73,7 @@ afterEach(() => {
   refuse.code = 'EBUSY';
   refuse.count = 0;
   held.times = 0;
+  unread.note = '';
 });
 
 function world() {
@@ -262,6 +278,54 @@ describe('a prune error after a scheduled backup finished never removes that bac
       refuse.match = null;
       await expect(w.run(2, 1)).resolves.toMatchObject({ removed: 1 });
       expect(existsSync(join(w.scheduled, left))).toBe(false);
+    } finally {
+      w.close();
+    }
+  });
+
+  it.each(['UNKNOWN', 'EBUSY', 'EIO'])(
+    'an older backup whose note cannot be read now (%s) may be whole: it and all the shared media stay, until it can (alpha.31)',
+    async (code) => {
+      const w = world();
+      try {
+        w.add('first');
+        w.media('placeholder-a.bin', 32);
+        await w.run(1, 1);
+        rmSync(join(w.mediaDir, 'placeholder-a.bin'));
+        const [older = 'none'] = readdirSync(w.scheduled).filter((n) => n !== 'Media');
+        unread.note = `/${older}/backup.json`;
+        unread.code = code;
+        await expect(w.run(2, 1)).resolves.toMatchObject({
+          removed: 0,
+          poolRemoved: 0,
+          pruneError: 'unread',
+        });
+        unread.note = '';
+        expect(w.restorable(), 'the older one is whole still').toHaveLength(2);
+        expect(readdirSync(join(w.scheduled, 'Media'))).toEqual(['placeholder-a.bin']);
+        await expect(w.run(3, 1)).resolves.toMatchObject({ removed: 2, poolRemoved: 1 });
+      } finally {
+        w.close();
+      }
+    },
+  );
+
+  it.each([
+    ['is not there', null],
+    ['was cut short', '\0\0\0'],
+  ])('an older backup whose note %s did not finish: it goes, and the media only it lists', async (_, text) => {
+    const w = world();
+    try {
+      w.add('first');
+      w.media('placeholder-a.bin', 32);
+      await w.run(1, 1);
+      rmSync(join(w.mediaDir, 'placeholder-a.bin'));
+      const [older = 'none'] = readdirSync(w.scheduled).filter((n) => n !== 'Media');
+      const note = join(w.scheduled, older, 'backup.json');
+      if (text === null) rmSync(note);
+      else writeFileSync(note, text);
+      await expect(w.run(2, 1)).resolves.toMatchObject({ removed: 1, poolRemoved: 1 });
+      expect(existsSync(join(w.scheduled, older))).toBe(false);
     } finally {
       w.close();
     }

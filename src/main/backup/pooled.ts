@@ -26,8 +26,8 @@ import {
   MANIFEST,
   MEDIA,
   NOTE,
+  noteNow,
   readManifest,
-  readNote,
 } from '../library/backup/backup';
 import { type Pages, readPages } from '../library/pdf/pages';
 import { folderEntries } from '../files/folder-entries';
@@ -274,7 +274,8 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
     const files: string[] = [];
     for (const f of media) if (existsSync(join(pool, f.path))) files.push(listed(f.path));
     for (const path of carried) files.push(listed(path));
-    await writeFile(join(folder, MANIFEST), `${JSON.stringify({ files })}\n`);
+    // Both on the disk itself before the older backups go: a stick pulled out then would leave neither.
+    await writeFile(join(folder, MANIFEST), `${JSON.stringify({ files })}\n`, { flush: true });
     stop();
     // Written last: a folder without it is a backup that did not finish.
     await writeFile(
@@ -293,6 +294,7 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
         null,
         2,
       )}\n`,
+      { flush: true },
     );
     stop();
     finished = true;
@@ -329,9 +331,10 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
  * (Windows) or a stick pulled out left a copy of the library there for good (alpha.31).
  */
 async function removeBackup(dir: string): Promise<void> {
-  const others = (await readdir(dir)).filter((name) => name !== NOTE && name !== MARKER);
+  const names = (await readdir(dir)).filter((name) => name !== MARKER);
+  names.sort((a, b) => Number(b === NOTE) - Number(a === NOTE));
   try {
-    for (const name of [NOTE, ...others]) await rm(join(dir, name), { recursive: true, force: true });
+    for (const name of names) await rm(join(dir, name), { recursive: true, force: true });
     await rm(dir, { recursive: true, force: true });
   } catch (error) {
     // The folder itself held: its marker is gone already, and is written again.
@@ -345,7 +348,9 @@ async function removeBackup(dir: string): Promise<void> {
  * one just made); remove older ones and unfinished ones Drashti made, then
  * every shared media file no kept backup lists. Anything without Drashti's
  * marker is left alone. One that cannot be removed keeps none of the others
- * (alpha.31: every later backup stopped at it, until the drive was full).
+ * (alpha.31: every later backup stopped at it, until the drive was full). One
+ * whose note is there but cannot be read now may be whole: it stays, and so
+ * does all of the shared media, until a backup that can read it.
  */
 export async function prune(
   scheduled: string,
@@ -354,6 +359,7 @@ export async function prune(
 ): Promise<{ removed: number; poolRemoved: number; pruneError?: string }> {
   const finished: { dir: string; at: string }[] = [];
   let removed = 0;
+  let unread = false;
   let pruneError: string | undefined;
   const gone = async (removal: Promise<void>): Promise<boolean> => {
     try {
@@ -368,8 +374,9 @@ export async function prune(
     if (!entry.isDirectory() || entry.name === MEDIA) continue;
     const dir = join(scheduled, entry.name);
     if (!existsSync(join(dir, MARKER))) continue;
-    const note = readNote(dir);
-    if (note?.scheduled) finished.push({ dir, at: note.createdAt });
+    const note = noteNow(dir);
+    if (note === 'unread') unread = true;
+    else if (note?.scheduled) finished.push({ dir, at: note.createdAt });
     // Cut short (Drashti stopped mid-backup): never a backup to restore.
     else if (dir !== current && (await gone(removeBackup(dir)))) removed++;
   }
@@ -383,18 +390,23 @@ export async function prune(
     if (!kept.includes(b)) {
       if (await gone(removeBackup(b.dir))) removed++;
       // Its note refused, so all of it is still there: a whole backup, it keeps its media.
-      else if (readNote(b.dir)) kept.push(b);
+      else if (noteNow(b.dir)) kept.push(b);
     }
+  const done = (poolRemoved: number) => ({ removed, poolRemoved, ...(pruneError ? { pruneError } : {}) });
+  if (unread) {
+    pruneError ??= 'unread';
+    return done(0);
+  }
   // Shared media no kept backup lists. If any kept backup's list cannot be read, nothing goes.
   const needed = new Set<string>();
   for (const b of kept) {
     const files = readManifest(b.dir);
-    if (files === null) return { removed, poolRemoved: 0, ...(pruneError ? { pruneError } : {}) };
+    if (files === null) return done(0);
     for (const f of files) needed.add(f);
   }
   let poolRemoved = 0;
   const pool = join(scheduled, MEDIA);
   for (const f of await filesIn(pool))
     if (!needed.has(listed(f.path)) && (await gone(rm(join(pool, f.path), { force: true })))) poolRemoved++;
-  return { removed, poolRemoved, ...(pruneError ? { pruneError } : {}) };
+  return done(poolRemoved);
 }

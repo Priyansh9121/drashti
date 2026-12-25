@@ -1,11 +1,11 @@
-import type { Dirent } from 'node:fs';
-import { lstat, readdir, realpath, stat } from 'node:fs/promises';
+import { lstat, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { isSystemFileName } from '../../../shared/playlists/drop-folder';
 import { captionFileInfo } from '../../../shared/captions/video-captions';
 import type { ImportFormat } from '../../../shared/library/import';
 import { IMAGE_EXTENSIONS, SOUND_EXTENSIONS, VIDEO_EXTENSIONS } from '../../../shared/video-and-sound/media';
 import { PICTURE_EXTENSIONS, pictureSourceOf } from '../../../shared/slides/pictures';
+import { folderEntries, type FolderEntry } from '../../files/folder-entries';
 import { fileProblem } from '../../plain-errors';
 import { folderReadPath, OutsideImportFolder } from './folder-containment';
 
@@ -154,9 +154,9 @@ export async function scanPaths(paths: readonly string[], options: ScanOptions =
     folderRoot: string,
   ) => {
     if (depth > maxDepth || options.skip?.(dir)) return;
-    let entries: Dirent[];
+    let entries: FolderEntry[];
     try {
-      entries = await readdir(dir, { withFileTypes: true });
+      entries = await folderEntries(dir);
     } catch (error) {
       // Never passed over in silence: a stick pulled out here, or a folder macOS keeps Drashti out of, said nothing.
       result.missing.push({
