@@ -6,7 +6,7 @@ vi.mock('../../motion/showpiece31', () => ({ showpiece31: () => false }));
 
 const LIST = [
   { id: 's75', name: 'Palace Sunrise', base: 'light' },
-  { id: 's83', name: 'Eclipse Night', base: 'dark' },
+  { id: 's83', name: 'Pearl Night', base: 'dark' },
   { id: 's10', name: 'Placeholder colour', base: 'dark' },
 ];
 let choice = 's10';

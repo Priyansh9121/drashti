@@ -8,7 +8,7 @@ import { showUpNow31 } from './show-up31';
 import { somethingLive } from './something-live';
 
 /** The stream on air, or a recording running. */
-const sent = (status: StreamStatus | null): boolean =>
+export const sent = (status: StreamStatus | null): boolean =>
   status !== null && (status.live.state !== 'off' || status.recording.state !== 'off');
 
 /**

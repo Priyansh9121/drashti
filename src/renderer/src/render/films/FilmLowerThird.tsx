@@ -13,6 +13,7 @@ import { ReadingPlane } from '../ReadingPlane';
 import { clamp, easeInOut, easeOut, mix, part, smooth, type FilmColours, type FilmFrame } from './film';
 import { FILMS } from './films';
 import { layOut } from './fit';
+import { type Coming, comingAfter, LATE_MS, momentOf, PLAIN_MS } from './late';
 import { takeFilmStage } from './stage';
 
 /*
@@ -49,6 +50,7 @@ export function FilmLowerThird({
   viewPhase,
   look,
   gpu,
+  live = false,
   lift = 0,
 }: {
   id: string;
@@ -65,6 +67,8 @@ export function FilmLowerThird({
   look: LowerThirdLook;
   /** Whether this page may draw with a graphics chip here. */
   gpu: boolean;
+  /** Its clock runs: it is shown, not looked at in one moment. */
+  live?: boolean;
   /** Pixels kept clear along the bottom. */
   lift?: number;
 }) {
@@ -113,11 +117,22 @@ export function FilmLowerThird({
   const pixels = useRef(1);
   /** The next frame's asking, while its drawing is made ready. */
   const again = useRef(0);
+  /** How it comes (null: not yet known), and how far it has come (ms). */
+  const coming = useRef<{ how: Coming | null; to: number }>({ how: null, to: 0 });
 
   const paint = (elapsed: number): boolean => {
     const at = root.current;
     if (!film || !design || !laid || !at) return false;
-    const clock = lowerThirdFrame30(design, phase, elapsed, reducedMotion);
+    cancelAnimationFrame(again.current);
+    const its = coming.current;
+    const comes = live && phase === 'in';
+    if (comes) {
+      // Shown anew, it is asked anew.
+      if (elapsed < its.to) its.how = null;
+      its.to = elapsed;
+    }
+    const moment = comes ? momentOf(its.how, elapsed, design.inMs) : elapsed;
+    const clock = lowerThirdFrame30(design, phase, moment, reducedMotion);
     const next = clock.phase === 'next' && laid.old !== null;
     const t = clock.timeMs;
     const glide = next ? easeInOut(part(t, ...GLIDE)) : 1;
@@ -144,11 +159,25 @@ export function FilmLowerThird({
       logo,
       said: next ? (oldWords ? 1 - part(t, ...OLD_GO) : part(t, ...NEW_COME)) : 1,
     };
-    const drawn =
-      (canvas.current && stage.current?.draw(film, frame, size, pixels.current, canvas.current)) ?? 'card';
-    // Not ready yet (its first showing on this computer): nothing of it, plate or words, and the next frame asks again.
+    let drawn =
+      its.how === 'plain'
+        ? 'card'
+        : ((canvas.current && stage.current?.draw(film, frame, size, pixels.current, canvas.current)) ??
+          'card');
+    if (comes) its.how = comingAfter(its.how, drawn === 'waiting', elapsed);
+    // In the place of another there is no empty moment.
+    else if (live && phase === 'next' && drawn === 'waiting') its.how = 'plain';
+    let there = 1;
+    if (its.how === 'plain') {
+      drawn = 'card';
+      if (comes) {
+        // It fades in where it stands.
+        Object.assign(frame, { phase: 'rest', ms: 0 });
+        there = smooth(part(elapsed, LATE_MS, LATE_MS + PLAIN_MS));
+      }
+    }
+    // Not ready yet: nothing of it, plate or words, and the next frame asks again.
     if (drawn === 'waiting') {
-      cancelAnimationFrame(again.current);
       again.current = requestAnimationFrame(() => {
         paint(elapsed);
       });
@@ -168,7 +197,7 @@ export function FilmLowerThird({
       style.width = u(w);
       style.height = u(h);
       style.left = u(frame.box.x - ahead);
-      style.opacity = String(opacity * smooth(clamp(open * 3)));
+      style.opacity = String(opacity * there * smooth(clamp(open * 3)));
       style.clipPath =
         open >= 1
           ? ''
@@ -186,7 +215,7 @@ export function FilmLowerThird({
               y: 10 * (1 - easeOut(part(t, NEW_COME[0] + line * 50, NEW_COME[1]))),
             };
       const { from = 0, to = 1, x = 0, y = 0 } = pose;
-      const seen = drawn === 'waiting' ? 0 : pose.opacity;
+      const seen = drawn === 'waiting' ? 0 : pose.opacity * there;
       el.style.opacity = seen >= 1 ? '' : String(Math.max(0, seen));
       el.style.transform = x || y ? `translate(${u(x)}, ${u(y)})` : '';
       // Uncovered with a soft edge an eighth of the line wide.
@@ -199,7 +228,7 @@ export function FilmLowerThird({
     const picture = at.querySelector<HTMLElement>('[data-lt30-user-logo]');
     if (picture) {
       const { opacity: clear, y = 0 } = next ? { opacity: 1 } : film.words(frame, 0);
-      const seen = drawn === 'waiting' ? 0 : clear;
+      const seen = drawn === 'waiting' ? 0 : clear * there;
       picture.style.opacity = seen >= 1 ? '' : String(Math.max(0, seen));
       picture.style.transform = y ? `translateY(${u(y)})` : '';
     }

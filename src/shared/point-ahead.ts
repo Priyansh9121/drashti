@@ -10,10 +10,16 @@ import { deckStep } from './deck-show';
  * paused at the very frame the click starts it from, and the slide's step plays that element at the click. One such
  * clip at a time on a page (beside Next's): the next row pointed at takes its place, and it is let go of when the
  * pointer leaves the list, or when this computer is short of memory.
+ *
+ * The same way (alpha.31) a lower third or a timer whose row the operator comes to: what a graphics chip draws for the
+ * first time takes it up to half a second, and one that is shown as the first of the day, over a film that plays from
+ * the start, came with nothing where its plate should be. So the screens hear which one it is and make that one ready.
  */
 
 /** How long the pointer rests on a row before its slide is said (ms): one passing over rows on its way says nothing. */
 export const REST_MS = 60;
+/** The same for a lower third's or a timer's row while a frame that the screens hold would be seen or kept (ms). */
+export const ON_AIR_REST_MS = 300;
 /** How long after the pointer leaves the list (or the keyboard a row) its slide is let go of (ms). */
 export const LINGER_MS = 1000;
 
@@ -25,6 +31,9 @@ export interface PointAt {
   arrangementId: string | null;
 }
 
+/** A lower third's or a timer's row, whose Show may be pressed next. */
+export type PointAtRow = { lowerThirdId: string } | { timerId: string };
+
 /** A deck slide's first clip, as a click on the slide's row plays it: the file and where it starts. */
 export interface PointedClip {
   /** The clip's media id. */
@@ -32,6 +41,21 @@ export interface PointedClip {
   /** How far into the clip a jump starts it (ms): past the deck's own transition, as deckShow's jump has it. */
   fromMs: number;
 }
+
+/** All that the operator is about to put up, as every page that draws the show hears it. */
+export interface Pointed {
+  /** While the pointer is on the slide's row. */
+  clip: PointedClip | null;
+  /** The style of the last lower third whose row it came to. */
+  style: string | null;
+  /** The last timer whose row it came to. */
+  timerId: string | null;
+  /** The stream or a recording runs: what nobody has asked for waits. */
+  onAir: boolean;
+}
+/** A page that asks hears its place among this computer's windows too, each another: when it draws ahead (when-still.ts). */
+export type PointedFor = Pointed & { place: number };
+export const NOTHING_POINTED: Pointed = { clip: null, style: null, timerId: null, onAir: false };
 
 /**
  * The first clip a click on this deck's slide plays, and from where; null when there is none to load: no deck, a deck
@@ -52,6 +76,10 @@ export function pointedClip(deck: DeckSlide | undefined): PointedClip | null {
 export function sameClip(a: PointedClip | null, b: PointedClip | null): boolean {
   return a === b || (a !== null && b !== null && a.mediaId === b.mediaId && a.fromMs === b.fromMs);
 }
+
+/** The same all told. */
+export const samePointed = (a: Pointed, b: Pointed): boolean =>
+  sameClip(a.clip, b.clip) && a.style === b.style && a.timerId === b.timerId && a.onAir === b.onAir;
 
 /** This computer's memory, as Electron's process.getSystemMemoryInfo() gives it (KB). */
 export interface SystemMemory {
@@ -86,7 +114,9 @@ export function spareKb(memory: SystemMemory, platform: string): number {
   return memory.free;
 }
 
-/** Whether there is memory to spare to load a pointed slide's clip ahead. */
-export function roomToLoadAhead(memory: SystemMemory, platform: string): boolean {
-  return spareKb(memory, platform) >= leastToSpareKb(memory.total);
+/** Let go of once for want of memory, it is loaded again only with so many times the least to spare. */
+const ROOM_AGAIN = 1.5;
+/** Whether there is memory to spare to load a pointed slide's clip ahead, or, let go of for want of it, `again`. */
+export function roomToLoadAhead(memory: SystemMemory, platform: string, again = false): boolean {
+  return spareKb(memory, platform) >= leastToSpareKb(memory.total) * (again ? ROOM_AGAIN : 1);
 }

@@ -154,7 +154,7 @@
     },
     {
       "id": "s83",
-      "name": "Eclipse Night",
+      "name": "Pearl Night",
       "use": "Black, smoke and champagne",
       "group": "Day and night",
       "pair": "s82",
@@ -222,7 +222,7 @@
         "ch": "#d1b39b",
         "hp": "0%",
         "mat": "glass",
-        "rib": "var(--silk-eclipse)",
+        "rib": "var(--silk-night)",
         "ribq": "#0e0c0b",
         "kt": "#f7f2ed",
         "kl": "transparent"

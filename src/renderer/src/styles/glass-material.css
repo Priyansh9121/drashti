@@ -10,7 +10,7 @@
 :root {
   --silk-pearl: url('../assets/silk/pearl.webp');
   --silk-onyx: url('../assets/silk/onyx.webp');
-  --silk-eclipse: url('../assets/silk/eclipse.webp');
+  --silk-night: url('../assets/silk/night.webp');
   --silk-desert: url('../assets/silk/desert.webp');
   --silk-storm: url('../assets/silk/storm.webp');
   --silk-polar: url('../assets/silk/polar.webp');
@@ -33,6 +33,7 @@
    face is not, on sand, copper or a middle blue; with more contrast asked for as well. */
 @media not (forced-colors: active) {
   html[data-material='glass'][data-arrangement='console'][data-window-look='depth'][data-appearance]
+    body:not(#k3)
     [data-zone]
     :is(
       [data-testid='blackout-button'],
