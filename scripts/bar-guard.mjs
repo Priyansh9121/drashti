@@ -109,7 +109,8 @@ export function countIn(ref, pattern, paths) {
 
 /** The report, as Markdown. */
 export function report(base, head = 'HEAD') {
-  const diff = git(['diff', '-U0', base, head, '--', ...WATCHED, ...ITSELF]);
+  // -l0: a moved file is known however many moved with it, so its old lines are not said again as new ones.
+  const diff = git(['diff', '-U0', '-l0', base, head, '--', ...WATCHED, ...ITSELF]);
   const bars = barsLowered(diff);
   const lines = [`### The bar guard: ${head} against ${base}`, ''];
   if (bars.length === 0) lines.push('No bar is lowered.');

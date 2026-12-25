@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { SMALL_SET } from '../../../playwright.small.config';
+import small, { SMALL_SET } from '../../../playwright.small.config';
 import { REQUIRED_JOBS } from '../../../scripts/release-gate.mjs';
 
 /*
@@ -31,6 +31,19 @@ describe('GitHub’s small set (alpha.31)', () => {
       expect(spec.split(`\ntest('${title}', async`), `${file}: ${title}`).toHaveLength(2);
       // Playwright calls a run green when a test skipped itself: none in these files may, on any computer.
       expect(spec, `${file} skips nothing`).not.toMatch(/\.(?:skip|fixme|fail|only)\(|needsRealScreen/u);
+    }
+  });
+
+  it('finds each of them, and only it, on every computer: Windows writes a file with a backslash', () => {
+    const asks = [small.grep ?? []].flat();
+    // As Playwright puts a test's name together: the project (none here), the file from tests/e2e, the title.
+    const found = (name: string) => asks.filter((ask) => ask.test(name)).length;
+    for (const [file, title] of SMALL_SET) {
+      for (const written of [file, file.replaceAll('/', '\\')]) {
+        expect(found(`  ${written} ${title}`), written).toBe(1);
+        expect(found(`  ${written} ${title} and more`), written).toBe(0);
+        expect(found(`  another-${written} ${title}`), written).toBe(0);
+      }
     }
   });
 

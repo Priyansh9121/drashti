@@ -48,9 +48,11 @@ export const SMALL_SET = [
 ] as const;
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+/** A file as Playwright names it before a test's title: `folder/file` here, `folder\file` on Windows. */
+const either = (file: string) => file.split('/').map(escaped).join('[/\\\\]');
 
 export default defineConfig({
   ...suite,
   testMatch: SMALL_SET.map(([file]) => `**/${file}`),
-  grep: SMALL_SET.map(([file, title]) => new RegExp(`(?:^|[\\s/])${escaped(file)} ${escaped(title)}$`, 'u')),
+  grep: SMALL_SET.map(([file, title]) => new RegExp(`(?:^|\\s)${either(file)} ${escaped(title)}$`, 'u')),
 });

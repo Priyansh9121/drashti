@@ -37,7 +37,7 @@ on:
         type: boolean
         default: false
       unit:
-        description: 'Quick check: only these unit test files (src/...test.ts; space-separated), each run "repeat" times'
+        description: 'Quick check: only these unit test files (src/...test.ts or tests/rules/...test.ts; space-separated), each run "repeat" times'
         type: string
         default: ''
       pixels_base:
@@ -612,7 +612,7 @@ jobs:
           files=()
           for f in $UNIT; do
             case "$f" in
-              src/*.test.ts) [ -f "$f" ] || { echo "No such test file: $f"; exit 1; } ;;
+              src/*.test.ts | tests/rules/*.test.ts) [ -f "$f" ] || { echo "No such test file: $f"; exit 1; } ;;
               *) echo "Not a unit test file: $f"; exit 1 ;;
             esac
             files+=("$f")
