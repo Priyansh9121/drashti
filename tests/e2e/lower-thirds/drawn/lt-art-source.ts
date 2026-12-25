@@ -29,7 +29,8 @@ export function ltSourceClosure(root: string, entries: readonly string[]): LtSou
   while (pending.length > 0) {
     const file = pending.pop();
     if (!file) continue;
-    const name = relative(absoluteRoot, file);
+    // By one name on every system: Windows writes its folders with a backslash.
+    const name = relative(absoluteRoot, file).replaceAll(sep, '/');
     if (files.has(name)) continue;
     if (!existsSync(file) || !statSync(file).isFile()) {
       missing.add(name);

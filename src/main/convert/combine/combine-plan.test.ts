@@ -1,3 +1,4 @@
+import { join, sep } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { libraryInput } from '../../media/playing/ffmpeg-input';
 import { COMBINE_MOST } from '../../../shared/video-and-sound/video-copies';
@@ -261,13 +262,18 @@ describe('combinePlan: what is copied and what is made', () => {
     // Only the pieces in its own folder, whatever stands in that folder's name.
     const list = combineList(plan.pieces, "/work/it's #1");
     expect(list).not.toContain('media');
+    // Windows' backslash too stands as it is between the quotes (combine-real.test.ts has FFmpeg read such a list).
+    const slash = sep === '\\' ? '\\\\' : '/';
+    const address = ['', 'work', String.raw`it'\\''s #1`, String.raw`[0-9a-f]{32}\.mp4`].join(slash);
     for (const line of list.trim().split('\n').slice(1))
-      expect(line).toMatch(/^(?:file 'file:\/work\/it'\\''s #1\/[0-9a-f]{32}\.mp4'|duration \d+us)$/u);
+      expect(line).toMatch(new RegExp(String.raw`^(?:file 'file:${address}'|duration \d+us)$`, 'u'));
     // The pieces end to end last exactly as long as the new video.
     const micro = [...list.matchAll(/^duration (\d+)us$/gmu)].reduce((sum, [, us]) => sum + Number(us), 0);
     expect(micro).toBe(plan.lengthMs * 1000);
     const joined = combineJoin("/work/it's", '/work/out.mp4');
-    expect(opened(joined)).toEqual(["/work/it's/pieces.txt", "/work/it's/sound.aac"]);
+    expect(opened(joined)).toEqual(
+      ["/work/it's/pieces.txt", "/work/it's/sound.aac"].map((file) => join(file)),
+    );
     expect(joined.filter((_arg, i) => joined[i - 1] === '-protocol_whitelist')).toEqual(['file', 'file']);
     expect(joined).not.toContain('libx264');
   });
