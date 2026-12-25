@@ -26,7 +26,12 @@ import { openEditor, openToolPanel } from '../helpers/seeing/tool-window';
  * turned by a quarter of an hour, by its arrow keys and by hand; what goes for good, held for; files over the Library,
  * which says what they are and what letting go does; a slider that says its value while it is held. Placeholder names only.
  */
-const LIVELY = { DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_MOTION_AT_START: 'lively' };
+const LIVELY = {
+  DRASHTI_WINDOWED_OUTPUTS: '1',
+  DRASHTI_TEST_MOTION_AT_START: 'lively',
+  // GitHub's Windows has no graphics chip, and without one a held key shows no filling.
+  DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
+};
 
 /**
  * Where a part stands, once it does: in one place for ten frames and 0.3 s, and nothing it is in moving. `settled` looks

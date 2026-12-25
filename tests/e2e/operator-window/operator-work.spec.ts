@@ -23,10 +23,11 @@ for (const colour of ['s58', 's37']) {
       DRASHTI_TEST_ON_AIR_HOOK: '1',
       DRASHTI_TEST_UPDATE_RATE: String(512 * 1024),
       DRASHTI_TEST_MOTION_AT_START: 'on',
+      // GitHub's Windows has no graphics chip, and without one Download does not become a bar.
+      DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
     });
     try {
       const win = await operatorPage(app);
-      // These cases ask for motion; Windows CI otherwise inherits the runner's reduced-motion setting.
       await win.emulateMedia({ reducedMotion: 'no-preference' });
       expect(await win.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(false);
       await operatorReady(win);
