@@ -31,7 +31,7 @@
   @media (height < 860px) {
     grid-template-rows: 28px 22px;
     row-gap: 0;
-    padding-block: 2px 0;
+    padding-block: 1px 0;
   }
 }
 
@@ -48,7 +48,7 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
   align-content: end;
-  padding: 0 8px 1px;
+  padding: 0 8px;
   @media (height >= 860px) {
     gap: 5px;
     padding-bottom: 4px;
@@ -190,7 +190,12 @@
   outline: 2px solid var(--window-words);
   outline-offset: 1px;
 }
-/* A rail is as tall as its row, and the last row ends at the window's foot: the ring keeps to the row. */
+/* The last row ends at the column's foot: each ring keeps to its own row, the keys' where the desk is at its least. */
 .sound-desk .live-level:focus-visible {
-  outline-offset: -1px;
+  outline-offset: -2px;
+}
+@media (height < 860px) {
+  .sound-desk button:focus-visible {
+    outline-offset: 0;
+  }
 }

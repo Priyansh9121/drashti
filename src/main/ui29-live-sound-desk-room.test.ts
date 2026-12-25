@@ -29,11 +29,11 @@ const SLOT =
   ".arrangement-grid:not([data-arrangement-side='true']) > .arrangement-right > .arrangement-slot[data-arrangement-slot='live']";
 
 describe('the Sound desk whole at the foot of LIVE’s column (FIT-SOUND-STRIP)', () => {
-  it('keeps the desk 118 px tall, never shrunk, and its column’s side part never shorter than it', () => {
-    // alpha.31: 116 px until each level had a row of its own; 26 px more in a window of 860 px and over, by it alone. What
+  it('keeps the desk 116 px tall, never shrunk, and its column’s side part never shorter than it', () => {
+    // alpha.31: each level has a row of its own in the same 116 px; 28 px more in a window of 860 px and over, by it alone. What
     // plays has the same room of it everywhere, and lends the list all of it while nothing plays (look31.css).
     expect(css.match(/--sound-desk-tall: \d+px;/gu)).toEqual([
-      '--sound-desk-tall: 118px;',
+      '--sound-desk-tall: 116px;',
       '--sound-desk-tall: 144px;',
     ]);
     expect(css).toMatch(

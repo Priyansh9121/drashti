@@ -27,8 +27,8 @@ export const NOTICE_LEAST_PX = 44;
 export const TOOL_LEAST_PX = TOOL_HEAD_PX + NOTICE_LEAST_PX;
 
 /**
- * The Sound desk LIVE's room was ruled with. It is taller since each level has a row of its own (alpha.31), and what it
- * is taller comes out of the tool's least, never out of LIVE: nothing in LIVE stands a pixel elsewhere for it.
+ * The Sound desk LIVE's room was ruled with. Where the window has the height it is taller since each level has a row of
+ * its own (alpha.31); that comes out of the tool's least, never out of LIVE, where nothing stands a pixel elsewhere.
  */
 export const RULED_DESK_PX = 116;
 

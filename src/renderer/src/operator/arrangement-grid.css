@@ -7,8 +7,8 @@
   min-height: 645px;
   /* The Sound desk (sound/sound-desk.css): what plays, and two rows of 32 px for the levels, all a little apart where the
      window has the height. By the window alone, so nothing that comes or goes moves it. */
-  --sound-desk-playing: 52px;
-  --sound-desk-tall: 118px;
+  --sound-desk-playing: 51px;
+  --sound-desk-tall: 116px;
   @media (height >= 860px) {
     --sound-desk-playing: 68px;
     --sound-desk-tall: 144px;
@@ -212,7 +212,7 @@
     min-height: 0;
     overflow: hidden auto;
     & > .arrangement-slot[data-arrangement-slot='tool'] {
-      min-height: 74px;
+      min-height: 76px;
     }
   }
 }
