@@ -77,22 +77,19 @@ test('a phone’s Back, tapped page and Clear pressed while the Wi-Fi is broken 
         name: 'Back',
         path: '/trigger/back',
         press: () => t.page.getByTestId('remote-back').click(),
-        says: false,
       },
       {
         name: 'a tapped page',
         path: '/trigger/slide',
         press: () => t.page.getByTestId('remote-slide').nth(0).click(),
-        says: true,
       },
       {
         name: 'Clear slide',
         path: '/clear/slide',
         press: () => t.page.getByTestId('remote-clear-slide').click(),
-        says: true,
       },
     ];
-    for (const { name, path, press, says } of presses) {
+    for (const { name, path, press } of presses) {
       await t.operatorShows(1);
       await t.phoneShows(1);
       const sent = t.page.waitForRequest((r) => r.url().endsWith(path));
@@ -101,12 +98,13 @@ test('a phone’s Back, tapped page and Clear pressed while the Wi-Fi is broken 
       await press();
       await sent;
       await t.operatorShows(2);
+      await letTimePass(t.page, 2500, 'a Clear slide no later than a moment is done');
       t.wifi.comeBack();
       await answered;
       expect(await slideUp(t.win), `${name}, late, took back the operator’s page`).toBe(2);
       await t.phoneShows(2);
-      if (says)
-        await expect(t.page.getByText('The show had moved on before this came through')).toBeVisible();
+      const said = t.page.getByText('The show had moved on before this came through');
+      await expect(said, `${name}, late, says why it did nothing`).toBeVisible();
       // The same press over a good Wi-Fi is done.
       await press();
       await expect.poll(() => slideUp(t.win), `${name}, pressed again`).not.toBe(2);

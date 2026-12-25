@@ -75,7 +75,7 @@ When this computer's address changes, Drashti makes a new certificate for it the
 
 ![The phone remote with a placeholder PDF live, and its notes](../screenshots/phone-remote-notes.png)
 
-**When the Wi-Fi is slow or drops out.** Wait: do not pair the phone again. It finds Drashti by itself, and what it could not get, such as a lower third's picture, comes by itself too. A tap that reaches Drashti late, when the show has moved on, changes nothing. Look at the phone, then tap again if you still want it.
+**When the Wi-Fi is slow or drops out.** Wait: do not pair the phone again. It finds Drashti by itself, and what it could not get, such as a lower third's picture, comes by itself too. A tap that reaches Drashti late, when the show has moved on, changes nothing, and after **Back**, **Clear slide** or a tapped slide the phone says so. Look at the phone, then tap again if you still want it.
 
 ## A stage display on a tablet
 

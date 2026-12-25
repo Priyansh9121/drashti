@@ -594,6 +594,9 @@ const comesRound = (order: PlayOrder, goneAt: number | undefined): boolean =>
 /** How many Nexts Back can undo, one after another. */
 const MAX_STEPS = 50;
 
+/** How far behind a phone's page may be (ms) for its Clear slide still to take off what is up. */
+const CLEAR_WITHIN_MS = 2000;
+
 /** Where a slide is in an order: its place nearest `near` (it can come up more than once); -1 when it is not there. */
 function nearestSlide(slides: readonly PlayedSlide[], slideId: string, near: number): number {
   let best = -1;
@@ -648,6 +651,8 @@ export class ShowEngine {
   private showRevision = 0;
   /** The revision each layer, and the live cursor, last changed at: what a phone's press acts on (movedOn). */
   private readonly changedAt = new Map<string, number>();
+  /** The slide layer's changes of the last CLEAR_WITHIN_MS and the one before them, each by the show's time. */
+  private slideChanges: { rev: number; at: number }[] = [];
   /** This run of the engine: its revisions start from 0 (snapshots say which run they are from). */
   readonly session = randomUUID();
   private readonly listeners = new Set<(state: EngineState) => void>();
@@ -1378,13 +1383,19 @@ export class ShowEngine {
    * that went up or came off meanwhile (a timer, a message, a lower third) never costs a press. Next keeps its stricter
    * rule (acceptsPress): it also acts on a cue.
    */
-  private movedOn(
-    { rev, session }: { rev?: number | undefined; session?: string | undefined },
-    acted: readonly string[],
-  ): boolean {
+  private movedOn(command: EngineCommand): boolean {
+    if (command.type === 'next' || !('rev' in command)) return false;
+    const { rev, session } = command;
     if (session !== undefined && session !== this.session) return true;
     if (rev === undefined) return false;
-    return rev > this.revision || acted.some((part) => (this.changedAt.get(part) ?? 0) > rev);
+    if (rev > this.revision) return true;
+    // Clear slide wants nothing up, whichever slide that is by now: only a change it missed longer ago refuses it.
+    if (command.type === 'clearLayer' && command.layer === 'slide') {
+      const now = this.now() - this.clockSetNow();
+      return this.slideChanges.some((c) => c.rev > rev && now - c.at > CLEAR_WITHIN_MS);
+    }
+    const acted = command.type === 'clearLayer' ? [command.layer] : ['live', 'slide'];
+    return acted.some((part) => (this.changedAt.get(part) ?? 0) > rev);
   }
 
   snapshot(): EngineSnapshotMessage {
@@ -1414,17 +1425,11 @@ export class ShowEngine {
     )
       return this.unchanged();
     // A phone's other presses (alpha.31): one that comes late over a broken Wi-Fi never undoes what the operator did
-    // meanwhile. A tapped slide, an item and Clear say so; Back does nothing, as Next.
-    if (
-      command.type !== 'next' &&
-      'rev' in command &&
-      this.movedOn(command, command.type === 'clearLayer' ? [command.layer] : ['live', 'slide'])
-    )
-      return command.type === 'previous' ||
-        command.type === 'back' ||
-        // Taken off already, by the operator in the same moment: as asked.
-        (command.type === 'clearLayer' && isLayerEmpty(this.state.layers, command.layer))
-        ? this.unchanged()
+    // meanwhile, and says so.
+    if (this.movedOn(command))
+      return command.type === 'clearLayer' && isLayerEmpty(this.state.layers, command.layer)
+        ? // Taken off already, by the operator in the same moment: as asked.
+          this.unchanged()
         : {
             ok: false,
             error: 'moved-on',
@@ -1568,13 +1573,13 @@ export class ShowEngine {
         actions.push({ type: 'show/put', live, layers: this.state.layers });
       } else if (playlist) actions.push({ type: 'live/item', playlist: playlist.cursor });
       if (left) was = { in: [found ?? { id: slideId ?? '' }], at: 0 };
+      // A sound's row live over it: where it is in what it plays in, for a second stop (slideAt).
+      if (order && slide && playlist && !from) was = { in: order.slides, at: slideIndex };
     } else if (
       playlist?.item.kind === 'media' ||
       playlist?.item.kind === 'input' ||
       playlist?.item.kind === 'skip'
     ) {
-      // A sound's row live over it: where it is in what it plays in, for a second stop (slideAt).
-      if (order && slide && playlist && !from) was = { in: order.slides, at: slideIndex };
       // A picture, video or sound item, or a video input's (Session 51); or one that reads as nothing to play now,
       // its file or its input not here since the restart: Next carries on from its place, never from the start.
       actions.push({ type: 'live/item', playlist: playlist.cursor });
@@ -4631,6 +4636,11 @@ export class ShowEngine {
       for (const { path } of ops) this.changedAt.set(path.at(-1) ?? '', this.showRevision);
     }
     this.send(ops);
+      if (this.changedAt.get('slide') === this.showRevision) {
+        const at = this.drawnNow();
+        const before = this.slideChanges.findLastIndex((c) => at - c.at > CLEAR_WITHIN_MS);
+        this.slideChanges = [...this.slideChanges.slice(Math.max(0, before)), { rev: this.showRevision, at }];
+      }
     // Live captions alone (Session 55, Part 10): the screens have them (the patch); nothing in the main process reads
     // them, so its listeners (the recovery file, the menus, the phones' counts…) and timers are spared the work, every
     // second or so while someone speaks: the show comes first. The same for the operator's levels and mutes alone
