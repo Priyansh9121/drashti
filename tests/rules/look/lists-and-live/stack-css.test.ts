@@ -51,6 +51,16 @@ describe('the sheet the cards lie by', () => {
     );
   });
 
+  it('has room for the line of two new screens beside a scroll bar in the smallest window: Change… without its gear', () => {
+    // 293 px of place there, 304 with no scroll bar; the line is 303 px with the cards' sides, 285 with no gear.
+    const [, under] =
+      /@max-\[(\d+)px\]\/notices:\[&_:is\(svg,\[data-console-icon\]\)\]:hidden!/u.exec(
+        read('screens/ScreensSaid.tsx'),
+      ) ?? [];
+    expect(Number(under)).toBeGreaterThan(293);
+    expect(Number(under)).toBeLessThanOrEqual(304);
+  });
+
   it('has what is about the hall itself last of the status cards, so the first kept in sight in Pro Mode', () => {
     expect(css).toMatch(/\n\[data-in-tool\] \[data-testid='status-cards'\] \[data-hall\] \{\s*order: 1;/u);
     // A screen computer offline or out of step, and this computer's screen mirrored onto the hall's; no other card.

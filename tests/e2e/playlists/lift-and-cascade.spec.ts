@@ -10,6 +10,7 @@ import {
 } from '../helpers/helpers';
 import { inLibrarySheet, libraryAside } from '../helpers/mouse-drag';
 import { launchMotionApp } from '../helpers/operator-motion-native';
+import { standsStill } from '../helpers/seeing/every-frame';
 import { sizeOperatorWindow } from '../helpers/seeing/window-size';
 
 /*
@@ -305,6 +306,7 @@ test('a row in the hand is a card over a hollow, the others make way, and it lan
 
     // From the Library, beside the playlist: it lands as a row of its own.
     const sheet = await openLibrary(win);
+    await standsStill(win, ['[data-testid="library-sheet"] [data-testid="presentation-row"]'], 'the Library');
     await hold(win, sheet.getByTestId('presentation-row').first(), items(win).nth(3));
     await expect(card).toHaveCSS('scale', '1.05');
     await win.mouse.up();

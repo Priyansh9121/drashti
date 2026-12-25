@@ -285,8 +285,11 @@ const LIVE_STILL_TAB_CONTROLS: readonly LiveTabFixtureControl[] = [
   { key: 'sound-more-video', selector: '[data-testid="sound-more-video"]' },
 ];
 
-/** A button by exactly its words, which stand in a part of their own inside it (ui/buttons/ConsoleButtonPaint.tsx). */
-const worded = (words: string) => `button:has(:text-is("${words}"))`;
+/**
+ * A button by exactly its words, which stand in a part of their own inside it (ui/buttons/ConsoleButtonPaint.tsx), or in
+ * the button itself on a computer without a graphics chip.
+ */
+const worded = (words: string) => `button:is(:text-is("${words}"), :has(:text-is("${words}")))`;
 
 const TOOL_TAB_CONTROLS: Record<ExpectedLiveTool, readonly LiveTabFixtureControl[]> = {
   audio: [
