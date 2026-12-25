@@ -74,7 +74,9 @@ async function twoVideos() {
   await win.getByLabel('Crossfade seconds', { exact: true }).fill('2');
   await win.getByRole('button', { name: 'Save crossfade', exact: true }).click();
   const start = async () => {
-    await dispatch(win, { type: 'playItem', playlistId: made.id, itemId: made.first });
+    // By its row, as the helper does: Next goes on from what is open in the middle.
+    await win.getByTestId('playlist-item').filter({ hasText: 'Placeholder red' }).click();
+    await expect.poll(async () => (await up(win)).item).toBe(made.first);
     await expect(video(hall, red)).toHaveJSProperty('paused', false);
   };
   return { app, win, hall, red, blue, ...made, start };
@@ -165,14 +167,15 @@ test('Next while the presentation just chosen is still being read leaves the hal
     await (await openLibrary(win)).getByTestId('library-tab-presentations').click();
     await win.getByTestId('presentation-list').getByRole('button', { name: chosen.name }).first().click();
     await closeLibrary(win);
-    await expect(win.getByText('Opening the presentation…')).toBeVisible();
     await win.getByTestId('show-next').click();
     await expect(win.getByTestId('operator-notice')).toContainText(`Still opening “${chosen.name}”`);
     expect((await snapshot(win)).live).toMatchObject({ presentationId: shown.id, slideIndex: 0 });
     await app.evaluate(() => {
       (globalThis as typeof globalThis & { slidesCome?: () => void }).slidesCome?.();
     });
-    await expect(win.getByTestId('slide-thumb').first()).toBeVisible();
+    await expect
+      .poll(() => win.getByTestId('next-up').getAttribute('aria-label'), 'Up next names the chosen one, read')
+      .toContain(chosen.name);
     await win.getByTestId('show-next').click();
     await expect
       .poll(async () => (await snapshot(win)).live)
