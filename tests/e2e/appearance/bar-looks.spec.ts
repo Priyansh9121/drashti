@@ -10,8 +10,9 @@ import {
   operatorReady,
   setUpScreen,
 } from '../helpers/helpers';
-import { filledAs } from '../helpers/seeing/panel-paints';
+import { PLAIN_COLOURS } from '../helpers/seeing/pixels';
 import { decodePng } from '../helpers/seeing/png-decode';
+import { onWhatIsDrawn, withoutWords } from '../helpers/seeing/under-words';
 
 /*
  * The bar of clears' own looks (alpha.24, the a25 list's items 28 and 33; operator/live/LayerBar.tsx). The Wallpaper and
@@ -308,12 +309,14 @@ const keyDrawn = (win: Page, pointed: boolean) =>
 // with a bright metal bar they lay on the panels' dark fill, dark on dark.
 test('the calendar’s words on the top bar read while pointed at and pressed, in every colour', async () => {
   test.setTimeout(90_000 + 1_000 * SETS.length);
-  const { app } = await launchApp();
+  const { app } = await launchApp({}, undefined, {}, PLAIN_COLOURS);
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
     await win.emulateMedia({ contrast: 'no-preference' });
     const calendar = win.getByTestId('today-calendar');
+    const operator = await app.browserWindow(win);
+    await withoutWords(win, '[data-testid="today-calendar"]');
     for (const a of SETS) {
       await win.mouse.move(0, 400);
       expect(
@@ -321,7 +324,6 @@ test('the calendar’s words on the top bar read while pointed at and pressed, i
       ).toMatchObject({ ok: true });
       await expect(win.locator('html')).toHaveAttribute('data-appearance', a.id);
       await calendar.hover();
-      const bar = await filledAs(win, 'var(--console-hd)');
       const read = async (how: string) => {
         await expect
           .poll(() => calendar.evaluate((el) => el.getAnimations().length), {
@@ -329,17 +331,9 @@ test('the calendar’s words on the top bar read while pointed at and pressed, i
           })
           .toBe(0);
         await expect
-          .poll(
-            async () => {
-              const [words, on] = await calendar.evaluate((el) => {
-                const s = getComputedStyle(el);
-                return [s.color, s.backgroundColor] as const;
-              });
-              const ground = `rgb(${over(on, bar).map(Math.round).join(', ')})`;
-              return ratio(over(words, ground), over(ground, ground));
-            },
-            { message: `${a.id}: the calendar's words, ${how}` },
-          )
+          .poll(async () => (await onWhatIsDrawn(operator, calendar)).words.ratio, {
+            message: `${a.id}: the calendar's words, ${how}`,
+          })
           .toBeGreaterThanOrEqual(4.5);
       };
       await read('pointed at');
