@@ -1,12 +1,28 @@
 import Database from 'better-sqlite3';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import type * as Fs from 'node:fs';
 import type * as FsPromises from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Readable, Writable } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SCHEDULED_FOLDER } from '../../shared/library/backups';
-import { applyPendingRestore, checkBackup, requestRestore } from '../library/backup/backup';
+import {
+  applyPendingRestore,
+  backupLibrary,
+  checkBackup,
+  copyDamagedLibrary,
+  requestRestore,
+} from '../library/backup/backup';
 import type { PooledHooks } from './pooled';
 import { pooledBackup } from './pooled';
 
@@ -26,10 +42,32 @@ const refuse = vi.hoisted(() => ({
 }));
 /** The note that cannot be read now: kept only online (OneDrive), held, or on a bad sector. */
 const unread = vi.hoisted(() => ({ note: '', code: '' }));
+/** A media file whose reading stops half way (a bad sector, a lock), and a backup drive that is full. */
+const media = vi.hoisted(() => ({ unread: '', code: 'EIO', driveFull: false }));
+/** What cannot be looked at (stat or lstat) now. */
+const unseen = vi.hoisted(() => ({ end: '' }));
 vi.mock('node:fs', async (original) => {
   const actual = await original<typeof Fs>();
+  const stops = (code: string) => Object.assign(new Error('placeholder stop'), { code });
   return {
     ...actual,
+    createReadStream: (...args: Parameters<typeof actual.createReadStream>) =>
+      media.unread && String(args[0]).endsWith(media.unread)
+        ? Readable.from(
+            (function* () {
+              yield Buffer.alloc(8);
+              throw stops(media.code);
+            })(),
+          )
+        : actual.createReadStream(...args),
+    createWriteStream: (...args: Parameters<typeof actual.createWriteStream>) =>
+      media.driveFull
+        ? new Writable({
+            write: (_chunk, _encoding, done) => {
+              done(stops('ENOSPC'));
+            },
+          })
+        : actual.createWriteStream(...args),
     readFileSync: (...args: Parameters<typeof actual.readFileSync>) => {
       const file = typeof args[0] === 'string' ? args[0].replaceAll('\\', '/') : '';
       if (unread.note && file.endsWith(unread.note))
@@ -42,8 +80,17 @@ vi.mock('node:fs', async (original) => {
 const held = vi.hoisted(() => ({ times: 0 }));
 vi.mock('node:fs/promises', async (original) => {
   const actual = await original<typeof FsPromises>();
+  const look =
+    <T>(real: (path: string) => Promise<T>) =>
+    async (path: string) => {
+      if (unseen.end && path.replaceAll('\\', '/').endsWith(unseen.end))
+        throw Object.assign(new Error('placeholder unseen'), { code: 'EIO' });
+      return real(path);
+    };
   return {
     ...actual,
+    stat: look((path) => actual.stat(path)),
+    lstat: look((path) => actual.lstat(path)),
     rm: async (...args: Parameters<typeof actual.rm>) => {
       if (refuse.match?.(String(args[0]))) {
         refuse.count++;
@@ -74,6 +121,8 @@ afterEach(() => {
   refuse.count = 0;
   held.times = 0;
   unread.note = '';
+  unseen.end = '';
+  Object.assign(media, { unread: '', code: 'EIO', driveFull: false });
 });
 
 function world() {
@@ -89,7 +138,7 @@ function world() {
   db.exec('CREATE TABLE things (name TEXT)');
   db.pragma('user_version = 5');
   const add = (name: string) => db.prepare('INSERT INTO things VALUES (?)').run(name);
-  const media = (name: string, bytes: number) =>
+  const file = (name: string, bytes: number) =>
     writeFileSync(join(mediaDir, name), Buffer.alloc(bytes, name.length));
   const scheduled = join(drive, SCHEDULED_FOLDER);
   const run = (day: number, keep: number) =>
@@ -116,7 +165,7 @@ function world() {
     if (db.open) db.close();
     rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   };
-  return { base, userData, mediaDir, drive, scheduled, db, add, media, run, restorable, close };
+  return { base, userData, mediaDir, drive, scheduled, db, add, media: file, run, restorable, close };
 }
 
 const hooks: PooledHooks = {
@@ -310,26 +359,129 @@ describe('a prune error after a scheduled backup finished never removes that bac
     },
   );
 
-  it.each([
-    ['is not there', null],
-    ['was cut short', '\0\0\0'],
-  ])('an older backup whose note %s did not finish: it goes, and the media only it lists', async (_, text) => {
+  it.each(['its marker', 'its folder, which OneDrive keeps,'])(
+    'an older backup, %s not to be looked at now, may be whole: it and all the shared media stay (alpha.31)',
+    async (what) => {
+      const w = world();
+      try {
+        w.add('first');
+        w.media('placeholder-a.bin', 32);
+        await w.run(1, 1);
+        rmSync(join(w.mediaDir, 'placeholder-a.bin'));
+        const [older = 'none'] = readdirSync(w.scheduled).filter((n) => n !== 'Media');
+        if (what === 'its marker') unseen.end = `/${older}/.drashti-scheduled`;
+        else {
+          // Windows' readdir calls such a folder a link; here it is one.
+          renameSync(join(w.scheduled, older), join(w.base, 'kept'));
+          symlinkSync(join(w.base, 'kept'), join(w.scheduled, older), 'junction');
+          unseen.end = `/${older}`;
+        }
+        await expect(w.run(2, 1)).resolves.toMatchObject({
+          removed: 0,
+          poolRemoved: 0,
+          pruneError: 'unread',
+        });
+        expect(existsSync(join(w.scheduled, older, 'backup.json'))).toBe(true);
+        expect(readdirSync(join(w.scheduled, 'Media'))).toEqual(['placeholder-a.bin']);
+        // A true link is nothing of Drashti's: it keeps no media.
+        unseen.end = '';
+        await expect(w.run(3, 1)).resolves.toMatchObject({ poolRemoved: 1 });
+      } finally {
+        w.close();
+      }
+    },
+  );
+
+  it.each(['EBUSY', 'EPERM', 'EIO', 'UNKNOWN'])(
+    'a new media file that cannot be read (%s) stops no backup: it is told by name, takes nothing away, and goes with the next (alpha.31)',
+    async (code) => {
+      const w = world();
+      try {
+        w.db.exec(
+          "CREATE TABLE media (name TEXT, path TEXT); INSERT INTO media VALUES ('Placeholder arti', 'ab/new.bin')",
+        );
+        mkdirSync(join(w.mediaDir, 'ab'));
+        w.media('placeholder-a.bin', 32);
+        await w.run(1, 2);
+        w.media('ab/new.bin', 48);
+        w.media('placeholder-z.bin', 16);
+        Object.assign(media, { unread: 'new.bin', code });
+        await expect(w.run(2, 2)).resolves.toMatchObject({
+          copied: 1,
+          files: 2,
+          removed: 0,
+          poolRemoved: 0,
+          mediaUnread:
+            '1 media file could not be read, so it is not in this backup: “Placeholder arti”. The next backup tries again.',
+        });
+        const shared = join(w.scheduled, 'Media');
+        expect(readdirSync(shared).sort()).toEqual(['ab', 'placeholder-a.bin', 'placeholder-z.bin']);
+        expect(readdirSync(join(shared, 'ab')), 'nor the half of it').toEqual([]);
+        // One that is in the shared media already is not read again.
+        media.unread = 'placeholder-a.bin';
+        const next = await w.run(3, 2);
+        expect(next).toMatchObject({ copied: 1, files: 3, poolRemoved: 0 });
+        expect(next.mediaUnread).toBeUndefined();
+        expect(readdirSync(join(shared, 'ab'))).toEqual(['new.bin']);
+      } finally {
+        w.close();
+      }
+    },
+  );
+
+  it('control: a full backup drive still refuses the whole, and the older backup stays', async () => {
     const w = world();
     try {
       w.add('first');
-      w.media('placeholder-a.bin', 32);
       await w.run(1, 1);
-      rmSync(join(w.mediaDir, 'placeholder-a.bin'));
-      const [older = 'none'] = readdirSync(w.scheduled).filter((n) => n !== 'Media');
-      const note = join(w.scheduled, older, 'backup.json');
-      if (text === null) rmSync(note);
-      else writeFileSync(note, text);
-      await expect(w.run(2, 1)).resolves.toMatchObject({ removed: 1, poolRemoved: 1 });
-      expect(existsSync(join(w.scheduled, older))).toBe(false);
+      w.media('placeholder-a.bin', 32);
+      media.driveFull = true;
+      await expect(w.run(2, 1)).rejects.toMatchObject({ code: 'ENOSPC' });
+      expect(w.restorable()).toHaveLength(1);
     } finally {
       w.close();
     }
   });
+
+  it('by hand: what stopped it is told, though what is half done cannot be removed (alpha.31)', async () => {
+    const w = world();
+    try {
+      refuse.match = () => true;
+      const check = () => Promise.reject(Object.assign(new Error('placeholder full'), { code: 'ENOSPC' }));
+      const options = { mediaDir: null, app: '1.0', schema: 5, now: at(1), check };
+      await expect(backupLibrary(w.db, w.drive, options)).rejects.toMatchObject({ code: 'ENOSPC' });
+      w.db.close();
+      await expect(copyDamagedLibrary(w.db, w.drive, at(1))).rejects.toThrow('not open');
+      expect(refuse.count, 'each clean-up was refused').toBe(2);
+      expect(readdirSync(w.drive).every((name) => /not finished|damaged/u.test(name))).toBe(true);
+    } finally {
+      w.close();
+    }
+  });
+
+  it.each([
+    ['is not there', null],
+    ['was cut short', '\0\0\0'],
+  ])(
+    'an older backup whose note %s did not finish: it goes, and the media only it lists',
+    async (_, text) => {
+      const w = world();
+      try {
+        w.add('first');
+        w.media('placeholder-a.bin', 32);
+        await w.run(1, 1);
+        rmSync(join(w.mediaDir, 'placeholder-a.bin'));
+        const [older = 'none'] = readdirSync(w.scheduled).filter((n) => n !== 'Media');
+        const note = join(w.scheduled, older, 'backup.json');
+        if (text === null) rmSync(note);
+        else writeFileSync(note, text);
+        await expect(w.run(2, 1)).resolves.toMatchObject({ removed: 1, poolRemoved: 1 });
+        expect(existsSync(join(w.scheduled, older))).toBe(false);
+      } finally {
+        w.close();
+      }
+    },
+  );
 
   it('a file just copied, held for a moment on Windows, stops no backup (alpha.31)', async () => {
     const platform = Object.getOwnPropertyDescriptor(process, 'platform');

@@ -95,7 +95,7 @@ export class ScheduledBackups {
     const now = this.deps.now();
     const last = this.last();
     const dismissed = this.deps.settings.get(DISMISSED);
-    // A finished backup that left original documents out says so too (alpha.15), until read.
+    // A finished backup that left something out says so too (alpha.15), until read.
     const leftOut = last?.outcome === 'done' && typeof last.leftOut === 'string' ? last.leftOut : null;
     const warning =
       !last || dismissed === last.endedAt
@@ -247,6 +247,10 @@ export class ScheduledBackups {
         this.changed();
       } else if (message.type === 'done') {
         const leftOut = message.originalsLeftOut ?? [];
+        const told = [
+          ...(leftOut.length ? [leftOutText(leftOut)] : []),
+          ...(message.mediaUnread ? [message.mediaUnread] : []),
+        ];
         this.finish(
           at,
           'done',
@@ -254,10 +258,15 @@ export class ScheduledBackups {
           {
             copied: message.copied,
             files: message.files,
-            ...(leftOut.length ? { leftOut: leftOutText(leftOut) } : {}),
+            ...(told.length ? { leftOut: told.join(' ') } : {}),
           },
           leftOut.length,
         );
+        if (message.mediaUnread)
+          this.deps.log(
+            'warn',
+            `Scheduled backup for ${hhmm(at)}: media that could not be read was left out`,
+          );
         // Done, and older ones not all removed (gatekeeper27 L10): the log only, by its code; the next one removes them.
         if (message.pruneError)
           this.deps.log(

@@ -92,7 +92,7 @@ export async function savePicture(
     await rename(partial, target);
     return { ok: true };
   } catch (error) {
-    return { ok: false, message: `The picture could not be saved there. ${fileProblem(error, 'own')}` };
+    return { ok: false, message: `The picture could not be saved there. ${fileProblem(error)}` };
   } finally {
     await rm(partial, { force: true }).catch(() => undefined);
   }

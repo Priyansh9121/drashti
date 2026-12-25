@@ -203,6 +203,7 @@ async function backUpInto(ui: BackupUi, into: string): Promise<void> {
       folder,
       mediaFiles,
       originalsLeftOut = [],
+      mediaUnread,
     } = await backupLibrary(ui.db, into, {
       mediaDir: withMedia ? ui.mediaDir : null,
       app: ui.version,
@@ -231,9 +232,14 @@ async function backUpInto(ui: BackupUi, into: string): Promise<void> {
       ui.log.warn(
         `The backup left out ${String(originalsLeftOut.length)} original document(s), missing or damaged in the library`,
       );
-      // Told once it has finished (alpha.15): the backup went ahead without them.
-      ui.notice(`Library backed up to ${folder}, but ${leftOutText(originalsLeftOut)}`);
-    } else ui.notice(`Library backed up to ${folder}`);
+    }
+    if (mediaUnread) ui.log.warn('The backup left out media that could not be read');
+    // Told once it has finished (alpha.15): the backup went ahead without them.
+    const told = [
+      ...(originalsLeftOut.length ? [leftOutText(originalsLeftOut)] : []),
+      ...(mediaUnread ? [mediaUnread] : []),
+    ];
+    ui.notice(`Library backed up to ${folder}${told.length ? `, but ${told.join(' ')}` : ''}`);
   } catch (error) {
     if (libraryDamaged(error)) throw error;
     ui.log.warn(`The backup did not finish (${errorCode(error) ?? 'error'})`);

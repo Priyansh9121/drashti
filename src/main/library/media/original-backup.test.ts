@@ -1,5 +1,7 @@
 import type { MessageBoxOptions } from 'electron';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import type * as Fs from 'node:fs';
+import type * as FsPromises from 'node:fs/promises';
 import { join, sep } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SCHEDULED_FOLDER } from '../../../shared/library/backups';
@@ -33,6 +35,39 @@ import { readPages } from '../pdf/pages';
 import { Revisions } from '../slides/revisions';
 import { registerSlidesIpc } from '../slides/slides-ipc';
 import { themeLook } from '../slides/themes';
+
+/** The media file another program holds now (alpha.31): it can be listed, not read. */
+const locked = vi.hoisted(() => ({ end: '' }));
+const inUse = vi.hoisted(
+  () =>
+    (path: unknown): Error | null =>
+      locked.end && String(path).endsWith(locked.end)
+        ? Object.assign(new Error('placeholder in use'), { code: 'EBUSY' })
+        : null,
+);
+vi.mock('node:fs', async (original) => {
+  const actual = await original<typeof Fs>();
+  return {
+    ...actual,
+    createReadStream: (...args: Parameters<typeof actual.createReadStream>) => {
+      const stream = actual.createReadStream(...args);
+      const held = inUse(args[0]);
+      if (held) stream.destroy(held);
+      return stream;
+    },
+  };
+});
+vi.mock('node:fs/promises', async (original) => {
+  const actual = await original<typeof FsPromises>();
+  return {
+    ...actual,
+    copyFile: async (...args: Parameters<typeof actual.copyFile>) => {
+      const held = inUse(args[0]);
+      if (held) throw held;
+      return actual.copyFile(...args);
+    },
+  };
+});
 
 /* File > Back Up Library…'s questions, answered here: the folder, then the first button, the media as ticked. */
 const dialogs = vi.hoisted(() => ({
@@ -675,6 +710,40 @@ describe('a backup chosen to be restored is read as the show goes on (alpha.31)'
       expect(existsSync(join(w.userData, 'restore-request.json')), 'asked of the next start').toBe(restarted);
     } finally {
       now.mockRestore();
+      w.clean();
+    }
+  });
+});
+
+describe('a media file that cannot be read stops no backup made by hand (alpha.31)', () => {
+  it('the others go, and it is told by its name, with an original left out', async () => {
+    const w = originalWorld();
+    try {
+      await w.importPdf();
+      w.arrangeOwnedBytes();
+      const second = await importSecond(w);
+      rmSync(join(w.mediaDir, second.relative));
+      w.db
+        .prepare("INSERT INTO media (id, kind, name, path) VALUES ('held', 'video', ?, 'ab/held.mp4')")
+        .run('Placeholder arti');
+      mkdirSync(join(w.mediaDir, 'ab'), { recursive: true });
+      writeFileSync(join(w.mediaDir, 'ab', 'held.mp4'), Buffer.alloc(64, 1));
+      writeFileSync(join(w.mediaDir, 'ab', 'other.mp4'), Buffer.alloc(64, 2));
+      locked.end = 'held.mp4';
+      dialogs.media = true;
+      const notices: string[] = [];
+      await backUp(backupUi(w, notices));
+      expect(notices).toEqual([
+        expect.stringMatching(
+          /^Library backed up to .+, but 1 original document was missing or damaged, .+ 1 media file could not be read, so it is not in this backup: “Placeholder arti”\. The next backup tries again\.$/u,
+        ),
+      ]);
+      const [folder = ''] = readdirSync(w.drive);
+      expect(readdirSync(join(w.drive, folder, 'Media', 'ab'))).toEqual(['other.mp4']);
+      expect(checkBackup(join(w.drive, folder), LATEST_VERSION)).toMatchObject({ ok: true, media: true });
+    } finally {
+      locked.end = '';
+      dialogs.media = false;
       w.clean();
     }
   });
