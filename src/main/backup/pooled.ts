@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import { createHash } from 'node:crypto';
 import { createWriteStream, existsSync } from 'node:fs';
 import { lstat, mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
-import { dirname, join, sep } from 'node:path';
+import { basename, dirname, join, sep } from 'node:path';
 import {
   originalRelative,
   verifiedOriginal,
@@ -60,6 +60,8 @@ import { errorCode } from '../plain-errors';
 /** Written first into a scheduled backup's folder: only folders with it are ever removed. */
 export const MARKER = '.drashti-scheduled';
 const PART = '.part';
+/** How a scheduled backup's folder is named, before its date. */
+const NAMED = 'Drashti backup ';
 
 export class BackupStopped extends Error {
   constructor(
@@ -111,6 +113,8 @@ export interface PooledResult extends LeftOut {
    * itself is done; the next backup's prune tries again (gatekeeper27 L10).
    */
   pruneError?: string;
+  /** An older backup that could not be read, by its folder's name: until it can be, no shared media file is removed. */
+  unreadBackup?: string;
   /** Only a search index of the library is damaged: all that matters is in the backup, and Drashti builds it again. */
   indexesDamaged?: boolean;
   /** Required originals missing or damaged in the library, so left out of this backup (alpha.15). */
@@ -161,7 +165,7 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
   const scheduled = join(options.root, SCHEDULED_FOLDER);
   const pool = join(scheduled, MEDIA);
   await mkdir(pool, { recursive: true });
-  const folder = freshFolder(scheduled, `Drashti backup ${fileStamp(options.now)}`);
+  const folder = freshFolder(scheduled, `${NAMED}${fileStamp(options.now)}`);
   await mkdir(folder);
   await writeFile(join(folder, MARKER), `${JSON.stringify({ createdAt: options.now.toISOString() })}\n`);
   /** Its note is written: a finished backup, the newest copy of the library, never removed below (pairsafe27 PS4). */
@@ -325,9 +329,15 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
           gone.push(path);
     const cut = short.filter((path) => here.has(listed(path)) && !kept.includes(path));
     files.push(...gone);
+    // The shared one is itself of another size than the library says: nothing whole was kept.
+    for (const path of [...kept, ...gone]) {
+      const bytes = await sizeOf(join(pool, path));
+      if (bytes !== null) cut.push(...cutShort(rows, [{ path, bytes }]));
+    }
+    const whole = (path: string) => !cut.includes(path);
     const mediaUnread = mediaNames(rows, unread);
-    const mediaKept = mediaNames(rows, kept);
-    const mediaGone = mediaNames(rows, gone);
+    const mediaKept = mediaNames(rows, kept.filter(whole));
+    const mediaGone = mediaNames(rows, gone.filter(whole));
     const mediaDamaged = mediaNames(rows, cut);
     // Both on the disk itself before the older backups go: a stick pulled out then would leave neither.
     await writeFile(join(folder, MANIFEST), `${JSON.stringify({ files })}\n`, { flush: true });
@@ -356,7 +366,7 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
     finished = true;
     // Done: what is left is tidying. What it could not remove, the run says by its code, and the next backup's prune
     // tries again (gatekeeper27 L10, the lead's yes: no new words).
-    let pruned: { removed: number; poolRemoved: number; pruneError?: string };
+    let pruned: Awaited<ReturnType<typeof prune>>;
     try {
       pruned = await prune(scheduled, options.keep, folder);
     } catch (error) {
@@ -416,10 +426,11 @@ export async function prune(
   scheduled: string,
   keep: number,
   current: string,
-): Promise<{ removed: number; poolRemoved: number; pruneError?: string }> {
+): Promise<Pick<PooledResult, 'removed' | 'poolRemoved' | 'pruneError' | 'unreadBackup'>> {
   const finished: { dir: string; at: string }[] = [];
   let removed = 0;
-  let unread = false;
+  /** What could not be read now: any of it, and no shared media file is removed. */
+  const unread: string[] = [];
   let pruneError: string | undefined;
   const gone = async (removal: Promise<void>): Promise<boolean> => {
     try {
@@ -433,16 +444,17 @@ export async function prune(
   for (const entry of await folderEntries(scheduled)) {
     const dir = join(scheduled, entry.name);
     // One that OneDrive keeps, still called a link as it cannot be looked at now (folderEntries), may be a whole backup.
-    if (entry.isSymbolicLink() && !(await lstat(dir).catch(() => null))?.isSymbolicLink()) unread = true;
+    if (entry.isSymbolicLink() && !(await lstat(dir).catch(() => null))?.isSymbolicLink())
+      unread.push(entry.name);
     if (!entry.isDirectory() || entry.name === MEDIA) continue;
     const marker = await stat(join(dir, MARKER)).catch((error: unknown) => errorCode(error) ?? 'error');
     if (marker === 'ENOENT') continue;
     if (typeof marker === 'string') {
-      unread = true;
+      unread.push(entry.name);
       continue;
     }
     const note = noteNow(dir);
-    if (note === 'unread') unread = true;
+    if (note === 'unread') unread.push(entry.name);
     else if (note?.scheduled) finished.push({ dir, at: note.createdAt });
     // Cut short (Drashti stopped mid-backup): never a backup to restore.
     else if (dir !== current && (await gone(removeBackup(dir)))) removed++;
@@ -459,21 +471,26 @@ export async function prune(
       // Its note refused, so all of it is still there: a whole backup, it keeps its media.
       else if (noteNow(b.dir)) kept.push(b);
     }
-  const done = (poolRemoved: number) => ({ removed, poolRemoved, ...(pruneError ? { pruneError } : {}) });
-  if (unread) {
-    pruneError ??= 'unread';
-    return done(0);
-  }
   // Shared media no kept backup lists. If any kept backup's list cannot be read, nothing goes.
   const needed = new Set<string>();
   for (const b of kept) {
     const files = readManifest(b.dir);
-    if (files === null) return done(0);
-    for (const f of files) needed.add(f);
+    if (files === null) unread.push(basename(b.dir));
+    for (const f of files ?? []) needed.add(f);
+  }
+  if (unread.length) {
+    // Only an older backup is named: not the one just made (a scanner may hold it), the shared media or a stranger's folder.
+    const unreadBackup = unread.find((name) => name.startsWith(NAMED) && name !== basename(current));
+    return {
+      removed,
+      poolRemoved: 0,
+      pruneError: pruneError ?? 'unread',
+      ...(unreadBackup ? { unreadBackup } : {}),
+    };
   }
   let poolRemoved = 0;
   const pool = join(scheduled, MEDIA);
   for (const f of await filesIn(pool))
     if (!needed.has(listed(f.path)) && (await gone(rm(join(pool, f.path), { force: true })))) poolRemoved++;
-  return done(poolRemoved);
+  return { removed, poolRemoved, ...(pruneError ? { pruneError } : {}) };
 }
