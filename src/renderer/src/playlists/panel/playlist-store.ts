@@ -392,6 +392,26 @@ async function followItem(cursor: PlaylistCursor): Promise<void> {
   await showItem({ ...item, playlistId: cursor.playlistId });
 }
 
+/**
+ * As Simple Mode goes, what is live is what is chosen (alpha.31): its Next goes on with the show whatever is open, and
+ * Pro Mode's starts what is open, from its first slide, in the hall. Nothing is chosen until the live one is read, so
+ * Next pressed at once goes on too.
+ */
+export function chooseLive(): void {
+  const live = getCurrentEngineState()?.live;
+  if (!live || (live.playlist === null && live.presentationId === null)) return;
+  const { item, selectedId } = useLibrary.getState();
+  if (
+    live.playlist
+      ? item?.id === live.playlist.itemId && item.playlistId === live.playlist.playlistId
+      : item === null && selectedId === live.presentationId
+  )
+    return;
+  chooseNothing();
+  if (live.playlist) void followItem(live.playlist);
+  else if (live.presentationId !== null) void selectPresentation(live.presentationId);
+}
+
 /** A plain click on an item: mark it and show it in the slide grid. */
 export async function pickItem(item: PlaylistItemInfo): Promise<void> {
   const state = usePlaylists.getState();

@@ -5,7 +5,7 @@ import type { PlaylistItemInfo, PlaylistNode } from '../../../../shared/playlist
 import { useEngine } from '../../engine/engine-store';
 import { showItem, useLibrary } from '../../library/list/library-store';
 import { runAction } from '../../operator/actions';
-import { usePlaylists, watchPlaylists } from '../panel/playlist-store';
+import { chooseLive, usePlaylists, watchPlaylists } from '../panel/playlist-store';
 
 /*
  * One helper takes a row out of the playlist while another plays it (alpha.31, the crowd test). The middle let the row
@@ -130,4 +130,59 @@ it('a row put in and played by a phone before the list is read again: the middle
   await live(at('new'), 'p-new');
   expect(shown()).toBe('new');
   expect(await next()).toEqual({ type: 'next' });
+});
+
+// Simple Mode's Next goes on with the show whatever is open, and Pro Mode's starts what is open: a row chosen before
+// Simple Mode came was still the chosen one as it went, and Next put its first slide up in the hall (alpha.31).
+describe('as Simple Mode goes, what is live is what is chosen', () => {
+  const chosen = async (id: string) => {
+    await showItem({ ...row(id), playlistId: 'P' });
+    expect(await next(), 'until then').toEqual({ type: 'playItem', playlistId: 'P', itemId: id });
+  };
+
+  it('Next goes on from the live row, at once and once its slides are read', async () => {
+    await chosen('d');
+    chooseLive();
+    expect(await next(), 'pressed at once').toEqual({ type: 'next' });
+    await settled();
+    expect(shown()).toBe('a');
+    expect(usePlaylists.getState().marked).toEqual(['a']);
+    expect(await next()).toEqual({ type: 'next' });
+    // It is followed again.
+    await live(at('b'), null);
+    expect(shown()).toBe('b');
+  });
+
+  it('in another playlist: that one opens; from the library, or a row gone meanwhile: Next goes on too', async () => {
+    usePlaylists.setState({ openId: 'Q', items: [] });
+    await showItem({ ...row('x'), playlistId: 'Q' });
+    chooseLive();
+    await settled();
+    expect([usePlaylists.getState().openId, shown()]).toEqual(['P', 'a']);
+
+    await live(null, 'p-library');
+    await chosen('d');
+    chooseLive();
+    expect(await next()).toEqual({ type: 'next' });
+    await settled();
+    expect([shown(), useLibrary.getState().selectedId]).toEqual([null, 'p-library']);
+
+    await live(at('gone'), null);
+    await chosen('d');
+    chooseLive();
+    await settled();
+    expect(await next()).toEqual({ type: 'next' });
+  });
+
+  it('with nothing live, or the live row chosen already, nothing is chosen again', async () => {
+    const was = useLibrary.getState();
+    chooseLive();
+    await settled();
+    expect(useLibrary.getState()).toBe(was);
+    await live(null, null);
+    await showItem({ ...row('d'), playlistId: 'P' });
+    chooseLive();
+    await settled();
+    expect(shown()).toBe('d');
+  });
 });

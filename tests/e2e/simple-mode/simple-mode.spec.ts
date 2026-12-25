@@ -480,3 +480,49 @@ test('Pro Mode on Simple Mode’s own screen, by keyboard alone: one press of En
   expect(await modeOf(win)).toBe('pro');
   await app.close();
 });
+
+// Its Next goes on with the show whatever is open, and Pro Mode's starts what is open: a row chosen before Simple Mode
+// came was still the chosen one, and Next put its first slide up in the hall (alpha.31).
+test('back in Pro Mode with something live, the live row is the chosen one, and Next goes on from it', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const show = await setUpPlaceholderShow(win);
+    await openTheSabha(win);
+    const items = await win.evaluate(
+      (id) => (globalThis as PageGlobals).drashti.playlists.items(id),
+      show.playlistId,
+    );
+    const rowOf = (id: string) =>
+      items.find((i) => i.kind === 'presentation' && i.presentationId === id)?.id ?? '';
+    const [welcome, kirtan] = [rowOf(show.welcomeId), rowOf(show.kirtanId)];
+    const live = async () => {
+      const { presentationId, slideIndex } = (await state(win)).live;
+      return presentationId === show.kirtanId ? slideIndex : presentationId;
+    };
+    const row = (id: string) =>
+      win.getByTestId('open-playlist').locator(`[data-item-row="${id}"]`).getByTestId('playlist-item');
+    await win.evaluate(
+      ([playlistId = '', itemId = '']) =>
+        (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'playItem', playlistId, itemId }),
+      [show.playlistId, kirtan],
+    );
+    await expect.poll(live).toBe(0);
+    await row(welcome).click();
+    await expect(row(welcome)).toHaveAttribute('aria-current', 'true');
+    await expect.poll(live).toBe(0);
+
+    await win.getByRole('button', { name: 'Simple Mode' }).dblclick();
+    await expect(win.getByTestId('simple-mode')).toBeVisible();
+    await win.keyboard.press('PageDown');
+    await expect.poll(live).toBe(1);
+    await win.getByTestId('simple-leave').dblclick();
+    await expect(win.getByTestId('simple-mode')).toHaveCount(0);
+    await win.keyboard.press('PageDown');
+    await expect.poll(live).toBe(2);
+    await expect(row(kirtan)).toHaveAttribute('aria-current', 'true');
+  } finally {
+    await app.close();
+  }
+});
