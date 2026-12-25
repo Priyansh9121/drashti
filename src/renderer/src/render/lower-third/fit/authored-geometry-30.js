@@ -6163,13 +6163,14 @@ export const buildAuthored30 = (s, names) => {
           return [
             ...(n
               ? [
-                  // the sun sets, a night passes, and the sun it rests with rises on the new name
+                  // the sun sets, a night passes, and the sun it rests with rises on the new name;
+                  // the moon comes and goes while the sun, with its rays, is wholly behind the edge
                   sky(day, { n: null }),
-                  sky(night, comes(0.35, 0.15)),
-                  orb(true, { n: [low, 0.5, 0, { e: 'go' }] }),
-                  orb(false, comes(0.35, 0.15)),
-                  sky(day, { z: 1, ...comes(0.35, 0.8) }),
-                  orb(true, { n: [TP0, 0.6, 0.75, { from: low, e: 'out' }] }),
+                  sky(night, comes(0.32, 0.1)),
+                  orb(true, { n: [low, 0.42, 0, { e: 'go' }] }),
+                  orb(false, comes(0.14, 0.42)),
+                  sky(day, { z: 1, ...comes(0.16, 0.7) }),
+                  orb(true, { n: [TP0, 0.49, 0.86, { from: low, e: 'out' }] }),
                 ]
               : [sky(day), orb(true, { i: [low, 1, 0.55], o: [low, 0.45, 0] })]),
             pc({
