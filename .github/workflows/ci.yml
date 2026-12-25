@@ -146,7 +146,8 @@ jobs:
   # one that failed, was skipped or cancelled, passed only on its retry or never started stops the release.
   small-set:
     name: Small set in the app (${{ matrix.os }})
-    needs: [secrets, checks]
+    # Beside the Ubuntu checks, not after them (they take 36 minutes): a release still needs all five green.
+    needs: [secrets]
     if: >-
       github.event_name == 'pull_request' ||
       (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase1'))

@@ -51,7 +51,8 @@ describe('GitHub’s small set (alpha.31)', () => {
     const job = jobBlock('small-set');
     expect(job).toContain('name: Small set in the app (${{ matrix.os }})');
     expect(job).toContain('os: [windows-latest, macos-latest, macos-15-intel]');
-    expect(job).toContain('needs: [secrets, checks]');
+    // Beside the Ubuntu checks: the gate (release-gate.mjs) asks for all five, in whatever order they end.
+    expect(job).toContain('needs: [secrets]\n');
     expect(job).toContain("github.event_name == 'pull_request'");
     expect(job).toContain("github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase1'");
     const step = /- name: The small set[^\n]*\n(?: {8}[^\n]*\n)+/u.exec(job)?.[0] ?? '';
