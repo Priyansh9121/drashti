@@ -418,10 +418,12 @@ test('under its copy the window is held for a moment: never the show’s own, an
           return [left, top, width, height].join(' ');
         };
         const rows = [...document.querySelectorAll('body *')].filter(
-          // Not the switch's own drawing, nor its key's, unseen under the pill and drawn anew with the colour.
+          // Not the switch's own drawing, nor its key's, unseen under the pill and drawn anew with the colour; nor the
+          // drawing kept warm under its cover, which moves a pixel there every 5 s (PanelWarmUp.tsx PanelKindKeeper).
           (part) =>
-            part.closest('[data-day-switch], [data-day-key] *, [data-day-was], [data-showpiece], svg') ===
-            null,
+            part.closest(
+              '[data-day-switch], [data-day-key] *, [data-day-was], [data-showpiece], [data-chip-warm-up], svg',
+            ) === null,
         );
         const sizes = new Map(rows.map((part) => [part, size(part)]));
         // Every part there is to see, in every frame: where it was before the press.
