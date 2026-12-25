@@ -9,7 +9,11 @@ import { BIG_MOMENTS_30 } from '../../../shared/big-moments30';
 import { HALL_MOVES } from '../../../shared/hall-moves';
 import { PHASE2_TRANSITIONS } from '../../../shared/phase2-transition-registry';
 import { catalogueFrame, paintCatalogueLayers } from './catalogue-paint';
-import { nativeTextureResourceAllowed, nativeTextureImageAllowed } from './native-part-texture';
+import {
+  nativePartAddress,
+  nativeTextureImageAllowed,
+  nativeTextureResourceAllowed,
+} from './native-part-texture';
 import captureSource from './native-part-texture.ts?raw';
 
 const size = { width: 1280, height: 720 };
@@ -225,6 +229,17 @@ describe('production native-part shader binding', () => {
       false,
     );
     expect(nativeTextureResourceAllowed('data:text/html,x', 'file:///app/output.html')).toBe(false);
+  });
+  it('writes a slide’s copy as the same address to the letter, its pictures’ letters never serialized or escaped', () => {
+    const letters = 'data:image/png;base64,iVBORw0KGgo+/A==';
+    const copy = (src: string) =>
+      `<img title="&amp; &lt; &quot; ' # % %41 ]]&gt;" src="${src}"/>\n<p style="background:url(&quot;${src}&quot;)">જય સ્વામિનારાયણ 50 % #1</p>`;
+    const address = nativePartAddress(copy('data:,\uFFFF0\uFFFF'), [letters]);
+    expect(address).toMatch(/^data:image\/svg\+xml;charset=utf-8,/u);
+    expect(address.split(letters)).toHaveLength(3);
+    expect(decodeURIComponent(address.slice(address.indexOf(',') + 1))).toBe(copy(letters));
+    // Nothing an address cannot carry as it is: no space, line end, quote, # or lone %.
+    expect(address).not.toMatch(/[\s"<>#\u0080-\uFFFF]|%(?![\dA-F]{2})/u);
   });
   it('aborts a still-pending native capture at the readable deadline before it can allocate GPU later', async () => {
     const x = fixture();

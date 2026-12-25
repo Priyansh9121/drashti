@@ -22,7 +22,7 @@ export interface Stand {
 }
 
 export const standAt = (stop: number): Stand => ({ at: stop, sign: stop, glass: stop, knob: 1 });
-/** Another colour is chosen: no stop is lit, and the pill is day's or night's glass as that colour is light or dark. */
+/** Another colour is chosen: no stop is lit; the large pill is day's or night's glass as that colour is light or dark. */
 export const beadStand = (dark: boolean): Stand => ({ at: 1.5, sign: 1.5, glass: dark ? 3 : 1, knob: 0 });
 export const between = (from: Stand, to: Stand, part: number): Stand => {
   const mix = (a: number, b: number) => a + (b - a) * part;
@@ -87,10 +87,15 @@ export function dayLook({ at, sign, glass, knob }: Stand): Record<string, PartLo
   const inked = (INKS[ink] ?? []).map((c, i) =>
     Math.round(c + ((INKS[ink + 1]?.[i] ?? c) - c) * ramp(glass - ink, 0.1, 0.35)),
   );
+  // The bar's own pill: plain with another colour, in the bar's words' colour, and glass as the knob comes.
+  const own = ramp(knob, 0, 0.5);
+  const drawn = `rgb(${inked.join(' ')})`;
   return {
+    plain: { opacity: seen(1 - own) },
+    panes: { opacity: seen(own) },
     knob: {
       transform: `translateX(${seen(at * STEP)}%) scale(${seen(0.3 + 0.7 * knob)})`,
-      opacity: seen(ramp(knob, 0, 0.5)),
+      opacity: seen(own),
     },
     bead: { transform: `scale(${seen(1 + knob)})`, opacity: seen(1 - ramp(knob, 0, 0.6)) },
     ...Object.fromEntries(
@@ -100,7 +105,12 @@ export function dayLook({ at, sign, glass, knob }: Stand): Record<string, PartLo
       ]),
     ),
     // The other stops' signs, in outline: each makes way as the knob comes.
-    far: { color: `rgb(${inked.join(' ')})` },
+    far: {
+      color:
+        own === 1
+          ? drawn
+          : `color-mix(in srgb, ${drawn} ${seen(own * 100)}%, var(--day-plain-ink, ${drawn}))`,
+    },
     ...Object.fromEntries(
       [0, 1, 2, 3].map((i) => [
         `far${String(i)}`,

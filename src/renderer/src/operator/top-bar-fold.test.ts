@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   TOP_BAR_CHIP,
+  LINE_GIVES,
   UNFOLD_MARGIN,
   topBarFolds,
   topBarRoom,
@@ -119,6 +120,17 @@ describe('topBarRoom: the order the top bar gives way in (the lead’s ruling of
     // Shown, they stay to the last pixel; one short, they go, and no tool folds for them.
     expect(topBarRoom(bar({ words: true, has: 700 }))).toEqual({ folds: 0, words: true, badgeIcon: false });
     expect(topBarRoom(bar({ words: true, has: 699 }))).toEqual({ folds: 0, words: false, badgeIcon: false });
+  });
+
+  it('1b. with the tools at the side a long line gives a little of its end first, and nothing but its own room', () => {
+    const side = (over: Partial<TopBarMeasure>) => topBarRoom(bar({ count: 0, full: 400, ...over })).words;
+    expect(side({ words: true, has: 900 - LINE_GIVES })).toBe(true);
+    expect(side({ words: true, has: 899 - LINE_GIVES })).toBe(false);
+    expect(side({ has: 900 - LINE_GIVES + UNFOLD_MARGIN })).toBe(true);
+    expect(side({ has: 899 - LINE_GIVES + UNFOLD_MARGIN })).toBe(false);
+    // Never below the floor, and nothing where nothing long is up.
+    expect(side({ words: true, has: 899, floor: 400 })).toBe(false);
+    expect(side({ words: true, has: 889, floor: 390 })).toBe(false);
   });
 
   it('2. a long line shortens next, down to the floor, before any tool folds', () => {

@@ -5,6 +5,9 @@ const svgNS = 'http://www.w3.org/2000/svg';
 const htmlNS = 'http://www.w3.org/1999/xhtml';
 const urls = /url\(\s*(['"]?)(.*?)\1\s*\)/gu;
 const blocked = new Set(['script', 'style', 'link', 'iframe', 'object', 'embed', 'video', 'audio', 'canvas']);
+/** Stands for a picture's letters while the slide's copy is made into text; XML has no such letter, so no slide has. */
+const APART = '\uFFFF';
+const apartEscaped = /data%3A%2C%EF%BF%BF(\d+)%EF%BF%BF/gu;
 // Only completed trusted font work is retained. In-flight or aborted captures never share a promise.
 const readyFontRules = new WeakMap<CSSFontFaceRule, { source: string; rule: string }>();
 
@@ -52,6 +55,11 @@ export function nativeTextureImageAllowed(value: string): boolean {
   return parts.length === 2 && ['media', 'blur', 'opening'].includes(url.hostname);
 }
 
+/** The slide's copy as an address: its own text escaped, its pictures' letters, which need none of that, put in after. */
+export const nativePartAddress = (text: string, pictures: readonly string[]): string =>
+  'data:image/svg+xml;charset=utf-8,' +
+  encodeURIComponent(text).replace(apartEscaped, (_, at: string) => pictures[Number(at)] ?? '');
+
 /** Native HTML/CSS shaping is rasterized by Chromium, never reimplemented as canvas text or font outlines. */
 export async function nativePartTexture(
   roots: readonly HTMLElement[],
@@ -77,6 +85,11 @@ export async function nativePartTexture(
       ? { width: Math.round(size.width * scale), height: Math.round(size.height * scale) }
       : resolution;
   const resources = new Map<string, Promise<string>>();
+  // A photo is five million letters. Written into the copy they were loaded there once more, then made into text and
+  // escaped with it, and the hall's page stood still meanwhile: they wait here instead.
+  const pictures: string[] = [];
+  const apart = (data: string) =>
+    /^data:image\/[\w.+-]+;base64,/u.test(data) ? `data:,${APART}${pictures.push(data) - 1}${APART}` : data;
   const blobData = (blob: Blob) =>
     new Promise<string>((resolve, reject) => {
       const reader = new view.FileReader();
@@ -113,7 +126,7 @@ export async function nativePartTexture(
         .then(async (response) => {
           if (!response.ok) throw new Error('Native part resource could not be read');
           const blob = await response.blob();
-          return await blobData(blob);
+          return apart(await blobData(blob));
         });
       resources.set(url, result);
     }
@@ -221,7 +234,7 @@ export async function nativePartTexture(
               ),
             );
             signal.throwIfAborted();
-            clone.setAttribute('src', await blobData(png));
+            clone.setAttribute('src', apart(await blobData(png)));
           } finally {
             raster.width = raster.height = 0;
           }
@@ -383,9 +396,7 @@ export async function nativePartTexture(
   outer.appendChild(foreign);
   signal.throwIfAborted();
   const image = new view.Image();
-  image.src =
-    'data:image/svg+xml;charset=utf-8,' +
-    encodeURIComponent(new view.XMLSerializer().serializeToString(outer));
+  image.src = nativePartAddress(new view.XMLSerializer().serializeToString(outer), pictures);
   try {
     await image.decode();
     signal.throwIfAborted();
