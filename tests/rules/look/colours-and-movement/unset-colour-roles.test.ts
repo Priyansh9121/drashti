@@ -51,21 +51,10 @@ const PAINTED: readonly (readonly [file: string, selector: string, why: string])
     'the top bar has one colour of words',
   ],
   [
-    'operator/layout/columns/arrangement-live.css',
-    '.arrangement-next',
-    'LIVE beside NEXT: no arrangement of Console',
-  ],
-  [
     'operator/tools/tool-rail-placement.css',
     '.placed-tools [data-tool-status]',
     'a lamp of its own (shine.css)',
   ],
-  [
-    'operator/tools/tool-rail-placement.css',
-    "[data-tool-placement='grid']",
-    'Console has its tools in a rail',
-  ],
-  ['operator/tools/tool-rail-placement.css', '.placed-tools-menu', 'only the top bar’s tools fold into More'],
   ['wallpapers/wallpaper-row.css', '.arrangement-wallpaper-row > button', 'both are keys (buttons.css)'],
   [
     'wallpapers/wallpaper-row.css',

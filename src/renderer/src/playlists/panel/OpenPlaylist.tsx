@@ -1,7 +1,6 @@
 import { OperatorSkeleton30 } from '../../operator/start/OperatorSkeleton';
 import { gridInsertionIndex } from './playlist-layout-geometry';
 import { PlaylistLayoutPicker, usePlaylistLayout } from './PlaylistLayout';
-import { filmstripProps } from '../rows/filmstrip';
 import { PlaylistCrossfadeDialog } from './PlaylistCrossfadeDialog';
 import { changePlaylistPlayOption } from './play-options';
 import { PlaylistFind, useRowFind } from './PlaylistFind';
@@ -813,9 +812,6 @@ interface PlaylistRowProps {
   simple: boolean;
   isTemplate: boolean;
   isRepeat: boolean;
-  /** The filmstrip's own props for the slides' list, and whether it is the compact one. */
-  strip: ReturnType<typeof filmstripProps>;
-  compact: boolean;
   marked: boolean;
   /** The chosen one: Up, Down and its order under it. */
   chosen: boolean;
@@ -862,8 +858,6 @@ type DeckSlidesProps = Pick<
   | 'simple'
   | 'isTemplate'
   | 'isRepeat'
-  | 'strip'
-  | 'compact'
   | 'foundKey'
   | 'slideDrop'
   | 'isSlideLive'
@@ -895,8 +889,6 @@ const DeckSlides = memo(function DeckSlides({
   simple,
   isTemplate,
   isRepeat,
-  strip,
-  compact,
   foundKey,
   slideDrop,
   isSlideLive,
@@ -956,7 +948,6 @@ const DeckSlides = memo(function DeckSlides({
       // their pictures start 70 px in, where a deck's reading note starts too (C4).
       className="space-y-[var(--room-gap,0.125rem)] pt-[var(--room-gap,0.125rem)] pb-1 [--drop-gap:var(--room-gap,2px)] [--slide-indent:27px]"
       data-testid="slide-rows"
-      {...strip}
       aria-label={`Slides of ${itemName(item)}`}
     >
       {slides.slice(0, drawn).map((r, i) => {
@@ -982,7 +973,6 @@ const DeckSlides = memo(function DeckSlides({
         );
         return (
           <SlideRow
-            compact={compact}
             // Dragged within its deck, or out of it (Session 55, Part 4b): a presentation's, not a
             // passage's or a Repeat Slides playlist's step.
             onDragStart={
@@ -1072,8 +1062,6 @@ const PlaylistRow = memo(function PlaylistRow({
   simple,
   isTemplate,
   isRepeat,
-  strip,
-  compact,
   marked,
   chosen,
   first,
@@ -1292,8 +1280,6 @@ const PlaylistRow = memo(function PlaylistRow({
             simple={simple}
             isTemplate={isTemplate}
             isRepeat={isRepeat}
-            strip={strip}
-            compact={compact}
             foundKey={foundKey}
             slideDrop={slideDrop}
             isSlideLive={isSlideLive}
@@ -1310,7 +1296,6 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
   // Add a video… (the owner's review, 8 Dec 2026, item 6): the playlist it was asked for, captured.
   const [addVideoFor, setAddVideoFor] = useState<string | null>(null);
   const layout = usePlaylistLayout(openId);
-  const strip = useMemo(() => filmstripProps(layout.filmstrip), [layout.filmstrip]);
   const node = usePlaylists(
     (s) => s.tree.find((n) => n.id === openId) ?? s.templates.find((n) => n.id === openId),
   );
@@ -1353,11 +1338,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
   const rowIds = useMemo(() => rows.map((r) => r.item.id), [rows]);
   useListMotion(listRef, rowIds, `${openId}:${shownFolder}`, 'data-item-row');
   useCascade31(listRef, `${openId}:${shownFolder}`);
-  useFarRows(
-    listRef,
-    `${layout.layout} ${String(layout.width)} ${String(layout.filmstrip)}`,
-    'data-item-row',
-  );
+  useFarRows(listRef, `${layout.layout} ${String(layout.width)}`, 'data-item-row');
   const end: DropSpot = useMemo(() => {
     if (!byFolder) return { at: items.length };
     const at = folderEnd(items, view, shownFolder);
@@ -1716,66 +1697,6 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
   };
 
   const lineAt = spot && 'at' in spot ? spot.at : null;
-  const compactFilmstrip = layout.filmstrip === 'compact';
-  // N keeps its approved116px region: the original details scroll in their original order above the items.
-  const playlistDetails = (
-    <>
-      {!simple && !isTemplate && (
-        <PlaylistTiming
-          playlistId={openId}
-          items={items}
-          unread={items.length > 0 ? null : opening ? 'reading' : itemsUnread ? 'failed' : null}
-          playback={node?.playback}
-        />
-      )}
-      {!isTemplate && node?.playback && (node.playback.shuffle || node.playback.repeatAll) && (
-        // Under the playlist's name, as its timing line is (alpha.27, ui-centre11 pass 2): it had begun under the
-        // header's icon, 22 px to the left of both.
-        <p
-          className="shrink-0 py-1 pr-3 pl-[var(--under-name,34px)] text-xs text-muted"
-          data-testid="playlist-play-options"
-        >
-          {[node.playback.shuffle ? 'Shuffled' : '', node.playback.repeatAll ? 'Repeat all' : '']
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
-      )}
-      {byFolder && <FolderCrumbs path={shownFolder} top={node?.name ?? ''} />}
-      {node?.kind === 'smart' && <SmartBar playlistId={openId} simple={simple} />}
-      {node?.kind === 'repeat' && node.repeat && (
-        <RepeatBar playlistId={openId} settings={node.repeat} simple={simple} />
-      )}
-      {isTemplate && (
-        <Notice
-          tone="info"
-          compact
-          className="mx-2 mb-2"
-          data-testid="template-banner"
-          actions={
-            <Button size="sm" icon={ListPlus} onClick={() => void newFromTemplate(openId)}>
-              New playlist from this
-            </Button>
-          }
-        >
-          A template: make a playlist from it to run a sabha. It never goes on the screens itself.
-        </Notice>
-      )}
-      {/* Simple Mode's Delete is in a row's right-click menu (and its Delete key): no bar of chosen items. */}
-      {!simple && (
-        <SteadyRoom roomRef={barRoom} height={barHeight} held={box.box !== null}>
-          <ChosenBar
-            count={marked.length}
-            noun="items"
-            deleteLabel="Remove"
-            onDelete={requestRemoveMarkedItems}
-            onClear={() => {
-              usePlaylists.setState({ marked: [], anchorId: null });
-            }}
-          />
-        </SteadyRoom>
-      )}
-    </>
-  );
   return (
     // Drops land anywhere on it (Session 26a): on an item where it falls, elsewhere (its header, the space
     // below its items) at the end.
@@ -1783,7 +1704,6 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
       aria-label={`Playlist: ${node?.name ?? ''}`}
       data-testid="open-playlist"
       data-playlist-layout={layout.layout}
-      data-playlist-filmstrip={layout.filmstrip ?? undefined}
       style={layout.style}
       className="flex min-h-0 flex-1 flex-col"
       {...dragsOver(onDragOver)}
@@ -2008,19 +1928,67 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
           />
         )}
       </div>
-      {!compactFilmstrip && playlistDetails}
+      {!simple && !isTemplate && (
+        <PlaylistTiming
+          playlistId={openId}
+          items={items}
+          unread={items.length > 0 ? null : opening ? 'reading' : itemsUnread ? 'failed' : null}
+          playback={node?.playback}
+        />
+      )}
+      {!isTemplate && node?.playback && (node.playback.shuffle || node.playback.repeatAll) && (
+        // Under the playlist's name, as its timing line is (alpha.27, ui-centre11 pass 2): it had begun under the
+        // header's icon, 22 px to the left of both.
+        <p
+          className="shrink-0 py-1 pr-3 pl-[var(--under-name,34px)] text-xs text-muted"
+          data-testid="playlist-play-options"
+        >
+          {[node.playback.shuffle ? 'Shuffled' : '', node.playback.repeatAll ? 'Repeat all' : '']
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+      )}
+      {byFolder && <FolderCrumbs path={shownFolder} top={node?.name ?? ''} />}
+      {node?.kind === 'smart' && <SmartBar playlistId={openId} simple={simple} />}
+      {node?.kind === 'repeat' && node.repeat && (
+        <RepeatBar playlistId={openId} settings={node.repeat} simple={simple} />
+      )}
+      {isTemplate && (
+        <Notice
+          tone="info"
+          compact
+          className="mx-2 mb-2"
+          data-testid="template-banner"
+          actions={
+            <Button size="sm" icon={ListPlus} onClick={() => void newFromTemplate(openId)}>
+              New playlist from this
+            </Button>
+          }
+        >
+          A template: make a playlist from it to run a sabha. It never goes on the screens itself.
+        </Notice>
+      )}
+      {/* Simple Mode's Delete is in a row's right-click menu (and its Delete key): no bar of chosen items. */}
+      {!simple && (
+        <SteadyRoom roomRef={barRoom} height={barHeight} held={box.box !== null}>
+          <ChosenBar
+            count={marked.length}
+            noun="items"
+            deleteLabel="Remove"
+            onDelete={requestRemoveMarkedItems}
+            onClear={() => {
+              usePlaylists.setState({ marked: [], anchorId: null });
+            }}
+          />
+        </SteadyRoom>
+      )}
       {/* Its rows on their way, said: the shapes below, in the list, are hidden from a screen reader. */}
       {opening && <Loading unseen label="Opening the playlist…" />}
       <ul
         ref={listRef}
         tabIndex={-1}
-        onPointerDown={(e) => {
-          if (e.target instanceof Element && e.target.closest('[data-compact-playlist-details]')) return;
-          box.onPointerDown(e);
-        }}
+        onPointerDown={box.onPointerDown}
         onKeyDown={(e) => {
-          // The relocated native details retain their original input/global shortcuts, outside item selection.
-          if (e.target instanceof Element && e.target.closest('[data-compact-playlist-details]')) return;
           // Cmd-A (Ctrl-A): every item shown; Delete on the list itself: the chosen ones (rows take their own).
           if (isSelectAll(e, platform)) {
             e.preventDefault();
@@ -2039,16 +2007,11 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
         // whose grab area reaches a few pixels into the list (a drop there would miss the list).
         className="relative min-h-0 flex-1 scroll-py-2 space-y-1 overflow-y-auto px-3 py-2 focus:outline-none"
       >
-        {compactFilmstrip && (
-          <li role="none" data-compact-playlist-details="" className="[anchor-name:--compact-details]">
-            {playlistDetails}
-          </li>
-        )}
         <BoxOverlay box={box.box} as="li" />
-        {/* Its rows on their way: under the compact view's own details, which stand already. */}
+        {/* Its rows on their way. */}
         <li
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-[anchor(--compact-details_bottom,0px)] bottom-0 [--skeleton-gap:32px] [--skeleton-ground:var(--color-ink)] [--skeleton-in:44px] [--skeleton-picture:80px] [--skeleton-row:57px]"
+          className="pointer-events-none absolute inset-0 [--skeleton-gap:32px] [--skeleton-ground:var(--color-ink)] [--skeleton-in:44px] [--skeleton-picture:80px] [--skeleton-row:57px]"
         >
           <OperatorSkeleton30 identity="open-playlist" pending={opening} shape="slides" />
         </li>
@@ -2103,8 +2066,6 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
               simple={simple}
               isTemplate={isTemplate}
               isRepeat={isRepeat}
-              strip={strip}
-              compact={compactFilmstrip}
               marked={isMarked}
               chosen={chosen}
               first={row === 0}

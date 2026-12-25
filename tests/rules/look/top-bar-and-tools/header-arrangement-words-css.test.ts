@@ -3,9 +3,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /*
- * The arranged top bar's words with the tools in it (SC-RUN1 RC8, then the lead's ruling of 16 Dec 2026: one measured
- * rule in place of RC8's 2064 and 2256 px): header-arrangement.css keeps the group's words and Picture in Picture's
- * words and ↗ out from 1440 px wherever the tools are in the top bar, unless the bar measured room for them
+ * The arranged top bar's words (SC-RUN1 RC8, then the lead's ruling of 16 Dec 2026: one measured rule in place of RC8's
+ * 2064 and 2256 px): header-arrangement.css keeps the group's words and Picture in Picture's words and ↗ out from
+ * 1440 px, unless the bar measured room for them
  * (top-bar-fold.ts sets data-header-words-fit; renderer/src/operator/top-bar/header-arrangement-words.test.tsx checks where),
  * and દૃષ્ટિ keeps PARITY-PHOTOS' 1440 px. Read here, as middle-words.test.ts reads the renderer's CSS: a
  * renderer test cannot read a file.
@@ -42,7 +42,7 @@ describe('header-arrangement.css', () => {
     return blocks;
   };
 
-  it('keeps the icons alone from 1440 px for every tool placement, until the bar measured room for the words', () => {
+  it('keeps the icons alone from 1440 px, until the bar measured room for the words', () => {
     const measured = wide().filter((block) => block.includes('data-header-words-fit'));
     expect(measured).toHaveLength(1);
     const [block = ''] = measured;
@@ -63,7 +63,6 @@ describe('header-arrangement.css', () => {
 
   it('measures the arranged headers without changing દૃષ્ટિ’s 1440 px wordmark', () => {
     expect(wide().length).toBeGreaterThanOrEqual(2);
-    expect(css).not.toMatch(/data-header-tools='(rail|grid)'/u);
     for (const block of wide().filter((b) => b.includes('data-header-words-fit')))
       expect(block).not.toContain('data-wordmark');
   });

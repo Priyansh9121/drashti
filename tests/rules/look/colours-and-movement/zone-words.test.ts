@@ -14,7 +14,7 @@ const flat = (text: string) => text.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/\
 describe('every zone’s words', () => {
   it('are each zone’s own in one’s own colour, and the window’s with none', () => {
     const app = flat(source('styles/app.css'));
-    for (const zone of ['right', 'bar', 'top', 'desk', 'side']) {
+    for (const zone of ['right', 'bar', 'top', 'desk']) {
       const block =
         new RegExp(`\\[data-zone='${zone}'\\] \\{ --zone-words-now: [^}]*\\}`, 'u').exec(app)?.[0] ?? '';
       expect(block, zone).toContain(
@@ -32,7 +32,7 @@ describe('every zone’s words', () => {
           : `--zone-strip-now: linear-gradient(90deg, var(--zone-${zone}-band), var(--zone-${zone}-band));`,
       );
       expect(block, zone).toContain('--color-danger: var(--window-danger);');
-      if (zone === 'top' || zone === 'desk' || zone === 'side') {
+      if (zone === 'top' || zone === 'desk') {
         expect(block, zone).toContain(
           `--zone-surface-now: var(${zone === 'desk' ? '--window-panel' : `--zone-${zone}-surface`});`,
         );
@@ -53,13 +53,12 @@ describe('every zone’s words', () => {
       expect(block, zone).toContain(`--color-heading: var(--zone-${zone}-text, var(--window-heading));`);
       expect(block, zone).toContain('--color-danger: var(--window-danger);');
     }
-    const zones =
-      ":is([data-zone='right'], [data-zone='bar'], [data-zone='top'], [data-zone='desk'], [data-zone='side'])";
+    const zones = ":is([data-zone='right'], [data-zone='bar'], [data-zone='top'], [data-zone='desk'])";
     expect(app).toContain(
       `${zones} { --color-fg: var(--zone-words-now, var(--window-words)); --color-muted: var(--zone-muted-now, var(--window-words-muted)); --color-faint: var(--zone-muted-now, var(--window-words-faint)); --color-heading: var(--zone-words-now, var(--window-heading)); --strip-image: var(--zone-strip-now, var(--window-strip-image)); color: var(--color-fg); }`,
     );
     expect(app).toContain(
-      ":is([data-zone='top'], [data-zone='desk'], [data-zone='side']) { --color-ink: var(--zone-surface-now, var(--window-ink)); --color-panel: var(--zone-surface-now, var(--window-panel)); --color-panel-2: var(--zone-surface-now, var(--window-panel-2)); --color-panel-3: var(--zone-surface-now, var(--window-panel-3)); --color-line: var(--zone-line-now, var(--window-line)); --color-line-strong: var(--zone-edge-now, var(--window-line-strong)); --color-field: var(--zone-edge-now, var(--window-field)); }",
+      ":is([data-zone='top'], [data-zone='desk']) { --color-ink: var(--zone-surface-now, var(--window-ink)); --color-panel: var(--zone-surface-now, var(--window-panel)); --color-panel-2: var(--zone-surface-now, var(--window-panel-2)); --color-panel-3: var(--zone-surface-now, var(--window-panel-3)); --color-line: var(--zone-line-now, var(--window-line)); --color-line-strong: var(--zone-edge-now, var(--window-line-strong)); --color-field: var(--zone-edge-now, var(--window-field)); }",
     );
     expect(app).toContain(
       `${zones} [data-strip] { --color-muted: var(--zone-on-band-now, var(--window-words-muted)); --color-heading: var(--zone-on-band-now, var(--window-heading)); color: var(--zone-on-band-now, var(--window-words)); }`,

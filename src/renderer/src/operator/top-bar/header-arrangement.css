@@ -1,6 +1,6 @@
 [data-header-arranged] {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
   height: var(--room-header, 54px);
   min-height: var(--room-header, 54px);
   gap: 8px;
@@ -21,13 +21,6 @@
   line-height: 14px;
   color: var(--zone-top-muted);
   white-space: nowrap;
-}
-.arrangement-header-tools {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  justify-self: center;
 }
 @media (width < 1100px) {
   .arrangement-header-calendar {
@@ -82,12 +75,11 @@
   }
 }
 /*
- * With the tools in the top bar (A, D, E, G and H), the group's words and Picture in Picture's words and ↗ show only
- * where the bar has measured room for them: every tool in the bar and what is live whole beside them (top-bar-fold.ts
- * sets data-header-words-fit). They are the first to give way as the bar narrows, before a long live line shortens and
- * before any tool folds into More (the lead's ruling of 16 Dec 2026, one measured rule in place of SC-RUN1 RC8's 2064
+ * The group's words and Picture in Picture's words and ↗ show only where the bar has measured room for them, what is live
+ * whole beside them (top-bar-fold.ts sets data-header-words-fit). They are the first to give way as the bar narrows,
+ * before a long live line shortens (the lead's ruling of 16 Dec 2026, one measured rule in place of SC-RUN1 RC8's 2064
  * and 2256 px). Until then they keep the icons alone they have below 1440 px. દૃષ્ટિ keeps 1440 (the owner's 1512 px
- * window shows it: owner-left.spec.ts); rail and grid headers measure the same states with no header tools to fold.
+ * window shows it: owner-left.spec.ts).
  */
 @media (width >= 1440px) {
   [data-header-arranged]:not([data-header-words-fit]) [data-header-words] {
@@ -111,10 +103,8 @@
   }
 }
 /*
- * With the tools in the top bar, the network's badge (Phones on) gives up its words for its icon and count where the
- * bar measures no room for them beside the shortest live line, before any tool folds into More (top-bar-fold.ts sets
- * data-header-network-icon; the lead's ruling of 16 Dec 2026, after operator-fit:276 found its words over the Audio
- * chip at 1280 px). Its words stay its name for screen readers and its tooltip's, as below 1280 px (top-bar.ts
+ * The network's badge (Phones on) gives up its words for its icon and count where the bar measures no room for them
+ * beside the shortest live line (top-bar-fold.ts sets data-header-network-icon; the lead's ruling of 16 Dec 2026). Its words stay its name for screen readers and its tooltip's, as below 1280 px (top-bar.ts
  * WORDS_IF_NARROWER).
  */
 [data-header-arranged][data-header-network-icon] [data-network-words] {
@@ -129,10 +119,8 @@
   border-width: 0;
 }
 /*
- * With the tools in the top bar, the sound's part beside the live line (♪ and the sound's name) gives way wholly where
- * the bar measures no room for it beside the floor, before any tool folds into More (top-bar-fold.ts sets
- * data-header-sound-hidden; the lead's ruling of 16 Dec 2026, after top-bar-still:60 found the audio going live folding
- * two tools at 1024 px). Its name is then in the line's own tooltip, and still read with the line by screen readers.
+ * The sound's part beside the live line (♪ and the sound's name) gives way wholly where the bar measures no room for it
+ * beside the floor (top-bar-fold.ts sets data-header-sound-hidden; the lead's ruling of 16 Dec 2026). Its name is then in the line's own tooltip, and still read with the line by screen readers.
  */
 [data-header-arranged][data-header-sound-hidden] [data-top-sound] {
   position: absolute;
@@ -146,6 +134,8 @@
   border-width: 0;
 }
 [data-header-arranged] [data-top-group] {
+  /* 16 px clear of the states: the bar's own 8 px between things, and 8 more. */
+  margin-inline-start: 8px;
   border: 0;
   padding: 0;
   gap: 2px;

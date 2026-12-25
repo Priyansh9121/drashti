@@ -14,7 +14,7 @@ const flat = (text: string) => text.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/\
 describe('every zone’s marks', () => {
   it('are the window’s own in each zone and outside the columns, and a press is mixed where it is drawn', () => {
     const css = flat(source('styles/app.css'));
-    for (const zone of ['left', 'middle', 'right', 'bar', 'top', 'desk', 'side']) {
+    for (const zone of ['left', 'middle', 'right', 'bar', 'top', 'desk']) {
       const words = zone === 'desk' ? '--window-words' : `--zone-${zone}-text`;
       const at = css.indexOf(`[data-zone='${zone}'] { --zone-words-now: var(${words});`);
       expect(at, zone).toBeGreaterThanOrEqual(0);

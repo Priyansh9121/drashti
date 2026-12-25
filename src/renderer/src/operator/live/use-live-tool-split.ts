@@ -10,7 +10,7 @@ import {
 
 /**
  * The lead's ruling on LIVE and the tool slot (live-tool-split.ts), on the grid's own boxes: where LIVE and the tool slot
- * stand one over the other in the right column (every arrangement without a side column) and LIVE would leave the tool
+ * stand one over the other in the right column and LIVE would leave the tool
  * less than its least, the live slot is given the split's height and LIVE's lower rows, each marked `data-live-lower`,
  * their shares of what is left (in alpha.28's order: the playing bar's room over Go and Cancel, the rows after them
  * under; the lead's B; while a cue is up, the bar's room's share is the column's alone, so Go never moves). Each
@@ -21,7 +21,7 @@ import {
  */
 export function useLiveToolSplit(mark: RefObject<HTMLElement | null>): void {
   useLayoutEffect(() => {
-    // The mark stands in the right column itself (ArrangementGrid's LiveToolSplit), only where LIVE is over the tool.
+    // The mark stands in the right column itself (ArrangementGrid's LiveToolSplit).
     const right = mark.current?.parentElement;
     const live = right?.querySelector<HTMLElement>(':scope > [data-arrangement-slot="live"]');
     if (!right || !live) return;

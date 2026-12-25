@@ -119,9 +119,6 @@ describe('the Wallpaper row’s open chooser and its picker', () => {
       new URL('../../../../src/renderer/src/wallpapers/wallpaper-picker.css', import.meta.url),
       'utf8',
     );
-    const mirror = css.split(".wallpaper-picker[data-wallpaper-zone='right'] {")[1]?.split('}')[0];
-    expect(mirror).toContain('--wallpaper-selected: var(--zone-right-band);');
-    expect(mirror).toContain('--wallpaper-line: var(--zone-right-line);');
     expect(css).toContain('--color-panel-2: var(--wallpaper-selected);');
     expect(css).toContain('border-top: 1px solid var(--wallpaper-line);');
   });

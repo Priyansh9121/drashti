@@ -19,7 +19,7 @@ import { UndoBar } from '../library/undo/UndoBar';
 import { WordsEditor } from '../library/words/WordsEditor';
 import { addWordsPrintToMenu } from '../library/words/words-print';
 import { connectSlideEditorSaves } from '../editor/open-editor';
-import { connectAppearance, useArrangementSelection } from '../appearance/appearance-store';
+import { connectAppearance } from '../appearance/appearance-store';
 import { undoRemoval } from '../library/undo/undo';
 import { ArrangementWallpapers } from '../wallpapers/ArrangementWallpapers';
 import {
@@ -278,7 +278,6 @@ export function App() {
 
 function ProApp({ info }: { info: AppInfo | null }) {
   const [screensOpen, setScreensOpen] = useState(false);
-  const { arrangement } = useArrangementSelection();
   const { columnSizes, onColumnResize } = useArrangementColumnState();
   const pinCount = useQuickBar((state) => state.pins.length);
   const dashboardOpen = useNodes((s) => s.dashboard);
@@ -461,7 +460,6 @@ function ProApp({ info }: { info: AppInfo | null }) {
         <PracticeShow platform={platform} run={run} alerts={alerts} />
       ) : (
         <ArrangementLiveTools
-          arrangement={arrangement}
           platform={platform}
           run={run}
           onOpenScreens={openScreens}

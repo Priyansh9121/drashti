@@ -2,7 +2,6 @@ copied 091801cde7f0 x2 src/shared/lower-thirds/designs/lower-third-animations.ts
 copied 0b3fa4a6793a x2 src/main/access/electron-transport.ts:(anonymous) | src/main/youtube/electron-google-transport.ts:(anonymous)
 copied 94138ad8932d x2 src/main/lower-thirds/perf-lower-thirds.ts:screens | src/main/performance/perf-animations.ts:screens
 copied fe3bad736c5d x2 src/renderer/src/ui/panels/Panel.tsx:(anonymous) | src/renderer/src/ui/panels/Panel.tsx:(anonymous)
-test-only src/main/appearance/bundled-catalogues.ts
 test-only src/main/convert/edit/video-copy-fixtures.ts
 test-only src/main/engine/show/testing.ts
 test-only src/main/import/deck/powerpoint/native-deck-fixture.ts
@@ -15,11 +14,6 @@ test-only src/main/stream/sound/sound-window-fixture.ts
 test-only src/main/styles-build/css-group-has.ts
 test-only src/renderer/src/help/fresh-window.ts
 test-only src/renderer/src/render/lower-third/lower-third-drawing-now.ts
-test-only src/shared/appearance/colours/core-consumer-bindings.ts
-test-only src/shared/appearance/colours/core-surface-basis.ts
-test-only src/shared/appearance/colours/mop-core-consumer-bindings.ts
-test-only src/shared/appearance/colours/qr-core-consumer-bindings.ts
-test-only src/shared/appearance/colours/st-core-consumer-bindings.ts
 test-only src/shared/controls/art-places.ts
 test-only src/shared/lower-thirds/motion/ground/edge-boxes.ts
 test-only src/shared/lower-thirds/motion/ground/ground-once-test-kit.ts
@@ -32,6 +26,5 @@ test-only src/shared/stream/flash.ts
 test-only src/shared/words/old-grapheme-engine-fixture.ts
 unresolved scripts/check-invariants.mjs -> .
 unresolved src/main/testing/style-rules/window-style-rules.ts -> ../../../renderer/src/
-unresolved src/renderer/src/appearance/appearance-search-words.test.tsx -> ../../../shared/appearance/catalogues/*.json
 unresolved src/renderer/src/ui/drawing/Art.tsx -> ../../assets/art/*.png
 unresolved tests/rules/code/motion-libraries.test.ts -> ../../../

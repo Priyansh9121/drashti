@@ -29,7 +29,7 @@ const SIZES = [
  */
 // Owner-approved Console has a side rail; retain every width and keyboard step using its normative bounds.
 const proBounds = (width: number) => {
-  const columns = arrangementColumns(arrangementGrid('console', width), width);
+  const columns = arrangementColumns(arrangementGrid(width), width);
   const live = columns.dividers.find((d) => d.column === 'live');
   const list = columns.dividers.find((d) => d.column === 'list');
   if (!live || !list) throw new Error('Missing Console divider bounds');
@@ -84,7 +84,7 @@ async function overflowingPlaylists(win: Page) {
 }
 
 async function geometry(win: Page, expectedWidth: number, pro: boolean) {
-  const narrow = arrangementGrid('console', 1024);
+  const narrow = arrangementGrid(1024);
   const given = {
     expected: expectedWidth,
     pro,

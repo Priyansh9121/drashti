@@ -227,7 +227,7 @@ async function sweepNextBackFit(win: Page, pro: boolean) {
   const viewport = await win.evaluate(() => innerWidth);
   const roomy = await win.evaluate(() => innerWidth >= 1200 && innerHeight >= 780);
   const inset = roomy ? 16 : 12;
-  const approved = arrangementColumns(arrangementGrid('console', viewport), viewport).dividers.find(
+  const approved = arrangementColumns(arrangementGrid(viewport), viewport).dividers.find(
     (d) => d.column === 'live',
   );
   if (!approved) throw new Error('Missing approved Console live bounds');

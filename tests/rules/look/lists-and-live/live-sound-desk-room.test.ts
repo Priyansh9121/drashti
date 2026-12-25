@@ -32,8 +32,7 @@ const rule = (selector: string) => {
   return body ?? '';
 };
 
-const SLOT =
-  ".arrangement-grid:not([data-arrangement-side='true']) > .arrangement-right > .arrangement-slot[data-arrangement-slot='live']";
+const SLOT = ".arrangement-right > .arrangement-slot[data-arrangement-slot='live']";
 
 describe('the Sound desk whole at the foot of LIVE’s column (FIT-SOUND-STRIP)', () => {
   it('keeps the desk 116 px tall, never shrunk, and its column’s side part never shorter than it', () => {
@@ -84,16 +83,5 @@ describe('the Sound desk whole at the foot of LIVE’s column (FIT-SOUND-STRIP)'
       'overscroll-behavior: contain;',
     ])
       expect(rows).toContain(d);
-  });
-
-  it('leaves the arrangements whose desk is not under LIVE as they were', () => {
-    expect(rule(".arrangement-grid[data-arrangement-side='true'] > .arrangement-right")).toContain(
-      'display: contents;',
-    );
-    for (const [selector] of rules)
-      if (selector.includes("[data-arrangement-slot='live'] > .arrangement-live"))
-        expect(selector.startsWith(".arrangement-grid:not([data-arrangement-side='true'])"), selector).toBe(
-          true,
-        );
   });
 });

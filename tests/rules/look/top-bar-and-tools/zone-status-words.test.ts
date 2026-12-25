@@ -18,7 +18,7 @@ const flat = (text: string) =>
     .replace(/ \)/gu, ')')
     .trim();
 const OTHER_ZONES =
-  "[data-zone='middle'], [data-zone='right'], [data-zone='bar'], [data-zone='top'], [data-zone='desk'], [data-zone='side']";
+  "[data-zone='middle'], [data-zone='right'], [data-zone='bar'], [data-zone='top'], [data-zone='desk']";
 const KINDS = ['warning', 'danger', 'success'] as const;
 const each = (value: (kind: (typeof KINDS)[number]) => string) =>
   KINDS.map((kind) => `--color-${kind}-fg: ${value(kind)};`).join(' ');
@@ -33,7 +33,7 @@ describe("a warning's, a danger's and a success's words outside the left column"
       `:is(${OTHER_ZONES}) { ${each((k) => `var(--zone-words-now, var(--window-${k}-fg))`)} }`,
     );
     expect(app).toContain(
-      `:is([data-zone='right'], [data-zone='bar'], [data-zone='top'], [data-zone='desk'], [data-zone='side']) [data-strip] { ${each((k) => `var(--zone-on-band-now, var(--window-${k}-fg))`)} }`,
+      `:is([data-zone='right'], [data-zone='bar'], [data-zone='top'], [data-zone='desk']) [data-strip] { ${each((k) => `var(--zone-on-band-now, var(--window-${k}-fg))`)} }`,
     );
     expect(app).toContain(
       `[data-zone='middle'] [data-strip] { ${each((k) => `var(--zone-middle-on-band, var(--window-${k}-fg))`)} }`,
@@ -42,11 +42,11 @@ describe("a warning's, a danger's and a success's words outside the left column"
       `:is(${OTHER_ZONES}) :is([class*='bg-warning-bg'], [class*='bg-danger-bg'], [class*='bg-success-bg'], [class*='bg-next-wash']) { ${each((k) => `var(--window-${k}-fg)`)} }`,
     );
     // Each zone names its words (and the five but the middle their band's words), as the rules above read them.
-    for (const zone of ['middle', 'right', 'bar', 'top', 'desk', 'side'])
+    for (const zone of ['middle', 'right', 'bar', 'top', 'desk'])
       expect(app).toContain(
         `--zone-words-now: var(${zone === 'desk' ? '--window-words' : `--zone-${zone}-text`});`,
       );
-    for (const zone of ['right', 'bar', 'top', 'desk', 'side'])
+    for (const zone of ['right', 'bar', 'top', 'desk'])
       expect(app).toContain(
         `--zone-on-band-now: var(${zone === 'desk' ? '--window-words' : `--zone-${zone}-on-band`});`,
       );

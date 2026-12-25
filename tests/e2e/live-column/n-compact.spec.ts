@@ -145,7 +145,6 @@ async function measureStrip(strip: Locator) {
         list.clientHeight -
         Number.parseFloat(style.borderTopWidth) -
         Number.parseFloat(style.borderBottomWidth),
-      overlayGutter: Number.parseFloat(style.getPropertyValue('--compact-overlay-gutter')),
       gap: Number.parseFloat(style.columnGap),
       padding: [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft],
       cards,
@@ -159,7 +158,6 @@ async function proveStrip(win: Page, host: Locator, name: string, nativeGutter: 
   const strip = host.locator('[data-testid="slide-list"], [data-testid="slide-rows"]');
   const cards = strip.getByTestId('slide-thumb');
   await expect(cards).toHaveCount(16);
-  await expect(host).not.toHaveAttribute('data-playlist-filmstrip', 'compact');
   await cards.first().scrollIntoViewIfNeeded();
   const before = await measureStrip(strip);
   writeFileSync(test.info().outputPath(`${name}-geometry.json`), JSON.stringify(before, null, 2));

@@ -78,7 +78,7 @@ for (const [size, layout] of withEachLayout(
     { width: 1400, height: 900 },
     { width: 1512, height: 982 },
   ].map((size) => {
-    const columns = arrangementColumns(arrangementGrid('console', size.width), size.width);
+    const columns = arrangementColumns(arrangementGrid(size.width), size.width);
     return { ...size, left: columns.listColumn, right: columns.liveColumn };
   }),
   (s) => s,

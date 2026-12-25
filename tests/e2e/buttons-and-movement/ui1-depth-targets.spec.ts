@@ -351,7 +351,7 @@ async function geometry(win: Page, simple: boolean) {
       playlists: LABELS[0],
       proMinima: [
         consoleColumn(1024, 'list').min,
-        arrangementGrid('console', 1024).flexMinimum,
+        arrangementGrid(1024).flexMinimum,
         consoleColumn(1024, 'live').min,
       ],
       railWidth: consoleRailWidth(await win.evaluate(() => innerWidth)),
