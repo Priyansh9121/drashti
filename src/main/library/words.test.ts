@@ -59,9 +59,11 @@ it('more words than one slide holds are named by their slide, only where they we
     if (!before) throw new Error('not stored');
     const long = {
       ...before,
-      elements: before.elements.map((row, i) =>
-        i === 1 ? { ...row, props: row.props.replace('Two', 'x'.repeat(20_001)) } : row,
-      ),
+      // The second slide's row by its words: rows come in the order of their slides' ids, which are random.
+      elements: before.elements.map((row) => ({
+        ...row,
+        props: row.props.replace('Two', 'x'.repeat(20_001)),
+      })),
     };
     expect(tooManyWords(before, before)).toBeNull();
     expect(tooManyWords(before, long)).toEqual({
