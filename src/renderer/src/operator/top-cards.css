@@ -7,6 +7,12 @@
   padding: 3px;
   border-radius: 11px;
 }
+/* The count is of what the next key names, Screens, which starts as much nearer to it: clear of the key before. */
+@media (width >= 1200px) {
+  [data-top-keys] [data-card='count'] {
+    margin-left: 6px;
+  }
+}
 /* Audience and Stage change the hall's screens: under the light nothing in them moves (ScreenSwitches.tsx, SWITCH_STILL). */
 html[data-console-motion30='on'] [data-top-keys] [role='switch'][data-followed31] > * {
   scale: none;
