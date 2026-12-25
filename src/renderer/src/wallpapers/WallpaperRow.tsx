@@ -1,17 +1,17 @@
 import { useEffect } from 'react';
 import type { OperatorAction } from '../../../shared/keymap';
 import { shortcutText } from '../../../shared/keymap';
-import { wallpaperMissing } from '../../../shared/wallpaper-missing';
+import { wallpaperMissing, type WallpaperMissing } from '../../../shared/wallpaper-missing';
 import type { WallpapersView } from '../../../shared/wallpapers';
 import { useShowState } from '../practice/practice-store';
 import { Button } from '../ui/Button';
-import { FileQuestion } from '../ui/icons';
+import { FileQuestion, Wallpaper as WallpaperIcon } from '../ui/icons';
 import { TurningChevron } from '../ui/TurningChevron';
 import { MediaStill } from '../render/MediaStill';
 import { ariaKeys } from '../operator/layer-clears';
 import { useKeymapNow } from '../operator/single-keys-store';
 import { useWallpapers, watchWallpapers } from './wallpaper-store';
-import { wallpaperRowModel } from './wallpaper-row';
+import { wallpaperRowModel, type WallpaperRowModel } from './wallpaper-row';
 import { addWhenEndsToMenu } from './when-ends';
 import './wallpaper-row.css';
 
@@ -36,84 +36,122 @@ export interface WallpaperRowProps {
   onChoose: () => void;
   pickerExpanded?: boolean;
   pickerControls?: string;
+  /** Beside the folded column's rail there is room for one key: the picture, and it opens the chooser. */
+  rail?: boolean;
 }
 
-export interface WallpaperRowViewProps extends Omit<WallpaperRowProps, 'platform'> {
+interface WallpaperSwitchProps {
   on: boolean;
   view: WallpapersView | null;
+  run: (action: OperatorAction) => void;
   keyText: string;
   /** Its keys for a screen reader that its name (keyText) does not say already. */
   keys?: string;
 }
+export interface WallpaperRowViewProps extends Omit<WallpaperRowProps, 'platform'>, WallpaperSwitchProps {}
+
+const missingOf = ({ chosen }: WallpaperRowModel) => (chosen ? wallpaperMissing(chosen) : null);
+
+function picture({ thumbnailId }: WallpaperRowModel, missing: WallpaperMissing | null) {
+  return (
+    <span
+      className="arrangement-wallpaper-thumbnail"
+      data-wallpaper-thumbnail={thumbnailId ?? ''}
+      data-missing={missing?.kind}
+      aria-hidden="true"
+    >
+      {thumbnailId ? <MediaStill mediaId={thumbnailId} media="image" /> : null}
+      {missing && (
+        // alpha.28's mark on a row's small picture (WallpapersPanel.tsx wallpaper-some-missing): in its corner
+        // while the others go round, over the whole thumbnail where none is left to show.
+        <span className="arrangement-wallpaper-missing" data-testid="wallpaper-row-missing">
+          <FileQuestion size={10} />
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** The Wallpaper on and off. */
+function switchKey({ on, view, run, keyText, keys }: WallpaperSwitchProps) {
+  const model = wallpaperRowModel(view, on);
+  const missing = missingOf(model);
+  return (
+    <Button
+      instant
+      data-testid="wallpaper-button"
+      data-lit={on ? 'true' : undefined}
+      className="arrangement-wallpaper-main"
+      // Only the keys its name does not say (a25 item 36, as the bar's own clears: LayerBar.tsx otherKeys).
+      aria-keyshortcuts={keys}
+      // Its name stays "Wallpaper" and its key; what is missing is its description, said after the name.
+      aria-describedby={missing ? WALLPAPER_ROW_MISSING_NOTE : undefined}
+      data-missing={missing?.kind}
+      title={
+        model.chosen
+          ? `Wallpaper: ${model.chosen.name}${missing ? `, ${missing.label}` : ''}`
+          : 'Wallpaper: none chosen (black)'
+      }
+      onClick={() => run('toggleWallpaper')}
+      kbd={keyText}
+    >
+      {picture(model, missing)}
+      <span className="arrangement-wallpaper-words">{model.words}</span>
+    </Button>
+  );
+}
 
 /** The approved split control. Its caller owns the chooser’s state and placement. */
 export function WallpaperRowView({
-  on,
-  view,
-  run,
-  keyText,
-  keys,
   onChoose,
   pickerExpanded = false,
   pickerControls,
+  rail = false,
+  ...props
 }: WallpaperRowViewProps) {
-  const model = wallpaperRowModel(view, on);
+  const model = wallpaperRowModel(props.view, props.on);
   // The chosen wallpaper's pictures gone or still to convert (QA24-WALLBLACK-1, bughunt S1-1): said here too, never a
   // silent black thumbnail. alpha.28's panel said it under the playlists at all times; the picker holds that panel's
   // tile marks, notice and Find…, so the shut row carries the tile's mark and the panel's words (shared/wallpaper-missing).
-  const missing = model.chosen ? wallpaperMissing(model.chosen) : null;
+  const missing = missingOf(model);
   return (
     <div className="arrangement-wallpaper-row-container">
-      <div className="arrangement-wallpaper-row" role="group" aria-label="Wallpaper">
-        <Button
-          instant
-          data-testid="wallpaper-button"
-          data-lit={on ? 'true' : undefined}
-          className="arrangement-wallpaper-main"
-          // Only the keys its name does not say (a25 item 36, as the bar's own clears: LayerBar.tsx otherKeys).
-          aria-keyshortcuts={keys}
-          // Its name stays "Wallpaper" and its key; what is missing is its description, said after the name.
-          aria-describedby={missing ? WALLPAPER_ROW_MISSING_NOTE : undefined}
-          data-missing={missing?.kind}
-          title={
-            model.chosen
-              ? `Wallpaper: ${model.chosen.name}${missing ? `, ${missing.label}` : ''}`
-              : 'Wallpaper: none chosen (black)'
-          }
-          onClick={() => run('toggleWallpaper')}
-          kbd={keyText}
-        >
-          <span
-            className="arrangement-wallpaper-thumbnail"
-            data-wallpaper-thumbnail={model.thumbnailId ?? ''}
-            data-missing={missing?.kind}
-            aria-hidden="true"
-          >
-            {model.thumbnailId ? <MediaStill mediaId={model.thumbnailId} media="image" /> : null}
-            {missing && (
-              // alpha.28's mark on a row's small picture (WallpapersPanel.tsx wallpaper-some-missing): in its corner
-              // while the others go round, over the whole thumbnail where none is left to show.
-              <span className="arrangement-wallpaper-missing" data-testid="wallpaper-row-missing">
-                <FileQuestion size={10} />
-              </span>
-            )}
-          </span>
-          <span className="arrangement-wallpaper-words">{model.words}</span>
-        </Button>
+      <div
+        className="arrangement-wallpaper-row"
+        role="group"
+        aria-label="Wallpaper"
+        data-one-key={rail ? '' : undefined}
+      >
+        {!rail && switchKey(props)}
+        {/* One button in the row and in the rail, so the keyboard stays on it as the column folds. */}
         <Button
           size="sm"
-          className="arrangement-wallpaper-choose"
+          className={rail ? 'arrangement-wallpaper-main' : 'arrangement-wallpaper-choose'}
           data-testid="wallpaper-choose"
-          aria-label="Choose the wallpaper"
           aria-expanded={pickerExpanded}
           aria-controls={pickerControls}
-          title="Choose the wallpaper"
+          {...(rail
+            ? {
+                'aria-label': model.words,
+                'aria-describedby': missing ? WALLPAPER_ROW_MISSING_NOTE : undefined,
+                'data-lit': props.on ? 'true' : undefined,
+                'data-tip': pickerExpanded ? undefined : model.words,
+              }
+            : { 'aria-label': 'Choose the wallpaper', title: 'Choose the wallpaper' })}
           onClick={onChoose}
         >
-          {/* In a face of its own: what is straight in a button gives with its press, and this turns as well. */}
-          <span data-console-motion-paint30="" className="inline-flex">
-            <TurningChevron open={pickerExpanded} from="down" />
-          </span>
+          {rail ? (
+            model.chosen ? (
+              picture(model, missing)
+            ) : (
+              <WallpaperIcon size={18} aria-hidden="true" />
+            )
+          ) : (
+            // In a face of its own: what is straight in a button gives with its press, and this turns as well.
+            <span data-console-motion-paint30="" className="inline-flex">
+              <TurningChevron open={pickerExpanded} from="down" />
+            </span>
+          )}
         </Button>
       </div>
       {missing && (
@@ -126,23 +164,35 @@ export function WallpaperRowView({
   );
 }
 
-export function WallpaperRow(props: WallpaperRowProps) {
+function useSwitch(platform: string) {
   const state = useShowState();
   const view = useWallpapers((wallpapers) => wallpapers.view);
   const keymap = useKeymapNow();
+  const keyText = shortcutText('toggleWallpaper', platform, keymap);
+  const all = ariaKeys('toggleWallpaper', platform, keymap)?.split(' ') ?? [];
+  const others = keyText === '' ? all : all.slice(1);
+  return {
+    on: state?.wallpaper ?? false,
+    view,
+    keyText,
+    keys: others.length > 0 ? others.join(' ') : undefined,
+  };
+}
+
+/** The Wallpaper on and off at the chooser's foot, for the rail, whose one key opens the chooser. */
+export function WallpaperSwitch({ platform, run }: Pick<WallpaperRowProps, 'platform' | 'run'>) {
+  const now = useSwitch(platform);
+  return (
+    <div className="arrangement-wallpaper-row" data-one-key="">
+      {switchKey({ ...now, run })}
+    </div>
+  );
+}
+
+export function WallpaperRow(props: WallpaperRowProps) {
+  const now = useSwitch(props.platform);
   useEffect(() => {
     startWallpaperRow();
   }, []);
-  const keyText = shortcutText('toggleWallpaper', props.platform, keymap);
-  const all = ariaKeys('toggleWallpaper', props.platform, keymap)?.split(' ') ?? [];
-  const others = keyText === '' ? all : all.slice(1);
-  return (
-    <WallpaperRowView
-      {...props}
-      on={state?.wallpaper ?? false}
-      view={view}
-      keyText={keyText}
-      keys={others.length > 0 ? others.join(' ') : undefined}
-    />
-  );
+  return <WallpaperRowView {...props} {...now} />;
 }

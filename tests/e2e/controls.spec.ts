@@ -338,7 +338,7 @@ const late = (app: ElectronApplication, channel: string): Late => ({
 const listLate = (list: AccessStandIn, op: string): Late => {
   const heard = () => list.calls.filter((call) => call === op).length;
   const before = heard();
-  let go = () => {};
+  let go: ((value?: unknown) => void) | undefined;
   return {
     hold: () => {
       list.wait = new Promise((done) => {
@@ -349,7 +349,7 @@ const listLate = (list: AccessStandIn, op: string): Late => {
     letGo: async () => {
       await expect.poll(heard, 'the list has heard').toBeGreaterThan(before);
       list.wait = null;
-      go();
+      go?.();
       return heard() - before;
     },
   };

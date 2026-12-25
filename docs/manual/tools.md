@@ -33,7 +33,7 @@ The tools a sabha needs now and then each have a tool button, with the others at
 
 A lower third keeps clear of a message across the bottom of the hall's screens: it moves up out of the message's way, and back down when the message goes.
 
-When one replaces another, it turns into the next, with no jump. The 106 three-dimensional ones play in full on the hall's screens and the stream, as in the studio. The older ones play in full in the studio alone: on the screens they just fade in and out, some with a faint light moving while they are up. On a computer set to reduce motion, each simply appears and goes.
+When one replaces another, it turns into the next, with no jump. The 106 three-dimensional ones play in full on the hall's screens and the stream, as in the studio. The older ones play in full in the studio alone: on the screens they just fade in and out, some with a faint light moving while they are up. A computer set to reduce motion changes nothing in this on the screens; only the studio's previews stand still there.
 
 ![The Lower Thirds panel with one up: its button says Hide](../screenshots/lower-thirds.png)
 

@@ -1710,7 +1710,12 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
   const playlistDetails = (
     <>
       {!simple && !isTemplate && (
-        <PlaylistTiming playlistId={openId} items={items} playback={node?.playback} />
+        <PlaylistTiming
+          playlistId={openId}
+          items={items}
+          unread={items.length > 0 ? null : opening ? 'reading' : itemsUnread ? 'failed' : null}
+          playback={node?.playback}
+        />
       )}
       {!isTemplate && node?.playback && (node.playback.shuffle || node.playback.repeatAll) && (
         // Under the playlist's name, as its timing line is (alpha.27, ui-centre11 pass 2): it had begun under the

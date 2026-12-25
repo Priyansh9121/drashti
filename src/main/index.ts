@@ -7151,7 +7151,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     mediaShown: mediaRemovalChanged,
     defaultChanged: () => {
       engine.refreshNext();
-      changesMayDiffer?.();
+      changesMayDiffer();
     },
     mayChangeTranslations: () => mode === 'pro',
     choosePdfFile: async (e) => {
@@ -9339,7 +9339,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
       : { ok: false, message: 'Only the operator window or Timers window can do that.' },
   );
   const playlistsChanged = () => {
-    changesMayDiffer?.();
+    changesMayDiffer();
     // A live item's order may have changed, and what comes next may be different.
     engine.reorderLive();
     engine.refreshNext();
