@@ -44,6 +44,8 @@ type TraceWindow = typeof globalThis & {
     paint: boolean;
     /** On the face a notice opens with (motion/notices/notice.ts), which is no part of what is read or pressed. */
     face: boolean;
+    /** A part of a control's own icon, as it says what the control does (motion/answers/icon-moves.ts). */
+    icon: boolean;
     protected: boolean;
     notice: boolean;
     properties: string[];
@@ -118,6 +120,7 @@ async function trackPaint(win: Page) {
       w.operatorPaintCalls.push({
         paint: this.closest('[data-operator-motion-paint]') !== null,
         face: this.closest('[data-answer-face]') !== null,
+        icon: this.closest('svg.lucide[data-moves]') !== null,
         protected:
           this.closest('[data-show-control], [data-a11y-picture], body.output') !== null ||
           this.querySelector('[data-show-control], [data-a11y-picture]') !== null,
@@ -339,8 +342,20 @@ for (const mode of ['calm', 'lively'] as const)
       expect(after.peakTransient).toBeLessThanOrEqual(3);
       expect(after.peakAmbient).toBeLessThanOrEqual(1);
       const calls = await recordPaintCalls(win, `${mode}-before-assertion`);
+      // alpha.31: in Lively the book in Library's own icon closes half and opens again; in Calm it lies still.
+      const book = calls.filter((call) => call.icon);
+      if (mode === 'calm') expect(book).toEqual([]);
+      else expect(book.length, 'the icon says what it opens').toBeGreaterThan(0);
+      for (const { protected: held, properties, target, options } of book)
+        expect([held, properties, target.tag, target.hostTestId, options.duration]).toEqual([
+          false,
+          ['scale'],
+          'path',
+          'library-button',
+          300,
+        ]);
       // CSS transition events are proved above; legacy WAAPI calls, if any, still obey their original guards.
-      for (const call of calls) {
+      for (const call of calls.filter((c) => !c.icon)) {
         expect(call.paint).toBe(true);
         expect(call.protected).toBe(false);
         expect(call.properties.every((property) => ['transform', 'opacity'].includes(property))).toBe(true);
