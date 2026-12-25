@@ -335,6 +335,44 @@ export function keeperShift(
   return onWholePixels(box.left - now.dx, box.top - now.dy, ratio);
 }
 
+/** Drawn on and emptied: a canvas nothing was ever drawn on is no picture to the compositor. */
+function clearPicture(canvas: HTMLCanvasElement | null): void {
+  const pen = canvas?.getContext('2d');
+  pen?.fillRect(0, 0, 32, 16);
+  pen?.clearRect(0, 0, 32, 16);
+}
+
+/**
+ * The Program box's picture as the compositor draws it, across a rounded corner (PreviewPicture), kept too. On a Mac the
+ * window system puts a window's layers together itself; the compositor draws them only where a see-through group holds
+ * two. So here are two, both clear all through: nothing of them is seen, and they need no cover. Only the start drew this kind,
+ * one of the first of some 560 a start makes, so it was the first dropped, and was made new as the panel opened
+ * (stream-panel-warm.spec.ts's trace, 26 Dec 2026).
+ */
+function KeptPicture({ move }: { move: CSSProperties }) {
+  const place = 'absolute h-4 w-8 will-change-transform';
+  return (
+    <span
+      aria-hidden="true"
+      inert
+      data-testid="panel-kind-keeper"
+      data-chip-warm-up=""
+      className="pointer-events-none absolute top-1 left-16 block h-4 w-8 opacity-[0.999] will-change-[opacity]"
+    >
+      <span className="absolute inset-0 overflow-hidden rounded-sm">
+        <canvas
+          ref={clearPicture}
+          width={32}
+          height={16}
+          className={`${place} top-[3px] -left-1.5`}
+          style={move}
+        />
+        <canvas ref={clearPicture} width={32} height={16} className={`${place} top-0 left-0`} />
+      </span>
+    </span>
+  );
+}
+
 /**
  * The primary button's drawing kind, kept in use mid-show (Session 60, X21's second part; the owner's "A + keep
  * tracing", Q60-9). The Stream panel's Go live is a primary button, its oklab gradient and inset light under rounded
@@ -347,7 +385,7 @@ export function keeperShift(
  *
  * Beside it (alpha.31), in a layer of its own with no icon, so drawn once a pixel: a gradient of many stops on whole
  * pixels and the soft shade of a box that is itself out of sight, two more the Stream panel's opening made again; both
- * wholly under its cover, moved or not.
+ * wholly under its cover, moved or not. And the picture the compositor draws under rounded corners (KeptPicture).
  */
 export function PanelKindKeeper() {
   const root = useRef<HTMLSpanElement>(null);
@@ -413,6 +451,7 @@ export function PanelKindKeeper() {
         </span>
         <span className="absolute inset-px bg-panel" />
       </span>
+      <KeptPicture move={move} />
     </>
   );
 }

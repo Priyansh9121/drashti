@@ -212,6 +212,16 @@ describe('the primary button’s kind, kept in use', () => {
     );
   });
 
+  it('keeps the picture the compositor draws under rounded corners: two clear ones in a see-through group', () => {
+    const [, , picture = ''] = keeper().split(/(?=<span[^>]*data-testid="panel-kind-keeper")/u);
+    expect(picture).toMatch(/^<span[^>]*aria-hidden="true"[^>]*inert=""[^>]*data-chip-warm-up=""/u);
+    expect(picture).toMatch(/^<span[^>]*class="[^"]*opacity-\[0\.999\] will-change-\[opacity\]"/u);
+    expect(picture).toContain('overflow-hidden rounded-sm');
+    expect(picture.match(/<canvas[^>]*will-change-transform/gu)).toHaveLength(2);
+    // Clear all through: they need no cover, and an opaque one would have the compositor leave them out.
+    expect(picture).not.toContain('bg-');
+  });
+
   it('draws it again often enough to stay in the GPU’s cache', () => {
     expect(KIND_KEEP_MS).toBeGreaterThanOrEqual(5_000);
     expect(KIND_KEEP_MS).toBeLessThanOrEqual(30_000);
