@@ -7142,6 +7142,7 @@ function start(restoredBefore?: () => RestoreOutcome): void {
     start: (file, signal) => imports.start([file], mode === 'simple' ? SIMPLE_IMPORT : {}, signal),
     report: (runId) => importRepo.report(runId),
     isVideo: (mediaId) => media.kindAndName(mediaId)?.kind === 'video',
+    turn: () => libraryTurns.turn(),
     takeBack: (mediaId) => {
       if (!isDeepStrictEqual(mediaRemoval.usage([mediaId]), NOT_USED)) return;
       mediaRemoval.remove([mediaId]);

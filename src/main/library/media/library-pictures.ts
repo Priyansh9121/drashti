@@ -18,6 +18,8 @@ export class LibraryPictures {
       start: (file: string, signal?: AbortSignal) => Promise<ImportResult>;
       report: (runId: string) => { items: readonly ImportItemReport[] } | null;
       isVideo: (mediaId: string) => boolean;
+      /** What to wait for before a write, while an import or another program holds the library (LibraryTurns). */
+      turn: () => Promise<void> | null;
       /** One just imported leaves the library again, unless something uses it. */
       takeBack: (mediaId: string) => void;
       log: (message: string) => void;
@@ -40,7 +42,10 @@ export class LibraryPictures {
       const mediaId = item.target.id;
       if (!signal?.aborted) return { ok: true, mediaId };
       // Its import was already at it when it was let go.
-      if (item.outcome === 'imported') this.deps.takeBack(mediaId);
+      if (item.outcome === 'imported') {
+        await this.deps.turn();
+        this.deps.takeBack(mediaId);
+      }
       return { ok: false, message: otherwise };
     }
     const issue = cut ?? item?.issues.find((problem) => problem.severity === 'error');
