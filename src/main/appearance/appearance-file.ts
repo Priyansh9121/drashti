@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import {
@@ -11,7 +11,7 @@ import {
 } from '../../shared/appearance/colours/appearances';
 import { OWN_MAX, OWN_NAME_MAX, type OwnAppearance } from '../../shared/appearance/colours/derive';
 import { SWITCH_STYLES, type SwitchStyle } from '../../shared/appearance/switches/switches';
-import { readStateTwice, setAside } from '../files/state-file';
+import { readStateTwice, renameThroughLock, setAside } from '../files/state-file';
 import {
   ARRANGEMENT_IDS,
   DEFAULT_ARRANGEMENT,
@@ -221,5 +221,5 @@ export function writeAppearance(userData: string, settings: AppearanceSettings):
     ),
     { flush: true },
   );
-  renameSync(`${file}.writing`, file);
+  renameThroughLock(`${file}.writing`, file);
 }

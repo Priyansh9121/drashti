@@ -4,6 +4,10 @@ import type * as FsPromises from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { writePriority } from '../app/priority';
+import { writeRole } from '../app/role';
+import { DEFAULT_APPEARANCE, writeAppearance } from '../appearance/appearance-file';
+import { WaitingFile } from '../outputs/setup/screens-setup';
 import { writePrivateBeside, writePrivateState } from './state-file';
 
 /*
@@ -235,6 +239,33 @@ describe('on Windows, a moment’s lock does not lose a private state save (code
     often(words('picture'));
     expect(readFileSync(file, 'utf8')).toBe(words('picture'));
     expect(existsSync(beside)).toBe(false);
+  });
+});
+
+/*
+ * This computer's own settings moved into place as it starts or as the operator chooses (alpha.31): one such answer
+ * ended the first start with no window (the role), or lost a colour chosen for the next start, how high Drashti runs,
+ * or the change of screens to go back over after a crash.
+ */
+describe('on Windows, a moment’s lock does not lose one of this computer’s own settings', () => {
+  it.each([
+    ['the role', 'drashti-role.json', () => writeRole(dir, 'node')],
+    ['how high it runs', 'drashti-priority.json', () => writePriority(dir, 'normal')],
+    ['the appearance', 'drashti-appearance.json', () => writeAppearance(dir, DEFAULT_APPEARANCE)],
+    [
+      'a change of screens',
+      'keep-screens.json',
+      () => new WaitingFile(join(dir, 'keep-screens.json')).keep([]),
+    ],
+  ] as const)('%s: held three times, it is in place; held on, its error stands', (_what, name, write) => {
+    const kept = join(dir, name);
+    writeFileSync(kept, words('old'));
+    trouble.next.renameSync = [...HELD];
+    write();
+    expect(readFileSync(kept, 'utf8')).not.toBe(words('old'));
+    expect(trouble.waits).toEqual([25, 50, 100]);
+    trouble.always.renameSync = 'EPERM';
+    expect(thrown(write)).toBe('EPERM');
   });
 });
 
